@@ -1,0 +1,5 @@
+# Personal access token - never commit
+PAT
+
+# rAthena clone, read-only reference (has its own git history)
+reference/
