@@ -1,4 +1,5 @@
 import Constants from 'expo-constants'
+import { Link } from 'expo-router'
 import { Image, StyleSheet, Text, View } from 'react-native'
 import { assetIndex } from '../src/data/asset-index.ts'
 import { dataSummary } from '../src/data/data-summary.ts'
@@ -24,6 +25,8 @@ export default function SmokeScreen() {
       ) : null}
       {potion !== null ? <Image source={potion} style={styles.icon} /> : null}
       <SkiaSwatch />
+      <Link href="/kit" style={styles.link}>UI kit</Link>
+      <Link href="/debug/sprites" style={styles.link}>Debug → Sprites</Link>
     </View>
   )
 }
@@ -32,5 +35,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#1b1b24' },
   title: { color: '#ffffff', fontSize: 24, fontWeight: '700' },
   line: { color: '#d0d0dc', fontSize: 16, textAlign: 'center' },
-  icon: { width: 24, height: 24 }
+  icon: { width: 24, height: 24 },
+  link: { color: '#8cb4ff', fontSize: 18, padding: 12 }
 })

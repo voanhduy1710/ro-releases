@@ -1,0 +1,236 @@
+import {
+  BlendMode,
+  Canvas,
+  FilterMode,
+  MipmapMode,
+  Picture,
+  type SkImage,
+  type SkPaint,
+  Skia,
+  createPicture,
+  useClock
+} from '@shopify/react-native-skia'
+import { type ReactNode, useMemo, useState } from 'react'
+import { StyleSheet, View } from 'react-native'
+import { useDerivedValue } from 'react-native-reanimated'
+import type { SheetRef } from '../data/asset-lookup.ts'
+import { Placeholder } from './Placeholder.tsx'
+import { type Box, type CompiledSprite, type DrawOp, planSprite } from './draw-list.ts'
+import { type PlayMode, frameIndexOf } from './sheet-math.ts'
+import { spriteCache, useSheetImages } from './sprite-cache.ts'
+import { useSrgbBuffer } from './use-srgb-buffer.ts'
+
+/** The clock sprite animations are timed on. Pass `spriteNowMs()` as `startedAtMs` to start an action now. */
+export const spriteNowMs = (): number => performance.now()
+
+/** One sprite in a scene. */
+export interface SpriteSpec {
+  /** Stable name within the scene, e.g. the combatant's id. */
+  key: string
+  /** Monster or body sheet from `assetIndex`; null when there is no art, which shows the placeholder. */
+  sheet: SheetRef | null
+  /** Head sheet to join onto a body. */
+  head?: SheetRef | null
+  /** Name shown on the placeholder. */
+  label: string
+  /** `idle`, `attack`, `hurt`, `die`, … — falls back to `idle` when the sheet lacks it. */
+  group: string
+  /** 0 = toward the viewer, clockwise from above. Monsters have 0 and 7, players 0, 3, 4, 5. */
+  facing: number
+  /** Where the feet stand, in points from the canvas's top left. */
+  x: number
+  y: number
+  /** Size multiplier; 1 draws one sheet pixel per point. */
+  scale?: number
+  /** When the action began, on the `spriteNowMs()` clock. */
+  startedAtMs: number
+  /** Stretches one pass of the action to this length (an attack plays in the attacker's swing time). */
+  durationMs?: number
+  /** Defaults to looping for idle, walk, sit and ready, and to playing once for the rest. */
+  mode?: PlayMode
+  /** Shows this frame and does not animate. */
+  frame?: number
+}
+
+export interface SpriteCanvasProps {
+  width: number
+  height: number
+  sprites: readonly SpriteSpec[]
+  /** Drawn over the sprites in the same box: damage numbers, HP bars. */
+  children?: ReactNode
+}
+
+/** A `DrawOp` with its sheet image and paint attached, as the drawing worklet reads it. */
+interface ReadyOp {
+  image: SkImage
+  paint: SkPaint
+  src: Box
+  dst: Box
+  x: number
+  y: number
+  rotationDeg: number
+  scaleX: number
+  scaleY: number
+}
+
+interface ReadySprite {
+  frames: ReadyOp[][]
+  delayMs: number
+  mode: PlayMode
+  durationMs: number | null
+  startedAtMs: number
+  /** A fixed frame to show, or -1 to animate. */
+  frozenFrame: number
+  x: number
+  y: number
+  scale: number
+}
+
+/**
+ * An image with an odd width is centred half a pixel off the grid, so every screen pixel's centre falls exactly
+ * on the line between two of the image's pixels and the graphics chip decides which one it shows. Moving the
+ * image this small part of a pixel settles it the same way everywhere: the image starts on the pixel to the right
+ * of (and below) the half, mirrored or not.
+ */
+const TIE_NUDGE = 0.01
+
+/** One paint per distinct tint, made on first use and kept: there are only a handful across all sheets. */
+const paints = new Map<string, SkPaint>()
+
+function paintFor(tint: DrawOp['tint']): SkPaint {
+  const key = tint.join(',')
+  const known = paints.get(key)
+  if (known) return known
+  const [red, green, blue, alpha] = tint
+  const paint = Skia.Paint()
+  paint.setAlphaf(alpha)
+  if (red !== 1 || green !== 1 || blue !== 1) {
+    const byte = (value: number): number => Math.round(value * 255)
+    const colour = Skia.Color('rgb(' + byte(red) + ', ' + byte(green) + ', ' + byte(blue) + ')')
+    paint.setColorFilter(Skia.ColorFilter.MakeBlend(colour, BlendMode.Modulate))
+  }
+  paints.set(key, paint)
+  return paint
+}
+
+/** The frames last built for a compiled action, with the images they were built for. */
+const builtFrames = new WeakMap<CompiledSprite, { body: SkImage; head: SkImage | null; frames: ReadyOp[][] }>()
+
+/**
+ * Attaches images and paints to a compiled action's draw list. Built once per action and kept, so a re-render
+ * caused by one sprite changing hands every other sprite the same frame lists as before.
+ */
+function readyFrames(compiled: CompiledSprite, body: SkImage, head: SkImage | null): ReadyOp[][] {
+  const built = builtFrames.get(compiled)
+  if (built && built.body === body && built.head === head) return built.frames
+  const frames = compiled.frames.map((ops) =>
+    ops.flatMap((op): ReadyOp[] => {
+      const image = op.from === 'body' ? body : head
+      if (image === null) return []
+      const { from: _from, tint, dst, ...placed } = op
+      return [{ ...placed, dst: { ...dst, x: dst.x - TIE_NUDGE, y: dst.y - TIE_NUDGE }, image, paint: paintFor(tint) }]
+    })
+  )
+  builtFrames.set(compiled, { body, head, frames })
+  return frames
+}
+
+/**
+ * Draws a whole scene of animated sprites in one Skia canvas. All sprites share one clock; on every display frame
+ * a worklet picks each sprite's frame from the clock and records the draw calls into one picture, so React does
+ * not re-render while things animate. Sprites lower on the screen are drawn over those above them.
+ */
+export function SpriteCanvas({ width, height, sprites, children }: SpriteCanvasProps) {
+  const cacheVersion = useSheetImages(sprites.flatMap((sprite) => [sprite.sheet, sprite.head]))
+  const clock = useClock()
+  const wrapper = useSrgbBuffer()
+  /** The `spriteNowMs()` time at which `clock` read zero. */
+  const [originMs] = useState(spriteNowMs)
+
+  const { ready, missing } = useMemo(() => {
+    const drawn: ReadySprite[] = []
+    const placeholders: SpriteSpec[] = []
+    for (const sprite of [...sprites].sort((a, b) => a.y - b.y)) {
+      const plan = planSprite({
+        sheet: sprite.sheet?.json ?? null,
+        head: sprite.head?.json ?? null,
+        label: sprite.label,
+        group: sprite.group,
+        facing: sprite.facing
+      })
+      if (plan.kind === 'placeholder' || (sprite.sheet && spriteCache.state(sprite.sheet) === 'failed')) {
+        placeholders.push(sprite)
+        continue
+      }
+      const body = sprite.sheet ? spriteCache.get(sprite.sheet) : null
+      const head = sprite.head ? spriteCache.get(sprite.head) : null
+      // Still loading: nothing is drawn for a moment, then the cache re-renders this component.
+      if (body === null) continue
+      const frames = readyFrames(plan.compiled, body, head)
+      drawn.push({
+        frames,
+        delayMs: plan.compiled.delayMs,
+        mode: sprite.mode ?? plan.compiled.mode,
+        durationMs: sprite.durationMs ?? null,
+        startedAtMs: sprite.startedAtMs,
+        frozenFrame: sprite.frame === undefined ? -1 : Math.max(0, Math.min(sprite.frame, frames.length - 1)),
+        x: sprite.x,
+        y: sprite.y,
+        scale: sprite.scale ?? 1
+      })
+    }
+    return { ready: drawn, missing: placeholders }
+    // `cacheVersion` is listed so the lists are rebuilt when a sheet finishes loading.
+  }, [sprites, cacheVersion])
+
+  const picture = useDerivedValue(() => {
+    'worklet'
+    const nowMs = originMs + clock.value
+    return createPicture((canvas) => {
+      for (const sprite of ready) {
+        const index =
+          sprite.frozenFrame >= 0
+            ? sprite.frozenFrame
+            : frameIndexOf(sprite.frames.length, sprite.delayMs, nowMs - sprite.startedAtMs, sprite.mode, sprite.durationMs)
+        const ops = sprite.frames[index]
+        if (ops === undefined) continue
+        canvas.save()
+        canvas.translate(sprite.x, sprite.y)
+        canvas.scale(sprite.scale, sprite.scale)
+        for (const op of ops) {
+          canvas.save()
+          canvas.translate(op.x, op.y)
+          if (op.rotationDeg !== 0) canvas.rotate(op.rotationDeg, 0, 0)
+          canvas.scale(op.scaleX, op.scaleY)
+          canvas.drawImageRectOptions(op.image, op.src, op.dst, FilterMode.Nearest, MipmapMode.None, op.paint)
+          canvas.restore()
+        }
+        canvas.restore()
+      }
+    })
+  }, [ready, originMs])
+
+  return (
+    <View ref={wrapper} style={{ width, height }}>
+      <Canvas style={{ width, height }}>
+        <Picture picture={picture} />
+      </Canvas>
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        {missing.map((sprite) => (
+          <View key={sprite.key} style={[styles.placeholder, { left: sprite.x - PLACEHOLDER_WIDTH / 2, top: sprite.y - PLACEHOLDER_FEET }]}>
+            <Placeholder label={sprite.label} />
+          </View>
+        ))}
+        {children}
+      </View>
+    </View>
+  )
+}
+
+/** The placeholder is centred on the sprite's spot, with its box standing where the feet would be. */
+const PLACEHOLDER_WIDTH = 96
+const PLACEHOLDER_FEET = 56
+
+const styles = StyleSheet.create({
+  placeholder: { position: 'absolute', width: PLACEHOLDER_WIDTH, alignItems: 'center' }
+})
