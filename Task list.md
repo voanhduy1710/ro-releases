@@ -21,7 +21,28 @@ Stage 2 — rules core (branch stage-2-rules-core, plan docs/superpowers/plans/2
 - ✅ Task 12 simulator + speed benchmark (Sonnet)
 - ✅ Stage 2 integration, review, report to Lead Dev bot (main agent) — 664 tests pass, typecheck clean, simulator run by hand
 - ⚠️ Carried into stage 3: arrows cannot be worn through commands (ammunition is a stack, equip takes pieces); full heal after each fight is a stand-in; exp goes to the first fighter only; target choice is first-living; search time between fights may be short (tunable); save not yet run on phone or exe
-- Stage 3 … 7: lists added when each stage starts
+
+Stage 3 — first playable APK (branch stage-3-first-playable, plan docs/superpowers/plans/2026-11-20-stage-3-first-playable.md)
+
+Lead Dev bot's instructions for stage 3 (2026-11-21): build first what needs nothing from the owner; make screen
+mockups and send them to the Lead Dev bot; if the owner has not answered when the rules are done, build screens from
+the plan's defaults and mark them ⚠️ "awaiting owner review"; do NOT install the Android SDK (owner handles build
+tools, phone, GitHub token and PAT) — when the APK step is reached without them, report and stop that step only.
+
+- ✅ Check the stage 3 plan against what stage 2 produced; fix the plan in place (Fable)
+- Task 1 Android tools, app skeleton, signed APK, installer check (Fable)
+- Task 2 data and art into the app; game-data loader split first (Sonnet)
+- Task 3 sprite renderer (Fable)
+- Task 4 UI kit and mockups (Sonnet)
+- Task 5 store and game loop; Hermes self-test (Fable)
+- Task 6 rules: skills, rule list, consumables, sit and regen, arrows (Fable)
+- Task 7 rules: travel, town, shops, restock (Fable)
+- Task 8 screens: 8a Fight, 8b Character, 8c Storage / Map picker / More (Sonnet)
+- Task 9 character creation; stand-in job change (Sonnet)
+- Task 10 local save (Fable)
+- Task 11 updater, release script, key handling (Fable)
+- Task 12 release 0.1.0 and install on the phone (Fable)
+- Stage 4 … 7: lists added when each stage starts
 
 ## 2026-11-20 — "Create full solid implementation plan first"
 

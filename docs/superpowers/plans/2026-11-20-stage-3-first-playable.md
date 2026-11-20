@@ -23,20 +23,115 @@ emulator image.
 **Contract:** `docs/superpowers/plans/2026-11-20-roadmap-and-contract.md` Part A. Stage 2's plan is the source for
 anything game-core already has; see "Needs from earlier stages" at the end.
 
+## Checked against stage 2 on 2026-11-21
+
+Checked against the code in `packages/game-core` (664 tests), `packages/game-data`, `tools/sim`, the generated data
+and `assets-out`. Each line is one correction made in this file.
+
+1. **Owner gate removed for this run** (owner's instruction 2026-11-21): mockups are still made and saved, but the
+   screens are built from the plan's default look without waiting and marked "for owner's review" (Tasks 4, 8).
+2. "Needs the owner" now says which tasks need nothing from the owner and what blocks the rest.
+3. Every task heading carries a recommended model; "Order and parallel work" corrected (Task 5 does not need
+   Task 3; all game-core work is one agent at a time; the game-data split comes first).
+4. `advance(state, data, dtMs, watch?, { collectEvents })`: `watch` filters events by party, a fraction of `dtMs`
+   is dropped (the loop keeps the remainder), catch-up slices pass `collectEvents: false` (Task 5).
+5. Event list fixed: stage 2 has `attack`, `death`, `encounterStart`, `encounterEnd`, `exp`, `expLoss`, `levelUp`,
+   `drop`. `expLoss` exists (the plan's new `expLost` is dropped); `attack` / `death` carry `partyId`; `death`
+   names a combatant `id`; `exp` names the character, not the monster (Tasks 6, 8a).
+6. An `attack` event is the moment the blow lands, and a swing lasts `attackMotionMs` (half of `attackDelayMs`;
+   `Job.baseAttackDelay` is that swing time). Animation lengths in Tasks 3 and 8a changed from "attack delay".
+7. HP and SP during a fight live only in the `Encounter`, which screens may not read: the new events must carry
+   the resulting HP / SP (Task 6), and the bars are drawn from events (Task 8a).
+8. Stand-in `restoreAfterFight` (full heal after every fight, `engine/advance.ts`) is replaced in Task 6; its
+   death half in Task 7. Exp to the first fighter only and first-living targeting stay until stage 4 Task 2
+   (harmless with one character).
+9. Statuses: `Combatant.statuses` is `Record<name, CombatantStatus>` with `endsAtMs` (not a list with
+   `untilMs`); fighters are rebuilt for every fight, so buffs that outlast a fight need `Character.statuses`
+   (Task 6).
+10. `SkillRule` keeps stage 2's `id`; `chooseAction` takes the `Character` (a `Combatant` has no skills, rules
+    or carried items) (Task 6).
+11. Passive skills go through `passiveAdjustments` (`derive/passives.ts`) and the two mastery extension points
+    in `combat/physical.ts`; they are not new files (Task 6).
+12. Weight and death penalty already exist (`Derived.weightLimit` / `weightCarried`, `deathPenalty`): Task 6
+    uses them; `items/weight.ts` and `fight/death.ts` are dropped from its file list.
+13. First Aid is a quest skill that `learnSkill` refuses; Basic Skill must be learnable and at level 9 before
+    the 1st-job tree opens (`effectiveTree`). Both decided in Tasks 6 and 9.
+14. **Arrows:** decided in Task 6 — `Character.ammo` (an item id) and a new `equipAmmo` command; `createNewGame`
+    starts with `unlockedArrows: [1750]` (stage 2 starts it empty and ammunition could not be worn at all).
+15. Save: stage 3 changes the shape of `GameState`, so `CURRENT_SAVE_VERSION` (in `save/migrate.ts`) goes to 2
+    with a migration and `save/validate.ts` learns the new fields (Tasks 6, 7, 9, 10).
+16. `advance` only knows fights and `nextEncounterAtMs`: every new activity (resting, travelling, restocking)
+    must carry its own due time in the state and be added to `dueAtOf` (Tasks 6, 7).
+17. `startEncounter(players, monsters, nowMs, data)`; the approach time is added to the monster's entry in
+    `Encounter.next` (Task 6). `Encounter.nowMs` is the time of the last action.
+18. File lists of Tasks 6 and 7 now name the stage 2 files they change.
+19. Crowding: `effectiveCount`, `crowding`, `searchMs`, `pickMonster`, `hasMonsters` exist in
+    `world/crowding.ts`; `pickMonster` may return `undefined`; `pickEncounter(map, rng, data)` returns a list.
+20. `setPartyMap { partyId, map }` replaces `setTargetMap { characterId, map }`; the callers to change are
+    listed (benchmark, simulator, three test files) (Task 7).
+21. **Towns:** 17 town maps hold a Wild Rose (id 1261) and stage 2 accepts them as farming maps. Decided in
+    Task 7: `setPartyMap` refuses a town; farmable maps are 326, not 343 (Tasks 7, 8c).
+22. `GameData` has `shopsOn(map)` and no way to list all maps or shops: Task 7 adds `maps()` and `shops()`.
+    Shop prices are `ShopItem.price` (equal to `Item.buy` in all 186 shops today).
+23. `setRates` accepts 0 to 100,000; refusing 0 is the app field's own rule (Task 8c). No command turns
+    `settings.debug` on: Task 7 adds `setDebug`.
+24. `@ro-idle/game-data`'s index re-exports the Node loaders (`node:fs`, `import.meta.url`) and game-core
+    imports values from it, so Metro cannot bundle game-core as it stands: Task 2 moves the loaders to
+    `@ro-idle/game-data/node` first.
+25. `GameDataFiles` has 20 files including `statuses.json`; the manifest's real shape and the gender mapping
+    (`'Male'` → `m`) are written into Task 2.
+26. `createCharacter` exists as a command and makes the one-member party itself (Task 9).
+27. `parseSave`: a paste cut at a length that is not a multiple of 4 comes back as `notBase64`, which the plan
+    mapped to "not a save"; `importSave` now decides by the `H4sI` start (Task 10).
+28. Hermes: determinism and speed self-test added to Task 5, save round trip to Task 10, both repeated on the
+    phone in Task 12 (stage 2 ran only on Node).
+29. Time between fights (1.4 s on `pay_dun00`): looked at in Task 7's simulator step and Task 12's playtest;
+    the formula is not changed, only the tunables may be.
+30. pnpm 11 keeps settings in `pnpm-workspace.yaml` (there is no `.npmrc`); test count is 664 (Task 1).
+31. "Needs from earlier stages" 1–7: each is now "exists as …" or a named step.
+
+**Still open** (could not be settled from the code):
+
+- 60 of the 326 farmable maps have no warp route from Prontera. Most are quest, PvP and training maps, but
+  some are real (`moscovia`, `ayo_dun01`, `alde_dun04`, `gld_dun01`–`04`); Kafra and NPC travel come in stage 4
+  Task 10. Until then they show as not reachable.
+- Whether `npc` warps that ask for zeny, items or quest progress should count as free connections (`Warp.via`
+  does not say what the NPC asks).
+- Whether Metro resolves the workspace packages as they are (`exports` pointing at `.ts` sources, imports with
+  the `.ts` extension, `fflate`). Proved or fixed in Task 2's first run on the emulator.
+- Whether game-core gives identical results on Hermes (it uses `Math.sqrt`, `Object.hasOwn`, typed arrays,
+  `String.fromCharCode.apply`). Task 5's self-test answers it.
+- How buffs change a fighter's numbers in the middle of a fight (`Combatant` values are final for the fight);
+  Task 6 names a default, the implementer may find a better seam.
+- Owner's review, after the build: the look of the screens, First Aid given at creation, plain Arrow unlocked
+  from the start, towns refused as farming maps.
+
 ## Needs the owner
 
-1. **Approve the mockups** of the six stage 3 screens (Task 4). No screen is built before that.
+**Owner's instruction for this run (2026-11-21): owner decisions do not block.** Where a step waited for an
+approval, the plan's default is built and marked for review afterwards.
+
+| Tasks | Needs from the owner |
+|---|---|
+| 2, 3, 4, 5, 6, 7, 8, 9, 10 | **Nothing — can start now.** |
+| 1 | Nothing for the tools, the app skeleton, the key and the installer check on the emulator. The phone half of the installer check waits for step 4 and may be done as late as Task 12. |
+| 11 | Code and unit tests: nothing. The first step (real download) and the emulator check wait for steps 2 and 3. |
+| 12 | Steps 2, 3 and 4. |
+
+1. **Review the mockups and the built screens** (Tasks 4, 8) — afterwards, not before. Changes asked for become
+   follow-up points in `Task list.md`.
 2. **Create a read-only GitHub token** for the update check: fine-grained personal access token, repository
    `voanhduy1710/ro-mobile-game` only, permission *Contents: read*, longest expiry offered. Save it as
    `C:\rAthena\secrets\update-token.txt` (one line). When it expires the popup stops working until a build with a
    new token is installed by hand.
-3. **Put the push token back** (`C:\rAthena\PAT`, design open point 4) — `gh release create` needs it or a `gh auth
-   login`.
+3. **Put the push token back** (`C:\rAthena\PAT`, design open point 4; missing since 2026-11-20) — `gh release
+   create` needs it or a `gh auth login`.
 4. **Phone steps:** enable developer options + USB debugging once; plug the phone in for Task 1 and Task 12; on the
    first in-app update, allow "Install unknown apps" for RO Idle when Android asks.
 5. **Back up the signing key** made in Task 1 (`secrets/android-release.keystore` + `secrets/android-signing.env`)
    somewhere outside this PC. If it is lost, no later APK can update the installed one.
-6. Accept the installs on this PC: JDK 17, Android SDK command-line tools, an emulator image (about 6 GB).
+6. The installs on this PC go ahead without asking (JDK 17, Android SDK command-line tools, an emulator image,
+   about 6 GB); `docs/dev-setup.md` lists them so the owner can remove them.
 
 ## Risks, and the cheapest early test for each
 
@@ -52,11 +147,20 @@ anything game-core already has; see "Needs from earlier stages" at the end.
 
 ## Order and parallel work
 
-- **Track A (app, sequential):** 1 → 2 → 3 → 5 → 8 → 9 → 10 → 11 → 12.
-- **Track B (rules, game-core only):** 6 → 7. Runs in parallel with Track A tasks 1–5; needs only stage 2.
-- **Track C (look):** 4. Mockups start at once (they need only `assets-out`); the UI kit half needs Task 1.
-- Task 8 needs 3, 4 (approved), 5, 6, 7. Tasks 8a / 8b / 8c can be built by three agents at once.
-- Tasks 10 and 11 can run in parallel with 8 and 9 once Task 5 is done.
+- **First, alone (minutes):** Task 2's first step, the game-data loader split. It touches import lines in
+  game-core's test loader and in the tools, so it is done before anything else starts.
+- **Then three tracks at once:**
+  - **Track A (app):** 1 → 2 → (3 and 5 in parallel; both need only 2) → 8 → 9 (app half) → 12.
+  - **Track B (rules, game-core, one agent at a time because the tasks change the same files —
+    `engine/advance.ts`, `state/types.ts`, `engine/command-types.ts`, `save/migrate.ts`):** 6 → 7 → 9 (game-core
+    half: `changeJob`). Needs only stage 2; runs beside Track A tasks 1–5.
+  - **Track C (look):** 4. Extraction and mockups start at once (they need `assets-out` and the RO client
+    folder); the UI kit half needs Task 1.
+- Task 8 needs 3, 4, 5, 6, 7 (mockups made, not approved). Tasks 8a / 8b / 8c can be built by three agents at
+  once.
+- Tasks 10 and 11 can run in parallel with 8 and 9 once Task 5 is done. Task 10's old-save test needs the save
+  shape of Tasks 6, 7 and 9 to be final. Task 11's code needs nothing from the owner; its live checks do.
+- Task 12 is last and needs the owner's token, push token and phone.
 
 ## Global Constraints
 
@@ -66,6 +170,8 @@ anything game-core already has; see "Needs from earlier stages" at the end.
 - Tunables are written in CAPITALS in this plan so they stand out; in code they are camelCase fields of stage 2's
   `tuning` object (`SEARCH_PATH_FACTOR` → `tuning.searchPathFactor`).
 - Screens contain no game rules and never look inside an `Encounter`; they draw from `GameEvent`s and `GameState`.
+- Every change to the shape of `GameState` (Tasks 6, 7, 9) goes into the one migration from save version 1 to 2 in
+  `save/migrate.ts` and into `save/validate.ts`. After 0.1.0 is released, each change is a new version.
 - Portrait only. Android only. Package id `com.voanhduy.roidle`, app name `RO Idle` (builder's call).
 - No art, no generated data, no key, no token in git: `apps/mobile/assets/game/`, `secrets/`, `apps/mobile/android/`
   are git-ignored.
@@ -89,9 +195,9 @@ anything game-core already has; see "Needs from earlier stages" at the end.
 
 ---
 
-### Task 1: Android tools, app skeleton, signed APK, installer check — difficulty 6/10
+### Task 1: Android tools, app skeleton, signed APK, installer check — difficulty 6/10 (Fable)
 
-**Files:** `.npmrc`, `.gitignore`, `secrets/` (git-ignored), `apps/mobile/{package.json,app.json,app.config.js,
+**Files:** `pnpm-workspace.yaml`, `.gitignore`, `secrets/` (git-ignored), `apps/mobile/{package.json,app.json,app.config.js,
 index.js,metro.config.js,tsconfig.json,vitest.config.ts}`, `apps/mobile/app/{_layout.tsx,index.tsx}`,
 `apps/mobile/plugins/android-release-signing.js`, `apps/mobile/src/app-update/apk-install.android.ts`,
 `tools/release/{make-keystore.mjs,build-android.mjs}`, `docs/dev-setup.md`.
@@ -115,8 +221,10 @@ index.js,metro.config.js,tsconfig.json,vitest.config.ts}`, `apps/mobile/app/{_la
 
 - [ ] Install the tools; write `docs/dev-setup.md` while doing it. `java -version` shows 17; `adb devices` lists the
   emulator.
-- [ ] Set `node-linker=hoisted` in `.npmrc` (builder's call: the layout React Native's Gradle and Metro expect).
-  `pnpm install && pnpm test && pnpm typecheck` still pass (104 tests of stage 1 plus stage 2's).
+- [ ] Set `nodeLinker: hoisted` in `pnpm-workspace.yaml` (builder's call: the layout React Native's Gradle and
+  Metro expect; pnpm 11 keeps its settings there, this repo has no `.npmrc`, and native packages that run install
+  scripts must be added to `allowBuilds`). `pnpm config get node-linker` says `hoisted`;
+  `pnpm install && pnpm test && pnpm typecheck` still pass (664 tests after stage 2).
 - [ ] Unit test `android-release-signing.test.ts`: the patch function applied to Expo's current `build.gradle`
   template adds the release config once (applying twice changes nothing) and throws on a template without the
   `signingConfigs.debug` line.
@@ -128,21 +236,37 @@ index.js,metro.config.js,tsconfig.json,vitest.config.ts}`, `apps/mobile/app/{_la
   install`; `adb push` 0.0.2 to Download; tap the button. Expected on the emulator *and* on the owner's phone:
   Android asks once for the unknown-apps permission, then installs, and the app reopens as 0.0.2. Then build 0.0.3
   with the debug key: Android must refuse it. Write what each Android version asked for into `docs/dev-setup.md`.
+  The emulator half closes this task; the phone half needs the owner's phone and may wait until Task 12 (mark it
+  ⚠️ in `Task list.md` until done).
 - [ ] Commit.
 
-### Task 2: Data and art into the app — difficulty 5/10
+### Task 2: Data and art into the app — difficulty 5/10 (Sonnet)
 
 **Files:** `apps/mobile/scripts/copy-game-assets.mjs`, `apps/mobile/assets/game/` (generated),
 `apps/mobile/src/data/{game-data.ts,asset-index.ts,map-names.ts}`, tests beside;
-`tools/asset-extract/src/tables.ts` (+ `cli.ts`), `packages/game-data/src/bundle.ts`.
+`tools/asset-extract/src/tables.ts` (+ `cli.ts`), `packages/game-data/{package.json,src/index.ts,src/bundle.ts}`,
+and the import lines of the Node loaders' users (`packages/game-core/src/data/test-data.ts`, `tools/sim`,
+`tools/asset-extract`, `tools/data-import`).
 
 **Interfaces:**
-- Consumes: `createGameData(files: GameDataFiles): GameData` (contract A4); `assets-out/manifest.json`.
+- Consumes: `createGameData(files: GameDataFiles): GameData` (exists, `game-core/src/data/game-data.ts`).
+  `GameDataFiles` (`game-data/src/files.ts`) has 20 keys, `statuses.json` among them; `createGameData` reads 17
+  of them (all but `pets.json`, `homunculus.json` and `mercenaries.json`, which the bundle may leave as empty
+  values until stage 6 to save size — builder's call). `assets-out/manifest.json`, real shape:
+  `monsters[AegisName] = { id, sprite, resolvedBy, json, image }` (939 names over 570 sheets),
+  `items[itemId] = { aegisName, resolvedBy, image }`, `players.bodies['<Job>_<m|f>'] = { job, gender, json,
+  image }` (84), `players.heads['<style>_<m|f>'] = { style, gender, json, image }` (62: styles 1–31).
 - Produces:
+  - **The loader split (first step, before any other task):** `packages/game-data/src/index.ts` no longer
+    re-exports `load.ts`; `package.json` gets `"exports": { ".": "./src/index.ts", "./node": "./src/load.ts",
+    "./bundle": "./src/bundle.ts" }`. Why: `load.ts` imports `node:fs` and uses `import.meta.url`, and game-core
+    imports values (`STATS`, `BONUS_SHAPES`) from the index, so today every bundle of game-core drags the Node
+    loaders in.
   - `pnpm assets:extract tables` → `assets-out/tables/map-names.json` (`{ [mapName]: displayName }`, read from the
     client's `data\mapnametable.txt`). Why: `maps.json` has only internal names (`prt_fild08`).
   - `packages/game-data/src/bundle.ts`: `export const gameDataFiles: GameDataFiles` built from static JSON imports
-    (no `fs`), for Metro and the web build. The Node loaders stay as they are.
+    (no `fs`), for Metro and the web build; reached only as `@ro-idle/game-data/bundle`, never from the index (Node
+    tools must not load 8.9 MB of JSON by accident). The Node loaders keep their code and move to `/node`.
   - `copy-game-assets.mjs`: copies sheets, sprite JSON, icons and tables into `apps/mobile/assets/game/` and writes
     `asset-index.generated.ts` with one static `require` per file. Runs before `mobile:start` and `mobile:apk`.
   - `getGameData(): GameData` (built once, memoised).
@@ -150,21 +274,31 @@ index.js,metro.config.js,tsconfig.json,vitest.config.ts}`, `apps/mobile/app/{_la
     `headSheet(style, gender): SheetRef | null`, `itemIcon(itemId): number | null`, where
     `SheetRef = { image: number; json: SheetJson }` (`number` = Metro asset id) and `SheetJson` is the type from
     `tools/asset-extract/src/sprite/sheet.ts`, moved to `packages/game-data/src/types/sheet.ts` so the app can
-    import it.
+    import it. `gender` here is the state's `Character['gender']` (`'Male' | 'Female'`); the index maps it to the
+    files' `m` / `f`. `job` is the job name as in `jobs.json` (`Swordman`).
   - `mapDisplayName(map: string): string` (falls back to the internal name).
 
+- [ ] **First step, alone:** the loader split. `pnpm test && pnpm typecheck` pass (664 tests) and
+  `pnpm sim --job Swordman --level 30 --stats str=35,agi=20,dex=20 --weapon Blade_ --map pay_dun00 --hours 1`
+  still runs.
 - [ ] Tests (node, against the real generated files): `gameDataFiles['mobs.json'].length === 1004`;
+  `gameDataFiles['statuses.json'].length` is above 0 and `createGameData(gameDataFiles).status('Blessing')` is set
+  (take the name from the file if the spelling differs);
   `assetIndex.monsterSheet('ANUBIS')` has 33 sprites and an `idle` action of 7 frames at 62.5 ms;
-  `monsterSheet('EMPELIUM')` is `null`; `itemIcon(501)` is set; `bodySheet('Swordman','m')` is set and its first
-  idle frame has anchor `[1, -56]`; `mapDisplayName('prt_fild08')` is not `'prt_fild08'`.
-- [ ] Implement; run the copy script; the app starts on the emulator and logs `1004 monsters, 570 monster sheets`.
+  `monsterSheet('EMPELIUM')` is `null`; `itemIcon(501)` is set; `bodySheet('Swordman','Male')` is set and its
+  first idle frame has anchor `[1, -56]`; `headSheet(31,'Female')` is set and `headSheet(32,'Female')` is `null`;
+  `mapDisplayName('prt_fild08')` is not `'prt_fild08'`.
+- [ ] Implement; run the copy script; the app starts on the emulator and logs `1004 monsters, 570 monster sheets`
+  and `createNewGame(1).version` — the first time game-core runs under Metro and Hermes. If Metro cannot resolve
+  the workspace packages (`exports` pointing at `.ts` sources, `.ts` import endings, `fflate`), fix it in
+  `metro.config.js` and write the fix into `docs/dev-setup.md`; game-core's sources are not changed for it.
 - [ ] **Measure (risks 3 and 6):** release APK size, cold `mobile:apk` time, launch-to-first-screen on the phone.
   Write the three numbers into `docs/dev-setup.md`. If the APK is over 200 MB or start is over 3 s: stop and apply
   the fallback — sheets for monsters that appear in no `spawns.json` entry are left out (they cannot be met), and
   the game JSON is loaded lazily per file. Re-measure.
 - [ ] Commit.
 
-### Task 3: Sprite renderer — difficulty 7/10
+### Task 3: Sprite renderer — difficulty 7/10 (Fable)
 
 **Files:** `apps/mobile/src/render/{sheet-math.ts,action-map.ts,sprite-cache.ts,SpriteView.tsx,DamageNumber.tsx,
 Placeholder.tsx}`, `apps/mobile/app/debug/sprites.tsx`, tests beside the `.ts` files.
@@ -174,7 +308,9 @@ Placeholder.tsx}`, `apps/mobile/app/debug/sprites.tsx`, tests beside the `.ts` f
 - Produces:
   - `pickAction(sheet: SheetJson, group: string, facing: number): SheetAction | null`
   - `frameIndexAt(action: SheetAction, elapsedMs: number, mode: 'loop' | 'once', durationMs?: number): number` —
-    `durationMs` stretches the whole action (attacks play in the attacker's real attack delay).
+    `durationMs` stretches the whole action (attacks play in the attacker's real swing time, `attackMotionMs`,
+    which is half of the time between two attacks: a character's from `computeDerived(...).attackMotionMs`, a
+    monster's from `data.mob(mobId).attackMotion`).
   - `hitFrameMs(action: SheetAction, durationMs?: number): number` — time of the frame whose sound is `atk`; the
     middle of the action when there is none.
   - `layerMatrix(layer: SheetLayer): { x: number; y: number; mirror: boolean; scaleX: number; scaleY: number;
@@ -185,9 +321,10 @@ Placeholder.tsx}`, `apps/mobile/app/debug/sprites.tsx`, tests beside the `.ts` f
     (`kind: 'normal' | 'critical' | 'miss' | 'heal' | 'taken'`), `<Placeholder label />`.
   - `spriteCache.get(ref: SheetRef): SkImage | null` — least-recently-used, at most `SPRITE_CACHE_MAX = 24` sheets.
 - Decisions (builder's call): monsters are drawn with facing 0 (towards the viewer), players with facing 4 (back
-  view); idle and sit show frame 0 only (the other frames are head turns); the app starts an attack animation when
-  the `attack` event arrives and shows the number at `hitFrameMs`, so pictures trail the numbers by less than one
-  attack motion and the engine needs no extra event.
+  view); idle and sit show frame 0 only (the other frames are head turns). Stage 2's `attack` event is the moment
+  the blow lands (the swing began `attackMotionMs` earlier, and nothing announces a swing): the app starts the
+  attack animation when the event arrives and shows the number at `hitFrameMs`, so pictures trail the engine by
+  less than one swing and the engine needs no extra event.
 
 - [ ] Tests on real JSON: ANUBIS `attack` facing 0 has 12 frames; `frameIndexAt(idle, 62.5 * 7 + 10, 'loop')` is 0;
   `frameIndexAt(die, 99999, 'once')` is 22; with `durationMs: 600` an attack of 12 frames shows frame 6 at 300 ms;
@@ -205,7 +342,7 @@ Placeholder.tsx}`, `apps/mobile/app/debug/sprites.tsx`, tests beside the `.ts` f
   not, write what failed into the stage 7 plan's risk table now; do not fix it in this stage.
 - [ ] Commit.
 
-### Task 4: UI kit from RO's window art; mockups — difficulty 5/10
+### Task 4: UI kit from RO's window art; mockups — difficulty 5/10 (Sonnet)
 
 **Files:** `tools/asset-extract/src/ui.ts` (+ `cli.ts`, manifest section `ui`), `docs/mockups/stage-3/*.html`,
 `apps/mobile/src/ui/{RoWindow.tsx,RoButton.tsx,RoBar.tsx,RoTabs.tsx,RoList.tsx,RoItemIcon.tsx,RoText.tsx,
@@ -221,8 +358,12 @@ RoDialog.tsx,theme.ts}`, tests beside.
   `character-equipment`, `character-skills`, `character-rules`, `storage`, `map-picker`, `more`,
   `character-creation`, `update-popup`.
 
-- [ ] Extract the UI art; open each mockup in a browser; send screenshots to the owner.
-- [ ] **Gate:** the owner's answer is recorded in `Task list.md`. Changes asked for are made in the mockups first.
+- [ ] Extract the UI art; open each mockup in a browser; save a screenshot of each to
+  `docs/mockups/stage-3/<screen>.png` (git-ignored, they contain art) and send them to the owner.
+- [ ] **No gate in this run** (owner's instruction 2026-11-21): the mockups as made are the default look, and
+  Task 8 builds from them without waiting. Add one line to `Task list.md`: "⚠️ Mockups and screens of stage 3 built
+  on the plan's default — for owner's review". Changes the owner asks for later are made in the mockup first, then
+  in the screen.
 - [ ] Component tests (vitest + happy-dom + react-native-web): `RoBar` at 50 / 200 has a fill of 25% width;
   `RoButton` calls `onPress` once and not when `disabled`; `RoItemIcon` with no art shows the item's name;
   `RoList` with 50,000 rows mounts fewer than 40 row components.
@@ -230,68 +371,135 @@ RoDialog.tsx,theme.ts}`, tests beside.
   font size, buttons at least 44 dp high.
 - [ ] Commit.
 
-### Task 5: Store and game loop; background and foreground — difficulty 5/10
+### Task 5: Store and game loop; background and foreground — difficulty 5/10 (Fable)
 
 **Files:** `apps/mobile/src/store/{game-store.ts,game-loop.ts,feed.ts,elapsed.ts}`, tests beside;
-`apps/mobile/app/_layout.tsx`.
+`apps/mobile/app/_layout.tsx`, `apps/mobile/app/debug/self-test.tsx`,
+`packages/game-core/src/engine/self-test.ts` (+ test).
 
 **Interfaces:**
-- Consumes: `advance`, `applyCommand`, `createNewGame` (contract A4).
+- Consumes (all exist in stage 2):
+  `advance(state, data, dtMs, watch?: readonly PartyId[], options?: { collectEvents?: boolean })` — only parties
+  in `watch` report events; `dtMs` is cut to whole milliseconds; the state returned shares every part that did not
+  change, so selectors stay cheap. `applyCommand(state, data, command): { state, error }` — a refused command
+  returns the very state it was given. `createNewGame(seed)` — the app picks the seed (wall clock) once per new
+  game. `runBenchmark(data, nowMs)`.
 - Produces:
   - `useGame` (zustand): `{ state: GameState; data: GameData; feed: FeedEntry[]; watchPartyId: PartyId;
     dispatch(command: Command): CommandError | null; step(realDtMs: number): void;
     replaceState(state: GameState): void }`.
+    `step` calls `advance(state, data, whole, [watchPartyId])`, where `whole` is the whole milliseconds of
+    `realDtMs` plus the fraction kept from the frame before (frame times are fractions; `advance` would drop them
+    and the game would run slow).
   - `FeedEntry = { atMs: number; event: GameEvent }`; the feed keeps the newest 200.
   - `elapsedSince(lastWallMs: number, nowWallMs: number): number` — never negative.
   - `planFrame(dtMs: number): { kind: 'frame'; dtMs: number } | { kind: 'catchUp'; gapMs: number }` — a gap above
     `FRAME_DT_MAX_MS = 250` is a catch-up.
   - `runCatchUp(gapMs: number, onProgress: (doneMs: number) => void): Promise<{ coveredMs: number }>` — stage 3
-    stand-in for `catchUp`: `advance` in slices of 60 s of game time, yielding to the UI every 50 ms of work,
+    stand-in for `catchUp`: `advance` with `{ collectEvents: false }` in slices of 60 s of game time, yielding to
+    the UI every 50 ms of work,
     stopping after `CATCHUP_REAL_BUDGET_MS = 8_000` of real work (builder's call). What was not covered is dropped
     and the dialog says so ("away 9 h 10 min, calculated 6 h 02 min — full offline progress comes in 0.2.0").
   - Loop: `requestAnimationFrame`; stops when `AppState` is not `active`; on return calls `planFrame` with the
     wall-clock gap.
+  - `selfTest(data): string` in game-core (pure): a new game with seed 1, a fixed list of commands (create a
+    character, debug level 30 Swordman, a Blade, `pay_dun00`), one game hour of `advance` in a single call, then
+    `serializeSave` of the result. A Node test pins the text's length and a checksum of it, and proves that 3,600
+    calls of 1,000 ms give the same text.
 
 - [ ] Tests: `elapsedSince(1000, 400)` is 0 (Review Focus 2); `planFrame(16)` is a frame, `planFrame(251)` a
-  catch-up; `dispatch` of a refused command leaves `state` identical (same reference) and returns the error;
+  catch-up; three `step(16.4)` calls hand `advance` 16, 16 and 17; `dispatch` of a refused command leaves `state`
+  identical (same reference) and returns the error;
   after 250 events the feed has 200 and the oldest is event 51; with a fake clock, `runCatchUp(3_600_000)` calls
   `advance` 60 times with 60,000 and reports `coveredMs` 3,600,000; with a fake clock that burns the budget it
   stops early and reports less.
 - [ ] Implement. Emulator: a debug line shows game clock and frames per second; put the app in the background for
   2 minutes, return: the clock jumped by about 120,000 ms and a "while you were away" dialog appeared.
+- [ ] **Hermes proof (stage 2 ran only on Node; contract A2 promises the same result on phone, exe and PC):**
+  emulator, release build, **Debug → Self-test**: the text of `selfTest` has the length and checksum the Node test
+  pinned, and `runBenchmark(data, Date.now)` shows its fights and milliseconds (Node on this PC: 8 game hours in
+  about a quarter of a second). Write both into `docs/dev-setup.md`. A difference is a blocker: find the
+  operation that differs and fix it in game-core with a test. If 8 game hours take more than 2 s on the phone,
+  lower the catch-up promise in the away dialog, not the rules.
 - [ ] Commit.
 
-### Task 6: Rules — skills, rule list, consumables, weight, sit and regen, death — difficulty 8/10
+### Task 6: Rules — skills, rule list, consumables, weight, sit and regen, death — difficulty 8/10 (Fable)
 
-**Files (game-core):** `src/skills/{pipeline.ts,novice.ts,swordman.ts,mage.ts,archer.ts,acolyte.ts,merchant.ts,
-thief.ts}`, `src/statuses/{registry.ts,buffs.ts}`, `src/rules/{skill-rules.ts,rest.ts}`,
-`src/items/{consumables.ts,weight.ts}`, `src/fight/{approach.ts,death.ts}`, `src/tuning.ts`, tests beside.
+**Files (game-core), new:** `src/skills/{pipeline.ts,novice.ts,swordman.ts,mage.ts,archer.ts,acolyte.ts,
+merchant.ts,thief.ts}`, `src/statuses/{registry.ts,buffs.ts}`, `src/rules/{skill-rules.ts,rest.ts}`,
+`src/items/consumables.ts`, `src/fight/approach.ts`, tests beside.
+**Changed (exist from stage 2):** `src/fight/{step.ts,hooks.ts,encounter.ts,targeting.ts,events.ts}`,
+`src/engine/{advance.ts,commands.ts,command-types.ts,new-game.ts,fighter.ts}`,
+`src/derive/{passives.ts,derived.ts,weight.ts}`, `src/combat/{physical.ts,combatant.ts}`,
+`src/equipment/worn.ts`, `src/state/types.ts`, `src/save/{migrate.ts,validate.ts}`, `src/tuning.ts`,
+`src/index.ts`; `tools/sim/src/{build-character.ts,options.ts,report.ts}`.
+
+**What stage 2 already has, and where this task plugs in:**
+- A player's turn is `takeNextAction` in `fight/step.ts`: today always a normal attack, then
+  `enc.next[id] = followingActionAt(...)`. This task puts `chooseAction` there; a cast is one more entry in
+  `Encounter.next` (the skill lands at cast end, the next action comes after the after-cast delay or the attack
+  delay, whichever is later).
+- `tickStatuses(enc, nowMs)` in `fight/hooks.ts` is empty and is called before every action: this task fills it.
+- `SkillContext` is fixed by contract A9: `{ enc, data, rng, caster, target, skill, level, nowMs, emit }`. Damage
+  comes from stage 2's `physicalDamage(..., options)` with a `SkillUse` (`combat/skill-use.ts`) and
+  `magicalDamage`.
+- Passive skills: `passiveAdjustments()` in `derive/passives.ts` returns nothing yet and `computeDerived` already
+  folds its fields in. Give it the character and the weapon held; add a field for what it lacks (attack range for
+  Vulture's Eye). Sword and Two-Handed Sword Mastery, Demon Bane and Divine Protection go in at the "EXTENSION
+  POINT (stage 3)" comments of `combat/physical.ts`. No new file for passives. `playerFighter`
+  (`engine/fighter.ts`) remembers fighters by job, levels, `skills` and gear: anything new that changes a
+  fighter's numbers (ammunition, statuses) must join that check.
+- `restoreAfterFight` in `engine/advance.ts` (full heal after every fight) is stage 2's stand-in. Replace it:
+  after a won or timed-out fight the HP and SP the fighters have left in the encounter are written back to the
+  characters. After a lost fight the full heal stays, marked "until Task 7", which replaces it with the trip to
+  town.
+- `advance` knows only two due times (`dueAtOf`: the next action of a fight, or `nextEncounterAtMs`). Sitting
+  must be a point in game time in the state too, or the result depends on how time is sliced: this task adds
+  `PartyActivity` `{ kind: 'resting'; sinceMs: number; nextTickAtMs: number }` and its branch in `dueAtOf`.
+- Exp still goes to the first fighter and targets are still the first living one (stage 4 Task 2 owns both).
 
 **Interfaces — produces (stage 5 extends these, it does not replace them):**
 - `SkillHandler = { use(ctx: SkillContext): void }`, `registerSkill(skillId: number, handler: SkillHandler)`,
   `hasSkillHandler(skillId: number): boolean`.
 - `castTimeMs(skill: Skill, level: number, dex: number): number` = `castTime × (150 − DEX) / 150`, floor, 0 from
-  DEX 150 (Pre-Renewal). After-cast delay and SP cost come straight from `skills.json`.
-- `StatusHandler` + `registerStatus(name: string, handler: StatusHandler)`; a combatant's `statuses` hold
-  `{ name: string; level: number; untilMs: number }`. Stage 3 registers only plain timed buffs.
-- `SkillRule = { when: RuleCondition; then: RuleAction }` with
+  DEX 150 (Pre-Renewal). After-cast delay and SP cost come straight from `skills.json`
+  (`Skill.castTime[level − 1]`, `Skill.afterCastDelay[level − 1]`, `Skill.requires.spCost[level − 1]`,
+  `Skill.requires.zenyCost[level − 1]`).
+- `StatusHandler` + `registerStatus(name: string, handler: StatusHandler)`. Stage 2's shape stays:
+  `Combatant.statuses: Record<string, CombatantStatus>`, keyed by status name; this task fixes
+  `CombatantStatus = { endsAtMs: number; level: number }`. Stage 3 registers only plain timed buffs.
+  Fighters are rebuilt from the character for every fight, so a buff would end with the fight: add
+  `Character.statuses: Record<string, CombatantStatus>` (contract A9 allows the field, with a migration), copied
+  into the fighter when a fight begins and written back when it ends; statuses past `endsAtMs` are dropped then.
+  A buff changes the fighter's numbers by rebuilding it from `computeDerived` plus the status handlers' changes,
+  keeping HP, SP and schedule, the way `putChangedCharacter` (`engine/command-kit.ts`) already does for gear
+  (builder's call; the implementer may choose a better seam, the tests below decide).
+- `SkillRule = { id: string; when: RuleCondition; then: RuleAction }` (stage 2's type has only `id`, "fields fixed
+  in stage 3"; `id` stays so the editor can reorder and delete) with
   `RuleCondition = { kind: 'always' } | { kind: 'selfHpBelow'; percent: number } | { kind: 'selfSpBelow'; percent:
   number } | { kind: 'selfSpAtLeast'; percent: number } | { kind: 'monstersAtLeast'; count: number } |
   { kind: 'selfLacksStatus'; status: string }` and
   `RuleAction = { kind: 'skill'; skillId: number; level: number } | { kind: 'item'; itemId: number } |
   { kind: 'sit' } | { kind: 'attack' }`.
-- `chooseAction(actor: Combatant, encounter: Encounter | null, rules: SkillRule[], data: GameData): RuleAction` —
-  first rule whose condition holds and whose action is possible (enough SP, item carried, skill learned, not in
-  after-cast delay); `sit` is only possible between fights; nothing matches → `{ kind: 'attack' }`.
-- `carriedWeight(character, state, data): number`, `weightLimit` from `computeDerived`;
-  `weightState(...)`: `'ok' | 'over50' | 'over90'`.
+- `chooseAction(character: Character, actor: Combatant, encounter: Encounter | null, data: GameData): RuleAction`
+  — reads `character.skillRules`, `character.skills` and `character.carried` (a `Combatant` has none of them) and
+  the fighter's HP, SP and statuses. First rule whose condition holds and whose action is possible (enough SP,
+  item carried, skill learned, not in after-cast delay); `sit` is only possible between fights; nothing matches →
+  `{ kind: 'attack' }`.
+- Weight exists: `Derived.weightLimit` and `Derived.weightCarried` (`derive/weight.ts`), both in the tenths
+  `Item.weight` uses; worn pieces count. New here only: `weightState(derived): 'ok' | 'over50' | 'over90'`.
 - `approachMs(mob: Mob, targetRangeCells: number): number` =
   `max(0, min(targetRangeCells, ENGAGE_MAX_CELLS) − mob.attackRange) × mob.walkSpeed`; a monster with
-  `canMove: false` never arrives (it attacks only a target already inside its range).
-- New events: `skillUsed`, `itemUsed`, `sat`, `stood`, `regen`, `expLost` (stage 2 already has `attack`, `death`,
-  `exp`, `drop`, `levelUp`, `encounterStart`, `encounterEnd`). New commands:
-  `setSkillRules { characterId, rules }`, `resetStats { characterId }`, `resetSkills { characterId }` (free and
-  unlimited, design 6.1).
+  `mob.behavior.canMove: false` never arrives (it attacks only a target already inside its range).
+  `targetRangeCells` is the fighter's `attackRangeCells` (exists) or the skill's range. Applied in
+  `startEncounter(players, monsters, nowMs, data)`: the monster's first entry in `Encounter.next` is that much
+  later (no entry at all for one that never arrives).
+- New events: `skillUsed`, `itemUsed`, `sat`, `stood`, `regen`. Stage 2 already has `attack`, `death`,
+  `encounterStart`, `encounterEnd`, `exp`, `expLoss`, `levelUp`, `drop` — the exp lost by dying is `expLoss`, no
+  second event. Each new event carries `atMs`, `partyId`, the combatant or character id and the HP and SP left
+  (`hp`, `sp`), because the screens may not read the encounter and stage 2's `attack` only tells `targetHp`.
+  New commands: `setSkillRules { characterId, rules }`, `resetStats { characterId }`,
+  `resetSkills { characterId }` (free and unlimited, design 6.1), `equipAmmo { characterId, itemId | null }`.
 
 **Decisions:**
 - **Skills in this version (builder's call)** — everything a 1st job needs that works without ailments or ground
@@ -303,8 +511,22 @@ thief.ts}`, `src/statuses/{registry.ts,buffs.ts}`, `src/rules/{skill-rules.ts,re
   Stone Curse, Fire Wall, Safety Wall, Pneuma, Hiding, Steal, Cure, Detoxify, Sight, Ruwach, Teleport, Warp
   Portal, Vending, Pushcart, Item Appraisal, Trick Dead, Decrease AGI, Signum Crucis, Aqua Benedicta) have no
   handler and show as "not in this version" until stage 5.
-- **Arrows (stand-in, builder's call):** `account.unlockedArrows` starts as `[1750]` (Arrow), so an Archer can
-  fight; nothing is consumed. Stage 5 brings the craft-once unlock for the other types.
+- **Basic Skill and First Aid (builder's call, for owner's review):** Basic Skill is registered as a passive so
+  it can be learned; stage 2's `learnSkill` opens the 1st-job tree only after its 9 points are spent, as RO does.
+  First Aid is a quest skill (`flags: ['IsQuest']`) and `learnSkill` refuses it (`not-learnable`): every new
+  character gets it at level 1 from `createCharacter` (the migration gives it to existing ones).
+- **Arrows (decided here, builder's call, for owner's review).** Stage 2 cannot wear ammunition through commands:
+  `equip` takes a piece, and ammunition is stored as a stack. The design makes an unlocked arrow type unlimited
+  and weightless, so an arrow is not a piece at all: new field `Character.ammo: number | null` (an item id) and
+  command `equipAmmo { characterId, itemId | null }`, refused unless the item is in `account.unlockedArrows` and
+  `canWear` accepts it for the weapon held (errors `rule: notUnlocked`, `rule: wrongAmmo`). `wornPieces`
+  (`equipment/worn.ts`) builds the `ammo` entry from `Character.ammo` instead of `equipment.ammo`; `toCombatant`
+  sets `outOfAmmo` when `ammo` is null; `weightCarried` leaves ammunition out; nothing is consumed.
+  `createNewGame` starts `unlockedArrows` as `[1750]` (Arrow; stage 2 starts it empty); the migration adds 1750
+  and turns a worn `equipment.ammo` piece into `ammo`. Taking the bow off clears `ammo`. The simulator's
+  workaround (`tools/sim/src/build-character.ts` builds an arrow piece by hand) is replaced by the command.
+  Arrows that drop still go to the stacks and can be sold. Stage 5 brings the craft-once unlock for the other
+  types.
 - **Sit and regen (owner's rule):** no regeneration standing or fighting. `SIT_REGEN_DELAY_MS = 10_000`, then every
   1,000 ms `SIT_REGEN_PERCENT_PER_SEC = 4` percent of max HP and of max SP (at least 1 point). The character stands
   when both are full. Increase HP Recovery and Increase SP Recovery each add
@@ -312,9 +534,11 @@ thief.ts}`, `src/statuses/{registry.ts,buffs.ts}`, `src/rules/{skill-rules.ts,re
   (builder's call).
 - **Weight (builder's call, after RO):** at 50% or more of the limit sitting gives no regeneration; at 90% or more
   the character cannot attack or use skills. Arrows weigh nothing.
-- **Death (single character in this stage; stage 2 has the basic penalty, this pins the details):** lose 1% of the exp needed for the current base level and job level
-  (`death_penalty_type: 1`, `DEATH_PENALTY_BP = 100`), never below 0; Novices lose nothing (as `pc_dead` does). The
-  party is then in town at once, as with RO's save point; Task 7 heals it and sends it back.
+- **Death (single character in this stage):** the penalty exists — `deathPenalty` in `rewards/exp.ts`, applied
+  by `advance` after a lost fight, reported as `expLoss`: 1% of the exp needed for the current base level and job
+  level, never below 0, nothing for Novices, nothing at the highest level. Do not rebuild it; the tests below run
+  it through `advance` as a regression. New here: the party is then in town at once, as with RO's save point;
+  Task 7 heals it and sends it back.
 - **Ranged free time (design 6.2):** a fight starts at the character's attack or skill range; the monster needs
   `approachMs` before its first attack.
 
@@ -322,25 +546,43 @@ thief.ts}`, `src/statuses/{registry.ts,buffs.ts}`, `src/rules/{skill-rules.ts,re
   costs 20 SP, has cast time 3,500 ms and after-cast delay 1,800 ms, and with DEX 30 `castTimeMs` is 2,800; First
   Aid costs 3 SP and heals 5; Mammonite level 10 takes 1,000 zeny and is refused with 999; Heal level 10 on a
   level 50 character with INT 30 heals `floor((50 + 30) / 8) × (4 + 8 × 10)` = 840.
+- [ ] Tests, stage 2 seams: after a won fight the character's `hp` in the state is what the fighter had left
+  (not the maximum); a new character knows First Aid; a Swordman with 8 points in Basic Skill is refused Bash
+  (`not-on-tree`) and with 9 learns it; Owl's Eye 10 adds 10 DEX in `computeDerived` and changes the remembered
+  fighter; Blessing cast in one fight is still on the character in the next and gone after its `endsAtMs`;
+  `equipAmmo` of 1750 with a bow clears `outOfAmmo`, is refused with a sword and for an item not unlocked;
+  one hour of `advance` with a rule list, potions and sitting gives the same state in 1 call and in 3,600.
+- [ ] Tests, save: `CURRENT_SAVE_VERSION` is 2; a version 1 save made by stage 2 (keep one as a fixture text)
+  loads, has `ammo: null`, `statuses: {}`, First Aid and `unlockedArrows` with 1750; `shapeProblem` names a
+  character without `ammo`.
 - [ ] Tests, rule list: rules `[selfHpBelow 30 → item 501, always → skill Bash 10]` with HP 20% and one Red Potion
   → the potion; with no potion → Bash; with 5 SP → attack; a `sit` rule is ignored during a fight.
 - [ ] Tests, rest: a character at 1 HP and 0 SP that sits at t = 0 has the same HP at t = 10,000, and is full and
   standing at t = 35,000; with Increase HP Recovery 10 HP is full at t = 27,000 (17 ticks of 6%); at 50% weight
   nothing regenerates.
-- [ ] Tests, death: at base level 98 with 50,000,000 exp (needs 99,999,998) death leaves 49,000,001; a Swordman
-  at job level 9 (needs 336) loses 3 job exp; with 2 exp left the result is 0; a Novice loses nothing.
+- [ ] Tests, death (through `advance`; the values were checked against `exp.json`): at base level 98 with
+  50,000,000 exp (needs 99,999,998) death leaves 49,000,001; a Swordman at job level 9 (needs 336) loses 3 job
+  exp; with 2 exp left the result is 0; a Novice loses nothing; one `expLoss` event carries both amounts.
 - [ ] Tests, approach: Poring (range 1, walk speed 400) against a bow of range 5 → 1,600 ms; against a sword → 0;
   a monster with `canMove: false` against range 5 never attacks.
-- [ ] Implement; `pnpm sim` (stage 2) with an Archer on `prt_fild08` shows kills per hour above the same character
-  with the approach time switched off in the test — proves the free hits are counted.
+- [ ] Implement; `pnpm sim --job Archer --level 20 --stats agi=20,dex=30 --weapon Bow --armor Arrow --map
+  prt_fild08 --hours 2` (the simulator's `--armor Arrow` now goes through `equipAmmo`) shows kills per hour above
+  the same character with the approach time switched off in the test — proves the free hits are counted. The
+  simulator's report gains "time resting" beside "fighting" and "searching".
 - [ ] Commit.
 
-### Task 7: Rules — map loop, travel, town, shops, restock — difficulty 7/10
+### Task 7: Rules — map loop, travel, town, shops, restock — difficulty 7/10 (Fable)
 
-**Files (game-core):** `src/world/{map-graph.ts,crowding.ts,town.ts}`, `src/party/{travel.ts,restock.ts,
-activity.ts}`, `src/shop/{shop.ts}`, `src/tuning.ts`, tests beside.
+**Files (game-core), new:** `src/world/{map-graph.ts,town.ts}`, `src/party/{travel.ts,restock.ts,activity.ts}`,
+`src/shop/shop.ts`, tests beside. **Changed (exist from stage 2):** `src/engine/{advance.ts,commands.ts,
+command-types.ts,benchmark.ts}`, `src/data/game-data.ts`, `src/state/types.ts`, `src/fight/events.ts`,
+`src/save/{migrate.ts,validate.ts}`, `src/tuning.ts`, `src/index.ts`; the tests that send `setTargetMap`
+(`engine/advance.test.ts`, `engine/commands.test.ts`, `save/serialize.test.ts`); `tools/sim/src/build-character.ts`.
+`src/world/crowding.ts` exists and is not changed.
 
 **Interfaces — produces:**
+- `GameData` gains `maps(): readonly GameMap[]` and `shops(): readonly Shop[]` (stage 2 has only `map(name)`,
+  `spawnsOn(map)`, `warpsFrom(map)` and `shopsOn(map)`; the map picker, `townOf` and `buy` need the whole lists).
 - `shortestRoute(data: GameData, from: string, to: string): string[] | null` — breadth-first over `warps.json`
   (`portal` and `npc` edges); the list excludes `from` and ends with `to`.
 - `travelMs(route: string[]): number` = `route.length × TRAVEL_MS_PER_MAP` (`120_000`, owner's rule).
@@ -348,33 +590,53 @@ activity.ts}`, `src/shop/{shop.ts}`, `src/tuning.ts`, tests beside.
   `count × RESPAWN_REFERENCE_MS / (RESPAWN_REFERENCE_MS + respawnMs)` with `RESPAWN_REFERENCE_MS = 60_000`. Spawns
   with `boss: true` are left out (stage 6 owns them).
 - `crowding(data, map): number` = sum of effective counts ÷ `walkableCells` (monsters per cell).
-- `effectiveCount`, `crowding`, `searchMs` and `pickMonster` already exist from stage 2 Task 10 with exactly the
-  definitions below (resolved in the consistency review, 2026-11-20); this task uses them and does not redefine
-  them. `searchMs(data, map): number`:
+- `effectiveCount`, `crowding`, `searchMs`, `pickMonster` and `hasMonsters` exist in stage 2's
+  `world/crowding.ts` with exactly the definitions above and below (checked 2026-11-21); this task uses them and
+  does not redefine them. Stage 2 added two cases: a map of unknown size takes `tuning.searchUnknownMs` (10 s; no
+  map with monsters is of unknown size today) and one with no monsters `searchMaxMs`.
+  `searchMs(data, map): number`:
   **The crowding formula (builder's call):** the mean distance to the nearest
   monster at that density is `0.5 / √crowding` cells; a player walks a cell in 150 ms; real paths are not straight:
   `round(0.5 / √crowding × SEARCH_WALK_MS_PER_CELL × SEARCH_PATH_FACTOR)`, clamped to `SEARCH_MIN_MS = 500` …
   `SEARCH_MAX_MS = 30_000`. Tunables: `SEARCH_WALK_MS_PER_CELL = 150`, `SEARCH_PATH_FACTOR = 2`.
-- `pickMonster(data, map, rng): number` — a monster id, weighted by effective count; stage 2's `pickEncounter`
-  calls it.
+- `pickMonster(data, map, rng): number | undefined` — a monster id, weighted by effective count; `undefined` when
+  the map has nothing to meet. Stage 2's `pickEncounter(map, rng, data): number[]` (`engine/spawn.ts`) calls it.
 - `townOf(data, map): string | null` — the map with flag `town` that is fewest maps away (ties: alphabetical).
 - `townShops(data, town): Shop[]` — shops on the town map and on maps within `TOWN_SHOP_HOPS = 1` warp of it that
-  have no spawns (the Tool Dealers stand in indoor maps such as `prt_in`).
-- `RestockRule = { itemId: number; amount: number }`. `PartyActivity` variants used from now on:
+  have no spawns (the Tool Dealers stand in indoor maps such as `prt_in`). A shop's price is `ShopItem.price`.
+- `RestockRule = { itemId: number; amount: number }` (exists). `PartyActivity` in stage 2 is
+  `{ kind: 'idle' } | { kind: 'fighting'; nextEncounterAtMs: number | null }`, and Task 6 added `resting`; from
+  now on:
   `{ kind: 'idle' } | { kind: 'travelling'; route: string[]; arriveAtMs: number; to: 'map' | 'town' } |
-  { kind: 'fighting'; nextEncounterAtMs: number | null } | { kind: 'resting' } |
+  { kind: 'fighting'; nextEncounterAtMs: number | null } |
+  { kind: 'resting'; sinceMs: number; nextTickAtMs: number } |
   { kind: 'restocking'; doneAtMs: number } | { kind: 'held'; reason: 'wipes' | 'restockFailed' }`.
-- Commands: `setPartyMap { partyId, map }` (replaces stage 2's `setTargetMap`, which had no travel),
-  `setRestock { characterId, rules }`, `buy { itemId, amount }`, `sell { itemId, amount } | sell { pieceId }`.
-  The rate setting keeps stage 2's `setRates`.
+  Every kind that ends by itself carries its time as a point in game time, and `dueAtOf` in `engine/advance.ts`
+  gets a branch for each, so `advance` gives the same state however the time is sliced.
+- New field `Party.location: string` — the map the party is on now (stage 2 has only `targetMap` and `town`);
+  it starts as the party's town and the migration sets it to `targetMap ?? town`.
+- Commands: `setPartyMap { partyId, map: string | null }` replaces stage 2's
+  `setTargetMap { characterId, map }`, which had no travel and started the search at once; `null` sends the party
+  home to its town. Remove `setTargetMap` and change its callers (the files listed above; the benchmark and the
+  simulator send `setPartyMap` and step over the trip before they measure). Errors: stage 2's `unknownMap` and
+  `noMonsters`, new `unknownParty`, `isTown`, `noRoute`.
+  `setRestock { characterId, rules }`, `buy { itemId, amount }`, `sell { itemId, amount } | sell { pieceId }`,
+  `setDebug { on: boolean }` (nothing in stage 2 turns `settings.debug` on; the app's Debug switch needs it).
+  The rate setting keeps stage 2's `setRates { expRate, dropRate }` (whole numbers, 0 to 100,000).
 - Events: `travelStarted`, `arrived`, `restocked { bought, zenySpent }`, `restockFailed { missing }`.
 
 **Decisions (builder's call unless marked):**
 - A party is at its town or at its map; `setPartyMap` at any time starts travel from where it is (design 6.5: no
   unlocks). The town is recomputed from the new map.
-- A trip to town starts when a carried item with a restock rule reaches 0, or after a death. In town:
-  `TOWN_SERVICE_MS = 10_000`, full HP and SP, then restock: take from shared storage first, buy the rest at
-  `Item.buy` from the town's shops, never past `RESTOCK_MAX_WEIGHT_PERCENT = 49` of the weight limit.
+- **Towns are not farming maps (decided here).** 17 of the 22 town maps hold one Wild Rose (id 1261; `einbech`
+  also 5 of monster 1175), so stage 2's `setTargetMap` accepts `prontera`. `setPartyMap` refuses every map with
+  the `town` flag (`isTown`), and the map lists leave towns out: 326 farmable maps, not 343. A party is in a town
+  only to be served. `hasMonsters` is not changed.
+- A trip to town starts when a carried item with a restock rule reaches 0, or after a death (this replaces what
+  is left of stage 2's `restoreAfterFight`: nothing heals a party but potions, skills, sitting and the town). In
+  town: `TOWN_SERVICE_MS = 10_000`, full HP and SP, then restock: take from shared storage first, buy the rest at
+  the shop's `ShopItem.price` from the town's shops, never past `RESTOCK_MAX_WEIGHT_PERCENT = 49` of
+  `Derived.weightLimit`.
 - Not enough zeny for everything: buy what the zeny allows in rule order; if any ruled item is still at 0 the party
   is `held` with reason `restockFailed` and the event is raised. A later `setRestock`, `buy` or `setPartyMap`
   releases it.
@@ -388,39 +650,68 @@ activity.ts}`, `src/shop/{shop.ts}`, `src/tuning.ts`, tests beside.
   and `searchMs` 1,446; `pickMonster` on `prt_fild08` over 14,000 seeded rolls gives Poring 7,000 ± 300;
   `townOf('prt_fild08')` is `prontera`; `townShops(prontera)` has a shop selling item 501 at 50 zeny while
   the `prontera` map alone has none.
-- [ ] Test, coverage: for every one of the 343 maps with spawns, `townOf` is not null and that town sells Red
-  Potion; maps that fail are printed, and the test pins their exact list so a change is noticed. (`morocc` has no
-  `town` flag in this reference — `moc_ruins` has — so expect the Morroc side to need a look.)
+- [ ] Tests, towns and commands: `setPartyMap` to `prontera` is refused with `isTown`, to `nowhere` with
+  `unknownMap`, to a map with no route from where the party is with `noRoute`; `data.maps().length` is 1,265 and
+  `data.shops().length` is 186; nothing in the repo sends `setTargetMap` any more.
+- [ ] Test, coverage: 343 maps have spawns and 17 of them are towns; for every one of the other 326, `townOf` is
+  not null and that town sells Red Potion; maps that fail are printed, and the test pins their exact list so a
+  change is noticed. (`morocc` has no `town` flag in this reference — `moc_ruins` has — so expect the Morroc
+  side to need a look. 60 of the 326 have no warp route from Prontera — see "Still open" — and the test pins that
+  list too.)
 - [ ] Tests, loop: a character with rule `{ 501 × 50 }`, 10,000 zeny and 0 potions at `prt_fild08` goes
   travelling (120,000 ms) → restocking (10,000 ms) → travelling → fighting, ends with 50 potions and 7,500 zeny;
   with 1,000 zeny it buys 20; with 0 zeny and 0 potions it is `held: restockFailed`; with 30 potions already in
-  storage it buys only 20; a death leads to the same trip with full HP on return.
+  storage it buys only 20; a death leads to the same trip with full HP on return; the whole loop gives the same
+  state in one `advance` call and in calls of 1,000 ms.
+- [ ] Tests, save: a version 1 save whose party was fighting on `prt_fild08` loads with `location: 'prt_fild08'`;
+  one that was farming `prontera` loads idle in town; `shapeProblem` names a party without `location`.
 - [ ] Implement. `pnpm sim` over 2 hours on `prt_fild08` prints the trips to town.
+- [ ] **Time between fights (found by stage 2's simulator: 1.4 s on `pay_dun00`, 24% of the time searching, and
+  exp per hour above what a person makes):** rerun stage 2's three runs
+  (`docs/superpowers/plans/2026-11-20-stage-2-results.md`) now that resting, potions and trips to town exist, and
+  add the new numbers to that file. The formula stays. If the pace is still too good, the knobs are
+  `tuning.searchPathFactor`, `searchWalkMsPerCell`, `searchMinMs`: write a proposed value and its effect into the
+  results file for the owner; do not change the value here (two tests pin 3,820 and 1,446 ms).
 - [ ] Commit.
 
-### Task 8: Screens — difficulty 6/10 each
+### Task 8: Screens — difficulty 6/10 each (Sonnet)
 
-Built from the approved mockups with Task 4's kit. Split in three because the parts share nothing but the store
-and can be reviewed separately.
+Built from Task 4's mockups (the plan's default look; not waiting for the owner, see Task 4) with Task 4's kit.
+Each screen built this way is marked "for owner's review" in `Task list.md`. Split in three because the parts
+share nothing but the store and can be reviewed separately.
 
 **8a Fight** — `apps/mobile/app/(tabs)/fight.tsx`, `src/screens/fight/{FightScene.tsx,StatusRow.tsx,FeedLog.tsx,
 ActivityBanner.tsx,feed-text.ts,scene-model.ts}`.
 - `sceneModel(feed: FeedEntry[], state: GameState, nowMs: number): Scene` — pure: which monsters and which
   character are on screen, each one's animation (`group`, `startedAtMs`, `durationMs`) and the live damage numbers.
-- `feedText(event: GameEvent, data: GameData): string | null` — "Poring died. Base exp +2, job exp +1",
-  "Got Jellopy ×1", "Travelling to Prontera Field 08 (1:58)".
+  What the events give (stage 2, `fight/events.ts`): `encounterStart { partyId, map, monsters: { id, mobId }[] }`
+  puts the monsters on screen; `attack { partyId, sourceId, targetId, outcome: 'hit' | 'critical' | 'miss' |
+  'perfectDodge', damage, hits, leftHandDamage, targetHp, killed }`; `death { partyId, id }`;
+  `encounterEnd { partyId, result }`. Ids are combatant ids (`c1`, or `m1`, `m2` … unique only inside one fight).
+  HP bars come from `attack.targetHp` and the HP / SP on Task 6's events, with `Character.hp` / `sp` between
+  fights; a monster's full HP is `data.mob(mobId).hp`.
+- `feedText(event: GameEvent, data: GameData, monsters: Record<string, number>): string | null` — "Poring died",
+  "Base exp +2, job exp +1", "Got Jellopy ×1", "Travelling to Prontera Field 08 (1:58)". `death` and `exp` are two
+  events and `exp` does not name the monster; `monsters` (combatant id → monster id, from the last
+  `encounterStart`) turns `m1` into a name. A reader ignores event kinds it does not know.
 - Background: a plain colour by map type (field green, dungeon grey, town sand), contract A7.
-- [ ] Tests: an `attack` event from the character puts it in an attack group for its attack delay; a `death` event
-  for a monster gives `die` then removes it after the animation; `feedText` for exp, drop, level up, travel, death.
+- [ ] Tests: an `attack` event from the character puts it in an attack group for its swing time
+  (`attackMotionMs`); a `perfectDodge` shows as a miss; a `death` event for a monster gives `die` then removes it
+  after the animation; `feedText` for exp, `expLoss`, drop, level up, travel, death.
 - [ ] Emulator, **Fight**: monster at the top and the character below, numbers rising, HP and SP bars moving, the
   log filling, the banner showing "Travelling 1:58" during a trip and "Resting" while sitting.
 
 **8b Character** — `app/(tabs)/character.tsx`, `src/screens/character/{StatusTab.tsx,EquipmentTab.tsx,
 SkillsTab.tsx,RulesTab.tsx,equip-options.ts,rule-text.ts}`.
-- `equipOptions(character, slot, state, data): { piece | itemId, allowed: boolean, reason?: string }[]`;
+- `equipOptions(character, slot, state, data): { piece | itemId, allowed: boolean, reason?: string }[]` — built on
+  stage 2's `canWear(character, item, slot, state, data)`, whose refusal carries the reason; `slot` is a
+  `WornSlot` (the two accessory places are apart). Pieces go on with `equip { characterId, pieceId, slot? }`, the
+  ammunition place lists `account.unlockedArrows` and uses Task 6's `equipAmmo`.
   `ruleText(rule: SkillRule, data): string` ("When own HP is under 30%: use Red Potion").
-- [ ] Tests: `StatusTab` shows the values of `computeDerived` and the "+" on a stat is disabled when
-  `statPoints` is below the cost; `equipOptions` refuses a two-handed sword for a Mage with the reason shown;
+- [ ] Tests: `StatusTab` shows the values of `computeDerived` (`aspd` is the status window's number;
+  `critical` and `perfectDodge` are times 10; weights are tenths) and the "+" on a stat is disabled when
+  `statPoints` is below `statRaiseCost`; `equipOptions` refuses a two-handed sword for a Mage with the reason
+  shown (`wrongJob`); an Archer's ammunition place offers Arrow;
   a skill without a handler renders "not in this version" and has no "+"; adding, deleting and reordering rules
   sends one `setSkillRules` each; restock amounts send `setRestock`.
 - [ ] Emulator, **Character**: all four tabs; raise STR and see ATK change; wear a Knife and see it in the slot;
@@ -428,48 +719,61 @@ SkillsTab.tsx,RulesTab.tsx,equip-options.ts,rule-text.ts}`.
 
 **8c Storage, Map picker, More** — `app/(tabs)/storage.tsx`, `app/(tabs)/party.tsx` (in this stage: the map
 picker), `app/(tabs)/more.tsx`, `src/screens/{storage,map,more}/…`.
-- `mapRows(state, data): { map, name, monsters: { name, level, element }[], travelMs, reachable }[]`.
+- `mapRows(state, data): { map, name, monsters: { name, level, element }[], travelMs, reachable }[]` — from Task
+  7's `data.maps()`, `hasMonsters` and `shortestRoute` from `Party.location`; towns are left out.
 - Storage (simple): stacks and pieces with icon, name, amount; sell; a Shop tab with buy. Search and filters are
   stage 4.
 - More: save now, export, import (Task 10), rate setting (exp and drop percent), version, check for updates
-  (Task 11), Debug.
-- [ ] Tests: `mapRows` lists 343 maps, `prt_fild08` shows Poring level 1 and "2 min" from Prontera; a map with no
-  route is `reachable: false` and its Go button is disabled; selling 10 Jellopy sends one `sell`; the rate field
-  refuses 0 and text.
+  (Task 11), Debug (a switch that sends Task 7's `setDebug`; it opens Debug → Sprites, UI kit and Self-test).
+- [ ] Tests: `mapRows` lists 326 maps and no town, `prt_fild08` shows Poring level 1 and "2 min" from Prontera; a
+  map with no route (`moscovia`) is `reachable: false` and its Go button is disabled; selling 10 Jellopy sends one
+  `sell`; the rate field refuses 0 and text (the field's own rule: the engine's `setRates` takes 0 to 100,000).
 - [ ] Emulator, **Storage**, **Party (map picker)**, **More**: each visible, a trip started from the picker shows
   on the Fight banner.
 - [ ] Commit after each of 8a, 8b, 8c.
 
-### Task 9: Character creation; stand-in job change — difficulty 4/10
+### Task 9: Character creation; stand-in job change — difficulty 4/10 (Sonnet)
 
 **Files:** `apps/mobile/app/create.tsx`, `src/screens/create/CreateCharacter.tsx`; game-core
 `src/character/job-change.ts`, tests beside.
 
 **Produces:** command `changeJob { characterId, job }`; `jobChangeOptions(character, data): string[]`.
 
-- Stand-in (design 10): a Novice at job level 10 may become Swordman, Mage, Archer, Acolyte, Merchant or Thief at
-  once. Job level goes to 1, job exp to 0, skill points are kept as RO keeps them, HP and SP are refilled. Any
-  other change is refused with `notYet` until stage 5.
-- Creation: name of 1 to 23 characters (RO's limit), gender, hair style 1–31 (the heads that were extracted). Hair
-  colour is fixed at 0 until dyes arrive in stage 6. The first start of the app opens this screen; the character
-  joins party `p1`, which starts in Prontera.
+- Stand-in (design 10): a Novice at job level 10 with Basic Skill at level 9 may become Swordman, Mage, Archer,
+  Acolyte, Merchant or Thief at once (the jobs whose `Job.previousJob` is `Novice`). Basic Skill 9 is RO's own
+  condition, and stage 2's `learnSkill` keeps a 1st job on the Novice tree until those 9 points are spent, so
+  without it the new job could learn nothing. Job level goes to 1, job exp to 0, skill points are kept as RO
+  keeps them, HP and SP are refilled, worn pieces the new job may not wear come off (`canWear`). Any other change
+  is refused with `notYet` until stage 5. This is the game-core half; it runs in Track B after Task 7.
+- Creation: stage 2's command exists — `createCharacter { name, gender: 'Male' | 'Female', hair: { style,
+  color } }` makes a level 1 Novice with full HP and SP and its own one-member party (`p1` for the first), whose
+  town is `tuning.startingTown` (`prontera`), with no map yet (`idle`). It trims the name and refuses an empty
+  one or more than 23 characters (`invalidInput`, field `name`); it takes any hair style from 0 to 999, so the
+  screen offers only 1–31 (the heads that were extracted). Hair colour is fixed at 0 until dyes arrive in stage 6.
+  The first start of the app opens this screen.
 
-- [ ] Tests: a Novice at job level 9 is refused; at 10 the six jobs are offered and `changeJob` to `Swordman`
-  gives job level 1 and the Swordman skill tree; a Swordman is offered nothing; an empty name and a 24-character
-  name are refused; the preview uses `bodySheet('Novice', gender)` and `headSheet(style, gender)`.
+- [ ] Tests: a Novice at job level 9 is refused, and one at 10 with Basic Skill 8; at 10 with Basic Skill 9 the
+  six jobs are offered and `changeJob` to `Swordman` gives job level 1 and lets Bash be learned; a Swordman is
+  offered nothing; an empty name and a 24-character name are refused by the command; the preview uses
+  `bodySheet('Novice', gender)` and `headSheet(style, gender)`.
 - [ ] Emulator, **Create character**: change gender and hair and see the sprite change; after "Create" the Fight
   screen opens.
 - [ ] Commit.
 
-### Task 10: Local save — difficulty 5/10
+### Task 10: Local save — difficulty 5/10 (Fable)
 
 **Files:** `apps/mobile/src/save/{save-storage.ts,save-storage.native.ts,save-storage.web.ts,save-file.ts,
 autosave.ts,export-import.ts}`, tests beside.
 
 **Interfaces:**
-- Consumes: `serializeSave`, `parseSave` (contract A4; stage 2's `parseSave` returns `{ state }` or
-  `{ error }` instead of throwing). `importSave` maps `notBase64` → `notASave`; `notGzip`, `notJson`, `invalid` →
-  `damaged`; `newerVersion` stays.
+- Consumes: `serializeSave(state): string` and `parseSave(text): { state } | { error: SaveError; detail: string }`
+  (exist; `parseSave` never throws, ignores white space and the invisible characters chat apps add, and migrates
+  old versions). `SaveError` is `'notBase64' | 'notGzip' | 'notJson' | 'newerVersion' | 'invalid'`.
+  `CURRENT_SAVE_VERSION` is exported from game-core and lives in `save/migrate.ts` (2 after Tasks 6, 7 and 9).
+  `importSave`: `newerVersion` stays; for the rest the error name alone is not enough — a paste cut at a length
+  that is not a multiple of 4 comes back as `notBase64`, the same as plain wrong text. Every real save starts
+  with `H4sI` (gzip's first bytes in base64): a text that starts so and fails is `damaged`, any other failing
+  text is `notASave`. `detail` goes into the log line, not onto the screen.
 - Produces:
   - `SaveStorage = { read(name: string): Promise<string | null>; write(name: string, text: string):
     Promise<void>; remove(name: string): Promise<void> }` — native: expo-file-system under
@@ -487,13 +791,20 @@ autosave.ts,export-import.ts}`, tests beside.
 - [ ] Tests with an in-memory `SaveStorage`: save then load returns an equal state and a gap equal to the time
   between; Review Focus 3 — a `write` that fails after the temp file leaves `current` loading the old state; a
   damaged `current` falls back to `backup-1` and says so; Review Focus 1 — `importSave('hello')` is `notASave`,
-  half of a real export is `damaged`, a save with `version` above the app's is `newerVersion`, and in all three the
-  store's state is the same reference as before; a state with 50,000 equipment pieces serialises to under 2 MB.
+  a real export cut at half, and cut again one character shorter, are both `damaged`, a save with `version`
+  above `CURRENT_SAVE_VERSION` is `newerVersion`, and in all of them the store's state is the same reference as
+  before; a version 1 save made by stage 2 (the fixture of Task 6) imports and plays on; a state with 50,000
+  equipment pieces serialises to under 2 MB.
+- [ ] **Hermes proof of the save (stage 2 ran it on Node only):** add to **Debug → Self-test** (Task 5), on the
+  emulator's release build: a state with a character named `Tên có dấu ✓`, 5,000 pieces and a fight in progress
+  is serialised, parsed back and compared field by field; its text equals the text Node made of the same state
+  (pinned by a Node test as length and checksum); a text cut at half is refused as `damaged`; the time each
+  step took is shown. Limit: under 500 ms for the 5,000 pieces, or the autosave moves off the frame.
 - [ ] Emulator, **More**: "Save now" updates the "last saved" time; kill the app, reopen: the same character at
   the same place plus the away dialog; Export copies text; Import of that text into a fresh install restores it.
 - [ ] Commit.
 
-### Task 11: Updater, release script, key handling — difficulty 7/10
+### Task 11: Updater, release script, key handling — difficulty 7/10 (Fable)
 
 **Files:** `apps/mobile/src/app-update/{compare-versions.ts,update-source.ts,github-release-source.ts,
 update-checker.ts,apk-download.android.ts,use-app-update.ts,UpdatePopup.tsx}`, tests beside;
@@ -523,8 +834,10 @@ user download there. That cannot work here — a private repository's page needs
 with its token and opens Android's installer itself. The design's sentence "downloads the APK and hands it to
 Android's installer" describes this plan, not what Orca does today.
 
-- [ ] **First (risk 2):** on the emulator, download any asset of a throw-away release of the private repo with the
-  token. Expected: the bytes arrive. If the answer is HTTP 400 from the storage host, fetch the asset URL without
+- [ ] **First (risk 2) — needs the owner's token and a way to publish (owner steps 2 and 3). Without them, write
+  the code and the unit tests below first, build both download paths, and mark this step and the emulator step
+  ⚠️ "waits for token" in `Task list.md`:** on the emulator, download any asset of a throw-away release of the
+  private repo with the token. Expected: the bytes arrive. If the answer is HTTP 400 from the storage host, fetch the asset URL without
   following redirects, read `Location`, and download that URL with no `Authorization` header.
 - [ ] Tests: `isNewer('0.2.0','0.1.9')`, `isNewer('0.10.0','0.9.0')` true; `isNewer('0.1.0','0.1.0')`,
   `isNewer('0.2.0-beta','0.1.0')` false; with recorded API answers — newest release has no APK → the one before it
@@ -535,14 +848,27 @@ Android's installer" describes this plan, not what Orca does today.
   size and notes; "Update" shows progress, then Android's installer; after it the app reports the new version.
 - [ ] Commit.
 
-### Task 12: Release 0.1.0 and install on the phone — difficulty 3/10
+### Task 12: Release 0.1.0 and install on the phone — difficulty 3/10 (Fable — integration; the main agent)
+
+Needs the owner: update token, push token or `gh auth login`, the phone (owner steps 2, 3, 4).
 
 - [ ] `pnpm install && pnpm typecheck && pnpm test && pnpm data:import && pnpm assets:extract all` from a clean
   state; all pass.
+- [ ] Open steps of earlier tasks that waited for the owner: the phone half of Task 1's installer check, Task 11's
+  real download and emulator popup.
 - [ ] Delete the throw-away releases. `node tools/release/release-android.mjs 0.1.0`.
-- [ ] Install on the owner's phone by cable. On the phone: create a character, kill Porings on `prt_fild08`, reach
-  job level 10 (raise the exp rate in More to do it in minutes), change to Swordman, learn Bash, buy and equip a
-  Knife, set a Red Potion rule and restock amount, watch one trip to town, close and reopen the app.
+- [ ] Install on the owner's phone by cable. On the phone: create a character, kill Porings on `prt_fild08`, spend
+  9 points on Basic Skill, reach job level 10 (raise the exp rate in More to do it in minutes), change to
+  Swordman, learn Bash, sell loot, buy and equip a Knife, set a Red Potion rule and restock amount, watch one trip
+  to town, close and reopen the app. Make a second character an Archer and check that Arrow can be worn.
+- [ ] On the phone, **Debug → Self-test** (Tasks 5 and 10): same text as on Node, save round trip passes; note
+  the benchmark time.
+- [ ] **Time between fights:** with a stopwatch, from one monster's death to the next monster's arrival on
+  `prt_fild08` (engine: 3.8 s) and on `pay_dun00` (engine: 1.4 s), and how it feels beside resting and the trips
+  to town. Write the owner's verdict into `Task list.md`. Too short or too long is a change of
+  `tuning.searchPathFactor` (or `searchMinMs`) in 0.1.1, with the two pinned tests; the formula stays.
+- [ ] Owner's review of everything built on defaults (the "for owner's review" lines in `Task list.md`): the
+  screens' look, First Aid at creation, Arrow unlocked from the start, towns not farmable.
 - [ ] Publish 0.1.1 with one visible change. The phone must offer it and install it over 0.1.0 with the save
   intact. This is the stage's exit test.
 - [ ] Update `Task list.md` and the roadmap table (stage 3 → built); note in the roadmap what stage 4 must know.
@@ -559,7 +885,7 @@ Android's installer" describes this plan, not what Orca does today.
 | 6.5 Travel: any map, 2 minutes per map, closest town | 7 |
 | 6.6 Loot to shared storage (stage 2), weight limits, restock, NPC prices, selling | 6, 7, 8c |
 | 6.9 / 10 Stand-in instant job change | 9 |
-| 7 Screens: Fight, Character, Storage, More; tab bar; mockups approved first | 4, 8 |
+| 7 Screens: Fight, Character, Storage, More; tab bar; mockups (reviewed by the owner afterwards in this run) | 4, 8 |
 | 8 Save: local, autosave, button, export / import | 10 |
 | 9 Updates on the phone; one signing key kept out of git | 1, 11, 12 |
 | 5 Assets bundled at build time, placeholder for missing art | 2, 3 |
@@ -569,20 +895,23 @@ catalysts (stage 5); fight backgrounds, dyes (stage 6).
 
 ## Needs from earlier stages
 
-Checked against the stage 2 plan as it stood when this plan was finished. What stage 2 does not name, and this
-plan assumes:
+Checked against stage 2's code on 2026-11-21. Each need is now a fact or a step:
 
-1. `advance` shares unchanged parts of the state between its input and output (no deep copy per frame), so store
-   selectors stay cheap at 60 frames per second.
-2. `Combatant` carries `attackRangeCells` and `attackDelayMs`; `Derived` carries `weightLimit`, `maxHp`, `maxSp`.
-3. `createCharacter` puts the new character into a one-member party (stage 2's `setTargetMap` speaks of "the
-   character's one-member party"); that party's `town` starts as `prontera`. Stage 3 plays with that one party.
-4. `PartyActivity` is a discriminated union on `kind`; Task 7 defines its full list of variants.
-5. `GameData` gives `skill(id)`, `item(id)`, `mob(id)`, `job(name)`, `spawnsOn(map)`, `warpsFrom(map)`,
-   `shops()`, `map(name)` or equivalents.
-6. `attack` events carry `outcome` values that tell a miss, a critical and a normal hit apart, and monsters'
-   combatant ids are unique inside an encounter.
-7. Drops of equipment become an `EquipmentPiece` in `account.storage.pieces`; plain items go to `stacks`.
+1. Exists: `advance` returns a state that shares every part that did not change (a character or party that did
+   nothing is the very same object); a refused command returns the very state given.
+2. Exists: `Combatant` carries `attackRangeCells`, `attackDelayMs` and `attackMotionMs`; `Derived` carries
+   `weightLimit`, `weightCarried`, `maxHp`, `maxSp`, `aspd`.
+3. Exists: the `createCharacter` command makes the character and its one-member party (`town` =
+   `tuning.startingTown`, `prontera`; `targetMap` null; `idle`). Stage 3 plays with that one party.
+4. Exists as `{ kind: 'idle' } | { kind: 'fighting'; nextEncounterAtMs }`; Task 6 adds `resting`, Task 7 the rest
+   and `Party.location`.
+5. Exists: `skill(id)`, `skillByName`, `item(id)`, `itemByName`, `mob(id)`, `job(name)`, `skillTree(job)`,
+   `spawnsOn(map)`, `warpsFrom(map)`, `map(name)`, `status(name)`, `shopsOn(map)`. Missing: lists of all maps and
+   all shops — Task 7 adds `maps()` and `shops()`.
+6. Exists: `attack.outcome` is `'hit' | 'critical' | 'miss' | 'perfectDodge'`; monsters are `m1`, `m2` … inside a
+   fight, and `attack` / `death` carry `partyId` to tell fights apart.
+7. Exists: weapons and armour become an `EquipmentPiece` in `account.storage.pieces` (the `drop` event carries
+   `pieceId`); everything else, ammunition and cards included, goes to `stacks`.
 
 ## Conflicts with other plans, for the consistency review
 
