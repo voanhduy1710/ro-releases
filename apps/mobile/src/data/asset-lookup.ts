@@ -6,6 +6,13 @@ export interface GeneratedSheet {
   json: () => SheetJson
 }
 
+/** One piece of window art: the Metro asset id and the picture's size in its own pixels. */
+export interface UiPiece {
+  source: number
+  width: number
+  height: number
+}
+
 /** The shape of `assets/game/asset-index.generated.ts`, written by `scripts/copy-game-assets.mjs`. */
 export interface GeneratedAssets {
   /** By AegisName. */
@@ -16,6 +23,10 @@ export interface GeneratedAssets {
   heads: Record<string, GeneratedSheet>
   /** Metro asset id of the 24×24 icon, by item id. */
   items: Record<string, number>
+  /** UI kit pieces by name (`sysbox_lu`, `btn_out_mid`, `gauge_hp_left` …), with their pixel size. */
+  ui: Record<string, UiPiece>
+  /** Metro asset id of the 24×24 skill icon, by AegisName. */
+  skillIcons: Record<string, number>
   /** Display name by internal map name (empty until `pnpm assets:extract tables` has been run). */
   mapNames: Record<string, string>
 }
@@ -33,6 +44,8 @@ export interface AssetIndex {
   bodySheet(job: string, gender: Gender): SheetRef | null
   headSheet(style: number, gender: Gender): SheetRef | null
   itemIcon(itemId: number): number | null
+  uiPiece(name: string): UiPiece | null
+  skillIcon(aegisName: string): number | null
   mapDisplayName(map: string): string
 }
 
@@ -63,6 +76,8 @@ export function createAssetIndex(assets: GeneratedAssets): AssetIndex {
     bodySheet: (job, gender) => toRef(find(assets.bodies, `${job}_${genderLetter(gender)}`)),
     headSheet: (style, gender) => toRef(find(assets.heads, `${style}_${genderLetter(gender)}`)),
     itemIcon: (itemId) => find(assets.items, String(itemId)),
+    uiPiece: (name) => find(assets.ui, name),
+    skillIcon: (aegisName) => find(assets.skillIcons, aegisName),
     mapDisplayName: (map) => find(assets.mapNames, map) ?? map
   }
 }

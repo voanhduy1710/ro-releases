@@ -21,6 +21,10 @@ const assets: GeneratedAssets = {
   bodies: sheets(manifest.players.bodies),
   heads: sheets(manifest.players.heads),
   items: Object.fromEntries(Object.keys(manifest.items).map((id) => [id, nextId++])),
+  ui: Object.fromEntries(
+    Object.entries<{ width: number; height: number }>(manifest.ui.pieces).map(([name, p]) => [name, { source: nextId++, width: p.width, height: p.height }])
+  ),
+  skillIcons: Object.fromEntries(Object.keys(manifest.ui.skillIcons).map((name) => [name, nextId++])),
   mapNames: existsSync(mapNamesPath) ? JSON.parse(readFileSync(mapNamesPath, 'utf8')) : {}
 }
 const index = createAssetIndex(assets)
@@ -68,5 +72,13 @@ describe('asset index', () => {
   // The names come from `pnpm assets:extract tables`, which has not been run (or does not exist) yet.
   it.skipIf(!existsSync(mapNamesPath))('shows a display name for a map', () => {
     expect(index.mapDisplayName('prt_fild08')).not.toBe('prt_fild08')
+  })
+
+  it('finds UI pieces with their size and skill icons by AegisName, and answers null for others', () => {
+    expect(index.uiPiece('sysbox_lu')).toMatchObject({ width: 14, height: 14 })
+    expect(index.uiPiece('btn_out_mid')).toMatchObject({ width: 6, height: 20 })
+    expect(index.uiPiece('nothing')).toBeNull()
+    expect(index.skillIcon('NV_BASIC')).not.toBeNull()
+    expect(index.skillIcon('constructor')).toBeNull()
   })
 })

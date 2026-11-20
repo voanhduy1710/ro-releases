@@ -2,6 +2,7 @@
 // asset-index.generated.ts there: one static `require` per file, because Metro only bundles files it can see.
 // Run before `start`, `android` and `export:web`. Safe to run again: the target folder is rebuilt from scratch.
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -54,6 +55,53 @@ const items = Object.entries(manifest.items).map(([id, e]) => {
   return [id, req(e.image)]
 })
 
+// UI kit art (window frames, buttons, gauges, tab bar icons) and the skill icons. Each entry keeps its pixel size,
+// because the kit lays pieces out by size and a Metro asset id says nothing about it.
+const uiPieces = [
+  ...['lu', 'mu', 'ru', 'lm', 'bg', 'rm', 'ld', 'md', 'rd'].map((part) => `sysbox_${part}`),
+  ...['left', 'mid', 'right'].flatMap((part) => ['', '2'].map((variant) => `titlebar_${part}${variant}`)),
+  ...['out', 'over', 'press', 'disable'].flatMap((state) => ['left', 'mid', 'right'].map((part) => `btn_${state}_${part}`)),
+  ...['l', 'm', 'r'].flatMap((part) => [`tab_${part}`, `tab_a_${part}`]),
+  ...['left', 'mid', 'right'].flatMap((part) => [`gze_bg_${part}`, `gzeblue_${part}`, `gzered_${part}`]),
+  ...['battle', 'party', 'status', 'equip', 'item', 'option', 'shop', 'map', 'skill'].flatMap((name) => [`menu_bt_${name}`, `menu_bt_${name}_press`]),
+  'sys_close_a', 'sys_close_b', 'sys_close_c', 'no_skill', 'checkbox_0', 'checkbox_1'
+]
+const uiEntry = (piece) => `{ source: ${req(piece.file)}, width: ${piece.width}, height: ${piece.height} }`
+const ui = uiPieces.map((name) => {
+  const piece = manifest.ui.pieces[name]
+  if (!piece) throw new Error(`manifest.json has no UI piece ${name}`)
+  copy(piece.file)
+  return [name, uiEntry(piece)]
+})
+
+// The client has no green HP gauge or orange exp gauge picture (it paints them), so both are made from the red
+// fill pieces by recolouring pixels: HP swaps red and green, exp raises green to about 35% of red.
+const { PNG } = createRequire(resolve(sourceDir, '../tools/asset-extract/package.json'))('pngjs')
+const recolours = {
+  hp: (d, i) => [d[i + 1], d[i], d[i + 2]],
+  exp: (d, i) => [d[i], Math.min(255, d[i + 1] + Math.round(d[i] * 0.35)), d[i + 2]]
+}
+for (const [kind, recolour] of Object.entries(recolours)) {
+  for (const part of ['left', 'mid', 'right']) {
+    const piece = manifest.ui.pieces[`gzered_${part}`]
+    const image = PNG.sync.read(readFileSync(join(sourceDir, piece.file)))
+    for (let i = 0; i < image.data.length; i += 4) {
+      const [r, g, b] = recolour(image.data, i)
+      image.data[i] = r
+      image.data[i + 1] = g
+      image.data[i + 2] = b
+    }
+    const file = `ui/gauge_${kind}_${part}.png`
+    mkdirSync(join(targetDir, 'ui'), { recursive: true })
+    writeFileSync(join(targetDir, file), PNG.sync.write(image))
+    ui.push([`gauge_${kind}_${part}`, uiEntry({ ...piece, file })])
+  }
+}
+const skillIcons = Object.entries(manifest.ui.skillIcons).map(([aegisName, e]) => {
+  copy(e.file)
+  return [aegisName, req(e.file)]
+})
+
 // The map-name table comes from `pnpm assets:extract tables`; until it has been run the app shows internal names.
 const tablePath = join(sourceDir, 'tables/map-names.json')
 mkdirSync(join(targetDir, 'tables'), { recursive: true })
@@ -69,6 +117,8 @@ section('monsters', monsters)
 section('bodies', bodies)
 section('heads', heads)
 section('items', items)
+section('ui', ui)
+section('skillIcons', skillIcons)
 lines.push(`  mapNames: ${req('tables/map-names.json')}`)
 lines.push('}')
 writeFileSync(join(targetDir, 'asset-index.generated.ts'), lines.join('\n') + '\n')
@@ -84,5 +134,5 @@ function sizeOf(dir) {
 const mb = (bytes) => (bytes / 1024 / 1024).toFixed(1)
 console.log(
   `Copied ${copied.size} files to ${targetDir}: ${monsters.length} monster names, ${bodies.length} bodies, ` +
-    `${heads.length} heads, ${items.length} item icons, ${mb(sizeOf(targetDir))} MB`
+    `${heads.length} heads, ${items.length} item icons, ${ui.length} UI pieces, ${skillIcons.length} skill icons, ${mb(sizeOf(targetDir))} MB`
 )
