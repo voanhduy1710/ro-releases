@@ -3,3 +3,12 @@ PAT
 
 # rAthena clone, read-only reference (has its own git history)
 reference/
+
+# Dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Generated from the reference and from the RO client - never commit
+packages/game-data/data/
+assets-out/

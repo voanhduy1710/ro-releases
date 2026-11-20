@@ -1,0 +1,19 @@
+{
+  "name": "ro-idle",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.19.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "pnpm -r --parallel typecheck",
+    "data:import": "pnpm --filter @ro-idle/data-import start",
+    "assets:extract": "pnpm --filter @ro-idle/asset-extract start"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}
