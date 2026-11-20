@@ -6,6 +6,7 @@ export * from './types/world.ts'
 export * from './types/job.ts'
 export * from './types/skill.ts'
 export * from './types/tables.ts'
+export * from './types/status.ts'
 export * from './files.ts'
 // The loaders read from disk with Node's file API; code that runs on a phone must import the JSON another way.
 export * from './load.ts'

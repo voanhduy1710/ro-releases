@@ -12,6 +12,7 @@ import { importRefine } from './refine.ts'
 import { Report } from './report.ts'
 import { scriptContext } from './script-context.ts'
 import { importSkills } from './skills.ts'
+import { importStatuses } from './statuses.ts'
 import { importElementTable, importSizeTable } from './tables.ts'
 import { importWorld } from './world.ts'
 
@@ -62,7 +63,8 @@ export function runImport(ref: Reference, now: Date = new Date()): ImportResult 
     'size-table.json': importSizeTable(ref),
     'pets.json': importPets(ref, report, ctx),
     'homunculus.json': importHomunculus(ref, report, ctx.items, ctx.skills),
-    'mercenaries.json': importMercenaries(ref, report, ctx.skills)
+    'mercenaries.json': importMercenaries(ref, report, ctx.skills),
+    'statuses.json': importStatuses(ref)
   }
 
   const counts: Record<string, number> = {}

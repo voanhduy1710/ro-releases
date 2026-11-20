@@ -1,2 +1,6 @@
 export { createRng } from './rng.ts'
 export type { Rng } from './rng.ts'
+export { createGameData } from './data/game-data.ts'
+export type { GameData } from './data/game-data.ts'
+export * from './state/types.ts'
+export type { BonusSet } from './equipment/bonus-set.ts'

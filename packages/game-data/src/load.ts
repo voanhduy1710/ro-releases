@@ -36,4 +36,5 @@ export const loadSizeTable = (dir?: string) => loadDataFile('size-table.json', d
 export const loadPets = (dir?: string) => loadDataFile('pets.json', dir)
 export const loadHomunculus = (dir?: string) => loadDataFile('homunculus.json', dir)
 export const loadMercenaries = (dir?: string) => loadDataFile('mercenaries.json', dir)
+export const loadStatuses = (dir?: string) => loadDataFile('statuses.json', dir)
 export const loadMeta = (dir: string = DATA_DIR): Meta => read<Meta>('meta.json', dir)

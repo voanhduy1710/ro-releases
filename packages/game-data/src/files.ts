@@ -2,6 +2,7 @@ import type { Item, ItemCombo, RefineTable } from './types/item.ts'
 import type { ExpTable, Job, SkillTree, StatPointTable } from './types/job.ts'
 import type { Mob, MobSkillSet } from './types/mob.ts'
 import type { Skill } from './types/skill.ts'
+import type { Status } from './types/status.ts'
 import type { ElementTable, HomunculusData, Mercenary, Pet, SizeTable } from './types/tables.ts'
 import type { GameMap, Shop, Spawn, Warp } from './types/world.ts'
 
@@ -36,6 +37,7 @@ export type GameDataFiles = {
   'pets.json': Pet[]
   'homunculus.json': HomunculusData
   'mercenaries.json': Mercenary[]
+  'statuses.json': Status[]
 }
 
 export type GameDataFile = keyof GameDataFiles

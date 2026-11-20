@@ -28,7 +28,8 @@ const DATA_FILES: GameDataFile[] = [
   'size-table.json',
   'pets.json',
   'homunculus.json',
-  'mercenaries.json'
+  'mercenaries.json',
+  'statuses.json'
 ]
 
 function capture(): { lines: string[]; errors: string[]; log(line: string): void; error(line: string): void } {

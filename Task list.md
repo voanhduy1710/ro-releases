@@ -1,5 +1,27 @@
 # Task list
 
+## 2026-11-21 — "Start implementing according to the plan" (stage 2 onward; relayed by Minh Nguyệt, the Lead Dev bot)
+
+Models: Fable for hard tasks, Sonnet for the rest. Branch per stage, local commits, no push. Report to the Lead Dev
+bot at the end of each stage.
+
+Stage 2 — rules core (branch stage-2-rules-core, plan docs/superpowers/plans/2026-11-20-stage-2-rules-core.md)
+
+- ✅ Task 1 status database import + GameData (Sonnet)
+- Task 2 characters, levels, points (Sonnet)
+- Task 3 equipment and effects (Fable)
+- Task 4 derived stats (Fable)
+- Task 5 physical damage (Fable)
+- Task 6 magic damage (Fable)
+- Task 7 monsters as combatants (Sonnet)
+- Task 8 rewards: exp, drops, death penalty (Sonnet)
+- Task 9 fight engine (Fable)
+- Task 10 engine entry points (Fable)
+- Task 11 save (Fable)
+- Task 12 simulator + speed benchmark (Sonnet)
+- Stage 2 integration, review, report to Lead Dev bot (main agent)
+- Stage 3 … 7: lists added when each stage starts
+
 ## 2026-11-20 — "Create full solid implementation plan first"
 
 - ✅ Roadmap + shared contract for all stages: docs/superpowers/plans/2026-11-20-roadmap-and-contract.md
