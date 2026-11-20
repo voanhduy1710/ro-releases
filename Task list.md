@@ -1,5 +1,20 @@
 # Task list
 
+## 2026-11-20 — "approve all, anything else you decide, implement with Fable and 2 more Fable subagents"
+
+- ✅ Approve all: design doc marked approved; build plan (auto stat/skill points) and 3-wipes rule recorded
+- ✅ Plan for stage 1 written: docs/superpowers/plans/2026-11-20-stage-1-foundations.md
+- ✅ Task 1 workspace skeleton + seeded random source (main agent) — tests pass, committed on branch stage-1-foundations
+- ✅ Task 2 importer core + monsters (subagent A) — 1,004 monsters, 703 with skills
+- ✅ Task 3 items, cards, equipment scripts (subagent A) — 6,169 items, 97.1% of item scripts translated
+- ✅ Task 4 maps, warps, spawns, shops (subagent A) — 1,265 maps, 3,461 warps, 3,911 spawns, 186 shops
+- ✅ Task 5 jobs, stats, exp, skills, tables (subagent A) — 46 jobs, 1,228 skills, exp and element tables, pets, homunculus, mercenaries
+- ✅ Task 6 GRF reader (subagent B) — tests pass on the real archives (2 GB offset, Korean names, rdata wins)
+- ✅ Task 7 SPR / ACT decoders + sheet packer (subagent B) — all 570 Pre-Renewal monster sprites decode
+- ✅ Task 8 extraction commands + viewer (subagent B) — monsters 939/1004 (65 missing are 3D models), item icons 5813/6169, players 70 bodies + 62 heads; run used the reference's lists because mobs.json / items.json did not exist yet
+- ✅ Task 9 integration, review, commit (main agent) — clean run: typecheck, 104 tests, import, extract all pass; committed
+- ⚠️ Carried to later stages: item groups (box contents) not imported; Kafra / function teleports missing from warps; baby jobs left out; data loaders use Node file access (need a phone-friendly loader in stage 3); hair / clothes dye not applied; 356 item icons and 65 monster sprites missing (monsters are 3D models in the client)
+
 ## 2026-11-20 — last five details (design inputs; ✅ = recorded in the design doc)
 
 - ✅ Travel: 2 mins every map

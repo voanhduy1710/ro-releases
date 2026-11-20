@@ -1,2 +1,3 @@
-// Entry point; replaced by the real command line in stage 1.
-console.log('data-import: not implemented yet')
+import { main } from './main.ts'
+
+process.exitCode = main(process.argv.slice(2))
