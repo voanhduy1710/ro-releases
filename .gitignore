@@ -13,5 +13,14 @@ dist/
 packages/game-data/data/
 assets-out/
 
+# App: Expo's caches and generated types, the generated native projects, the art copied in for a build, and the
+# Skia WebAssembly file copied from node_modules before a web build
+.expo/
+expo-env.d.ts
+apps/mobile/android/
+apps/mobile/ios/
+apps/mobile/assets/game/
+apps/mobile/public/canvaskit.wasm
+
 # Tokens, signing keys, service keys - never commit
 secrets/

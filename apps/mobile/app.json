@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "RO Idle",
+    "slug": "ro-idle",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "roidle",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "android": {
+      "package": "com.voanhduy.roidle",
+      "versionCode": 1,
+      "allowBackup": false,
+      "permissions": ["REQUEST_INSTALL_PACKAGES"]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": ["expo-router", "./plugins/android-release-signing.js"]
+  }
+}
