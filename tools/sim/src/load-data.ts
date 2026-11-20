@@ -1,4 +1,4 @@
-import { loadDataFile } from '@ro-idle/game-data'
+import { loadDataFile } from '@ro-idle/game-data/node'
 import type { GameDataFile, GameDataFiles } from '@ro-idle/game-data'
 import { createGameData } from '@ro-idle/game-core'
 import type { GameData } from '@ro-idle/game-core'

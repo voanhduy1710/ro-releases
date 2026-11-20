@@ -1,8 +1,5 @@
-import {
-  loadDataFile,
-  type GameDataFile,
-  type GameDataFiles
-} from '@ro-idle/game-data'
+import type { GameDataFile, GameDataFiles } from '@ro-idle/game-data'
+import { loadDataFile } from '@ro-idle/game-data/node'
 import { createGameData, type GameData } from './game-data.ts'
 
 /** Every generated data file; adding one to `GameDataFiles` makes this list fail to compile until it is added. */

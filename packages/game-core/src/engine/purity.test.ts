@@ -54,6 +54,11 @@ describe('game-core purity', () => {
     expect(found).toEqual([])
   })
 
+  it('imports the Node loaders of game-data nowhere outside tests and test-data', () => {
+    const found = files.filter((file) => readFileSync(file, 'utf8').includes('@ro-idle/game-data/node'))
+    expect(found.map((file) => relative(SRC, file))).toEqual([])
+  })
+
   it('would catch each forbidden thing', () => {
     const samples = [
       'const x = Math.random()',
