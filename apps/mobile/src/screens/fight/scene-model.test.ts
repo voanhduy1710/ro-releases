@@ -1,0 +1,187 @@
+import type { Encounter, GameEvent } from '@ro-idle/game-core'
+import { describe, expect, it } from 'vitest'
+import type { FeedEntry } from '../../store/feed.ts'
+import {
+  type Scene,
+  type SceneContext,
+  DEATH_LINGER_MS,
+  MONSTER_DIE_MS,
+  NUMBER_LIFE_MS,
+  applyEvent,
+  dropNumber,
+  emptyScene,
+  monsterShown,
+  nextWakeMs,
+  poseAt,
+  pruneScene,
+  syncScene
+} from './scene-model.ts'
+
+const ctx: SceneContext = {
+  mobHp: () => 50,
+  mobAttackMs: () => 500,
+  mobHurtMs: () => 300,
+  swingMs: () => 548,
+  attackGroup: () => 'attack2'
+}
+
+const start: GameEvent = { kind: 'encounterStart', atMs: 0, partyId: 'p1', map: 'prt_fild08', monsters: [{ id: 'm1', mobId: 1002 }, { id: 'm2', mobId: 1002 }] }
+const hit = (over: Partial<Extract<GameEvent, { kind: 'attack' }>> = {}): GameEvent => ({
+  kind: 'attack', atMs: 10, partyId: 'p1', sourceId: 'c1', targetId: 'm1', outcome: 'hit', damage: 37, hits: 1, leftHandDamage: 0, targetHp: 13, killed: false, ...over
+})
+
+function play(events: GameEvent[], nowMs = 1000): Scene {
+  return events.reduce((scene, event) => applyEvent(scene, event, ctx, nowMs), emptyScene('p1'))
+}
+
+describe('applyEvent', () => {
+  it('puts the monsters of an encounter on screen at full HP', () => {
+    const scene = play([start])
+    expect(scene.monsters.map((m) => [m.id, m.hp, m.maxHp])).toEqual([['m1', 50, 50], ['m2', 50, 50]])
+  })
+
+  it('makes the character swing for its swing time, flinches the monster and shows the damage', () => {
+    const scene = play([start, hit()])
+    expect(scene.members.c1?.pose).toMatchObject({ group: 'attack2', startedAtMs: 1000, durationMs: 548, untilMs: 1548 })
+    expect(scene.monsters[0]).toMatchObject({ hp: 13, pose: { group: 'hurt', durationMs: 300 } })
+    expect(scene.numbers).toEqual([{ id: 1, kind: 'normal', value: 37, targetId: 'm1', startedAtMs: 1000 }])
+  })
+
+  it('shows a critical as a critical number', () => {
+    expect(play([start, hit({ outcome: 'critical', damage: 90 })]).numbers[0]).toMatchObject({ kind: 'critical', value: 90 })
+  })
+
+  it('shows a perfect dodge as a miss, and a miss does not make the monster flinch', () => {
+    const scene = play([start, hit({ outcome: 'perfectDodge', damage: 0, targetHp: 50 })])
+    expect(scene.numbers[0]).toMatchObject({ kind: 'miss', targetId: 'm1' })
+    expect(scene.monsters[0]?.pose).toBeNull()
+  })
+
+  it('makes a monster hurt the character: monster attack, character flinch, red number, lower HP', () => {
+    const scene = play([start, hit({ sourceId: 'm1', targetId: 'c1', damage: 9, targetHp: 91 })])
+    expect(scene.monsters[0]?.pose).toMatchObject({ group: 'attack', durationMs: 500 })
+    expect(scene.members.c1).toMatchObject({ hp: 91, pose: { group: 'hurt' } })
+    expect(scene.numbers[0]).toMatchObject({ kind: 'taken', value: 9, targetId: 'c1' })
+  })
+
+  it('gives a monster that dies the die action, hides it after the animation and drops it with its last number', () => {
+    const killed = play([start, hit({ damage: 13, targetHp: 0, killed: true }), { kind: 'death', atMs: 10, partyId: 'p1', id: 'm1' }])
+    const dying = killed.monsters[0]!
+    expect(dying).toMatchObject({ hp: 0, pose: { group: 'die' }, removeAtMs: 1000 + MONSTER_DIE_MS })
+    expect(monsterShown(dying, 1000 + MONSTER_DIE_MS - 1)).toBe(true)
+    expect(monsterShown(dying, 1000 + MONSTER_DIE_MS)).toBe(false)
+    expect(pruneScene(killed, 1000 + MONSTER_DIE_MS).monsters.map((m) => m.id)).toEqual(['m1', 'm2'])
+    expect(pruneScene(killed, 1000 + MONSTER_DIE_MS + NUMBER_LIFE_MS).monsters.map((m) => m.id)).toEqual(['m2'])
+  })
+
+  it('does not make a monster that is killed flinch', () => {
+    const scene = play([start, hit({ damage: 13, targetHp: 0, killed: true })])
+    expect(scene.monsters[0]?.pose).toBeNull()
+  })
+
+  it('keeps a dead character down until the party sets out, and stands the party up for the next fight', () => {
+    const dead = play([start, { kind: 'death', atMs: 5, partyId: 'p1', id: 'c1' }])
+    expect(dead.members.c1).toMatchObject({ dead: true, hp: 0 })
+    expect(poseAt(dead.members.c1?.pose ?? null, 'idle', 1e9).group).toBe('die')
+    expect(applyEvent(dead, start, ctx, 2000).members.c1?.dead).toBe(false)
+  })
+
+  it('plays a cast for its cast time and does not swing when the skill lands at the end of it', () => {
+    const cast = play([start, { kind: 'castStart', atMs: 0, partyId: 'p1', sourceId: 'c1', targetId: 'm1', skillId: 19, level: 1, castMs: 700 }])
+    expect(cast.members.c1).toMatchObject({ skillId: 19, pose: { group: 'cast', durationMs: 700, untilMs: 1700 } })
+    const landed = applyEvent(cast, { kind: 'skillDamage', atMs: 0, partyId: 'p1', sourceId: 'c1', targetId: 'm1', skillId: 19, outcome: 'hit', damage: 60, hits: 1, targetHp: 0, killed: true }, ctx, 1700)
+    expect(landed.members.c1?.pose?.group).toBe('cast')
+    expect(landed.numbers[0]).toMatchObject({ kind: 'normal', value: 60 })
+  })
+
+  it('swings for a skill with no cast time, and a cancelled cast ends the pose', () => {
+    const bash = play([start, { kind: 'skillDamage', atMs: 0, partyId: 'p1', sourceId: 'c1', targetId: 'm1', skillId: 5, outcome: 'hit', damage: 80, hits: 1, targetHp: 0, killed: false }])
+    expect(bash.members.c1?.pose?.group).toBe('attack2')
+    const cancelled = applyEvent(
+      applyEvent(bash, { kind: 'castStart', atMs: 0, partyId: 'p1', sourceId: 'c1', targetId: 'm1', skillId: 19, level: 1, castMs: 700 }, ctx, 1100),
+      { kind: 'castCancel', atMs: 0, partyId: 'p1', sourceId: 'c1', skillId: 19 },
+      ctx,
+      1200
+    )
+    expect(cancelled.members.c1?.pose).toBeNull()
+  })
+
+  it('takes HP and SP from potions, heals and rests, with a green number for what was gained', () => {
+    const scene = play([
+      { kind: 'itemUsed', atMs: 0, partyId: 'p1', characterId: 'c1', itemId: 501, hpGained: 45, spGained: 0, hp: 80, sp: 10, left: 4 },
+      { kind: 'regen', atMs: 0, partyId: 'p1', characterId: 'c1', hpGained: 4, spGained: 1, hp: 84, sp: 11 }
+    ])
+    expect(scene.members.c1).toMatchObject({ hp: 84, sp: 11 })
+    expect(scene.numbers).toEqual([{ id: 1, kind: 'heal', value: 45, targetId: 'c1', startedAtMs: 1000 }])
+  })
+
+  it('clears the monsters when the party sets out and forgets event HP when the fight ends', () => {
+    const fought = play([start, hit({ sourceId: 'm1', targetId: 'c1', damage: 9, targetHp: 91 })])
+    expect(applyEvent(fought, { kind: 'encounterEnd', atMs: 0, partyId: 'p1', result: 'playersWon' }, ctx, 1100).members.c1?.hp).toBeNull()
+    const left = applyEvent(fought, { kind: 'travelStarted', atMs: 0, partyId: 'p1', from: 'a', route: ['b'], to: 'town', arriveAtMs: 9, reason: 'restock' }, ctx, 1100)
+    expect(left.monsters).toEqual([])
+  })
+
+  it('lets a fallen member lie there a moment after the party sets out for town', () => {
+    const dead = play([start, { kind: 'death', atMs: 5, partyId: 'p1', id: 'c1' }])
+    const road = applyEvent(dead, { kind: 'travelStarted', atMs: 5, partyId: 'p1', from: 'a', route: ['b'], to: 'town', arriveAtMs: 9, reason: 'death' }, ctx, 1000)
+    expect(poseAt(road.members.c1?.pose ?? null, 'walk', 1000 + DEATH_LINGER_MS - 1).group).toBe('die')
+    expect(poseAt(road.members.c1?.pose ?? null, 'walk', 1000 + DEATH_LINGER_MS).group).toBe('walk')
+  })
+
+  it('ignores an event kind it does not know', () => {
+    const later = { kind: 'bossAppeared', atMs: 0, partyId: 'p1' } as unknown as GameEvent
+    const scene = play([start])
+    expect(applyEvent(scene, later, ctx, 1000)).toBe(scene)
+  })
+})
+
+describe('poseAt, nextWakeMs, dropNumber', () => {
+  it('shows the event action while it runs and the resting pose after', () => {
+    const scene = play([start, hit()])
+    const pose = scene.members.c1?.pose ?? null
+    expect(poseAt(pose, 'ready', 1100).group).toBe('attack2')
+    expect(poseAt(pose, 'ready', 1548).group).toBe('ready')
+  })
+
+  it('names the next moment something changes by itself', () => {
+    const scene = play([start, hit()])
+    expect(nextWakeMs(scene, 1000)).toBe(1300)
+    expect(nextWakeMs(emptyScene('p1'), 1000)).toBeNull()
+  })
+
+  it('drops a faded number by id', () => {
+    const scene = play([start, hit()])
+    expect(dropNumber(scene, 1).numbers).toEqual([])
+    expect(dropNumber(scene, 99)).toBe(scene)
+  })
+})
+
+describe('syncScene', () => {
+  const entry = (seq: number, event: GameEvent): FeedEntry => ({ seq, atMs: event.atMs, event })
+  const encounter = {
+    monsters: [{ id: 'm3', mobId: 1002, hp: 20 }],
+    players: [{ id: 'c1', hp: 70, sp: 5 }]
+  } as unknown as Encounter
+
+  it('does not replay old events on the first look: it starts from the fight in progress', () => {
+    const scene = syncScene(emptyScene('p1'), [entry(7, start), entry(8, hit())], 'p1', encounter, ctx, 1000)
+    expect(scene.lastSeq).toBe(8)
+    expect(scene.numbers).toEqual([])
+    expect(scene.monsters.map((m) => [m.id, m.hp])).toEqual([['m3', 20]])
+    expect(scene.members.c1).toMatchObject({ hp: 70, sp: 5 })
+  })
+
+  it('plays only the events it has not seen', () => {
+    const first = syncScene(emptyScene('p1'), [entry(1, start)], 'p1', null, ctx, 1000)
+    const second = syncScene(first, [entry(1, start), entry(2, hit())], 'p1', null, ctx, 1100)
+    expect(second.numbers).toHaveLength(1)
+    expect(syncScene(second, [entry(1, start), entry(2, hit())], 'p1', null, ctx, 1200)).toBe(second)
+  })
+
+  it('starts over when events were dropped in between (time away) or the party changed', () => {
+    const first = syncScene(emptyScene('p1'), [entry(1, start)], 'p1', null, ctx, 1000)
+    expect(syncScene(first, [entry(40, hit())], 'p1', null, ctx, 1100).numbers).toEqual([])
+    expect(syncScene(first, [entry(2, hit())], 'p2', null, ctx, 1100).partyId).toBe('p2')
+  })
+})

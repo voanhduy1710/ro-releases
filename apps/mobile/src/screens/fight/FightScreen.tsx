@@ -1,0 +1,49 @@
+import { View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useWatchedParty } from '../../store/use-game.ts'
+import { useBoxSize } from '../../ui/art.tsx'
+import { Scroller } from '../../ui/Scroller.tsx'
+import { Window } from '../../ui/Window.tsx'
+import { colors } from '../../ui/theme.ts'
+import { ActivityBanner } from './ActivityBanner.tsx'
+import { FeedLog } from './FeedLog.tsx'
+import { FightHeader } from './FightHeader.tsx'
+import { FightScene } from './FightScene.tsx'
+import { NoCharacter } from './NoCharacter.tsx'
+import { StatusRow } from './StatusRow.tsx'
+import { useScene } from './use-scene.ts'
+
+/**
+ * The Fight tab: header with the party switcher, the banner, the scene, then the party panel and the log. Reads the
+ * watched party and the event feed; it decides nothing about the fight. Look A (the client's windows).
+ */
+export function FightScreen() {
+  const party = useWatchedParty()
+  const insets = useSafeAreaInsets()
+  const { size, onLayout } = useBoxSize()
+  const { scene, wakes, drop } = useScene(party?.id ?? null)
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.screen.a, paddingTop: insets.top }} onLayout={onLayout}>
+      {party === undefined ? (
+        <NoCharacter />
+      ) : (
+        <>
+          <FightHeader party={party} />
+          <ActivityBanner partyId={party.id} />
+          <View style={{ height: 6 }} />
+          {size === null ? null : <FightScene party={party} width={size.width} scene={scene} wakes={wakes} drop={drop} />}
+          <Scroller contentStyle={{ padding: 4, gap: 6 }}>
+            <Window title="Party">
+              {party.members.map((id) => (
+                <StatusRow key={id} characterId={id} party={party} scene={scene} />
+              ))}
+            </Window>
+            <Window title="Log">
+              <FeedLog />
+            </Window>
+          </Scroller>
+        </>
+      )}
+    </View>
+  )
+}

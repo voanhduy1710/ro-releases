@@ -1,0 +1,130 @@
+import type { Party } from '@ro-idle/game-core'
+import { useMemo } from 'react'
+import { StyleSheet, View } from 'react-native'
+import { DamageNumber } from '../../render/DamageNumber.tsx'
+import { SpriteCanvas, type SpriteSpec, spriteNowMs } from '../../render/SpriteCanvas.tsx'
+import { useGame } from '../../store/use-game.ts'
+import { Gauge } from '../../ui/Gauge.tsx'
+import { MEMBER_HEIGHT, SCENE_HEIGHT, SPRITE_SCALE, backgroundFor, memberSpots, monsterHeight, monsterSpots } from './scene-layout.ts'
+import { type Scene, monsterShown, poseAt } from './scene-model.ts'
+import { bodySheetOf, headSheetOf, monsterSheetOf } from './sheets.ts'
+import { useAppearances } from './use-appearances.ts'
+
+/** Facing 4 is the back of a character: the party looks at the monsters, which face the viewer (0). */
+const MEMBER_FACING = 4
+const MONSTER_FACING = 0
+const BAR_WIDTH = 64
+/** A character that falls lies lower than where it stood; it is lifted this much so the whole body stays in the scene. */
+const FALLEN_LIFT = 26
+
+/** The pose a character takes when no event is playing: sitting, walking, ready for a fight, or just standing. */
+function restingGroup(party: Party, scene: Scene, nowMs: number): string {
+  if (party.activity.kind === 'resting') return 'sit'
+  if (party.activity.kind === 'travelling') return 'walk'
+  return scene.monsters.some((one) => monsterShown(one, nowMs)) ? 'ready' : 'idle'
+}
+
+/**
+ * The picture of a fight: monsters at the top facing the party, the party at the bottom seen from behind, small
+ * HP bars over the monsters and damage numbers over whoever was hit. All of it follows the scene model, which
+ * follows the event feed; the screen decides nothing about the fight.
+ */
+interface Props {
+  party: Party
+  width: number
+  scene: Scene
+  /** Counts the times the scene ended something by itself, so the picture is made again. */
+  wakes: number
+  /** Called when a damage number has faded out. */
+  drop: (numberId: number) => void
+}
+
+export function FightScene({ party, width, scene, wakes, drop }: Props) {
+  const data = useGame((store) => store.data)
+  const appearances = useAppearances(party.members)
+  const inTown = party.activity.kind === 'restocking' || party.activity.kind === 'held'
+
+  const view = useMemo(() => {
+    const nowMs = spriteNowMs()
+    const monsterAt = monsterSpots(scene.monsters.length, width)
+    const memberAt = memberSpots(appearances.length, width, SCENE_HEIGHT)
+    const rest = restingGroup(party, scene, nowMs)
+    const sprites: SpriteSpec[] = []
+    const bars: { key: string; x: number; y: number; hp: number; max: number }[] = []
+
+    scene.monsters.forEach((monster, at) => {
+      const spot = monsterAt[at]
+      const mob = data.mob(monster.mobId)
+      if (spot === undefined || mob === undefined || !monsterShown(monster, nowMs)) return
+      const pose = poseAt(monster.pose, 'idle', nowMs)
+      sprites.push({
+        key: `monster-${monster.id}`,
+        sheet: monsterSheetOf(mob.aegisName),
+        label: mob.name,
+        group: pose.group,
+        facing: MONSTER_FACING,
+        x: spot.x,
+        y: spot.y,
+        scale: SPRITE_SCALE,
+        startedAtMs: pose.startedAtMs,
+        ...(pose.durationMs === null ? {} : { durationMs: pose.durationMs })
+      })
+      if (monster.hp > 0) bars.push({ key: monster.id, x: spot.x, y: Math.max(3, spot.y - monsterHeight(mob.size) - 14), hp: monster.hp, max: monster.maxHp })
+    })
+
+    appearances.forEach((who, at) => {
+      const spot = memberAt[at]
+      if (spot === undefined) return
+      const pose = poseAt(scene.members[who.id]?.pose ?? null, rest, nowMs)
+      sprites.push({
+        key: `member-${who.id}`,
+        sheet: bodySheetOf(who.job, who.gender),
+        head: headSheetOf(who.hairStyle, who.gender),
+        label: who.job,
+        group: pose.group,
+        facing: MEMBER_FACING,
+        x: spot.x,
+        y: pose.group === 'die' ? spot.y - FALLEN_LIFT : spot.y,
+        scale: SPRITE_SCALE,
+        startedAtMs: pose.startedAtMs,
+        ...(pose.durationMs === null ? {} : { durationMs: pose.durationMs })
+      })
+    })
+    return { sprites, bars, monsterAt, memberAt }
+  }, [scene, wakes, party, appearances, width, data])
+
+  /** Where a number over a combatant starts: above the head, a little to either side so neighbours do not stack. */
+  const numberSpot = (targetId: string, numberId: number): { x: number; y: number } | null => {
+    const jitter = ((numberId % 3) - 1) * 14
+    const at = scene.monsters.findIndex((one) => one.id === targetId)
+    if (at >= 0) {
+      const spot = view.monsterAt[at]
+      const mob = data.mob(scene.monsters[at]?.mobId ?? 0)
+      return spot === undefined ? null : { x: spot.x + jitter, y: spot.y - monsterHeight(mob?.size ?? 'Medium') - 6 }
+    }
+    const memberAt = appearances.findIndex((one) => one.id === targetId)
+    const spot = view.memberAt[memberAt]
+    return spot === undefined ? null : { x: spot.x + jitter, y: spot.y - MEMBER_HEIGHT * 0.7 }
+  }
+
+  return (
+    <View style={[styles.scene, { width, height: SCENE_HEIGHT, backgroundColor: backgroundFor(party.location, inTown) }]}>
+      <SpriteCanvas width={width} height={SCENE_HEIGHT} sprites={view.sprites}>
+        {view.bars.map((bar) => (
+          <View key={bar.key} style={[styles.bar, { left: bar.x - BAR_WIDTH / 2, top: bar.y }]}>
+            <Gauge kind="hp" size="mini" value={bar.hp} max={bar.max} />
+          </View>
+        ))}
+        {scene.numbers.map((number) => {
+          const spot = numberSpot(number.targetId, number.id)
+          return spot === null ? null : <DamageNumber key={number.id} kind={number.kind} value={number.value} x={spot.x} y={spot.y} onDone={() => drop(number.id)} />
+        })}
+      </SpriteCanvas>
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  scene: { overflow: 'hidden', borderTopWidth: 2, borderBottomWidth: 2, borderColor: '#2f3b66' },
+  bar: { position: 'absolute', width: BAR_WIDTH }
+})
