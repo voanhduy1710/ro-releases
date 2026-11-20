@@ -51,3 +51,12 @@ export type {
   KeyedKind,
   RecordKind
 } from './equipment/bonus-homes.ts'
+export { computeDerived } from './derive/derived.ts'
+export type { Derived } from './derive/derived.ts'
+export { attackSpeed, MAX_ASPD } from './derive/attack-speed.ts'
+export type { AttackSpeed, AttackSpeedInput } from './derive/attack-speed.ts'
+export { maxHp, maxSp, withFullHpSp, clampHpSp } from './derive/hp-sp.ts'
+export { weightLimit, weightCarried } from './derive/weight.ts'
+export { shootsAmmo, usesDexForBaseAttack } from './derive/weapons.ts'
+export type { HeldWeapon } from './derive/weapons.ts'
+export type { PassiveAdjustments } from './derive/passives.ts'

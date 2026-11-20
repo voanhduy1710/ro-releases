@@ -10,7 +10,7 @@ Stage 2 — rules core (branch stage-2-rules-core, plan docs/superpowers/plans/2
 - ✅ Task 1 status database import + GameData (Sonnet)
 - ✅ Task 2 characters, levels, points (Sonnet)
 - ✅ Task 3 equipment and effects (Fable)
-- Task 4 derived stats (Fable)
+- ✅ Task 4 derived stats (Fable)
 - Task 5 physical damage (Fable)
 - Task 6 magic damage (Fable)
 - ✅ Task 7 monsters as combatants (Sonnet)
