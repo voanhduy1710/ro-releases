@@ -27,6 +27,8 @@ export default function SmokeScreen() {
       <SkiaSwatch />
       <Link href="/kit" style={styles.link}>UI kit</Link>
       <Link href="/debug/sprites" style={styles.link}>Debug → Sprites</Link>
+      <Link href="/debug/loop" style={styles.link}>Debug → Loop</Link>
+      <Link href="/debug/self-test" style={styles.link}>Debug → Self-test</Link>
     </View>
   )
 }

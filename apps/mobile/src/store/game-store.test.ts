@@ -1,0 +1,166 @@
+import { advance, applyCommand, type Command } from '@ro-idle/game-core'
+import { describe, expect, it } from 'vitest'
+import { getGameData } from '../data/game-data.ts'
+import { playDemo } from '../debug/play-demo.ts'
+import { FEED_LIMIT } from './feed.ts'
+import { createGameStore, type Engine } from './game-store.ts'
+
+const data = getGameData()
+const newCharacter = (name: string): Command => ({ kind: 'createCharacter', name, gender: 'Male', hair: { style: 1, color: 1 } })
+
+/** A store on the real engine that also notes every `advance` call it makes. */
+function spied() {
+  const calls: { dtMs: number; watch: readonly string[] | undefined; collectEvents: boolean | undefined }[] = []
+  const engine: Engine = {
+    applyCommand,
+    advance: (state, gameData, dtMs, watch, options) => {
+      calls.push({ dtMs, watch, collectEvents: options?.collectEvents })
+      return advance(state, gameData, dtMs, watch, options)
+    }
+  }
+  return { store: createGameStore(data, 1, engine), calls }
+}
+
+/** A store whose first character (the demo's Novice) has walked to `prt_fild08` and is looking for its first monster. */
+function farming() {
+  const rig = spied()
+  const { dispatch, skip } = rig.store.getState()
+  expect(playDemo('Aya', dispatch, () => rig.store.getState().state)).toBeNull()
+  // Served in town, then one map's walk; four minutes are more than enough.
+  skip(240_000)
+  expect(rig.store.getState().state.parties.p1?.location).toBe('prt_fild08')
+  rig.calls.length = 0
+  return rig
+}
+
+describe('step', () => {
+  it('hands the engine whole milliseconds and carries the fraction: 16.4 three times is 16, 16, 17', () => {
+    const { store, calls } = spied()
+    for (let frame = 0; frame < 3; frame++) store.getState().step(16.4)
+    expect(calls.map((call) => call.dtMs)).toEqual([16, 16, 17])
+    expect(store.getState().state.clockMs).toBe(49)
+  })
+
+  it('loses no time over many uneven frames', () => {
+    const { store } = spied()
+    for (let frame = 0; frame < 1_000; frame++) store.getState().step(frame % 2 === 0 ? 16.67 : 8.33)
+    expect(store.getState().state.clockMs).toBe(12_500)
+  })
+
+  it('ignores a step of no time, negative time or a broken number', () => {
+    const { store, calls } = spied()
+    const before = store.getState().state
+    for (const dt of [0, -5, Number.NaN]) store.getState().step(dt)
+    expect(calls).toEqual([])
+    expect(store.getState().state).toBe(before)
+  })
+
+  it('asks for the events of the watched party only, and of nobody while there is no party', () => {
+    const { store, calls } = spied()
+    store.getState().step(16)
+    expect(calls[0]?.watch).toEqual([])
+    store.getState().dispatch(newCharacter('Aya'))
+    expect(store.getState().watchPartyId).toBe('p1')
+    store.getState().step(16)
+    expect(calls[1]?.watch).toEqual(['p1'])
+  })
+
+  it('puts what happens into the feed in order, numbered from 1', () => {
+    const { store } = farming()
+    for (let second = 0; second < 120; second++) store.getState().step(1_000)
+    const { feed, eventCount } = store.getState()
+    expect(feed.length).toBeGreaterThan(0)
+    expect(feed.some((entry) => entry.event.kind === 'encounterStart')).toBe(true)
+    expect(feed.at(-1)?.seq).toBe(eventCount)
+    expect(feed.every((entry, at) => at === 0 || entry.seq === (feed[at - 1]?.seq ?? 0) + 1)).toBe(true)
+    expect(feed.every((entry, at) => at === 0 || entry.atMs >= (feed[at - 1]?.atMs ?? 0))).toBe(true)
+  })
+
+  it('keeps the feed at 200 however long the game runs', () => {
+    const { store } = farming()
+    for (let minute = 0; minute < 120; minute++) store.getState().step(60_000)
+    const { feed, eventCount } = store.getState()
+    expect(eventCount).toBeGreaterThan(FEED_LIMIT)
+    expect(feed).toHaveLength(FEED_LIMIT)
+    expect(feed[0]?.seq).toBe(eventCount - FEED_LIMIT + 1)
+  })
+
+  it('reports nothing of a party that is not watched', () => {
+    const { store } = farming()
+    const { dispatch, watch, step } = store.getState()
+    dispatch(newCharacter('Bo'))
+    watch('p2')
+    for (let second = 0; second < 300; second++) step(1_000)
+    expect(store.getState().feed).toEqual([])
+    // The party nobody watches fought all the same.
+    expect(store.getState().state.characters.c1?.baseLevel).toBeGreaterThan(1)
+  })
+})
+
+describe('skip', () => {
+  it('moves the game on without events', () => {
+    const { store, calls } = farming()
+    store.getState().skip(600_000)
+    expect(calls).toEqual([{ dtMs: 600_000, watch: [], collectEvents: false }])
+    expect(store.getState().feed).toEqual([])
+    expect(store.getState().state.characters.c1?.baseLevel).toBeGreaterThan(1)
+  })
+
+  it('gives the same game as stepping the same time with events', () => {
+    const a = farming().store
+    const b = farming().store
+    a.getState().skip(600_000)
+    for (let second = 0; second < 600; second++) b.getState().step(1_000)
+    expect(b.getState().state).toEqual(a.getState().state)
+  })
+})
+
+describe('dispatch', () => {
+  it('applies a command at once', () => {
+    const { store } = spied()
+    expect(store.getState().dispatch(newCharacter('Aya'))).toBeNull()
+    expect(store.getState().state.characters.c1?.name).toBe('Aya')
+  })
+
+  it('returns the error of a refused command and leaves the very same state', () => {
+    const { store } = spied()
+    const before = store.getState().state
+    let notified = 0
+    store.subscribe(() => void (notified += 1))
+    const error = store.getState().dispatch({ kind: 'setPartyMap', partyId: 'p9', map: 'prt_fild08' })
+    expect(error).toMatchObject({ kind: 'unknownParty' })
+    expect(store.getState().state).toBe(before)
+    expect(notified).toBe(0)
+  })
+
+  it('lands between two steps: the step after it plays the changed game', () => {
+    const { store } = spied()
+    store.getState().dispatch(newCharacter('Aya'))
+    store.getState().step(100)
+    store.getState().dispatch({ kind: 'setPartyMap', partyId: 'p1', map: 'prt_fild08' })
+    store.getState().step(100)
+    expect(store.getState().state.clockMs).toBe(200)
+    expect(store.getState().state.parties.p1?.targetMap).toBe('prt_fild08')
+  })
+})
+
+describe('watch and replaceState', () => {
+  it('watching another party empties the feed', () => {
+    const { store } = farming()
+    for (let second = 0; second < 60; second++) store.getState().step(1_000)
+    expect(store.getState().feed.length).toBeGreaterThan(0)
+    store.getState().dispatch(newCharacter('Bo'))
+    store.getState().watch('p2')
+    expect(store.getState()).toMatchObject({ watchPartyId: 'p2', feed: [] })
+  })
+
+  it('a replaced game starts with an empty feed and watches its own first party', () => {
+    const other = spied().store
+    other.getState().dispatch(newCharacter('Cy'))
+    const { store } = farming()
+    for (let second = 0; second < 60; second++) store.getState().step(1_000)
+    store.getState().replaceState(other.getState().state)
+    expect(store.getState().state).toBe(other.getState().state)
+    expect(store.getState()).toMatchObject({ watchPartyId: 'p1', feed: [] })
+  })
+})

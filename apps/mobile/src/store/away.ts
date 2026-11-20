@@ -1,0 +1,52 @@
+import { runCatchUp, type CatchUpDeps } from './catch-up.ts'
+import type { AwayReport } from './game-store.ts'
+
+/**
+ * A gap shorter than this is a hitch or a glance at another app: it is played at once with its events, so the
+ * fight on screen carries on unbroken. A longer one is time away: no events, and a notice (builder's call).
+ */
+export const AWAY_MIN_MS = 30_000
+
+export interface AwayDeps extends CatchUpDeps {
+  /** Plays real time with events, as a frame does. */
+  step(realDtMs: number): void
+  clearFeed(): void
+  setAway(away: AwayReport | null): void
+}
+
+/**
+ * Makes up a gap the frame loop will not play as one frame. Returns when the game is up to date (or the
+ * catch-up budget ran out) and frames may go on.
+ */
+export async function makeUpGap(gapMs: number, deps: AwayDeps): Promise<void> {
+  if (gapMs < AWAY_MIN_MS) {
+    deps.step(gapMs)
+    return
+  }
+  deps.setAway({ awayMs: gapMs, coveredMs: 0, done: false })
+  const { coveredMs } = await runCatchUp(gapMs, (doneMs) => deps.setAway({ awayMs: gapMs, coveredMs: doneMs, done: false }), deps)
+  // The events in the feed are from before the gap; nothing connects them to what the state shows now.
+  deps.clearFeed()
+  deps.setAway({ awayMs: gapMs, coveredMs, done: true })
+}
+
+/** A length of time as the notice shows it: `45 s`, `12 min`, `9 h 10 min`, `3 d 02 h`. */
+export function durationText(ms: number): string {
+  const seconds = Math.floor(ms / 1_000)
+  if (seconds < 60) return `${seconds} s`
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  const two = (value: number): string => String(value).padStart(2, '0')
+  if (hours < 24) return `${hours} h ${two(minutes % 60)} min`
+  return `${Math.floor(hours / 24)} d ${two(hours % 24)} h`
+}
+
+/** The notice's sentence. When the budget ran out it says how much was dropped, and that this is a stand-in. */
+export function awayText(away: AwayReport): string {
+  if (!away.done) return `Away ${durationText(away.awayMs)}. Calculating: ${durationText(away.coveredMs)} done…`
+  if (away.coveredMs < Math.floor(away.awayMs)) {
+    return `Away ${durationText(away.awayMs)}, calculated ${durationText(away.coveredMs)} — full offline progress comes in 0.2.0.`
+  }
+  return `You were away for ${durationText(away.awayMs)}. Your party carried on meanwhile.`
+}

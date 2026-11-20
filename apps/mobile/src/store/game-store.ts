@@ -1,0 +1,128 @@
+import {
+  advance as coreAdvance,
+  applyCommand as coreApplyCommand,
+  createNewGame,
+  type Command,
+  type CommandError,
+  type GameData,
+  type GameState,
+  type PartyId
+} from '@ro-idle/game-core'
+import { createStore, type StoreApi } from 'zustand/vanilla'
+import { appendFeed, type FeedEntry } from './feed.ts'
+
+/** What the player is told after time away: how long it was, how much of it has been worked out so far. */
+export type AwayReport = { awayMs: number; coveredMs: number; done: boolean }
+
+/**
+ * Everything the screens read and the only ways to change it. Screens read slices through `useGame` and send
+ * `Command`s through `dispatch`; they hold no game rules.
+ */
+export interface GameStore {
+  state: GameState
+  data: GameData
+  /** The newest events of the watched party, oldest first. Other parties report no events at all. */
+  feed: readonly FeedEntry[]
+  /** Events ever put in the feed; the next entry's `seq` is this plus one. */
+  eventCount: number
+  /** The party whose fight is on screen; null while the account has no party. */
+  watchPartyId: PartyId | null
+  /** Set while time away is being made up and until the player closes the notice. */
+  away: AwayReport | null
+  /** Applies a player action now. Returns why it was refused, or null; a refused command changes nothing. */
+  dispatch(command: Command): CommandError | null
+  /** Plays `realDtMs` of real time with events for the watched party. Fractions of a millisecond are carried over. */
+  step(realDtMs: number): void
+  /** Plays whole milliseconds of game time without events: for making up time away. */
+  skip(gameMs: number): void
+  /** Chooses the party to watch and empties the feed, which belonged to the party watched before. */
+  watch(partyId: PartyId | null): void
+  /** Swaps in another game (a loaded save, a new game) and empties the feed. */
+  replaceState(state: GameState): void
+  /** Empties the feed: after time away its events no longer lead up to what the state shows. */
+  clearFeed(): void
+  setAway(away: AwayReport | null): void
+}
+
+/** The two engine calls the store makes; tests pass their own to see what the store hands them. */
+export interface Engine {
+  advance: typeof coreAdvance
+  applyCommand: typeof coreApplyCommand
+}
+
+/** The watched party if it still exists, otherwise the account's first party, otherwise none. */
+function watchedIn(state: GameState, wanted: PartyId | null): PartyId | null {
+  if (wanted !== null && state.parties[wanted] !== undefined) return wanted
+  return Object.keys(state.parties).sort()[0] ?? null
+}
+
+/**
+ * Makes the store around a new game. `seed` starts the game's random source (the app passes the wall clock).
+ * The engine never runs inside itself: `dispatch`, `step` and `skip` each finish before the next begins, so a
+ * command always lands between two steps.
+ */
+export function createGameStore(
+  data: GameData,
+  seed: number,
+  engine: Engine = { advance: coreAdvance, applyCommand: coreApplyCommand }
+): StoreApi<GameStore> {
+  // The part of a millisecond the last frame left over; `advance` takes whole milliseconds.
+  let carryMs = 0
+
+  return createStore<GameStore>()((set, get) => ({
+    state: createNewGame(seed),
+    data,
+    feed: [],
+    eventCount: 0,
+    watchPartyId: null,
+    away: null,
+
+    dispatch(command) {
+      const before = get()
+      const result = engine.applyCommand(before.state, data, command)
+      if (result.error !== null) return result.error
+      set({ state: result.state, watchPartyId: watchedIn(result.state, before.watchPartyId) })
+      return null
+    },
+
+    step(realDtMs) {
+      if (!(realDtMs > 0)) return
+      const total = carryMs + realDtMs
+      const whole = Math.floor(total)
+      carryMs = total - whole
+      if (whole === 0) return
+      const before = get()
+      const watch = before.watchPartyId === null ? [] : [before.watchPartyId]
+      const { state, events } = engine.advance(before.state, data, whole, watch)
+      set({
+        state,
+        feed: appendFeed(before.feed, events, before.eventCount + 1),
+        eventCount: before.eventCount + events.length
+      })
+    },
+
+    skip(gameMs) {
+      const whole = Math.floor(gameMs)
+      if (!(whole > 0)) return
+      set({ state: engine.advance(get().state, data, whole, [], { collectEvents: false }).state })
+    },
+
+    watch(partyId) {
+      if (partyId === get().watchPartyId) return
+      set({ watchPartyId: partyId, feed: [] })
+    },
+
+    replaceState(state) {
+      carryMs = 0
+      set({ state, feed: [], watchPartyId: watchedIn(state, get().watchPartyId) })
+    },
+
+    clearFeed() {
+      if (get().feed.length > 0) set({ feed: [] })
+    },
+
+    setAway(away) {
+      set({ away })
+    }
+  }))
+}
