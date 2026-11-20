@@ -1,0 +1,133 @@
+import { STATS } from '@ro-idle/game-data'
+import type { Stat } from '@ro-idle/game-data'
+import { createCharacter as newCharacter } from '../character/create.ts'
+import { isRuleError } from '../character/rule-error.ts'
+import { learnSkill } from '../character/skill-points.ts'
+import { raiseStat } from '../character/stat-points.ts'
+import type { GameData } from '../data/game-data.ts'
+import { withFullHpSp } from '../derive/hp-sp.ts'
+import type { Character, GameState, Party, RuleError } from '../state/types.ts'
+import { tuning } from '../tuning.ts'
+import { hasMonsters, searchMs } from '../world/crowding.ts'
+import { debugGiveItem, debugSetLevel } from './command-debug.ts'
+import { equip, unequip } from './command-gear.ts'
+import { characterOf, invalid, isWhole, putChangedCharacter, refuse, ruleRefusal, unknownCharacter } from './command-kit.ts'
+import type { Command, CommandResult } from './command-types.ts'
+import { openDraft, putCharacter, putParty } from './draft.ts'
+import { playerFighter } from './fighter.ts'
+
+/**
+ * A player action. Never throws for something the player (or a faulty caller) asked for: a refused command gives
+ * back the very state it was given and the reason. The state given is never changed; the new state shares every
+ * part the command did not touch.
+ */
+export function applyCommand(state: GameState, data: GameData, command: Command): CommandResult {
+  // Commands may come from saved input or from outside TypeScript, so the shape is checked, not trusted.
+  const kind: unknown = typeof command === 'object' && command !== null ? command.kind : undefined
+  switch (command?.kind) {
+    case 'createCharacter':
+      return createCharacter(state, data, command)
+    case 'raiseStat':
+      if (!STATS.includes(command.stat)) return invalid(state, 'stat', 'There is no such stat.')
+      return changeCharacter(state, data, command.characterId, (character) => raiseStat(character, command.stat as Stat))
+    case 'learnSkill':
+      return changeCharacter(state, data, command.characterId, (character) => learnSkill(character, command.skillId, data))
+    case 'equip':
+      return equip(state, data, command)
+    case 'unequip':
+      return unequip(state, data, command)
+    case 'setTargetMap':
+      return setTargetMap(state, data, command)
+    case 'setRates':
+      return setRates(state, command)
+    case 'debugGiveItem':
+      return debugGiveItem(state, data, command)
+    case 'debugSetLevel':
+      return debugSetLevel(state, data, command)
+    default:
+      return refuse(state, { kind: 'unknownCommand', message: `There is no command "${String(kind)}".` })
+  }
+}
+
+function createCharacter(state: GameState, data: GameData, command: Extract<Command, { kind: 'createCharacter' }>): CommandResult {
+  const used = Object.keys(state.characters).length
+  if (used >= state.account.slots) {
+    return refuse(state, { kind: 'noFreeSlot', slots: state.account.slots, message: `All ${state.account.slots} character slots are used.` })
+  }
+  const name = typeof command.name === 'string' ? command.name.trim() : ''
+  if (name.length === 0 || name.length > tuning.maxNameLength) {
+    return invalid(state, 'name', `A name has 1 to ${tuning.maxNameLength} characters.`)
+  }
+  if (command.gender !== 'Male' && command.gender !== 'Female') return invalid(state, 'gender', 'The gender is Male or Female.')
+  const hair = command.hair
+  if (typeof hair !== 'object' || hair === null || !isWhole(hair.style, 0, 999) || !isWhole(hair.color, 0, 999)) {
+    return invalid(state, 'hair', 'Hair style and colour are whole numbers.')
+  }
+
+  const draft = openDraft(state)
+  const partyId = `p${state.nextIds.party}`
+  const created: Character = {
+    ...newCharacter({ id: `c${state.nextIds.character}`, name, gender: command.gender, hair: { style: hair.style, color: hair.color } }),
+    partyId
+  }
+  const party: Party = {
+    id: partyId,
+    name,
+    members: [created.id],
+    targetMap: null,
+    town: tuning.startingTown,
+    activity: { kind: 'idle' },
+    encounter: null,
+    wipeStreak: 0
+  }
+  draft.state.nextIds = { ...state.nextIds, character: state.nextIds.character + 1, party: state.nextIds.party + 1 }
+  putCharacter(draft, withFullHpSp(created, playerFighter(created, draft.state, data)))
+  putParty(draft, party)
+  return { state: draft.state, error: null }
+}
+
+/** Runs one of the character rules (which give back the changed character or a refusal) as a command. */
+function changeCharacter(
+  state: GameState,
+  data: GameData,
+  characterId: string,
+  rule: (character: Character) => Character | RuleError
+): CommandResult {
+  const character = characterOf(state, characterId)
+  if (character === undefined) return unknownCharacter(state, characterId)
+  const changed = rule(character)
+  if (isRuleError(changed)) return ruleRefusal(state, changed)
+  const draft = openDraft(state)
+  putChangedCharacter(draft, data, changed)
+  return { state: draft.state, error: null }
+}
+
+function setTargetMap(state: GameState, data: GameData, command: Extract<Command, { kind: 'setTargetMap' }>): CommandResult {
+  const character = characterOf(state, command.characterId)
+  const party = character === undefined || character.partyId === null ? undefined : state.parties[character.partyId]
+  if (character === undefined || party === undefined) return unknownCharacter(state, command.characterId)
+
+  const map = command.map
+  if (map !== null) {
+    if (typeof map !== 'string' || data.map(map) === undefined) {
+      return refuse(state, { kind: 'unknownMap', map: String(map), message: `There is no map ${String(map)}.` })
+    }
+    if (!hasMonsters(data, map)) return refuse(state, { kind: 'noMonsters', map, message: `There is nothing to fight on ${map}.` })
+  }
+
+  const draft = openDraft(state)
+  putParty(draft, {
+    ...party,
+    targetMap: map,
+    // Every "when" in the state is a point in game time, so it does not matter how later time is sliced.
+    activity: map === null ? { kind: 'idle' } : { kind: 'fighting', nextEncounterAtMs: state.clockMs + searchMs(data, map) },
+    encounter: null
+  })
+  return { state: draft.state, error: null }
+}
+
+function setRates(state: GameState, command: Extract<Command, { kind: 'setRates' }>): CommandResult {
+  if (!isWhole(command.expRate, 0, tuning.maxRatePercent)) return invalid(state, 'expRate', `The exp rate is 0 to ${tuning.maxRatePercent} percent.`)
+  if (!isWhole(command.dropRate, 0, tuning.maxRatePercent)) return invalid(state, 'dropRate', `The drop rate is 0 to ${tuning.maxRatePercent} percent.`)
+  return { state: { ...state, settings: { ...state.settings, expRate: command.expRate, dropRate: command.dropRate } }, error: null }
+}

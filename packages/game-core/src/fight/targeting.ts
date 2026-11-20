@@ -1,0 +1,49 @@
+import type { GameData } from '../data/game-data.ts'
+import type { Combatant, Encounter } from '../state/types.ts'
+
+/**
+ * Can this fighter make normal attacks at all? Not a monster without the "can attack" behaviour (plants, eggs,
+ * treasure boxes), and not a player whose bow or gun has no ammunition.
+ */
+export function canAttack(fighter: Combatant, data: GameData): boolean {
+  if (fighter.outOfAmmo === true) return false
+  if (fighter.kind !== 'monster' || fighter.mobId === null) return true
+  return data.mob(fighter.mobId)?.behavior.canAttack !== false
+}
+
+/** True for a fighter on the players' side (the list it is in decides, so pets and mercenaries fit later). */
+export function isOnPlayerSide(enc: Encounter, fighter: Combatant): boolean {
+  return enc.players.includes(fighter)
+}
+
+function firstLiving(side: readonly Combatant[]): Combatant | null {
+  for (const fighter of side) if (fighter.hp > 0) return fighter
+  return null
+}
+
+/**
+ * Whom a fighter attacks. Stage 2's rule: every player the first living monster, every monster the first living
+ * player. Stage 4 Task 2 replaces this with party targeting and the monsters' own target choice.
+ */
+export function pickTarget(enc: Encounter, attacker: Combatant): Combatant | null {
+  return firstLiving(isOnPlayerSide(enc, attacker) ? enc.monsters : enc.players)
+}
+
+/**
+ * Sets every fighter's `attackersCount` to the number of living enemies that are attacking it now, which the
+ * Flee and defence penalties read. Called at the start and after every death. Changes the encounter given.
+ */
+export function countAttackers(enc: Encounter, data: GameData): void {
+  for (const fighter of enc.players) fighter.attackersCount = 0
+  for (const fighter of enc.monsters) fighter.attackersCount = 0
+  countSide(enc, enc.players, data)
+  countSide(enc, enc.monsters, data)
+}
+
+function countSide(enc: Encounter, side: readonly Combatant[], data: GameData): void {
+  for (const attacker of side) {
+    if (attacker.hp <= 0 || !canAttack(attacker, data)) continue
+    const target = pickTarget(enc, attacker)
+    if (target !== null) target.attackersCount++
+  }
+}

@@ -192,7 +192,8 @@ Things one stage's plan needs from another that no single plan owned. The owner 
 - Sprites: monsters have a front and a back view plus mirrors; many use layers with scale, rotation and alpha, so the
   renderer must support all of those. 65 monsters (guardians, Emperium, treasure chests) have no sprite; 356 item
   icons are missing. Head and body are joined through anchor points carried in the JSON.
-- `Job.baseAttackDelay` is in units of 2 ms: 500 = one attack per second = ASPD 150.
+- `Job.baseAttackDelay` is the swing time (attack motion) in ms; the time between two attacks is twice that:
+  500 = one attack per second = ASPD 150.
 
 ## Part B — Every task of every stage
 

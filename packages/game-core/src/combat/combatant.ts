@@ -1,4 +1,5 @@
 import type { Derived } from '../derive/derived.ts'
+import { shootsAmmo } from '../derive/weapons.ts'
 import type { Character, Combatant } from '../state/types.ts'
 
 /**
@@ -9,6 +10,7 @@ import type { Character, Combatant } from '../state/types.ts'
  *   DEX and the weapon level and is worked out per hit (battle.cpp:2545-2562).
  * - Players are rank `Normal`.
  * - `bonuses` is the same object `derived` holds; nothing in a fight changes it.
+ * - `outOfAmmo` is set when the weapon shoots and no ammunition is worn.
  */
 export function toCombatant(character: Character, derived: Derived): Combatant {
   return {
@@ -53,6 +55,8 @@ export function toCombatant(character: Character, derived: Derived): Combatant {
     attackRangeCells: derived.attackRangeCells,
     bonuses: derived.bonuses,
     statuses: {},
-    attackersCount: 0
+    attackersCount: 0,
+    // A bow or gun with nothing to shoot (battle.cpp:7163-7200).
+    ...(shootsAmmo(derived.weaponType) && character.equipment.ammo === undefined ? { outOfAmmo: true as const } : {})
   }
 }

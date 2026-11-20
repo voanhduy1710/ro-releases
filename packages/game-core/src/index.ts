@@ -1,4 +1,4 @@
-export { createRng } from './rng.ts'
+export { createRng, mixSeed } from './rng.ts'
 export type { Rng } from './rng.ts'
 export { createGameData } from './data/game-data.ts'
 export type { GameData } from './data/game-data.ts'
@@ -71,3 +71,28 @@ export { elementFix, attackerCardFix, defenderCardFix } from './combat/modifiers
 export type { PhysicalAttack } from './combat/modifiers.ts'
 export { physicalDamage, physicalDamageByHand, resolveNormalAttack } from './combat/physical.ts'
 export type { AttackResult, PhysicalDamageOptions } from './combat/physical.ts'
+export { tuning } from './tuning.ts'
+export { startEncounter } from './fight/encounter.ts'
+export { stepEncounter } from './fight/step.ts'
+export type { StepOptions, StepResult } from './fight/step.ts'
+export type {
+  GameEvent,
+  EncounterResult,
+  AttackEvent,
+  DeathEvent,
+  EncounterStartEvent,
+  EncounterEndEvent,
+  ExpEvent,
+  ExpLossEvent,
+  LevelUpEvent,
+  DropEvent
+} from './fight/events.ts'
+export { effectiveCount, crowding, searchMs, pickMonster, hasMonsters } from './world/crowding.ts'
+export { createNewGame, CURRENT_SAVE_VERSION } from './engine/new-game.ts'
+export { applyCommand } from './engine/commands.ts'
+export type { Command, CommandError, CommandResult } from './engine/command-types.ts'
+export { advance } from './engine/advance.ts'
+export type { AdvanceOptions } from './engine/advance.ts'
+export { grantExp } from './engine/grant-exp.ts'
+export { pickEncounter } from './engine/spawn.ts'
+export { playerFighter } from './engine/fighter.ts'

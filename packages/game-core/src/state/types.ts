@@ -226,6 +226,11 @@ export type Combatant = {
   statuses: Record<string, CombatantStatus>
   /** How many enemies are attacking it right now; drives the Flee and defence penalties. */
   attackersCount: number
+  /**
+   * Set for a player holding a bow or gun with no ammunition worn: it cannot make a normal attack at all
+   * (battle.cpp:7163-7200), and the fight engine gives it no attacks. Left out for everyone else.
+   */
+  outOfAmmo?: true
 }
 
 export type CombatantWeapon = {
@@ -246,11 +251,16 @@ export type CombatantStatus = {
 
 /** A fight in progress, as plain data. Stage 2 Task 9 owns the rules that move it forward. */
 export type Encounter = {
+  /** Game time (`GameState.clockMs` scale) at which the fight began. */
   startedAtMs: number
+  /** Game time the fight has been worked out to: when its latest action happened, or the start if none has. */
   nowMs: number
   players: Combatant[]
   monsters: Combatant[]
-  /** Combatant id to the time of its next action. */
+  /**
+   * Combatant id to the game time of its next action, which for a normal attack is the moment the blow lands.
+   * A fighter with no entry takes no actions (the dead, monsters that never attack, an archer without arrows).
+   */
   next: Record<string, number>
   /** `damageBy[monsterId][characterId]`: damage that character dealt to that monster. */
   damageBy: Record<string, Record<CharacterId, number>>

@@ -36,9 +36,9 @@ export type Job = {
   /** Base SP at each base level before INT and bonuses; index 0 is level 1. */
   baseSp: number[]
   /**
-   * Base attack delay per weapon type, in the server's units of 2 ms: 500 is one attack every 1,000 ms before AGI
-   * and DEX, which the status window shows as ASPD 150 (ASPD = 200 − delay ÷ 10). Weapon types the job cannot use
-   * are missing.
+   * Base attack motion per weapon type: the milliseconds one swing takes before AGI and DEX. The time between two
+   * attacks is twice that, so 500 is one attack every 1,000 ms, which the status window shows as ASPD 150
+   * (ASPD = (2000 − motion) ÷ 10). Weapon types the job cannot use are missing.
    */
   baseAttackDelay: Partial<Record<WeaponType, number>>
   /** Stat bonuses gained through job levels, in job-level order. */

@@ -30,3 +30,17 @@ export function createRng(seed: number): Rng {
     state: () => s
   }
 }
+
+/**
+ * Mixes two numbers into one 32-bit seed (the finishing steps of MurmurHash3). For building a scratch `Rng` from,
+ * say, the game's random state and a party number, without advancing the game's own random source.
+ */
+export function mixSeed(a: number, b: number): number {
+  let h = (a >>> 0) ^ Math.imul((b >>> 0) + 0x9e3779b9, 0x85ebca6b)
+  h ^= h >>> 16
+  h = Math.imul(h, 0x85ebca6b)
+  h ^= h >>> 13
+  h = Math.imul(h, 0xc2b2ae35)
+  h ^= h >>> 16
+  return h >>> 0
+}

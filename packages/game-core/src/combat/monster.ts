@@ -13,8 +13,8 @@ function clamp(value: number, min: number, max: number): number {
  * Turns a monster from the data into a fighter, as the reference does when it spawns one (Pre-Renewal).
  * - `status_calc_misc` (status.cpp:2600, 2735-2751): hit = level + DEX, flee = level + AGI (both at least 1),
  *   def2 = VIT, mdef2 = INT + VIT/2, matk = INT + (INT/7)^2 to INT + (INT/5)^2.
- * - Critical and perfect dodge are 0: `enable_critical` (17) and `enable_perfect_flee` (1) only cover players
- *   and homunculi (status.cpp:2754-2766, battle.conf).
+ * - Critical and perfect dodge are 0: `enable_critical` (17) covers players and mercenaries, `enable_perfect_flee`
+ *   (1) players only (status.cpp:2754-2766, battle.conf).
  * - Base attack is 0: `enable_baseatk` (0x9) is players and homunculi only (status.cpp:2424-2430).
  * - Weapon damage is the data's Attack and Attack2 as they are (mob.cpp:5104-5116, battle.cpp:2530-2538).
  * - The normal attack has no element set in the monster database, so it is Neutral (mob.cpp never sets `rhw.ele`).
