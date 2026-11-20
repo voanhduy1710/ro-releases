@@ -12,3 +12,6 @@ dist/
 # Generated from the reference and from the RO client - never commit
 packages/game-data/data/
 assets-out/
+
+# Tokens, signing keys, service keys - never commit
+secrets/

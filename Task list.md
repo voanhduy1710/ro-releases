@@ -1,5 +1,16 @@
 # Task list
 
+## 2026-11-20 — "Create full solid implementation plan first"
+
+- ✅ Roadmap + shared contract for all stages: docs/superpowers/plans/2026-11-20-roadmap-and-contract.md
+- ✅ Stage 2 plan (main agent) — 12 tasks: docs/superpowers/plans/2026-11-20-stage-2-rules-core.md
+- ✅ Stage 3 plan (subagent A) — docs/superpowers/plans/2026-11-20-stage-3-first-playable.md, 12 tasks (task 8 in three parts)
+- ✅ Stage 4 plan (subagent A) — docs/superpowers/plans/2026-11-20-stage-4-roster-and-parties.md, 12 tasks
+- ✅ Stage 7 plan (subagent A) — docs/superpowers/plans/2026-11-20-stage-7-exe-and-online-save.md, 6 tasks
+- ✅ Stage 5 plan (subagent B) — docs/superpowers/plans/2026-11-20-stage-5-all-jobs.md; owner to approve the skip list (54 skills) and edit the job change table
+- ✅ Stage 6 plan (subagent B) — docs/superpowers/plans/2026-11-20-stage-6-systems.md, 11 tasks; owner to confirm refine failure rule and that pets do not fight
+- ✅ Consistency review of all plans against the contract, commit (main agent) — conflicts settled in the contract (A7, A9) and stage 2 plan; no second independent reviewer was run
+
 ## 2026-11-20 — "approve all, anything else you decide, implement with Fable and 2 more Fable subagents"
 
 - ✅ Approve all: design doc marked approved; build plan (auto stat/skill points) and 3-wipes rule recorded
