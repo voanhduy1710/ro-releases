@@ -36,9 +36,9 @@ tools, phone, GitHub token and PAT) — when the APK step is reached without the
 - ⚠️ Task 4 UI kit and mockups (Sonnet) — UI art, mockups and UI kit done; look awaiting owner review
 - Task 5 store and game loop; Hermes self-test (Fable)
 - ✅ Task 6 rules: skills, rule list, consumables, sit and regen, arrows (Fable) — 36 skills have handlers (Holy Light is a quest skill no character has yet); save is version 2; re-runs in docs/superpowers/plans/2026-11-20-stage-3-rules-results.md
-- Task 7 rules: travel, town, shops, restock (Fable)
+- ✅ Task 7 rules: travel, town, shops, restock (Fable) — 324 farmable maps, 59 with no route from Prontera (list and reasons in docs/superpowers/plans/2026-11-20-stage-3-rules-results.md); save stays version 2; loot is not sold by itself until stage 4
 - Task 8 screens: 8a Fight, 8b Character, 8c Storage / Map picker / More (Sonnet)
-- Task 9 character creation; stand-in job change (Sonnet)
+- Task 9 character creation; stand-in job change (Sonnet); game-core half done (changeJob)
 - Task 10 local save (Fable)
 - Task 11 updater, release script, key handling (Fable)
 - Task 12 release 0.1.0 and install on the phone (Fable)

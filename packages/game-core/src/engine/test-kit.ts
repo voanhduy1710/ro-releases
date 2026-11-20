@@ -7,6 +7,8 @@ import { itemId, monsterOf } from '../fight/test-kit.ts'
 import { createRng } from '../rng.ts'
 import { engageRangeCells } from '../rules/skill-rules.ts'
 import type { Character, Encounter, EquipmentPiece, GameState } from '../state/types.ts'
+import { searchMs } from '../world/crowding.ts'
+import { townOf } from '../world/town.ts'
 import type { Command } from './command-types.ts'
 import { applyCommand } from './commands.ts'
 import { openDraft } from './draft.ts'
@@ -22,6 +24,24 @@ export function play(state: GameState, data: GameData, ...commands: Command[]): 
     state = result.state
   }
   return state
+}
+
+/**
+ * For tests only: a party put straight onto a map as if it had just arrived there, looking for its first monster.
+ * Tests of fights use it to leave the trip from town out; tests of the trip send `setPartyMap`.
+ */
+export function farmAt(state: GameState, data: GameData, map: string, partyId = 'p1'): GameState {
+  const party = state.parties[partyId]
+  if (party === undefined) throw new Error(`no party ${partyId}`)
+  const placed = {
+    ...party,
+    targetMap: map,
+    location: map,
+    town: townOf(data, map) ?? party.town,
+    activity: { kind: 'fighting' as const, nextEncounterAtMs: state.clockMs + searchMs(data, map) },
+    encounter: null
+  }
+  return { ...state, parties: { ...state.parties, [partyId]: placed } }
 }
 
 /** For tests only: a new game with the debug commands switched on. */

@@ -28,6 +28,26 @@ export type ReportNumbers = {
   /** Time spent sitting between fights. */
   restingMs: number
   searchingMs: number
+  /** Time on the road between the town and the map. */
+  travellingMs: number
+  /** Time in town: being served, or waiting there because a restock failed. */
+  inTownMs: number
+  /** Trips to town because a restock item ran out, and because the character died. */
+  tripsToRestock: number
+  tripsAfterDeath: number
+  /** Times a restock left the party waiting in town. */
+  restocksFailed: number
+  /** What the party is doing when the run ends. */
+  endsAs: string
+  zenyAtStart: number
+  zenyAtEnd: number
+  /** Zeny paid to shops by restocking. */
+  zenySpent: number
+  /** Items restocking bought from shops, and took out of the storage. */
+  boughtFromShops: number
+  takenFromStorage: number
+  /** Zeny the loot left in the storage brought when sold to an NPC after the run. */
+  lootZeny: number
   /** Skill uses, most first. */
   skills: { name: string; uses: number }[]
   /** Casts broken by a hit. */
@@ -51,6 +71,12 @@ export type ReportInput = {
   baseExpMissing: number | null
   /** What the character carries at the end: item id to amount. */
   carried: Record<number, number>
+  /** True when the run begins with the party being served in town. */
+  startsInTown: boolean
+  endsAs: string
+  zenyAtStart: number
+  zenyAtEnd: number
+  lootZeny: number
 }
 
 const HOUR_MS = 3_600_000
@@ -69,6 +95,15 @@ export function summarize(input: ReportInput): ReportNumbers {
   let started = 0
   let rests = 0
   let castsBroken = 0
+  let travellingMs = 0
+  let inTownMs = 0
+  let inTownSince: number | null = input.startsInTown ? 0 : null
+  let tripsToRestock = 0
+  let tripsAfterDeath = 0
+  let restocksFailed = 0
+  let zenySpent = 0
+  let boughtFromShops = 0
+  let takenFromStorage = 0
   const skillUses = new Map<number, number>()
   const itemUses = new Map<number, number>()
   const monsterFights = new Map<number, number>()
@@ -120,6 +155,27 @@ export function summarize(input: ReportInput): ReportNumbers {
         if (satAt !== null) restingMs += event.atMs - satAt
         satAt = null
         break
+      case 'travelStarted':
+        if (inTownSince !== null) inTownMs += event.atMs - inTownSince
+        inTownSince = null
+        // A trip still under way at the end of the run counts up to the end.
+        travellingMs += Math.min(event.arriveAtMs, totalMs) - event.atMs
+        if (event.reason === 'restock') tripsToRestock++
+        if (event.reason === 'death') tripsAfterDeath++
+        break
+      case 'arrived':
+        if (event.at === 'town') inTownSince = event.atMs
+        break
+      case 'restocked':
+        zenySpent += event.zenySpent
+        for (const line of event.bought) {
+          boughtFromShops += line.fromShop
+          takenFromStorage += line.fromStorage
+        }
+        break
+      case 'restockFailed':
+        restocksFailed++
+        break
       default:
         break
     }
@@ -127,6 +183,7 @@ export function summarize(input: ReportInput): ReportNumbers {
   // A fight still going at the end of the run counts as fighting time up to the end.
   if (startedAt !== null) fightingMs += totalMs - startedAt
   if (satAt !== null) restingMs += totalMs - satAt
+  if (inTownSince !== null) inTownMs += totalMs - inTownSince
 
   const fights = won + lost + timedOut
   const monsters = [...monsterFights.entries()]
@@ -151,7 +208,19 @@ export function summarize(input: ReportInput): ReportNumbers {
     monsters, drops,
     fightingMs,
     restingMs,
-    searchingMs: Math.max(0, totalMs - fightingMs - restingMs),
+    searchingMs: Math.max(0, totalMs - fightingMs - restingMs - travellingMs - inTownMs),
+    travellingMs,
+    inTownMs,
+    tripsToRestock,
+    tripsAfterDeath,
+    restocksFailed,
+    endsAs: input.endsAs,
+    zenyAtStart: input.zenyAtStart,
+    zenyAtEnd: input.zenyAtEnd,
+    zenySpent,
+    boughtFromShops,
+    takenFromStorage,
+    lootZeny: input.lootZeny,
     skills: [...skillUses.entries()]
       .map(([skillId, uses]) => ({ name: data.skill(skillId)?.name ?? `skill ${skillId}`, uses }))
       .sort((a, b) => b.uses - a.uses || a.name.localeCompare(b.name)),
@@ -169,7 +238,7 @@ const perHour = (value: number, hours: number): string => n(value / hours)
 /** The printed report. `calcMs` is how long the calculation took on the caller's clock. */
 export function formatReport(r: ReportNumbers, calcMs: number): string {
   const d = r.derived
-  const total = r.fightingMs + r.restingMs + r.searchingMs
+  const total = r.fightingMs + r.restingMs + r.searchingMs + r.travellingMs + r.inTownMs
   const pct = (part: number): string => `${((part * 100) / Math.max(1, total)).toFixed(1)}%`
   const lines = [
     `Character: HP ${n(d.maxHp)}  ATK ${n(d.baseAtk)}+${n(d.weaponAtk)}  HIT ${n(d.hit)}  FLEE ${n(d.flee)}  ASPD ${d.aspd}  DEF ${n(d.def)}+${n(d.def2)}`,
@@ -182,7 +251,13 @@ export function formatReport(r: ReportNumbers, calcMs: number): string {
       (r.deaths > 0 ? `   (deaths cost ${n(r.baseExpLost)} base and ${n(r.jobExpLost)} job exp in total)` : ''),
     `Levels gained: base ${r.baseLevelsGained}, job ${r.jobLevelsGained}`,
     `Hours to the next base level at the end: ${r.hoursToNextBaseLevel === null ? 'never at this rate' : r.hoursToNextBaseLevel.toFixed(1)}`,
-    `Time fighting ${pct(r.fightingMs)}, resting ${pct(r.restingMs)} (sat down ${n(r.rests)} times), searching ${pct(r.searchingMs)}`,
+    `Time fighting ${pct(r.fightingMs)}, resting ${pct(r.restingMs)} (sat down ${n(r.rests)} times), searching ${pct(r.searchingMs)}, ` +
+      `travelling ${pct(r.travellingMs)}, in town ${pct(r.inTownMs)}`,
+    `Trips to town: ${n(r.tripsToRestock)} to restock, ${n(r.tripsAfterDeath)} after a death` +
+      (r.restocksFailed > 0 ? `; ${n(r.restocksFailed)} restocks failed` : '') +
+      `. At the end the party is ${r.endsAs}.`,
+    `Zeny: ${n(r.zenyAtStart)} at the start, ${n(r.zenySpent)} spent restocking (${n(r.boughtFromShops)} items bought, ${n(r.takenFromStorage)} taken from storage), ` +
+      `${n(r.zenyAtEnd)} left; the loot sells for ${n(r.lootZeny)}`,
     `Average fight ${r.fights === 0 ? 0 : (r.fightingMs / r.fights / 1000).toFixed(1)} s`,
     ...(r.skills.length === 0
       ? []

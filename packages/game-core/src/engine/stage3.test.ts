@@ -16,7 +16,7 @@ import { applyCommand } from './commands.ts'
 import { playerFighter } from './fighter.ts'
 import { createNewGame } from './new-game.ts'
 import { parseSave, serializeSave } from '../save/serialize.ts'
-import { addCharacter, characterIn, debugGame, duel, play, withCharacter } from './test-kit.ts'
+import { addCharacter, characterIn, debugGame, duel, farmAt, play, withCharacter } from './test-kit.ts'
 import type { Build } from './test-kit.ts'
 
 const data = loadTestData()
@@ -30,7 +30,7 @@ const of = <K extends GameEvent['kind']>(events: GameEvent[], kind: K): Extract<
   events.filter((e): e is Extract<GameEvent, { kind: K }> => e.kind === kind)
 const rule = (id: string, when: SkillRule['when'], then: SkillRule['then']): SkillRule => ({ id, when, then })
 const refusal = (state: GameState, command: Parameters<typeof applyCommand>[2]) => applyCommand(state, data, command).error
-const farm = (state: GameState, map: string): GameState => play(state, data, { kind: 'setTargetMap', characterId: 'c1', map })
+const farm = (state: GameState, map: string): GameState => farmAt(state, data, map)
 
 const SWORDMAN: Build = { job: 'Swordman', baseLevel: 50, jobLevel: 1, gear: ['Blade_'], skills: { SM_BASH: 10 } }
 
@@ -423,7 +423,7 @@ describe('death (the penalty of stage 2, through advance)', () => {
     expect(characterIn(after, 'c1')).toMatchObject({ baseExp: 0, jobExp: 0 })
   })
 
-  it('takes nothing from a Novice, and the dead stand up with full HP and without their buffs', () => {
+  it('takes nothing from a Novice; the dead walk to town, and stand up there with full HP and without their buffs', () => {
     const { state } = addCharacter(debugGame(), data, { job: 'Novice', baseLevel: 9, jobLevel: 9 })
     const buffed = withCharacter(state, { baseExp: 50, jobExp: 5, statuses: { [STATUS.blessing]: { endsAtMs: HOUR, level: 10 } } })
     let after = farm(buffed, 'in_sphinx4')
@@ -434,10 +434,16 @@ describe('death (the penalty of stage 2, through advance)', () => {
       events.push(...step.events)
     }
     expect(of(events, 'expLoss')).toEqual([])
+    expect(characterIn(after, 'c1')).toMatchObject({ baseExp: 50, jobExp: 5, hp: 0 })
+    expect(after.parties.p1?.activity).toMatchObject({ kind: 'travelling', to: 'town' })
+    // Nothing heals on the way; the town does (design 6.4).
+    while (after.parties.p1?.activity.kind === 'travelling') after = advance(after, data, 1_000).state
+    expect(characterIn(after, 'c1').hp).toBe(0)
+    after = advance(after, data, tuning.townServiceMs).state
     const novice = characterIn(after, 'c1')
     expect(novice).toMatchObject({ baseExp: 50, jobExp: 5, statuses: {} })
     expect(novice.hp).toBe(playerFighter(novice, after, data).maxHp)
-    expect(after.parties.p1?.activity.kind).toBe('fighting')
+    expect(after.parties.p1?.activity).toMatchObject({ kind: 'travelling', to: 'map' })
   })
 })
 

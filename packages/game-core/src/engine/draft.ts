@@ -37,6 +37,18 @@ export function takeZeny(draft: Draft, amount: number): void {
   draft.state.account.zeny -= amount
 }
 
+/** Puts zeny into the shared purse. */
+export function giveZeny(draft: Draft, amount: number): void {
+  takeZeny(draft, -amount)
+}
+
+/** Takes a piece of equipment out of the shared storage for good. The caller has checked that nobody wears it. */
+export function removePiece(draft: Draft, pieceId: ItemInstanceId): void {
+  const storage = ownStorage(draft)
+  if (storage.pieces === draft.base.account.storage.pieces) storage.pieces = { ...storage.pieces }
+  delete storage.pieces[pieceId]
+}
+
 /**
  * Changes how many of a plain item sit in the shared storage by `change` (negative to take some out). An item
  * that reaches 0 leaves the list. The caller has checked that enough are there.

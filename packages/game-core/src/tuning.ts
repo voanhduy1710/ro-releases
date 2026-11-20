@@ -48,6 +48,39 @@ export const tuning = {
   /** Builder's call: longest skill-rule list a character can have. */
   maxSkillRules: 30,
 
+  /** Owner's rule (design 6.5, `TRAVEL_MS_PER_MAP`): travel takes 2 minutes for every map on the shortest route. */
+  travelMsPerMap: 120_000,
+  /**
+   * Builder's call, stage 3: which kinds of connection in `warps.json` a party may use. An `npc` warp counts as
+   * an ordinary free connection, although the NPC may ask for zeny, an item or a quest (the data does not say).
+   * Stage 4 adds the Kafra routes with their prices.
+   */
+  travelWarpKinds: ['portal', 'npc'] as readonly string[],
+  /** Builder's call (`TOWN_SERVICE_MS`): how long a party stays in town to be healed and restocked. */
+  townServiceMs: 10_000,
+  /**
+   * Builder's call (`TOWN_SHOP_HOPS`): a town's shops are those on the town map and on maps without monsters
+   * this many warps away (the Tool Dealers stand indoors, on maps such as `prt_in`).
+   */
+  townShopHops: 1,
+  /**
+   * Builder's call: a town only becomes a party's town when its shops sell this item (Red Potion, which every
+   * Tool Dealer has). Without it `pay_arche` and `umbala`, which have no Tool Dealer in the data, would be the
+   * town of 17 maps and every restock there would fail.
+   */
+  townStapleItemId: 501,
+  /**
+   * Builder's call (`RESTOCK_MAX_WEIGHT_PERCENT`): restocking never loads a character past this share of its
+   * weight limit, because from 50% on nothing regenerates.
+   */
+  restockMaxWeightPercent: 49,
+  /** Builder's call: longest restock list a character can have. */
+  maxRestockRules: 20,
+  /** Builder's call: most of one plain item a command carries, buys or sells at once. */
+  maxItemAmount: 30_000,
+  /** Builder's call: most pieces of equipment one `buy` command makes (each becomes a piece of its own). */
+  maxPiecesBought: 100,
+
   /** Owner's rule: character slots of a new account (design: 12, later up to 30). */
   startingSlots: 12,
   /**

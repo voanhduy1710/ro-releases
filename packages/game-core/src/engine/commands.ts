@@ -1,6 +1,7 @@
 import { STATS } from '@ro-idle/game-data'
 import type { Stat } from '@ro-idle/game-data'
 import { createCharacter as newCharacter } from '../character/create.ts'
+import { changeJob } from '../character/job-change.ts'
 import { isRuleError } from '../character/rule-error.ts'
 import { learnSkill } from '../character/skill-points.ts'
 import { raiseStat } from '../character/stat-points.ts'
@@ -8,10 +9,11 @@ import type { GameData } from '../data/game-data.ts'
 import { withFullHpSp } from '../derive/hp-sp.ts'
 import type { Character, GameState, Party, RuleError } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
-import { hasMonsters, searchMs } from '../world/crowding.ts'
 import { debugGiveItem, debugSetLevel } from './command-debug.ts'
 import { carryItem, debugSetSkill, debugUnlockArrow, equipAmmo, resetSkills, resetStats, setSkillRules } from './command-rules.ts'
 import { equip, unequip } from './command-gear.ts'
+import { setPartyMap } from './command-party.ts'
+import { buy, debugGiveZeny, sell, setRestock } from './command-shop.ts'
 import { characterOf, invalid, isWhole, putChangedCharacter, refuse, ruleRefusal, unknownCharacter } from './command-kit.ts'
 import type { Command, CommandResult } from './command-types.ts'
 import '../skills/all.ts'
@@ -38,8 +40,19 @@ export function applyCommand(state: GameState, data: GameData, command: Command)
       return equip(state, data, command)
     case 'unequip':
       return unequip(state, data, command)
-    case 'setTargetMap':
-      return setTargetMap(state, data, command)
+    case 'setPartyMap':
+      return setPartyMap(state, data, command)
+    case 'setRestock':
+      return setRestock(state, data, command)
+    case 'buy':
+      return buy(state, data, command)
+    case 'sell':
+      return sell(state, data, command)
+    case 'changeJob':
+      return becomeJob(state, data, command)
+    case 'setDebug':
+      if (typeof command.on !== 'boolean') return invalid(state, 'on', 'Debug is on or off.')
+      return { state: { ...state, settings: { ...state.settings, debug: command.on } }, error: null }
     case 'setSkillRules':
       return setSkillRules(state, data, command)
     case 'resetStats':
@@ -60,6 +73,8 @@ export function applyCommand(state: GameState, data: GameData, command: Command)
       return debugSetSkill(state, data, command)
     case 'debugUnlockArrow':
       return debugUnlockArrow(state, data, command)
+    case 'debugGiveZeny':
+      return debugGiveZeny(state, command)
     default:
       return refuse(state, { kind: 'unknownCommand', message: `There is no command "${String(kind)}".` })
   }
@@ -92,6 +107,7 @@ function createCharacter(state: GameState, data: GameData, command: Extract<Comm
     members: [created.id],
     targetMap: null,
     town: tuning.startingTown,
+    location: tuning.startingTown,
     activity: { kind: 'idle' },
     encounter: null,
     wipeStreak: 0
@@ -118,27 +134,14 @@ function changeCharacter(
   return { state: draft.state, error: null }
 }
 
-function setTargetMap(state: GameState, data: GameData, command: Extract<Command, { kind: 'setTargetMap' }>): CommandResult {
+/** The stand-in job change: the character in its new job, at full HP and SP. */
+function becomeJob(state: GameState, data: GameData, command: Extract<Command, { kind: 'changeJob' }>): CommandResult {
   const character = characterOf(state, command.characterId)
-  const party = character === undefined || character.partyId === null ? undefined : state.parties[character.partyId]
-  if (character === undefined || party === undefined) return unknownCharacter(state, command.characterId)
-
-  const map = command.map
-  if (map !== null) {
-    if (typeof map !== 'string' || data.map(map) === undefined) {
-      return refuse(state, { kind: 'unknownMap', map: String(map), message: `There is no map ${String(map)}.` })
-    }
-    if (!hasMonsters(data, map)) return refuse(state, { kind: 'noMonsters', map, message: `There is nothing to fight on ${map}.` })
-  }
-
+  if (character === undefined) return unknownCharacter(state, command.characterId)
+  const changed = changeJob(character, command.job, state, data)
+  if (isRuleError(changed)) return ruleRefusal(state, changed)
   const draft = openDraft(state)
-  putParty(draft, {
-    ...party,
-    targetMap: map,
-    // Every "when" in the state is a point in game time, so it does not matter how later time is sliced.
-    activity: map === null ? { kind: 'idle' } : { kind: 'fighting', nextEncounterAtMs: state.clockMs + searchMs(data, map) },
-    encounter: null
-  })
+  putChangedCharacter(draft, data, withFullHpSp(changed, playerFighter(changed, draft.state, data)))
   return { state: draft.state, error: null }
 }
 

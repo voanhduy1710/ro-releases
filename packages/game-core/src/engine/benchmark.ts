@@ -24,7 +24,7 @@ function play(state: GameState, data: GameData, commands: Command[]): GameState 
 /**
  * Speed benchmark: one level 60 Knight with a Claymore farms `prt_fild08` for 8 game hours. Returns how many
  * fights were played and how many milliseconds the calculation took by the caller's clock (`nowMs`), so this
- * file needs no clock of its own. Setup is not timed.
+ * file needs no clock of its own. Setup, and the walk from Prontera to the map, are not timed.
  */
 export function runBenchmark(data: GameData, nowMs: () => number): { fights: number; ms: number } {
   const claymore = data.itemByName('Claymore')
@@ -44,8 +44,10 @@ export function runBenchmark(data: GameData, nowMs: () => number): { fights: num
   if (pieceId === undefined) throw new Error('benchmark setup: the Claymore was not stored')
   state = play(state, data, [
     { kind: 'equip', characterId: 'c1', pieceId },
-    { kind: 'setTargetMap', characterId: 'c1', map: BENCHMARK_MAP }
+    { kind: 'setPartyMap', partyId: 'p1', map: BENCHMARK_MAP }
   ])
+  // The party is served in town and walks to the map first; the trip is not part of what is measured.
+  while (state.parties.p1?.activity.kind !== 'fighting') state = advance(state, data, 1_000, undefined, { collectEvents: false }).state
 
   const started = nowMs()
   const { events } = advance(state, data, BENCHMARK_MS)

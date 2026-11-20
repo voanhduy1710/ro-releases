@@ -91,6 +91,7 @@ type Character = {
 type Party = {
   id: PartyId; name: string; members: CharacterId[]
   targetMap: string | null; town: string
+  location: string                                   // the map it is on; while travelling, the one it set out from (stage 3 Task 7)
   activity: PartyActivity                            // idle | travelling | fighting | resting | restocking | held
   encounter: Encounter | null                        // live fight; null when not fighting
   wipeStreak: number

@@ -7,7 +7,7 @@ import { advance } from './advance.ts'
 import type { Command } from './command-types.ts'
 import { applyCommand } from './commands.ts'
 import { createNewGame } from './new-game.ts'
-import { addCharacter, characterIn, debugGame, KNIGHT, pieceOf, play } from './test-kit.ts'
+import { addCharacter, characterIn, debugGame, farmAt, KNIGHT, pieceOf, play } from './test-kit.ts'
 
 const data = loadTestData()
 const create: Command = { kind: 'createCharacter', name: 'Alice', gender: 'Female', hair: { style: 3, color: 2 } }
@@ -44,7 +44,7 @@ describe('createCharacter', () => {
     expect([alice.hp, alice.sp]).toEqual([derived.maxHp, derived.maxSp])
     expect(alice.hp).toBeGreaterThan(1)
     expect(state.parties.p1).toEqual({
-      id: 'p1', name: 'Alice', members: ['c1'], targetMap: null, town: 'prontera',
+      id: 'p1', name: 'Alice', members: ['c1'], targetMap: null, town: 'prontera', location: 'prontera',
       activity: { kind: 'idle' }, encounter: null, wipeStreak: 0
     })
     expect(state.nextIds).toEqual({ character: 2, party: 2, piece: 1 })
@@ -81,7 +81,6 @@ describe('raiseStat and learnSkill', () => {
     const state = play(createNewGame(1), data, create)
     expect(refusal(state, { kind: 'raiseStat', characterId: 'c9', stat: 'str' })).toBe('unknownCharacter')
     expect(refusal(state, { kind: 'learnSkill', characterId: 'toString', skillId: 1 })).toBe('unknownCharacter')
-    expect(refusal(state, { kind: 'setTargetMap', characterId: 'c9', map: 'prt_fild08' })).toBe('unknownCharacter')
     expect(refusal(state, { kind: 'unequip', characterId: 'c9', slot: 'armor' })).toBe('unknownCharacter')
   })
 
@@ -185,7 +184,7 @@ describe('equip and unequip', () => {
   })
 
   it('rebuild the fighter of a character who changes gear in the middle of a fight', () => {
-    let state = play(dressedKnight(), data, { kind: 'setTargetMap', characterId: 'c1', map: 'in_sphinx4' })
+    let state = farmAt(dressedKnight(), data, 'in_sphinx4')
     while (state.parties.p1?.encounter == null) state = advance(state, data, 100).state
     const before = state.parties.p1.encounter.players[0]
     state = play(deepFreeze(state), data, { kind: 'unequip', characterId: 'c1', slot: 'rightHand' })
@@ -196,20 +195,7 @@ describe('equip and unequip', () => {
   })
 })
 
-describe('setTargetMap and setRates', () => {
-  it('sends the party to look for monsters, the first fight one search away', () => {
-    const start = { ...play(createNewGame(1), data, create), clockMs: 5_000 }
-    const state = play(start, data, { kind: 'setTargetMap', characterId: 'c1', map: 'prt_fild08' })
-    expect(state.parties.p1).toMatchObject({ targetMap: 'prt_fild08', activity: { kind: 'fighting', nextEncounterAtMs: 8_820 } })
-    const stopped = play(state, data, { kind: 'setTargetMap', characterId: 'c1', map: null })
-    expect(stopped.parties.p1).toMatchObject({ targetMap: null, activity: { kind: 'idle' }, encounter: null })
-  })
-
-  it('refuses an unknown map and a map with nothing to fight', () => {
-    const state = play(createNewGame(1), data, create)
-    expect(refusal(state, { kind: 'setTargetMap', characterId: 'c1', map: 'no_such_map' })).toBe('unknownMap')
-    expect(refusal(state, { kind: 'setTargetMap', characterId: 'c1', map: 'prt_in' })).toBe('noMonsters')
-  })
+describe('setRates', () => {
 
   it('sets the rates and refuses nonsense', () => {
     const state = createNewGame(1)

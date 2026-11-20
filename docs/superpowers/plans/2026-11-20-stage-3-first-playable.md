@@ -702,6 +702,33 @@ command-types.ts,benchmark.ts}`, `src/data/game-data.ts`, `src/state/types.ts`, 
   results file for the owner; do not change the value here (two tests pin 3,820 and 1,446 ms).
 - [ ] Commit.
 
+**As built (2026-11-21) — where the code differs from the text above, and what the screens plug into:**
+- Files: also `engine/{command-party.ts,command-shop.ts,trips.ts,party-run.ts}`; `advance.ts` only dispatches.
+  `character/job-change.ts` (the game-core half of Task 9) is in too.
+- Commands as built: `setPartyMap { partyId, map }`, `setRestock { characterId, rules }`, `buy { itemId,
+  amount }`, `sell { itemId, amount }` or `sell { pieceId }`, `changeJob { characterId, job }`, `setDebug
+  { on }`, and `debugGiveZeny { amount }` (not in the text above). New refusals: `unknownParty`, `isTown`,
+  `noRoute`, `notSold`, `notEnoughZeny`, `pieceWorn`, `rule: cannotSell`, `rule: notYet`.
+- Events as built: `travelStarted { from, route, to, arriveAtMs, reason: 'restock' | 'death' | 'toMap' }`,
+  `arrived { map, at }`, `restocked { town, bought: [{ characterId, itemId, fromStorage, fromShop }], zenySpent }`,
+  `restockFailed { missing }`. The heal in town is a `regen` event per member. A trip started by `setPartyMap`
+  raises no `travelStarted` (commands return no events); read `party.activity`.
+- For the Map picker: `farmableMaps(data)`, `shortestRoute(data, placeOf(party, clockMs), map)` (null = grey
+  it out), `travelMs(route)`, `townOf(data, map)`. For the Storage screen: `itemsOnSale(data)`,
+  `priceToBuy(state, data, itemId)`, `priceToSell(state, data, itemId)`. For job change:
+  `jobChangeOptions(character, data)`.
+- A party given a map while it stands in a town is served first (`restocking`, 10 s), then walks. The check
+  "out of a restock item" is made each time the party would look for its next fight, so a party that arrives
+  with nothing goes back at once.
+- Expectations above that the data did not bear out: farmable maps are **324** (`morocc` and `moscovia` are
+  towns by the correction table), **59** have no route from Prontera; `townOf('prt_fild08')` is **`izlude`**
+  (as close as Prontera, first in the alphabet); a town only counts when it has a Tool Dealer
+  (`tuning.townStapleItemId`), so `pay_dun00` belongs to `payon`; the loop test is written with Izlude; the
+  test "fights on when the character keeps dying" became "goes to town and comes back"; a bare-handed level 1
+  Novice no longer levels on `prt_fild08` (it loses and walks), the test gives it a Knife.
+- The 3-wipes hold and `wipeStreak` are untouched (stage 4 Task 4); `held` has the reason `wipes` in its type
+  only. Results and the list of unreachable maps: `2026-11-20-stage-3-rules-results.md`.
+
 ### Task 8: Screens — difficulty 6/10 each (Sonnet)
 
 Built from Task 4's mockups (the plan's default look; not waiting for the owner, see Task 4) with Task 4's kit.

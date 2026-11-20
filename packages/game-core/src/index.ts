@@ -7,6 +7,7 @@ export type { BonusSet } from './equipment/bonus-set.ts'
 export { createCharacter } from './character/create.ts'
 export { statRaiseCost, raiseStat } from './character/stat-points.ts'
 export { learnSkill } from './character/skill-points.ts'
+export { jobChangeOptions, changeJob } from './character/job-change.ts'
 export { SKILL } from './skills/ids.ts'
 export { registerSkill, registerPassive, hasSkillHandler } from './skills/registry.ts'
 export type { SkillHandler, SkillContext } from './skills/registry.ts'
@@ -111,9 +112,19 @@ export type {
   ItemUsedEvent,
   SatEvent,
   StoodEvent,
-  RegenEvent
+  RegenEvent,
+  TravelStartedEvent,
+  ArrivedEvent,
+  RestockedEvent,
+  RestockFailedEvent
 } from './fight/events.ts'
 export { effectiveCount, crowding, searchMs, pickMonster, hasMonsters } from './world/crowding.ts'
+export { shortestRoute, hopsBetween, travelMs } from './world/map-graph.ts'
+export { towns, isTown, farmableMaps, townShops, townOf, TOWNS_WITHOUT_FLAG } from './world/town.ts'
+export { placeOf, outOfStock } from './party/activity.ts'
+export { routeToTown } from './party/travel.ts'
+export type { RestockLine, RestockResult } from './party/restock.ts'
+export { shopPrice, priceAt, priceToBuy, priceToSell, itemsOnSale } from './shop/shop.ts'
 export { createNewGame } from './engine/new-game.ts'
 export { applyCommand } from './engine/commands.ts'
 export type { Command, CommandError, CommandResult } from './engine/command-types.ts'
@@ -127,3 +138,4 @@ export type { SaveError, ParseSaveResult } from './save/serialize.ts'
 export { CURRENT_SAVE_VERSION, migrations } from './save/migrate.ts'
 export type { Migration, Migrations } from './save/migrate.ts'
 export { runBenchmark } from './engine/benchmark.ts'
+export { selfTest, selfTestStart, textChecksum, SELF_TEST_EXPECTED, SELF_TEST_MS } from './engine/self-test.ts'

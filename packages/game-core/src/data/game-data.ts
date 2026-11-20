@@ -39,8 +39,12 @@ export type GameData = {
   readonly statPoints: StatPointTable
   spawnsOn(map: string): readonly Spawn[]
   map(name: string): GameMap | undefined
+  /** Every map, in the order of `maps.json`. */
+  maps(): readonly GameMap[]
   warpsFrom(map: string): readonly Warp[]
   shopsOn(map: string): readonly Shop[]
+  /** Every NPC shop, in the order of `shops.json`. */
+  shops(): readonly Shop[]
   /** Damage in percent of an attack element against a defender element of the given level (1 to 4). */
   elementModifier(attackElement: Element, defenderElement: Element, defenderLevel: number): number | undefined
   /** Damage in percent of a weapon type against a monster size. */
@@ -115,8 +119,10 @@ export function createGameData(files: GameDataFiles): GameData {
     statPoints: files['statpoints.json'],
     spawnsOn: spawns,
     map: (name) => maps.get(name),
+    maps: () => files['maps.json'],
     warpsFrom: warps,
     shopsOn: shops,
+    shops: () => files['shops.json'],
     elementModifier: (attack, defender, level) => elementTable.levels[level - 1]?.[attack]?.[defender],
     sizeModifier: (weapon, size) => sizeTable[weapon]?.[size],
     combosFor: (itemId) => combosByItem.get(itemId) ?? NONE,

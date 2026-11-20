@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { loadTestData } from '../data/test-data.ts'
 import { advance } from '../engine/advance.ts'
 import { createNewGame } from '../engine/new-game.ts'
-import { addCharacter, characterIn, debugGame, KNIGHT, play } from '../engine/test-kit.ts'
+import { addCharacter, characterIn, debugGame, farmAt, KNIGHT, play } from '../engine/test-kit.ts'
 import { deepFreeze } from '../fight/test-kit.ts'
 import { createRng } from '../rng.ts'
 import type { GameState } from '../state/types.ts'
@@ -20,12 +20,7 @@ const QUIET = { collectEvents: false }
 function playedState(): GameState {
   let state = addCharacter(debugGame(1), data, { ...KNIGHT, name: 'Ánh Tuyết' }).state
   state = addCharacter(state, data, { ...KNIGHT, name: '김민수' }).state
-  state = play(
-    state,
-    data,
-    { kind: 'setTargetMap', characterId: 'c1', map: 'prt_fild08' },
-    { kind: 'setTargetMap', characterId: 'c2', map: 'pay_dun00' }
-  )
+  state = farmAt(farmAt(state, data, 'prt_fild08', 'p1'), data, 'pay_dun00', 'p2')
   state = advance(state, data, HOUR, undefined, QUIET).state
   while (state.parties.p1?.encounter == null) state = advance(state, data, 50, undefined, QUIET).state
   return deepFreeze(state)

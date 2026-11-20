@@ -1,11 +1,28 @@
-import { advance, computeDerived } from '@ro-idle/game-core'
-import type { GameData } from '@ro-idle/game-core'
-import { buildCharacter, CHARACTER_ID } from './build-character.ts'
+import { advance, applyCommand, computeDerived } from '@ro-idle/game-core'
+import type { GameData, GameState } from '@ro-idle/game-core'
+import { buildCharacter, CHARACTER_ID, PARTY_ID } from './build-character.ts'
 import type { SimOptions } from './options.ts'
 import { summarize } from './report.ts'
 import type { ReportNumbers } from './report.ts'
 
 const HOUR_MS = 3_600_000
+
+/**
+ * What the loot of a run is worth: everything in the shared storage that an NPC buys is sold with the `sell`
+ * command - plain items except those on the restock list, and equipment nobody wears - and the zeny it brought
+ * is returned. Nothing sells loot during the run (auto-sell rules come in stage 4).
+ */
+function sellLoot(state: GameState, data: GameData, keep: ReadonlySet<number>): number {
+  const before = state.account.zeny
+  const worn = new Set(Object.values(state.characters).flatMap((character) => Object.values(character.equipment)))
+  for (const [id, amount] of Object.entries(state.account.storage.stacks)) {
+    if (!keep.has(Number(id))) state = applyCommand(state, data, { kind: 'sell', itemId: Number(id), amount }).state
+  }
+  for (const pieceId of Object.keys(state.account.storage.pieces)) {
+    if (!worn.has(pieceId)) state = applyCommand(state, data, { kind: 'sell', pieceId }).state
+  }
+  return state.account.zeny - before
+}
 
 /**
  * Builds the character, plays the hours with `advance`, and reads the result from the events and from the state
@@ -25,8 +42,14 @@ export function simulate(data: GameData, options: SimOptions, nowMs: () => numbe
   const d = computeDerived(end, after, data)
   const baseTable = data.expTable(end.job, 'base')
   const needed = baseTable?.exp[end.baseLevel - 1]
+  const party = after.parties[PARTY_ID]
   const numbers = summarize({
     data,
+    startsInTown: before.parties[PARTY_ID]?.activity.kind === 'restocking',
+    endsAs: party === undefined ? 'idle' : party.activity.kind === 'held' ? `held (${party.activity.reason})` : party.activity.kind,
+    zenyAtStart: before.account.zeny,
+    zenyAtEnd: after.account.zeny,
+    lootZeny: sellLoot(after, data, new Set(end.restock.map((rule) => rule.itemId))),
     map: options.map,
     hours: options.hours,
     events,

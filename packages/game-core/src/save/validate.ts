@@ -69,15 +69,19 @@ const PARTY: Record<string, Kind> = {
   members: 'array',
   targetMap: 'stringOrNull',
   town: 'string',
+  location: 'string',
   activity: 'object',
   encounter: 'objectOrNull',
   wipeStreak: 'number'
 }
-/** What a party can be doing, and the fields each kind must carry. Task 7 adds its kinds here. */
+/** What a party can be doing, and the fields each kind must carry. */
 const ACTIVITIES: Record<string, Record<string, Kind>> = {
   idle: {},
   fighting: { nextEncounterAtMs: 'numberOrNull' },
-  resting: { sinceMs: 'number', nextTickAtMs: 'number' }
+  resting: { sinceMs: 'number', nextTickAtMs: 'number' },
+  travelling: { route: 'array', arriveAtMs: 'number', to: 'string' },
+  restocking: { doneAtMs: 'number' },
+  held: { reason: 'string' }
 }
 const STATUS: Record<string, Kind> = { endsAtMs: 'number', level: 'number' }
 const ENCOUNTER: Record<string, Kind> = {

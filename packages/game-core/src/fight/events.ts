@@ -29,6 +29,10 @@ export type GameEvent =
   | SatEvent
   | StoodEvent
   | RegenEvent
+  | TravelStartedEvent
+  | ArrivedEvent
+  | RestockedEvent
+  | RestockFailedEvent
 
 /**
  * One normal attack, at the moment the blow lands. Ids are combatant ids: a character id or `m1`, `m2` …
@@ -203,4 +207,47 @@ export type DropEvent = {
   itemId: number
   amount: number
   pieceId: ItemInstanceId | null
+}
+
+/**
+ * The events below are about a party's trips (stage 3 Task 7).
+ *
+ * A party set out by itself: to its town because a restock item ran out (`restock`) or everyone died
+ * (`death`), or from its town to its farming map (`toMap`). `route` is the maps it passes, ending with where
+ * it is going. A trip started by the `setPartyMap` command raises no event: commands return none, and the state
+ * shows it.
+ */
+export type TravelStartedEvent = {
+  kind: 'travelStarted'
+  atMs: number
+  partyId: PartyId
+  from: string
+  route: string[]
+  to: 'map' | 'town'
+  arriveAtMs: number
+  reason: 'restock' | 'death' | 'toMap'
+}
+
+/** A party reached the end of its route: its farming map or its town. */
+export type ArrivedEvent = { kind: 'arrived'; atMs: number; partyId: PartyId; map: string; at: 'map' | 'town' }
+
+/**
+ * A party was served in town: everyone healed (a `regen` event each, for the bars) and the restock lists filled
+ * as far as storage, zeny and weight allowed. `bought` has a line for each item a character got; it may be empty.
+ */
+export type RestockedEvent = {
+  kind: 'restocked'
+  atMs: number
+  partyId: PartyId
+  town: string
+  bought: { characterId: CharacterId; itemId: number; fromStorage: number; fromShop: number }[]
+  zenySpent: number
+}
+
+/** After a restock a character still has none of an item on its list: the party stays in town (`held`). */
+export type RestockFailedEvent = {
+  kind: 'restockFailed'
+  atMs: number
+  partyId: PartyId
+  missing: { characterId: CharacterId; itemId: number }[]
 }

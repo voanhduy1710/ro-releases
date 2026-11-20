@@ -1,0 +1,75 @@
+import type { GameData } from '../data/game-data.ts'
+import { placeOf } from '../party/activity.ts'
+import { routeToTown, travelling } from '../party/travel.ts'
+import type { GameState, Party, PartyActivity } from '../state/types.ts'
+import { tuning } from '../tuning.ts'
+import { hasMonsters } from '../world/crowding.ts'
+import { shortestRoute } from '../world/map-graph.ts'
+import { isTown, townOf } from '../world/town.ts'
+import { refuse } from './command-kit.ts'
+import type { Command, CommandResult } from './command-types.ts'
+import { openDraft, putParty } from './draft.ts'
+import type { Draft } from './draft.ts'
+
+/** The commands that send a party somewhere. */
+
+/** A party in town starts its service now: it is healed and restocked when the service time is over. */
+function served(state: GameState): PartyActivity {
+  return { kind: 'restocking', doneAtMs: state.clockMs + tuning.townServiceMs }
+}
+
+/**
+ * Lets parties that wait in town because a restock failed try again: the player changed something (a restock
+ * list, the storage, the zeny). `only` limits it to one party.
+ */
+export function retryRestock(draft: Draft, only?: string | null): void {
+  for (const party of Object.values(draft.state.parties)) {
+    if (party.activity.kind !== 'held' || party.activity.reason !== 'restockFailed') continue
+    if (only !== undefined && party.id !== only) continue
+    putParty(draft, { ...party, activity: served(draft.state) })
+  }
+}
+
+export function setPartyMap(state: GameState, data: GameData, command: Extract<Command, { kind: 'setPartyMap' }>): CommandResult {
+  const partyId = command.partyId
+  const party = typeof partyId === 'string' && Object.hasOwn(state.parties, partyId) ? state.parties[partyId] : undefined
+  if (party === undefined) {
+    return refuse(state, { kind: 'unknownParty', partyId: String(partyId), message: `There is no party ${String(partyId)}.` })
+  }
+  const map = command.map
+  const here = placeOf(party, state.clockMs)
+  let route: string[] | null = null
+  if (map !== null) {
+    if (typeof map !== 'string' || data.map(map) === undefined) {
+      return refuse(state, { kind: 'unknownMap', map: String(map), message: `There is no map ${String(map)}.` })
+    }
+    if (isTown(data, map)) return refuse(state, { kind: 'isTown', map, message: `${map} is a town: parties do not farm there.` })
+    if (!hasMonsters(data, map)) return refuse(state, { kind: 'noMonsters', map, message: `There is nothing to fight on ${map}.` })
+    route = shortestRoute(data, here, map)
+    if (route === null) return refuse(state, { kind: 'noRoute', from: here, map, message: `No route leads from ${here} to ${map}.` })
+  }
+  // Already farming it, or on a trip that ends with it: nothing to change.
+  const waiting = party.activity.kind === 'idle' || party.activity.kind === 'held'
+  if (party.targetMap === map && !waiting) return { state, error: null }
+
+  const travels = party.activity.kind === 'travelling'
+  const inTown = !travels && isTown(data, party.location)
+  const town = map === null ? party.town : (townOf(data, map) ?? party.town)
+  const someoneDead = party.members.some((id) => (state.characters[id]?.hp ?? 1) <= 0)
+
+  let activity: PartyActivity
+  if (inTown) {
+    // Served before it leaves; a service already under way just goes on. With nowhere to go it stays.
+    activity = party.activity.kind === 'restocking' ? party.activity : map === null ? { kind: 'idle' } : served(state)
+  } else if (route === null || someoneDead) {
+    // Home, or to the town first because the dead cannot fight: they are raised there and walk on by themselves.
+    activity = travelling(routeToTown(data, here, town), 'town', state.clockMs)
+  } else {
+    activity = travelling(route, 'map', state.clockMs)
+  }
+
+  const draft = openDraft(state)
+  const sent: Party = { ...party, targetMap: map, town, location: here, activity, encounter: null }
+  putParty(draft, sent)
+  return { state: draft.state, error: null }
+}

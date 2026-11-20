@@ -186,18 +186,28 @@ export type Party = {
   members: CharacterId[]
   /** Map being farmed; null when the party has nowhere to go. */
   targetMap: string | null
-  /** Town the party returns to. */
+  /** Town the party returns to: the closest town with a Tool Dealer to `targetMap`. */
   town: string
+  /** The map the party is on now; while it travels, the map it set out from. It starts as the party's town. */
+  location: string
   activity: PartyActivity
   /** The fight in progress; null between fights. */
   encounter: Encounter | null
-  /** Wipes in a row; 3 puts the party on hold (stage 4). */
+  /** Wipes in a row; 3 puts the party on hold (stage 4 counts them). */
   wipeStreak: number
 }
 
-/** What a party is doing. Later stages add kinds (travelling, restocking, held). */
+/**
+ * What a party is doing. Every kind that ends by itself carries its end as a point in game time, so the game
+ * plays out the same however time is sliced.
+ */
 export type PartyActivity =
   | { kind: 'idle' }
+  /**
+   * On the way along `route` (the maps still to pass when it set out, ending with where it is going), 2 minutes
+   * a map; it is there at `arriveAtMs`. `to` says whether the end is its farming map or its town.
+   */
+  | { kind: 'travelling'; route: string[]; arriveAtMs: number; to: 'map' | 'town' }
   /** Looking for the next monster; the fight starts at `nextEncounterAtMs`. Null while a fight is on. */
   | { kind: 'fighting'; nextEncounterAtMs: number | null }
   /**
@@ -206,6 +216,13 @@ export type PartyActivity =
    * member is full.
    */
   | { kind: 'resting'; sinceMs: number; nextTickAtMs: number }
+  /** In town, being served: at `doneAtMs` everyone is healed and restocked, then the party sets out again. */
+  | { kind: 'restocking'; doneAtMs: number }
+  /**
+   * Waiting in town for the player. `restockFailed`: an item of a restock list could not be had at all; a later
+   * `setRestock`, `buy` or `setPartyMap` lets the party try again. `wipes`: three wipes in a row (stage 4).
+   */
+  | { kind: 'held'; reason: 'wipes' | 'restockFailed' }
 
 /** Fields are fixed in stage 6. */
 export type BossTimer = {

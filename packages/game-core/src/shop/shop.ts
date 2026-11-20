@@ -1,0 +1,58 @@
+import type { Shop } from '@ro-idle/game-data'
+import type { GameData } from '../data/game-data.ts'
+import { SKILL } from '../skills/ids.ts'
+import { buyPrice, sellPrice } from '../skills/merchant.ts'
+import type { GameState } from '../state/types.ts'
+
+/**
+ * NPC shop prices. A shop's price is `ShopItem.price`; selling pays `Item.sell`. Discount and Overcharge count at
+ * the highest level any character of the account has (builder's call: there is one purse, so one price).
+ */
+
+/** The lowest price these shops ask for the item, before Discount; undefined when none of them sells it. */
+export function shopPrice(shops: readonly Shop[], itemId: number): number | undefined {
+  let lowest: number | undefined
+  for (const shop of shops) {
+    for (const offer of shop.items) {
+      if (offer.itemId === itemId && (lowest === undefined || offer.price < lowest)) lowest = offer.price
+    }
+  }
+  return lowest
+}
+
+/** The highest level of a skill among all characters of the account. */
+function bestLevel(state: GameState, skillId: number): number {
+  let best = 0
+  for (const id in state.characters) best = Math.max(best, state.characters[id]?.skills[skillId] ?? 0)
+  return best
+}
+
+/** What one of the item costs this account at these shops, after Discount; undefined when none of them sells it. */
+export function priceAt(state: GameState, shops: readonly Shop[], itemId: number): number | undefined {
+  const price = shopPrice(shops, itemId)
+  return price === undefined ? undefined : buyPrice(price, bestLevel(state, SKILL.MC_DISCOUNT))
+}
+
+/** What the `buy` command charges for one of the item: the lowest price of any shop in the game, after Discount. */
+export function priceToBuy(state: GameState, data: GameData, itemId: number): number | undefined {
+  return priceAt(state, data.shops(), itemId)
+}
+
+/** What an NPC pays this account for one of the item, after Overcharge; 0 for an item NPCs do not buy. */
+export function priceToSell(state: GameState, data: GameData, itemId: number): number {
+  const item = data.item(itemId)
+  if (item === undefined || !item.trade.canSell) return 0
+  return sellPrice(item.sell, bestLevel(state, SKILL.MC_OVERCHARGE))
+}
+
+const onSale = new WeakMap<GameData, readonly number[]>()
+
+/** Every item some shop sells, by item id in rising order: what the `buy` command accepts. */
+export function itemsOnSale(data: GameData): readonly number[] {
+  let ids = onSale.get(data)
+  if (ids === undefined) {
+    ids = [...new Set(data.shops().flatMap((shop) => shop.items.map((offer) => offer.itemId)))].sort((a, b) => a - b)
+    onSale.set(data, ids)
+  }
+  return ids
+}

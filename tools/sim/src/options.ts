@@ -23,6 +23,10 @@ export type SimOptions = {
   rules: string
   /** Internal item names to the amount carried into the field. */
   carry: Record<string, number>
+  /** The restock list: internal item names to the amount to carry; topped up in town. */
+  restock: Record<string, number>
+  /** Zeny in the purse at the start. */
+  zeny: number
   map: string
   hours: number
   seed: number
@@ -33,7 +37,8 @@ export type SimOptions = {
 export const USAGE =
   'Usage: pnpm sim --job Knight --level 70 --stats str=80,agi=60,dex=40 --weapon Blade_ --refine 7 --map in_sphinx4 ' +
   '--hours 8 [--seed 1] [--joblevel N] [--armor Name,Name] [--exp-rate 100] [--drop-rate 100] ' +
-  '[--skills SM_BASH=10,SM_RECOVERY=5] [--carry Red_Potion=50] [--rules "hp<40:item=Red_Potion;sp<15:sit;always:skill=SM_BASH"]'
+  '[--skills SM_BASH=10,SM_RECOVERY=5] [--carry Red_Potion=50] [--restock Red_Potion=50] [--zeny 10000] ' +
+  '[--rules "hp<40:item=Red_Potion;sp<15:sit;always:skill=SM_BASH"]. The party starts in Prontera and walks to the map.'
 
 function whole(name: string, text: string | undefined, fallback?: number): number {
   if (text === undefined) {
@@ -77,7 +82,7 @@ export function parseOptions(argv: string[]): SimOptions {
       args: argv,
       strict: true,
       options: Object.fromEntries(
-        ['job', 'level', 'stats', 'weapon', 'refine', 'map', 'hours', 'seed', 'joblevel', 'armor', 'exp-rate', 'drop-rate', 'skills', 'rules', 'carry'].map(
+        ['job', 'level', 'stats', 'weapon', 'refine', 'map', 'hours', 'seed', 'joblevel', 'armor', 'exp-rate', 'drop-rate', 'skills', 'rules', 'carry', 'restock', 'zeny'].map(
           (name) => [name, { type: 'string' as const }]
         )
       )
@@ -101,6 +106,8 @@ export function parseOptions(argv: string[]): SimOptions {
     skills: amounts('skills', values.skills),
     rules: values.rules ?? '',
     carry: amounts('carry', values.carry),
+    restock: amounts('restock', values.restock),
+    zeny: whole('zeny', values.zeny, 0),
     map,
     hours,
     seed: whole('seed', values.seed, 1),

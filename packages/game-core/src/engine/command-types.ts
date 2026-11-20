@@ -1,5 +1,5 @@
 import type { Stat } from '@ro-idle/game-data'
-import type { Character, CharacterId, GameState, ItemInstanceId, SkillRule, WornSlot } from '../state/types.ts'
+import type { Character, CharacterId, GameState, ItemInstanceId, PartyId, RestockRule, SkillRule, WornSlot } from '../state/types.ts'
 
 /**
  * Everything the player can do, as plain records handed to `applyCommand`. The app is written against this list.
@@ -25,11 +25,41 @@ export type Command =
   /** Takes off what the character wears in one place. The piece stays in the shared storage. */
   | { kind: 'unequip'; characterId: CharacterId; slot: WornSlot }
   /**
-   * Sends the character's party to farm a map: it starts looking for monsters at once (travel comes with stage 3
-   * Task 7, which replaces this command by `setPartyMap`) and a fight in progress is given up without reward. `map: null` stops the party. Refused for an
-   * unknown map and for a map with nothing to fight.
+   * Sends a party to farm a map, from wherever it is: it walks the shortest route, 2 minutes a map, and a fight in
+   * progress is given up without reward. A party standing in a town is served there first (healed and restocked).
+   * The party's town becomes the closest town to the new map. `map: null` sends the party home to its town, where
+   * it stays. Refused with `unknownParty`, `unknownMap`, `isTown` (towns are not farmed), `noMonsters`, and
+   * `noRoute` when no route leads there from where the party is. Naming the map the party is already farming
+   * changes nothing.
    */
-  | { kind: 'setTargetMap'; characterId: CharacterId; map: string | null }
+  | { kind: 'setPartyMap'; partyId: PartyId; map: string | null }
+  /**
+   * Replaces a character's restock list: how many of which plain items it carries into the field. In town the
+   * party tops up to these amounts, from the shared storage first, then from the town's shops; a party that runs
+   * out of a listed item on its map goes to town by itself. An amount of 0 switches a line off.
+   */
+  | { kind: 'setRestock'; characterId: CharacterId; rules: RestockRule[] }
+  /**
+   * Buys a plain item or a piece of equipment that some NPC shop sells, at the lowest shop price (less the
+   * account's Discount), into the shared storage; it works from anywhere. Refused with `notSold` or
+   * `notEnoughZeny`.
+   */
+  | { kind: 'buy'; itemId: number; amount: number }
+  /**
+   * Sells to an NPC out of the shared storage for `Item.sell` (plus the account's Overcharge): `amount` of a
+   * plain item, or one piece of equipment that nobody wears (`pieceWorn`). Refused with `rule: cannotSell` for
+   * an item NPCs do not buy.
+   */
+  | { kind: 'sell'; itemId: number; amount: number }
+  | { kind: 'sell'; pieceId: ItemInstanceId }
+  /**
+   * Stand-in until stage 5's job quests: changes a Novice at job level 10 with Basic Skill 9 into a 1st job at
+   * once (one of `jobChangeOptions`). Job level 1, job exp 0, skill points kept, HP and SP filled; worn pieces
+   * the new job may not wear come off. Anything else is refused with `rule: notYet`.
+   */
+  | { kind: 'changeJob'; characterId: CharacterId; job: string }
+  /** Switches the debug commands on or off. */
+  | { kind: 'setDebug'; on: boolean }
   /**
    * Replaces a character's rule list ("when to do what"). The list is checked for its shape only; a rule naming a
    * skill the character has not learned or an item it does not carry is kept and skipped when its turn comes.
@@ -72,6 +102,8 @@ export type Command =
   | { kind: 'debugSetSkill'; characterId: CharacterId; skillId: number; level: number }
   /** Debug only: unlocks an ammunition type for the account, as crafting it once will in stage 5. */
   | { kind: 'debugUnlockArrow'; itemId: number }
+  /** Debug only: puts zeny into the purse. */
+  | { kind: 'debugGiveZeny'; amount: number }
 
 /**
  * Why a command was refused. `applyCommand` returns one of these instead of throwing, and leaves the state as
@@ -85,7 +117,18 @@ export type CommandError =
   | { kind: 'unknownCharacter'; characterId: string; message: string }
   /** Every character slot the account owns is used. */
   | { kind: 'noFreeSlot'; slots: number; message: string }
+  | { kind: 'unknownParty'; partyId: string; message: string }
   | { kind: 'unknownMap'; map: string; message: string }
+  /** The map is a town: parties are served there, they do not farm it. */
+  | { kind: 'isTown'; map: string; message: string }
+  /** No route of warps leads from where the party is (`from`) to the map. */
+  | { kind: 'noRoute'; from: string; map: string; message: string }
+  /** No NPC shop sells the item. */
+  | { kind: 'notSold'; itemId: number; message: string }
+  /** The purse holds `have`; the purchase costs `need`. */
+  | { kind: 'notEnoughZeny'; need: number; have: number; message: string }
+  /** A character is wearing the piece that was to be sold. */
+  | { kind: 'pieceWorn'; pieceId: string; characterId: CharacterId; message: string }
   /** The map exists but has no monsters a party can fight. */
   | { kind: 'noMonsters'; map: string; message: string }
   | { kind: 'unknownItem'; itemId: number; message: string }
@@ -103,7 +146,7 @@ export type CommandError =
   /**
    * A rule of the game said no: `rule` is the rule's own reason (`not-enough-points`, `stat-at-max`,
    * `wrongJob`, `levelTooLow`, `handsFull`, `no-skill-points`, `requirement`, `notUnlocked`, `wrongAmmo`,
-   * `overweight` …).
+   * `overweight`, `cannotSell`, `notYet` …).
    */
   | { kind: 'rule'; rule: string; message: string }
 

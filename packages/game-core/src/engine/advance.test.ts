@@ -11,7 +11,7 @@ import { playerFighter } from './fighter.ts'
 import { grantExp } from './grant-exp.ts'
 import { pickEncounter } from './spawn.ts'
 import { createRng } from '../rng.ts'
-import { addCharacter, characterIn, debugGame, KNIGHT, play } from './test-kit.ts'
+import { addCharacter, characterIn, debugGame, farmAt, KNIGHT, play } from './test-kit.ts'
 
 const data = loadTestData()
 const HOUR = 3_600_000
@@ -19,7 +19,7 @@ const HOUR = 3_600_000
 /** A Knight farming `prt_fild08`, ready to advance. */
 function farming(seed = 1, map = 'prt_fild08'): GameState {
   const { state } = addCharacter(debugGame(seed), data, KNIGHT)
-  return play(state, data, { kind: 'setTargetMap', characterId: 'c1', map })
+  return farmAt(state, data, map)
 }
 
 const count = (events: GameEvent[], kind: GameEvent['kind']): number => events.filter((e) => e.kind === kind).length
@@ -85,11 +85,11 @@ describe('advance: one hour on prt_fild08', () => {
   })
 
   it('leaves the character after a won fight with the HP its fighter had left, not the maximum', () => {
-    // Nothing heals between fights (design 6.3). Stop the party, so that no fight is open: the last blow a monster
-    // landed on the Knight then tells the HP it has.
+    // Nothing heals between fights (design 6.3). Send the party home, so that no fight is open: the last blow a
+    // monster landed on the Knight then tells the HP it has.
     const lastHurt = events.findLast((e) => e.kind === 'attack' && e.targetId === 'c1' && e.damage > 0)
     const lastEnd = events.findLast((e) => e.kind === 'encounterEnd')
-    const idle = play(state, data, { kind: 'setTargetMap', characterId: 'c1', map: null })
+    const idle = play(state, data, { kind: 'setPartyMap', partyId: 'p1', map: null })
     const knight = characterIn(idle, 'c1')
     const derived = computeDerived(knight, idle, data)
     expect(knight.hp).toBeLessThan(derived.maxHp)
@@ -118,7 +118,7 @@ describe('advance: the same result however time is sliced', () => {
 
   it('holds with two parties rolling from the one random source, in uneven slices, with a fight left open', () => {
     let start = addCharacter(farming(5, 'pay_dun00'), data, { ...KNIGHT, name: 'Second' }).state
-    start = deepFreeze(play(start, data, { kind: 'setTargetMap', characterId: 'c2', map: 'in_sphinx4' }))
+    start = deepFreeze(farmAt(start, data, 'in_sphinx4', 'p2'))
     const total = 1_234_567
     const whole = advance(start, data, total)
 
@@ -183,7 +183,7 @@ describe('advance: sharing and edges', () => {
 
   it('reports only the watched parties when a watch list is given', () => {
     let start = addCharacter(farming(), data, { ...KNIGHT, name: 'Second' }).state
-    start = play(start, data, { kind: 'setTargetMap', characterId: 'c2', map: 'prt_fild08' })
+    start = farmAt(start, data, 'prt_fild08', 'p2')
     const all = advance(start, data, 600_000)
     const watched = advance(start, data, 600_000, ['p2'])
     expect(watched.state).toEqual(all.state)
@@ -192,29 +192,32 @@ describe('advance: sharing and edges', () => {
     expect(new Set(all.events.map((e) => ('partyId' in e ? e.partyId : 'p' + e.characterId.slice(1))))).toEqual(new Set(['p1', 'p2']))
   })
 
-  it('takes the death penalty and fights on when the character keeps dying', () => {
+  it('takes the death penalty, goes to town to be healed and comes back, each time the character dies', () => {
     const { state: made } = addCharacter(debugGame(), data, { job: 'Swordman', baseLevel: 20, jobLevel: 10 })
-    const start = play(grantExp(made, data, 'c1', 1_000, 500).state, data, { kind: 'setTargetMap', characterId: 'c1', map: 'in_sphinx4' })
-    const { state, events } = advance(start, data, HOUR)
+    const start = farmAt(grantExp(made, data, 'c1', 1_000, 500).state, data, 'in_sphinx4')
+    const { state, events } = advance(start, data, 8 * HOUR)
     const deaths = events.filter((e) => e.kind === 'encounterEnd' && e.result === 'playersDead').length
-    expect(deaths).toBeGreaterThan(10)
+    expect(deaths).toBeGreaterThan(3)
     const lost = events.find((e) => e.kind === 'expLoss')
     const needed = data.expTable('Swordman', 'base')?.exp[19] as number
     expect(lost).toMatchObject({ characterId: 'c1', base: Math.trunc(needed / 100) })
     expect(characterIn(state, 'c1').baseExp).toBeLessThan(1_000)
-    expect(characterIn(state, 'c1').hp).toBeGreaterThan(0)
-    expect(state.parties.p1?.activity.kind).toBe('fighting')
+    // Every death is one trip to town and one trip back; the last may still be under way.
+    const trips = events.filter((e) => e.kind === 'travelStarted')
+    expect(trips.filter((e) => e.kind === 'travelStarted' && e.reason === 'death')).toHaveLength(deaths)
+    expect(trips.length).toBeGreaterThanOrEqual(2 * deaths - 1)
   })
 
-  it('levels a new Novice up while it farms, filling HP at each base level', () => {
+  it('levels a new Novice with a Knife up while it farms', () => {
+    // Bare-handed, a level 1 Novice loses its first fight and spends the hour walking to town and back.
     const made = play(debugGame(4), data, { kind: 'createCharacter', name: 'Newbie', gender: 'Female', hair: { style: 1, color: 1 } })
-    const start = play(made, data, { kind: 'setRates', expRate: 5_000, dropRate: 100 }, { kind: 'setTargetMap', characterId: 'c1', map: 'prt_fild08' })
-    const { state, events } = advance(start, data, HOUR)
+    const armed = play(made, data, { kind: 'setRates', expRate: 5_000, dropRate: 100 }, { kind: 'debugGiveItem', itemId: itemId(data, 'Knife') })
+    const start = play(armed, data, { kind: 'equip', characterId: 'c1', pieceId: 'i1' })
+    const { state, events } = advance(farmAt(start, data, 'prt_fild08'), data, HOUR)
     const novice = characterIn(state, 'c1')
     expect(novice.baseLevel).toBeGreaterThan(5)
     expect(events.filter((e) => e.kind === 'levelUp').at(-1)).toMatchObject({ baseLevel: novice.baseLevel, jobLevel: novice.jobLevel })
     expect(novice.statPoints).toBe(data.statPoints.points[novice.baseLevel - 1])
-    expect(novice.hp).toBe(computeDerived(novice, state, data).maxHp)
   })
 })
 

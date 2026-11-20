@@ -1,11 +1,12 @@
 import { applyCommand, createNewGame } from '@ro-idle/game-core'
-import type { Command, GameData, GameState } from '@ro-idle/game-core'
+import type { Command, GameData, GameState, RestockRule } from '@ro-idle/game-core'
 import { STATS } from '@ro-idle/game-data'
 import { SimError } from './options.ts'
 import type { SimOptions } from './options.ts'
 import { parseRules } from './rules.ts'
 
 export const CHARACTER_ID = 'c1'
+export const PARTY_ID = 'p1'
 
 /** Applies one command; a refusal becomes a `SimError` carrying the engine's own message. */
 function apply(state: GameState, data: GameData, command: Command): GameState {
@@ -39,9 +40,10 @@ function wear(state: GameState, data: GameData, name: string, refine: number): G
 }
 
 /**
- * A new game with one character of the requested build, made only through commands, already sent to the map.
- * Throws `SimError` (with the engine's message) for an unknown job, item or map, stats the level cannot pay for,
- * or gear the job cannot wear.
+ * A new game with one character of the requested build, made only through commands, standing in Prontera and
+ * already told to go to the map: it is served in town (restocked from its list), then walks there. Throws
+ * `SimError` (with the engine's message) for an unknown job, item or map, a map with no route from Prontera,
+ * stats the level cannot pay for, or gear the job cannot wear.
  */
 export function buildCharacter(data: GameData, options: SimOptions): GameState {
   const job = data.job(options.job)
@@ -76,7 +78,14 @@ export function buildCharacter(data: GameData, options: SimOptions): GameState {
   if (options.rules !== '') {
     state = apply(state, data, { kind: 'setSkillRules', characterId: CHARACTER_ID, rules: parseRules(options.rules, data, options.skills) })
   }
+  const restock: RestockRule[] = Object.entries(options.restock).map(([name, amount]) => {
+    const item = data.itemByName(name)
+    if (item === undefined) throw new SimError(`There is no item "${name}" (use the internal name, for example Red_Potion).`)
+    return { itemId: item.id, amount }
+  })
+  if (restock.length > 0) state = apply(state, data, { kind: 'setRestock', characterId: CHARACTER_ID, rules: restock })
+  if (options.zeny > 0) state = apply(state, data, { kind: 'debugGiveZeny', amount: options.zeny })
   // Skills and gear may have raised the maximum: start at full HP and SP.
   state = apply(state, data, { kind: 'debugSetLevel', characterId: CHARACTER_ID, baseLevel: options.baseLevel, jobLevel })
-  return apply(state, data, { kind: 'setTargetMap', characterId: CHARACTER_ID, map: options.map })
+  return apply(state, data, { kind: 'setPartyMap', partyId: PARTY_ID, map: options.map })
 }

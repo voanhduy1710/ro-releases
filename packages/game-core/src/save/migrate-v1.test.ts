@@ -75,6 +75,23 @@ describe('a version 1 save from stage 2', () => {
     expect(parseSave(serializeSave(later))).toEqual({ state: later })
   })
 
+  it('puts every party on the map it was farming, or in its town', () => {
+    // Both were farming prt_fild08; the Swordman was in a fight there.
+    expect(state.parties.p1).toMatchObject({ targetMap: 'prt_fild08', location: 'prt_fild08', town: 'prontera', activity: { kind: 'fighting' } })
+    expect(state.parties.p2).toMatchObject({ targetMap: 'prt_fild08', location: 'prt_fild08' })
+    expect(state.parties.p2?.encounter).not.toBeNull()
+  })
+
+  it('stops a party that was farming its own town, which stage 2 allowed: it stands idle there', () => {
+    const farmingTown = {
+      id: 'p1', name: 'A', members: ['c1'], targetMap: 'prontera', town: 'prontera',
+      activity: { kind: 'fighting', nextEncounterAtMs: 9_000 }, encounter: null, wipeStreak: 0
+    }
+    const old = { version: 1, account: { unlockedArrows: [], storage: { stacks: {}, pieces: {} } }, characters: {}, parties: { p1: farmingTown } }
+    const migrated = fromVersion1(old) as { parties: { p1: object } }
+    expect(migrated.parties.p1).toEqual({ ...farmingTown, targetMap: null, location: 'prontera', activity: { kind: 'idle' } })
+  })
+
   it('leaves the version 1 object it was given alone', () => {
     const old = { version: 1, account: { unlockedArrows: [], storage: { stacks: {}, pieces: {} } }, characters: { c1: { skills: {}, equipment: {}, skillRules: [{ id: 'r1' }] } }, parties: {} }
     const copy = structuredClone(old)
@@ -107,9 +124,18 @@ describe('the shape check of version 2', () => {
     expect(broken((save) => (save.characters.c1.skillRules = [{ id: 'r1' }]))).toMatch(/^characters\.c1\.skillRules: Rule 1 /)
   })
 
+  it('names a party without a location, and a trip without its arrival time', () => {
+    expect(broken((save) => delete save.parties.p1.location)).toBe('parties.p1.location: expected text, found nothing')
+    expect(broken((save) => (save.parties.p1.activity = { kind: 'travelling', route: ['izlude'], to: 'town' }))).toBe(
+      'parties.p1.activity.arriveAtMs: expected a number, found nothing'
+    )
+    expect(broken((save) => (save.parties.p1.activity = { kind: 'restocking' }))).toBe('parties.p1.activity.doneAtMs: expected a number, found nothing')
+    expect(broken((save) => (save.parties.p1.activity = { kind: 'held', reason: 'restockFailed' }))).toBeNull()
+  })
+
   it('names a party that is doing something this version does not know, or is missing a time', () => {
     expect(broken((save) => (save.parties.p1.activity = { kind: 'dancing' }))).toBe(
-      'parties.p1.activity.kind: expected one of idle, fighting, resting, found string "dancing"'
+      'parties.p1.activity.kind: expected one of idle, fighting, resting, travelling, restocking, held, found string "dancing"'
     )
     expect(broken((save) => (save.parties.p1.activity = { kind: 'resting', sinceMs: 5 }))).toBe(
       'parties.p1.activity.nextTickAtMs: expected a number, found nothing'

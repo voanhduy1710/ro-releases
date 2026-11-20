@@ -1,0 +1,125 @@
+import { withFullHpSp } from '../derive/hp-sp.ts'
+import { outOfStock } from '../party/activity.ts'
+import { restockParty } from '../party/restock.ts'
+import { routeToTown, travelling } from '../party/travel.ts'
+import type { Character } from '../state/types.ts'
+import { tuning } from '../tuning.ts'
+import { searchMs } from '../world/crowding.ts'
+import { shortestRoute } from '../world/map-graph.ts'
+import { townShops } from '../world/town.ts'
+import { putCharacter } from './draft.ts'
+import { playerFighter } from './fighter.ts'
+import type { PartyRun, Run } from './party-run.ts'
+
+/**
+ * The part of `advance` that moves a party between its farming map and its town (design 6.4 to 6.6): out of a
+ * restock item or dead, it walks to town, is healed and restocked there, and walks back. Every step ends at a
+ * point in game time kept in the party's activity.
+ */
+
+/**
+ * The one place a party on its map goes back to searching. A party with a member that has run out of an item on
+ * its restock list goes to town instead.
+ */
+export function lookForNextFight(run: Run, partyRun: PartyRun, atMs: number): void {
+  const party = partyRun.party
+  if (party.targetMap === null) {
+    party.activity = { kind: 'idle' }
+    return
+  }
+  const state = run.draft.state
+  const ranOut = party.members.some((id) => {
+    const member = state.characters[id]
+    return member !== undefined && member.hp > 0 && outOfStock(member).length > 0
+  })
+  if (ranOut) goToTown(run, partyRun, atMs, 'restock')
+  else party.activity = { kind: 'fighting', nextEncounterAtMs: atMs + searchMs(run.data, party.targetMap) }
+}
+
+/** The party sets out for its town; the trip costs what the trip out from the town costs. */
+export function goToTown(run: Run, partyRun: PartyRun, atMs: number, reason: 'restock' | 'death'): void {
+  const party = partyRun.party
+  const activity = travelling(routeToTown(run.data, party.location, party.town), 'town', atMs)
+  party.activity = activity
+  partyRun.events?.push({
+    kind: 'travelStarted',
+    atMs,
+    partyId: party.id,
+    from: party.location,
+    route: activity.route,
+    to: 'town',
+    arriveAtMs: activity.arriveAtMs,
+    reason
+  })
+}
+
+/** The end of a route: on its map the party starts looking for monsters, in town it is served. */
+export function arrive(run: Run, partyRun: PartyRun): void {
+  const party = partyRun.party
+  if (party.activity.kind !== 'travelling') return
+  const { route, arriveAtMs: atMs, to } = party.activity
+  party.location = route[route.length - 1] ?? party.location
+  partyRun.events?.push({ kind: 'arrived', atMs, partyId: party.id, map: party.location, at: to })
+  if (to === 'town') party.activity = { kind: 'restocking', doneAtMs: atMs + tuning.townServiceMs }
+  else lookForNextFight(run, partyRun, atMs)
+}
+
+/** Everyone back at full HP and SP; the dead stand up without the buffs they had (death ends them). */
+function healInTown(run: Run, partyRun: PartyRun, atMs: number): void {
+  for (const id of partyRun.party.members) {
+    const known = run.draft.state.characters[id]
+    if (known === undefined) continue
+    const wasDead = known.hp <= 0
+    const sober: Character = wasDead && Object.keys(known.statuses).length > 0 ? { ...known, statuses: {} } : known
+    const full = playerFighter(sober, run.draft.state, run.data)
+    if (!wasDead && sober.hp === full.maxHp && sober.sp === full.maxSp) continue
+    putCharacter(run.draft, withFullHpSp(sober, full))
+    partyRun.events?.push({
+      kind: 'regen',
+      atMs,
+      partyId: partyRun.party.id,
+      characterId: id,
+      hpGained: full.maxHp - known.hp,
+      spGained: full.maxSp - known.sp,
+      hp: full.maxHp,
+      sp: full.maxSp
+    })
+  }
+}
+
+/**
+ * The town's service is done: the party is healed and restocked. A party that still has none of an item on a
+ * restock list stays in town until the player does something about it; one with a map to farm walks there; one
+ * without stays, idle.
+ */
+export function serveInTown(run: Run, partyRun: PartyRun): void {
+  const party = partyRun.party
+  if (party.activity.kind !== 'restocking') return
+  const atMs = party.activity.doneAtMs
+  healInTown(run, partyRun, atMs)
+  const stock = restockParty(run.draft, run.data, party, townShops(run.data, party.location))
+  partyRun.events?.push({ kind: 'restocked', atMs, partyId: party.id, town: party.location, bought: stock.lines, zenySpent: stock.zenySpent })
+
+  if (stock.missing.length > 0) {
+    party.activity = { kind: 'held', reason: 'restockFailed' }
+    partyRun.events?.push({ kind: 'restockFailed', atMs, partyId: party.id, missing: stock.missing })
+    return
+  }
+  const route = party.targetMap === null ? null : shortestRoute(run.data, party.location, party.targetMap)
+  if (route === null) {
+    party.activity = { kind: 'idle' }
+    return
+  }
+  const activity = travelling(route, 'map', atMs)
+  party.activity = activity
+  partyRun.events?.push({
+    kind: 'travelStarted',
+    atMs,
+    partyId: party.id,
+    from: party.location,
+    route,
+    to: 'map',
+    arriveAtMs: activity.arriveAtMs,
+    reason: 'toMap'
+  })
+}
