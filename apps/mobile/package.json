@@ -4,11 +4,12 @@
   "private": true,
   "main": "index",
   "scripts": {
-    "start": "expo start",
-    "android": "expo run:android",
+    "assets:copy": "node scripts/copy-game-assets.mjs",
+    "start": "pnpm assets:copy && expo start",
+    "android": "pnpm assets:copy && expo run:android",
     "prepare:web": "setup-skia-web public",
-    "web": "pnpm prepare:web && expo start --web",
-    "export:web": "pnpm prepare:web && expo export --platform web",
+    "web": "pnpm assets:copy && pnpm prepare:web && expo start --web",
+    "export:web": "pnpm assets:copy && pnpm prepare:web && expo export --platform web",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
