@@ -204,6 +204,11 @@ export type Combatant = {
   weapon: CombatantWeapon
   /** Second weapon of a dual wielder; null otherwise. */
   leftWeapon: CombatantWeapon | null
+  /**
+   * Attack of the worn ammunition. Bows and guns roll it on top of the weapon roll (battle.cpp:2577); it is not
+   * part of `weapon.atk`. Left out (meaning 0) for fighters without ammunition.
+   */
+  arrowAtk?: number
   /** Defending element and its level (1 to 4). */
   element: Element
   elementLevel: number

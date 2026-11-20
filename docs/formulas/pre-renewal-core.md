@@ -18,7 +18,12 @@ enough to build from; read the source again when implementing).
 | `agi_penalty_type` / `count` / `num` | 1 / 3 / 10 | from the 3rd attacker on, the target's Flee drops 10% per attacker |
 | `vit_penalty_type` / `count` / `num` | 1 / 3 / 5 | from the 3rd attacker on, the target's defence drops 5% per attacker |
 | `agi_penalty_target`, `vit_penalty_target` | 1 | both penalties apply to players only |
-| `enable_critical` | 17 | players and homunculus can crit; ordinary monsters cannot |
+| `enable_critical` | 17 | players and mercenaries can crit; monsters, pets and homunculi cannot |
+| `attack_attr_none` | 14 | normal attacks of monsters, pets and homunculi skip the element table (100% against everything) |
+| `attribute_recover` | no | an attack of an element the target absorbs does 0; it does not heal |
+| `left_cardfix_to_right` | yes | bonuses of a left-hand weapon and its cards count for the right hand |
+| `cardfix_monster_physical` | yes | a monster's attack counts as a weapon attack for the target's reductions |
+| `skill_min_damage` | 0 | no minimum damage per hit |
 | `enable_perfect_flee` | 1 | only players have Perfect Dodge |
 | `max_def` | 99 | hard defence cap |
 | `over_def_bonus` | 0 | hard defence above the cap gives nothing |
@@ -143,73 +148,261 @@ Soft magic defence (`mdef2`) = `bonus bMdef2` + INT + VIT/2, the same way.
 
 Hard defence can be negative; it then adds damage in `battle_calc_defense_reduction`.
 
+## Order of a normal attack — read
+
+`battle.cpp:5387–5792` (`battle_calc_weapon_attack`) and the functions it calls; settings from
+`conf/battle/battle.conf`, `player.conf`, `items.conf`, `skill.conf`. Implemented in
+`packages/game-core/src/combat/physical.ts`; the tests in `physical.test.ts` pin this order. Each later section
+gives the details of one step.
+
+**Rolls, in this order** (`5424–5450`):
+
+| # | Roll | Where | Notes |
+|---|---|---|---|
+| R1 | Perfect dodge | `5424` | `rnd(0, 999) < perfect dodge` of the target. First of all: it beats even a critical. Only players have it. |
+| R2 | Double attack | `5433`, `4311–4330` | `rnd(0, 99) < chance`. Players with a weapon in the right hand. Gear's `bDoubleRate`; the skill joins in stage 3. |
+| R3 | Critical | `5436`, `3017` | `rnd(0, 999) < critical chance`. Rolled only if the attacker's critical is not 0. |
+| R4 | Hit | `5450`, `3228` | Skipped by a critical. First gear's perfect hit (`rnd(0, 99) < percent`), then `rnd(0, 99) < hit chance`. |
+
+A miss ends the attack with 0 damage (stage 3: Weaponry Research and Star Crumbs still add theirs on a miss).
+
+**Damage of a hit, in this order.** `D` is the damage of one hand; a dual wielder carries two numbers (right, left)
+through steps 1–8.
+
+| # | Step | Where | What happens |
+|---|---|---|---|
+| 1 | Base damage | `5456`, `4138–4228`, `2515–2635` | Weapon roll (+ arrow roll), × size modifier, + base attack, + over-refine roll. A critical takes the top of the weapon roll and the full arrow, then `D += D × critical damage % / 100`. |
+| 2 | Skill ratio | `5465–5489` | `D = D × ratio / 100` — 100 for a normal attack. Then the skill's flat addition, gear's `bSkillAtk` for that skill, the target's `bSubSkill`. |
+| – | Status bonuses | `5614` | Stage 3 (`battle_attack_sc_bonus`). |
+| 3 | Defence | `5625`, `4720–4883` | Only if the damage so far is not 0. `D = D × (100 − DEF) / 100 − soft DEF`. Ignored by a critical and by ignore-defence gear; turned into a multiplier by defence-ratio gear. One soft-defence roll serves both hands. |
+| 4 | Refine attack, floor | `4903–4912` | `D += refine attack` of that hand's weapon (players). Then right hand at least 1, left hand at least 0. |
+| 5 | Masteries | `4914`, `3781`, `2277` | Stage 3. Added after the floor, so they are not reduced by defence but are multiplied by element and cards. Floor of 1 again (`4931`). |
+| 6 | Element | `5643`, `3645–3703`, `511–717` | `D = D × table % / 100`, each hand with its own weapon's element, only while a hand is above 0. Skipped entirely for normal attacks of monsters, pets and homunculi (`attack_attr_none: 14`). A negative result becomes 0 (`attribute_recover: no`, `3769`): no healing. |
+| – | Star Crumb, Spirit Spheres, Weaponry Research, Hilt Binding | `3709–3717`, `5723–5728` | Stage 3. Flat, after the element table, before cards. |
+| 7 | Attacker's gear and cards | `5741`, `940–1087` | One rate out of 1000 built from the percentages by race, element, size, race group, class, this monster, melee / ranged; applied once. Players only. |
+| 8 | Defender's gear and cards | `5753`, `1089–1154` | The same for the target's reductions. Players only, so in this game: monster attacking player. |
+| 9 | Number of hits | `5768`, `4247` | Right hand × 2 on a double attack (skills: × their hit count). The left hand is not multiplied. |
+| 10 | Two hands | `5770`, `5027–5075` | Dual wield: right × 50 %, left × 30 % (before the Assassin masteries of stage 3), each at least 1 if it was not 0. Katar: the left number is replaced by `right × (1 + 2 × Double Attack level) / 100`. |
+| 11 | What the target takes | `5129–5153`, `1668–2064` | Player target: gear's `bNoWeaponDamage` percentage off. Monster target: `× damage taken % / 100`, at least 1. Statuses (stage 3) sit between the two. |
+
+After that the total of both hands is looked at: below 1 it is shown as a miss (`6766`).
+
+**Player attacking monster:** steps 1–7, 9–11. **Monster attacking player:** step 1 is `rnd` from Attack up to but
+not including Attack2, + 0 base attack; steps 3 (with the player's soft-defence formula and the attacker-count
+penalty), 4's floor of 1, 8, 11. No critical (R3 is not rolled), no element table (step 6), no gear of its own
+(step 7). The player's perfect dodge (R1) and the Flee penalty apply.
+
+**Plant-type targets** (monsters that ignore melee or ranged weapon damage, `2890`, `5452`, `4951–5017`): none of
+steps 1–8 run. A hit does 1 with the right hand (× hits) and 1 with a second weapon (0 with a katar); if both hands
+hit and the right did more than 1, both are 1.
+
+**Minimum damage.** The floor of 1 is at step 4, before the element table. So a hit is at least 1 unless the element
+percentage is 0 or negative — or below 100 on a very small number (`1 × 25 / 100 = 0`: Neutral on Ghost level 1
+against a hit of 1 to 3 does 0). Card reductions cut the *part taken off*, so they never bring 1 down to 0 short of
+a 100 % reduction. `skill_min_damage: 0`: no per-hit minimum.
+
+**What a critical changes (Pre-Renewal).** It cannot miss (R4 skipped). The weapon roll is its maximum and the arrow
+its full attack. Both defences are ignored (`3336`), which also means defence-ratio gear does nothing. Gear's
+`bCritAtkRate` is added at step 1. There is **no** × 1.4: that line is `#ifdef RENEWAL` (`2630`, `5646`). Size,
+refine attack, element and cards apply as usual.
+
+**Not built in stage 2, by decision:** masteries and other passive skills, statuses, damage reflection, HP / SP
+drain, statuses and auto-casts on hit (the fight engine and stage 3 fire those from the bonus records).
+A bow or gun without ammunition cannot attack at all in the reference (`7163–7200`); the damage rules here would
+let it shoot with arrow attack 0, so the fight engine must refuse the attack.
+
 ## Does an attack hit — read
 
-`battle.cpp:3228` (`is_attack_hitting`).
+`battle.cpp:3228` (`is_attack_hitting`), `5424` (perfect dodge).
 
-1. Perfect Dodge is checked first for players being hit (**to check** exact order and roll).
-2. `hit chance % = 80 + attacker Hit − target Flee`, with the target's Flee first reduced by the attacker-count
-   penalty above.
-3. Skill and passive adjustments (Vulture's Eye +1 per level for bows, Double Attack +1 per level, per-skill
-   bonuses).
-4. Clamp to 5–100, roll `rnd(0, 99) < chance`.
-5. Critical hits never miss.
+1. Perfect dodge, before everything else and only for normal attacks: `rnd(0, 999) < flee2` (R1 above).
+2. A critical hits. Otherwise gear's perfect hit is rolled: `rnd(0, 99) < percent`, where the percent is the highest
+   `bPerfectHitRate` plus the sum of `bPerfectHitAddRate` (`pc.cpp:4063–4069`, `status.cpp:4222`).
+3. `hit chance % = 80 + attacker Hit − target Flee`. The target's Flee is first reduced when it is a player with 3
+   or more attackers: `Flee × (100 − (attackers − 2) × 10) / 100`, never below 1 (`3265–3276`).
+4. A player who shoots (bow or gun) adds the Hit of the ammunition (`3284`).
+5. Skill and passive adjustments — stage 3 (Double Attack +1 per level on a double hit `3297`, Weaponry Research
+   `hit += hit × 2 × level / 100` `3304`, per-skill bonuses). Vulture's Eye is already in Hit in Pre-Renewal.
+6. Clamp to 5–100, roll `rnd(0, 99) < chance`.
 
 ## Is it a critical — read
 
 `battle.cpp:3017` (`is_attack_critical`).
 
-- `chance (×10) = attacker Critical + race bonuses − target LUK × 2`. When a monster attacks a player the factor is
-  ×3, but ordinary monsters cannot crit at all with default settings.
-- Doubled against a sleeping target. Skills crit only if flagged as able to.
-- A critical does maximum weapon damage and ignores Flee. **To check:** the ×1.4 damage bonus and whether it ignores
-  defence in Pre-Renewal.
+- Nothing is rolled when the attacker's critical is 0. `enable_critical: 17` gives critical to players and
+  mercenaries; monsters, pets and homunculi have 0.
+- `chance (×10) = attacker Critical + gear's critical against the target's race (bCriticalAddRace, × 10)`; when a
+  player shoots, also `+ ammunition's critical + bCriticalLong` (`3049–3053`).
+- `− target LUK × 2`. The factor is 3 when something that is not a player attacks a player (`3061`).
+- Doubled against a sleeping target (stage 3). Skills crit only if flagged as able to.
+- A player target's `bCriticalDef` then cuts it: `chance × (100 − n) / 100` (`3150`).
+- Roll `rnd(0, 999) < chance`.
+- Gear's double attack and a critical can happen together; a learned Double Attack skill stops the critical
+  (`3038`, stage 3).
 
 ## Physical base damage — read
 
-`battle.cpp:2515` (`battle_calc_base_damage`).
+`battle.cpp:2515` (`battle_calc_base_damage`), called from `4138–4228` (`battle_calc_skill_base_damage`).
 
-Player, normal attack:
+Player, per hand, in this order:
 
-- `max = weapon ATK`.
-- `min = DEX × (80 + weapon level × 20) / 100`, capped at `max`.
-- Bows: `min = min × max / 100`; if that exceeds `max`, `max = min`.
-- `damage = min + rnd(0, max − min − 1)`; on a critical, `damage = max`.
-- Bows add arrow ATK: `rnd(0, arrow ATK − 1)`, or the full arrow ATK on a critical.
-- Multiply by the weapon's size modifier (`size_fix.yml`) for the target's size.
-- Add base attack (status ATK).
+1. `max = weapon ATK` of the hand (the weapon's attack + flat `bAtk`; not the refine attack).
+2. `min = DEX`; if the hand holds a weapon, `min = DEX × (80 + weapon level × 20) / 100`; capped at `max`.
+3. Shooting (a bow always; a gun unless the hit is critical, `4152–4166`): `min = min × max / 100`; if that
+   exceeds `max`, `max = min`.
+4. `D = min + rnd(0, max − min − 1)` — the top of the range is never rolled. A critical: `D = max`. (A critical
+   that is not shooting skips steps 2–3.)
+5. Shooting: `D += rnd(0, arrow ATK − 1)`, or the full arrow ATK on a critical (`2577`).
+6. `D = D × size modifier / 100` (`size_fix.yml`, the weapon type of that hand against the target's size), unless
+   gear has `bNoSizeFix` (`2581`). Only the weapon and arrow part is scaled.
+7. `D += base attack` (status ATK) (`2624`).
+8. Over-refine: `D += rnd(1, over-refine value)` of that hand's weapon (`2407–2424`).
+9. On a critical: `D += D × bCritAtkRate / 100` (`4197–4200`).
 
-Monster: `damage = rnd between Attack and Attack2 from mob_db + its base attack`.
+Bare hands: `max` is 0 (+ flat `bAtk` of other gear), so the hit is base attack alone.
 
-Maximize Power makes `min = max`.
+Monster (and every non-player): `min = Attack`, `max = Attack2` (the minimum lowered to the maximum if above),
+`D = min + rnd(0, max − min − 1)`, `+ base attack` (0 for monsters). No size modifier.
+
+A skill in Pre-Renewal first works this out as a normal attack and keeps it aside (`basedamage`, used by Magnum
+Break's fire bonus), then works it out again for the skill (`5456–5461`): two sets of rolls. Stage 3.
+
+Maximize Power makes `min = max`. Weapon Perfection skips the size modifier. Both stage 3.
 
 ## Defence — read
 
-`battle.cpp:4720` (`battle_calc_defense_reduction`).
+`battle.cpp:4720` (`battle_calc_defense_reduction`), `3328` (`attack_ignores_def`), `3165`
+(`is_attack_piercing`), `4894` (`battle_calc_attack_post_defense`).
 
-- Hard defence `DEF` (armour, 0–99 after the cap; monsters' `Defense`) is a percentage:
-  `damage = damage × (100 − DEF) / 100`.
-- Soft defence is then subtracted. For a player being hit:
-  `VIT×3/10 + rnd(0, max(0, VIT²/150 − VIT×3/10 − 1)) + VIT/2`, where VIT here is DEF2.
-  Divine Protection adds `(base level/25 + 3) × skill level` against Undead and Demon monsters.
-- For a monster being hit: `VIT + rnd(0, (VIT/20)² − 1)`.
-- The attacker-count penalty reduces both parts first (players only).
-- Cards and skills that ignore defence skip it; piercing attacks (Ice Pick) turn defence into bonus damage.
+Both values are prepared once per attack, in this order:
 
-## Element, size, race, cards — to check
+1. Start from the target's hard `DEF` and soft `DEF2`.
+2. Attacker's gear `bIgnoreDefRaceRate` + `bIgnoreDefClassRate` for the target (sum, at most 100):
+   `DEF −= DEF × n / 100`, the same for `DEF2` (`4735–4741`).
+3. Target is a player with 3 or more attackers (counted up to 22): both `× (100 − (attackers − 2) × 5) / 100`.
+   A player's `DEF2` is then at least 1 (`4780–4798`).
+4. Soft defence. Player being hit: `DEF2×3/10 + rnd(0, max(0, DEF2²/150 − DEF2×3/10 − 1)) + DEF2/2`
+   (`4810–4812`). Monster being hit: `DEF2 + rnd(0, (DEF2/20)² − 1)` (`4831–4832`).
+   Divine Protection adds `(base level/25 + 3) × skill level` against Undead and Demon monsters (stage 3).
+5. Hard `DEF` above 100 counts as 100 (`4872`).
 
-- Element: `battle.cpp:511` (`battle_attr_fix`) multiplies by the percentage in `attr_fix.yml` for attack element ×
-  defender element × defender element level.
-- Card and equipment modifiers by race, element, size and class: `battle.cpp:769` (`battle_calc_cardfix`).
-- Masteries (Sword Mastery and the like): `battle.cpp:2277`, `3781`.
-- The order in which skill ratio, defence, masteries, element and card modifiers are applied is decided in
-  `battle_calc_weapon_attack` (around `battle.cpp:5400–5760`). The order changes results, so stage 2 must copy it
-  exactly and pin it with tests.
+Then per hand (`4873–4881`):
 
-## Magic damage — to check
+- Normal: `D = D × (100 − DEF) / 100 − soft DEF`. The result can be 0 or negative here; hard defence can be
+  negative and then adds damage.
+- **Ignores defence** — `D` unchanged: a critical; a skill flagged `IgnoreDefense`; gear `bIgnoreDefRace`,
+  `bIgnoreDefEle` or `bIgnoreDefClass` matching the target.
+- **Pierces** (Ice Pick; `bDefRatioAtkRace`, `bDefRatioAtkClass`), only when not ignoring and not critical:
+  `D = D × (DEF + soft DEF) / 100`, nothing subtracted.
+- `left_cardfix_to_right: yes` (`player.conf:20`): ignore / pierce rules on a left-hand weapon count for the right
+  hand; they count for the left hand only when there is no right-hand attack (weapon in the left hand only).
 
-`battle_calc_magic_attack` in `battle.cpp`. Expected shape: `rnd(MATK min, MATK max) × skill ratio`, reduced by
-`MDEF` as a percentage and soft `MDEF2` as a flat amount, then element and card modifiers.
+After defence (`4903–4912`): `D += refine attack` of the hand's weapon (`rhw.atk2` / `lhw.atk2`: the refine table's
+bonus per level, `status.cpp:3956`), then the right hand is floored at 1 and the left at 0, then masteries.
+
+## Element, size, race, cards — read
+
+`battle.cpp:511` (`battle_attr_fix`), `3460` (`battle_get_weapon_element`), `3645` (`battle_calc_element_damage`),
+`769` (`battle_calc_cardfix`).
+
+**Attack element.** Right hand: the weapon's element (`bAtkEle` of gear replaces it; when shooting, the arrow's
+element replaces that, `3476`); left hand: the left weapon's. Monsters: Neutral. Endows override all (stage 3).
+
+**Element table.** `D = D × percent / 100` with the percent from `attr_fix.yml` for attack element × target element
+× target element level (`527`, `712`). Applied after defence, refine and masteries, only while a hand is above 0.
+Not applied to normal attacks of monsters, pets and homunculi (`3669`). The call passes flag 1, so a negative
+percent stays negative and gives negative damage, which `attribute_recover: no` then cuts to 0 (`3769`).
+
+**Size.** Part of base damage (step 6 there), not of the card step.
+
+**Attacker's gear and cards** (`940–1087`; players only; skipped by skills flagged `IgnoreAtkCard`). A rate starts
+at 1000 and is multiplied by `(100 + n) / 100` once per kind, the fraction cut off each time; bonuses of one kind
+add up first, and the entry for "all" is added to the entry for the target. Then
+`D = D − D × (1000 − rate) / 1000` (`806`): the *added part* is cut to a whole number.
+
+- Shooting (bow or gun): race → target element → size → race groups (summed) → class; each is gear + ammunition
+  (`943–970`). A left-hand weapon's bonuses are not looked at.
+- Melee, with `left_cardfix_to_right: yes`: target element → race → size → race groups (one factor per group) →
+  class; each is right hand / ordinary gear + left-hand weapon (`1020–1053`). Advanced Katar Mastery multiplies in
+  here (stage 3).
+- Then for both: the bonus against this very monster (`bAddDamageClass`, `1062`) → `bShortAtkRate` for melee or
+  `bLongAtkRate` for ranged (`1077–1080`).
+- The left hand of a dual wielder gets its own rate: only the left weapon's bonus against this very monster
+  (`1068–1083`).
+
+**Defender's gear and cards** (`1089–1154`; players only; skipped by `IgnoreDefCard`). The same kind of rate with
+`(100 − n) / 100` factors, in this order: the attack's element (`bSubEle`, with the forms limited to some attacks)
+→ the attacker's size (`bSubSize`) → its race groups, summed (`bSubRace2`) → its race (`bSubRace`, with the
+limited forms) → its class (`bSubClass`) → this very monster (`bAddDefMonster`) → `bNearAtkDef` for melee or
+`bLongAtkDef` for ranged. A rate below 0 counts as 0. Because the *part taken off* is what gets cut,
+`99 − 99 × 300 / 1000 = 99 − 29 = 70`, not 69.
+
+**Melee or ranged.** Normal attack of a player: ranged with a bow or gun, else melee. Of anything else: ranged when
+its attack range is above 3 cells (`2943`, `5316`). `cardfix_monster_physical: yes`: every attack of a monster
+counts as a weapon attack for the limited forms.
+
+Not in the game data, so not applied: `bSubDefEle`, `bWeaponSubSize`, `bCritDefRate`, `bWeaponDamageRate`,
+`bNonCritAtkRate`.
+
+Masteries (Sword Mastery and the like): `battle.cpp:2277`, `3781` — stage 3; their place is step 5 of the order.
+
+## Magic damage — read
+
+`battle.cpp:5801–6281` (`battle_calc_magic_attack`), `511–717` (`battle_attr_fix`), `769–936`
+(`battle_calc_cardfix`, `BF_MAGIC`), `4238–4257` (hit count), `1668–2065` (`battle_calc_damage`), `2671–2747`
+(melee or ranged), `pc.cpp:9571–9605`; settings `battle.conf:75`, `120`, `items.conf:144`, `skill.conf:78`, `108`.
+Built in `packages/game-core/src/combat/magical.ts` and `magic-cardfix.ts`.
+
+The order for an ordinary spell; every division cuts the fraction off:
+
+1. **Plants** (`5828`, `5869`, `2903`). A target with the ignore-magic mode takes 1; steps 2–8 are skipped.
+2. **MATK roll** (`5969–5973`). `min + rnd() % (max − min)` when max is above min, else min: the maximum itself is
+   never rolled (MATK 295–460 rolls 295–459).
+3. **Skill ratio** (`5996`). `damage × ratio / 100`.
+4. **Gear bonus for the skill** (`6026–6027`, `6039–6040`). Caster: `damage += damage × bSkillAtk / 100`; then
+   the target: `damage −= damage × bSubSkill / 100`. Both look the exact skill up, there is no "all skills" entry.
+5. **Magic defence** (`6031–6036`, `6071–6114`). Skipped when the skill is flagged `IgnoreDefense` or the caster
+   has `bIgnoreMdefRace` for the target's race. Otherwise the ignored share is `bIgnoreMdefRaceRate` (race + all)
+   plus `bIgnoreMdefClassRate` (class + all), kept within 0–100; `mdef −= mdef × share / 100`; then
+   `damage = damage × (100 − mdef) / 100 − mdef2` (`magic_defense_type: 0`).
+6. **Minimum** (`6209`). Below 1 becomes 1.
+7. **Element** (`6238`, `705–712`). Unless the skill is flagged `IgnoreElement`: `damage × modifier / 100` with
+   the table entry for spell element × target element × its level. `attribute_recover: no` turns a negative
+   modifier into 0, so a 0 or negative entry means the spell does 0 — step 6 does not bring it back to 1, and
+   nothing is healed. A weak spell (1 after step 6) against a resisting element also ends at 0.
+8. **Gear and cards** (`6241`, `769–936`). Each side builds one rate out of 1000, cutting after every factor, and
+   applies it once as `damage − damage × (1000 − rate) / 1000` (the part taken off or added is what is cut).
+   - Caster (players only; not for `IgnoreAtkCard` skills), in this order: magic damage against the target's race
+     (race + all), against its element, of the spell's own element (`bMagicAtkEle`) — the two element ones not for
+     `IgnoreElement` skills — against its size, against its class (`853–860`).
+   - Then the target (players only; not for `IgnoreDefCard` skills) on the result: reduction from the spell's
+     element, from the caster's size, from the caster's race group, from its race, from its class, the melee
+     **or** ranged reduction, the magic reduction (`875–930`). `bNearAtkDef` / `bLongAtkDef` do count against magic
+     in Pre-Renewal (`924–928`).
+   - Reductions limited to some attacks (`bonus3 bSubEle`, `bonus3 bSubRace`) see a **monster's** spell as a
+     physical skill, not a magical one: `cardfix_monster_physical: yes` (`800–803`).
+   - Melee or ranged (`2671–2747`): a player's spell by the skill's cast range (under 4 cells is melee); everyone
+     else by the distance to the target, 3 cells or less being melee (`skillrange_by_distance: 14`). The game has
+     no positions, so a monster is taken to stand at its own attack range.
+9. **Hit count** (`6263`, `4238–4257`). The skill database's count for the level: positive → `damage × count`;
+   negative (one hit shown as several: Lord of Vermilion −10) → `damage / count × count`. Nothing happens to a
+   damage of 0. `skill_min_damage: 0`: nothing lifts the total to 1 per hit afterwards, so a plant takes 0 from a
+   split-hit spell.
+10. **Final reductions** (`6267`, `1676–1698`, `2046–2051`). A player target: `damage −= damage × bNoMagicDamage /
+    100` (Golden Thief Bug card: 100, the spell does 0). A monster target whose damage-taken rate is not 100:
+    `max(damage × rate / 100, 1)`.
+
+A monster casts with the same steps; it has no gear, so only its own roll and the target's side of 4, 8 and 10
+apply.
+
+Left for stage 3: every status on either side (`battle_attr_fix`'s Volcano / Deluge / Violent Gale, Lex Aeterna,
+Assumptio, Energy Coat and the rest of `battle_calc_damage`), skills with their own base damage (Heal, Turn
+Undead, Grand Cross, Fire Pillar's flat part, `5890–5967`, `6000`, `6171–6207`, `6244–6258`), and the split of an
+area spell's MATK over its targets (`SplashSplit`, `5975–5980`).
+
+Gear bonuses the reference reads here that the game data has no bonus kind for yet: `bSkillRatio`,
+`bMagicAddRace2`, `bAddMagicDamageClass`, `bAddMDefMonster`, `bMagicSubDefEle`, `bMagicSubSize`,
+`bIgnoreMdefEle`, `bIgnoreMdefClass`, `bIgnoreMdefRace2Rate`.
 
 ## Monster stats — read
 
@@ -221,8 +414,8 @@ Maximize Power makes `min = max`.
 - `hit = level + DEX`, `flee = level + AGI` (both clamped to at least 1), `def2 = VIT`,
   `mdef2 = INT + VIT/2` (`status.cpp:2735–2751`). Anubis: hit 152, flee 140, def2 10, mdef2 87.
 - `matk = INT + (INT/7)²` to `INT + (INT/5)²` (`status.cpp:2735–2737`), the same as for players.
-- Critical and perfect dodge are 0: `enable_critical: 17` and `enable_perfect_flee: 1` only include players and
-  homunculi, so `cri` and `flee2` are set to 0 (`status.cpp:2754–2766`).
+- Critical and perfect dodge are 0: `enable_critical: 17` is players and mercenaries, `enable_perfect_flee: 1` is
+  players only, so `cri` and `flee2` are set to 0 (`status.cpp:2754–2766`).
 - Base attack (`batk`) is 0: `enable_baseatk: 0x9` is players and homunculi only (`status.cpp:2424–2430`). A
   monster's hit is `rnd between Attack and Attack2` (`battle.cpp:2530–2538`, the minimum is lowered to the maximum
   if it is above it) plus 0.
