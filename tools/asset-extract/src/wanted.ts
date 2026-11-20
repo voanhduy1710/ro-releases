@@ -38,6 +38,19 @@ export function wantedItems(names: readonly string[] | undefined): WantedList {
   return fromGameData('items.json') ?? fromReference(referenceFiles, 'reference db/pre-re/item_db_*.yml')
 }
 
+/**
+ * Skills that sit in some job's tree (the only ones a player can learn), by id and internal name. Empty when the
+ * imported game data does not exist: skill icons are then simply not wanted.
+ */
+export function wantedSkills(): Wanted[] {
+  const skills = fromGameData('skills.json')
+  const treesPath = join(gameDataDir, 'skill-trees.json')
+  if (!skills || !existsSync(treesPath)) return []
+  const trees = JSON.parse(readFileSync(treesPath, 'utf8')) as { skills: { skillId: number }[] }[]
+  const inTree = new Set(trees.flatMap((tree) => tree.skills.map((skill) => skill.skillId)))
+  return skills.entries.filter((skill) => skill.id !== undefined && inTree.has(skill.id))
+}
+
 function fromNames(names: readonly string[] | undefined): WantedList | undefined {
   return names && { entries: names.map((aegisName) => ({ aegisName })), source: '--names' }
 }

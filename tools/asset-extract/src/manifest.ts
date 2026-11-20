@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-export type SectionName = 'monsters' | 'items' | 'players'
+export type SectionName = 'monsters' | 'items' | 'players' | 'ui'
 
 /** One thing that was wanted and could not be extracted. */
 export interface Gap {
@@ -10,7 +10,7 @@ export interface Gap {
   reason: string
 }
 
-/** What one command (monsters, items or players) reports about its own run. */
+/** What one command (monsters, items, players or ui) reports about its own run. */
 export interface SectionReport {
   /** Where the list of wanted things came from. */
   wantedFrom: string
@@ -42,7 +42,7 @@ export function formatVersion(kind: 'SPR' | 'ACT', version: number): string {
 
 /**
  * Stores one command's results in `manifest.json` and `gap-report.json`, leaving the other commands' sections as
- * they were, so `monsters`, `items` and `players` can be run separately.
+ * they were, so `monsters`, `items`, `players` and `ui` can be run separately.
  */
 export function writeSection(outDir: string, name: SectionName, result: SectionResult): void {
   mkdirSync(outDir, { recursive: true })

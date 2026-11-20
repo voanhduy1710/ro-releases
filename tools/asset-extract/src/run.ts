@@ -5,9 +5,10 @@ import { extractMonsters } from './monsters.ts'
 import { ClientNames } from './names.ts'
 import { archiveNames, clientAvailable, clientDir, defaultOutDir } from './paths.ts'
 import { extractPlayers } from './players.ts'
+import { extractUi } from './ui.ts'
 import type { ExtractContext } from './write-sprite.ts'
 
-const USAGE = `Usage: pnpm assets:extract <monsters|items|players|all> [options]
+const USAGE = `Usage: pnpm assets:extract <monsters|items|players|ui|all> [options]
 
   --names a,b,c      with monsters or items: extract only these (internal names; for items also ids)
   --out <folder>     where to write (default: assets-out in the repo root)
@@ -15,7 +16,7 @@ const USAGE = `Usage: pnpm assets:extract <monsters|items|players|all> [options]
 
 The client folder is read from RO_CLIENT_DIR (default F:/TrinityRO) and is never written to.`
 
-const SECTIONS: readonly SectionName[] = ['monsters', 'items', 'players']
+const SECTIONS: readonly SectionName[] = ['monsters', 'items', 'players', 'ui']
 
 /**
  * Runs the command line and returns the process exit code. Missing art is not an error: it is listed in
@@ -67,6 +68,8 @@ function extractSection(section: SectionName, context: ExtractContext, names: st
       return extractItems(context, names)
     case 'players':
       return extractPlayers(context)
+    case 'ui':
+      return extractUi(context)
   }
 }
 

@@ -6,10 +6,11 @@ Turns the RO client's archives into PNG sprite sheets and JSON for the game. Rea
 ## Commands
 
 ```
-pnpm assets:extract all                         monsters, items and players
+pnpm assets:extract all                         monsters, items, players and ui
 pnpm assets:extract monsters [--names A,B]      monsters/<AegisName>.png + .json
 pnpm assets:extract items [--names 501,Name]    items/<id>.png (24×24 inventory icon)
 pnpm assets:extract players                     players/<Job>_<m|f>.png + .json, players/head_<style>_<m|f>.png + .json
+pnpm assets:extract ui                          ui/<name>.png window art (frames, title bars, buttons, tabs, scroll bars, gauges, equipment / status / skill / inventory pieces); see ui/ section of manifest.json for sizes and how pieces tile
    --out <folder>      write somewhere else
    --directions all    keep all eight facings (default: only the ones the fight screen draws)
 ```
