@@ -1,0 +1,55 @@
+/**
+ * Save format version written by this build. Raise it by one whenever the shape of `GameState` changes, and add
+ * the step from the old version to `migrations` in the same change.
+ */
+export const CURRENT_SAVE_VERSION = 1
+
+/** Turns a save of one version into a save of the next. It gets and returns plain parsed JSON. */
+export type Migration = (old: unknown) => unknown
+
+/** `migrations[n]` turns a version `n` save into a version `n + 1` save. */
+export type Migrations = Readonly<Record<number, Migration>>
+
+/** Version 1 is the first format, so there is nothing to migrate from yet. */
+export const migrations: Migrations = {}
+
+export type MigrateResult = { value: unknown } | { error: 'newerVersion' | 'invalid'; detail: string }
+
+/**
+ * Brings parsed save data up to `current`, one step at a time from the version it was written in. A missing step
+ * is an error: skipping it would hand the game a save in a shape it does not expect. The runner writes the new
+ * version number after each step, so a step cannot forget to.
+ */
+export function migrate(raw: unknown, table: Migrations = migrations, current: number = CURRENT_SAVE_VERSION): MigrateResult {
+  if (!isPlainObject(raw)) return { error: 'invalid', detail: 'the save is not an object' }
+  const version = raw.version
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) {
+    return { error: 'invalid', detail: 'version: expected a whole number of 0 or more' }
+  }
+  if (version > current) {
+    return {
+      error: 'newerVersion',
+      detail: `the save is version ${version}; this build of the game reads up to version ${current}. Update the game to load it.`
+    }
+  }
+
+  let save: Record<string, unknown> = raw
+  for (let from = version; from < current; from++) {
+    const step = table[from]
+    if (typeof step !== 'function') return { error: 'invalid', detail: `there is no migration from version ${from} to ${from + 1}` }
+    let next: unknown
+    try {
+      next = step(save)
+    } catch (thrown) {
+      const reason = thrown instanceof Error ? thrown.message : String(thrown)
+      return { error: 'invalid', detail: `the migration from version ${from} failed: ${reason}` }
+    }
+    if (!isPlainObject(next)) return { error: 'invalid', detail: `the migration from version ${from} did not return an object` }
+    save = { ...next, version: from + 1 }
+  }
+  return { value: save }
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}

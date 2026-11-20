@@ -1,0 +1,89 @@
+import { parseArgs } from 'node:util'
+import { STATS } from '@ro-idle/game-data'
+import type { Stat } from '@ro-idle/game-data'
+
+/** A request the simulator refuses; the message is one plain-English line for the person at the keyboard. */
+export class SimError extends Error {}
+
+export type SimOptions = {
+  job: string
+  baseLevel: number
+  /** Left out: scaled from the base level (the job's highest job level at base level 99). */
+  jobLevel: number | undefined
+  /** Final values of the raised stats (before job and gear bonuses); stats not named stay 1. */
+  stats: Partial<Record<Stat, number>>
+  /** Internal name (Aegis name) of the weapon. */
+  weapon: string | undefined
+  refine: number
+  /** Internal names of any other gear, including ammunition. */
+  armor: string[]
+  map: string
+  hours: number
+  seed: number
+  expRate: number
+  dropRate: number
+}
+
+export const USAGE =
+  'Usage: pnpm sim --job Knight --level 70 --stats str=80,agi=60,dex=40 --weapon Blade_ --refine 7 --map in_sphinx4 ' +
+  '--hours 8 [--seed 1] [--joblevel N] [--armor Name,Name] [--exp-rate 100] [--drop-rate 100]'
+
+function whole(name: string, text: string | undefined, fallback?: number): number {
+  if (text === undefined) {
+    if (fallback === undefined) throw new SimError(`--${name} is required. ${USAGE}`)
+    return fallback
+  }
+  const value = Number(text)
+  if (!Number.isInteger(value)) throw new SimError(`--${name} must be a whole number, not "${text}".`)
+  return value
+}
+
+function parseStats(text: string | undefined): Partial<Record<Stat, number>> {
+  const stats: Partial<Record<Stat, number>> = {}
+  for (const part of (text ?? '').split(',').filter((p) => p !== '')) {
+    const [name, value] = part.split('=')
+    const stat = STATS.find((s) => s === name?.toLowerCase())
+    if (stat === undefined) throw new SimError(`Unknown stat "${name ?? ''}" in --stats; use ${STATS.join(', ')}.`)
+    stats[stat] = whole(`stats ${stat}`, value)
+  }
+  return stats
+}
+
+const names = (text: string | undefined): string[] => (text ?? '').split(',').filter((n) => n !== '')
+
+/** Reads the command line into options; throws `SimError` for anything missing or not a number. */
+export function parseOptions(argv: string[]): SimOptions {
+  let values: Record<string, string | undefined>
+  try {
+    values = parseArgs({
+      args: argv,
+      strict: true,
+      options: Object.fromEntries(
+        ['job', 'level', 'stats', 'weapon', 'refine', 'map', 'hours', 'seed', 'joblevel', 'armor', 'exp-rate', 'drop-rate'].map(
+          (name) => [name, { type: 'string' as const }]
+        )
+      )
+    }).values
+  } catch (error) {
+    throw new SimError(`${(error as Error).message}. ${USAGE}`)
+  }
+  const job = values.job
+  const map = values.map
+  if (job === undefined || map === undefined) throw new SimError(`--job and --map are required. ${USAGE}`)
+  const hours = whole('hours', values.hours, 8)
+  if (hours < 1) throw new SimError('--hours must be at least 1.')
+  return {
+    job,
+    baseLevel: whole('level', values.level),
+    jobLevel: values.joblevel === undefined ? undefined : whole('joblevel', values.joblevel),
+    stats: parseStats(values.stats),
+    weapon: values.weapon,
+    refine: whole('refine', values.refine, 0),
+    armor: names(values.armor),
+    map,
+    hours,
+    seed: whole('seed', values.seed, 1),
+    expRate: whole('exp-rate', values['exp-rate'], 100),
+    dropRate: whole('drop-rate', values['drop-rate'], 100)
+  }
+}

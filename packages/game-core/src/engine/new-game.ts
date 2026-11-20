@@ -1,8 +1,6 @@
 import type { GameState } from '../state/types.ts'
+import { CURRENT_SAVE_VERSION } from '../save/migrate.ts'
 import { tuning } from '../tuning.ts'
-
-/** Save format version written by this code. Task 11's migrations bring older saves up to it. */
-export const CURRENT_SAVE_VERSION = 1
 
 /**
  * A new account: no characters, empty storage, no zeny, real game rates. `seed` starts the random source, so two

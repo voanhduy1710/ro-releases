@@ -17,9 +17,10 @@ Stage 2 — rules core (branch stage-2-rules-core, plan docs/superpowers/plans/2
 - ✅ Task 8 rewards: exp, drops, death penalty (Sonnet)
 - ✅ Task 9 fight engine (Fable)
 - ✅ Task 10 engine entry points (Fable)
-- Task 11 save (Fable)
-- Task 12 simulator + speed benchmark (Sonnet)
-- Stage 2 integration, review, report to Lead Dev bot (main agent)
+- ✅ Task 11 save (Fable)
+- ✅ Task 12 simulator + speed benchmark (Sonnet)
+- ✅ Stage 2 integration, review, report to Lead Dev bot (main agent) — 664 tests pass, typecheck clean, simulator run by hand
+- ⚠️ Carried into stage 3: arrows cannot be worn through commands (ammunition is a stack, equip takes pieces); full heal after each fight is a stand-in; exp goes to the first fighter only; target choice is first-living; search time between fights may be short (tunable); save not yet run on phone or exe
 - Stage 3 … 7: lists added when each stage starts
 
 ## 2026-11-20 — "Create full solid implementation plan first"

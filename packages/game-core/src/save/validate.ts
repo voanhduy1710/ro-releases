@@ -1,0 +1,171 @@
+/**
+ * A check that parsed save data has the shape of `GameState`: the top level, and the required plain fields of
+ * the account, of each character, of each party and of the fighters in a fight in progress. It is not a full
+ * schema; it is what stops a damaged or hand-edited save from reaching the rules as a half-built state.
+ */
+
+type Kind = 'number' | 'string' | 'boolean' | 'object' | 'array' | 'stringOrNull' | 'objectOrNull'
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const CHECKS: Record<Kind, { label: string; test: (value: unknown) => boolean }> = {
+  number: { label: 'a number', test: (value) => typeof value === 'number' && Number.isFinite(value) },
+  string: { label: 'text', test: (value) => typeof value === 'string' },
+  boolean: { label: 'true or false', test: (value) => typeof value === 'boolean' },
+  object: { label: 'an object', test: isObject },
+  array: { label: 'a list', test: Array.isArray },
+  stringOrNull: { label: 'text or null', test: (value) => value === null || typeof value === 'string' },
+  objectOrNull: { label: 'an object or null', test: (value) => value === null || isObject(value) }
+}
+
+const TOP: Record<string, Kind> = {
+  version: 'number',
+  clockMs: 'number',
+  rngState: 'number',
+  nextIds: 'object',
+  settings: 'object',
+  account: 'object',
+  characters: 'object',
+  parties: 'object',
+  bosses: 'object'
+}
+const NEXT_IDS: Record<string, Kind> = { character: 'number', party: 'number', piece: 'number' }
+const SETTINGS: Record<string, Kind> = { expRate: 'number', dropRate: 'number', debug: 'boolean' }
+const ACCOUNT: Record<string, Kind> = { zeny: 'number', slots: 'number', storage: 'object', unlockedArrows: 'array', autoSellRules: 'array' }
+const STORAGE: Record<string, Kind> = { stacks: 'object', pieces: 'object' }
+const CHARACTER: Record<string, Kind> = {
+  id: 'string',
+  name: 'string',
+  gender: 'string',
+  hair: 'object',
+  job: 'string',
+  baseLevel: 'number',
+  jobLevel: 'number',
+  baseExp: 'number',
+  jobExp: 'number',
+  stats: 'object',
+  statPoints: 'number',
+  skillPoints: 'number',
+  skills: 'object',
+  equipment: 'object',
+  carried: 'object',
+  hp: 'number',
+  sp: 'number',
+  buildPlan: 'object',
+  skillRules: 'array',
+  restock: 'array',
+  partyId: 'stringOrNull'
+}
+const STATS: Record<string, Kind> = { str: 'number', agi: 'number', vit: 'number', int: 'number', dex: 'number', luk: 'number' }
+const PARTY: Record<string, Kind> = {
+  id: 'string',
+  name: 'string',
+  members: 'array',
+  targetMap: 'stringOrNull',
+  town: 'string',
+  activity: 'object',
+  encounter: 'objectOrNull',
+  wipeStreak: 'number'
+}
+const ENCOUNTER: Record<string, Kind> = {
+  startedAtMs: 'number',
+  nowMs: 'number',
+  players: 'array',
+  monsters: 'array',
+  next: 'object',
+  damageBy: 'object',
+  tankedBy: 'object'
+}
+const COMBATANT: Record<string, Kind> = {
+  kind: 'string',
+  id: 'string',
+  level: 'number',
+  hp: 'number',
+  sp: 'number',
+  maxHp: 'number',
+  maxSp: 'number',
+  stats: 'object',
+  weapon: 'object',
+  bonuses: 'object',
+  statuses: 'object',
+  attackersCount: 'number'
+}
+
+/** The first thing wrong with the shape of a save, as `path: what was expected`; null when nothing is. */
+export function shapeProblem(save: unknown): string | null {
+  return (
+    fields(save, '', TOP) ??
+    fields(get(save, 'nextIds'), 'nextIds', NEXT_IDS) ??
+    fields(get(save, 'settings'), 'settings', SETTINGS) ??
+    fields(get(save, 'account'), 'account', ACCOUNT) ??
+    fields(get(get(save, 'account'), 'storage'), 'account.storage', STORAGE) ??
+    each(get(save, 'characters'), 'characters', characterProblem) ??
+    each(get(save, 'parties'), 'parties', partyProblem)
+  )
+}
+
+function characterProblem(character: unknown, path: string, id: string): string | null {
+  return fields(character, path, CHARACTER) ?? sameId(character, path, id) ?? fields(get(character, 'stats'), `${path}.stats`, STATS)
+}
+
+function partyProblem(party: unknown, path: string, id: string): string | null {
+  const problem =
+    fields(party, path, PARTY) ??
+    sameId(party, path, id) ??
+    fields(get(party, 'activity'), `${path}.activity`, { kind: 'string' }) ??
+    list(get(party, 'members'), `${path}.members`, (member, at) => (typeof member === 'string' ? null : `${at}: expected text, found ${describe(member)}`))
+  const encounter = get(party, 'encounter')
+  if (problem !== null || encounter === null) return problem
+  const fighter = (value: unknown, at: string): string | null => fields(value, at, COMBATANT)
+  return (
+    fields(encounter, `${path}.encounter`, ENCOUNTER) ??
+    list(get(encounter, 'players'), `${path}.encounter.players`, fighter) ??
+    list(get(encounter, 'monsters'), `${path}.encounter.monsters`, fighter)
+  )
+}
+
+/** Checks that `value` is an object and that each field named in `spec` is of its kind. */
+function fields(value: unknown, path: string, spec: Record<string, Kind>): string | null {
+  if (!isObject(value)) return `${path === '' ? 'the save' : path}: expected an object, found ${describe(value)}`
+  for (const [name, kind] of Object.entries(spec)) {
+    const check = CHECKS[kind]
+    if (!check.test(value[name])) return `${path === '' ? name : `${path}.${name}`}: expected ${check.label}, found ${describe(value[name])}`
+  }
+  return null
+}
+
+/** A character or party is stored under its own id. */
+function sameId(value: unknown, path: string, id: string): string | null {
+  return get(value, 'id') === id ? null : `${path}.id: expected "${id}", the key it is stored under, found ${describe(get(value, 'id'))}`
+}
+
+/** Runs a check on every entry of a record that is already known to be an object. */
+function each(record: unknown, path: string, check: (value: unknown, path: string, key: string) => string | null): string | null {
+  for (const [key, value] of Object.entries(record as Record<string, unknown>)) {
+    const problem = check(value, `${path}.${key}`, key)
+    if (problem !== null) return problem
+  }
+  return null
+}
+
+/** Runs a check on every entry of a list that is already known to be one. */
+function list(values: unknown, path: string, check: (value: unknown, path: string) => string | null): string | null {
+  for (const [index, value] of (values as unknown[]).entries()) {
+    const problem = check(value, `${path}[${index}]`)
+    if (problem !== null) return problem
+  }
+  return null
+}
+
+/** A field of a value that is already known to be an object. */
+function get(value: unknown, name: string): unknown {
+  return (value as Record<string, unknown>)[name]
+}
+
+function describe(value: unknown): string {
+  if (value === undefined) return 'nothing'
+  if (value === null) return 'null'
+  if (Array.isArray(value)) return 'a list'
+  return typeof value === 'object' ? 'an object' : `${typeof value} ${JSON.stringify(value)}`
+}
