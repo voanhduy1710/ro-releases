@@ -109,8 +109,19 @@ export type Character = {
   equipment: Partial<Record<WornSlot, ItemInstanceId>>
   /** Consumables carried into the field: item id to amount. Their weight counts. */
   carried: Record<number, number>
+  /**
+   * Item id of the ammunition type in use (an arrow type from `account.unlockedArrows`); null for none. An unlocked
+   * type is unlimited and weighs nothing, so it is not a piece of equipment: `equipment.ammo` is never used.
+   */
+  ammo: number | null
   hp: number
   sp: number
+  /**
+   * Timed buffs on the character, by status name. A fight works on its own copy (`Combatant.statuses`), which is
+   * written back here whenever it changes, so a buff outlasts the fight it was cast in. Entries past their
+   * `endsAtMs` are dropped at the next fight action, rest tick or start of a fight.
+   */
+  statuses: Record<string, CombatantStatus>
   buildPlan: BuildPlan
   skillRules: SkillRule[]
   restock: RestockRule[]
@@ -126,10 +137,41 @@ export type BuildPlan = {
   skills: { skillId: number; upTo: number }[]
 }
 
-/** One line of a character's "when to do what" list. Fields are fixed in stage 3. */
+/**
+ * One line of a character's "when to do what" list. On each of its turns the first rule whose condition holds and
+ * whose action is possible is used; when none is, the character makes a normal attack. `id` is the editor's handle
+ * for reordering and deleting, unique inside one list.
+ */
 export type SkillRule = {
   id: string
+  when: RuleCondition
+  then: RuleAction
 }
+
+/** Percentages are of the character's own maximum, 0 to 100. */
+export type RuleCondition =
+  | { kind: 'always' }
+  | { kind: 'selfHpBelow'; percent: number }
+  | { kind: 'selfSpBelow'; percent: number }
+  | { kind: 'selfSpAtLeast'; percent: number }
+  /** Living monsters in the fight. */
+  | { kind: 'monstersAtLeast'; count: number }
+  /** The character is not under this status (a name from `statuses.json`, such as `Blessing`). */
+  | { kind: 'selfLacksStatus'; status: string }
+
+export type RuleAction =
+  /**
+   * Use a learned skill at `level` (its learned level or lower). `target` is whom to aim it at; left out, attack
+   * skills go at the enemy and everything else at the character itself. Naming `enemy` for Heal uses it against
+   * Undead.
+   */
+  | { kind: 'skill'; skillId: number; level: number; target?: 'self' | 'enemy' }
+  /** Use one carried item. */
+  | { kind: 'item'; itemId: number }
+  /** Sit down to regenerate. Only between fights. */
+  | { kind: 'sit' }
+  /** A normal attack: ends the list early. */
+  | { kind: 'attack' }
 
 /** Carry this many of an item; top up in town. */
 export type RestockRule = {
@@ -153,11 +195,17 @@ export type Party = {
   wipeStreak: number
 }
 
-/** What a party is doing. Later stages add kinds (travelling, resting, restocking, held). */
+/** What a party is doing. Later stages add kinds (travelling, restocking, held). */
 export type PartyActivity =
   | { kind: 'idle' }
   /** Looking for the next monster; the fight starts at `nextEncounterAtMs`. Null while a fight is on. */
   | { kind: 'fighting'; nextEncounterAtMs: number | null }
+  /**
+   * Sitting between two fights since `sinceMs`. The next regeneration tick is due at `nextTickAtMs`; both are
+   * points in game time, so the rest plays out the same however time is sliced. The party stands when every
+   * member is full.
+   */
+  | { kind: 'resting'; sinceMs: number; nextTickAtMs: number }
 
 /** Fields are fixed in stage 6. */
 export type BossTimer = {
@@ -222,7 +270,10 @@ export type Combatant = {
   /** Reach of its normal attack in cells. */
   attackRangeCells: number
   bonuses: BonusSet
-  /** Active statuses by name. Empty until stage 3 adds the first ones. */
+  /**
+   * Active statuses by name. The object is never changed in place: a change puts a new object here, which is how
+   * the engine notices that the fighter's numbers must be worked out again.
+   */
   statuses: Record<string, CombatantStatus>
   /** How many enemies are attacking it right now; drives the Flee and defence penalties. */
   attackersCount: number
@@ -231,6 +282,36 @@ export type Combatant = {
    * (battle.cpp:7163-7200), and the fight engine gives it no attacks. Left out for everyone else.
    */
   outOfAmmo?: true
+  /**
+   * Set for a player carrying 90% or more of its weight limit: it can neither attack nor use skills
+   * (`pc_is90overweight`, pc.hpp). Left out for everyone else.
+   */
+  overweight?: true
+  /**
+   * Learned skill levels of a player (the character's own `skills` object), for the passive skills the damage
+   * rules read: masteries, Double Attack, Divine Protection. Left out for everyone else.
+   */
+  skills?: Readonly<Record<number, number>>
+  /** The skill being cast; it lands when the fighter's entry in `Encounter.next` comes up. Left out when not casting. */
+  casting?: PendingCast
+  /** Skill id to the game time from which that skill can be used again (its cooldown). Left out when none runs. */
+  cooldowns?: Record<number, number>
+  /** Game time from which the next normal attack is allowed; a skill may come sooner. Left out before the first action. */
+  attackReadyAtMs?: number
+  /**
+   * How far away the fighter starts a fight, in cells: the longer of its attack reach and the reach of the attack
+   * skills in its rule list. A melee monster needs time to walk up to it. Left out: `attackRangeCells`.
+   */
+  engageRangeCells?: number
+}
+
+/** A skill between the start of its cast and the moment it takes effect. */
+export type PendingCast = {
+  skillId: number
+  level: number
+  /** Combatant id the skill is aimed at (the caster's own id for a skill on itself). */
+  targetId: string
+  startedAtMs: number
 }
 
 export type CombatantWeapon = {
@@ -244,9 +325,14 @@ export type CombatantWeapon = {
   refine: number
 }
 
-/** Fields are fixed in stage 3. */
+/** One timed status on a fighter or a character. What it does is the status handler's business (`src/statuses/`). */
 export type CombatantStatus = {
+  /** Game time at which it runs out. */
   endsAtMs: number
+  /** Level of the skill that gave it. */
+  level: number
+  /** For a status that ends after a number of hits taken (Endure): hits left. Left out for the others. */
+  hitsLeft?: number
 }
 
 /** A fight in progress, as plain data. Stage 2 Task 9 owns the rules that move it forward. */
@@ -258,10 +344,17 @@ export type Encounter = {
   players: Combatant[]
   monsters: Combatant[]
   /**
-   * Combatant id to the game time of its next action, which for a normal attack is the moment the blow lands.
-   * A fighter with no entry takes no actions (the dead, monsters that never attack, an archer without arrows).
+   * Combatant id to the game time of its next action: for a normal attack the moment the blow lands, for a
+   * fighter that is casting the moment the skill takes effect. A fighter with no entry takes no actions (the
+   * dead, monsters that never attack or never reach their target, an archer without arrows).
    */
   next: Record<string, number>
+  /**
+   * Cells between the players and the monsters when the fight began, for a fight that starts at a distance (the
+   * reach of a bow or a spell); a monster that walks closes it at its walk speed. Left out for a fight at close
+   * quarters, and removed when the players walk in themselves.
+   */
+  engageCells?: number
   /** `damageBy[monsterId][characterId]`: damage that character dealt to that monster. */
   damageBy: Record<string, Record<CharacterId, number>>
   /** `tankedBy[monsterId][characterId]`: damage that monster dealt to that character. */

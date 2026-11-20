@@ -571,6 +571,34 @@ merchant.ts,thief.ts}`, `src/statuses/{registry.ts,buffs.ts}`, `src/rules/{skill
   simulator's report gains "time resting" beside "fighting" and "searching".
 - [ ] Commit.
 
+**As built (2026-11-21) — where the code differs from the text above, and what Task 7 plugs into:**
+- Files: also `skills/{registry.ts,ids.ts,all.ts}` (the registry is not in `pipeline.ts`, so that job files and
+  the pipeline do not import each other), `fight/{world.ts,damage.ts,status-changes.ts}`,
+  `engine/{command-rules.ts,fight-world.ts}`, `save/migrate-v1.ts`.
+- 36 skills have a handler: the 35 listed plus Basic Skill. Holy Light is registered but is a quest skill, so no
+  character has it until something grants it.
+- `SkillContext` gained `step`; `tickStatuses` takes it as a third argument (contract A9 updated).
+  `CombatantStatus` gained an optional `hitsLeft` (Endure). `RuleAction` `skill` gained an optional
+  `target: 'self' | 'enemy'` (Heal against Undead). `chooseAction` takes a fifth, optional argument (zeny, and
+  whether items are still allowed this turn). `approachMs` gives `Infinity` for a monster that never arrives.
+- More events than listed: `castStart`, `castCancel`, `skillDamage`, `heal`, `statusStart`, `statusEnd`.
+  More commands: `carryItem { characterId, itemId, amount }` (storage ⇄ carried, with the weight check; restock
+  can call its helper `changeStack` in `engine/draft.ts`), `debugSetSkill`, `debugUnlockArrow`.
+- Being hit breaks a cast (the reference's rule); a caster that is being hit only finishes casts shorter than the
+  monster's attack delay. Items take no time: up to `tuning.itemUsesPerTurn` (3) per turn.
+- Distance: `Encounter.engageCells` and `fight/approach.ts`. A melee action waits until the monster has walked
+  into reach; against a monster that will not come closer the character walks in (`closeIn`).
+- Between fights only `sit` is acted on; item and skill rules wait for the next fight.
+- **Seams for Task 7**, all in `engine/advance.ts`: `dueAtOf` (one line per activity), `doNext` (dispatch by
+  `party.activity.kind`), `lookForNextFight` (the one place a party goes back to searching), `beginRest` /
+  `restTick`, and `restoreAfterLoss` (marked UNTIL TASK 7: full heal at once after a lost fight - replace it with
+  the trip to town). `save/validate.ts` has the table `ACTIVITIES` (kind → required fields); `save/migrate-v1.ts`
+  is the one 1 → 2 step to extend. `buyPrice` / `sellPrice` (Discount, Overcharge) are in `skills/merchant.ts`.
+  `takeZeny` and `changeStack` are in `engine/draft.ts`. Nothing sends a party to town when potions run out yet.
+- Stage 2 expectations changed: a new character has `skills: { 142: 1 }` (First Aid); `createNewGame` is
+  version 2 with `unlockedArrows: [1750]`; the "full HP after each fight" test became "HP is what the fighter had
+  left"; the sample-migration tests carry an identity step for 1 → 2.
+
 ### Task 7: Rules — map loop, travel, town, shops, restock — difficulty 7/10 (Fable)
 
 **Files (game-core), new:** `src/world/{map-graph.ts,town.ts}`, `src/party/{travel.ts,restock.ts,activity.ts}`,

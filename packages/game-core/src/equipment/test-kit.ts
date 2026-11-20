@@ -4,12 +4,16 @@ import type { Character, EquipmentPiece, GameState, WornSlot } from '../state/ty
 /** For tests only: a short way to describe what a character wears. */
 export type Gear = Partial<Record<WornSlot, { item: number; refine?: number; cards?: number[] }>>
 
-/** For tests only: a character wearing `gear`, and a game state whose storage holds those pieces. */
+/**
+ * For tests only: a character wearing `gear`, and a game state whose storage holds those pieces. An `ammo` entry
+ * is not a piece: it becomes the ammunition the character has in use.
+ */
 export function dressed(job: string, gear: Gear, changes: Partial<Character> = {}): { character: Character; state: GameState } {
   const pieces: Record<string, EquipmentPiece> = {}
   const equipment: Character['equipment'] = {}
   let next = 1
   for (const [slot, worn] of Object.entries(gear) as [WornSlot, NonNullable<Gear[WornSlot]>][]) {
+    if (slot === 'ammo') continue
     const id = `i${next++}`
     pieces[id] = { id, itemId: worn.item, refine: worn.refine ?? 0, cards: worn.cards ?? [] }
     equipment[slot] = id
@@ -18,6 +22,7 @@ export function dressed(job: string, gear: Gear, changes: Partial<Character> = {
     ...createCharacter({ id: 'c1', name: 'Tester', gender: 'Male', hair: { style: 1, color: 1 } }),
     job,
     equipment,
+    ammo: gear.ammo?.item ?? null,
     ...changes
   }
   const state: GameState = {
@@ -26,7 +31,7 @@ export function dressed(job: string, gear: Gear, changes: Partial<Character> = {
     rngState: 1,
     nextIds: { character: 2, party: 1, piece: next },
     settings: { expRate: 100, dropRate: 100, debug: false },
-    account: { zeny: 0, slots: 12, storage: { stacks: {}, pieces }, unlockedArrows: [], autoSellRules: [] },
+    account: { zeny: 0, slots: 12, storage: { stacks: {}, pieces }, unlockedArrows: gear.ammo === undefined ? [] : [gear.ammo.item], autoSellRules: [] },
     characters: { [character.id]: character },
     parties: {},
     bosses: {}

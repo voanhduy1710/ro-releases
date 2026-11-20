@@ -49,11 +49,15 @@ export type EffectContext = {
  * Everything the character wears, in the reference's order. A piece listed under several places counts once, under
  * the first of them (`pc_is_same_equip_index`, pc.cpp:15308-15327). Ids that lead nowhere are skipped, so a damaged
  * save still gives an answer.
+ *
+ * Ammunition is not a piece in the storage: the character names an unlocked arrow type (`Character.ammo`), and
+ * the entry for it is made up here, unrefined and without cards, so the bonus rules see it as worn.
  */
 export function wornPieces(character: Character, state: GameState, data: GameData): WornPiece[] {
   const worn: WornPiece[] = []
   const seen = new Set<string>()
   for (const slot of WORN_ORDER) {
+    if (slot === 'ammo') continue
     const pieceId = character.equipment[slot]
     if (pieceId === undefined || seen.has(pieceId)) continue
     const piece = state.account.storage.pieces[pieceId]
@@ -63,12 +67,18 @@ export function wornPieces(character: Character, state: GameState, data: GameDat
     const cards = piece.cards.map((id) => data.item(id)).filter((card) => card !== undefined)
     worn.push({ slot, piece, item, cards, source: sourceOf(slot, item, pieceId, character) })
   }
+  const ammo = character.ammo === null ? undefined : data.item(character.ammo)
+  if (ammo !== undefined && ammo.type === 'Ammo') {
+    worn.push({ slot: 'ammo', piece: { id: AMMO_PIECE_ID, itemId: ammo.id, refine: 0, cards: [] }, item: ammo, cards: [], source: 'ammo' })
+  }
   return worn
 }
 
+/** Id of the made-up piece that stands for the ammunition in use; no real piece has it (theirs are `i1`, `i2` …). */
+const AMMO_PIECE_ID = 'ammo'
+
 /** A weapon is a left-hand weapon only when it is held in the left hand alone (status.cpp:3948, 4134). */
 function sourceOf(slot: WornSlot, item: Item, pieceId: string, character: Character): BonusSource {
-  if (slot === 'ammo') return 'ammo'
   const leftOnly = slot === 'leftHand' && character.equipment.rightHand !== pieceId
   return leftOnly && item.type === 'Weapon' ? 'leftWeapon' : 'main'
 }

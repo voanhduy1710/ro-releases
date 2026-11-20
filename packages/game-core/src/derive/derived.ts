@@ -8,7 +8,10 @@ import { wornPieces } from '../equipment/worn.ts'
 import type { Character, GameState } from '../state/types.ts'
 import { attackSpeed } from './attack-speed.ts'
 import { cardStatBonus } from './card-stats.ts'
+import type { WornPiece } from '../equipment/worn.ts'
 import { maxHp, maxSp } from './hp-sp.ts'
+import '../statuses/buffs.ts'
+import { applyStatusDefenses, applyStatusStats } from '../statuses/registry.ts'
 import { passiveAdjustments } from './passives.ts'
 import type { PassiveAdjustments } from './passives.ts'
 import { readHands, usesDexForBaseAttack } from './weapons.ts'
@@ -60,7 +63,7 @@ export type Derived = {
   aspd: number
   /** Reach of the normal attack in cells. */
   attackRangeCells: number
-  /** Both weights are in the tenths `Item.weight` uses. */
+  /** Both weights are in the tenths `Item.weight` uses. Ammunition weighs nothing. */
   weightLimit: number
   weightCarried: number
   defenseElement: Element
@@ -92,7 +95,8 @@ function withPercent(value: number, percent: number): number {
 
 /**
  * The player's status as `status_calc_pc_sub` and `status_calc_misc` work it out, Pre-Renewal
- * (reference/src/map/status.cpp:3754-4660 and 2600-2765), with no statuses active. See
+ * (reference/src/map/status.cpp:3754-4660 and 2600-2765), with the character's timed buffs (`character.statuses`)
+ * in it: every status listed counts, whatever its end time, so the caller drops the ones that have run out. See
  * docs/formulas/pre-renewal-core.md for each formula.
  *
  * It never throws: an unknown job, missing gear or an illegal set of gear still gives numbers.
@@ -101,9 +105,9 @@ export function computeDerived(character: Character, state: GameState, data: Gam
   const job = data.job(character.job)
   const bonuses = collectBonuses(character, state, data)
   const worn = wornPieces(character, state, data)
-  const passives = passiveAdjustments()
   const hands = readHands(worn, bonuses)
-  const stats = totalStats(character, job, bonuses, passives)
+  const passives = passiveAdjustments(character, job, hands.statusType)
+  const stats = totalStats(character, job, bonuses, passives, worn, data)
   const level = character.baseLevel
   const transcendent = job?.tier === 'transcendent'
   const levelIndex = Math.max(level, 1) - 1
@@ -124,6 +128,14 @@ export function computeDerived(character: Character, state: GameState, data: Gam
   const matkPercent = bonusValue(bonuses, 'matkPercent')
   const intSevenths = Math.trunc(stats.int / 7)
   const intFifths = Math.trunc(stats.int / 5)
+
+  // The two defences that stage 3's buffs change (Angelus, Endure), after the gear's own percentages.
+  const defenses = {
+    // Soft defence: status.cpp:2712-2719, 4426-4434.
+    def2: withPercent(clamp(bonusValue(bonuses, 'softDef') + stats.vit, 0, SHORT_MAX), bonusValue(bonuses, 'softDefPercent')),
+    mdef: hardDefense(bonusValue(bonuses, 'mdef'), 0, bonusValue(bonuses, 'mdefPercent'))
+  }
+  applyStatusDefenses(character.statuses, defenses)
 
   return {
     stats,
@@ -169,9 +181,10 @@ export function computeDerived(character: Character, state: GameState, data: Gam
       refineBonus(bonuses).armorDef,
       bonusValue(bonuses, 'defPercent')
     ),
-    // Soft defences: status.cpp:2712-2719, 4426-4434.
-    def2: withPercent(clamp(bonusValue(bonuses, 'softDef') + stats.vit, 0, SHORT_MAX), bonusValue(bonuses, 'softDefPercent')),
-    mdef: hardDefense(bonusValue(bonuses, 'mdef'), 0, bonusValue(bonuses, 'mdefPercent')),
+    def2: defenses.def2,
+    // A buff may lift magic defence past the gear cap of 99, up to what the field holds (status.cpp:7946, 8003).
+    mdef: clamp(defenses.mdef, DEF_MIN, DEF_MAX),
+    // Soft magic defence: status.cpp:2712-2719, 4426-4434.
     mdef2: withPercent(
       clamp(bonusValue(bonuses, 'softMdef') + stats.int + Math.trunc(stats.vit / 2), 0, SHORT_MAX),
       bonusValue(bonuses, 'softMdefPercent')
@@ -179,7 +192,7 @@ export function computeDerived(character: Character, state: GameState, data: Gam
     attackDelayMs: speed.attackDelayMs,
     attackMotionMs: speed.attackMotionMs,
     aspd: speed.aspd,
-    attackRangeCells: hands.rangeCells,
+    attackRangeCells: hands.rangeCells + passives.attackRange,
     weightLimit: weightLimit(job, character.stats.str, bonusValue(bonuses, 'maxWeight') + passives.maxWeight),
     weightCarried: weightCarried(character, worn, data),
     // status.cpp:3829-3841, pc.cpp:3907-3910: Neutral level 1 unless the armour gives an element.
@@ -195,9 +208,16 @@ export function computeDerived(character: Character, state: GameState, data: Gam
 
 /**
  * Stat points + the job's bonuses up to the character's job level + passive skills + gear and cards
- * (status.cpp:4248-4302).
+ * (status.cpp:4248-4302), then the timed buffs (`status_calc_str` and the like, status.cpp:6760-7120).
  */
-function totalStats(character: Character, job: Job | undefined, bonuses: BonusSet, passives: PassiveAdjustments): Stats {
+function totalStats(
+  character: Character,
+  job: Job | undefined,
+  bonuses: BonusSet,
+  passives: PassiveAdjustments,
+  worn: readonly WornPiece[],
+  data: GameData
+): Stats {
   const stats: Stats = { str: 0, agi: 0, vit: 0, int: 0, dex: 0, luk: 0 }
   for (const bonus of job?.jobLevelBonuses ?? []) {
     if (bonus.jobLevel <= character.jobLevel) stats[bonus.stat] += bonus.amount
@@ -205,6 +225,8 @@ function totalStats(character: Character, job: Job | undefined, bonuses: BonusSe
   for (const stat of STATS) {
     stats[stat] = clamp(stats[stat] + passives.stats[stat] + character.stats[stat] + statBonus(bonuses, stat), 0, USHORT_MAX)
   }
+  applyStatusStats(character.statuses, stats, (stat) => cardStatBonus(stat, character, worn, data))
+  for (const stat of STATS) stats[stat] = clamp(stats[stat], 0, USHORT_MAX)
   return stats
 }
 

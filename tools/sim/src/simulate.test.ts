@@ -18,8 +18,23 @@ describe('simulator report', () => {
   })
 
   it('reports time that adds up to the hours played', () => {
-    const { fightingMs, searchingMs, hours } = run().numbers
-    expect(fightingMs + searchingMs).toBe(hours * 3_600_000)
+    const { fightingMs, restingMs, searchingMs, hours } = run().numbers
+    expect(fightingMs + restingMs + searchingMs).toBe(hours * 3_600_000)
+  })
+
+  it('gives the character skills, a rule list, potions and arrows from the command line', () => {
+    const skilled = `${ARGS} --skills SM_BASH=10,SM_RECOVERY=5 --carry Red_Potion=30 --rules hp<40:item=Red_Potion;sp<15:sit;always:skill=SM_BASH`
+    const { numbers } = run(skilled)
+    expect(numbers.skills).toEqual([{ name: 'Bash', uses: expect.any(Number) }])
+    expect(numbers.skills[0]?.uses).toBeGreaterThan(100)
+    expect(numbers.rests).toBeGreaterThan(10)
+    expect(numbers.restingMs).toBeGreaterThan(0)
+    const potions = numbers.items.find((item) => item.name === 'Red Potion')
+    expect((potions?.used ?? 0) + (potions?.left ?? 0)).toBe(30)
+    expect(numbers.fightingMs + numbers.restingMs + numbers.searchingMs).toBe(2 * 3_600_000)
+
+    const archer = '--job Archer --level 20 --stats agi=20,dex=30 --weapon Bow --armor Arrow --map prt_fild08 --hours 1 --skills AC_DOUBLE=5 --rules sp>=50:skill=AC_DOUBLE'
+    expect(run(archer).numbers.skills[0]).toMatchObject({ name: 'Double Strafe' })
   })
 })
 
@@ -40,6 +55,10 @@ describe('simulator refusals', () => {
     expect(refusal(ARGS.replace('pay_dun00', 'nowhere'))).toMatch(/nowhere|map/i)
     expect(refusal(ARGS.replace('str=30', 'str=99'))).toMatch(/point/i)
     expect(refusal(ARGS.replace('Blade_', 'Bow'))).toMatch(/./)
+    expect(refusal(`${ARGS} --skills SM_SMASH=10`)).toMatch(/SM_SMASH/)
+    expect(refusal(`${ARGS} --rules hp<40=sit`)).toMatch(/":"/)
+    expect(refusal(`${ARGS} --rules sometimes:sit`)).toMatch(/sometimes/)
+    expect(refusal(`${ARGS} --carry Red_Potion=5000`)).toMatch(/carry/i)
   })
 })
 

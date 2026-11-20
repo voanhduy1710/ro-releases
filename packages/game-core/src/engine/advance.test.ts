@@ -84,13 +84,19 @@ describe('advance: one hour on prt_fild08', () => {
     }
   })
 
-  it('leaves the character at full HP and SP after each fight (the stage 2 stand-in for healing)', () => {
-    const settled = advance(state, data, 600_000)
-    const idle = play(settled.state, data, { kind: 'setTargetMap', characterId: 'c1', map: null })
+  it('leaves the character after a won fight with the HP its fighter had left, not the maximum', () => {
+    // Nothing heals between fights (design 6.3). Stop the party, so that no fight is open: the last blow a monster
+    // landed on the Knight then tells the HP it has.
+    const lastHurt = events.findLast((e) => e.kind === 'attack' && e.targetId === 'c1' && e.damage > 0)
+    const lastEnd = events.findLast((e) => e.kind === 'encounterEnd')
+    const idle = play(state, data, { kind: 'setTargetMap', characterId: 'c1', map: null })
     const knight = characterIn(idle, 'c1')
     const derived = computeDerived(knight, idle, data)
-    expect([knight.hp, knight.sp]).toEqual([derived.maxHp, derived.maxSp])
-    expect(events.some((e) => e.kind === 'attack' && e.targetId === 'c1' && e.damage > 0)).toBe(true)
+    expect(knight.hp).toBeLessThan(derived.maxHp)
+    expect(knight.sp).toBe(derived.maxSp)
+    if (lastHurt?.kind !== 'attack' || lastEnd === undefined) throw new Error('the Knight was never hurt')
+    // A blow after the last finished fight belongs to the fight the command gave up; its damage is not kept.
+    if (lastHurt.atMs <= lastEnd.atMs) expect(knight.hp).toBe(lastHurt.targetHp)
   })
 })
 

@@ -1,0 +1,11 @@
+/**
+ * Loads the skills of every job line, so that their handlers are registered. Import this file (for nothing but
+ * the loading) wherever skills are used or asked about; stage 5 adds its job files to the list.
+ */
+import './novice.ts'
+import './swordman.ts'
+import './mage.ts'
+import './archer.ts'
+import './acolyte.ts'
+import './merchant.ts'
+import './thief.ts'

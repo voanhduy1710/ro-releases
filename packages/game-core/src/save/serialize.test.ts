@@ -7,6 +7,7 @@ import { deepFreeze } from '../fight/test-kit.ts'
 import { createRng } from '../rng.ts'
 import type { GameState } from '../state/types.ts'
 import { decodeBase64, encodeBase64 } from './base64.ts'
+import { CURRENT_SAVE_VERSION } from './migrate.ts'
 import type { Migrations } from './migrate.ts'
 import { packText } from './pack.ts'
 import { parseSave, serializeSave } from './serialize.ts'
@@ -162,8 +163,9 @@ describe('save: text that cannot be read (Review Focus 5)', () => {
   })
 
   it('says newerVersion for a save written by a later build', () => {
-    const result = parseSave(saveTextOf({ ...small, version: 2, somethingNew: [] }))
-    expect(result).toEqual({ error: 'newerVersion', detail: expect.stringContaining('version 2') })
+    const newer = CURRENT_SAVE_VERSION + 1
+    const result = parseSave(saveTextOf({ ...small, version: newer, somethingNew: [] }))
+    expect(result).toEqual({ error: 'newerVersion', detail: expect.stringContaining(`version ${newer}`) })
   })
 
   it('says invalid, naming the first problem, when the shape is wrong', () => {
@@ -217,19 +219,23 @@ describe('save: text that cannot be read (Review Focus 5)', () => {
 })
 
 describe('save: migration of an old save', () => {
-  /** Test-only: pretend version 0 kept zeny at the top level and had no boss timers. */
+  /**
+   * Test-only: pretend version 0 kept zeny at the top level and had no boss timers, and that nothing changed
+   * from version 1 to 2 (the real step has its own test, migrate-v1.test.ts).
+   */
   const fromVersion0: Migrations = {
     0: (old) => {
       const { zeny, ...rest } = old as { zeny: number; account: object }
       return { ...rest, account: { ...rest.account, zeny }, bosses: {} }
-    }
+    },
+    1: (old) => old
   }
   const current = play(smallState(), data, { kind: 'setRates', expRate: 300, dropRate: 200 })
   const { bosses: _bosses, ...withoutBosses } = current
   const { zeny, ...oldAccount } = current.account
   const version0 = { ...withoutBosses, version: 0, zeny, account: oldAccount }
 
-  it('brings a version 0 save up to version 1 through the sample migration', () => {
+  it('brings a version 0 save up to the current version through the sample migrations', () => {
     expect(stateOf(saveTextOf(version0), fromVersion0)).toStrictEqual(current)
   })
 
@@ -238,7 +244,7 @@ describe('save: migration of an old save', () => {
   })
 
   it('checks the shape after migrating, so a bad migration cannot hand out a broken state', () => {
-    const forgetful: Migrations = { 0: (old) => old }
+    const forgetful: Migrations = { 0: (old) => old, 1: (old) => old }
     expect(parseSave(saveTextOf(version0), forgetful)).toEqual({ error: 'invalid', detail: expect.stringContaining('bosses') })
   })
 })

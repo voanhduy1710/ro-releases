@@ -1,6 +1,4 @@
-import { STATS } from '@ro-idle/game-data'
-import type { Stats } from '@ro-idle/game-data'
-import { statRaiseCost } from '../character/stat-points.ts'
+import { pointsSpent } from '../character/stat-points.ts'
 import type { GameData } from '../data/game-data.ts'
 import { withFullHpSp } from '../derive/hp-sp.ts'
 import type { Character, GameState } from '../state/types.ts'
@@ -37,13 +35,6 @@ export function debugGiveItem(state: GameState, data: GameData, command: GiveIte
   const draft = openDraft(state)
   storeItem(draft, data, command.itemId, amount, refine, cards)
   return { state: draft.state, error: null }
-}
-
-/** Stat points the stats have cost so far: the sum of every single raise from 1. */
-function pointsSpent(stats: Stats): number {
-  let spent = 0
-  for (const stat of STATS) for (let value = 1; value < stats[stat]; value++) spent += statRaiseCost(value)
-  return spent
 }
 
 export function debugSetLevel(state: GameState, data: GameData, command: SetLevel): CommandResult {

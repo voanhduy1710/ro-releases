@@ -1,7 +1,7 @@
 import type { Element } from '@ro-idle/game-data'
 
 /**
- * One use of a skill, as the damage rules need it. The caller (the skill handlers of stage 3) works out the
+ * One use of a skill, as the damage rules need it. The caller (a skill handler, through `skills/pipeline.ts`) works out the
  * skill's damage ratio, hit count and element for the level used and hands them in.
  */
 export type SkillUse = {
@@ -16,4 +16,16 @@ export type SkillUse = {
   hits: number
   /** Attacking element, already worked out (a skill that takes the weapon's element arrives with that element). */
   element: Element
+  /**
+   * Weapon skills only: damage added after the element table, after which the table is applied to the whole once
+   * more. It is dealt even when the attack misses (Envenom's 15 per level, battle.cpp:3720-3724).
+   */
+  flatBonus?: number
+  /**
+   * Magic only: the skill's own base damage, used in place of the MATK roll and the ratio (Heal against Undead,
+   * battle.cpp:5891-5896).
+   */
+  fixedDamage?: number
+  /** Magic only: the MATK roll is divided by this many targets before the ratio (Napalm Beat, battle.cpp:5975-5980). */
+  splitAmong?: number
 }

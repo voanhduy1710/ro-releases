@@ -1,7 +1,9 @@
 import type { GameData } from '../data/game-data.ts'
 import { clampHpSp } from '../derive/hp-sp.ts'
+import { canWear } from '../equipment/wear.ts'
 import { openEncounter } from '../fight/encounter.ts'
 import { firstActionAt } from '../fight/schedule.ts'
+import { overwrite } from '../fight/status-changes.ts'
 import { canAttack, countAttackers } from '../fight/targeting.ts'
 import type { Character, GameState, RuleError } from '../state/types.ts'
 import type { CommandError, CommandResult } from './command-types.ts'
@@ -39,13 +41,23 @@ export function characterOf(state: GameState, characterId: unknown): Character |
   return state.characters[characterId]
 }
 
+/** The character without its ammunition when that no longer fits what it holds, its job or its level. */
+function withFittingAmmo(character: Character, state: GameState, data: GameData): Character {
+  if (character.ammo === null) return character
+  const item = data.item(character.ammo)
+  if (item !== undefined && canWear(character, item, 'ammo', state, data) === null) return character
+  return { ...character, ammo: null }
+}
+
 /**
- * Stores a character whose level, stats, skills or gear just changed: HP and SP are brought back inside the new
- * maximum, and if the character is in a fight its fighter there is rebuilt from the new numbers, keeping the HP
- * and SP it has left. A fighter that lost or regained the means to attack leaves or rejoins the schedule.
+ * Stores a character whose level, stats, skills, gear or load just changed: ammunition that no longer fits is
+ * put away, HP and SP are brought back inside the new maximum, and if the character is in a fight its fighter
+ * there is worked out again from the new numbers, keeping the HP, SP and statuses it has. A cast in progress is
+ * dropped. A fighter that lost or regained the means to attack leaves or rejoins the schedule.
  */
 export function putChangedCharacter(draft: Draft, data: GameData, changed: Character): void {
-  const character = clampHpSp(changed, playerFighter(changed, draft.state, data))
+  const fitted = withFittingAmmo(changed, draft.state, data)
+  const character = clampHpSp(fitted, playerFighter(fitted, draft.state, data))
   putCharacter(draft, character)
 
   const party = character.partyId === null ? undefined : draft.state.parties[character.partyId]
@@ -55,14 +67,15 @@ export function putChangedCharacter(draft: Draft, data: GameData, changed: Chara
   const old = enc.players[index]
   if (old === undefined) return
 
-  const fresh = playerFighter(character, draft.state, data)
-  const fighter = {
-    ...fresh,
-    hp: Math.min(old.hp, fresh.maxHp),
-    sp: Math.min(old.sp, fresh.maxSp),
-    statuses: old.statuses
+  // The fight holds the true statuses; they go with the character so that its numbers are worked out from them.
+  const current = character.statuses === old.statuses ? character : { ...character, statuses: old.statuses }
+  if (current !== character) putCharacter(draft, current)
+  const fighter = old
+  overwrite(fighter, playerFighter(current, draft.state, data))
+  if (fighter.casting !== undefined) {
+    delete fighter.casting
+    enc.next[fighter.id] = draft.state.clockMs
   }
-  enc.players[index] = fighter
   if (fighter.hp > 0) {
     if (!canAttack(fighter, data)) delete enc.next[fighter.id]
     else enc.next[fighter.id] ??= firstActionAt(fighter, draft.state.clockMs)

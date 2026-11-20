@@ -443,7 +443,51 @@ Gear bonuses the reference reads here that the game data has no bonus kind for y
   (`pc.cpp:10019–10039`). Novices lose nothing (`pc.cpp:10000`), and nothing is lost at the maximum level
   (`death_penalty_maxlv: 0`). Zeny penalty is 0.
 
+## Skills: cast, delay, cost, and the first-job numbers — read (stage 3 Task 6)
+
+`skill.cpp:10122–10200` (`skill_castfix`), `10385–10486` (`skill_delayfix`), `9300–9690` (requirements),
+`5060–5072` and `unit.cpp:1880–1990` (when the next action is allowed), `battle.cpp:2277–2347`
+(`battle_addmastery`), `3706–3765`, `4311–4330`, `4355–4375`, `4816–4818`; `src/map/skills/<job>/<skill>.cpp`.
+
+- **Cast time.** `castTime × (150 − DEX) / 150`, cut off; instant from DEX 150 (`castrate_dex_scale: 150`). Then
+  gear: the bonus for the one skill is added as a percentage of the time, then the general cast bonus scales the
+  result (in single precision). Being hit breaks a cast that the data marks interruptible, unless gear protects
+  it (`unit_skillcastcancel`, `unit.cpp:3405–3431`); nothing has been paid then, and the caster may act at once.
+- **Cost.** SP, HP and zeny are checked when the cast begins and taken when it ends (`skill.cpp:9600–9690`).
+  A skill with an HP cost is refused when it would leave no HP (`9496`).
+- **After-cast delay.** The skill's own, from the data; DEX and AGI do not shorten it (`delay_dependon_dex: no`,
+  `delay_dependon_agi: no`). Gear's delay bonus scales it. The per-skill cooldown is separate (Provoke 1 s,
+  Endure 10 s) and blocks only that skill.
+- **When the next action is allowed.** For a skill begun at S that lands at L: the next skill at the latest of
+  `L + delay`, `S + amotion + 100 ms` and `S + 100 ms` (`min_skill_delay_limit`); the next normal attack not
+  before `S + adelay` either. After a normal attack a skill may follow after `amotion + 100 ms`.
+- **Skill range.** A negative range in the data is that many cells for a player (`skill_get_range2`,
+  `skill.cpp:330–346`), at most 14; skills flagged `AlterRangeVulture` gain a cell per level of Vulture's Eye.
+- **Weapon skills** roll to hit like a normal attack, with the skill's own change to the hit chance (Bash + 5% of
+  the chance per level, Magnum Break + 10%); they are never critical and are not dodged by luck. Ratios:
+  Bash 100 + 30/level, Magnum Break 100 + 20/level (inner cells), Mammonite 100 + 50/level, Double Strafe
+  100 + 10 × (level − 1) twice, Arrow Shower 75 + 5/level, Envenom 100 plus a flat 15/level that is dealt even on
+  a miss and has the element table applied once more.
+- **Magic skills** always hit. Bolts 100% per hit, one hit per level; Soul Strike 100% (+ 5%/level against the
+  Undead element); Napalm Beat 70 + 10/level, the MATK roll divided by the number of targets; Fire Ball
+  70 + 10/level; Thunderstorm 80% per hit; Holy Light 125%. Heal: `(base level + INT) / 8 × (4 + 8 × level)`;
+  against the Undead element half of that as Holy damage that ignores magic defence.
+- **Masteries** are added after defence and the floor of 1, before the element table: Sword and Two-Handed Sword
+  Mastery 4/level with their weapon types; Demon Bane `level × (base level / 20 + 3)` against the Undead element
+  or the Demon race. Divine Protection adds `(base level / 25 + 3) × level`, rounded, to soft defence against
+  such monsters. Double Attack: 5%/level with a dagger (the higher of skill and gear counts), never a critical,
+  + level to the hit chance.
+- **Buffs.** Blessing: STR, INT, DEX + level. Increase AGI: AGI + 2 + level. Improve Concentration: AGI and DEX
+  + (2 + level)% of the stat without the part cards give, taken before the other two. Angelus: soft defence
+  + 5%/level. Endure: MDEF + level, ends after 7 hits by monsters. Provoke on a monster: attack + (2 + 3 × level)%,
+  both defences − (5 + 5 × level)%; chance 70 + 3 × level + user's level − target's level; not on bosses or the
+  Undead element. Magnum Break leaves a 10 s bonus of 20% of a plain attack's damage as Fire.
+- **Items.** `itemheal` amounts are multiplied by `100 + 2 × VIT + 10 × Increase HP Recovery level` percent
+  (INT and Increase SP Recovery for SP), plus gear's item-heal bonuses (`pc_itemheal`, `pc.cpp:10695–10745`).
+- **Not the reference's:** regeneration. The owner's rule replaces it (design 6.3; `rules/rest.ts`,
+  `tuning.ts`).
+
 ## Not yet covered
 
-Level-up and stat point costs, cast time and skill delay, status effect chances and durations, monster AI
-modes, exp sharing in parties, MVP exp and drops. All are needed in stage 2 or 3 and are read then.
+Status ailment chances and durations, monster skills and AI modes, exp sharing in parties, MVP exp and drops.
+They are read by the stage that needs them.

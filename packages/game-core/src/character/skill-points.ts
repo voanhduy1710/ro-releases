@@ -7,7 +7,7 @@ import { ruleError } from './rule-error.ts'
  * Whether a learned skill counts as a spent skill point: reference pc_calc_skillpoint (pc.cpp:2518) leaves out quest
  * skills (`quest_skill_learn: no`) and wedding skills.
  */
-function countsAsSpent(skill: Skill | undefined): boolean {
+export function countsAsSpent(skill: Skill | undefined): boolean {
   if (skill === undefined) return true
   if (skill.flags.includes('IsQuest')) return false
   return !skill.flags.includes('IsWedding') || skill.flags.includes('IsSpirit')

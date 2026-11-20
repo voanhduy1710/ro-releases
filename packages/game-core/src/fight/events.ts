@@ -18,6 +18,17 @@ export type GameEvent =
   | ExpLossEvent
   | LevelUpEvent
   | DropEvent
+  | CastStartEvent
+  | CastCancelEvent
+  | SkillUsedEvent
+  | SkillDamageEvent
+  | HealEvent
+  | StatusStartEvent
+  | StatusEndEvent
+  | ItemUsedEvent
+  | SatEvent
+  | StoodEvent
+  | RegenEvent
 
 /**
  * One normal attack, at the moment the blow lands. Ids are combatant ids: a character id or `m1`, `m2` …
@@ -70,6 +81,117 @@ export type ExpLossEvent = { kind: 'expLoss'; atMs: number; characterId: Charact
 
 /** A character's base level, job level or both went up; the levels are the new ones. */
 export type LevelUpEvent = { kind: 'levelUp'; atMs: number; characterId: CharacterId; baseLevel: number; jobLevel: number }
+
+/**
+ * The events below are stage 3's. Screens may not read an `Encounter`, so each carries the HP and SP its fighter
+ * has left (`hp`, `sp`); the bars are drawn from these and from `AttackEvent.targetHp`.
+ */
+
+/** A fighter began to cast; the skill takes effect `castMs` later unless a `castCancel` comes first. */
+export type CastStartEvent = {
+  kind: 'castStart'
+  atMs: number
+  partyId: PartyId | null
+  sourceId: string
+  targetId: string
+  skillId: number
+  level: number
+  castMs: number
+}
+
+/** A cast was broken off: the caster was hit, or the target was gone when the cast ended. Nothing was paid. */
+export type CastCancelEvent = { kind: 'castCancel'; atMs: number; partyId: PartyId | null; sourceId: string; skillId: number }
+
+/**
+ * A skill took effect and its cost was paid. `hp` and `sp` are the user's after paying. What it did follows as
+ * `skillDamage`, `heal` and `statusStart` events at the same time.
+ */
+export type SkillUsedEvent = {
+  kind: 'skillUsed'
+  atMs: number
+  partyId: PartyId | null
+  sourceId: string
+  targetId: string
+  skillId: number
+  level: number
+  hp: number
+  sp: number
+}
+
+/** What a skill did to one target. A `death` event follows when `killed`. */
+export type SkillDamageEvent = {
+  kind: 'skillDamage'
+  atMs: number
+  partyId: PartyId | null
+  sourceId: string
+  targetId: string
+  skillId: number
+  outcome: 'hit' | 'miss'
+  /** All hits together; a miss can still carry damage (Envenom's flat part). */
+  damage: number
+  /** Number of hits to show. */
+  hits: number
+  targetHp: number
+  killed: boolean
+}
+
+/** A fighter was healed by a skill. `amount` is what the heal was worth, `hp` what the target has now. */
+export type HealEvent = {
+  kind: 'heal'
+  atMs: number
+  partyId: PartyId | null
+  sourceId: string
+  targetId: string
+  skillId: number
+  amount: number
+  hp: number
+}
+
+/** A status began (or was renewed) on a fighter. */
+export type StatusStartEvent = {
+  kind: 'statusStart'
+  atMs: number
+  partyId: PartyId | null
+  id: string
+  status: string
+  level: number
+  endsAtMs: number
+}
+
+/** A status on a fighter ran out or was used up. */
+export type StatusEndEvent = { kind: 'statusEnd'; atMs: number; partyId: PartyId | null; id: string; status: string }
+
+/** A character used one carried item. `left` is how many it still carries. */
+export type ItemUsedEvent = {
+  kind: 'itemUsed'
+  atMs: number
+  partyId: PartyId | null
+  characterId: CharacterId
+  itemId: number
+  hpGained: number
+  spGained: number
+  hp: number
+  sp: number
+  left: number
+}
+
+/** A character sat down to rest between fights. */
+export type SatEvent = { kind: 'sat'; atMs: number; partyId: PartyId; characterId: CharacterId; hp: number; sp: number }
+
+/** A character stood up: the rest is over. */
+export type StoodEvent = { kind: 'stood'; atMs: number; partyId: PartyId; characterId: CharacterId; hp: number; sp: number }
+
+/** One tick of regeneration while sitting. */
+export type RegenEvent = {
+  kind: 'regen'
+  atMs: number
+  partyId: PartyId
+  characterId: CharacterId
+  hpGained: number
+  spGained: number
+  hp: number
+  sp: number
+}
 
 /** An item went into the shared storage. `pieceId` is set when it became a piece of equipment. */
 export type DropEvent = {

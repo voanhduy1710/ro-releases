@@ -1,0 +1,34 @@
+import type { GameData } from '../data/game-data.ts'
+import type { FightWorld } from '../fight/world.ts'
+import { putCharacter, takeZeny } from './draft.ts'
+import type { Draft } from './draft.ts'
+import { playerFighter } from './fighter.ts'
+
+/**
+ * What a fight may read and change outside its encounter (`FightWorld`), over a game state that is being changed:
+ * characters, what they carry and the purse are read from the draft and written to it.
+ */
+export function worldOver(draft: Draft, data: GameData): FightWorld {
+  return {
+    character: (id) => draft.state.characters[id],
+    zeny: () => draft.state.account.zeny,
+    spendZeny: (amount) => takeZeny(draft, amount),
+    takeCarried(characterId, itemId, amount) {
+      const character = draft.state.characters[characterId]
+      if (character === undefined) return
+      const carried = { ...character.carried }
+      const left = (carried[itemId] ?? 0) - amount
+      if (left > 0) carried[itemId] = left
+      else delete carried[itemId]
+      putCharacter(draft, { ...character, carried })
+    },
+    rebuilt(fighter) {
+      const character = draft.state.characters[fighter.id]
+      if (character === undefined) return undefined
+      // The fight's statuses are the true ones; the character follows, so its numbers are worked out from them.
+      const current = character.statuses === fighter.statuses ? character : { ...character, statuses: fighter.statuses }
+      if (current !== character) putCharacter(draft, current)
+      return playerFighter(current, draft.state, data)
+    }
+  }
+}

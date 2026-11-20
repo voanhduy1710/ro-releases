@@ -4,15 +4,20 @@ import { openEncounter, startEncounter } from '../fight/encounter.ts'
 import type { EncounterResult, GameEvent } from '../fight/events.ts'
 import { nextActionAt } from '../fight/schedule.ts'
 import { takeNextAction } from '../fight/step.ts'
+import type { FightWorld } from '../fight/world.ts'
 import { deathPenalty, killExp } from '../rewards/exp.ts'
 import { rollDrops } from '../rewards/drops.ts'
 import { createRng } from '../rng.ts'
 import type { Rng } from '../rng.ts'
-import type { Combatant, Encounter, GameState, Party, PartyId } from '../state/types.ts'
+import { firstRestTickAt, regenBasisPoints, restGain, restTickNumber } from '../rules/rest.ts'
+import { chooseAction, engageRangeCells } from '../rules/skill-rules.ts'
+import type { Character, Combatant, Encounter, GameState, Party, PartyId } from '../state/types.ts'
+import { tuning } from '../tuning.ts'
 import { searchMs } from '../world/crowding.ts'
 import { openDraft, putCharacter, putParty, storeItem } from './draft.ts'
 import type { Draft } from './draft.ts'
-import { playerFighter } from './fighter.ts'
+import { playerFighter, playerWeightState } from './fighter.ts'
+import { worldOver } from './fight-world.ts'
 import { giveExp } from './grant-exp.ts'
 import { monsterFighters, pickEncounter } from './spawn.ts'
 
@@ -27,23 +32,24 @@ export type AdvanceOptions = {
 /** One party that has something to do in this call: its own copy, changed in place and stored at the end. */
 type PartyRun = {
   party: Party
-  /** Game time of the next thing this party does: an action of its fight, or the start of its next fight. */
+  /** Game time of the next thing this party does: an action of its fight, the start of its next fight, a rest tick. */
   dueAt: number
   /** Where its events go; null when nobody is listening to this party. */
   events: GameEvent[] | null
 }
 
-type Run = { draft: Draft; data: GameData; rng: Rng }
+type Run = { draft: Draft; data: GameData; rng: Rng; world: FightWorld }
 
 /**
  * Moves the whole game forward by `dtMs` of game time (whole milliseconds; a fraction is dropped, so a caller
  * with fractions keeps the remainder for its next call).
  *
  * It is a discrete-event simulation over all parties at once: again and again the single earliest thing due
- * anywhere - one blow of one fight, or the start of a party's next fight - is done, until nothing is due before
- * the new clock. Every time is a point in game time stored in the state, and the earliest-first order (ties: lower
- * party id, then lower fighter id) does not depend on where a call ends, so the random rolls are used in the
- * same order however the time is sliced: `advance(s, 3_600_000)` gives the same state as 3,600 calls of 1,000.
+ * anywhere - one action of one fight, the start of a party's next fight, one tick of a rest - is done, until
+ * nothing is due before the new clock. Every time is a point in game time stored in the state, and the
+ * earliest-first order (ties: lower party id, then lower fighter id) does not depend on where a call ends, so the
+ * random rolls are used in the same order however the time is sliced: `advance(s, 3_600_000)` gives the same
+ * state as 3,600 calls of 1,000.
  *
  * The state given is not changed. The state returned shares every part that did not change: a character or a
  * party that did nothing is the very same object.
@@ -74,7 +80,8 @@ export function advance(
   }
   if (runs.length === 0) return { state: { ...state, clockMs: until }, events }
 
-  const run: Run = { draft: openDraft(state), data, rng: createRng(state.rngState) }
+  const draft = openDraft(state)
+  const run: Run = { draft, data, rng: createRng(state.rngState), world: worldOver(draft, data) }
   for (;;) {
     // The earliest party; `runs` is in id order, so of several due at the same moment the lowest id goes first.
     let first: PartyRun | undefined
@@ -92,21 +99,37 @@ export function advance(
   return { state: run.draft.state, events }
 }
 
-/** Game time of the next thing a party does; never, for a party that is not farming. */
+/**
+ * Game time of the next thing a party does; never, for a party that is not farming. Every activity that ends by
+ * itself carries its time in the state and has its line here (Task 7 adds travelling and restocking).
+ */
 function dueAtOf(party: Party): number {
   if (party.encounter !== null) return nextActionAt(party.encounter)
   if (party.activity.kind === 'fighting' && party.activity.nextEncounterAtMs !== null) return party.activity.nextEncounterAtMs
+  if (party.activity.kind === 'resting') return party.activity.nextTickAtMs
   return Infinity
 }
 
 function doNext(run: Run, partyRun: PartyRun): void {
   const enc = partyRun.party.encounter
   if (enc === null) {
-    beginFight(run, partyRun)
+    if (partyRun.party.activity.kind === 'resting') restTick(run, partyRun)
+    else beginFight(run, partyRun)
     return
   }
-  const result = takeNextAction(enc, run.rng, run.data, partyRun.events, partyRun.party.id)
+  const result = takeNextAction(enc, run.rng, run.data, partyRun.events, partyRun.party.id, run.world)
   if (result !== 'ongoing') endFight(run, partyRun, enc, result)
+}
+
+/** The character without the statuses that have run out by `atMs`; the very same object when none has. */
+function withoutExpired(character: Character, atMs: number): Character {
+  let left: Character['statuses'] | undefined
+  for (const name in character.statuses) {
+    if ((character.statuses[name]?.endsAtMs ?? Infinity) > atMs) continue
+    left ??= { ...character.statuses }
+    delete left[name]
+  }
+  return left === undefined ? character : { ...character, statuses: left }
 }
 
 /** The party has found a monster: the fight begins at the moment the search ended. */
@@ -116,8 +139,14 @@ function beginFight(run: Run, partyRun: PartyRun): void {
   const atMs = party.activity.kind === 'fighting' ? party.activity.nextEncounterAtMs : null
   const players: Combatant[] = []
   for (const id of party.members) {
-    const character = run.draft.state.characters[id]
-    if (character !== undefined && character.hp > 0) players.push(playerFighter(character, run.draft.state, run.data))
+    const known = run.draft.state.characters[id]
+    if (known === undefined || known.hp <= 0) continue
+    const character = atMs === null ? known : withoutExpired(known, atMs)
+    if (character !== known) putCharacter(run.draft, character)
+    const fighter = playerFighter(character, run.draft.state, run.data)
+    // A character with a spell or a bow starts the fight from as far away as it reaches (fight/approach.ts).
+    const engage = character.skillRules.length === 0 ? fighter.attackRangeCells : engageRangeCells(character, fighter, run.data)
+    players.push(engage > fighter.attackRangeCells ? { ...fighter, engageRangeCells: engage } : fighter)
   }
   const monsters = map === null ? [] : monsterFighters(pickEncounter(map, run.rng, run.data), run.data)
   if (map === null || atMs === null || players.length === 0 || monsters.length === 0) {
@@ -137,19 +166,40 @@ function beginFight(run: Run, partyRun: PartyRun): void {
   })
 }
 
-/** The fight is over at `enc.nowMs`: rewards or penalty, then the party looks for the next monster. */
+/**
+ * The fight is over at `enc.nowMs`. What the fighters have left goes back to the characters, then rewards or
+ * penalty; then the party sits down if a member's rule says so, and otherwise looks for the next monster.
+ */
 function endFight(run: Run, partyRun: PartyRun, enc: Encounter, result: Exclude<EncounterResult, 'ongoing'>): void {
   const party = partyRun.party
   const atMs = enc.nowMs
+  writeBack(run, enc)
   if (result === 'playersWon') giveRewards(run, partyRun, enc, atMs)
   if (result === 'playersDead') takeDeathPenalty(run, partyRun, enc, atMs)
   partyRun.events?.push({ kind: 'encounterEnd', atMs, partyId: party.id, result })
 
-  restoreAfterFight(run, party)
-
   party.encounter = null
+  if (result === 'playersDead') restoreAfterLoss(run, party)
+  else if (beginRest(run, partyRun, atMs)) return
+  lookForNextFight(run, party, atMs)
+}
+
+function lookForNextFight(run: Run, party: Party, atMs: number): void {
   party.activity =
     party.targetMap === null ? { kind: 'idle' } : { kind: 'fighting', nextEncounterAtMs: atMs + searchMs(run.data, party.targetMap) }
+}
+
+/**
+ * The HP, SP and statuses the fighters have at the end of the fight become the characters'. Nothing heals between
+ * fights but potions, skills and sitting.
+ */
+function writeBack(run: Run, enc: Encounter): void {
+  for (const fighter of enc.players) {
+    const character = run.draft.state.characters[fighter.id]
+    if (character === undefined) continue
+    if (character.hp === fighter.hp && character.sp === fighter.sp && character.statuses === fighter.statuses) continue
+    putCharacter(run.draft, { ...character, hp: fighter.hp, sp: fighter.sp, statuses: fighter.statuses })
+  }
 }
 
 /**
@@ -198,16 +248,96 @@ function takeDeathPenalty(run: Run, partyRun: PartyRun, enc: Encounter, atMs: nu
 }
 
 /**
- * STAGE 2 ONLY - TO BE REPLACED IN STAGE 3. Every member is back at full HP and SP after each fight, whether it
- * was won, lost or timed out. The real rules have no healing between fights, so without this a character would
- * die of small wounds; stage 3 replaces this one function with the real thing: the HP and SP the fighters have
- * left in the encounter are written back to the characters, and potions, sitting and the trip to town heal.
+ * UNTIL TASK 7 - the last of stage 2's stand-in. After a lost fight every member is back at full HP and SP at
+ * once, without its buffs (death ends them), and the party goes on farming. Task 7 replaces this one function
+ * with the real thing: the party is in its town, is healed there and travels back.
  */
-function restoreAfterFight(run: Run, party: Party): void {
+function restoreAfterLoss(run: Run, party: Party): void {
   for (const id of party.members) {
     const character = run.draft.state.characters[id]
     if (character === undefined) continue
-    const full = playerFighter(character, run.draft.state, run.data)
-    if (character.hp !== full.maxHp || character.sp !== full.maxSp) putCharacter(run.draft, withFullHpSp(character, full))
+    const sober = Object.keys(character.statuses).length === 0 ? character : { ...character, statuses: {} }
+    const full = playerFighter(sober, run.draft.state, run.data)
+    if (sober !== character || sober.hp !== full.maxHp || sober.sp !== full.maxSp) putCharacter(run.draft, withFullHpSp(sober, full))
   }
+}
+
+/**
+ * The party sits down when the rule list of a living member says `sit` and sitting would give that member
+ * something: there is HP or SP to regain and it carries less than half its weight limit. Everyone sits with it
+ * (design 6.3: the party waits for its sitting members). Returns false when nobody wants to sit.
+ */
+function beginRest(run: Run, partyRun: PartyRun, atMs: number): boolean {
+  const party = partyRun.party
+  const state = run.draft.state
+  const sitters: Character[] = []
+  let wanted = false
+  for (const id of party.members) {
+    const character = state.characters[id]
+    if (character === undefined || character.hp <= 0) continue
+    sitters.push(character)
+    if (wanted || character.skillRules.length === 0) continue
+    const wantsTo = chooseAction(character, playerFighter(character, state, run.data), null, run.data).kind === 'sit'
+    wanted = wantsTo && playerWeightState(character, state, run.data) === 'ok'
+  }
+  if (!wanted) return false
+
+  party.activity = { kind: 'resting', sinceMs: atMs, nextTickAtMs: firstRestTickAt(atMs) }
+  for (const character of sitters) {
+    partyRun.events?.push({ kind: 'sat', atMs, partyId: party.id, characterId: character.id, hp: character.hp, sp: character.sp })
+  }
+  return true
+}
+
+/**
+ * One tick of a rest: every living member who carries less than half its weight limit regains its share of HP
+ * and SP (`rules/rest.ts`). When nobody who can regenerate has anything left to regain, everyone stands up and
+ * the party looks for the next monster.
+ */
+function restTick(run: Run, partyRun: PartyRun): void {
+  const party = partyRun.party
+  if (party.activity.kind !== 'resting') return
+  const { sinceMs, nextTickAtMs: atMs } = party.activity
+  const tick = restTickNumber(sinceMs, atMs)
+  const data = run.data
+  let allFull = true
+  const sitters: Character[] = []
+
+  for (const id of party.members) {
+    const known = run.draft.state.characters[id]
+    if (known === undefined || known.hp <= 0) continue
+    let character = withoutExpired(known, atMs)
+    const state = run.draft.state
+    const fighter = playerFighter(character, state, data)
+    if (playerWeightState(character, state, data) === 'ok') {
+      const share = regenBasisPoints(character)
+      const hpGained = Math.min(restGain(fighter.maxHp, share.hp, tick), Math.max(fighter.maxHp - character.hp, 0))
+      const spGained = Math.min(restGain(fighter.maxSp, share.sp, tick), Math.max(fighter.maxSp - character.sp, 0))
+      if (hpGained > 0 || spGained > 0) {
+        character = { ...character, hp: character.hp + hpGained, sp: character.sp + spGained }
+        partyRun.events?.push({
+          kind: 'regen',
+          atMs,
+          partyId: party.id,
+          characterId: character.id,
+          hpGained,
+          spGained,
+          hp: character.hp,
+          sp: character.sp
+        })
+      }
+      if (character.hp < fighter.maxHp || character.sp < fighter.maxSp) allFull = false
+    }
+    if (character !== known) putCharacter(run.draft, character)
+    sitters.push(character)
+  }
+
+  if (!allFull) {
+    party.activity = { kind: 'resting', sinceMs, nextTickAtMs: atMs + tuning.sitRegenTickMs }
+    return
+  }
+  for (const character of sitters) {
+    partyRun.events?.push({ kind: 'stood', atMs, partyId: party.id, characterId: character.id, hp: character.hp, sp: character.sp })
+  }
+  lookForNextFight(run, party, atMs)
 }

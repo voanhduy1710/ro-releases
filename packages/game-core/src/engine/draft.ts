@@ -31,6 +31,24 @@ function ownStorage(draft: Draft): GameState['account']['storage'] {
   return draft.state.account.storage
 }
 
+/** Takes zeny out of the shared purse. The caller has checked that it is there. */
+export function takeZeny(draft: Draft, amount: number): void {
+  if (draft.state.account === draft.base.account) draft.state.account = { ...draft.base.account }
+  draft.state.account.zeny -= amount
+}
+
+/**
+ * Changes how many of a plain item sit in the shared storage by `change` (negative to take some out). An item
+ * that reaches 0 leaves the list. The caller has checked that enough are there.
+ */
+export function changeStack(draft: Draft, itemId: number, change: number): void {
+  const storage = ownStorage(draft)
+  if (storage.stacks === draft.base.account.storage.stacks) storage.stacks = { ...storage.stacks }
+  const amount = (storage.stacks[itemId] ?? 0) + change
+  if (amount > 0) storage.stacks[itemId] = amount
+  else delete storage.stacks[itemId]
+}
+
 const NO_PIECES: readonly ItemInstanceId[] = []
 
 /** Weapons and armour are kept one by one, because each can be refined and carded; everything else is counted. */

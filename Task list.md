@@ -31,11 +31,11 @@ tools, phone, GitHub token and PAT) — when the APK step is reached without the
 
 - ✅ Check the stage 3 plan against what stage 2 produced; fix the plan in place (Fable)
 - ⚠️ Task 1 Android tools, app skeleton, signed APK, installer check (Fable) — skeleton and web build done; APK, keystore and phone check wait for the owner's Android tools
-- Task 2 data and art into the app; game-data loader split first (Sonnet)
+- ⚠️ Task 2 data and art into the app; game-data loader split first (Sonnet) — done except map-names (needs `assets:extract tables`, extractor off-limits this run)
 - Task 3 sprite renderer (Fable)
-- ⚠️ Task 4 UI kit and mockups (Sonnet) — UI art extracted and mockups made, awaiting owner review; UI kit half follows the app skeleton
+- ⚠️ Task 4 UI kit and mockups (Sonnet) — UI art, mockups and UI kit done; look awaiting owner review
 - Task 5 store and game loop; Hermes self-test (Fable)
-- Task 6 rules: skills, rule list, consumables, sit and regen, arrows (Fable)
+- ✅ Task 6 rules: skills, rule list, consumables, sit and regen, arrows (Fable) — 36 skills have handlers (Holy Light is a quest skill no character has yet); save is version 2; re-runs in docs/superpowers/plans/2026-11-20-stage-3-rules-results.md
 - Task 7 rules: travel, town, shops, restock (Fable)
 - Task 8 screens: 8a Fight, 8b Character, 8c Storage / Map picker / More (Sonnet)
 - Task 9 character creation; stand-in job change (Sonnet)

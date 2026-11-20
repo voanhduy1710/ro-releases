@@ -13,8 +13,10 @@ import type { SkillUse } from './skill-use.ts'
  *
  * The order, which is what decides the numbers (every division cuts the fraction off):
  *  1. A target that ignores magic (plants) takes 1, and steps 2-8 are skipped (5828, 5869).
- *  2. Roll MATK: `min + rnd() % (max − min)`, so the maximum itself is never rolled (5969-5973).
- *  3. Skill ratio: `× ratio / 100` (5996).
+ *  2. Roll MATK: `min + rnd() % (max − min)`, so the maximum itself is never rolled (5969-5973). A skill that
+ *     splits its damage divides the roll by the number of targets here (5975-5980).
+ *  3. Skill ratio: `× ratio / 100` (5996). A skill with its own base damage (Heal used against Undead) brings
+ *     that number in place of steps 2 and 3 (5891-5896).
  *  4. Caster's gear bonus for this skill, then the target's gear reduction against it (6026, 6039).
  *  5. Magic defence: hard MDEF as a percentage, then soft MDEF2 taken off, unless ignored (6031-6036, 6071-6114).
  *  6. At least 1 (6209).
@@ -24,8 +26,8 @@ import type { SkillUse } from './skill-use.ts'
  * 10. Final reductions of the target: magic immunity from gear, the monster's damage-taken rate (6267,
  *     1668-2065).
  *
- * Not here, because stage 3 brings them: statuses on either side, skills with their own base damage (Heal, Turn
- * Undead, Grand Cross, Fire Pillar's flat part) and the split of an area spell's MATK over its targets.
+ * Not here, because stage 5 brings them: statuses on either side that change magic damage, and the other skills
+ * with their own base damage (Turn Undead, Grand Cross, Fire Pillar's flat part).
  */
 export function magicalDamage(
   attacker: Combatant,
@@ -43,9 +45,15 @@ export function magicalDamage(
 function damageOfOneHit(attacker: Combatant, defender: Combatant, skill: SkillUse, rng: Rng, data: GameData): number {
   const flags = data.skill(skill.skillId)?.damageFlags ?? []
 
-  let damage = attacker.matkMin
-  if (attacker.matkMax > attacker.matkMin) damage += rng.int(0, attacker.matkMax - attacker.matkMin - 1)
-  damage = Math.trunc((damage * skill.ratioPercent) / 100)
+  let damage: number
+  if (skill.fixedDamage !== undefined) {
+    damage = skill.fixedDamage
+  } else {
+    damage = attacker.matkMin
+    if (attacker.matkMax > attacker.matkMin) damage += rng.int(0, attacker.matkMax - attacker.matkMin - 1)
+    if (skill.splitAmong !== undefined && skill.splitAmong > 1) damage = Math.trunc(damage / skill.splitAmong)
+    damage = Math.trunc((damage * skill.ratioPercent) / 100)
+  }
 
   if (attacker.kind === 'player') {
     damage += Math.trunc((damage * modifierExactly(attacker.bonuses, 'skillDamagePercent', skill.skillId)) / 100)

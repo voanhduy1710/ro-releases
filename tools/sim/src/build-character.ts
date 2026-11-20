@@ -3,6 +3,7 @@ import type { Command, GameData, GameState } from '@ro-idle/game-core'
 import { STATS } from '@ro-idle/game-data'
 import { SimError } from './options.ts'
 import type { SimOptions } from './options.ts'
+import { parseRules } from './rules.ts'
 
 export const CHARACTER_ID = 'c1'
 
@@ -22,25 +23,16 @@ function newestPiece(state: GameState, itemId: number): string {
 }
 
 /**
- * Gives and wears one item. Weapons and armour go through `debugGiveItem`. Ammunition cannot: the engine keeps it
- * as a counted stack, but `equip` only takes pieces, so no arrow could ever be worn (reported to the game-core
- * author). Until that is decided, the simulator puts one unrefined ammunition piece into the storage itself and
- * wears it with the real `equip` command; stage 2 never uses ammunition up.
+ * Gives and wears one item. Weapons and armour go through `debugGiveItem` and `equip`. Ammunition is not a piece:
+ * its type is unlocked for the account (the plain Arrow already is) and chosen with `equipAmmo`; it is unlimited
+ * and weighs nothing.
  */
 function wear(state: GameState, data: GameData, name: string, refine: number): GameState {
   const item = data.itemByName(name)
   if (item === undefined) throw new SimError(`There is no item "${name}" (use the internal name, for example Blade_).`)
   if (item.type === 'Ammo') {
-    const id = `i${state.nextIds.piece}`
-    state = {
-      ...state,
-      nextIds: { ...state.nextIds, piece: state.nextIds.piece + 1 },
-      account: {
-        ...state.account,
-        storage: { ...state.account.storage, pieces: { ...state.account.storage.pieces, [id]: { id, itemId: item.id, refine: 0, cards: [] } } }
-      }
-    }
-    return apply(state, data, { kind: 'equip', characterId: CHARACTER_ID, pieceId: id })
+    state = apply(state, data, { kind: 'debugUnlockArrow', itemId: item.id })
+    return apply(state, data, { kind: 'equipAmmo', characterId: CHARACTER_ID, itemId: item.id })
   }
   state = apply(state, data, { kind: 'debugGiveItem', itemId: item.id, refine })
   return apply(state, data, { kind: 'equip', characterId: CHARACTER_ID, pieceId: newestPiece(state, item.id) })
@@ -69,5 +61,22 @@ export function buildCharacter(data: GameData, options: SimOptions): GameState {
   }
   if (options.weapon !== undefined) state = wear(state, data, options.weapon, options.refine)
   for (const name of options.armor) state = wear(state, data, name, 0)
+
+  for (const [name, level] of Object.entries(options.skills)) {
+    const skill = data.skillByName(name)
+    if (skill === undefined) throw new SimError(`There is no skill "${name}" (use the internal name, for example SM_BASH).`)
+    state = apply(state, data, { kind: 'debugSetSkill', characterId: CHARACTER_ID, skillId: skill.id, level })
+  }
+  for (const [name, amount] of Object.entries(options.carry)) {
+    const item = data.itemByName(name)
+    if (item === undefined) throw new SimError(`There is no item "${name}" (use the internal name, for example Red_Potion).`)
+    state = apply(state, data, { kind: 'debugGiveItem', itemId: item.id, amount })
+    state = apply(state, data, { kind: 'carryItem', characterId: CHARACTER_ID, itemId: item.id, amount })
+  }
+  if (options.rules !== '') {
+    state = apply(state, data, { kind: 'setSkillRules', characterId: CHARACTER_ID, rules: parseRules(options.rules, data, options.skills) })
+  }
+  // Skills and gear may have raised the maximum: start at full HP and SP.
+  state = apply(state, data, { kind: 'debugSetLevel', characterId: CHARACTER_ID, baseLevel: options.baseLevel, jobLevel })
   return apply(state, data, { kind: 'setTargetMap', characterId: CHARACTER_ID, map: options.map })
 }

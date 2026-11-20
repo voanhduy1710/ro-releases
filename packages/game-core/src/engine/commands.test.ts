@@ -20,14 +20,14 @@ function refusal(state: GameState, command: Command): string | undefined {
 }
 
 describe('createNewGame', () => {
-  it('is version 1 with 12 slots, no zeny, empty storage, no characters and real rates', () => {
+  it('is version 2 with 12 slots, no zeny, empty storage, the plain Arrow unlocked, no characters and real rates', () => {
     expect(createNewGame(42)).toEqual({
-      version: 1,
+      version: 2,
       clockMs: 0,
       rngState: 42,
       nextIds: { character: 1, party: 1, piece: 1 },
       settings: { expRate: 100, dropRate: 100, debug: false },
-      account: { zeny: 0, slots: 12, storage: { stacks: {}, pieces: {} }, unlockedArrows: [], autoSellRules: [] },
+      account: { zeny: 0, slots: 12, storage: { stacks: {}, pieces: {} }, unlockedArrows: [1750], autoSellRules: [] },
       characters: {},
       parties: {},
       bosses: {}

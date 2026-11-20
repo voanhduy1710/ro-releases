@@ -24,14 +24,24 @@ export function fleeUnderAttack(defender: Combatant): number {
  * Chance in percent that a normal attack hits (`is_attack_hitting`, battle.cpp:3258-3312):
  * `80 + Hit − Flee`, plus the Hit of the ammunition for a player who shoots, kept within 5 to 100.
  *
- * EXTENSION POINT (stage 3): skills change the chance here, before the limits: the skill's own bonus, Double
- * Attack's +1 per level on a double hit (3297), Weaponry Research's hidden percentage (3304).
+ * `change` is what a skill or a double attack does to the chance before the limits (3283-3299): a skill adds a
+ * percentage of the chance itself (Bash 5% per level, Magnum Break 10%), a double attack adds Double Attack's
+ * level as plain points.
+ *
+ * EXTENSION POINT (stage 5): Weaponry Research's hidden percentage (3304).
  */
-export function hitChance(attacker: Combatant, defender: Combatant): number {
+export function hitChance(attacker: Combatant, defender: Combatant, change: HitChange = NO_CHANGE): number {
   let chance = 80 + attacker.hit - fleeUnderAttack(defender)
   if (attacker.kind === 'player' && shootsAmmo(attacker.weapon.type)) chance += bonusValue(attacker.bonuses, 'hit', 'ammo')
+  if (change.percent !== undefined) chance += Math.trunc((chance * change.percent) / 100)
+  if (change.points !== undefined) chance += change.points
   return Math.min(Math.max(chance, MIN_HIT_CHANCE), MAX_HIT_CHANCE)
 }
+
+/** What a skill or a double attack does to the hit chance; see `hitChance`. */
+export type HitChange = { percent?: number; points?: number }
+
+const NO_CHANGE: HitChange = {}
 
 /**
  * Perfect dodge ("lucky dodge"), the very first roll of a normal attack (battle.cpp:5424): `perfectDodge` is in
@@ -45,12 +55,12 @@ export function rollPerfectDodge(defender: Combatant, rng: Rng): boolean {
  * Does an attack that was not perfectly dodged and is not a critical land (battle.cpp:3240-3317)? A "perfect hit"
  * bonus is rolled first and skips the Flee check; then the hit chance is rolled.
  */
-export function rollToHit(attacker: Combatant, defender: Combatant, rng: Rng): boolean {
+export function rollToHit(attacker: Combatant, defender: Combatant, rng: Rng, change?: HitChange): boolean {
   // The highest `perfectHitPercent` plus every `perfectHitAddPercent` (pc.cpp:4063-4069, status.cpp:4222).
   const perfectHit =
     bonusValue(attacker.bonuses, 'perfectHitPercent') + bonusValue(attacker.bonuses, 'perfectHitAddPercent')
   if (perfectHit > 0 && rng.int(0, 99) < perfectHit) return true
-  return rng.int(0, 99) < hitChance(attacker, defender)
+  return rng.int(0, 99) < hitChance(attacker, defender, change)
 }
 
 /**

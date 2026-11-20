@@ -34,7 +34,8 @@ export function simulate(data: GameData, options: SimOptions, nowMs: () => numbe
     derived: { maxHp: d.maxHp, baseAtk: d.baseAtk, weaponAtk: d.weaponAtk, hit: d.hit, flee: d.flee, aspd: d.aspd, def: d.def, def2: d.def2 },
     baseLevelsGained: end.baseLevel - start.baseLevel,
     jobLevelsGained: end.jobLevel - start.jobLevel,
-    baseExpMissing: needed === undefined ? null : Math.max(0, needed - end.baseExp)
+    baseExpMissing: needed === undefined ? null : Math.max(0, needed - end.baseExp),
+    carried: end.carried
   })
   return { numbers, calcMs }
 }

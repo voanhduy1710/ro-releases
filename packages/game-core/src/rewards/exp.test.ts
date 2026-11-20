@@ -18,7 +18,7 @@ function character(job: string, baseLevel: number, baseExp: number, jobLevel: nu
     id: 'c1', name: 'Test', gender: 'Male', hair: { style: 1, color: 1 }, job, baseLevel, jobLevel, baseExp, jobExp,
     stats: { str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1 }, statPoints: 0, skillPoints: 0, skills: {},
     equipment: {}, carried: {}, hp: 1, sp: 1, buildPlan: { stats: [], skills: [] }, skillRules: [], restock: [],
-    partyId: null
+    ammo: null, statuses: {}, partyId: null
   }
 }
 

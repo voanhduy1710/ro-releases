@@ -1,5 +1,5 @@
 import type { Stat } from '@ro-idle/game-data'
-import type { Character, CharacterId, GameState, ItemInstanceId, WornSlot } from '../state/types.ts'
+import type { Character, CharacterId, GameState, ItemInstanceId, SkillRule, WornSlot } from '../state/types.ts'
 
 /**
  * Everything the player can do, as plain records handed to `applyCommand`. The app is written against this list.
@@ -25,11 +25,32 @@ export type Command =
   /** Takes off what the character wears in one place. The piece stays in the shared storage. */
   | { kind: 'unequip'; characterId: CharacterId; slot: WornSlot }
   /**
-   * Sends the character's party to farm a map: it starts looking for monsters at once (travel time comes in
-   * stage 3) and a fight in progress is given up without reward. `map: null` stops the party. Refused for an
+   * Sends the character's party to farm a map: it starts looking for monsters at once (travel comes with stage 3
+   * Task 7, which replaces this command by `setPartyMap`) and a fight in progress is given up without reward. `map: null` stops the party. Refused for an
    * unknown map and for a map with nothing to fight.
    */
   | { kind: 'setTargetMap'; characterId: CharacterId; map: string | null }
+  /**
+   * Replaces a character's rule list ("when to do what"). The list is checked for its shape only; a rule naming a
+   * skill the character has not learned or an item it does not carry is kept and skipped when its turn comes.
+   */
+  | { kind: 'setSkillRules'; characterId: CharacterId; rules: SkillRule[] }
+  /** Puts every stat back to 1 and returns the stat points. Free, as often as wanted. */
+  | { kind: 'resetStats'; characterId: CharacterId }
+  /** Forgets every skill bought with skill points and returns the points. Free, as often as wanted. */
+  | { kind: 'resetSkills'; characterId: CharacterId }
+  /**
+   * Chooses the ammunition a character shoots (`itemId` of an unlocked arrow type), or none (`null`). Unlocked
+   * ammunition is unlimited and weighs nothing. Refused with `rule: notUnlocked`, or with the reason it does not
+   * fit (`rule: wrongAmmo` without the right weapon in hand). Taking the weapon off puts the ammunition away.
+   */
+  | { kind: 'equipAmmo'; characterId: CharacterId; itemId: number | null }
+  /**
+   * Sets how many of a plain item (a potion) a character carries into the field; the difference comes out of the
+   * shared storage or goes back into it. Refused with `notEnoughInStorage`, or `rule: overweight` when the
+   * character could not carry it.
+   */
+  | { kind: 'carryItem'; characterId: CharacterId; itemId: number; amount: number }
   /** Sets the exp and drop rates, in percent of the real game's (100 = 1×). */
   | { kind: 'setRates'; expRate: number; dropRate: number }
   /**
@@ -44,6 +65,13 @@ export type Command =
    * job's. Refused unless `settings.debug` is on.
    */
   | { kind: 'debugSetLevel'; characterId: CharacterId; baseLevel: number; jobLevel?: number; job?: string }
+  /**
+   * Debug only: sets the level of a skill (0 forgets it) without spending skill points or asking for what the
+   * skill tree needs. Refused for a skill that is not in this version and for a level above the skill's highest.
+   */
+  | { kind: 'debugSetSkill'; characterId: CharacterId; skillId: number; level: number }
+  /** Debug only: unlocks an ammunition type for the account, as crafting it once will in stage 5. */
+  | { kind: 'debugUnlockArrow'; itemId: number }
 
 /**
  * Why a command was refused. `applyCommand` returns one of these instead of throwing, and leaves the state as
@@ -66,13 +94,16 @@ export type CommandError =
   | { kind: 'notInStorage'; pieceId: string; message: string }
   /** Another character is wearing that piece. */
   | { kind: 'wornByOther'; pieceId: string; characterId: CharacterId; message: string }
+  /** The shared storage holds fewer of the item than the command needs; `have` is what it holds. */
+  | { kind: 'notEnoughInStorage'; itemId: number; have: number; message: string }
   /** Nothing is worn in the place named. */
   | { kind: 'nothingWorn'; slot: string; message: string }
   /** A debug command while `settings.debug` is off. */
   | { kind: 'debugOff'; message: string }
   /**
    * A rule of the game said no: `rule` is the rule's own reason (`not-enough-points`, `stat-at-max`,
-   * `wrongJob`, `levelTooLow`, `handsFull`, `no-skill-points`, `requirement` …).
+   * `wrongJob`, `levelTooLow`, `handsFull`, `no-skill-points`, `requirement`, `notUnlocked`, `wrongAmmo`,
+   * `overweight` …).
    */
   | { kind: 'rule'; rule: string; message: string }
 

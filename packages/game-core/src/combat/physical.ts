@@ -1,7 +1,11 @@
 import type { GameData } from '../data/game-data.ts'
+import type { WeaponType } from '@ro-idle/game-data'
 import { bonusValue, hasBonus, modifierFor, refineBonus } from '../equipment/bonus-set.ts'
 import type { Rng } from '../rng.ts'
+import { SKILL } from '../skills/ids.ts'
 import type { Combatant, CombatantWeapon } from '../state/types.ts'
+import { STATUS } from '../statuses/buffs.ts'
+import { attackPercentOf } from '../statuses/registry.ts'
 import { rollCritical } from './critical.ts'
 import { applyDefense, defenseMode, rollDefense } from './defense.ts'
 import { attacksLeftHanded, attacksRightHanded, normalAttackRange, shootsArrows } from './hands.ts'
@@ -28,6 +32,11 @@ export type PhysicalDamageOptions = {
   skill?: SkillUse
   /** Hits of a normal attack: 2 for a double attack. A skill brings its own count. */
   hits?: number
+  /**
+   * True for a skill that failed its hit roll: nothing is rolled and the damage is 0, except for what the
+   * reference deals even then (the skill's `flatBonus`, battle.cpp:3706-3724).
+   */
+  missed?: boolean
 }
 
 const BARE_FIST: CombatantWeapon = { atk: 0, level: 0, type: 'Fist', element: 'Neutral', refine: 0 }
@@ -36,6 +45,8 @@ const DUAL_RIGHT_PERCENT = 50
 const DUAL_LEFT_PERCENT = 30
 /** A katar's off-hand does 1% of the main hit, + 2% per level of Double Attack (battle.cpp:5036). */
 const KATAR_OFF_HAND_PERCENT = 1
+/** Magnum Break's after-effect adds this share of a plain attack's damage, as Fire (swordman/magnum.cpp:56). */
+const MAGNUM_BONUS_PERCENT = 20
 
 /**
  * Damage of a physical attack that has already been decided to hit: the right-hand number, all hits together.
@@ -80,17 +91,24 @@ export function physicalDamageByHand(
     ignoreElement: flags.includes('IgnoreElement')
   }
 
-  // Plant-type targets take 1 per hit and none of the maths (battle.cpp:5452, 4951-5017).
+  // Plant-type targets take 1 per hit and none of the maths (battle.cpp:5452, 4951-5017); nothing from a miss.
   const immunities = defender.mobId === null ? undefined : data.mob(defender.mobId)?.immunities
   if (attack.kind.range === 'melee' ? immunities?.melee : immunities?.ranged) {
+    if (opts.missed === true) return { right: 0, left: 0 }
     const right = splitHits(1, hits)
     const left = leftHanded && !katar ? 1 : 0
     return right > 1 && left > 0 ? { right: 1, left: 1 } : { right, left }
   }
 
-  // 1. Base damage, with the critical bonus of gear.
-  let right = baseDamage(attacker, defender, 'right', opts.critical, rng, data)
+  // 1. Base damage, with the critical bonus of gear. Under Magnum Break's after-effect the reference also keeps
+  //    the damage a plain attack would do (`basedamage`): for a skill that is a roll of its own, made first
+  //    (5456-5461); for a normal attack it is the same roll.
+  const fireBonus = isPlayer && attacker.statuses[STATUS.weaponElement] !== undefined
+  const missed = opts.missed === true
+  let plain = fireBonus && skill !== undefined && !missed ? baseDamage(attacker, defender, 'right', false, rng, data) : 0
+  let right = missed ? 0 : baseDamage(attacker, defender, 'right', opts.critical, rng, data)
   let left = dualLeft ? baseDamage(attacker, defender, 'left', opts.critical, rng, data) : 0
+  if (fireBonus && skill === undefined) plain = right
 
   // 2. Skill ratio (100% for a normal attack), then gear that raises or lowers this one skill (5465-5489).
   if (skill !== undefined) {
@@ -98,7 +116,13 @@ export function physicalDamageByHand(
     right = addPercent(right, modifierFor(attacker.bonuses, 'skillDamagePercent', skill.skillId))
     right = addPercent(right, -modifierFor(defender.bonuses, 'damageReductionFromSkill', skill.skillId))
   }
-  // EXTENSION POINT (stage 3): damage bonuses of statuses go here (`battle_attack_sc_bonus`, 5614).
+  // Statuses that change attack by a percentage: Provoke on the attacker (`battle_attack_sc_bonus`, 4573-4574).
+  const attackPercent = attackPercentOf(attacker)
+  if (attackPercent !== 100) {
+    right = Math.trunc((right * attackPercent) / 100)
+    left = Math.trunc((left * attackPercent) / 100)
+    plain = Math.trunc((plain * attackPercent) / 100)
+  }
 
   if (right + left !== 0) {
     // 3. Defence (5625).
@@ -111,18 +135,29 @@ export function physicalDamageByHand(
       })
     right = applyDefense(right, defense, modeOf('right'))
     if (dualLeft) left = applyDefense(left, defense, modeOf('left'))
+    // The plain attack's number is always reduced the ordinary way (4877, 4882).
+    if (fireBonus) plain = applyDefense(plain, defense, 'reduce')
 
     // 4. Refine attack of the weapon, then the floor: 1 for the right hand, 0 for the left (4903-4912).
     if (isPlayer) {
       right += refineBonus(attacker.bonuses).weaponAtk
       if (dualLeft) left += refineBonus(attacker.bonuses).leftWeaponAtk
+      plain += refineBonus(attacker.bonuses).weaponAtk
     }
     if (rightHanded) right = Math.max(right, 1)
     left = Math.max(left, 0)
+    plain = Math.max(plain, 1)
 
-    // 5. EXTENSION POINT (stage 3): mastery damage is added here, to each hand, after the floor of 1 and before
-    //    the element table (`battle_calc_attack_masteries`, 4914; `battle_addmastery`, 2277). The reference floors
-    //    at 1 once more after it (4931).
+    // 5. Mastery damage, to each hand, after the floor of 1 and before the element table
+    //    (`battle_calc_attack_masteries`, 3781-3806, called at 4914). The reference floors at 1 once more (4931).
+    //    None of the first-job skills is among the few that masteries skip (3393-3418).
+    if (isPlayer) {
+      const mastery = masteryDamage(attacker, defender, attacker.weapon.type)
+      right += mastery
+      plain += mastery
+      if (dualLeft) left += masteryDamage(attacker, defender, attacker.leftWeapon?.type ?? 'Fist')
+      if (rightHanded) right = Math.max(right, 1)
+    }
   }
 
   // 6. Element table (5643, 3645-3703). Normal attacks of monsters, pets and homunculi skip it
@@ -138,7 +173,16 @@ export function physicalDamageByHand(
   // go below 0 there; that hand then simply does nothing here.
   right = Math.max(right, 0)
   left = Math.max(left, 0)
-  // EXTENSION POINT (stage 3): Star Crumb and Spirit Sphere damage (3709-3717), then Weaponry Research and Hilt
+  // The skill's own flat part, dealt even on a miss; the table is then applied to the whole again (3718-3724).
+  if (skill?.flatBonus !== undefined) {
+    right = Math.max(elementFix(right + skill.flatBonus, rightElement, defender, data), 0)
+  }
+  // Magnum Break's after-effect: the plain attack's number is put through the table as Fire and a fifth of it is
+  // added (3750-3765). Not for skills that ignore the element or the attacker's cards, nor on a hit that does nothing.
+  if (fireBonus && !attack.ignoreElement && !flags.includes('IgnoreAtkCard') && (right > 0 || left > 0)) {
+    right += Math.trunc((Math.max(elementFix(plain, 'Fire', defender, data), 0) * MAGNUM_BONUS_PERCENT) / 100)
+  }
+  // EXTENSION POINT (stage 5): Star Crumb and Spirit Sphere damage (3709-3717), then Weaponry Research and Hilt
   // Binding (5723-5728) are added here. They ignore the element table and count even when the attack misses.
 
   // 7. The attacker's gear and cards (5741).
@@ -158,10 +202,10 @@ export function physicalDamageByHand(
 
   // 10. The two hands of a player (5770, 5027-5075).
   if (katar && skill === undefined) {
-    // EXTENSION POINT (stage 3): + 2% per level of Double Attack.
-    left = Math.trunc((right * KATAR_OFF_HAND_PERCENT) / 100)
+    const doubleAttack = attacker.skills?.[SKILL.TF_DOUBLE] ?? 0
+    left = Math.trunc((right * (KATAR_OFF_HAND_PERCENT + 2 * doubleAttack)) / 100)
   } else if (isPlayer && dualLeft) {
-    // EXTENSION POINT (stage 3): Righthand Mastery adds 10% per level to the first, Lefthand Mastery to the second.
+    // EXTENSION POINT (stage 5): Righthand Mastery adds 10% per level to the first, Lefthand Mastery to the second.
     // The reference asks for a Thief-line job here; only those jobs can hold two weapons.
     if (rightHanded && right !== 0) right = Math.max(Math.trunc((right * DUAL_RIGHT_PERCENT) / 100), 1)
     if (left !== 0) left = Math.max(Math.trunc((left * DUAL_LEFT_PERCENT) / 100), 1)
@@ -182,27 +226,54 @@ export function physicalDamageByHand(
  *
  * A hit whose damage comes to nothing is reported as a miss, as the reference does (battle.cpp:6766).
  *
- * EXTENSION POINT (stage 3): the Double Attack skill raises the chance (5% per level, the higher of skill and gear
- * counts) and stops the hit from being a critical (battle.cpp:3038, 4311-4330).
+ * A double attack by someone who knows the Double Attack skill is never a critical (3033-3039), and its hit
+ * chance gains one point per level of the skill (3297-3298).
  */
 export function resolveNormalAttack(attacker: Combatant, defender: Combatant, rng: Rng, data: GameData): AttackResult {
   if (rollPerfectDodge(defender, rng)) return { outcome: 'perfectDodge', damage: 0, hits: 1, leftHandDamage: 0 }
-  const hits = rollDoubleAttack(attacker, rng) ? 2 : 1
-  const critical = rollCritical(attacker, defender, rng)
-  if (!critical && !rollToHit(attacker, defender, rng)) return { outcome: 'miss', damage: 0, hits: 1, leftHandDamage: 0 }
+  const doubleAttack = attacker.skills?.[SKILL.TF_DOUBLE] ?? 0
+  const hits = rollDoubleAttack(attacker, doubleAttack, rng) ? 2 : 1
+  const doubled = hits === 2
+  const critical = doubled && doubleAttack > 0 ? false : rollCritical(attacker, defender, rng)
+  const hitChange = doubled && doubleAttack > 0 ? { points: doubleAttack } : undefined
+  if (!critical && !rollToHit(attacker, defender, rng, hitChange)) return { outcome: 'miss', damage: 0, hits: 1, leftHandDamage: 0 }
   const { right, left } = physicalDamageByHand(attacker, defender, { critical, hits }, rng, data)
   if (right + left < 1) return { outcome: 'miss', damage: 0, hits: 1, leftHandDamage: 0 }
   return { outcome: critical ? 'critical' : 'hit', damage: right, hits, leftHandDamage: left }
 }
 
 /**
- * Gear's double attack chance (`battle_calc_multi_attack`, battle.cpp:4311-4330): a player whose right hand holds
- * a weapon. Nothing is rolled without the bonus.
+ * The double attack chance (`battle_calc_multi_attack`, battle.cpp:4311-4330): 5% per level of the Double Attack
+ * skill with a dagger in the right hand, or the gear's chance with any weapon in it; the higher of the two counts,
+ * they are not added. Nothing is rolled when neither applies.
  */
-function rollDoubleAttack(attacker: Combatant, rng: Rng): boolean {
+function rollDoubleAttack(attacker: Combatant, skillLevel: number, rng: Rng): boolean {
   if (attacker.kind !== 'player' || attacker.weapon.type === 'Fist') return false
-  const chance = bonusValue(attacker.bonuses, 'doubleAttackPercent')
+  const fromSkill = attacker.weapon.type === 'Dagger' ? 5 * skillLevel : 0
+  const fromGear = bonusValue(attacker.bonuses, 'doubleAttackPercent')
+  // The reference takes the higher of the skill's level-based chance and the gear's whenever either applies.
+  const chance = fromSkill > 0 || fromGear > 0 ? Math.max(5 * skillLevel, fromGear) : 0
   return chance > 0 && rng.int(0, 99) < chance
+}
+
+/**
+ * Damage the attacker's passive skills add for one hand (`battle_addmastery`, battle.cpp:2277-2347, Pre-Renewal):
+ * - Demon Bane, against a monster of the Undead element or the Demon race: `level × (base level / 20 + 3)`, cut
+ *   to a whole number (2291-2294; `undead_detect_type: 0` makes Undead a matter of element, battle.conf:72).
+ * - Sword Mastery with a dagger or one-handed sword, Two-Handed Sword Mastery with a two-handed sword: 4 per
+ *   level (2336-2346).
+ */
+function masteryDamage(attacker: Combatant, defender: Combatant, weaponType: WeaponType): number {
+  const skills = attacker.skills
+  if (skills === undefined) return 0
+  let damage = 0
+  const demonBane = skills[SKILL.AL_DEMONBANE] ?? 0
+  if (demonBane > 0 && defender.kind === 'monster' && (defender.element === 'Undead' || defender.race === 'Demon')) {
+    damage += Math.trunc(demonBane * (attacker.level / 20.0 + 3.0))
+  }
+  if (weaponType === 'Dagger' || weaponType === '1hSword') damage += 4 * (skills[SKILL.SM_SWORD] ?? 0)
+  else if (weaponType === '2hSword') damage += 4 * (skills[SKILL.SM_TWOHAND] ?? 0)
+  return damage
 }
 
 /**
@@ -291,7 +362,7 @@ function splitHits(damage: number, hits: number): number {
 }
 
 /**
- * Step 11 (`battle_calc_damage`, battle.cpp:1676-1698 and 2046-2051; everything between is statuses, stage 3):
+ * Step 11 (`battle_calc_damage`, battle.cpp:1676-1698 and 2046-2051; everything between is statuses of the defender, stage 5):
  * a player's gear that blocks a percentage of weapon damage, then a monster's "damage taken" percentage, which
  * never brings a hit below 1. A hand left with less than nothing counts as 0.
  */
@@ -313,16 +384,16 @@ function damageTaken(damage: number, defender: Combatant, data: GameData): numbe
 /**
  * Melee or ranged. A normal attack goes by the weapon or the reach (see `normalAttackRange`). A skill goes by its
  * cast range, under 4 cells being melee (`battle_range_type`, battle.cpp:2738-2746); a negative range in the data
- * means the user's own reach plus that many cells less one. Non-players are taken to stand at their own reach
- * (`skillrange_by_distance: 14`), as fights here have no positions.
+ * is that many cells for a player (`skill_get_range2`, skill.cpp:330-333: `use_weapon_skill_range` is off).
+ * Non-players are taken to stand at their own reach (`skillrange_by_distance: 14`), as fights here have no
+ * positions.
  *
- * EXTENSION POINT (stage 3): traps and the handful of skills the reference lists by name (battle.cpp:2674-2729).
+ * EXTENSION POINT (stage 5): traps and the handful of skills the reference lists by name (battle.cpp:2674-2729).
  */
 function attackRange(attacker: Combatant, skill: SkillUse | undefined, data: GameData): 'melee' | 'ranged' {
   if (skill === undefined) return normalAttackRange(attacker)
   if (attacker.kind !== 'player') return attacker.attackRangeCells > 3 ? 'ranged' : 'melee'
-  const listed = data.skill(skill.skillId)?.range[skill.level - 1] ?? 0
-  const reach = listed < 0 ? attacker.attackRangeCells - listed - 1 : listed
+  const reach = Math.abs(data.skill(skill.skillId)?.range[skill.level - 1] ?? 0)
   return reach < 4 ? 'melee' : 'ranged'
 }
 

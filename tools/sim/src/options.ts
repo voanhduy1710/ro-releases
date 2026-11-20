@@ -15,8 +15,14 @@ export type SimOptions = {
   /** Internal name (Aegis name) of the weapon. */
   weapon: string | undefined
   refine: number
-  /** Internal names of any other gear, including ammunition. */
+  /** Internal names of any other gear, including the ammunition to shoot. */
   armor: string[]
+  /** Internal skill names to levels, set without spending points. */
+  skills: Record<string, number>
+  /** The rule list as text; see `RULES_HELP` in rules.ts. Empty for none. */
+  rules: string
+  /** Internal item names to the amount carried into the field. */
+  carry: Record<string, number>
   map: string
   hours: number
   seed: number
@@ -26,7 +32,8 @@ export type SimOptions = {
 
 export const USAGE =
   'Usage: pnpm sim --job Knight --level 70 --stats str=80,agi=60,dex=40 --weapon Blade_ --refine 7 --map in_sphinx4 ' +
-  '--hours 8 [--seed 1] [--joblevel N] [--armor Name,Name] [--exp-rate 100] [--drop-rate 100]'
+  '--hours 8 [--seed 1] [--joblevel N] [--armor Name,Name] [--exp-rate 100] [--drop-rate 100] ' +
+  '[--skills SM_BASH=10,SM_RECOVERY=5] [--carry Red_Potion=50] [--rules "hp<40:item=Red_Potion;sp<15:sit;always:skill=SM_BASH"]'
 
 function whole(name: string, text: string | undefined, fallback?: number): number {
   if (text === undefined) {
@@ -51,6 +58,17 @@ function parseStats(text: string | undefined): Partial<Record<Stat, number>> {
 
 const names = (text: string | undefined): string[] => (text ?? '').split(',').filter((n) => n !== '')
 
+/** Reads `Name=number,Name=number`. */
+function amounts(option: string, text: string | undefined): Record<string, number> {
+  const result: Record<string, number> = {}
+  for (const part of names(text)) {
+    const [name, value] = part.split('=')
+    if (name === undefined || name === '') throw new SimError(`--${option} needs Name=number pairs, not "${part}".`)
+    result[name] = whole(`${option} ${name}`, value)
+  }
+  return result
+}
+
 /** Reads the command line into options; throws `SimError` for anything missing or not a number. */
 export function parseOptions(argv: string[]): SimOptions {
   let values: Record<string, string | undefined>
@@ -59,7 +77,7 @@ export function parseOptions(argv: string[]): SimOptions {
       args: argv,
       strict: true,
       options: Object.fromEntries(
-        ['job', 'level', 'stats', 'weapon', 'refine', 'map', 'hours', 'seed', 'joblevel', 'armor', 'exp-rate', 'drop-rate'].map(
+        ['job', 'level', 'stats', 'weapon', 'refine', 'map', 'hours', 'seed', 'joblevel', 'armor', 'exp-rate', 'drop-rate', 'skills', 'rules', 'carry'].map(
           (name) => [name, { type: 'string' as const }]
         )
       )
@@ -80,6 +98,9 @@ export function parseOptions(argv: string[]): SimOptions {
     weapon: values.weapon,
     refine: whole('refine', values.refine, 0),
     armor: names(values.armor),
+    skills: amounts('skills', values.skills),
+    rules: values.rules ?? '',
+    carry: amounts('carry', values.carry),
     map,
     hours,
     seed: whole('seed', values.seed, 1),

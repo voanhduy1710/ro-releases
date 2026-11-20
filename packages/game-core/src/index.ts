@@ -7,6 +7,20 @@ export type { BonusSet } from './equipment/bonus-set.ts'
 export { createCharacter } from './character/create.ts'
 export { statRaiseCost, raiseStat } from './character/stat-points.ts'
 export { learnSkill } from './character/skill-points.ts'
+export { SKILL } from './skills/ids.ts'
+export { registerSkill, registerPassive, hasSkillHandler } from './skills/registry.ts'
+export type { SkillHandler, SkillContext } from './skills/registry.ts'
+export { castTimeMs, castMsOf, afterCastDelayMs, skillCost, skillReachCells } from './skills/pipeline.ts'
+export { buyPrice, sellPrice } from './skills/merchant.ts'
+export { registerStatus, hasStatusHandler } from './statuses/registry.ts'
+export type { StatusHandler } from './statuses/registry.ts'
+export { STATUS } from './statuses/buffs.ts'
+export { chooseAction, engageRangeCells, skillRulesProblem } from './rules/skill-rules.ts'
+export type { RuleMeans } from './rules/skill-rules.ts'
+export { regenBasisPoints, restGain } from './rules/rest.ts'
+export { isUsableItem, itemHealing } from './items/consumables.ts'
+export { approachMs } from './fight/approach.ts'
+export type { FightWorld } from './fight/world.ts'
 export { gainExp } from './character/exp.ts'
 export type { GainExpResult } from './character/exp.ts'
 export { isRuleError } from './character/rule-error.ts'
@@ -56,7 +70,8 @@ export type { Derived } from './derive/derived.ts'
 export { attackSpeed, MAX_ASPD } from './derive/attack-speed.ts'
 export type { AttackSpeed, AttackSpeedInput } from './derive/attack-speed.ts'
 export { maxHp, maxSp, withFullHpSp, clampHpSp } from './derive/hp-sp.ts'
-export { weightLimit, weightCarried } from './derive/weight.ts'
+export { weightLimit, weightCarried, weightState } from './derive/weight.ts'
+export type { WeightState } from './derive/weight.ts'
 export { shootsAmmo, usesDexForBaseAttack } from './derive/weapons.ts'
 export type { HeldWeapon } from './derive/weapons.ts'
 export type { PassiveAdjustments } from './derive/passives.ts'
@@ -85,7 +100,18 @@ export type {
   ExpEvent,
   ExpLossEvent,
   LevelUpEvent,
-  DropEvent
+  DropEvent,
+  CastStartEvent,
+  CastCancelEvent,
+  SkillUsedEvent,
+  SkillDamageEvent,
+  HealEvent,
+  StatusStartEvent,
+  StatusEndEvent,
+  ItemUsedEvent,
+  SatEvent,
+  StoodEvent,
+  RegenEvent
 } from './fight/events.ts'
 export { effectiveCount, crowding, searchMs, pickMonster, hasMonsters } from './world/crowding.ts'
 export { createNewGame } from './engine/new-game.ts'
@@ -95,7 +121,7 @@ export { advance } from './engine/advance.ts'
 export type { AdvanceOptions } from './engine/advance.ts'
 export { grantExp } from './engine/grant-exp.ts'
 export { pickEncounter } from './engine/spawn.ts'
-export { playerFighter } from './engine/fighter.ts'
+export { playerFighter, playerWeightState } from './engine/fighter.ts'
 export { serializeSave, parseSave } from './save/serialize.ts'
 export type { SaveError, ParseSaveResult } from './save/serialize.ts'
 export { CURRENT_SAVE_VERSION, migrations } from './save/migrate.ts'

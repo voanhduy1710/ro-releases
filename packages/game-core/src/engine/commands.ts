@@ -10,9 +10,11 @@ import type { Character, GameState, Party, RuleError } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { hasMonsters, searchMs } from '../world/crowding.ts'
 import { debugGiveItem, debugSetLevel } from './command-debug.ts'
+import { carryItem, debugSetSkill, debugUnlockArrow, equipAmmo, resetSkills, resetStats, setSkillRules } from './command-rules.ts'
 import { equip, unequip } from './command-gear.ts'
 import { characterOf, invalid, isWhole, putChangedCharacter, refuse, ruleRefusal, unknownCharacter } from './command-kit.ts'
 import type { Command, CommandResult } from './command-types.ts'
+import '../skills/all.ts'
 import { openDraft, putCharacter, putParty } from './draft.ts'
 import { playerFighter } from './fighter.ts'
 
@@ -38,12 +40,26 @@ export function applyCommand(state: GameState, data: GameData, command: Command)
       return unequip(state, data, command)
     case 'setTargetMap':
       return setTargetMap(state, data, command)
+    case 'setSkillRules':
+      return setSkillRules(state, data, command)
+    case 'resetStats':
+      return resetStats(state, data, command)
+    case 'resetSkills':
+      return resetSkills(state, data, command)
+    case 'equipAmmo':
+      return equipAmmo(state, data, command)
+    case 'carryItem':
+      return carryItem(state, data, command)
     case 'setRates':
       return setRates(state, command)
     case 'debugGiveItem':
       return debugGiveItem(state, data, command)
     case 'debugSetLevel':
       return debugSetLevel(state, data, command)
+    case 'debugSetSkill':
+      return debugSetSkill(state, data, command)
+    case 'debugUnlockArrow':
+      return debugUnlockArrow(state, data, command)
     default:
       return refuse(state, { kind: 'unknownCommand', message: `There is no command "${String(kind)}".` })
   }

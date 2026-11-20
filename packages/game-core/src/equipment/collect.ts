@@ -21,7 +21,8 @@ import type { EffectContext, WornPiece } from './worn.ts'
  * Effects that are not passive bonuses (heals, statuses, timed bonuses) are left out; `grantSkill` is kept in
  * `grantedSkills`. A partly translated item gives what was translated and is named in `untranslated`.
  *
- * Learned passive skills add nothing here yet: the skill data carries no effects (stage 3 brings skills).
+ * Learned passive skills add nothing here: the skill data carries no effects, so what they give is worked out
+ * where it applies (`derive/passives.ts` for stats, `combat/physical.ts` for damage).
  *
  * A `random` amount on gear is rolled from a seed made of the piece and the item, not from the game's random
  * source: gathering bonuses must not change the state, and the same piece must give the same numbers every time

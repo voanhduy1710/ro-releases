@@ -169,8 +169,9 @@ Things one stage's plan needs from another that no single plan owned. The owner 
 
 | Hook | Shape | Owner |
 |---|---|---|
-| Fight-loop call sites | `stepEncounter` calls `tickStatuses`, `tickZones`, then `chooseMonsterSkill` before a monster acts | stage 2 Task 9 leaves them empty; stage 3 Task 6 and stage 5 Tasks 1, 3, 12 fill them |
-| `SkillContext` | `{ enc: Encounter; data: GameData; rng: Rng; caster: Combatant; target: Combatant \| null; skill: Skill; level: number; nowMs: number; emit(e: GameEvent): void }` | stage 3 Task 6 |
+| Fight-loop call sites | `stepEncounter` calls `tickStatuses`, `tickZones`, then `chooseMonsterSkill` before a monster acts. As built in stage 3: `tickStatuses(enc, nowMs, step: FightStep)` - the third argument carries events, the random source and the `FightWorld` | stage 2 Task 9 leaves them empty; stage 3 Task 6 and stage 5 Tasks 1, 3, 12 fill them |
+| `SkillContext` | `{ enc: Encounter; data: GameData; rng: Rng; caster: Combatant; target: Combatant \| null; skill: Skill; level: number; nowMs: number; emit(e: GameEvent): void; step: FightStep }` (`step` added when built: the helpers of `skills/pipeline.ts` need it) | stage 3 Task 6 |
+| `FightWorld` | what a fight may read and change outside its encounter (`character(id)`, `zeny()`, `spendZeny`, `takeCarried`, `rebuilt(fighter)`); `advance` passes one made by `worldOver(draft, data)`; without it players only attack | stage 3 Task 6 |
 | Damage records | `Encounter.damageBy` and `Encounter.tankedBy` | stage 2 Task 9 |
 | `JoinEvent.masterId` | optional id of the monster that summoned the joiner | stage 4 Task 3 |
 | `BossTimer` fields, `initBossTimers` | defined by stage 6 Task 3; `createNewGame` leaves `bosses` empty until then and a save migration fills it | stage 6 |

@@ -25,7 +25,17 @@ export type ReportNumbers = {
   /** Items dropped, most first. */
   drops: { name: string; amount: number }[]
   fightingMs: number
+  /** Time spent sitting between fights. */
+  restingMs: number
   searchingMs: number
+  /** Skill uses, most first. */
+  skills: { name: string; uses: number }[]
+  /** Casts broken by a hit. */
+  castsBroken: number
+  /** Items used, most first, and how many of each the character still carries. */
+  items: { name: string; used: number; left: number }[]
+  /** Times the party sat down. */
+  rests: number
 }
 
 export type ReportInput = {
@@ -39,6 +49,8 @@ export type ReportInput = {
   jobLevelsGained: number
   /** Exp still missing for the next base level at the end; null at the highest level. */
   baseExpMissing: number | null
+  /** What the character carries at the end: item id to amount. */
+  carried: Record<number, number>
 }
 
 const HOUR_MS = 3_600_000
@@ -51,8 +63,14 @@ export function summarize(input: ReportInput): ReportNumbers {
   let won = 0, lost = 0, timedOut = 0, kills = 0, deaths = 0
   let baseExp = 0, jobExp = 0, baseExpLost = 0, jobExpLost = 0
   let fightingMs = 0
+  let restingMs = 0
   let startedAt: number | null = null
+  let satAt: number | null = null
   let started = 0
+  let rests = 0
+  let castsBroken = 0
+  const skillUses = new Map<number, number>()
+  const itemUses = new Map<number, number>()
   const monsterFights = new Map<number, number>()
   const dropped = new Map<number, number>()
 
@@ -85,12 +103,30 @@ export function summarize(input: ReportInput): ReportNumbers {
       case 'drop':
         dropped.set(event.itemId, (dropped.get(event.itemId) ?? 0) + event.amount)
         break
+      case 'skillUsed':
+        skillUses.set(event.skillId, (skillUses.get(event.skillId) ?? 0) + 1)
+        break
+      case 'castCancel':
+        castsBroken++
+        break
+      case 'itemUsed':
+        itemUses.set(event.itemId, (itemUses.get(event.itemId) ?? 0) + 1)
+        break
+      case 'sat':
+        satAt = event.atMs
+        rests++
+        break
+      case 'stood':
+        if (satAt !== null) restingMs += event.atMs - satAt
+        satAt = null
+        break
       default:
         break
     }
   }
   // A fight still going at the end of the run counts as fighting time up to the end.
   if (startedAt !== null) fightingMs += totalMs - startedAt
+  if (satAt !== null) restingMs += totalMs - satAt
 
   const fights = won + lost + timedOut
   const monsters = [...monsterFights.entries()]
@@ -114,7 +150,16 @@ export function summarize(input: ReportInput): ReportNumbers {
     hoursToNextBaseLevel: input.baseExpMissing === null || netBaseExpPerHour <= 0 ? null : input.baseExpMissing / netBaseExpPerHour,
     monsters, drops,
     fightingMs,
-    searchingMs: Math.max(0, totalMs - fightingMs)
+    restingMs,
+    searchingMs: Math.max(0, totalMs - fightingMs - restingMs),
+    skills: [...skillUses.entries()]
+      .map(([skillId, uses]) => ({ name: data.skill(skillId)?.name ?? `skill ${skillId}`, uses }))
+      .sort((a, b) => b.uses - a.uses || a.name.localeCompare(b.name)),
+    castsBroken,
+    items: [...new Set([...itemUses.keys(), ...Object.keys(input.carried).map(Number)])]
+      .map((itemId) => ({ name: data.item(itemId)?.name ?? `item ${itemId}`, used: itemUses.get(itemId) ?? 0, left: input.carried[itemId] ?? 0 }))
+      .sort((a, b) => b.used - a.used || a.name.localeCompare(b.name)),
+    rests
   }
 }
 
@@ -124,7 +169,7 @@ const perHour = (value: number, hours: number): string => n(value / hours)
 /** The printed report. `calcMs` is how long the calculation took on the caller's clock. */
 export function formatReport(r: ReportNumbers, calcMs: number): string {
   const d = r.derived
-  const total = r.fightingMs + r.searchingMs
+  const total = r.fightingMs + r.restingMs + r.searchingMs
   const pct = (part: number): string => `${((part * 100) / Math.max(1, total)).toFixed(1)}%`
   const lines = [
     `Character: HP ${n(d.maxHp)}  ATK ${n(d.baseAtk)}+${n(d.weaponAtk)}  HIT ${n(d.hit)}  FLEE ${n(d.flee)}  ASPD ${d.aspd}  DEF ${n(d.def)}+${n(d.def2)}`,
@@ -137,8 +182,14 @@ export function formatReport(r: ReportNumbers, calcMs: number): string {
       (r.deaths > 0 ? `   (deaths cost ${n(r.baseExpLost)} base and ${n(r.jobExpLost)} job exp in total)` : ''),
     `Levels gained: base ${r.baseLevelsGained}, job ${r.jobLevelsGained}`,
     `Hours to the next base level at the end: ${r.hoursToNextBaseLevel === null ? 'never at this rate' : r.hoursToNextBaseLevel.toFixed(1)}`,
-    `Time fighting ${pct(r.fightingMs)}, searching ${pct(r.searchingMs)}`,
+    `Time fighting ${pct(r.fightingMs)}, resting ${pct(r.restingMs)} (sat down ${n(r.rests)} times), searching ${pct(r.searchingMs)}`,
     `Average fight ${r.fights === 0 ? 0 : (r.fightingMs / r.fights / 1000).toFixed(1)} s`,
+    ...(r.skills.length === 0
+      ? []
+      : ['', 'Skills used:', ...r.skills.map((s) => `  ${s.name.padEnd(28)} ${n(s.uses).padStart(8)}`), `  casts broken by a hit       ${n(r.castsBroken).padStart(8)}`]),
+    ...(r.items.length === 0
+      ? []
+      : ['', 'Items used (and still carried at the end):', ...r.items.map((i) => `  ${i.name.padEnd(28)} ${n(i.used).padStart(8)}   (${n(i.left)} left)`)]),
     '',
     'Monsters (share of the fights they appeared in):',
     ...r.monsters.map((m) => `  ${m.name.padEnd(22)} ${m.percent.toFixed(1).padStart(5)}%  ${n(m.fights).padStart(7)} fights`),

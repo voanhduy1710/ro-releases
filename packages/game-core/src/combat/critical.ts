@@ -14,7 +14,10 @@ import type { Combatant } from '../state/types.ts'
  *
  * A fighter whose `critical` is 0 (every monster: `enable_critical: 17` is players and mercenaries) never crits.
  *
- * EXTENSION POINT (stage 3): doubled against a sleeping target (3063); skills are critical only when flagged.
+ * Skills are never critical unless flagged for it, and none of the first-job skills is; the skill pipeline does
+ * not roll for them.
+ *
+ * EXTENSION POINT (stage 5): doubled against a sleeping target (3063).
  */
 export function criticalChance(attacker: Combatant, defender: Combatant): number {
   if (attacker.critical === 0) return 0

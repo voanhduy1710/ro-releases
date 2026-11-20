@@ -1,6 +1,7 @@
 import { appliesTo, modifierFor } from '../equipment/bonus-set.ts'
 import type { BonusSource } from '../equipment/bonus-homes.ts'
 import type { Rng } from '../rng.ts'
+import { SKILL } from '../skills/ids.ts'
 import type { Combatant } from '../state/types.ts'
 import type { Hand } from './hands.ts'
 
@@ -38,8 +39,10 @@ export type DefenseMode =
  *    Everyone else: `def2 + rnd(0, (def2/20)² − 1)` (4831-4832).
  * 4. Hard defence above 100 counts as 100 (4872).
  *
- * EXTENSION POINT (stage 3): statuses change both values between steps 1 and 2 (4750-4778), and Divine Protection
- * adds to a player's soft defence against Undead and Demon monsters after step 3 (4816).
+ * 5. Divine Protection: against a monster of the Undead element or the Demon race a player's soft defence gains
+ *    `(base level / 25 + 3) × skill level`, rounded to the nearest whole number (4816-4818).
+ *
+ * The buffs that change the defences (Angelus, Provoke) are already in `def` and `def2` of the fighter.
  */
 export function rollDefense(attacker: Combatant, defender: Combatant, rng: Rng): DefenseRoll {
   let hard = defender.def
@@ -65,6 +68,10 @@ export function rollDefense(attacker: Combatant, defender: Combatant, rng: Rng):
     if (soft < 1) soft = 1
     const steady = Math.trunc((3 * soft) / 10)
     soft = steady + rng.int(0, Math.max(0, Math.trunc((soft * soft) / 150) - steady - 1)) + Math.trunc(soft / 2)
+    const protection = defender.skills?.[SKILL.AL_DP] ?? 0
+    if (protection > 0 && attacker.kind === 'monster' && (attacker.element === 'Undead' || attacker.race === 'Demon')) {
+      soft += Math.trunc((defender.level / 25.0 + 3.0) * protection + 0.5)
+    }
   } else {
     const spread = Math.trunc(soft / 20) * Math.trunc(soft / 20)
     soft += spread > 0 ? rng.int(0, spread - 1) : 0

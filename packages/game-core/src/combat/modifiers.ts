@@ -40,7 +40,7 @@ export function elementFix(damage: number, attackElement: Element, defender: Com
  * Left hand (1068-1083): with `left_cardfix_to_right` its rate is only the left weapon's bonus against this very
  * monster; everything else went to the right hand.
  *
- * EXTENSION POINT (stage 3): Advanced Katar Mastery multiplies the melee rate after `class` (1056).
+ * EXTENSION POINT (stage 5): Advanced Katar Mastery multiplies the melee rate after `class` (1056).
  */
 export function attackerCardFix(
   damage: number,

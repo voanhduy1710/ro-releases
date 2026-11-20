@@ -1,0 +1,58 @@
+import type { Skill } from '@ro-idle/game-data'
+import type { GameData } from '../data/game-data.ts'
+import type { GameEvent } from '../fight/events.ts'
+import type { FightStep } from '../fight/world.ts'
+import type { Rng } from '../rng.ts'
+import type { Combatant, Encounter } from '../state/types.ts'
+
+/**
+ * What a skill handler is given (contract A9). `caster` and `target` are the fighters inside `enc`, which is the
+ * engine's own copy: a handler changes them through the helpers of `skills/pipeline.ts`. `target` is the caster
+ * itself for a skill aimed at oneself. The cost has been paid and the cast is over when `use` runs.
+ */
+export type SkillContext = {
+  enc: Encounter
+  data: GameData
+  rng: Rng
+  caster: Combatant
+  target: Combatant | null
+  skill: Skill
+  level: number
+  nowMs: number
+  emit(event: GameEvent): void
+  /** The action this use is part of; the pipeline's helpers need it. */
+  step: FightStep
+}
+
+/** The behaviour of one active skill, registered under its id (contract A5). */
+export type SkillHandler = {
+  use(ctx: SkillContext): void
+  /** Left out: the skill can be aimed at anyone it is aimed at. Heal says no to a living enemy that is not Undead. */
+  usableOn?(caster: Combatant, target: Combatant): boolean
+}
+
+const active = new Map<number, SkillHandler>()
+const passive = new Set<number>()
+
+/** Adds an active skill. Stage 5 registers the other jobs' skills the same way. */
+export function registerSkill(skillId: number, handler: SkillHandler): void {
+  active.set(skillId, handler)
+}
+
+/**
+ * Marks a passive skill as handled: its effect lives in the rules that read `skills` (`derive/passives.ts`,
+ * `combat/physical.ts`, `rules/rest.ts`, the shop prices), not in a handler.
+ */
+export function registerPassive(skillId: number): void {
+  passive.add(skillId)
+}
+
+/** True when the skill does something in this version, as an active or as a passive skill. The UI offers no other. */
+export function hasSkillHandler(skillId: number): boolean {
+  return active.has(skillId) || passive.has(skillId)
+}
+
+/** The handler of an active skill; undefined for passive skills and for skills not in this version. */
+export function skillHandler(skillId: number): SkillHandler | undefined {
+  return active.get(skillId)
+}

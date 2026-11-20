@@ -34,7 +34,8 @@ describe('learnSkill', () => {
     if (isRuleError(result)) return
     expect(result.skills[BASIC]).toBe(1)
     expect(result.skillPoints).toBe(0)
-    expect(c.skills).toEqual({})
+    expect(c.skills).toEqual(novice.skills)
+    expect(c.skills[BASIC]).toBeUndefined()
   })
 
   it('refuses without a skill point', () => {

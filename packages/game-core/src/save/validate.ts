@@ -1,10 +1,12 @@
 /**
  * A check that parsed save data has the shape of `GameState`: the top level, and the required plain fields of
- * the account, of each character, of each party and of the fighters in a fight in progress. It is not a full
- * schema; it is what stops a damaged or hand-edited save from reaching the rules as a half-built state.
+ * the account, of each character (with its statuses and rule list), of each party (with what it is doing) and of
+ * the fighters in a fight in progress. It is not a full schema; it is what stops a damaged or hand-edited save
+ * from reaching the rules as a half-built state.
  */
+import { skillRulesProblem } from '../rules/skill-rules.ts'
 
-type Kind = 'number' | 'string' | 'boolean' | 'object' | 'array' | 'stringOrNull' | 'objectOrNull'
+type Kind = 'number' | 'string' | 'boolean' | 'object' | 'array' | 'stringOrNull' | 'objectOrNull' | 'numberOrNull'
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -16,7 +18,8 @@ const CHECKS: Record<Kind, { label: string; test: (value: unknown) => boolean }>
   object: { label: 'an object', test: isObject },
   array: { label: 'a list', test: Array.isArray },
   stringOrNull: { label: 'text or null', test: (value) => value === null || typeof value === 'string' },
-  objectOrNull: { label: 'an object or null', test: (value) => value === null || isObject(value) }
+  objectOrNull: { label: 'an object or null', test: (value) => value === null || isObject(value) },
+  numberOrNull: { label: 'a number or null', test: (value) => value === null || (typeof value === 'number' && Number.isFinite(value)) }
 }
 
 const TOP: Record<string, Kind> = {
@@ -50,8 +53,10 @@ const CHARACTER: Record<string, Kind> = {
   skills: 'object',
   equipment: 'object',
   carried: 'object',
+  ammo: 'numberOrNull',
   hp: 'number',
   sp: 'number',
+  statuses: 'object',
   buildPlan: 'object',
   skillRules: 'array',
   restock: 'array',
@@ -68,6 +73,13 @@ const PARTY: Record<string, Kind> = {
   encounter: 'objectOrNull',
   wipeStreak: 'number'
 }
+/** What a party can be doing, and the fields each kind must carry. Task 7 adds its kinds here. */
+const ACTIVITIES: Record<string, Record<string, Kind>> = {
+  idle: {},
+  fighting: { nextEncounterAtMs: 'numberOrNull' },
+  resting: { sinceMs: 'number', nextTickAtMs: 'number' }
+}
+const STATUS: Record<string, Kind> = { endsAtMs: 'number', level: 'number' }
 const ENCOUNTER: Record<string, Kind> = {
   startedAtMs: 'number',
   nowMs: 'number',
@@ -106,18 +118,37 @@ export function shapeProblem(save: unknown): string | null {
 }
 
 function characterProblem(character: unknown, path: string, id: string): string | null {
-  return fields(character, path, CHARACTER) ?? sameId(character, path, id) ?? fields(get(character, 'stats'), `${path}.stats`, STATS)
+  const problem =
+    fields(character, path, CHARACTER) ??
+    sameId(character, path, id) ??
+    fields(get(character, 'stats'), `${path}.stats`, STATS) ??
+    statusesProblem(get(character, 'statuses'), `${path}.statuses`)
+  if (problem !== null) return problem
+  const rules = skillRulesProblem(get(character, 'skillRules'))
+  return rules === null ? null : `${path}.skillRules: ${rules}`
+}
+
+function statusesProblem(statuses: unknown, path: string): string | null {
+  return each(statuses, path, (status, at) => fields(status, at, STATUS))
+}
+
+function activityProblem(activity: unknown, path: string): string | null {
+  const kind = get(activity, 'kind')
+  const spec = typeof kind === 'string' && Object.hasOwn(ACTIVITIES, kind) ? ACTIVITIES[kind] : undefined
+  if (spec === undefined) return `${path}.kind: expected one of ${Object.keys(ACTIVITIES).join(', ')}, found ${describe(kind)}`
+  return fields(activity, path, spec)
 }
 
 function partyProblem(party: unknown, path: string, id: string): string | null {
   const problem =
     fields(party, path, PARTY) ??
     sameId(party, path, id) ??
-    fields(get(party, 'activity'), `${path}.activity`, { kind: 'string' }) ??
+    activityProblem(get(party, 'activity'), `${path}.activity`) ??
     list(get(party, 'members'), `${path}.members`, (member, at) => (typeof member === 'string' ? null : `${at}: expected text, found ${describe(member)}`))
   const encounter = get(party, 'encounter')
   if (problem !== null || encounter === null) return problem
-  const fighter = (value: unknown, at: string): string | null => fields(value, at, COMBATANT)
+  const fighter = (value: unknown, at: string): string | null =>
+    fields(value, at, COMBATANT) ?? statusesProblem(get(value, 'statuses'), `${at}.statuses`)
   return (
     fields(encounter, `${path}.encounter`, ENCOUNTER) ??
     list(get(encounter, 'players'), `${path}.encounter.players`, fighter) ??

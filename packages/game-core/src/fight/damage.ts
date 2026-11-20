@@ -1,0 +1,60 @@
+import { hasBonus } from '../equipment/bonus-set.ts'
+import type { Combatant } from '../state/types.ts'
+import { STATUS } from '../statuses/buffs.ts'
+import { endStatuses } from './status-changes.ts'
+import { countAttackers, isOnPlayerSide } from './targeting.ts'
+import type { FightStep } from './world.ts'
+
+/**
+ * Takes damage off a fighter's HP and returns what it really lost: a blow cannot take more HP than is left
+ * (status_damage, status.cpp:1534). Keeps the damage records, breaks the target's cast and counts the hit against
+ * its Endure. Does not report the death: the caller reports its own event first, then calls `reportDeath`.
+ */
+export function hurt(step: FightStep, source: Combatant, target: Combatant, damage: number): number {
+  const taken = Math.min(damage, target.hp)
+  if (taken <= 0) return 0
+  target.hp -= taken
+  recordDamage(step, source, target, taken)
+  breakCast(step, target)
+
+  // Endure lasts for 7 hits by anything that is not a player (status.cpp:1583-1589).
+  const endure = target.statuses[STATUS.endure]
+  if (endure?.hitsLeft !== undefined && source.kind !== 'player' && target.hp > 0) {
+    if (endure.hitsLeft <= 1) endStatuses(step, target, [STATUS.endure])
+    else target.statuses = { ...target.statuses, [STATUS.endure]: { ...endure, hitsLeft: endure.hitsLeft - 1 } }
+  }
+  return taken
+}
+
+/** When the fighter has just died: it leaves the schedule, the death is reported, and attackers turn elsewhere. */
+export function reportDeath(step: FightStep, fighter: Combatant): void {
+  if (fighter.hp > 0) return
+  delete step.enc.next[fighter.id]
+  delete fighter.casting
+  step.events?.push({ kind: 'death', atMs: step.atMs, partyId: step.partyId, id: fighter.id })
+  countAttackers(step.enc, step.data)
+}
+
+/**
+ * Being hit breaks a cast that can be interrupted, unless gear protects it (`unit_skillcastcancel`,
+ * unit.cpp:3405-3431). Nothing was paid yet, and the caster may act again at once.
+ */
+function breakCast(step: FightStep, target: Combatant): void {
+  const cast = target.casting
+  if (cast === undefined || target.hp <= 0) return
+  if (step.data.skill(cast.skillId)?.castInterruptible === false) return
+  if (target.kind === 'player' && hasBonus(target.bonuses, 'uninterruptibleCast')) return
+  delete target.casting
+  step.enc.next[target.id] = step.atMs
+  step.events?.push({ kind: 'castCancel', atMs: step.atMs, partyId: step.partyId, sourceId: target.id, skillId: cast.skillId })
+}
+
+/** Keeps `damageBy` (players hitting a monster) and `tankedBy` (a monster hitting players). */
+function recordDamage(step: FightStep, source: Combatant, target: Combatant, taken: number): void {
+  const sourceIsPlayerSide = isOnPlayerSide(step.enc, source)
+  const records = sourceIsPlayerSide ? step.enc.damageBy : step.enc.tankedBy
+  const monsterId = sourceIsPlayerSide ? target.id : source.id
+  const characterId = sourceIsPlayerSide ? source.id : target.id
+  const record = (records[monsterId] ??= {})
+  record[characterId] = (record[characterId] ?? 0) + taken
+}

@@ -1,3 +1,4 @@
+import { SKILL } from '../skills/ids.ts'
 import type { Character, CharacterId } from '../state/types.ts'
 
 /** The stat points of a level 1 character: the first entry of `statpoints.json` (reference db/pre-re/statpoint.yml). */
@@ -11,8 +12,11 @@ export type NewCharacterInput = {
 }
 
 /**
- * A fresh character: a level 1 / job level 1 Novice with every stat at 1, the starting stat points and no skills.
- * HP and SP start at 1; the derived-stats rules own the real maximum, and the caller fills them when it knows it.
+ * A fresh character: a level 1 / job level 1 Novice with every stat at 1 and the starting stat points. HP and SP
+ * start at 1; the derived-stats rules own the real maximum, and the caller fills them when it knows it.
+ *
+ * It knows First Aid: that is a quest skill, which skill points cannot buy (`learnSkill` refuses it), and the
+ * game has no quests, so every character is simply given it (builder's call, for the owner's review).
  */
 export function createCharacter(input: NewCharacterInput): Character {
   return {
@@ -28,11 +32,13 @@ export function createCharacter(input: NewCharacterInput): Character {
     stats: { str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1 },
     statPoints: START_STAT_POINTS,
     skillPoints: 0,
-    skills: {},
+    skills: { [SKILL.NV_FIRSTAID]: 1 },
     equipment: {},
     carried: {},
+    ammo: null,
     hp: 1,
     sp: 1,
+    statuses: {},
     buildPlan: { stats: [], skills: [] },
     skillRules: [],
     restock: [],

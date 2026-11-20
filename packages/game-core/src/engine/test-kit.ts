@@ -1,9 +1,17 @@
 import type { Stat } from '@ro-idle/game-data'
 import type { GameData } from '../data/game-data.ts'
-import { itemId } from '../fight/test-kit.ts'
-import type { Character, EquipmentPiece, GameState } from '../state/types.ts'
+import { startEncounter } from '../fight/encounter.ts'
+import type { EncounterResult, GameEvent } from '../fight/events.ts'
+import { stepEncounter } from '../fight/step.ts'
+import { itemId, monsterOf } from '../fight/test-kit.ts'
+import { createRng } from '../rng.ts'
+import { engageRangeCells } from '../rules/skill-rules.ts'
+import type { Character, Encounter, EquipmentPiece, GameState } from '../state/types.ts'
 import type { Command } from './command-types.ts'
 import { applyCommand } from './commands.ts'
+import { openDraft } from './draft.ts'
+import { worldOver } from './fight-world.ts'
+import { playerFighter } from './fighter.ts'
 import { createNewGame } from './new-game.ts'
 
 /** For tests only: applies commands in turn and fails the test when one is refused. */
@@ -38,6 +46,12 @@ export type Build = {
   stats?: Partial<Record<Stat, number>>
   /** Internal item names; each is given by debug command and worn in its own place. */
   gear?: string[]
+  /** Internal skill names to levels, set by debug command (no points, no prerequisites). */
+  skills?: Record<string, number>
+  /** Internal item names to amounts: given by debug command and carried. */
+  carried?: Record<string, number>
+  /** Internal name of the ammunition to use; unlocked by debug command first. */
+  ammo?: string
 }
 
 /** For tests only: adds a character built entirely through commands; returns the state and the character's id. */
@@ -56,7 +70,33 @@ export function addCharacter(state: GameState, data: GameData, build: Build): { 
     state = play(state, data, { kind: 'debugGiveItem', itemId: itemId(data, name) })
     state = play(state, data, { kind: 'equip', characterId: id, pieceId: pieceOf(state, data, name).id })
   }
+  for (const [name, level] of Object.entries(build.skills ?? {})) {
+    state = play(state, data, { kind: 'debugSetSkill', characterId: id, skillId: skillId(data, name), level })
+  }
+  for (const [name, amount] of Object.entries(build.carried ?? {})) {
+    const carriedId = itemId(data, name)
+    state = play(
+      state,
+      data,
+      { kind: 'debugGiveItem', itemId: carriedId, amount },
+      { kind: 'carryItem', characterId: id, itemId: carriedId, amount }
+    )
+  }
+  if (build.ammo !== undefined) {
+    const ammoId = itemId(data, build.ammo)
+    state = play(state, data, { kind: 'debugUnlockArrow', itemId: ammoId }, { kind: 'equipAmmo', characterId: id, itemId: ammoId })
+  }
+  // The debug changes above may have raised the maximum (a buff skill does not, but Owl's Eye and gear do).
+  const built = characterIn(state, id)
+  state = play(state, data, { kind: 'debugSetLevel', characterId: id, baseLevel: built.baseLevel, jobLevel: built.jobLevel })
   return { state, id }
+}
+
+/** For tests only: the id of a skill by its internal name; fails the test when the data has none. */
+export function skillId(data: GameData, aegisName: string): number {
+  const found = data.skillByName(aegisName)
+  if (found === undefined) throw new Error(`no skill ${aegisName} in the test data`)
+  return found.id
 }
 
 /** For tests only: a level 60 Knight with a Claymore, strong enough to farm `prt_fild08` without ever dying. */
@@ -72,4 +112,32 @@ export function characterIn(state: GameState, id: string): Character {
   const character = state.characters[id]
   if (character === undefined) throw new Error(`no character ${id}`)
   return character
+}
+
+/**
+ * For tests only: character `c1` of the state fights one monster of this kind from the state's clock on, following
+ * its rule list, for at most `forMs`. Gives the events, the encounter as it stands, how it ended, and the state
+ * with what the fight changed outside the encounter (SP is in the encounter; zeny, carried items and statuses
+ * are in the state).
+ */
+export function duel(
+  state: GameState,
+  data: GameData,
+  mobId: number,
+  forMs = 600_000,
+  seed = 1
+): { events: GameEvent[]; encounter: Encounter; result: EncounterResult; state: GameState } {
+  const draft = openDraft(state)
+  const character = characterIn(state, 'c1')
+  const fighter = playerFighter(character, state, data)
+  const engage = engageRangeCells(character, fighter, data)
+  const player = engage > fighter.attackRangeCells ? { ...fighter, engageRangeCells: engage } : fighter
+  const enc = startEncounter([player], [monsterOf(data, mobId)], state.clockMs, data)
+  const stepped = stepEncounter(enc, state.clockMs + forMs, createRng(seed), data, { world: worldOver(draft, data), partyId: 'p1' })
+  return { ...stepped, state: draft.state }
+}
+
+/** For tests only: the state with character `c1` changed as given, without any rule being asked. */
+export function withCharacter(state: GameState, changes: Partial<Character>): GameState {
+  return { ...state, characters: { ...state.characters, c1: { ...characterIn(state, 'c1'), ...changes } } }
 }

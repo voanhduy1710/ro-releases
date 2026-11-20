@@ -1,4 +1,5 @@
-import type { Stat } from '@ro-idle/game-data'
+import { STATS } from '@ro-idle/game-data'
+import type { Stat, Stats } from '@ro-idle/game-data'
 import type { Character, RuleError } from '../state/types.ts'
 import { ruleError } from './rule-error.ts'
 
@@ -11,6 +12,13 @@ export const MAX_STAT = 99
  */
 export function statRaiseCost(current: number): number {
   return 1 + Math.floor((current + 9) / 10)
+}
+
+/** Stat points the stats have cost so far: the sum of every single raise from 1. */
+export function pointsSpent(stats: Stats): number {
+  let spent = 0
+  for (const stat of STATS) for (let value = 1; value < stats[stat]; value++) spent += statRaiseCost(value)
+  return spent
 }
 
 /**

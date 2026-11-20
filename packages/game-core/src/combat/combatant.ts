@@ -1,5 +1,6 @@
 import type { Derived } from '../derive/derived.ts'
 import { shootsAmmo } from '../derive/weapons.ts'
+import { weightState } from '../derive/weight.ts'
 import type { Character, Combatant } from '../state/types.ts'
 
 /**
@@ -10,7 +11,8 @@ import type { Character, Combatant } from '../state/types.ts'
  *   DEX and the weapon level and is worked out per hit (battle.cpp:2545-2562).
  * - Players are rank `Normal`.
  * - `bonuses` is the same object `derived` holds; nothing in a fight changes it.
- * - `outOfAmmo` is set when the weapon shoots and no ammunition is worn.
+ * - `statuses` and `skills` are the character's own objects; a fight never changes them in place.
+ * - `outOfAmmo` is set when the weapon shoots and no ammunition is in use; `overweight` at 90% of the weight limit.
  */
 export function toCombatant(character: Character, derived: Derived): Combatant {
   return {
@@ -54,9 +56,11 @@ export function toCombatant(character: Character, derived: Derived): Combatant {
     attackMotionMs: derived.attackMotionMs,
     attackRangeCells: derived.attackRangeCells,
     bonuses: derived.bonuses,
-    statuses: {},
+    statuses: character.statuses,
     attackersCount: 0,
+    skills: character.skills,
     // A bow or gun with nothing to shoot (battle.cpp:7163-7200).
-    ...(shootsAmmo(derived.weaponType) && character.equipment.ammo === undefined ? { outOfAmmo: true as const } : {})
+    ...(shootsAmmo(derived.weaponType) && character.ammo === null ? { outOfAmmo: true as const } : {}),
+    ...(weightState(derived) === 'over90' ? { overweight: true as const } : {})
   }
 }
