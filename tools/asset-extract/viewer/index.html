@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sprite sheet viewer</title>
+<style>
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: #1c1f24; color: #e6e6e6; }
+  main { max-width: 900px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p { margin: 4px 0 12px; color: #a8adb5; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 10px; }
+  label { display: inline-flex; gap: 6px; align-items: center; }
+  select, input[type=file], button { font: inherit; }
+  canvas { display: block; width: 100%; max-width: 640px; image-rendering: pixelated; border: 1px solid #3a3f47;
+    background: repeating-conic-gradient(#2b2f36 0% 25%, #23262c 0% 50%) 0 0 / 16px 16px; }
+  #info { font-family: ui-monospace, Consolas, monospace; white-space: pre-wrap; color: #a8adb5; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sprite sheet viewer</h1>
+  <p>Pick the <code>.json</code> and <code>.png</code> files of one or more extracted sprites (for example everything
+    in <code>assets-out/monsters</code>). Nothing is uploaded; the files are read in this page.</p>
+  <div class="row">
+    <input id="files" type="file" multiple accept=".json,.png">
+  </div>
+  <div class="row">
+    <label>Sprite <select id="sprite"></select></label>
+    <label>Action <select id="group"></select></label>
+    <label>Facing <select id="direction"></select></label>
+    <label>Head <select id="head"></select></label>
+  </div>
+  <div class="row">
+    <button id="play">Pause</button>
+    <label>Frame <input id="frame" type="range" min="0" max="0" value="0"></label>
+    <label>Speed <select id="speed"><option value="0.25">¼×</option><option value="0.5">½×</option>
+      <option value="1" selected>1×</option><option value="2">2×</option></select></label>
+    <label>Zoom <select id="zoom"><option>1</option><option selected>2</option><option>3</option><option>4</option>
+    </select></label>
+    <label><input id="origin" type="checkbox" checked> show origin</label>
+  </div>
+  <canvas id="stage" width="320" height="320"></canvas>
+  <div id="info"></div>
+</main>
+<script>
+'use strict'
+// Drawing rules, the same ones the game's renderer has to follow:
+// - A layer is [sprite, x, y, mirror, scaleX, scaleY, rotation, tint]; values left off the end are 0, 1, 1, 0, 'ffffffff'.
+// - The image's centre goes at (x, y) from the sprite's origin (the feet). Mirror flips it around that centre,
+//   rotation is in degrees clockwise, tint multiplies each colour channel and the alpha.
+// - A head joins a body at: body anchor − head anchor, using the same action and frame number.
+const DIRECTION_NAMES = ['0 south (front)', '1 south-west', '2 west', '3 north-west', '4 north (back)', '5 north-east',
+  '6 east', '7 south-east']
+const sprites = new Map() // name -> { json, image }
+const $ = (id) => document.getElementById(id)
+const stage = $('stage')
+const ctx = stage.getContext('2d')
+let playing = true
+let frameIndex = 0
+let frameStarted = 0
+
+$('files').addEventListener('change', async (event) => {
+  const byBase = new Map()
+  for (const file of event.target.files) {
+    const base = file.name.replace(/\.(json|png)$/i, '')
+    const pair = byBase.get(base) ?? {}
+    pair[file.name.toLowerCase().endsWith('.json') ? 'json' : 'png'] = file
+    byBase.set(base, pair)
+  }
+  for (const [base, pair] of byBase) {
+    if (!pair.json || !pair.png) continue
+    const json = JSON.parse(await pair.json.text())
+    if (!Array.isArray(json.sprites) || !Array.isArray(json.actions)) continue
+    sprites.set(base, { json, image: await createImageBitmap(pair.png) })
+  }
+  fill($('sprite'), [...sprites.keys()].sort())
+  const heads = [...sprites].filter(([, sprite]) => sprite.json.kind === 'head').map(([name]) => name).sort()
+  fill($('head'), ['(none)', ...heads])
+  spriteChanged()
+})
+
+function fill(select, values, labels = values) {
+  const before = select.value
+  select.replaceChildren(...values.map((value, index) => new Option(labels[index], value)))
+  if (values.map(String).includes(before)) select.value = before
+}
+
+function current() { return sprites.get($('sprite').value) }
+
+function spriteChanged() {
+  const sprite = current()
+  if (!sprite) return
+  fill($('group'), [...new Set(sprite.json.actions.map((action) => action.group))])
+  groupChanged()
+}
+
+function groupChanged() {
+  const sprite = current()
+  const directions = sprite.json.actions.filter((action) => action.group === $('group').value)
+    .flatMap((action) => action.directions).sort((a, b) => a - b)
+  fill($('direction'), directions, directions.map((direction) => DIRECTION_NAMES[direction] ?? String(direction)))
+  restart()
+}
+
+function restart() { frameIndex = 0; frameStarted = performance.now() }
+
+function findAction(sprite, group, direction) {
+  return sprite.json.actions.find((action) => action.group === group && action.directions.includes(direction))
+}
+
+function tinted(sprite, rect, tint) {
+  // Multiplies the frame by the tint colour on a scratch canvas, keeping the frame's own transparency.
+  const [x, y, width, height] = rect
+  const scratch = new OffscreenCanvas(Math.max(1, width), Math.max(1, height))
+  const scratchCtx = scratch.getContext('2d')
+  scratchCtx.drawImage(sprite.image, x, y, width, height, 0, 0, width, height)
+  scratchCtx.globalCompositeOperation = 'multiply'
+  scratchCtx.fillStyle = '#' + tint.slice(0, 6)
+  scratchCtx.fillRect(0, 0, width, height)
+  scratchCtx.globalCompositeOperation = 'destination-in'
+  scratchCtx.drawImage(sprite.image, x, y, width, height, 0, 0, width, height)
+  return scratch
+}
+
+function drawFrame(sprite, frame, offsetX, offsetY) {
+  for (const [index, x, y, mirror = 0, scaleX = 1, scaleY = 1, rotation = 0, tint = 'ffffffff'] of frame.layers) {
+    const rect = sprite.json.sprites[index]
+    const [sx, sy, width, height] = rect
+    ctx.save()
+    ctx.translate(offsetX + x, offsetY + y)
+    ctx.rotate(rotation * Math.PI / 180)
+    ctx.scale(mirror ? -scaleX : scaleX, scaleY)
+    ctx.globalAlpha = parseInt(tint.slice(6, 8), 16) / 255
+    if (tint.slice(0, 6) === 'ffffff') {
+      ctx.drawImage(sprite.image, sx, sy, width, height, -width / 2, -height / 2, width, height)
+    } else {
+      ctx.drawImage(tinted(sprite, rect, tint), -width / 2, -height / 2)
+    }
+    ctx.restore()
+  }
+}
+
+function draw(now) {
+  requestAnimationFrame(draw)
+  const sprite = current()
+  if (!sprite) return
+  const group = $('group').value
+  const direction = Number($('direction').value)
+  const action = findAction(sprite, group, direction)
+  if (!action || action.frames.length === 0) return
+
+  const delay = action.delayMs / Number($('speed').value)
+  if (playing && now - frameStarted >= delay) {
+    frameIndex += Math.floor((now - frameStarted) / delay)
+    frameStarted = now
+  }
+  frameIndex %= action.frames.length
+  $('frame').max = action.frames.length - 1
+  if (playing) $('frame').value = frameIndex
+  const frame = action.frames[frameIndex]
+
+  const zoom = Number($('zoom').value)
+  const size = Math.round(640 / zoom)
+  if (stage.width !== size) { stage.width = size; stage.height = size }
+  ctx.imageSmoothingEnabled = false
+  ctx.clearRect(0, 0, size, size)
+  const originX = Math.round(size / 2)
+  const originY = Math.round(size * 0.7)
+  drawFrame(sprite, frame, originX, originY)
+
+  let headNote = ''
+  const head = sprites.get($('head').value)
+  if (head && sprite.json.kind === 'body') {
+    const headAction = findAction(head, group, direction)
+    const headFrame = headAction?.frames[frameIndex % (headAction.frames.length || 1)]
+    const bodyAnchor = frame.anchors?.[0]
+    const headAnchor = headFrame?.anchors?.[0]
+    if (headFrame && bodyAnchor && headAnchor) {
+      drawFrame(head, headFrame, originX + bodyAnchor[0] - headAnchor[0], originY + bodyAnchor[1] - headAnchor[1])
+    } else {
+      headNote = '\nhead not drawn: it has no frame or anchor for this action and facing'
+    }
+  }
+
+  if ($('origin').checked) {
+    ctx.fillStyle = '#ff3b6b'
+    ctx.fillRect(originX - 4, originY, 9, 1)
+    ctx.fillRect(originX, originY - 4, 1, 9)
+  }
+  const sound = frame.sound === undefined ? '' : `  event: ${sprite.json.sounds[frame.sound]}`
+  $('info').textContent = `${sprite.json.name} (${sprite.json.kind})  sheet ${sprite.json.width}×${sprite.json.height}` +
+    `  ${sprite.json.sprites.length} images\n${group}, facing ${direction}: frame ${frameIndex + 1} of ` +
+    `${action.frames.length}, ${action.delayMs} ms per frame, ${frame.layers.length} layers${sound}${headNote}`
+}
+
+$('sprite').addEventListener('change', spriteChanged)
+$('group').addEventListener('change', groupChanged)
+$('direction').addEventListener('change', restart)
+$('play').addEventListener('click', () => {
+  playing = !playing
+  $('play').textContent = playing ? 'Pause' : 'Play'
+  frameStarted = performance.now()
+})
+$('frame').addEventListener('input', () => {
+  playing = false
+  $('play').textContent = 'Play'
+  frameIndex = Number($('frame').value)
+})
+requestAnimationFrame(draw)
+</script>
+</body>
+</html>

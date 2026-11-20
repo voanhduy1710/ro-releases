@@ -3,13 +3,63 @@
 Turns the RO client's archives into PNG sprite sheets and JSON for the game. Reads `RO_CLIENT_DIR`
 (default `F:/TrinityRO`), writes `assets-out/` (git-ignored). Nothing here may ever be committed as art.
 
+## Commands
+
+```
+pnpm assets:extract all                         monsters, items and players
+pnpm assets:extract monsters [--names A,B]      monsters/<AegisName>.png + .json
+pnpm assets:extract items [--names 501,Name]    items/<id>.png (24×24 inventory icon)
+pnpm assets:extract players                     players/<Job>_<m|f>.png + .json, players/head_<style>_<m|f>.png + .json
+   --out <folder>      write somewhere else
+   --directions all    keep all eight facings (default: only the ones the fight screen draws)
+```
+
+Without `--names`, the monster and item lists come from `packages/game-data/data/mobs.json` and `items.json`
+(`pnpm data:import`), or, when those do not exist yet, straight from the reference's Pre-Renewal YAML files.
+
+Every run also updates `manifest.json` (what exists and where, per monster name / item id / job) and
+`gap-report.json` (wanted, found, coverage, each missing thing with the reason, format versions met). Each command
+rewrites only its own section. Missing art never fails the run.
+
+To check sprites by eye, open `viewer/index.html` in a browser and pick the `.json` and `.png` files.
+
+## Sheet format (`format: 1`)
+
+One PNG per sprite plus a JSON beside it (TypeScript types: `SheetJson` in `src/sprite/sheet.ts`).
+
+- `sprites`: rectangles in the PNG, `[x, y, width, height]`. Frames are stored whole, never trimmed, with one
+  transparent pixel around each.
+- `actions`: `{ group, directions, delayMs, frames }`. One entry per distinct animation; facings that play the same
+  frames are listed together in `directions`. Facing 0 looks toward the viewer (south), then clockwise seen from
+  above: 1 south-west, 2 west, 3 north-west, 4 north (back view), 5 north-east, 6 east, 7 south-east.
+- Groups — monsters: `idle`, `walk`, `attack`, `hurt`, `die`, then `extra1…` (pets and some bosses have more).
+  Players and heads: `idle`, `walk`, `sit`, `pickup`, `ready`, `attack1`, `hurt`, `freeze1`, `die`, `freeze2`,
+  `attack2`, `attack3`, `cast`.
+- A frame is `{ layers, sound?, anchors? }`. Draw the layers in order.
+- A layer is `[sprite, x, y, mirror, scaleX, scaleY, rotation, tint]`; values left off the end are `0, 1, 1, 0,
+  "ffffffff"`. Put the centre of the image at `(x, y)` from the sprite's origin (its feet), flip around that centre
+  when `mirror` is 1, rotate clockwise by `rotation` degrees, multiply colour and alpha by `tint` (`rrggbbaa`).
+  Many monsters use extra layers with scale and alpha for glows and after-images, so the renderer needs all of it.
+- `sound` indexes `sounds`. The name `atk` is not a sound: it marks the frame on which the hit lands.
+- `anchors` join sprites: draw a head at `body anchor − head anchor`, using the same group, facing and frame
+  number. Bodies and heads are separate sheets; the viewer's "Head" box shows the join.
+- `delayMs` is the file's own speed. The client replaces it for attacks (by attack speed) and walking.
+- In `idle` and `sit`, player bodies and heads have three frames that are head turns, not
+  an animation: show frame 0.
+
+Default facings: monsters 0 and 7 (monster files hold only a front and a back view plus mirrors: facing 0 = 1,
+6 = 7), players and heads 0, 3, 4, 5. Images used only by other facings are left out of the PNG.
+
+Pixels come out with the palette stored in each sprite file. Hair and clothes dyes (`data\palette\`, `pal.grf`) are
+not applied.
+
 ## What was verified about the archives on 2026-11-20
 
 | Archive | Size | Files | Notes |
 |---|---|---|---|
 | `data.grf` | 2,615,452,833 bytes | 97,395 | kRO base, January 2020 |
 | `rdata.grf` | 1,192,609,840 bytes | 50,734 | newer additions; wins over `data.grf` |
-| `Trinity.grf` | 1,199,452,912 bytes | 45,751 | private server extras; not used |
+| `Trinity.grf` | 3,960,982,509 bytes | 45,751 | private server extras; not used |
 | `pal.grf`, `hair-dyes.grf` | ~80 MB | ~175,000 | palettes |
 
 - Header is 46 bytes: 15-byte signature `Master of Magic`, 15-byte key, then four little-endian uint32: file table
@@ -19,8 +69,17 @@ Turns the RO client's archives into PNG sprite sheets and JSON for the game. Rea
   uint32 real size, 1 flag byte, uint32 data offset (relative to byte 46). Flag 1 = plain file, zlib-compressed.
   All entries in `data.grf` and `rdata.grf` have flag 1 (no encryption).
 - Offsets must be read unsigned: `data\prontera.gat` (2,446,094 bytes) sits at offset 2,596,646,474.
-- Folder names are Korean: monsters `data\sprite\몬스터\`, player bodies and heads `data\sprite\인간족\`, items
-  `data\sprite\아이템\`, headgear `data\sprite\악세사리\`, shields `data\sprite\방패\`, UI art
-  `data\texture\유저인터페이스\`.
-- `data\sprite\몬스터\anubis.spr` is 10,764 bytes and starts with `SP 01 02`; `anubis.act` is 56,508 bytes and
-  starts with `AC 05 02`.
+- Folder names are Korean: monsters `data\sprite\몬스터\`, player bodies `data\sprite\인간족\몸통\<남|여>\` and heads
+  `data\sprite\인간족\머리통\<남|여>\` (남 = male, 여 = female), items `data\sprite\아이템\`, headgear
+  `data\sprite\악세사리\`, shields `data\sprite\방패\`, UI art `data\texture\유저인터페이스\`, item icons
+  `data\texture\유저인터페이스\item\*.bmp` (magenta = transparent).
+- `data\sprite\몬스터\anubis.spr` is 469,445 bytes and starts with `SP 01 02` (version 2.1); `anubis.act` is
+  56,508 bytes and starts with `AC 05 02` (version 2.5).
+- Every monster, body and head sprite is SPR 2.1 (packed runs of index 0; palette in the last 1,024 bytes). ACT
+  versions met: 2.1, 2.3, 2.4, 2.5 across the whole monster folder; 2.3–2.5 among Pre-Renewal monsters.
+- Id → file name tables are compiled Lua 5.1 in `data\luafiles514\lua files\datainfo\`: `npcidentity.lub`
+  (`jobtbl`: `JT_PORING = 1002`), `jobname.lub` (`JobNameTable[id] = sprite name`), `iteminfo.lub`
+  (`tbl[id].identifiedResourceName` = icon name). `src/lua/lub.ts` runs their table constructors; no decompiler is
+  needed. `data\idnum2itemresnametable.txt` is the older item table and is used for ids `iteminfo` lacks.
+- Guardians, the Emperium and treasure chests are 3D models (`.gr2`) in the client, not sprites.
+- Some item icons the kRO archives lack are present in `Trinity.grf` (for example Assassin Mask, id 5054).
