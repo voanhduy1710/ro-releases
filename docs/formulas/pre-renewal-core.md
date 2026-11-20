@@ -131,7 +131,46 @@ Maximize Power makes `min = max`.
 `battle_calc_magic_attack` in `battle.cpp`. Expected shape: `rnd(MATK min, MATK max) × skill ratio`, reduced by
 `MDEF` as a percentage and soft `MDEF2` as a flat amount, then element and card modifiers.
 
+## Monster stats — read
+
+`status.cpp:2600` (`status_calc_misc`), `2775` (`status_calc_mob_`), `mob.cpp:5104–5226` (database load).
+
+- With no special state (no level-up, size change, guardian, slave) the monster's status is copied straight from
+  the database (`status.cpp:2830–2836`). HP, STR…LUK, Attack, Attack2, Defense, MagicDefense, range, element and
+  its level, delays all come from `mob_db` as they are.
+- `hit = level + DEX`, `flee = level + AGI` (both clamped to at least 1), `def2 = VIT`,
+  `mdef2 = INT + VIT/2` (`status.cpp:2735–2751`). Anubis: hit 152, flee 140, def2 10, mdef2 87.
+- `matk = INT + (INT/7)²` to `INT + (INT/5)²` (`status.cpp:2735–2737`), the same as for players.
+- Critical and perfect dodge are 0: `enable_critical: 17` and `enable_perfect_flee: 1` only include players and
+  homunculi, so `cri` and `flee2` are set to 0 (`status.cpp:2754–2766`).
+- Base attack (`batk`) is 0: `enable_baseatk: 0x9` is players and homunculi only (`status.cpp:2424–2430`). A
+  monster's hit is `rnd between Attack and Attack2` (`battle.cpp:2530–2538`, the minimum is lowered to the maximum
+  if it is above it) plus 0.
+- The monster's attack element is Neutral: `mob.cpp` never sets `rhw.ele`, and the weapon is bare-hand-like.
+  Its own element (`def_ele`, `ele_lv`) is the database's Element and level (`mob.cpp:5322–5341`).
+
+## Exp, drops and death penalty — read
+
+`mob.cpp:3105–3230` and `3326–3355` (`mob_dead`), `4808` (`mob_drop_adjust`), `2818` (`mob_getdroprate`),
+`pc.cpp:9999–10050` (`pc_dead`), `conf/battle/exp.conf`, `drops.conf`.
+
+- **Exp.** The database exp is multiplied by `base_exp_rate` / `job_exp_rate` (100) and cut to a whole number when
+  the database loads (`mob.cpp:5077`, `5086`). A lone killer has a 100% share, so he gets exactly that (the
+  `exp_bonus_attacker` 25% only applies from two attackers on). There is no Pre-Renewal level-difference rule: the
+  level penalty sits inside `#ifdef RENEWAL_EXP` (`mob.cpp:3211`).
+- **Drop rate.** Each normal line is `rate × item_rate / 100`, kept between 1 and 10,000, applied when the database
+  loads (`mob_drop_adjust`, `mob.cpp:4808–4820`). Cards, equipment, healing, usable and common items each have
+  their own `item_rate_*` setting in `drops.conf`; all are 100, and the game has one `dropRate` for all of them.
+  `mob_getdroprate` adds nothing at defaults (`drops_by_luk` 0, no bonus items, `mob_size_influence` off) and caps
+  at 10,000, minimum 1 (`mob.cpp:2879–2886`). The 90% `drop_rate_cap` only matters when a bonus raises a rate.
+- **Drop order.** One `rnd() % 10000 >= rate` roll per line, in database order; a pass drops one item
+  (`mob.cpp:3326–3355`). MVP lines are rolled separately for the MVP player only.
+- **Death penalty.** `death_penalty_type: 1`, base and job `100` (= 1%): the penalty is 1% of the exp the *current
+  level needs* (`pc_nextbaseexp`, `pc_nextjobexp`), cut to a whole number, never more than the exp held
+  (`pc.cpp:10019–10039`). Novices lose nothing (`pc.cpp:10000`), and nothing is lost at the maximum level
+  (`death_penalty_maxlv: 0`). Zeny penalty is 0.
+
 ## Not yet covered
 
-Exp and level-up, stat point costs, drop rolls, weight, cast time and skill delay, status effect chances and
-durations, monster AI modes, exp sharing in parties. All are needed in stage 2 or 3 and are read then.
+Level-up and stat point costs, weight, cast time and skill delay, status effect chances and durations, monster AI
+modes, exp sharing in parties, MVP exp and drops. All are needed in stage 2 or 3 and are read then.

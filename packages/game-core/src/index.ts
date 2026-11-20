@@ -4,3 +4,50 @@ export { createGameData } from './data/game-data.ts'
 export type { GameData } from './data/game-data.ts'
 export * from './state/types.ts'
 export type { BonusSet } from './equipment/bonus-set.ts'
+export { createCharacter } from './character/create.ts'
+export { statRaiseCost, raiseStat } from './character/stat-points.ts'
+export { learnSkill } from './character/skill-points.ts'
+export { gainExp } from './character/exp.ts'
+export type { GainExpResult } from './character/exp.ts'
+export { isRuleError } from './character/rule-error.ts'
+export { monsterCombatant } from './combat/monster.ts'
+export { killExp, deathPenalty } from './rewards/exp.ts'
+export { rollDrops, dropChance } from './rewards/drops.ts'
+export type { DroppedItem } from './rewards/drops.ts'
+export { canWear } from './equipment/wear.ts'
+export { collectBonuses } from './equipment/collect.ts'
+export { evalAmount } from './equipment/amounts.ts'
+export { evalCondition } from './equipment/conditions.ts'
+export { effectContext, wornPieces, pieceIn, isTwoHanded, WORN_ORDER } from './equipment/worn.ts'
+export type { EffectContext, WornPiece } from './equipment/worn.ts'
+export {
+  emptyBonusSet,
+  addBonus,
+  bonusValue,
+  hasBonus,
+  bonusElement,
+  modifierFor,
+  modifierExactly,
+  appliesTo,
+  statBonus,
+  bonusRecords,
+  refineBonus,
+  grantedSkillLevel,
+  triggerMatches
+} from './equipment/bonus-set.ts'
+export type {
+  BonusTable,
+  RefineBonus,
+  ResolvedBonus,
+  ResolvedBonusEffect,
+  TriggeredModifier,
+  AttackKind
+} from './equipment/bonus-set.ts'
+export type {
+  BonusSource,
+  TotalKind,
+  FlagKind,
+  ElementKind,
+  KeyedKind,
+  RecordKind
+} from './equipment/bonus-homes.ts'
