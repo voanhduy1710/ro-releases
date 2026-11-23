@@ -10,6 +10,7 @@ import { refuse } from './command-kit.ts'
 import type { Command, CommandResult } from './command-types.ts'
 import { openDraft, putParty } from './draft.ts'
 import type { Draft } from './draft.ts'
+import { writeBackPlayers } from './write-back.ts'
 
 /** The commands that send a party somewhere. */
 
@@ -52,10 +53,13 @@ export function setPartyMap(state: GameState, data: GameData, command: Extract<C
   const waiting = party.activity.kind === 'idle' || party.activity.kind === 'held'
   if (party.targetMap === map && !waiting) return { state, error: null }
 
+  const draft = openDraft(state)
+  if (party.encounter !== null) writeBackPlayers(draft, party.encounter)
+
   const travels = party.activity.kind === 'travelling'
   const inTown = !travels && isTown(data, party.location)
   const town = map === null ? party.town : (townOf(data, map) ?? party.town)
-  const someoneDead = party.members.some((id) => (state.characters[id]?.hp ?? 1) <= 0)
+  const someoneDead = party.members.some((id) => (draft.state.characters[id]?.hp ?? 1) <= 0)
 
   let activity: PartyActivity
   if (inTown) {
@@ -68,7 +72,6 @@ export function setPartyMap(state: GameState, data: GameData, command: Extract<C
     activity = travelling(route, 'map', state.clockMs)
   }
 
-  const draft = openDraft(state)
   const sent: Party = { ...party, targetMap: map, town, location: here, activity, encounter: null }
   putParty(draft, sent)
   return { state: draft.state, error: null }

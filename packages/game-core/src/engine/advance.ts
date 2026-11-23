@@ -17,6 +17,7 @@ import { giveExp } from './grant-exp.ts'
 import type { PartyRun, Run } from './party-run.ts'
 import { monsterFighters, pickEncounter } from './spawn.ts'
 import { arrive, goToTown, lookForNextFight, serveInTown } from './trips.ts'
+import { writeBackPlayers } from './write-back.ts'
 
 export type AdvanceOptions = {
   /**
@@ -174,7 +175,7 @@ function beginFight(run: Run, partyRun: PartyRun): void {
 function endFight(run: Run, partyRun: PartyRun, enc: Encounter, result: Exclude<EncounterResult, 'ongoing'>): void {
   const party = partyRun.party
   const atMs = enc.nowMs
-  writeBack(run, enc)
+  writeBackPlayers(run.draft, enc)
   if (result === 'playersWon') giveRewards(run, partyRun, enc, atMs)
   if (result === 'playersDead') takeDeathPenalty(run, partyRun, enc, atMs)
   partyRun.events?.push({ kind: 'encounterEnd', atMs, partyId: party.id, result })
@@ -188,15 +189,6 @@ function endFight(run: Run, partyRun: PartyRun, enc: Encounter, result: Exclude<
  * The HP, SP and statuses the fighters have at the end of the fight become the characters'. Nothing heals between
  * fights but potions, skills, sitting and the town.
  */
-function writeBack(run: Run, enc: Encounter): void {
-  for (const fighter of enc.players) {
-    const character = run.draft.state.characters[fighter.id]
-    if (character === undefined) continue
-    if (character.hp === fighter.hp && character.sp === fighter.sp && character.statuses === fighter.statuses) continue
-    putCharacter(run.draft, { ...character, hp: fighter.hp, sp: fighter.sp, statuses: fighter.statuses })
-  }
-}
-
 /**
  * Exp and drops for every monster of a won fight, in the fight's monster order. The whole exp goes to the
  * party's one fighter (stage 4 Task 2 shares it by `enc.damageBy`); drops go to the shared storage.

@@ -25,6 +25,7 @@ Stage 2 — rules core (branch stage-2-rules-core, plan docs/superpowers/plans/2
 Stage 3 — first playable APK (branch stage-3-first-playable, plan docs/superpowers/plans/2026-11-20-stage-3-first-playable.md)
 
 - ✅ Review H1: new characters get editable potion/rest defaults (HP rest <90%, SP rest <20%, carried Red Potion <30% HP); thresholds in tuning.ts, builder defaults for owner review. Seed-7 untouched Novice rests and levels over an hour on prt_fild08; Node proof pins updated for intentional rule changes. This does not guarantee no deaths against stronger monsters with all 48 initial stat points unspent.
+- ✅ Review H2: map changes and return-to-town commands write live encounter HP/SP/statuses back before discarding the encounter; no free heal. Frozen-input regressions cover both destinations; 22 focused tests pass.
 
 Lead Dev bot's instructions for stage 3 (2026-11-21): build first what needs nothing from the owner; make screen
 mockups and send them to the Lead Dev bot; if the owner has not answered when the rules are done, build screens from
