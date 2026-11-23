@@ -1,5 +1,6 @@
 import type { GameData } from '../data/game-data.ts'
-import { isUsableItem } from '../items/consumables.ts'
+import { isUsableItem, itemHealing } from '../items/consumables.ts'
+import type { Rng } from '../rng.ts'
 import '../skills/all.ts'
 import { aimOf, skillProblem, skillReachCells } from '../skills/pipeline.ts'
 import { skillHandler } from '../skills/registry.ts'
@@ -13,6 +14,8 @@ import { tuning } from '../tuning.ts'
  */
 
 const ATTACK: RuleAction = { kind: 'attack' }
+// Eligibility uses the healing range's upper endpoint; actual potion rolls still come only from the fight RNG.
+const HEAL_PREVIEW: Rng = { next: () => 0, int: (_min, max) => max, chance: (rate) => rate > 0, state: () => 0 }
 
 /** What the chooser may count on besides the character and the fight. */
 export type RuleMeans = {
@@ -87,7 +90,10 @@ function possible(
     case 'item': {
       if (encounter === null || !means.items || (character.carried[action.itemId] ?? 0) <= 0) return false
       const item = data.item(action.itemId)
-      return item !== undefined && isUsableItem(item)
+      if (item === undefined || !isUsableItem(item)) return false
+      if (actor.hp >= actor.maxHp && actor.sp >= actor.maxSp) return false
+      const healing = itemHealing(item, actor, character, HEAL_PREVIEW, data)
+      return (actor.hp < actor.maxHp && healing.hp > 0) || (actor.sp < actor.maxSp && healing.sp > 0)
     }
     case 'skill':
       return encounter !== null && skillProblem(character, actor, action, encounter, data, means.zeny) === null
