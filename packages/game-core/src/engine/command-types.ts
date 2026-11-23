@@ -1,4 +1,5 @@
 import type { Stat } from '@ro-idle/game-data'
+import type { GameEvent } from '../fight/events.ts'
 import type { Character, CharacterId, GameState, ItemInstanceId, PartyId, RestockRule, SkillRule, WornSlot } from '../state/types.ts'
 
 /**
@@ -52,12 +53,21 @@ export type Command =
    */
   | { kind: 'sell'; itemId: number; amount: number }
   | { kind: 'sell'; pieceId: ItemInstanceId }
-  /**
-   * Stand-in until stage 5's job quests: changes a Novice at job level 10 with Basic Skill 9 into a 1st job at
-   * once (one of `jobChangeOptions`). Job level 1, job exp 0, skill points kept, HP and SP filled; worn pieces
-   * the new job may not wear come off. Anything else is refused with `rule: notYet`.
-   */
+  /** Stage 3's stand-in job change, kept so old callers get a clear answer: always refused with `rule: useStartJobChange`. */
   | { kind: 'changeJob'; characterId: CharacterId; job: string }
+  /**
+   * Starts a job change quest (`jobs/job-change-table.ts`): the items are taken from the shared storage and the fee
+   * from the purse at once, then the character waits `waitMs` of game time (also while the app is closed) away from
+   * its party, and becomes `toJob` at job level 1 with its quest skills. Changes with no wait (the transcendent
+   * path) happen at once. Refused with `rule:` `alreadyChanging`, `wrongJob`, `wrongGender`, `levelTooLow`,
+   * `jobLevelTooLow`, `basicSkillTooLow`, `unspentSkillPoints`, `missingItems`, `useRebirth`, or `notEnoughZeny`.
+   */
+  | { kind: 'startJobChange'; characterId: CharacterId; toJob: string }
+  /**
+   * Rebirth (npc/jobs/valkyrie.txt): a normal 2nd job at base level 99 and job level 50 pays 1,285,000 zeny and after
+   * 8 hours is a High Novice at level 1 with 100 stat points; refused like `startJobChange`.
+   */
+  | { kind: 'rebirth'; characterId: CharacterId }
   /** Switches the debug commands on or off. */
   | { kind: 'setDebug'; on: boolean }
   /**
@@ -166,4 +176,9 @@ export type CommandError =
   | { kind: 'rule'; rule: string; message: string }
 
 /** The state after the command, or the very state given when it was refused. */
-export type CommandResult = { state: GameState; error: CommandError | null }
+export type CommandResult = {
+  state: GameState
+  error: CommandError | null
+  /** What the command set going, for the log (`jobChangeStarted`, `jobChanged`); absent for most commands. */
+  events?: GameEvent[]
+}

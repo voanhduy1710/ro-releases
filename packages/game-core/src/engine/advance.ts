@@ -20,6 +20,7 @@ import { arrive, goToTown, lookForNextFight, serveInTown } from './trips.ts'
 import { writeBackPlayers } from './write-back.ts'
 import {nextPartyStatusAt,tickPartyStatuses} from './party-statuses.ts'
 import {repairGear} from '../statuses/gear-break.ts'
+import { finishJobChanges } from './command-job.ts'
 
 export type AdvanceOptions = {
   /**
@@ -68,7 +69,9 @@ export function advance(
     const encounter = party.encounter === null ? null : openEncounter(party.encounter)
     runs.push({ party: { ...party, encounter }, dueAt, events: listened ? events : null })
   }
-  if (runs.length === 0) return { state: { ...state, clockMs: until }, events }
+  // Job changes due by `until` end after the parties' turn: a waiting character is in no party (command-job.ts).
+  const jobEvents = options.collectEvents !== false ? events : null
+  if (runs.length === 0) return { state: finishJobChanges({ ...state, clockMs: until }, data, until, jobEvents), events }
 
   const draft = openDraft(state)
   const run: Run = { draft, data, rng: createRng(state.rngState), world: worldOver(draft, data) }
@@ -86,7 +89,7 @@ export function advance(
   for (const done of runs) putParty(run.draft, done.party)
   run.draft.state.clockMs = until
   run.draft.state.rngState = run.rng.state()
-  return { state: run.draft.state, events }
+  return { state: finishJobChanges(run.draft.state, data, until, jobEvents), events }
 }
 
 /**

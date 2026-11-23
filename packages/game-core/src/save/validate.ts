@@ -127,7 +127,8 @@ function characterProblem(character: unknown, path: string, id: string): string 
     sameId(character, path, id) ??
     fields(get(character, 'stats'), `${path}.stats`, STATS) ??
     statusesProblem(get(character, 'statuses'), `${path}.statuses`) ??
-    copiedSkillProblem(get(character, 'copiedSkill'), `${path}.copiedSkill`)
+    copiedSkillProblem(get(character, 'copiedSkill'), `${path}.copiedSkill`) ??
+    jobChangeProblem(character, path)
   if (problem !== null) return problem
   const rules = skillRulesProblem(get(character, 'skillRules'))
   return rules === null ? null : `${path}.skillRules: ${rules}`
@@ -141,6 +142,19 @@ function copiedSkillProblem(copied: unknown, path: string): string | null {
   const skillId = get(copied, 'skillId'), level = get(copied, 'level')
   if (!Number.isSafeInteger(skillId) || (skillId as number) < 1) return `${path}.skillId: expected a positive skill id`
   if (!Number.isSafeInteger(level) || (level as number) < 1 || (level as number) > 10) return `${path}.level: expected a whole level from 1 to 10`
+  return null
+}
+
+/** `Character.jobChange`: absent, null, or a job name and a whole game time; `advancedJob`: absent, null or text. */
+function jobChangeProblem(character: unknown, path: string): string | null {
+  const advanced = get(character, 'advancedJob')
+  if (advanced !== undefined && advanced !== null && typeof advanced !== 'string') return `${path}.advancedJob: expected text or null`
+  const change = get(character, 'jobChange')
+  if (change === undefined || change === null) return null
+  const problem = fields(change, `${path}.jobChange`, { toJob: 'string', readyAtMs: 'number' })
+  if (problem !== null) return problem
+  const ready = get(change, 'readyAtMs')
+  if (!Number.isSafeInteger(ready) || (ready as number) < 0) return `${path}.jobChange.readyAtMs: expected a nonnegative whole time`
   return null
 }
 

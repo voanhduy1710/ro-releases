@@ -132,6 +132,16 @@ export type Character = {
    * nothing copied. Optional, so saves written before stage 5 stay valid (`normalizeCopiedSkills` tidies it).
    */
   copiedSkill?: { skillId: number; level: number } | null
+  /**
+   * A job change under way (`startJobChange`, `rebirth`): the character becomes `toJob` when the game clock reaches
+   * `readyAtMs`, also during offline catch-up. Absent or null: none. Optional, so older saves stay valid.
+   */
+  jobChange?: { toJob: string; readyAtMs: number } | null
+  /**
+   * After Rebirth, the transcendent job the old 2nd job leads to (RO's ADVJOB, npc/jobs/valkyrie.txt:148-150);
+   * it fixes the High 1st job and the transcendent job on offer. Absent or null: not reborn.
+   */
+  advancedJob?: string | null
 }
 
 /** A place on the character. Unlike `EquipSlot`, the two accessory places are told apart. */

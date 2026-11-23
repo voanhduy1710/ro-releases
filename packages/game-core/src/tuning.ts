@@ -11,6 +11,15 @@ export const tuning = {
   cartAlwaysFull: true,
   /** Plan default: broken player gear (Over Thrust, Meltdown-like breaks) repairs itself when the party next rests. */
   gearRepairsAtRest: true,
+  /** Owner's rule (design 6.9): how long a job change waits, in game time: 1st job, 2nd job, Rebirth. */
+  jobChangeWaitMs: { first: 3_600_000, second: 14_400_000, rebirth: 28_800_000 },
+  /**
+   * Builder's call (plan Task 14): a character waiting on a job change leaves its party and cannot fight; when the
+   * wait ends it stands in a party of its own in `startingTown`, and the player sends it out again by hand.
+   */
+  jobChangeAwayDuringWait: true,
+  /** Plan default: quest skills (F_GetPlatinumSkills, npc/other/Global_Functions.txt:664) come free with the job. */
+  questSkillsFree: true,
   /** Plan default: Throw Stone needs no stone (fetching stones is a chore). */
   throwStoneNeedsStone: false,
   /** Plan default, same split as pre-renewal battle_range_type and stage-4 rows. */
