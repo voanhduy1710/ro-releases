@@ -1,5 +1,19 @@
 # Task list
 
+## 2026-11-24 — "stage 5 skill effects for the Archer, Merchant and Thief job lines (Opus)" (coordinator)
+
+Workspace opus-skills, branch from codex-parallel 8a7955c. Plan/claim: docs/superpowers/plans/2026-11-24-opus-skills-work.md
+
+- Claim file written and committed first
+- Archer line: Hunter, Bard, Dancer, Sniper, Minstrel/Clown, Gypsy (+ Charge Arrow leftover)
+- Merchant line: Blacksmith, Alchemist, Whitesmith/Mastersmith, Creator/Biochemist (+ Pushcart, Cart Revolution, Crazy Uproar)
+- Thief line: Assassin, Rogue, Assassin Cross, Stalker (+ Steal, Hiding, Detoxify, Sand Attack, Stone Fling)
+- Formulas from rAthena reference only, ref line comments, one reference-valued test per skill
+- Save written version stays 2; new persisted fields via idempotent helper
+- Per job: typecheck + full tests green, review, local commit; no push/merge
+- Open owner decisions: plan default, marked ⚠️
+- Report every ~3 jobs and at the end
+
 ## 2026-11-21 — "Start implementing according to the plan" (stage 2 onward; relayed by Minh Nguyệt, the Lead Dev bot)
 
 Models: Fable for hard tasks, Sonnet for the rest. Branch per stage, local commits, no push. Report to the Lead Dev
