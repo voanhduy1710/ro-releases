@@ -160,3 +160,19 @@ Appended per job.
 - Environment: worker worktrees were first created by the Agent tool under `C:\rAthena\.claude\worktrees`; all four
   were removed after integration (junctions unlinked first, `C:\rAthena\reference` intact), the empty `.claude`
   folder and the worker branches deleted. No tracked file in `C:\rAthena` was touched.
+
+## Acolyte line claim — 2026-11-24 (second dispatch)
+
+The coordinator moved stage 5 Task 9 (Acolyte line) from Codex to this branch; Codex keeps only the Mage line
+(High Wizard, Sage, Professor). Same rules as above.
+
+| Job | Claimed paths |
+|---|---|
+| Acolyte leftovers | `skills/acolyte.ts`: AL_RUWACH, AL_PNEUMA, AL_DECAGI, AL_CRUCIS (AL_CURE already done by Codex); tests in `skills/second/acolyte-leftovers.test.ts` |
+| Priest | `skills/second/priest.ts`, `statuses/jobs/priest.ts`, test (incl. ALL_RESURRECTION) |
+| High Priest | `skills/second/high-priest.ts`, `statuses/jobs/high-priest.ts`, test |
+| Monk | `skills/second/monk.ts`, `statuses/jobs/monk.ts`, test |
+| Champion | `skills/second/champion.ts`, `statuses/jobs/champion.ts`, test |
+
+Skip list in these trees: AL_TELEPORT, AL_WARP, AL_HOLYWATER, MO_BODYRELOCATION, HP_BASILICA. Worker worktrees, if
+any, live under this workspace (`.wt/`, excluded), never under `C:\rAthena`.

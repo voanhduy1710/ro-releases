@@ -1,5 +1,16 @@
 # Task list
 
+## 2026-11-24 — "Acolyte line — Priest, Monk, High Priest, Champion (plus Acolyte first-job leftovers)" (coordinator)
+
+- ✅ Claim recorded in docs/superpowers/plans/2026-11-24-opus-skills-work.md and committed
+- Acolyte first-job leftovers: Ruwach, Pneuma, Decrease AGI, Signum Crucis
+- Priest
+- Monk
+- High Priest
+- Champion
+- Per job: reference-cited formulas, reference-valued tests, Sonnet review, local commit; no worktrees under C:Athena
+- Report at the end with merge risks
+
 ## 2026-11-24 — "stage 5 skill effects for the Archer, Merchant and Thief job lines (Opus)" (coordinator)
 
 Workspace opus-skills, branch from codex-parallel 8a7955c. Plan/claim: docs/superpowers/plans/2026-11-24-opus-skills-work.md
