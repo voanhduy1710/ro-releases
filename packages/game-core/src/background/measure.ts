@@ -141,6 +141,8 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
   let lastMs = atMs
   let fightMs = 0
   let wipes = 0
+  /** Members killed by the sample's wipes: left out of `deathsPerHour`, as background parties count a wipe's deaths at the wipe. */
+  let wipeDeaths = 0
   let runOuts = 0
   let runOutWipes = 0
   /** Run-outs the sample itself went through (not counting replays). */
@@ -181,6 +183,7 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     }
     if (enc !== null && after.encounter === null) fightMs += enc.nowMs - enc.startedAtMs
     if (after.wipeStreak > streak) {
+      wipeDeaths += after.members.length
       // A wipe: the real code sent the party to town; it is served and walks back, never held. A wipe in the fight
       // in which a member ran out of a restock item counts as that run-out's outcome.
       if (someoneRanOut(draft.state, after)) {
@@ -241,7 +244,7 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     expPerHour,
     usedPerHour,
     zenyPerHour: -perHour(zenySpent) + 0,
-    deathsPerHour: perHour(deaths),
+    deathsPerHour: perHour(Math.max(0, deaths - wipeDeaths)),
     fightShare: wholeFightMs / sampleMs,
     wipes,
     runOuts,

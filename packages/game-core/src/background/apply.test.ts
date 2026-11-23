@@ -86,7 +86,7 @@ describe('chunks (stage 4 Task 6, rule 3 to 5)', () => {
     state = withRates(farmAt(state, data, 'prt_fild08'), { expPerHour: { c1: { base: 1_000, job: 0 } } })
     const { state: after, events } = advanceByRates(state, data, 'p1', 2 * HOUR)
     const ups = events.filter((e) => e.kind === 'levelUp')
-    expect(ups).toEqual([{ kind: 'levelUp', atMs: 30 * MINUTE, characterId: 'c1', baseLevel: 51, jobLevel: 50 }])
+    expect(ups).toEqual([{ kind: 'levelUp', atMs: 30 * MINUTE, characterId: 'c1', baseLevel: 51, jobLevel: 50, partyId: 'p1' }])
     const at = events.findIndex((e) => e.kind === 'levelUp')
     expect(events[at + 1]).toMatchObject({ kind: 'pointsSpent', atMs: 30 * MINUTE, characterId: 'c1' })
     expect(characterIn(after, 'c1').baseLevel).toBe(51)

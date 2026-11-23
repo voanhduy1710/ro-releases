@@ -36,7 +36,7 @@ export function giveExp(
 
   events?.push({ kind: 'exp', atMs, characterId, base, job })
   if (levelled) {
-    events?.push({ kind: 'levelUp', atMs, characterId, baseLevel: after.baseLevel, jobLevel: after.jobLevel })
+    events?.push({ kind: 'levelUp', atMs, characterId, baseLevel: after.baseLevel, jobLevel: after.jobLevel, partyId: after.partyId })
     if (planned !== null && !spentNothing(planned.spent)) {
       events?.push({ kind: 'pointsSpent', atMs, characterId, stats: planned.spent.stats, skills: planned.spent.skills })
     }

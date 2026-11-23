@@ -51,7 +51,8 @@ describe('measureRates (stage 4 Task 6): rates measured from the real fight code
     expect(rates.wipes).toBeGreaterThan(1)
     expect(rates.fightMs).toBeGreaterThan(0)
     expect(rates.fightMs).toBeLessThanOrEqual(rates.sampleMs)
-    expect(rates.deathsPerHour).toBeGreaterThan(0)
+    // A solo Novice dies only in its wipes, and a wipe's deaths are counted at the wipe, not in the rate (stage 4 Task 7).
+    expect(rates.deathsPerHour).toBe(0)
   })
 
   it('items are taken, not only counted: a Swordman with 3 potions runs out, goes to town in the sample and goes on (review fix 1)', () => {

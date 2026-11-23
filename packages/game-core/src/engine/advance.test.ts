@@ -282,7 +282,7 @@ describe('grantExp, pickEncounter, mixSeed, playerFighter', () => {
     expect(after.hp).toBe(computeDerived(after, state, data).maxHp)
     expect(events).toEqual([
       { kind: 'exp', atMs: 777, characterId: 'c1', base: 100, job: 20 },
-      { kind: 'levelUp', atMs: 777, characterId: 'c1', baseLevel: after.baseLevel, jobLevel: after.jobLevel }
+      { kind: 'levelUp', atMs: 777, characterId: 'c1', baseLevel: after.baseLevel, jobLevel: after.jobLevel, partyId: after.partyId }
     ])
     expect(grantExp(hurt, data, 'nobody', 100, 20)).toEqual({ state: hurt, events: [] })
     expect(grantExp(hurt, data, 'c1', 1, 0).events).toEqual([{ kind: 'exp', atMs: 0, characterId: 'c1', base: 1, job: 0 }])

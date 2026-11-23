@@ -59,7 +59,9 @@ export type GameEvent =
  * one at the end of each chunk and one at the end of each call for a chunk still open. Kills, exp, items used and
  * deaths are whole amounts; `zeny` is what the fights themselves cost (0 or below); `drops` and `pieces` are
  * everything rolled from the kills (rare ones also get a `drop` event), and `autoSoldZeny` what auto-sell rules
- * made of them. Adding these up over a time away gives its summary (stage 4 Task 7).
+ * made of them. `travelZeny` is the Kafra fees of the trips it set out on and `townTrips` its trips to town because a
+ * restock item ran out (stage 4 Task 7; the trips themselves are not summary events). Adding these up over a time
+ * away gives its summary (stage 4 Task 7, background/catch-up.ts).
  */
 export type BackgroundProgressEvent = {
   kind: 'backgroundProgress'
@@ -74,6 +76,8 @@ export type BackgroundProgressEvent = {
   drops: Record<number, number>
   pieces: ItemInstanceId[]
   autoSoldZeny: number
+  travelZeny: number
+  townTrips: number
 }
 
 /**
@@ -165,7 +169,12 @@ export type ExpEvent = { kind: 'exp'; atMs: number; characterId: CharacterId; ba
 export type ExpLossEvent = { kind: 'expLoss'; atMs: number; characterId: CharacterId; base: number; job: number }
 
 /** A character's base level, job level or both went up; the levels are the new ones. */
-export type LevelUpEvent = { kind: 'levelUp'; atMs: number; characterId: CharacterId; baseLevel: number; jobLevel: number }
+/**
+ * `partyId`: the character's party at the moment of the level up (null: in none). Optional only so that events built
+ * by hand elsewhere need not name it; `giveExp` always sets it (stage 4 Task 7: the away summary credits the party
+ * the character was in when it levelled, however the time away is cut).
+ */
+export type LevelUpEvent = { kind: 'levelUp'; atMs: number; characterId: CharacterId; baseLevel: number; jobLevel: number; partyId?: PartyId | null }
 
 /**
  * The events below are stage 3's. Screens may not read an `Encounter`, so each carries the HP and SP its fighter

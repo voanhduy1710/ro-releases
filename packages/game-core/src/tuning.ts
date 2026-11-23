@@ -387,5 +387,15 @@ export const tuning = {
    * finish under this many milliseconds on the development PC, so that the phone stays under 5,000 ms.
    * Ratio phone ÷ PC not measured yet; assumed 5 → floor(5000 ÷ 5); stage 4 Task 6 first step is still open (owner's phone).
    */
-  catchupPcBudgetMs: 1000
+  catchupPcBudgetMs: 1000,
+  /**
+   * Builder's call (stage 4 Task 11, `NOTIFY_HORIZON_MS`): `predictAlerts` looks this far ahead in game time (one
+   * day); alerts further away are found the next time the app is opened.
+   */
+  notifyHorizonMs: 86_400_000,
+  /**
+   * Builder's call (stage 4 Task 11, `NOTIFY_REFRESH_MS`): while the app is open the prediction is refreshed this
+   * often (and after any command that clears a party's rates), in an idle moment.
+   */
+  notifyRefreshMs: 300_000
 } as const

@@ -68,10 +68,14 @@ export type Tally = {
   drops: Record<number, number>
   pieces: ItemInstanceId[]
   autoSoldZeny: number
+  /** Stage 4 Task 7: Kafra fees of the trips it set out on (read off its `travelStarted` events before they are dropped). */
+  travelZeny: number
+  /** Stage 4 Task 7: trips to town because a restock item ran out (`startChunk`; a return after a wipe is not one). */
+  townTrips: number
 }
 
 function emptyTally(fromMs: number): Tally {
-  return { fromMs, kills: {}, exp: {}, used: {}, deaths: 0, zeny: 0, drops: {}, pieces: [], autoSoldZeny: 0 }
+  return { fromMs, kills: {}, exp: {}, used: {}, deaths: 0, zeny: 0, drops: {}, pieces: [], autoSoldZeny: 0, travelZeny: 0, townTrips: 0 }
 }
 
 function tallyIsEmpty(tally: Tally): boolean {
@@ -82,7 +86,9 @@ function tallyIsEmpty(tally: Tally): boolean {
     tally.deaths === 0 &&
     tally.zeny === 0 &&
     Object.keys(tally.drops).length === 0 &&
-    tally.autoSoldZeny === 0
+    tally.autoSoldZeny === 0 &&
+    tally.travelZeny === 0 &&
+    tally.townTrips === 0
   )
 }
 
@@ -413,6 +419,8 @@ function startChunk(run: Run, partyRun: PartyRun, startMs: number): void {
   if (someoneOutOfStock(run, party)) {
     if (party.background !== undefined) party.background = { ...party.background, chunk: null }
     goToTown(run, partyRun, startMs, 'restock')
+    const tally = partyRun.background?.tally ?? null
+    if (tally !== null) tally.townTrips++
     return
   }
   let bg = backgroundOf(party)
@@ -615,19 +623,23 @@ function finishChunk(run: Run, partyRun: PartyRun): void {
   const wiped = chunk.wipeAtMs !== null && endMs === chunk.wipeAtMs
   if (!wiped) countWipeFreeFight(party, Math.round((endMs - chunk.startMs) * rates.fightShare))
   party.background = { ...backgroundOf(party), stale: before.stale || levelled || ranOutUnlisted || stood }
-  emitProgress(partyRun, endMs)
 
+  // The chunk's `backgroundProgress` event comes once what ended it was acted on, so it holds the wipe's deaths or
+  // the trip to town it led to (stage 4 Task 7).
   if (wiped || (someoneOutOfStock(run, party) && wipesAtRunOut(backgroundOf(party), endMs, party.id))) {
     // A wipe: every member is down, and the party is in its town at once (party/wipe.ts). Its exp cost is in the
-    // rates already (the sample's wipes took it).
+    // rates already (the sample's wipes took it). The members it kills are counted as deaths in the tally here (stage
+    // 4 Task 7); the rate's deaths leave out those of the sample's wipes (background/measure.ts), so none is counted twice.
+    const tally = partyRun.background?.tally ?? null
     for (const id of party.members) {
       const member = run.draft.state.characters[id]
-      if (member !== undefined && member.hp > 0) putCharacter(run.draft, { ...member, hp: 0 })
+      if (member === undefined || member.hp <= 0) continue
+      putCharacter(run.draft, { ...member, hp: 0 })
+      if (tally !== null) tally.deaths++
     }
     wipeParty(partyRun, endMs)
-    return
-  }
-  startChunk(run, partyRun, endMs)
+  } else startChunk(run, partyRun, endMs)
+  emitProgress(partyRun, endMs)
 }
 
 /**
@@ -701,17 +713,25 @@ function emitProgress(partyRun: PartyRun, atMs: number): void {
       zeny: tally.zeny,
       drops: tally.drops,
       pieces: tally.pieces,
-      autoSoldZeny: tally.autoSoldZeny
+      autoSoldZeny: tally.autoSoldZeny,
+      travelZeny: tally.travelZeny,
+      townTrips: tally.townTrips
     })
   }
   background.tally = emptyTally(atMs)
 }
 
-/** Moves the summary events the party's own list collected to where its events go, in order. */
+/**
+ * Moves the summary events the party's own list collected to where its events go, in order. The trips it set out on
+ * are not summary events; their Kafra fees go into the tally first (stage 4 Task 7), to be reported with the next
+ * `backgroundProgress` event (every call ends with one when anything is owed, so none is lost).
+ */
 function flush(partyRun: PartyRun): void {
   const own = partyRun.events
   const out = partyRun.background?.out ?? null
   if (own === null || own.length === 0) return
+  const tally = partyRun.background?.tally ?? null
+  if (tally !== null) for (const event of own) if (event.kind === 'travelStarted') tally.travelZeny += event.zeny
   if (out !== null) for (const event of own) if (BACKGROUND_SUMMARY_KINDS.has(event.kind) || event.kind === 'backgroundProgress') out.push(event)
   own.length = 0
 }
