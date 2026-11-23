@@ -1,7 +1,7 @@
 import {registerSkill,type SkillContext} from '../registry.ts'
 import {registerAttackReplacement,registerPassive} from '../passives.ts'
 import {afterCastDelayMs,enemiesOf,FASTEST_SWING_MS,skillCost,sphereCost,weaponHit} from '../pipeline.ts'
-import {addSphere,paySpheres} from '../spheres.ts'
+import {addSphere,paySpheres,restoreSpheres} from '../spheres.ts'
 import {knockBack} from '../zones.ts'
 import {applyStatus,hasStatus} from '../../statuses/engine.ts'
 import {statusEntry} from '../../statuses/registry.ts'
@@ -211,8 +211,8 @@ registerSkill(1015,{use(ctx){
   const ally=ctx.enc.players.find(fighter=>fighter!==ctx.caster&&fighter.hp>0&&spheres(fighter)<MAX_SPHERES)
   if(ally!==undefined){for(let i=0;i<(ctx.spheresPaid ?? 1);i++)addSphere(ally,ctx.nowMs,durationOf(ctx),MAX_SPHERES);return}
   ctx.caster.sp=Math.min(ctx.caster.maxSp,ctx.caster.sp+skillCost(ctx.skill,ctx.level,ctx.caster).sp)
-  // Builder's call: the pipeline paid before the handler ran, so the sphere comes back with a fresh timer.
-  for(let i=0;i<(ctx.spheresPaid ?? 0);i++)addSphere(ctx.caster,ctx.nowMs,durationOf(ctx),MAX_SPHERES)
+  // SKILL_NOCONSUME_REQ: the pipeline paid before the handler ran, so the sphere comes back with its own timer.
+  restoreSpheres(ctx.caster,ctx.spheresPaid ?? 0,ctx.spheresPaidEndsAtMs ?? [])
 }})
 
 // ref: kiexplosion.cpp:13-47: 300% on the target, which is not knocked back; when it lands, every other enemy (plan

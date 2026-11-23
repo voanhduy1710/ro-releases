@@ -31,6 +31,14 @@ export function paySpheres(fighter:Combatant,count:number):void {
   setEnds(fighter,(fighter.sphereEndsAtMs ?? []).slice(paid))
 }
 
+/** Puts back spheres `paySpheres` took, each with the end time it had (`ends`: the timed ones; the rest untimed). */
+export function restoreSpheres(fighter:Combatant,count:number,ends:readonly number[]):void {
+  const held=fighter.spheres ?? 0
+  const timed=[...(fighter.sphereEndsAtMs ?? []),...ends].sort((a,b)=>a-b)
+  fighter.spheres=held+count
+  setEnds(fighter,timed)
+}
+
 /** pc_spiritball_timer (pc.cpp:863-891): every sphere whose time is up goes. */
 export function expireSpheres(fighter:Combatant,nowMs:number):void {
   const ends=fighter.sphereEndsAtMs

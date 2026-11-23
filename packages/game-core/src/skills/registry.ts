@@ -26,6 +26,8 @@ export type SkillContext = {
   refundItem?(itemId:number,amount:number):void
   /** Spirit spheres this use paid (Finger Offensive hits once per sphere); absent when none were paid. */
   spheresPaid?:number
+  /** End times of the timed spheres among those paid, soonest first (to give them back unchanged). */
+  spheresPaidEndsAtMs?:number[]
 }
 
 /** The behaviour of one active skill, registered under its id (contract A5). */

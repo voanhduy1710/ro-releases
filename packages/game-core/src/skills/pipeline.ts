@@ -340,7 +340,8 @@ function landSkill(
   caster.hp -= cost.hp
   if (cost.zeny > 0) world.spendZeny(cost.zeny)
   const spheres=sphereCost(caster,skill,cast.level),heldSpheres=caster.spheres ?? 0
-  if(spheres!==0) paySpheres(caster,spheres<0?heldSpheres:spheres)
+  const paidSpheres=spheres<0?heldSpheres:Math.min(spheres,heldSpheres),paidEnds=(caster.sphereEndsAtMs ?? []).slice(0,paidSpheres)
+  if(spheres!==0) paySpheres(caster,paidSpheres)
   for(const item of requiredItems(skill,cast.level)){const amount=itemNeed(caster,skill,item.itemId,item.amount);if(amount>0)world.takeCarried(caster.id,item.itemId,amount)}
   const cooldown = skill.cooldown[cast.level - 1] ?? 0
   if (cooldown > 0) caster.cooldowns = { ...caster.cooldowns, [skill.id]: atMs + cooldown }
@@ -368,7 +369,8 @@ function landSkill(
     emit: (event) => step.events?.push(event),
     refundItem:(itemId,amount)=>world.giveCarried?.(caster.id,itemId,amount),
     step,
-    ...(spheres===0?{}:{spheresPaid:spheres<0?heldSpheres:spheres})
+    ...(spheres===0?{}:{spheresPaid:spheres<0?heldSpheres:spheres}),
+    ...(paidEnds.length===0?{}:{spheresPaidEndsAtMs:paidEnds})
   }))
 
   const nextAt = Math.max(atMs + afterCastDelayMs(caster, skill, cast.level), freeAt)

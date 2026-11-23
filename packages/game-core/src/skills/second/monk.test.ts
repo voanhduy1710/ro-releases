@@ -274,6 +274,9 @@ describe('Monk reference skills',()=>{
     expect(g.player).toMatchObject({spheres:3,sphereEndsAtMs:[160,200,1050]})
     paySpheres(g.player,2)
     expect(g.player).toMatchObject({spheres:1,sphereEndsAtMs:[1050]})
+    const u=monk();u.player.spheres=2
+    addSphere(u.player,0,500,2) // slot 0 is untimed: it goes, the timed one is kept
+    expect(u.player).toMatchObject({spheres:2,sphereEndsAtMs:[500]})
     const h=monk();h.player.spheres=3;h.player.sphereEndsAtMs=[100]
     expireSpheres(h.player,150)
     expect(h.player.spheres).toBe(2)
@@ -282,8 +285,7 @@ describe('Monk reference skills',()=>{
   it('Zen makes five fresh spheres for its duration (zen.cpp:13-23)',()=>{
     const f=monk({CH_SOULCOLLECT:1},'Champion');f.player.spheres=2;f.player.sphereEndsAtMs=[10,20]
     use(f,'CH_SOULCOLLECT',1,{nowMs:0})
-    const time=skill(f,'CH_SOULCOLLECT').duration1[0]!
-    expect(f.player).toMatchObject({spheres:5,sphereEndsAtMs:[time,time,time,time,time]})
+    expect(f.player).toMatchObject({spheres:5,sphereEndsAtMs:[600_000,600_000,600_000,600_000,600_000]})
   })
   it('an Asura Strike that fails to land still takes SP and spheres, starts Extremityfist and ends Fury (skill.cpp:5187-5196)',()=>{
     const f=monk({MO_EXTREMITYFIST:5,MO_EXPLOSIONSPIRITS:5})
@@ -296,6 +298,24 @@ describe('Monk reference skills',()=>{
     expect(f.player).toMatchObject({sp:0,spheres:0})
     expect(hasStatus(f.player,'Extremityfist')).toBe(true)
     expect(hasStatus(f.player,'Explosionspirits')).toBe(false)
+    const handler=skillHandler(skill(f,'MO_EXTREMITYFIST').id)!
+    const mob={...f.monster,sp:50,spheres:5,statuses:{}}
+    handler.castFailed!(f.step,mob,skill(f,'MO_EXTREMITYFIST'),5)
+    expect(mob).toMatchObject({sp:50,spheres:5})
+    const fog=monk({MO_EXTREMITYFIST:5});fog.player.sp=500;fog.player.spheres=5;fog.player.statuses={Fogwall:{level:1,endsAtMs:100_000}}
+    handler.castFailed!(fog.step,fog.player,skill(fog,'MO_EXTREMITYFIST'),5)
+    expect(fog.player).toMatchObject({sp:500,spheres:5})
+  })
+  it('Ki Translation: the ally gets a sphere for the skill duration; with no ally the caster keeps the paid one and its timer (kitranslation.cpp:16-27)',()=>{
+    const f=monk()
+    const ally={...f.player,id:'c2',spheres:0,statuses:{}};delete ally.sphereEndsAtMs;f.enc.players.push(ally)
+    use(f,'MO_KITRANSLATION',1,{spheresPaid:1,nowMs:2000})
+    expect(ally).toMatchObject({spheres:1,sphereEndsAtMs:[602_000]})
+    const g=monk({MO_KITRANSLATION:1});g.player.spheres=1;g.player.sphereEndsAtMs=[9000]
+    g.player.casting={skillId:skill(g,'MO_KITRANSLATION').id,level:1,targetId:g.player.id,startedAtMs:0}
+    finishCast(g.step,g.player,g.draft.state.characters.c1!)
+    expect(g.step.events!.some(e=>e.kind==='skillUsed')).toBe(true)
+    expect(g.player).toMatchObject({spheres:1,sphereEndsAtMs:[9000]})
   })
   it('a rule list chains Triple Attack, Chain Combo and Combo Finish inside their windows',()=>{
     const f=monk({MO_TRIPLEATTACK:10,MO_CHAINCOMBO:5,MO_COMBOFINISH:5})
