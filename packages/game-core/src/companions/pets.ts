@@ -14,6 +14,7 @@ import { intimacyCuts, petBonusKey } from './pet-bonus.ts'
 import { foodAvailable, takeFood } from './supplies.ts'
 import type { Pet, TameOrder, UpkeepStopReason } from './types.ts'
 import { dueTime, ticksUpTo, stopUpkeep } from './upkeep-kit.ts'
+import { invalidateRatesInDraft } from '../background/rates.ts'
 import type { UpkeepActor, UpkeepRun } from './upkeep-kit.ts'
 
 /**
@@ -257,12 +258,16 @@ function petTick(run: UpkeepRun, characterId: string, petId: string, t: number):
 
 /**
  * The owner is worked out again (its fighter too, when it is in a fight, keeping HP and SP) when the pet's intimacy
- * changed what the owner gets, as `status_calc_pc` does in the reference.
+ * changed what the owner gets, as `status_calc_pc` does in the reference; the measured rates of its party are
+ * thrown away then (stage 4 Task 6).
  */
 function refreshIfBonusChanged(draft: Draft, data: GameData, owner: Character, before: { mobId: number; band: number }): void {
   const current = draft.state.characters[owner.id] ?? owner
   const after = petBonusKey(current, draft.state, data)
-  if (after.mobId !== before.mobId || after.band !== before.band) putChangedCharacter(draft, data, current)
+  if (after.mobId === before.mobId && after.band === before.band) return
+  putChangedCharacter(draft, data, current)
+  // Stage 4 Task 6: the owner's numbers changed (a pet crossing loyal, outside any command): its party's rates are stale.
+  invalidateRatesInDraft(draft, current.partyId)
 }
 
 // Commands

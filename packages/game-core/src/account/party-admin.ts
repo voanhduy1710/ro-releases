@@ -41,7 +41,7 @@ function removeParty(draft: Draft, partyId: string): void {
 /**
  * The party after its fight was given up with no reward: the fighters' live HP, SP and statuses are written back
  * to their characters first (leaving a fight heals nobody). A party that was looking for its next fight keeps
- * looking. Rates do not exist yet (stage 4 Task 6); when they do, they are cleared here.
+ * looking. Its measured rates (stage 4 Task 6) are thrown away by applyCommand, which sees the membership change.
  */
 function withoutEncounter(draft: Draft, data: GameData, party: Party): Party {
   if (party.encounter === null) return party

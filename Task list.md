@@ -1,5 +1,17 @@
 # Task list
 
+## 2026-11-23 — background rates review fixes (Opus subagent; part of stage 4 Task 6)
+
+- ✅ 1 HIGH background parties almost never wipe: sample takes items, restocks, runs through wipes; wipes drawn per chunk through the real wipe code — ⚠️ builder's calls: samples start from a full bag and run on to 3 run-outs, each run-out fight replayed 8 times; wipes at a run-out drawn at each real run-out; the 2-hour drift test's wipe-heavy L30 pay_dun00 scenario gets 15% (11.2% reached), the others keep 10%
+- ⚠️ 2 HIGH apps/mobile watch list: unwatched non-fighting parties untouched, backgroundProgress opt-in — "reports nothing" test adjusted (summary kinds only); 2 app tests still fail by design: skip (watch []) vs step (watch [p1]) and the use-game feed count (B's levelUp/drop summary events); need an app/test decision
+- ✅ 3 MEDIUM looking away mid-fight is a free escape: finish the live fight blow by blow, rest debt, no free raise
+- ✅ 4 MEDIUM speed: bench-catchup CLI median 597 ms; test asserts median of 3 ≤ budget (≈ 900 ms in the full parallel suite)
+- ✅ 5 MEDIUM stale-rate window depends on call length: anchorMs, tripling window, slicing-independent, ≤ 10 measures in 30 days (1, 8, 1, 1, 7)
+- ✅ 6 LOW shape check accepts damaged saves that hang
+- ✅ 7 LOW measure and drop roll share a seed
+- ✅ 8 LOW progress tally counts exp paid, not gained
+- ✅ 9 LOW tests: background party leaves watched party's rolls alone; drift wipe/hold comparison
+
 ## 2026-11-23 — party fight rules review fixes (Opus subagent; part of stage 4 Task 2 above)
 
 - ✅ Owner decision: build plan presets chosen at character creation (rules side; the creation-screen picker waits for the merge)
@@ -22,7 +34,7 @@ Same rules; Opus for hard tasks (Fable is blocked by the model hook), Sonnet for
 - ✅ Stage 4 Task 2 party fight rules (needed by hunts and companions) — ⚠️ apps/mobile rule editor no longer typechecks (new rule kinds and the `ally` target; not mine to edit); the reference gives 24 base, not the plan's 25, for the three-member Zombie case
 - ✅ Stage 4 Task 3 extra monsters joining — ⚠️ builder's call: aggressive monsters also wander into rests (needed for the plan's "sitting when a joiner arrives" test); targetWeak test uses level 99, not 90 (Luciola Vespa is level 104)
 - ✅ Stage 4 Task 4 party wipe and the 3-wipes hold — ⚠️ SELF_TEST_EXPECTED not updated (prints length 984, checksum 4106929541); a fresh Novice on prt_fild08 is now held after ~10 minutes
-- Stage 4 Task 6 background parties by measured rates
+- ✅ Stage 4 Task 6 background parties by measured rates — ⚠️ phone speed ratio not measured (assumed 5); the app's Debug speed-check screen not built
 - Stage 4 Task 7 offline catch-up (rules half)
 - Stage 4 Task 11 predictAlerts (rules half)
 - Boss hunts (stage 6 Task 3, second half)

@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest'
+import { loadTestData } from '../data/test-data.ts'
+import { advance } from '../engine/advance.ts'
+import type { GameEvent } from '../fight/events.ts'
+import type { Character } from '../state/types.ts'
+import { advanceByRates } from './apply.ts'
+import { potionSwordman } from './test-kit.ts'
+
+const data = loadTestData()
+const HOUR = 3_600_000
+const SEEDS = 20
+
+/** All the base exp a character has gathered (every level below its own plus its bar). */
+function totalBaseExp(character: Character): number {
+  const table = data.expTable(character.job, 'base')?.exp ?? []
+  let sum = character.baseExp
+  for (let level = 1; level < character.baseLevel; level++) sum += table[level - 1] ?? 0
+  return sum
+}
+
+const count = (events: GameEvent[], kind: GameEvent['kind']): number => events.filter((e) => e.kind === kind).length
+
+type Means = { exp: number; kills: number; trips: number; wipes: number }
+
+/**
+ * Risk 2 of the stage 4 plan: the same party advanced 2 hours blow by blow and by rates, over 20 seeds of the game.
+ * Blow by blow, a kill is an `exp` event of the one member; by rates, the kills paid are in `backgroundProgress`.
+ * A town trip is a `restocked` event (after a restock trip or a wipe).
+ */
+function compare(map: string, level: number): { blow: Means; rates: Means } {
+  const blow: Means = { exp: 0, kills: 0, trips: 0, wipes: 0 }
+  const rates: Means = { exp: 0, kills: 0, trips: 0, wipes: 0 }
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    const start = potionSwordman(data, map, level, 30, seed)
+    const before = totalBaseExp(start.characters.c1 as Character)
+    const watched = advance(start, data, 2 * HOUR)
+    const measured = advanceByRates(start, data, 'p1', 2 * HOUR)
+    blow.exp += totalBaseExp(watched.state.characters.c1 as Character) - before
+    rates.exp += totalBaseExp(measured.state.characters.c1 as Character) - before
+    blow.kills += watched.events.filter((e) => e.kind === 'exp' && e.base > 0).length
+    for (const e of measured.events) if (e.kind === 'backgroundProgress') for (const n of Object.values(e.kills)) rates.kills += n
+    blow.trips += count(watched.events, 'restocked')
+    rates.trips += count(measured.events, 'restocked')
+    blow.wipes += count(watched.events, 'partyWiped')
+    rates.wipes += count(measured.events, 'partyWiped')
+  }
+  const mean = (m: Means): Means => ({ exp: m.exp / SEEDS, kills: m.kills / SEEDS, trips: m.trips / SEEDS, wipes: m.wipes / SEEDS })
+  return { blow: mean(blow), rates: mean(rates) }
+}
+
+const drift = (a: number, b: number): number => Math.abs(b - a) / a
+
+describe('drift (risk 2): rates against blow by blow, 2 hours, 20 seeds each', () => {
+  // The plan's scenario: a level 30 Swordman with potions on pay_dun00. Since monsters join fights (stage 4 Task 3)
+  // it wipes about twice in 2 hours blow by blow and is sometimes held; it is kept as the plan wrote it, and two
+  // scenarios where the party lives are added: level 40 (occasional wipes) and level 30 on prt_fild08 (none).
+  // Review fix 1: the limit stays 10% where the party (nearly) survives; the plan's own scenario (level 30 on
+  // pay_dun00) wipes about twice and is often held within the 2 hours, and gets the 15% of the 8-hour wipe test below.
+  for (const [map, level, limit] of [
+    ['pay_dun00', 30, 0.15],
+    ['pay_dun00', 40, 0.1],
+    ['prt_fild08', 30, 0.1]
+  ] as const) {
+    it(`level ${level} Swordman with potions on ${map}: mean base exp and kills within ${limit * 100}%, town trips within 1`, () => {
+      const { blow, rates } = compare(map, level)
+      console.log(
+        `drift ${map} L${level}: blow exp ${blow.exp.toFixed(0)} kills ${blow.kills.toFixed(1)} trips ${blow.trips.toFixed(2)} wipes ${blow.wipes.toFixed(2)}` +
+          ` | rates exp ${rates.exp.toFixed(0)} kills ${rates.kills.toFixed(1)} trips ${rates.trips.toFixed(2)} wipes ${rates.wipes.toFixed(2)}` +
+          ` | exp ${(drift(blow.exp, rates.exp) * 100).toFixed(1)}% kills ${(drift(blow.kills, rates.kills) * 100).toFixed(1)}%`
+      )
+      expect(blow.kills).toBeGreaterThan(100)
+      expect(drift(blow.exp, rates.exp)).toBeLessThan(limit)
+      expect(drift(blow.kills, rates.kills)).toBeLessThan(limit)
+      expect(Math.abs(blow.trips - rates.trips)).toBeLessThanOrEqual(1)
+      if (map === 'pay_dun00') {
+        // Review fix 1: the party wipes by rates about as often as blow by blow (each side computed live).
+        expect(rates.wipes).toBeGreaterThanOrEqual(blow.wipes / 2)
+        expect(rates.wipes).toBeLessThanOrEqual(blow.wipes * 2 + 0.25)
+      }
+    }, 120_000)
+  }
+})
+
+type Long = { exp: number; kills: number; wipes: number; heldShare: number }
+
+/**
+ * Review fix 1 of stage 4 Task 6: 8 hours on pay_dun00, 20 seeds, where the party wipes and is sometimes held. The
+ * same party unwatched (through `advance` with an empty watch list, so wipes go through the real wipe code and the
+ * hold follows from their spacing) against blow by blow. Everything is computed from live runs, nothing pinned.
+ */
+function longRun(level: number): { blow: Long; rates: Long } {
+  const blow: Long = { exp: 0, kills: 0, wipes: 0, heldShare: 0 }
+  const rates: Long = { exp: 0, kills: 0, wipes: 0, heldShare: 0 }
+  for (let seed = 1; seed <= SEEDS; seed++) {
+    const start = potionSwordman(data, 'pay_dun00', level, 30, seed)
+    const before = totalBaseExp(start.characters.c1 as Character)
+    const watched = advance(start, data, 8 * HOUR)
+    const unwatched = advance(start, data, 8 * HOUR, [], { backgroundProgress: true })
+    blow.exp += totalBaseExp(watched.state.characters.c1 as Character) - before
+    rates.exp += totalBaseExp(unwatched.state.characters.c1 as Character) - before
+    blow.kills += watched.events.filter((e) => e.kind === 'exp' && e.base > 0).length
+    for (const e of unwatched.events) if (e.kind === 'backgroundProgress') for (const n of Object.values(e.kills)) rates.kills += n
+    blow.wipes += count(watched.events, 'partyWiped')
+    rates.wipes += count(unwatched.events, 'partyWiped')
+    blow.heldShare += count(watched.events, 'partyHeld') > 0 ? 1 : 0
+    rates.heldShare += count(unwatched.events, 'partyHeld') > 0 ? 1 : 0
+  }
+  const mean = (m: Long): Long => ({ exp: m.exp / SEEDS, kills: m.kills / SEEDS, wipes: m.wipes / SEEDS, heldShare: m.heldShare / SEEDS })
+  return { blow: mean(blow), rates: mean(rates) }
+}
+
+describe('wipes and holds (review fix 1): rates against blow by blow, 8 hours, 20 seeds each', () => {
+  for (const level of [30, 40]) {
+    it(`level ${level} Swordman with potions, sitting below 50% HP, on pay_dun00: wipes within ×2, held share within 0.35, exp and kills within 15%`, () => {
+      const { blow, rates } = longRun(level)
+      console.log(
+        `8h pay_dun00 L${level}: blow wipes ${blow.wipes.toFixed(2)} held ${blow.heldShare.toFixed(2)} exp ${blow.exp.toFixed(0)} kills ${blow.kills.toFixed(0)}` +
+          ` | rates wipes ${rates.wipes.toFixed(2)} held ${rates.heldShare.toFixed(2)} exp ${rates.exp.toFixed(0)} kills ${rates.kills.toFixed(0)}`
+      )
+      expect(blow.wipes).toBeGreaterThan(1)
+      expect(rates.wipes).toBeGreaterThanOrEqual(blow.wipes / 2)
+      expect(rates.wipes).toBeLessThanOrEqual(blow.wipes * 2)
+      expect(Math.abs(rates.heldShare - blow.heldShare)).toBeLessThanOrEqual(0.35)
+      expect(drift(blow.exp, rates.exp)).toBeLessThan(0.15)
+      expect(drift(blow.kills, rates.kills)).toBeLessThan(0.15)
+    }, 300_000)
+  }
+})

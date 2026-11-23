@@ -10,6 +10,7 @@ import { jobChangeFieldsProblem } from '../jobs/job-change-shape.ts'
 import { autoSellRulesProblem } from '../storage/auto-sell-rules.ts'
 import { bossTimersProblem } from '../bosses/timer-shape.ts'
 import { companionsProblem } from '../companions/shape.ts'
+import { backgroundProblem } from '../background/shape.ts'
 
 type Kind = 'number' | 'nonNegative' | 'wholeMs' | 'string' | 'boolean' | 'object' | 'array' | 'stringOrNull' | 'objectOrNull' | 'numberOrNull'
 
@@ -172,6 +173,7 @@ function partyProblem(party: unknown, path: string, id: string): string | null {
     fields(party, path, PARTY) ??
     sameId(party, path, id) ??
     optionalFields(party, path, OPTIONAL_PARTY) ??
+    backgroundProblem(get(party, 'background'), `${path}.background`) ??
     activityProblem(get(party, 'activity'), `${path}.activity`) ??
     list(get(party, 'members'), `${path}.members`, (member, at) => (typeof member === 'string' ? null : `${at}: expected text, found ${describe(member)}`))
   const encounter = get(party, 'encounter')

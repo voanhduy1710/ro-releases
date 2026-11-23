@@ -1,0 +1,717 @@
+import type { GameData } from '../data/game-data.ts'
+import { withFullHpSp } from '../derive/hp-sp.ts'
+import { giveZeny, openDraft, putCharacter, putParty, storeItem, takeZeny } from '../engine/draft.ts'
+import { worldOver } from '../engine/fight-world.ts'
+import { playerFighter, playerWeightState } from '../engine/fighter.ts'
+import { giveExp } from '../engine/grant-exp.ts'
+import type { BackgroundRun, PartyRun, Run } from '../engine/party-run.ts'
+import { doNext, dueAtOf } from '../engine/party-step.ts'
+import { goToTown, arrive, serveInTown } from '../engine/trips.ts'
+import { openEncounter } from '../fight/encounter.ts'
+import type { GameEvent } from '../fight/events.ts'
+import { outOfStock } from '../party/activity.ts'
+import { countWipeFreeFight, wipeParty } from '../party/wipe.ts'
+import { dropChance } from '../rewards/drops.ts'
+import { createRng, mixSeed } from '../rng.ts'
+import { regenBasisPoints, restGain, restTickNumber } from '../rules/rest.ts'
+import type { Character, CharacterId, ExpPair, GameState, ItemInstanceId, Party, PartyBackground, PartyId } from '../state/types.ts'
+import { applyAutoSell } from '../storage/auto-sell.ts'
+import { tuning } from '../tuning.ts'
+import { searchMs } from '../world/crowding.ts'
+import { carryAt, chunkEnd, drawWipe, paidAt, reuseWindowMs } from './chunk.ts'
+import { measureAt } from './measure.ts'
+import { backgroundSeed, emptyBackground, isRateFighting, partyHash, SEED_PURPOSE } from './rates.ts'
+
+/**
+ * Stage 4 Task 6: a party nobody watches, advanced by measured rates (the plan's chunking, builder's call).
+ *
+ * 0. A party that stops being watched in the middle of a fight finishes THAT fight blow by blow (the real step code,
+ *    the game's random source, its normal end: rewards, deaths, a wipe), reporting only summary events; only then,
+ *    with no encounter, does it go over to rates. A party searching goes over at once; a party resting goes over
+ *    once its rest is done (`finishRest`: the real rest rule worked out to its end, the party's first chunk begins
+ *    then). A member who is down stays down: it stands up as the sample says (`standsAfterMs`) or in town.
+ * 1. Travelling, being served in town and held are worked out from their end times, by the same code as for a
+ *    watched party (`arrive`, `serveInTown`, engine/trips.ts): that code already is arithmetic on end times. A party
+ *    idle, held, or with nothing due before the call's end is not touched at all (the very same object).
+ * 2. On its map the party fights by rates (`isRateFighting`). With no rates, or stale rates old enough
+ *    (`reuseWindowMs`, chunk.ts), they are measured first (`measureAt`, a hidden run of its real fights through
+ *    trips and wipes, measure.ts).
+ * 3. A chunk ends at the first of: the next base or job level of any member, a carried item running out, stale rates
+ *    falling due for measuring, a down member standing up, `rateChunkMaxMs`, and the wipe drawn for it when it began
+ *    (`drawWipe`, chunk.ts). Its end time is kept in the state, so a chunk may outlast a call: each call pays it up to
+ *    where the call ends.
+ * 4. While a chunk runs, the party's own things are paid as time goes (exp through the level-up code, with the build
+ *    plan spending the points; kills; items used); what is shared with other parties - the drops rolled from the
+ *    kills (into the storage, through the auto-sell rules) and the zeny the fights cost - is paid when it ends. A drop
+ *    line of chance `c` (out of 10,000, after the drop rate) over `n` kills gives `n × c ÷ 10,000`: the whole part,
+ *    and one more with the fraction as its chance. Rare drops stay rare and random; common ones are exact.
+ * 5. At its end: a level up (or an item without a restock rule running out) makes the rates stale; a member out of an
+ *    item on its restock list sends the party to town (the stage 3 trip); a drawn wipe is a wipe through the real
+ *    code (party/wipe.ts): every member down, in town at once, the streak grows, and the hold after three in a row
+ *    and the streak's reset after `wipeStreakResetMs` of fighting time follow from the real spacing of the wipes.
+ *
+ * Slicing. Everything the party does happens at a time kept in the state (chunk ends, drawn wipes, arrivals,
+ * services), what is owed inside a chunk is worked out from the chunk's start (chunk.ts), and the reuse window of
+ * stale rates is read from the state (`anchorMs`), so the result does not depend on how the time is cut into calls.
+ * A party's own random source (`background.seed`, one salt per purpose, rates.ts) is used for its samples, wipe
+ * draws and drop rolls, never the game's, so a party fighting by rates does not change the rolls of a watched one.
+ */
+
+/** What a background party was paid since its last `backgroundProgress` event. */
+export type Tally = {
+  fromMs: number
+  kills: Record<number, number>
+  exp: Record<CharacterId, ExpPair>
+  used: Record<CharacterId, Record<number, number>>
+  deaths: number
+  zeny: number
+  drops: Record<number, number>
+  pieces: ItemInstanceId[]
+  autoSoldZeny: number
+}
+
+function emptyTally(fromMs: number): Tally {
+  return { fromMs, kills: {}, exp: {}, used: {}, deaths: 0, zeny: 0, drops: {}, pieces: [], autoSoldZeny: 0 }
+}
+
+function tallyIsEmpty(tally: Tally): boolean {
+  return (
+    Object.keys(tally.kills).length === 0 &&
+    Object.keys(tally.exp).length === 0 &&
+    Object.keys(tally.used).length === 0 &&
+    tally.deaths === 0 &&
+    tally.zeny === 0 &&
+    Object.keys(tally.drops).length === 0 &&
+    tally.autoSoldZeny === 0
+  )
+}
+
+/**
+ * The events a party nobody watches reports (contract A4, stage 4 Task 6): the summary of what happened to it. The
+ * rest of what the shared code says (blows, trips, rests) is dropped. `backgroundProgress` is reported only when
+ * asked for (`AdvanceOptions.backgroundProgress`; `advanceByRates` always): it is bookkeeping for the away summary.
+ */
+export const BACKGROUND_SUMMARY_KINDS: ReadonlySet<GameEvent['kind']> = new Set<GameEvent['kind']>([
+  'levelUp',
+  'pointsSpent',
+  'partyWiped',
+  'partyHeld',
+  'restocked',
+  'restockFailed',
+  'drop'
+])
+
+function backgroundOf(party: Party): PartyBackground {
+  if (party.background === undefined) throw new Error(`party ${party.id} has no background record`)
+  return party.background
+}
+
+/** A party fighting blow by blow (searching, or resting between fights), as a watched party does. */
+function inWatchedFightShape(party: Party): boolean {
+  const activity = party.activity
+  return party.encounter === null && (activity.kind === 'resting' || (activity.kind === 'fighting' && activity.nextEncounterAtMs !== null))
+}
+
+function newBackgroundRun(out: GameEvent[] | null, progress: boolean, atMs: number): BackgroundRun {
+  return { out, tally: progress ? emptyTally(atMs) : null, fight: null }
+}
+
+/**
+ * The party taken into a call from `atMs` to `untilMs` as a party nobody watches, or null when the call leaves it
+ * exactly as it is (the very same object): idle, held, or travelling, being served or in a fight with nothing due
+ * before `untilMs`. A party in a fight finishes it blow by blow (rule 0); one searching or resting goes over to rates
+ * now (its rest worked out to its end first). Its summary events go to `out`; `progress` asks for
+ * `backgroundProgress` events too. A damaged open chunk (one that should have ended before `atMs`, or reaches
+ * absurdly far) is closed where it was paid to, and a new one begins at `atMs`: a save from the far past costs one
+ * chunk, not one per hour in between.
+ */
+export function backgroundRun(
+  run: Run,
+  party: Party,
+  atMs: number,
+  untilMs: number,
+  out: GameEvent[] | null,
+  progress: boolean
+): PartyRun | null {
+  const make = (copy: Party, dueAt: number): PartyRun => ({
+    party: copy,
+    dueAt,
+    events: out === null ? null : [],
+    background: newBackgroundRun(out, progress, atMs)
+  })
+  if (party.encounter !== null) {
+    const encounter = openEncounter(party.encounter)
+    const partyRun = make({ ...party, encounter }, 0)
+    partyRun.dueAt = backgroundDueAt(partyRun)
+    if (partyRun.dueAt > untilMs) return null
+    noteFightStart(run, partyRun)
+    return partyRun
+  }
+  if (isRateFighting(party)) {
+    const partyRun = make({ ...party }, 0)
+    repairChunk(run, partyRun, atMs)
+    if (backgroundOf(partyRun.party).chunk === null) startChunk(run, partyRun, atMs)
+    partyRun.dueAt = backgroundDueAt(partyRun)
+    return partyRun
+  }
+  if (inWatchedFightShape(party)) {
+    const partyRun = make({ ...party }, 0)
+    toRates(run, partyRun, atMs)
+    partyRun.dueAt = backgroundDueAt(partyRun)
+    flush(partyRun)
+    return partyRun
+  }
+  const dueAt = dueAtOf(party)
+  if (dueAt > untilMs || (party.activity.kind !== 'travelling' && party.activity.kind !== 'restocking')) return null
+  return make({ ...party }, dueAt)
+}
+
+/** Rule 6 of the review fixes: an open chunk that cannot be right is closed where it was paid to; rates from the future are dropped. */
+function repairChunk(run: Run, partyRun: PartyRun, atMs: number): void {
+  const party = partyRun.party
+  let bg = backgroundOf(party)
+  // A chunk may begin a little after the clock (a rest worked out to its end, `finishRest`), measured then; anything
+  // further ahead than a chunk can reach is damage.
+  const ahead = atMs + tuning.rateChunkMaxMs
+  if (bg.rates !== null && bg.rates.measuredAtMs > ahead) {
+    party.background = bg = { ...bg, rates: null, chunk: null, stale: false }
+  }
+  if (bg.anchorMs !== null && bg.anchorMs > ahead) party.background = bg = { ...bg, anchorMs: null }
+  const chunk = bg.chunk
+  if (chunk === null) return
+  const broken =
+    bg.rates === null ||
+    chunk.endMs <= atMs ||
+    chunk.startMs > atMs + tuning.rateChunkMaxMs ||
+    chunk.endMs - chunk.startMs > tuning.rateChunkMaxMs ||
+    chunk.paidToMs < chunk.startMs ||
+    chunk.paidToMs > chunk.endMs
+  if (!broken) return
+  if (bg.rates !== null && chunk.paidToMs >= chunk.startMs && chunk.paidToMs <= chunk.endMs) closeChunk(run, partyRun, chunk.paidToMs)
+  party.background = { ...backgroundOf(party), chunk: null }
+}
+
+/**
+ * A party that fought by rates and is watched now (at the call's start `atMs`): what its open chunk owes up to now
+ * is paid, the kills not yet rolled are rolled, its rates are thrown away (the wipes its samples saw are kept: the
+ * party did not change), and it starts by searching for a monster (idle with no map). Its summary events go to
+ * `out`. Returns the party; the draft holds the rest.
+ */
+export function leaveBackground(run: Run, party: Party, atMs: number, out: GameEvent[] | null, progress: boolean): Party {
+  const partyRun: PartyRun = { party: { ...party }, dueAt: atMs, events: out === null ? null : [], background: newBackgroundRun(out, progress, atMs) }
+  const bg = backgroundOf(partyRun.party)
+  const chunk = bg.chunk
+  if (chunk !== null && bg.rates !== null) {
+    payTo(run, partyRun, Math.max(chunk.paidToMs, Math.min(atMs, chunk.endMs)))
+    closeChunk(run, partyRun, backgroundOf(partyRun.party).chunk?.paidToMs ?? atMs)
+  }
+  rollKills(run, partyRun, atMs, SEED_PURPOSE.dropsOnLeaving)
+  emitProgress(partyRun, atMs)
+  flush(partyRun)
+  const left = partyRun.party
+  const map = left.targetMap
+  left.background = { ...backgroundOf(left), rates: null, stale: false, chunk: null, anchorMs: null }
+  left.activity = map === null ? { kind: 'idle' } : { kind: 'fighting', nextEncounterAtMs: atMs + searchMs(run.data, map) }
+  return left
+}
+
+/**
+ * A watched party that still holds rates (it went to town in the background and is watched now): they are thrown
+ * away, so that it is measured afresh the next time it fights by rates (it may level up while watched). The wipes
+ * its samples saw are kept. The very same object when it holds none.
+ */
+export function forgetRates(party: Party): Party {
+  const bg = party.background
+  if (bg === undefined || (bg.rates === null && bg.chunk === null && bg.anchorMs === null)) return party
+  return { ...party, background: { ...bg, rates: null, stale: false, chunk: null, anchorMs: null } }
+}
+
+/** Game time of the next thing a party nobody watches does. */
+export function backgroundDueAt(partyRun: PartyRun): number {
+  const party = partyRun.party
+  if (party.encounter !== null) return dueAtOf(party)
+  if (isRateFighting(party)) return party.background?.chunk?.endMs ?? Infinity
+  const kind = party.activity.kind
+  return kind === 'travelling' || kind === 'restocking' ? dueAtOf(party) : Infinity
+}
+
+/** Does the next thing of a party nobody watches, at `partyRun.dueAt`. */
+export function backgroundStep(run: Run, partyRun: PartyRun): void {
+  const party = partyRun.party
+  const atMs = partyRun.dueAt
+  const enc = party.encounter
+  if (enc !== null) {
+    doNext(run, partyRun)
+    if (party.encounter === null) {
+      noteFightEnd(run, partyRun, enc)
+      if (inWatchedFightShape(party)) toRates(run, partyRun, enc.nowMs)
+    }
+  } else if (isRateFighting(party)) {
+    if (backgroundOf(party).chunk === null) startChunk(run, partyRun, atMs)
+    else finishChunk(run, partyRun)
+  } else if (party.activity.kind === 'travelling') {
+    arrive(run, partyRun)
+    // On its map it looks for monsters: by rates, it fights from the moment it arrived.
+    if (inWatchedFightShape(party)) toRates(run, partyRun, atMs)
+  } else if (party.activity.kind === 'restocking') {
+    serveInTown(run, partyRun)
+  }
+  flush(partyRun)
+}
+
+/** The end of a call at `untilMs`: an open chunk is paid up to there, and what was paid is reported. */
+export function endBackgroundCall(run: Run, partyRun: PartyRun, untilMs: number): void {
+  if (isRateFighting(partyRun.party)) {
+    const chunk = backgroundOf(partyRun.party).chunk
+    if (chunk !== null) payTo(run, partyRun, Math.min(untilMs, chunk.endMs))
+  }
+  emitProgress(partyRun, untilMs)
+  flush(partyRun)
+}
+
+/**
+ * Stage 4 Task 6: one party advanced by `dtMs` of game time as a party nobody watches, from the state's clock (rule
+ * 0 to 5 above: a fight in progress is finished blow by blow first). The state given is not changed. The clock is
+ * NOT moved, the game's random state is not changed (a fight in progress is finished with a random source of the
+ * party's own) and no other party is touched: the caller moves the clock once every party is done (as `upkeep`
+ * leaves the clock to `advance`), which is what offline catch-up does, one party after another. The events are the
+ * party's summary events (`BACKGROUND_SUMMARY_KINDS`) and its `backgroundProgress` events. No job change, boss
+ * respawn or companion upkeep is worked out here: `advance` with a `watch` list does those at their moments around
+ * the background parties.
+ */
+export function advanceByRates(state: GameState, data: GameData, partyId: PartyId, dtMs: number): { state: GameState; events: GameEvent[] } {
+  const events: GameEvent[] = []
+  const party = state.parties[partyId]
+  const whole = Math.floor(dtMs)
+  if (party === undefined || !(whole > 0)) return { state, events }
+  const draft = openDraft(state)
+  const own = createRng(backgroundSeed(party.background?.seed ?? state.rngState, partyId, state.clockMs, SEED_PURPOSE.finishFight))
+  const run: Run = { draft, data, rng: own, world: worldOver(draft, data) }
+  const untilMs = state.clockMs + whole
+  const partyRun = backgroundRun(run, party, state.clockMs, untilMs, events, true)
+  if (partyRun === null) return { state, events }
+  while (partyRun.dueAt <= untilMs) {
+    backgroundStep(run, partyRun)
+    partyRun.dueAt = backgroundDueAt(partyRun)
+  }
+  endBackgroundCall(run, partyRun, untilMs)
+  putParty(draft, partyRun.party)
+  return { state: draft.state, events }
+}
+
+// Going over to rates
+
+/**
+ * The party, searching or resting blow by blow at `atMs`, goes over to rates: a rest is worked out to its end first
+ * (`finishRest`), and its first chunk begins then. It gets its background record if it has none (its seed from the
+ * game's random state at this moment and its id: the moment is in the slicing-independent order of `advance`).
+ */
+function toRates(run: Run, partyRun: PartyRun, atMs: number): void {
+  const party = partyRun.party
+  const startMs = party.activity.kind === 'resting' ? finishRest(run, party) : atMs
+  party.activity = { kind: 'fighting', nextEncounterAtMs: null }
+  party.background ??= emptyBackground(mixSeed(run.rng.state(), partyHash(party.id)))
+  startChunk(run, partyRun, startMs)
+}
+
+/**
+ * The rest debt (review fix of stage 4 Task 6): the party's rest, worked out by the real rest rule (rules/rest.ts,
+ * as `restTick` does, without the wanderers of a rest) from its next tick until the tick at which nobody who can
+ * regenerate has anything left to regain. Every living member gets the HP and SP of that moment, which is returned:
+ * the party fights by rates only from then. A member who carries half its weight limit or more regains nothing and
+ * does not hold the rest up, as in `restTick`.
+ */
+function finishRest(run: Run, party: Party): number {
+  const activity = party.activity
+  if (activity.kind !== 'resting') return 0
+  const { sinceMs } = activity
+  type Pool = { character: Character; hp: number; sp: number; maxHp: number; maxSp: number; share: { hp: number; sp: number } }
+  const pools: Pool[] = []
+  const state = run.draft.state
+  for (const id of party.members) {
+    const character = state.characters[id]
+    if (character === undefined || character.hp <= 0) continue
+    if (playerWeightState(character, state, run.data) !== 'ok') continue
+    const fighter = playerFighter(character, state, run.data)
+    pools.push({ character, hp: character.hp, sp: character.sp, maxHp: fighter.maxHp, maxSp: fighter.maxSp, share: regenBasisPoints(character) })
+  }
+  let tickAt = activity.nextTickAtMs
+  for (let n = 0; n < 100_000; n++) {
+    const tick = restTickNumber(sinceMs, tickAt)
+    let allFull = true
+    for (const pool of pools) {
+      pool.hp += Math.min(restGain(pool.maxHp, pool.share.hp, tick), Math.max(pool.maxHp - pool.hp, 0))
+      pool.sp += Math.min(restGain(pool.maxSp, pool.share.sp, tick), Math.max(pool.maxSp - pool.sp, 0))
+      if (pool.hp < pool.maxHp || pool.sp < pool.maxSp) allFull = false
+    }
+    if (allFull) break
+    tickAt += tuning.sitRegenTickMs
+  }
+  for (const pool of pools) {
+    if (pool.hp !== pool.character.hp || pool.sp !== pool.character.sp) putCharacter(run.draft, { ...pool.character, hp: pool.hp, sp: pool.sp })
+  }
+  return tickAt
+}
+
+/** Rule 0: what the fight in progress already counts as the party goes unwatched, for the tally. */
+function noteFightStart(run: Run, partyRun: PartyRun): void {
+  const background = partyRun.background
+  const enc = partyRun.party.encounter
+  if (background === undefined || background.tally === null || enc === null) return
+  const exp: Record<CharacterId, ExpPair> = {}
+  for (const id of partyRun.party.members) {
+    const character = run.draft.state.characters[id]
+    if (character !== undefined) exp[id] = { base: totalExp(character, 'base', run.data), job: totalExp(character, 'job', run.data) }
+  }
+  background.fight = {
+    exp,
+    deadMonsters: new Set(enc.monsters.filter((monster) => monster.hp <= 0).map((monster) => monster.id)),
+    downMembers: new Set(enc.players.filter((player) => player.hp <= 0).map((player) => player.id))
+  }
+}
+
+/** Rule 0: the fight finished blow by blow is in the tally (exp gained, monsters killed, members who died in it). */
+function noteFightEnd(run: Run, partyRun: PartyRun, enc: NonNullable<Party['encounter']>): void {
+  const background = partyRun.background
+  const fight = background?.fight
+  const tally = background?.tally
+  if (background === undefined || fight === undefined || fight === null || tally === undefined || tally === null) return
+  for (const [id, before] of Object.entries(fight.exp)) {
+    const character = run.draft.state.characters[id]
+    if (character === undefined) continue
+    const base = totalExp(character, 'base', run.data) - before.base
+    const job = totalExp(character, 'job', run.data) - before.job
+    if (base === 0 && job === 0) continue
+    const held = tally.exp[id] ?? { base: 0, job: 0 }
+    tally.exp[id] = { base: held.base + base, job: held.job + job }
+  }
+  for (const monster of enc.monsters) {
+    if (monster.hp > 0 || fight.deadMonsters.has(monster.id) || monster.mobId === null) continue
+    tally.kills[monster.mobId] = (tally.kills[monster.mobId] ?? 0) + 1
+  }
+  for (const player of enc.players) if (player.hp <= 0 && !fight.downMembers.has(player.id)) tally.deaths++
+  background.fight = null
+}
+
+// The chunk
+
+function someoneOutOfStock(run: Run, party: Party): boolean {
+  return party.members.some((id) => {
+    const member = run.draft.state.characters[id]
+    return member !== undefined && member.hp > 0 && outOfStock(member).length > 0
+  })
+}
+
+/** Begins a chunk at `startMs`, measuring first when there are no rates or stale ones old enough, and draws its wipe. */
+function startChunk(run: Run, partyRun: PartyRun, startMs: number): void {
+  const party = partyRun.party
+  if (party.targetMap === null) {
+    party.activity = { kind: 'idle' }
+    if (party.background !== undefined) party.background = { ...party.background, chunk: null }
+    return
+  }
+  if (someoneOutOfStock(run, party)) {
+    if (party.background !== undefined) party.background = { ...party.background, chunk: null }
+    goToTown(run, partyRun, startMs, 'restock')
+    return
+  }
+  let bg = backgroundOf(party)
+  if (bg.rates === null || (bg.stale && startMs >= bg.rates.measuredAtMs + reuseWindowMs(bg, bg.rates))) {
+    const rates = measureAt(run.draft.state, run.data, party, startMs)
+    const evidence = bg.wipeEvidence
+    bg = {
+      ...bg,
+      rates,
+      stale: false,
+      measures: bg.measures + 1,
+      anchorMs: bg.anchorMs ?? startMs,
+      wipeEvidence: {
+        sampledFightMs: evidence.sampledFightMs + rates.fightMs,
+        wipes: evidence.wipes + rates.wipes,
+        runOuts: evidence.runOuts + rates.runOuts,
+        runOutWipes: evidence.runOutWipes + rates.runOutWipes
+      }
+    }
+  }
+  const rates = bg.rates
+  if (rates === null) return
+  let endMs = chunkEnd(run.draft.state, run.data, party, bg, rates, startMs)
+  const u = createRng(backgroundSeed(bg.seed, party.id, startMs, SEED_PURPOSE.wipe)).next()
+  const wipeAtMs = drawWipe(bg, rates, startMs, endMs, u)
+  if (wipeAtMs !== null) endMs = wipeAtMs
+  party.background = { ...bg, chunk: { startMs, endMs, paidToMs: startMs, wipeAtMs } }
+}
+
+/** Exp of one track gained from `before` to `after` (levels counted; below 0 for a loss). */
+function expGained(before: Character, after: Character, kind: 'base' | 'job', data: GameData): number {
+  const levelBefore = kind === 'base' ? before.baseLevel : before.jobLevel
+  const levelAfter = kind === 'base' ? after.baseLevel : after.jobLevel
+  const barBefore = kind === 'base' ? before.baseExp : before.jobExp
+  const barAfter = kind === 'base' ? after.baseExp : after.jobExp
+  if (levelBefore === levelAfter) return barAfter - barBefore
+  const table = data.expTable(after.job, kind)?.exp ?? []
+  let sum = barAfter - barBefore
+  for (let level = levelBefore; level < levelAfter; level++) sum += table[level - 1] ?? 0
+  return sum
+}
+
+/** All the exp of one track a character has gathered. */
+function totalExp(character: Character, kind: 'base' | 'job', data: GameData): number {
+  const table = data.expTable(character.job, kind)?.exp ?? []
+  const level = kind === 'base' ? character.baseLevel : character.jobLevel
+  let sum = kind === 'base' ? character.baseExp : character.jobExp
+  for (let below = 1; below < level; below++) sum += table[below - 1] ?? 0
+  return sum
+}
+
+/**
+ * Pays the open chunk from where it was paid to up to `atMs` (not past its end): exp to each living member in the
+ * party's order (gains through `giveExp`, so a level up runs the build plan; losses straight off the bar, never below
+ * 0), items used out of what the living carry (never below 0), kills into the kills to roll. A member who is down
+ * gets nothing and uses nothing. The tally counts what was really gained and taken (a level 99 member gains no base
+ * exp, a loss stops at 0).
+ */
+function payTo(run: Run, partyRun: PartyRun, atMs: number): void {
+  const party = partyRun.party
+  const bg = backgroundOf(party)
+  const chunk = bg.chunk
+  const rates = bg.rates
+  if (chunk === null || rates === null) return
+  const to = Math.min(atMs, chunk.endMs)
+  const from = chunk.paidToMs
+  if (!(to > from)) return
+  const start = chunk.startMs
+  const tally = partyRun.background?.tally ?? null
+  const delta = (carry: number, perHour: number): number => paidAt(carry, perHour, start, to) - paidAt(carry, perHour, start, from) + 0
+  const draft = run.draft
+
+  for (const id of party.members) {
+    const rate = rates.expPerHour[id]
+    if (rate === undefined) continue
+    const before = draft.state.characters[id]
+    if (before === undefined || before.hp <= 0) continue
+    const carry = bg.carry.exp[id] ?? { base: 0, job: 0 }
+    const base = delta(carry.base, rate.base)
+    const job = delta(carry.job, rate.job)
+    if (base === 0 && job === 0) continue
+    if (base > 0 || job > 0) giveExp(draft, run.data, id, Math.max(base, 0), Math.max(job, 0), to, partyRun.events)
+    if (base < 0 || job < 0) {
+      const member = draft.state.characters[id]
+      if (member !== undefined) {
+        putCharacter(draft, { ...member, baseExp: Math.max(0, member.baseExp + Math.min(base, 0)), jobExp: Math.max(0, member.jobExp + Math.min(job, 0)) })
+      }
+    }
+    if (tally !== null) {
+      const after = draft.state.characters[id] ?? before
+      const gainedBase = expGained(before, after, 'base', run.data)
+      const gainedJob = expGained(before, after, 'job', run.data)
+      if (gainedBase !== 0 || gainedJob !== 0) {
+        const held = tally.exp[id] ?? { base: 0, job: 0 }
+        tally.exp[id] = { base: held.base + gainedBase, job: held.job + gainedJob }
+      }
+    }
+  }
+
+  for (const [id, items] of Object.entries(rates.usedPerHour)) {
+    const member = draft.state.characters[id]
+    if (member === undefined || member.hp <= 0) continue
+    let carried: Record<number, number> | null = null
+    for (const [key, rate] of Object.entries(items)) {
+      const itemId = Number(key)
+      const due = delta(bg.carry.used[id]?.[itemId] ?? 0, rate)
+      if (due <= 0) continue
+      carried ??= { ...member.carried }
+      const taken = Math.min(due, carried[itemId] ?? 0)
+      const left = (carried[itemId] ?? 0) - taken
+      if (left > 0) carried[itemId] = left
+      else delete carried[itemId]
+      if (tally !== null && taken > 0) {
+        const own = (tally.used[id] ??= {})
+        own[itemId] = (own[itemId] ?? 0) + taken
+      }
+    }
+    if (carried !== null) putCharacter(draft, { ...member, carried })
+  }
+
+  let unrolled: Record<number, number> | null = null
+  for (const [key, rate] of Object.entries(rates.killsPerHour)) {
+    const mobId = Number(key)
+    const killed = delta(bg.carry.kills[mobId] ?? 0, rate)
+    if (killed <= 0) continue
+    unrolled ??= { ...bg.unrolledKills }
+    unrolled[mobId] = (unrolled[mobId] ?? 0) + killed
+    if (tally !== null) tally.kills[mobId] = (tally.kills[mobId] ?? 0) + killed
+  }
+  if (tally !== null) tally.deaths += delta(bg.carry.deaths, rates.deathsPerHour)
+
+  party.background = { ...bg, unrolledKills: unrolled ?? bg.unrolledKills, chunk: { ...chunk, paidToMs: to } }
+}
+
+/**
+ * Closes the open chunk where it was paid to (`atMs`): the zeny it owes is paid (never below 0 in the purse), and
+ * the fractions left go into the carry.
+ */
+function closeChunk(run: Run, partyRun: PartyRun, atMs: number): void {
+  const party = partyRun.party
+  const bg = backgroundOf(party)
+  const chunk = bg.chunk
+  const rates = bg.rates
+  if (chunk === null || rates === null) return
+  const carry = carryAt(bg.carry, rates, chunk, atMs)
+  const owed = carry.zeny
+  let paid = Math.trunc(owed) + 0
+  if (paid < 0) {
+    paid = -Math.min(-paid, Math.max(0, run.draft.state.account.zeny))
+    if (paid < 0) takeZeny(run.draft, -paid)
+  } else if (paid > 0) giveZeny(run.draft, paid)
+  const tally = partyRun.background?.tally ?? null
+  if (tally !== null) tally.zeny += paid
+  party.background = { ...bg, chunk: null, carry: { ...carry, zeny: owed - Math.trunc(owed) + 0 } }
+}
+
+/** The open chunk has come to its end: it is paid, and what ended it is acted on (rule 5). */
+function finishChunk(run: Run, partyRun: PartyRun): void {
+  const party = partyRun.party
+  const before = backgroundOf(party)
+  const chunk = before.chunk
+  const rates = before.rates
+  if (chunk === null || rates === null) return
+  const endMs = chunk.endMs
+  const levels = party.members.map((id) => {
+    const member = run.draft.state.characters[id]
+    return member === undefined ? '' : `${member.baseLevel}/${member.jobLevel}`
+  })
+  payTo(run, partyRun, endMs)
+  closeChunk(run, partyRun, endMs)
+  rollKills(run, partyRun, endMs, SEED_PURPOSE.drops)
+
+  const state = run.draft.state
+  const levelled = party.members.some((id, index) => {
+    const member = state.characters[id]
+    return member !== undefined && `${member.baseLevel}/${member.jobLevel}` !== levels[index]
+  })
+  // An item without a restock rule that ran out in this chunk: the rates counted on it, so they are stale now.
+  const ranOutUnlisted = Object.entries(rates.usedPerHour).some(([id, items]) => {
+    const member = state.characters[id]
+    if (member === undefined) return false
+    return Object.entries(items).some(([key, rate]) => {
+      const itemId = Number(key)
+      if (member.restock.some((rule) => rule.itemId === itemId)) return false
+      return (member.carried[itemId] ?? 0) <= 0 && paidAt(before.carry.used[id]?.[itemId] ?? 0, rate, chunk.startMs, endMs) > 0
+    })
+  })
+  // A member down stands up when the sample says it did (at the sample's first rest, or in town): full HP and SP,
+  // as the rest or the town gives it, without the statuses death ended.
+  let stood = false
+  if (rates.standsAfterMs !== null && endMs >= rates.measuredAtMs + rates.standsAfterMs) {
+    for (const id of party.members) {
+      const member = state.characters[id]
+      if (member === undefined || member.hp > 0) continue
+      const sober: Character = { ...member, statuses: {} }
+      putCharacter(run.draft, withFullHpSp(sober, playerFighter(sober, run.draft.state, run.data)))
+      stood = true
+    }
+  }
+  const wiped = chunk.wipeAtMs !== null && endMs === chunk.wipeAtMs
+  if (!wiped) countWipeFreeFight(party, Math.round((endMs - chunk.startMs) * rates.fightShare))
+  party.background = { ...backgroundOf(party), stale: before.stale || levelled || ranOutUnlisted || stood }
+  emitProgress(partyRun, endMs)
+
+  if (wiped || (someoneOutOfStock(run, party) && wipesAtRunOut(backgroundOf(party), endMs, party.id))) {
+    // A wipe: every member is down, and the party is in its town at once (party/wipe.ts). Its exp cost is in the
+    // rates already (the sample's wipes took it).
+    for (const id of party.members) {
+      const member = run.draft.state.characters[id]
+      if (member !== undefined && member.hp > 0) putCharacter(run.draft, { ...member, hp: 0 })
+    }
+    wipeParty(partyRun, endMs)
+    return
+  }
+  startChunk(run, partyRun, endMs)
+}
+
+/**
+ * A member has just run out of an item of its restock list (the chunk ended there). In a watched fight that is
+ * when parties wipe: the fight it ran out in ends in a wipe with the chance the samples saw (`runOutWipes ÷
+ * runOuts`), otherwise the party walks to town (startChunk). One draw of the party's own random source at that
+ * moment.
+ */
+function wipesAtRunOut(bg: PartyBackground, atMs: number, partyId: PartyId): boolean {
+  const { runOuts, runOutWipes } = bg.wipeEvidence
+  if (!(runOuts > 0) || !(runOutWipes > 0)) return false
+  return createRng(backgroundSeed(bg.seed, partyId, atMs, SEED_PURPOSE.runOut)).next() * runOuts < runOutWipes
+}
+
+/**
+ * Rolls the drops of the kills not yet rolled, at `atMs`, with the party's own random source for that moment and
+ * `purpose` (rates.ts). Monsters in id order, drop lines in the data's order. Each item goes into the shared storage
+ * (equipment as pieces) and through the auto-sell rules, as a drop of a watched fight.
+ */
+function rollKills(run: Run, partyRun: PartyRun, atMs: number, purpose: number): void {
+  const party = partyRun.party
+  const bg = backgroundOf(party)
+  const mobIds = Object.keys(bg.unrolledKills)
+    .map(Number)
+    .sort((a, b) => a - b)
+  if (mobIds.length === 0) return
+  const rng = createRng(backgroundSeed(bg.seed, party.id, atMs, purpose))
+  const tally = partyRun.background?.tally ?? null
+  const settings = run.draft.state.settings
+  for (const mobId of mobIds) {
+    const kills = Math.min(bg.unrolledKills[mobId] ?? 0, tuning.maxUnrolledKills)
+    const mob = run.data.mob(mobId)
+    if (mob === undefined || !(kills > 0)) continue
+    for (const line of mob.drops) {
+      const chance = dropChance(line.rate, mob, settings)
+      const expected = kills * chance
+      const amount = Math.floor(expected / 10_000) + (expected % 10_000 > 0 && rng.chance(expected % 10_000) ? 1 : 0)
+      if (amount <= 0) continue
+      const pieces = storeItem(run.draft, run.data, line.itemId, amount)
+      if (tally !== null) {
+        tally.drops[line.itemId] = (tally.drops[line.itemId] ?? 0) + amount
+        for (const piece of pieces) tally.pieces.push(piece)
+      }
+      if (chance <= tuning.backgroundRareDropChance) {
+        partyRun.events?.push({ kind: 'drop', atMs, partyId: party.id, mobId, itemId: line.itemId, amount, pieceId: pieces[0] ?? null })
+      }
+      if (pieces.length === 0) {
+        const sold = applyAutoSell(run.draft, run.data, line.itemId, atMs)
+        if (sold !== null && tally !== null) tally.autoSoldZeny += sold.zeny
+      }
+    }
+  }
+  party.background = { ...backgroundOf(party), unrolledKills: {} }
+}
+
+/** A `backgroundProgress` event for what was paid since the last one, if anything was and they were asked for. */
+function emitProgress(partyRun: PartyRun, atMs: number): void {
+  const background = partyRun.background
+  const tally = background?.tally ?? null
+  if (background === undefined || tally === null) return
+  if (!tallyIsEmpty(tally)) {
+    partyRun.events?.push({
+      kind: 'backgroundProgress',
+      atMs,
+      partyId: partyRun.party.id,
+      fromMs: tally.fromMs,
+      kills: tally.kills,
+      exp: tally.exp,
+      used: tally.used,
+      deaths: tally.deaths,
+      zeny: tally.zeny,
+      drops: tally.drops,
+      pieces: tally.pieces,
+      autoSoldZeny: tally.autoSoldZeny
+    })
+  }
+  background.tally = emptyTally(atMs)
+}
+
+/** Moves the summary events the party's own list collected to where its events go, in order. */
+function flush(partyRun: PartyRun): void {
+  const own = partyRun.events
+  const out = partyRun.background?.out ?? null
+  if (own === null || own.length === 0) return
+  if (out !== null) for (const event of own) if (BACKGROUND_SUMMARY_KINDS.has(event.kind) || event.kind === 'backgroundProgress') out.push(event)
+  own.length = 0
+}

@@ -7,6 +7,8 @@ import { fromVersion2 } from './migrate-v2.ts'
 import { packText } from './pack.ts'
 import { parseSave } from './serialize.ts'
 import { shapeProblem } from './validate.ts'
+import { emptyBackground, partyHash } from '../background/rates.ts'
+import { mixSeed } from '../rng.ts'
 
 const data = loadTestData()
 
@@ -50,15 +52,31 @@ describe('a version 2 save from stage 3', () => {
 })
 
 describe('fromVersion2', () => {
-  it('adds useKafra: true and wipeFreeFightMs: 0 and keeps a party that already has them, and everything else', () => {
-    const old = { version: 2, clockMs: 7, parties: { p1: { id: 'p1' }, p2: { id: 'p2', useKafra: false, wipeFreeFightMs: 5_000 } } }
+  it('adds useKafra: true, wipeFreeFightMs: 0 and an empty background record, keeps a party that already has them, and everything else', () => {
+    const kept = { ...emptyBackground(99), measures: 2 }
+    const old = { version: 2, clockMs: 7, parties: { p1: { id: 'p1' }, p2: { id: 'p2', useKafra: false, wipeFreeFightMs: 5_000, background: kept } } }
     const copy = structuredClone(old)
     expect(fromVersion2(old)).toEqual({
       version: 2,
       clockMs: 7,
-      parties: { p1: { id: 'p1', useKafra: true, wipeFreeFightMs: 0 }, p2: { id: 'p2', useKafra: false, wipeFreeFightMs: 5_000 } }
+      parties: {
+        // Stage 4 Task 6: no rates yet; the seed comes from the save's random state (none here: 0) and the party id.
+        p1: { id: 'p1', useKafra: true, wipeFreeFightMs: 0, background: emptyBackground(mixSeed(0, partyHash('p1'))) },
+        p2: { id: 'p2', useKafra: false, wipeFreeFightMs: 5_000, background: kept }
+      }
     })
     expect(old).toEqual(copy)
+  })
+
+  it('a migrated save passes the shape check with its background records, and a damaged record is refused', () => {
+    const loaded = parseSave(version2Save())
+    if ('error' in loaded) throw new Error(loaded.detail)
+    expect(loaded.state.parties.p1?.background).toEqual(emptyBackground(mixSeed(loaded.state.rngState, partyHash('p1'))))
+    const broken: any = structuredClone(loaded.state)
+    broken.parties.p1.background.chunk = { startMs: 0, endMs: 10, paidToMs: 0, wipeAtMs: null }
+    expect(shapeProblem(broken)).toBe('parties.p1.background.chunk: an open chunk needs rates')
+    broken.parties.p1.background = { ...broken.parties.p1.background, chunk: null, carry: { exp: {}, kills: { 1002: 'x' }, used: {}, zeny: 0, deaths: 0 } }
+    expect(shapeProblem(broken)).toBe('parties.p1.background.carry.kills.1002: expected a number from 0 to 1')
   })
 
   it('leaves what is not shaped as expected for the shape check', () => {

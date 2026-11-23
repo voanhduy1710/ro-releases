@@ -1,5 +1,7 @@
 import { withBossTimers } from '../bosses/timer-shape.ts'
 import { withCompanionFields } from '../companions/shape.ts'
+import { emptyBackground, partyHash } from '../background/rates.ts'
+import { mixSeed } from '../rng.ts'
 
 type Json = Record<string, unknown>
 
@@ -9,8 +11,9 @@ const isObject = (value: unknown): value is Json => typeof value === 'object' &&
  * A version 2 save (stage 3) made into a version 3 save (stage 4). It works on plain parsed JSON and copies what
  * it changes; a part that is not shaped as expected is left alone for the shape check to name.
  *
- * - Every party gains `useKafra: true` (stage 4 Task 10) and `wipeFreeFightMs: 0` (stage 4 Task 4: fighting time
- *   since the last wipe, toward setting the wipe streak back to 0).
+ * - Every party gains `useKafra: true` (stage 4 Task 10), `wipeFreeFightMs: 0` (stage 4 Task 4: fighting time
+ *   since the last wipe, toward setting the wipe streak back to 0) and an empty `background` record (stage 4 Task 6:
+ *   no measured rates yet; its seed mixed from the save's `rngState` and the party's id).
  * - Every character gains `jobChange: null`, `rebornFrom: null` and `copiedSkill: null` (stage 5 Task 14).
  * - Boss timers get their stage 6 fields (`withBossTimers`, bosses/timer-shape.ts; stage 6 Task 3).
  * - The account gains `pets: {}` and `tameOrders: []`, every character `petId`, `homunculus`, `mercenary` and
@@ -23,7 +26,10 @@ const isObject = (value: unknown): value is Json => typeof value === 'object' &&
 export function fromVersion2(old: unknown): unknown {
   if (!isObject(old) || !isObject(old.parties)) return old
   const parties: Json = {}
-  for (const [id, party] of Object.entries(old.parties)) parties[id] = isObject(party) ? { useKafra: true, wipeFreeFightMs: 0, ...party } : party
+  const rngState = typeof old.rngState === 'number' ? old.rngState : 0
+  for (const [id, party] of Object.entries(old.parties)) {
+    parties[id] = isObject(party) ? { useKafra: true, wipeFreeFightMs: 0, background: emptyBackground(mixSeed(rngState, partyHash(id))), ...party } : party
+  }
   old = withJobChangeFields(old)
   if (!isObject(old)) return old
   old = withCompanionFields(old)

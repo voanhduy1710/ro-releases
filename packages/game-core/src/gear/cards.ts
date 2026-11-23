@@ -93,7 +93,8 @@ export function slotCard(state: GameState, data: GameData, command: SlotCard): C
   const wearer = wearerOf(draft.state, piece.id)
   if (wearer !== undefined) {
     putChangedCharacter(draft, data, wearer)
-    // Stage 4's measured rates of the wearer's party go stale here: call invalidateRates(state, partyId) once it exists.
+    // The measured rates of the wearer's party are thrown away by applyCommand (stage 4 Task 6, invalidateRatesAfterCommand),
+    // which sees the worn piece change.
   }
   return { state: draft.state, error: null, events: [{ kind: 'cardSlotted', atMs: state.clockMs, pieceId: piece.id, itemId: piece.itemId, cardItemId }] }
 }

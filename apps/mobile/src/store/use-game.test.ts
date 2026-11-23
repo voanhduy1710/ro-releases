@@ -1,4 +1,4 @@
-import { createNewGame, type Command } from '@ro-idle/game-core'
+import { BACKGROUND_SUMMARY_KINDS, createNewGame, type Command } from '@ro-idle/game-core'
 import { createElement } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -88,8 +88,12 @@ describe('screens re-render only for their own slice', () => {
     expect(renders['character c2']).toBeGreaterThan(5)
     expect(renders['party p2']).toBeGreaterThan(50)
     expect(renders.clock).toBe(frames + 1)
-    // The watched party is A's, which stands in town: no event arrives, so the feed's screen stays as it was.
-    expect(renders.feed).toBe(1)
+    // The watched party is A's, which stands in town. B is not watched, so only its summary events arrive (stage 4
+    // Task 6, contract A4: level ups, rare drops, wipes…): the feed's screen renders once more per such event at most.
+    const feed = gameStore.getState().feed
+    expect(feed.every((entry) => BACKGROUND_SUMMARY_KINDS.has(entry.event.kind))).toBe(true)
+    expect(renders.feed).toBeLessThanOrEqual(1 + feed.length)
+    expect(renders.feed).toBeLessThan(60)
   })
 
   it('a frame in which nothing happens re-renders only what shows the clock', () => {

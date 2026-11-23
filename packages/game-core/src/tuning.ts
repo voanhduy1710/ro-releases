@@ -331,5 +331,61 @@ export const tuning = {
    * Builder's call (stage 4 Task 4, `WIPE_STREAK_RESET_MS`): this much fighting time (time inside fights) with no
    * wipe sets the wipe streak back to 0.
    */
-  wipeStreakResetMs: 600_000
+  wipeStreakResetMs: 600_000,
+
+  /**
+   * Builder's call (stage 4 Task 6, `MEASURE_MIN_KILLS`): a measurement of a background party's rates (a hidden run
+   * of its real fights, background/measure.ts) stops at this many kills. It runs through town trips and wipes.
+   */
+  measureMinKills: 60,
+  /**
+   * Builder's call (`MEASURE_MAX_SIM_MS`): ... or after this much game time on the map, whichever comes first. Raised
+   * from 30 minutes in the review fixes, so that a sample can empty its bag `measureRunOuts` times.
+   */
+  measureMaxSimMs: 3_600_000,
+  /**
+   * Builder's call (review fix of stage 4 Task 6): a party that uses items of its restock list goes on past its
+   * `measureMinKills` kills until it has emptied its bags this many times (each a whole cycle from a full bag).
+   */
+  measureRunOuts: 3,
+  /**
+   * Builder's call (review fix of stage 4 Task 6): the fight in which a member of a measured party first runs out of
+   * an item of its restock list is played again this many times from that moment (background/measure.ts), so that
+   * the chance of a wipe at a run-out - where parties wipe - rests on several outcomes, not one.
+   */
+  runOutReplays: 8,
+  /** Builder's call (`RATE_CHUNK_MAX_MS`): no stretch of time paid out by rates (a chunk) is longer than this. */
+  rateChunkMaxMs: 3_600_000,
+  /**
+   * Builder's call (`RATE_MIN_REUSE_MS`, review fix of stage 4 Task 6): stale rates (a level up since they were
+   * measured) measured at `m` are measured again at the first chunk from `m + max(rateMinReuseMs, (m − anchor) ×
+   * rateReuseGrowth)` on, where the anchor is the party's first measurement since it went into the background or a
+   * command threw its rates away (`PartyBackground.anchorMs`). The window grows with the time away, so a party that
+   * keeps levelling is measured at anchor + 10, 30, 90, 270 minutes, … (each window three times the one before):
+   * 9 measurements in 30 days, within the 10 that stage 4 Task 7 allows, and 5 in 8 hours. Both numbers are in the
+   * state, so the result does not depend on how the time is cut into calls.
+   */
+  rateMinReuseMs: 600_000,
+  rateReuseGrowth: 2,
+  /**
+   * Builder's call (review fix of stage 4 Task 6): the highest numbers a saved `PartyRates` may hold - kills, items
+   * used, deaths and trips per hour; exp and zeny per hour (either sign) - and the most kills of one monster a save
+   * may hold not yet rolled. Far above any real party (a 12-member party kills a few thousand monsters an hour); a
+   * damaged save above them is refused, so no amount paid from them leaves the safe integers.
+   */
+  maxCountPerHour: 1_000_000,
+  maxExpPerHour: 1_000_000_000_000,
+  maxUnrolledKills: 1_000_000,
+  /**
+   * Builder's call (stage 4 Task 6): a background party reports a `drop` event only for an item whose chance per kill
+   * is at most this, out of 10,000 (100 = 1%: cards, most equipment); the rest go into the storage silently and are
+   * counted in its `backgroundProgress` events.
+   */
+  backgroundRareDropChance: 100,
+  /**
+   * Stage 4 Task 6 (risk 1): `pnpm sim bench-catchup` (8 hours, 5 parties of 12, through `advanceByRates`) must
+   * finish under this many milliseconds on the development PC, so that the phone stays under 5,000 ms.
+   * Ratio phone ÷ PC not measured yet; assumed 5 → floor(5000 ÷ 5); stage 4 Task 6 first step is still open (owner's phone).
+   */
+  catchupPcBudgetMs: 1000
 } as const

@@ -258,6 +258,122 @@ export type Party = {
   wipeFreeFightMs?: number
   /** Whether trips may use Kafra teleports, paid for by every member (default true). */
   useKafra: boolean
+  /**
+   * Stage 4 Task 6 (background/): what the party needs to be advanced by measured rates while nobody watches it.
+   * Left out (read as `emptyBackground`) in a party that was never in the background; the save migration of
+   * version 3 puts the empty record in.
+   */
+  background?: PartyBackground
+}
+
+/** Amounts of base and job exp. */
+export type ExpPair = { base: number; job: number }
+
+/**
+ * What a party gets per hour of game time on its map, measured from a hidden run of its real fights
+ * (`measureRates`, background/measure.ts). Every number is per hour of the sample's game time.
+ */
+export type PartyRates = {
+  /** Game time of the measurement. */
+  measuredAtMs: number
+  /**
+   * Game time the sample spent on the party's map (fighting, searching, resting): up to the 60th kill or 30 minutes.
+   * The time of its town trips and of its returns after a wipe is not in it: in the background those trips are made
+   * by the real trip code, so every per-hour number below is per hour on the map.
+   */
+  sampleMs: number
+  /** Monster id to kills. */
+  killsPerHour: Record<number, number>
+  /** Exp each member gained, net of what its deaths cost (the deaths of the sample's wipes included; it may be below 0). */
+  expPerHour: Record<CharacterId, ExpPair>
+  /** Carried items each member used (really taken out of what it carried in the sample): item id to amount. */
+  usedPerHour: Record<CharacterId, Record<number, number>>
+  /**
+   * Zeny the fights themselves moved (skills that cost zeny, such as Mammonite): 0 or below. Zeny from loot comes
+   * from the drops, which are rolled from the kills, through the auto-sell rules.
+   */
+  zenyPerHour: number
+  /** Member deaths (wipes included), for the summary; their exp cost is already in `expPerHour`. */
+  deathsPerHour: number
+  /** Share of the sample's time on the map spent inside fights, 0 to 1. */
+  fightShare: number
+  /** Wipes in the sample (it runs through them, background/measure.ts) with no member out of a restock item. */
+  wipes: number
+  /**
+   * Times in the sample a living member ran out of an item of its restock list (the fight it ran out in ended in a
+   * town trip, or in a wipe), and how many of those ended in a wipe.
+   */
+  runOuts: number
+  runOutWipes: number
+  /** Game time the sample spent inside fights (`sampleMs × fightShare`, whole): the time its `wipes` are counted over. */
+  fightMs: number
+  /** Town trips to restock the sample made (not those after a wipe), per hour on the map; for the summary. */
+  tripsPerHour: number
+  /**
+   * Set when a member was down as the sample began and stood up in it (at the sample's first rest, or in town): the
+   * sample's time on the map until then. A member still down in the background stands up that long after the
+   * measurement (background/apply.ts); null when nobody was down or nobody stood.
+   */
+  standsAfterMs: number | null
+}
+
+/**
+ * One stretch of time paid out by rates. Everything owed is worked out from the start: by game time `t` the party
+ * has been paid `trunc(carry + rate × (t − startMs) ÷ 1 h)` of each amount, so the result does not depend on how
+ * often it was paid in between.
+ */
+export type RateChunk = {
+  startMs: number
+  /** When it ends: a level up, an item running out, a wipe, a re-measurement falling due, a member standing up, or one hour. */
+  endMs: number
+  /** Game time up to which it has been paid. */
+  paidToMs: number
+  /**
+   * The wipe drawn for this chunk when it began (background/chunk.ts `drawWipe`), which is then its `endMs`; null
+   * when none was drawn. Kept in the state, so the draw does not depend on how the time is cut into calls.
+   */
+  wipeAtMs: number | null
+}
+
+/** The wipes of a party's samples since its rates were last thrown away by a command, pooled. */
+export type WipeEvidence = {
+  /** Game time its samples spent inside fights, added up. */
+  sampledFightMs: number
+  /** Wipes in them with nobody out of a restock item, added up (drawn per chunk, chunk.ts `drawWipe`). */
+  wipes: number
+  /** Run-outs of a restock item in them, and those that ended in a wipe (drawn at each run-out, apply.ts). */
+  runOuts: number
+  runOutWipes: number
+}
+
+/** The fractions not yet paid out (at the start of the open chunk, or now when none is open). */
+export type RateCarry = {
+  exp: Record<CharacterId, ExpPair>
+  kills: Record<number, number>
+  used: Record<CharacterId, Record<number, number>>
+  zeny: number
+  deaths: number
+}
+
+export type PartyBackground = {
+  rates: PartyRates | null
+  /** A level up (or an item without a restock rule running out, or a member standing up) happened since the rates were measured. */
+  stale: boolean
+  carry: RateCarry
+  chunk: RateChunk | null
+  /** Whole kills paid whose drops are not rolled yet (they are rolled when the chunk ends): monster id to kills. */
+  unrolledKills: Record<number, number>
+  /**
+   * Game time of the first measurement since the party went into the background or its rates were thrown away
+   * (null until then): the reuse window of stale rates grows with the time since (background/apply.ts).
+   */
+  anchorMs: number | null
+  /** The wipes of its samples, from which its chance of a wipe in the background is drawn (background/chunk.ts). */
+  wipeEvidence: WipeEvidence
+  /** The party's own random seed for its samples, wipe draws and drop rolls, fixed when the record is made. */
+  seed: number
+  /** How many times its rates were measured (for tests and the time-away budget). */
+  measures: number
 }
 
 /**

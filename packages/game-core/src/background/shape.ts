@@ -1,0 +1,117 @@
+import { tuning } from '../tuning.ts'
+
+/**
+ * The shape check of `Party.background` (stage 4 Task 6) for a save being read: left out is fine (read as the empty
+ * record); present, it must be the plain numbers and records `advance` relies on, within sane bounds, so that a
+ * damaged save cannot pay a chunk from nonsense or hang the game. The check has no clock: a chunk that lies in the
+ * past or reaches absurdly far is repaired when it is next advanced (background/apply.ts `backgroundRun`).
+ */
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+const isWholeMs = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0
+const isWholeMsOrNull = (value: unknown): boolean => value === null || isWholeMs(value)
+
+/** A record of numbers, each within [min, max] (and whole if asked). */
+function numbers(record: unknown, path: string, min: number, max: number, whole = false): string | null {
+  if (!isObject(record)) return `${path}: expected an object`
+  for (const [key, value] of Object.entries(record)) {
+    if (!isNumber(value) || value < min || value > max || (whole && !Number.isInteger(value))) {
+      return `${path}.${key}: expected a ${whole ? 'whole ' : ''}number from ${min} to ${max}`
+    }
+  }
+  return null
+}
+
+function pairs(record: unknown, path: string, min: number, max: number): string | null {
+  if (!isObject(record)) return `${path}: expected an object`
+  for (const [key, value] of Object.entries(record)) {
+    if (!isObject(value)) return `${path}.${key}: expected base and job numbers`
+    const problem = numbers({ base: value.base, job: value.job }, `${path}.${key}`, min, max)
+    if (problem !== null) return problem
+  }
+  return null
+}
+
+function nested(record: unknown, path: string, min: number, max: number): string | null {
+  if (!isObject(record)) return `${path}: expected an object`
+  for (const [key, value] of Object.entries(record)) {
+    const problem = numbers(value, `${path}.${key}`, min, max)
+    if (problem !== null) return problem
+  }
+  return null
+}
+
+/** A fraction carried over: a number of size under 1 (exp carries may be below 0: losses). */
+const CARRY = 1
+
+function ratesProblem(rates: unknown, path: string): string | null {
+  if (rates === null) return null
+  if (!isObject(rates)) return `${path}: expected an object or null`
+  const count = tuning.maxCountPerHour
+  const exp = tuning.maxExpPerHour
+  if (!isWholeMs(rates.measuredAtMs)) return `${path}.measuredAtMs: expected a whole number of 0 or more`
+  if (!isWholeMs(rates.sampleMs) || rates.sampleMs < 1) return `${path}.sampleMs: expected a whole number of 1 or more`
+  if (!isNumber(rates.zenyPerHour) || rates.zenyPerHour > 0 || rates.zenyPerHour < -exp) return `${path}.zenyPerHour: expected a number from ${-exp} to 0`
+  if (!isNumber(rates.deathsPerHour) || rates.deathsPerHour < 0 || rates.deathsPerHour > count) return `${path}.deathsPerHour: expected a number from 0 to ${count}`
+  if (!isNumber(rates.tripsPerHour) || rates.tripsPerHour < 0 || rates.tripsPerHour > count) return `${path}.tripsPerHour: expected a number from 0 to ${count}`
+  if (!isNumber(rates.fightShare) || rates.fightShare < 0 || rates.fightShare > 1) return `${path}.fightShare: expected a number from 0 to 1`
+  for (const name of ['wipes', 'runOuts', 'runOutWipes']) {
+    if (!isWholeMs(rates[name]) || (rates[name] as number) > count) return `${path}.${name}: expected a whole number from 0 to ${count}`
+  }
+  if ((rates.runOutWipes as number) > (rates.runOuts as number)) return `${path}.runOutWipes: expected at most runOuts`
+  if (!isWholeMs(rates.fightMs) || rates.fightMs > rates.sampleMs) return `${path}.fightMs: expected a whole number from 0 to sampleMs`
+  if (!isWholeMsOrNull(rates.standsAfterMs)) return `${path}.standsAfterMs: expected a whole number or null`
+  return (
+    numbers(rates.killsPerHour, `${path}.killsPerHour`, 0, count) ??
+    pairs(rates.expPerHour, `${path}.expPerHour`, -exp, exp) ??
+    nested(rates.usedPerHour, `${path}.usedPerHour`, 0, count)
+  )
+}
+
+function chunkProblem(chunk: unknown, path: string): string | null {
+  if (chunk === null) return null
+  if (!isObject(chunk)) return `${path}: expected an object or null`
+  for (const name of ['startMs', 'endMs', 'paidToMs']) {
+    if (!isWholeMs(chunk[name])) return `${path}.${name}: expected a whole number of 0 or more`
+  }
+  const startMs = chunk.startMs as number
+  const endMs = chunk.endMs as number
+  const paidToMs = chunk.paidToMs as number
+  if (!(startMs <= paidToMs && paidToMs <= endMs && endMs > startMs && endMs <= startMs + tuning.rateChunkMaxMs)) {
+    return `${path}: expected startMs ≤ paidToMs ≤ endMs ≤ startMs + ${tuning.rateChunkMaxMs}, and endMs > startMs`
+  }
+  const wipeAtMs = chunk.wipeAtMs
+  if (wipeAtMs !== null && (!isWholeMs(wipeAtMs) || wipeAtMs !== endMs)) return `${path}.wipeAtMs: expected null or endMs`
+  return null
+}
+
+/** The first thing wrong with a party's `background` record, as `path: what was expected`; null when nothing is. */
+export function backgroundProblem(background: unknown, path: string): string | null {
+  if (background === undefined) return null
+  if (!isObject(background)) return `${path}: expected an object`
+  if (typeof background.stale !== 'boolean') return `${path}.stale: expected true or false`
+  if (!Number.isInteger(background.seed) || (background.seed as number) < 0 || (background.seed as number) > 0xffff_ffff) {
+    return `${path}.seed: expected a whole number from 0 to 4294967295`
+  }
+  if (!isWholeMs(background.measures)) return `${path}.measures: expected a whole number of 0 or more`
+  if (!isWholeMsOrNull(background.anchorMs)) return `${path}.anchorMs: expected a whole number or null`
+  const evidence = background.wipeEvidence
+  if (!isObject(evidence) || !['sampledFightMs', 'wipes', 'runOuts', 'runOutWipes'].every((name) => isWholeMs(evidence[name])) || (evidence.runOutWipes as number) > (evidence.runOuts as number)) {
+    return `${path}.wipeEvidence: expected whole numbers sampledFightMs, wipes, runOuts and runOutWipes of 0 or more (runOutWipes at most runOuts)`
+  }
+  const carry = background.carry
+  if (!isObject(carry)) return `${path}.carry: expected an object`
+  if (!isNumber(carry.zeny) || Math.abs(carry.zeny) >= CARRY) return `${path}.carry.zeny: expected a fraction above -1 and below 1`
+  if (!isNumber(carry.deaths) || carry.deaths < 0 || carry.deaths >= CARRY) return `${path}.carry.deaths: expected a fraction from 0 to below 1`
+  const problem =
+    pairs(carry.exp, `${path}.carry.exp`, -CARRY, CARRY) ??
+    numbers(carry.kills, `${path}.carry.kills`, 0, CARRY) ??
+    nested(carry.used, `${path}.carry.used`, 0, CARRY) ??
+    numbers(background.unrolledKills, `${path}.unrolledKills`, 0, tuning.maxUnrolledKills, true) ??
+    ratesProblem(background.rates, `${path}.rates`) ??
+    chunkProblem(background.chunk, `${path}.chunk`)
+  if (problem !== null) return problem
+  if (background.chunk !== null && background.rates === null) return `${path}.chunk: an open chunk needs rates`
+  return null
+}

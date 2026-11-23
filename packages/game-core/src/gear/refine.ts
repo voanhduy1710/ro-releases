@@ -234,7 +234,8 @@ function refreshWearer(draft: Draft, data: GameData, before: GameState, pieceId:
   const equipment = { ...worn.character.equipment }
   if (after === null) for (const slot of worn.slots) delete equipment[slot]
   putChangedCharacter(draft, data, after === null ? { ...worn.character, equipment } : worn.character)
-  // Stage 4's measured rates of the wearer's party go stale here: call invalidateRates(state, partyId) once it exists.
+  // The measured rates of the wearer's party are thrown away by applyCommand (stage 4 Task 6, invalidateRatesAfterCommand),
+  // which sees the worn piece change.
 }
 
 /** The `combineOre` command: 5 rough ores make one (npc/merchants/refine.txt:251-271), up to `amount` at once. */

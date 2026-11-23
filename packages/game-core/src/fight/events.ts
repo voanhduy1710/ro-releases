@@ -52,6 +52,29 @@ export type GameEvent =
   | MonsterJoinedEvent
   | PartyWipedEvent
   | PartyHeldEvent
+  | BackgroundProgressEvent
+
+/**
+ * Stage 4 Task 6 (background/apply.ts): what a party advanced by measured rates was paid from `fromMs` to `atMs` -
+ * one at the end of each chunk and one at the end of each call for a chunk still open. Kills, exp, items used and
+ * deaths are whole amounts; `zeny` is what the fights themselves cost (0 or below); `drops` and `pieces` are
+ * everything rolled from the kills (rare ones also get a `drop` event), and `autoSoldZeny` what auto-sell rules
+ * made of them. Adding these up over a time away gives its summary (stage 4 Task 7).
+ */
+export type BackgroundProgressEvent = {
+  kind: 'backgroundProgress'
+  atMs: number
+  partyId: PartyId
+  fromMs: number
+  kills: Record<number, number>
+  exp: Record<CharacterId, { base: number; job: number }>
+  used: Record<CharacterId, Record<number, number>>
+  deaths: number
+  zeny: number
+  drops: Record<number, number>
+  pieces: ItemInstanceId[]
+  autoSoldZeny: number
+}
 
 /**
  * Stage 4 Task 3 (`fight/joiners.ts`): a monster came into the fight by itself - an aggressive one that noticed it,

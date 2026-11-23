@@ -35,6 +35,7 @@ import { watchBoss } from '../bosses/command-watch.ts'
 import { unlockArrow } from '../arrows.ts'
 import { applyCompanionCommand } from '../companions/commands.ts'
 import { resetStreakAfterCommand, resumeParty } from '../party/wipe.ts'
+import { invalidateRatesAfterCommand } from '../background/rates.ts'
 
 /**
  * A player action. Never throws for something the player (or a faulty caller) asked for: a refused command gives
@@ -45,7 +46,10 @@ export function applyCommand(state: GameState, data: GameData, command: Command)
   const result = dispatch(state, data, command)
   if (result.error !== null || result.state === state) return result
   // Stage 4 Task 4: the player did something about a party's wipes (party/wipe.ts), checked once for every command.
-  const after = resetStreakAfterCommand(state, result.state, command)
+  const reset = resetStreakAfterCommand(state, result.state, command)
+  // Stage 4 Task 6: a command that touched a party, its members, their worn pieces or pets, or the game's rates
+  // throws the party's measured rates away at once (background/rates.ts), by the same before/after comparison.
+  const after = invalidateRatesAfterCommand(state, reset)
   return after === result.state ? result : { ...result, state: after }
 }
 

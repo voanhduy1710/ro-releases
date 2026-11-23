@@ -46,7 +46,8 @@ export const USAGE =
   '--hours 8 [--seed 1] [--joblevel N] [--armor Name,Name] [--exp-rate 100] [--drop-rate 100] ' +
   '[--skills SM_BASH=10,SM_RECOVERY=5] [--carry Red_Potion=50] [--restock Red_Potion=50] [--zeny 10000] ' +
   '[--rules "hp<40:item=Red_Potion;sp<15:sit;always:skill=SM_BASH"]. The party starts in Prontera and walks to the map. ' +
-  'A party: pnpm sim --party party.json --map pay_dun00 --hours 8, the file holding {"members": [{"job": "Knight", "level": 60, ...}, ...]}.'
+  'A party: pnpm sim --party party.json --map pay_dun00 --hours 8, the file holding {"members": [{"job": "Knight", "level": 60, ...}, ...]}. ' +
+  'Speed of the offline catch-up: pnpm sim bench-catchup.'
 
 /** The character options a party file's member may hold (the command line's, without dashes). */
 export const MEMBER_OPTIONS = ['job', 'level', 'stats', 'weapon', 'refine', 'joblevel', 'armor', 'skills', 'rules', 'carry', 'restock'] as const

@@ -185,10 +185,15 @@ describe('respawn during a long absence (Review Focus 2, without hunts)', () => 
     expect(index).toBeGreaterThan(0)
     expect(index).toBeLessThan(once.events.length - 1)
 
-    // A watched list without the party still reports the respawn, and the state is the same.
+    // A watched list without the party (stage 4 Task 6: the party is advanced by measured rates and reports only
+    // summary events) still reports the respawn at its moment, among the party's events in time order.
     const quiet = advance(state, data, span, [])
-    expect(quiet.events).toEqual(respawns)
-    expect(quiet.state).toEqual(once.state)
+    expect(quiet.events.filter((event) => event.kind === 'bossRespawned')).toEqual(respawns)
+    expect(quiet.events.every((event) => event.kind === 'bossRespawned' || ('partyId' in event && event.partyId === 'p1') || 'characterId' in event)).toBe(true)
+    for (let n = 1; n < quiet.events.length; n++) expect(quiet.events[n]!.atMs).toBeGreaterThanOrEqual(quiet.events[n - 1]!.atMs)
+    expect(quiet.state.bosses).toEqual(once.state.bosses)
+    expect(quiet.state.clockMs).toBe(once.state.clockMs)
+    expect(quiet.state.parties.p1?.background?.measures).toBeGreaterThan(0)
   })
 
   it('80 hours of a party farming another map: one bossRespawned, the same state in one step or in ten-minute steps', () => {
@@ -198,12 +203,15 @@ describe('respawn during a long absence (Review Focus 2, without hunts)', () => 
     state = killedAt(state, 1000)
     const due = state.bosses[BAPHOMET]?.respawnAtMs as number
 
-    // Only the boss reports (`watch: []`): 80 hours of blows are not kept.
+    // `watch: []`: 80 hours of blows are not kept; since stage 4 Task 6 the party is advanced by measured rates and
+    // reports only summary events. The whole state and every event are the same in one step or in ten-minute steps.
     const once = advance(state, data, 80 * HOUR, [])
     const sliced = advanceInSteps(state, 80 * HOUR, 600_000, [])
-    expect(once.events).toEqual([{ kind: 'bossRespawned', atMs: due, key: BAPHOMET }])
-    expect(sliced.events).toEqual(once.events)
+    const respawned = (events: GameEvent[]): GameEvent[] => events.filter((event) => event.kind === 'bossRespawned')
+    expect(respawned(once.events)).toEqual([{ kind: 'bossRespawned', atMs: due, key: BAPHOMET }])
     expect(sliced.state).toEqual(once.state)
+    expect(sliced.events).toEqual(once.events)
+    expect(advanceInSteps(state, 80 * HOUR, 80 * 60_000, []).state).toEqual(once.state)
     expect(once.state.bosses[BAPHOMET]?.respawnAtMs).toBeNull()
     // The party really farmed all along.
     expect(once.state.characters.c1).not.toEqual(state.characters.c1)

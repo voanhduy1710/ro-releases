@@ -1,4 +1,4 @@
-import { advance, applyCommand, type Command } from '@ro-idle/game-core'
+import { advance, applyCommand, BACKGROUND_SUMMARY_KINDS, type Command } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../data/game-data.ts'
 import { playDemo } from '../debug/play-demo.ts'
@@ -91,7 +91,8 @@ describe('step', () => {
     dispatch(newCharacter('Bo'))
     watch('p2')
     for (let second = 0; second < 300; second++) step(1_000)
-    expect(store.getState().feed).toEqual([])
+    // Stage 4 Task 6 (contract A4): a party nobody watches reports only its summary events (level ups, wipes, rare drops…).
+    expect(store.getState().feed.every((entry) => BACKGROUND_SUMMARY_KINDS.has(entry.event.kind))).toBe(true)
     // The party nobody watches fought all the same.
     expect(store.getState().state.characters.c1?.baseLevel).toBeGreaterThan(1)
   })
@@ -106,9 +107,12 @@ describe('skip', () => {
     expect(store.getState().state.characters.c1?.baseLevel).toBeGreaterThan(1)
   })
 
-  it('gives the same game as stepping the same time with events', () => {
+  it('gives the same game as stepping the same time with nobody watched', () => {
     const a = farming().store
     const b = farming().store
+    // Stage 4 Task 6: `skip` moves every party by measured rates; stepping does the same for a party nobody watches.
+    // A watched party is played blow by blow instead, so it is not expected to match.
+    b.getState().watch(null)
     a.getState().skip(600_000)
     for (let second = 0; second < 600; second++) b.getState().step(1_000)
     expect(b.getState().state).toEqual(a.getState().state)
