@@ -5,6 +5,7 @@ import { tickStatusesAt } from '../statuses/engine.ts'
 import type { FightStep } from './world.ts'
 import { tickZonesAt } from '../skills/zones.ts'
 import { expireSpheres } from '../skills/spheres.ts'
+import { monsterTurn } from '../skills/monster-ai.ts'
 
 /**
  * The three places where later stages hook into a fight (contract A9). `stepEncounter` calls them at every
@@ -28,9 +29,9 @@ export function tickStatuses(enc: Encounter, nowMs: number, step: FightStep): vo
 export function tickZones(_enc: Encounter, _nowMs: number, step?:FightStep): void {if(step!==undefined) tickZonesAt(step)}
 
 /**
- * Stage 5 Task 12: the monster's skill lines. Returns true when the monster used a skill in place of its normal
- * attack.
+ * Stage 5 Task 12: the monster's skill lines (skills/monster-ai.ts). Returns true when the monster's turn went to a
+ * skill (or to walking up) in place of its normal attack.
  */
-export function chooseMonsterSkill(_enc: Encounter, _monster: Combatant, _rng: Rng, _data: GameData): boolean {
-  return false
+export function chooseMonsterSkill(_enc: Encounter, monster: Combatant, _rng: Rng, _data: GameData, step?: FightStep): boolean {
+  return step !== undefined && monsterTurn(step, monster)
 }

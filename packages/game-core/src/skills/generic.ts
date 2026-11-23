@@ -1,7 +1,7 @@
 import type {Element} from '@ro-idle/game-data'
 import type {Combatant} from '../state/types.ts'
 import {registerSkill,type SkillContext} from './registry.ts'
-import {enemiesOf,weaponHit,magicHit,reportSkillDamage,skillReachCells} from './pipeline.ts'
+import {enemiesOf,weaponHit,magicHit,reportSkillDamage,skillIsRanged} from './pipeline.ts'
 import {applyStatus} from '../statuses/engine.ts'
 import {alliesInArea} from './area.ts'
 import {knockBack,placeZone,registerZone,removeZone,allowUnitHit,type ZoneContext} from './zones.ts'
@@ -122,7 +122,7 @@ export function miscDamage(ctx:SkillContext,target:Combatant,amount:number,optio
 
 /** What `miscDamage` deals, without dealing it (Soul Breaker adds it to its weapon part, battle.cpp:5257-5261). */
 export function miscAmount(ctx:SkillContext,target:Combatant,amount:number,options:{element?:Element;ignoreFlee?:boolean;ignoreElement?:boolean}={}):number {
-  const flags=ctx.skill.damageFlags,range:'ranged'|'melee'=skillReachCells(ctx.skill,ctx.level,ctx.caster)>3?'ranged':'melee'
+  const flags=ctx.skill.damageFlags,range:'ranged'|'melee'=skillIsRanged(ctx)?'ranged':'melee'
   const kind={type:'misc' as const,range,skill:true}
   const listed=ctx.skill.element[ctx.level-1]
   const element=options.element ?? (listed==='Weapon'||listed==='Endowed'||listed==='Random'||listed===undefined?ctx.caster.weapon.element:listed)

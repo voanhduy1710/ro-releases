@@ -10,6 +10,7 @@ import { statusSkill } from './generic.ts'
 import { placeZone } from './zones.ts'
 import { rowOf } from './area.ts'
 import { applyStatus } from '../statuses/engine.ts'
+import { statusEntry } from '../statuses/registry.ts'
 import '../statuses/jobs/acolyte.ts'
 
 /** Acolyte skills (reference/src/map/skills/acolyte/). */
@@ -41,6 +42,9 @@ export function healAmount(ctx: SkillContext, target: Combatant, asAttack: boole
   if (target.kind === 'player') {
     hp += Math.trunc((hp * modifierExactly(target.bonuses, 'skillHealReceivedPercent', ctx.skill.id)) / 100)
   }
+  // ref: skill.cpp:747-764 (pre-renewal): Critical Wounds (NPC_CRITICALWOUND) takes its percentage off a heal.
+  const wound = asAttack ? 0 : (statusEntry(target.statuses, 'Criticalwound')?.[1].vals?.[0] ?? 0)
+  if (wound > 0) hp -= Math.trunc((hp * wound) / 100)
   return hp
 }
 

@@ -99,7 +99,7 @@ export function takeNextAction(
   }
 
   enc.next[id] = followingActionAt(actor, atMs)
-  if (actor.kind === 'monster' && chooseMonsterSkill(enc, actor, rng, data)) return encounterOutcome(enc)
+  if (actor.kind === 'monster' && chooseMonsterSkill(enc, actor, rng, data, step)) return encounterOutcome(enc)
 
   const target = pickTarget(enc, actor, data)
   if (target !== null) normalAttack(step, actor, target)

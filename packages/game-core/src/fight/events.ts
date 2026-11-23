@@ -37,6 +37,10 @@ export type GameEvent =
   | RestockFailedEvent
   | {kind:'zonePlaced';atMs:number;partyId:PartyId|null;zoneId:string;skillId:number;ownerId:string;endsAtMs:number}
   | {kind:'zoneEnded';atMs:number;partyId:PartyId|null;zoneId:string;skillId:number;reason:'expired'|'used'|'removed'}
+  | {kind:'monsterJoined';atMs:number;partyId:PartyId|null;id:string;mobId:number;masterId:string|null;skillId:number}
+  | {kind:'monsterLeft';atMs:number;partyId:PartyId|null;id:string;reason:'teleport'|'masterDied'|'suicide'}
+  | {kind:'monsterChanged';atMs:number;partyId:PartyId|null;id:string;mobId:number}
+  | {kind:'emotion';atMs:number;partyId:PartyId|null;sourceId:string;emotion:number}
   | {kind:'knockedBack';atMs:number;partyId:PartyId|null;id:string;cells:number;delayMs:number}
   /** A job change quest started (`startJobChange`, `rebirth`); the character becomes `job` at `readyAtMs`. */
   | {kind:'jobChangeStarted';atMs:number;characterId:CharacterId;job:string;readyAtMs:number}

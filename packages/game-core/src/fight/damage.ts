@@ -8,6 +8,7 @@ import { zoneHit } from '../skills/zones.ts'
 import { visitStatusHandlers, type IncomingHit } from '../statuses/registry.ts'
 import {endDevotionsFrom} from '../statuses/devotion.ts'
 import {passiveAttackLanded} from '../skills/passives.ts'
+import {monsterCastBroken,monsterDied,monsterHit} from '../skills/monster-ai.ts'
 
 /**
  * Takes damage off a fighter's HP and returns what it really lost: a blow cannot take more HP than is left
@@ -35,6 +36,8 @@ export function hurt(step: FightStep, source: Combatant, target: Combatant, dama
     })
     passiveAttackLanded(step,source,target,out)
   }
+  // battle.cpp:345-354: a monster that was hit looks at the skill lines that wait for it.
+  monsterHit(step,source,target,incoming,taken)
   return taken
 }
 
@@ -76,6 +79,7 @@ export function reportDeath(step: FightStep, fighter: Combatant): void {
   endStatuses(step,fighter,Object.keys(fighter.statuses).filter((name)=>!step.data.status(name)?.flags.includes('NoRemoveOnDead')),'death')
   step.events?.push({ kind: 'death', atMs: step.atMs, partyId: step.partyId, id: fighter.id })
   countAttackers(step.enc, step.data)
+  monsterDied(step, fighter)
 }
 
 /**
@@ -85,11 +89,12 @@ export function reportDeath(step: FightStep, fighter: Combatant): void {
 function breakCast(step: FightStep, target: Combatant): void {
   const cast = target.casting
   if (cast === undefined || target.hp <= 0) return
-  if (step.data.skill(cast.skillId)?.castInterruptible === false) return
+  if ((cast.interruptible ?? step.data.skill(cast.skillId)?.castInterruptible) === false) return
   if (target.kind === 'player' && hasBonus(target.bonuses, 'uninterruptibleCast')) return
   delete target.casting
   step.enc.next[target.id] = step.atMs
   step.events?.push({ kind: 'castCancel', atMs: step.atMs, partyId: step.partyId, sourceId: target.id, skillId: cast.skillId })
+  if (target.kind === 'monster') monsterCastBroken(step, target, cast)
 }
 
 /** Keeps `damageBy` (players hitting a monster) and `tankedBy` (a monster hitting players). */

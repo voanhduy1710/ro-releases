@@ -351,6 +351,14 @@ export type Combatant = {
    * skills in its rule list. A melee monster needs time to walk up to it. Left out: `attackRangeCells`.
    */
   engageRangeCells?: number
+  /** Monsters only: skill line index to the game time it may be tried again (`skilldelay`). Absent: none waits. */
+  skillDelays?: Record<number, number>
+  /** Monsters only: game time of its last skill check (`last_skillcheck`). Absent: none yet. */
+  skillCheckAtMs?: number
+  /** Monsters only: the fighter id of the monster that summoned it as a slave. Absent: no master. */
+  masterId?: string
+  /** Monsters only: the last skill it used (`ud.skill_id`, for the after-skill lines). Absent: none yet. */
+  lastSkillId?: number
 }
 
 /** A skill between the start of its cast and the moment it takes effect. */
@@ -362,6 +370,10 @@ export type PendingCast = {
   startedAtMs: number
   /** Hard DEF lost while this cast is in progress (status.cpp:9094). */
   defenseReduction?: number
+  /** A monster's cast: whether a hit breaks it, from its skill line. Absent: the skill's own rule. */
+  interruptible?: boolean
+  /** A monster's cast: the index of the skill line it came from, for the line delays. */
+  line?: number
 }
 
 export type CombatantWeapon = {

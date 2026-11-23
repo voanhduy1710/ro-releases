@@ -232,7 +232,27 @@ function combatSkillProblem(value:unknown,path:string):string|null {
     if(problem!==null) return problem
     const reduction=get(cast,'defenseReduction')
     if(reduction!==undefined && (!Number.isSafeInteger(reduction) || (reduction as number)<0 || (reduction as number)>100)) return `${path}.casting.defenseReduction: expected a whole percentage`
+    const breaks=get(cast,'interruptible')
+    if(breaks!==undefined && typeof breaks!=='boolean') return `${path}.casting.interruptible: expected true or false`
+    const line=get(cast,'line')
+    if(line!==undefined && (!Number.isSafeInteger(line) || (line as number)<0)) return `${path}.casting.line: expected a nonnegative whole line index`
   }
+  return monsterSkillProblem(value,path)
+}
+
+/** Task 12's optional monster fields (skills/monster-ai.ts); absent means none, so older saves need no normalizer. */
+function monsterSkillProblem(value:unknown,path:string):string|null {
+  const delays=get(value,'skillDelays')
+  if(delays!==undefined){
+    if(!isObject(delays)) return `${path}.skillDelays: expected an object`
+    for(const [line,time] of Object.entries(delays)) if(!/^(0|[1-9]\d*)$/.test(line)||!Number.isSafeInteger(time)) return `${path}.skillDelays: expected line indexes and whole times`
+  }
+  const checked=get(value,'skillCheckAtMs')
+  if(checked!==undefined && !Number.isSafeInteger(checked)) return `${path}.skillCheckAtMs: expected a whole time`
+  const master=get(value,'masterId')
+  if(master!==undefined && (typeof master!=='string' || master.length===0)) return `${path}.masterId: expected a fighter id`
+  const last=get(value,'lastSkillId')
+  if(last!==undefined && (!Number.isSafeInteger(last) || (last as number)<1)) return `${path}.lastSkillId: expected a positive skill id`
   return null
 }
 

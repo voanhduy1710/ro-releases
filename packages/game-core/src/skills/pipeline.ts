@@ -1,4 +1,4 @@
-import type { Element, Skill } from '@ro-idle/game-data'
+import { ELEMENTS, type Element, type Skill } from '@ro-idle/game-data'
 import { rollToHit } from '../combat/hit.ts'
 import { magicalDamage } from '../combat/magical.ts'
 import { physicalDamage } from '../combat/physical.ts'
@@ -22,6 +22,7 @@ import { ensemblePartner } from './performance.ts'
 import {disableSkill,runSkillHandler,skillDisabled} from './failure.ts'
 import {copiedLevel,plagiarize} from './plagiarism.ts'
 import {paySpheres} from './spheres.ts'
+import {monsterEvent} from './monster-ai.ts'
 
 /**
  * The small skill pipeline: what a skill costs, how long its cast and its delay are, whether it can be used now,
@@ -288,6 +289,9 @@ export function beginSkill(step: FightStep, caster: Combatant, character: Charac
     level: action.level,
     castMs
   })
+  // unit.cpp:2488-2495 (pre-renewal): a player's cast with a cast time at a monster is its "cast targeted" event.
+  const aimed = step.enc.monsters.find((m) => m.id === targetId)
+  if (aimed !== undefined && aimed !== caster) monsterEvent(step, aimed, { kind: 'castTargeted' })
 }
 
 /** The cast the fighter began has run its time: the skill lands now. */
@@ -372,6 +376,8 @@ function landSkill(
     ...(spheres===0?{}:{spheresPaid:spheres<0?heldSpheres:spheres}),
     ...(paidEnds.length===0?{}:{spheresPaidEndsAtMs:paidEnds})
   }))
+  // skill.cpp:4608: a skill that does no damage tells the monster it was used on it.
+  if (target !== caster && target.kind === 'monster' && skill.damageFlags.includes('NoDamage')) monsterEvent(step, target, { kind: 'skill', skillId: skill.id, damage: 0, ground: false })
 
   const nextAt = Math.max(atMs + afterCastDelayMs(caster, skill, cast.level), freeAt)
   // Attack delays only ever grow (unit.cpp:1969-1972): a combo the handler started keeps its own.
@@ -392,17 +398,27 @@ export function enemiesOf(ctx: SkillContext): Combatant[] {
 /** The skill's attacking element at the level used; `Weapon` is the element of what the caster holds or shoots. */
 function elementOf(ctx: SkillContext): Element {
   const listed = ctx.skill.element[ctx.level - 1]
-  return listed === undefined || listed === 'Weapon' || listed === 'Endowed' || listed === 'Random' ? ctx.caster.weapon.element : listed
+  // battle.cpp:3491-3492, 3537-3538: a random element is rolled for each use (NPC_RANDOMATTACK).
+  if (listed === 'Random') return ELEMENTS[ctx.rng.int(0, ELEMENTS.length - 1)]!
+  return listed === undefined || listed === 'Weapon' || listed === 'Endowed' ? ctx.caster.weapon.element : listed
 }
 
 function hitCountOf(ctx: SkillContext): number {
   return ctx.skill.hitCount[ctx.level - 1] ?? 1
 }
 
+/**
+ * BF_LONG or BF_SHORT (battle_range_type, battle.cpp:2671-2745): a player's by the skill's reach, a monster's by how
+ * far it stands (`skillrange_by_distance: 14`, skill.conf:78), which is its attack reach here.
+ */
+export function skillIsRanged(ctx: Pick<SkillContext,'caster'|'skill'|'level'>): boolean {
+  return ctx.caster.kind === 'player' ? skillReachCells(ctx.skill, ctx.level, ctx.caster) > 3 : ctx.caster.attackRangeCells > 3
+}
+
 export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boolean, damage: number, kind?:IncomingHit['kind'], hits?:number): number {
   const area=(ctx.skill.splashArea[ctx.level-1] ?? 0)!==0 || ctx.skill.unit!==null
   if(area && hit) reveal(ctx.step,target)
-  const incoming:IncomingHit={sourceId:ctx.caster.id,amount:damage,kind:kind ?? (ctx.skill.type==='Magic'?'magic':ctx.skill.type==='Misc'?'misc':'weapon'),ranged:skillReachCells(ctx.skill,ctx.level,ctx.caster)>3,skillId:ctx.skill.id,blocked:false}
+  const incoming:IncomingHit={sourceId:ctx.caster.id,amount:damage,kind:kind ?? (ctx.skill.type==='Magic'?'magic':ctx.skill.type==='Misc'?'misc':'weapon'),ranged:skillIsRanged(ctx),skillId:ctx.skill.id,blocked:false}
   hurt(ctx.step, ctx.caster, target, damage,incoming)
   damage=incoming.amount
   plagiarize(ctx.step,target,ctx.skill.id,ctx.level,damage)

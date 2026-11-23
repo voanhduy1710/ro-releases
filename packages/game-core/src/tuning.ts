@@ -49,6 +49,13 @@ export const tuning = {
    * Increase HP / SP Recovery, so it adds the same to both rest shares per level.
    */
   spiritualCadenceRestBonusBasisPointsPerLevel: 20,
+  /**
+   * Plan default (Task 12): a monster is never "rude attacked" (hit by someone it cannot reach) in a fight with no
+   * map, so the rude-attacked skill lines (mostly Teleport) never fire.
+   */
+  rudeAttackedNeverFires: true,
+  /** Plan default (Task 12): a monster's Teleport takes it out of the fight with no reward; an MVP ignores it. */
+  mvpIgnoresTeleport: true,
   /** Builder's call: a fight that lasts this long in game time ends as a retreat with no reward. */
   fightTimeLimitMs: 600_000,
 

@@ -24,9 +24,10 @@ registerZone(80,{tick(ctx){
 }})
 registerSkill(80,{use(ctx){placeZone(ctx.step,{skillId:80,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'monsters':'party',covers:'all',targetId:ctx.target?.id ?? null,row:null,
   endsAtMs:ctx.nowMs+(ctx.skill.duration1[ctx.level-1] ?? 30000),tickMs:1000,nextTickAtMs:ctx.nowMs+1000,hitsLeft:1})}})
-// ref: sightrasher.cpp:14-20,27-28. Requires Sight and ends it before the area attack.
-registerSkill(81,{usableOn:caster=>hasStatus(caster,'Sight'),use(ctx){
-  if(!hasStatus(ctx.caster,'Sight'))return
+// ref: sightrasher.cpp:14-20,27-28. Requires Sight and ends it before the area attack. The Sight requirement is a
+// player condition (skill_check_condition_castbegin takes a player, skill.cpp:8237); a monster casts it without one.
+registerSkill(81,{usableOn:caster=>caster.kind!=='player'||hasStatus(caster,'Sight'),use(ctx){
+  if(ctx.caster.kind==='player'&&!hasStatus(ctx.caster,'Sight'))return
   endStatuses(ctx.step,ctx.caster,['Sight'])
   for(const target of enemiesOf(ctx))if(magicHit(ctx,target,{ratioPercent:100+20*ctx.level})>0)knockBack(ctx.step,target,ctx.skill.knockback[ctx.level-1] ?? 0)
 }})
