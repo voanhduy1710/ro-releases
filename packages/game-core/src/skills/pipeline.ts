@@ -399,9 +399,10 @@ export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boo
 export function weaponHit(
   ctx: SkillContext,
   target: Combatant,
-  options: { ratioPercent: number; hitPercent?: number; flatBonus?: number;fixedDamage?:number;defenseBeforeRatio?:boolean }
+  options: { ratioPercent: number; hitPercent?: number; flatBonus?: number;fixedDamage?:number;defenseBeforeRatio?:boolean;ignoreFlee?:boolean }
 ): number {
-  const hit = rollToHit(ctx.caster, target, ctx.rng, options.hitPercent === undefined ? undefined : { percent: options.hitPercent })
+  // An `ignoreFlee` skill lands after the perfect-hit roll (battle.cpp:3242-3253, NK_IGNOREFLEE).
+  const hit = rollToHit(ctx.caster, target, ctx.rng, { ...(options.hitPercent === undefined ? {} : { percent: options.hitPercent }), ...(options.ignoreFlee === true ? { always: true } : {}) })
   const use: SkillUse = {
     skillId: ctx.skill.id,
     level: ctx.level,

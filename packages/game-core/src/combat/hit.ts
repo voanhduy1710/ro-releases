@@ -27,8 +27,6 @@ export function fleeUnderAttack(defender: Combatant): number {
  * `change` is what a skill or a double attack does to the chance before the limits (3283-3299): a skill adds a
  * percentage of the chance itself (Bash 5% per level, Magnum Break 10%), a double attack adds Double Attack's
  * level as plain points.
- *
- * EXTENSION POINT (stage 5): Weaponry Research's hidden percentage (3304).
  */
 export function hitChance(attacker: Combatant, defender: Combatant, change: HitChange = NO_CHANGE): number {
   let chance = 80 + attacker.hit - fleeUnderAttack(defender)
@@ -42,7 +40,7 @@ export function hitChance(attacker: Combatant, defender: Combatant, change: HitC
 }
 
 /** What a skill or a double attack does to the hit chance; see `hitChance`. */
-export type HitChange = { percent?: number; points?: number }
+export type HitChange = { percent?: number; points?: number; always?: boolean }
 
 const NO_CHANGE: HitChange = {}
 
@@ -63,6 +61,8 @@ export function rollToHit(attacker: Combatant, defender: Combatant, rng: Rng, ch
   const perfectHit =
     bonusValue(attacker.bonuses, 'perfectHitPercent') + bonusValue(attacker.bonuses, 'perfectHitAddPercent')
   if (perfectHit > 0 && rng.int(0, 99) < perfectHit) return true
+  // ref: battle.cpp:3252-3253. A skill that ignores Flee (NK_IGNOREFLEE) lands once perfect hit is rolled.
+  if (change?.always === true) return true
   return rng.int(0, 99) < hitChance(attacker, defender, change)
 }
 

@@ -26,7 +26,8 @@ const BREAK_MOB_EQUIP = false
 /** Fists, axes, maces, staves, books and Huuma shuriken never break (skill.cpp:1968-1983). */
 const UNBREAKABLE_WEAPONS = new Set(['Fist', '1hAxe', '2hAxe', 'Mace', '2hMace', 'Staff', '2hStaff', 'Book', 'Huuma'])
 
-function wears(step: FightStep, fighter: Combatant, part: GearPart): boolean {
+/** Whether the fighter has something in that slot (`pc_checkequip`): a held weapon, a shield, body armour, a top headgear. */
+export function wears(step: FightStep, fighter: Combatant, part: GearPart): boolean {
   if (part === 'weapon') return fighter.weapon.type !== 'Fist' || fighter.leftWeapon !== null
   if (part === 'shield') return (step.world?.shield?.(fighter.id) ?? null) !== null
   const equipment = step.world?.character(fighter.id)?.equipment
