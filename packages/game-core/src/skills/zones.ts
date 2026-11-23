@@ -18,6 +18,15 @@ export type ZoneHandler={tick?(ctx:ZoneContext):void;onEnter?(ctx:ZoneContext,ta
 const handlers=new Map<number,ZoneHandler>()
 export function registerZone(skillId:number,handler:ZoneHandler):void {handlers.set(skillId,handler)}
 
+/** ref: skill.cpp:12120-12157; NoOverlap uses skill id, rather than group id, for each target's interval. */
+export function allowUnitHit(ctx:Pick<SkillContext,'skill'|'nowMs'>,target:Combatant):boolean {
+  const interval=ctx.skill.unit?.intervalMs ?? 0
+  if(!ctx.skill.unit?.flags.includes('NoOverlap')||interval<=0)return true
+  if((target.unitHitAt?.[ctx.skill.id] ?? 0)>ctx.nowMs)return false
+  target.unitHitAt={...target.unitHitAt,[ctx.skill.id]:ctx.nowMs+interval}
+  return true
+}
+
 export function zonesCovering(enc:Encounter,fighter:Combatant):Zone[] {
   const side=enc.players.includes(fighter)?'party':'monsters'
   return (enc.zones ?? []).filter(z=>z.endsAtMs>enc.nowMs && (z.side===side||z.side==='both') &&
@@ -30,7 +39,7 @@ export function placeZone(step:FightStep,input:Omit<Zone,'id'>):Zone|null {
   if(skill===undefined || skillDisabled(step.enc,input.skillId) || input.endsAtMs<=step.atMs || (input.tickMs!==null&&input.tickMs<=0)) return null
   const active=(step.enc.zones ?? []).filter(z=>z.endsAtMs>step.atMs)
   const land=skill.aegisName==='SA_LANDPROTECTOR'
-  if(!land && active.some(z=>name(step,z)==='SA_LANDPROTECTOR')) return null
+  if(!land && skill.unit!==null && active.some(z=>name(step,z)==='SA_LANDPROTECTOR')) return null
   const cap=skill.activeInstances[input.level-1] ?? 0
   if(cap>0 && active.filter(z=>z.ownerId===input.ownerId&&z.skillId===input.skillId).length>=cap) return null
   // Reference skill.cpp:6103 and battle.cpp:1440: Pneuma and Safety Wall do not cover the same cell.
@@ -38,7 +47,7 @@ export function placeZone(step:FightStep,input:Omit<Zone,'id'>):Zone|null {
     const opposite=skill.aegisName==='AL_PNEUMA'?'MG_SAFETYWALL':'AL_PNEUMA'
     if([...step.enc.players,...step.enc.monsters].some(f=>covers(input,step.enc,f) && zonesCovering(step.enc,f).some(z=>name(step,z)===opposite))) return null
   }
-  if(land) for(const zone of [...(step.enc.zones ?? [])]) removeZone(step,zone.id,'removed')
+  if(land) for(const zone of [...(step.enc.zones ?? [])]) if(step.data.skill(zone.skillId)?.unit!==null)removeZone(step,zone.id,'removed')
   let serial=(step.enc.zoneSerial ?? 0)+1
   while((step.enc.zones ?? []).some(z=>z.id===`z${serial}`)) serial++
   step.enc.zoneSerial=serial

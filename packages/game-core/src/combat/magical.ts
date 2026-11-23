@@ -59,6 +59,8 @@ function damageOfOneHit(attacker: Combatant, defender: Combatant, skill: SkillUs
     if(skill.hybridPhysical!==true)damage = Math.trunc((damage * skill.ratioPercent) / 100)
   }
 
+  damage+=skill.magicFlatBonus ?? 0
+
   if (attacker.kind === 'player') {
     damage += Math.trunc((damage * modifierExactly(attacker.bonuses, 'skillDamagePercent', skill.skillId)) / 100)
   }

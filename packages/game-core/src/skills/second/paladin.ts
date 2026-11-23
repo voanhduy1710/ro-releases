@@ -3,7 +3,7 @@ import {miscDamage} from '../generic.ts'
 import {weaponHit,healFighter} from '../pipeline.ts'
 import {applyStatus,hasStatus} from '../../statuses/engine.ts'
 import {endStatuses} from '../../fight/status-changes.ts'
-import {registerZone,placeZone} from '../zones.ts'
+import {registerZone,placeZone,allowUnitHit} from '../zones.ts'
 import type {Combatant} from '../../state/types.ts'
 import '../../statuses/jobs/paladin.ts'
 
@@ -61,7 +61,7 @@ function hostile(ctx:SkillContext,target:Combatant):void {
 registerZone(369,{tick(ctx){
   const allies=ctx.enc.players.includes(ctx.caster)?ctx.enc.players:ctx.enc.monsters
   for(const target of [...ctx.enc.players,...ctx.enc.monsters]){
-    if(target.hp<=0||ctx.rng.int(0,99)>=50+5*ctx.level||target===ctx.caster)continue
+    if(target.hp<=0||!allowUnitHit(ctx,target)||ctx.rng.int(0,99)>=50+5*ctx.level||target===ctx.caster)continue
     if(allies.includes(target))friendly(ctx,target);else hostile(ctx,target)
   }
 },end(ctx){if(hasStatus(ctx.caster,'Gospel'))endStatuses(ctx.step,ctx.caster,['Gospel'])}})

@@ -22,8 +22,8 @@ export type SkillUse = {
    */
   flatBonus?: number
   /**
-   * Magic only: the skill's own base damage, used in place of the MATK roll and the ratio (Heal against Undead,
-   * battle.cpp:5891-5896).
+   * The skill's own base damage, replacing the ordinary attack roll (Heal against Undead, battle.cpp:5891-5896;
+   * shield skills supply their own weapon base).
    */
   fixedDamage?: number
   /** Magic only: the MATK roll is divided by this many targets before the ratio (Napalm Beat, battle.cpp:5975-5980). */
@@ -32,4 +32,6 @@ export type SkillUse = {
   normal?: boolean
   defenseBeforeRatio?:boolean
   hybridPhysical?:boolean
+  /** Added after the MATK ratio and before gear/MDEF (Fire Pillar, battle.cpp:5999-6000). */
+  magicFlatBonus?:number
 }

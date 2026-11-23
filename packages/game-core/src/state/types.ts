@@ -237,6 +237,9 @@ export type BossTimer = {
  * All values are final for the fight: gear, job bonuses and (later) statuses are already in them.
  */
 export type Combatant = {
+  /** Reference's shared pre-renewal Storm Gust hit counter and NoOverlap unit tick windows. */
+  stormGustHits?:number
+  unitHitAt?:Record<number,number>
   kind: 'player' | 'monster' | 'pet' | 'homunculus' | 'mercenary'
   /** Player job for class-dependent combat effects; absent on older encounters and non-players. */
   job?: string

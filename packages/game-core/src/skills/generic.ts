@@ -4,7 +4,7 @@ import {registerSkill,type SkillContext} from './registry.ts'
 import {enemiesOf,weaponHit,magicHit,reportSkillDamage,skillReachCells} from './pipeline.ts'
 import {applyStatus} from '../statuses/engine.ts'
 import {alliesInArea} from './area.ts'
-import {knockBack,placeZone,registerZone,removeZone,type ZoneContext} from './zones.ts'
+import {knockBack,placeZone,registerZone,removeZone,allowUnitHit,type ZoneContext} from './zones.ts'
 import {startPerformance} from './performance.ts'
 import {startStatus,endStatuses} from '../fight/status-changes.ts'
 import {hasStatus} from '../statuses/engine.ts'
@@ -53,7 +53,7 @@ export function statusSkill(skillId:number,options:{status?:string;on?:'self'|'t
 export function groundDamageSkill(skillId:number,options:RatioOptions & {side?:'monsters'|'both'}):void {
   registerZone(skillId,{tick(ctx){
     // A pulse retains its database hit count (Meteor, Vermilion and short Thunderstorm bursts differ).
-    for(const target of enemiesOf(ctx)) ratioHit(ctx,target,options)
+    for(const target of enemiesOf(ctx)) if(allowUnitHit(ctx,target))ratioHit(ctx,target,options)
   }})
   registerSkill(skillId,{use(ctx){
     const interval=ctx.skill.unit?.intervalMs

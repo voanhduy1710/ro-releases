@@ -393,7 +393,7 @@ export function weaponHit(
 export function magicHit(
   ctx: SkillContext,
   target: Combatant,
-  options: { ratioPercent: number; splitAmong?: number; fixedDamage?: number }
+  options: { ratioPercent: number; splitAmong?: number; fixedDamage?: number;flatBonus?:number }
 ): number {
   const use: SkillUse = {
     skillId: ctx.skill.id,
@@ -402,7 +402,8 @@ export function magicHit(
     hits: hitCountOf(ctx),
     element: elementOf(ctx),
     ...(options.splitAmong === undefined ? {} : { splitAmong: options.splitAmong }),
-    ...(options.fixedDamage === undefined ? {} : { fixedDamage: options.fixedDamage })
+    ...(options.fixedDamage === undefined ? {} : { fixedDamage: options.fixedDamage }),
+    ...(options.flatBonus===undefined?{}:{magicFlatBonus:options.flatBonus})
   }
   return reportSkillDamage(ctx, target, true, magicalDamage(ctx.caster, target, use, ctx.rng, ctx.data))
 }

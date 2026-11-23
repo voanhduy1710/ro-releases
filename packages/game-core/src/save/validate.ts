@@ -177,6 +177,13 @@ function partyProblem(party: unknown, path: string, id: string): string | null {
 }
 
 function combatSkillProblem(value:unknown,path:string):string|null {
+  const gust=get(value,'stormGustHits')
+  if(gust!==undefined&&(!Number.isSafeInteger(gust)||(gust as number)<0||(gust as number)>250))return `${path}.stormGustHits: expected a counter from 0 to 250`
+  const unitHits=get(value,'unitHitAt')
+  if(unitHits!==undefined){
+    if(!isObject(unitHits))return `${path}.unitHitAt: expected an object`
+    for(const [id,time] of Object.entries(unitHits))if(!/^[1-9]\d*$/.test(id)||!Number.isSafeInteger(Number(id))||!Number.isSafeInteger(time)||(time as number)<0)return `${path}.unitHitAt: expected positive skill ids and nonnegative whole times`
+  }
   const job=get(value,'job')
   if(job!==undefined && typeof job!=='string') return `${path}.job: expected text`
   const spheres=get(value,'spheres')

@@ -6,7 +6,7 @@ import './all.ts'
 describe('job skill coverage contract',()=>{
   it('reports missing skills by reference name and rejects overlap',()=>{
     const data=loadTestData()
-    expect(skillCoverage(data,['Wizard'],{},[])).toContain('WZ_STORMGUST: missing implementation')
+    expect(skillCoverage(data,['High_Wizard'],{},[])).toContain('HW_GRAVITATION: missing implementation')
     expect(skillCoverage(data,['Novice'],{NV_BASIC:{}},[])).toContain('NV_BASIC: overlapping implementation/skip/stage6')
     expect(skillCoverage(data,['not-a-job'],{},[])).toEqual(['not-a-job: missing skill tree'])
   })

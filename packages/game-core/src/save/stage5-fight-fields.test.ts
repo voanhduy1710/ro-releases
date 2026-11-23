@@ -15,6 +15,16 @@ function savedFight(){
 }
 
 describe('stage 5 encounter fields in the reserved version-4 integration',()=>{
+  it('round trips shared skill-unit windows and Storm Gust hit counters',()=>{
+    const f=savedFight()
+    f.player.stormGustHits=2;f.player.unitHitAt={89:450,85:1250}
+    const parsed=parseSave(serializeSave(f.state))
+    expect('state' in parsed&&parsed.state.parties.p1!.encounter!.players[0]).toMatchObject({stormGustHits:2,unitHitAt:{89:450,85:1250}})
+  })
+  it.each([{stormGustHits:-1},{stormGustHits:251},{stormGustHits:0.5},{unitHitAt:{89:-1}},{unitHitAt:{0:5}},{unitHitAt:{bad:5}},{unitHitAt:[]}])('rejects malformed skill-unit counters %j',value=>{
+    const f=savedFight();Object.assign(f.player,value)
+    expect(parseSave(serializeSave(f.state))).toMatchObject({error:'invalid'})
+  })
   it('round trips failed skill ids and rejects malformed or duplicate breaker entries',()=>{
     const f=savedFight()
     f.enc.disabledSkills=[89]

@@ -41,3 +41,5 @@ Executor: Codex
 - S5 leftovers: Fatal Blow, Auto Berserk và inherited Cure; typecheck và 1.351 tests / 142 files đạt, benchmark 1,98x. Chỉ còn Paladin để bật coverage Swordman.
 
 - S6 Mage leftovers: 6 skills và Thunderstorm zone; 13 focused tests, paid Stone Curse refund. Typecheck và 1.395 tests / 144 files đạt, benchmark 2,10x.
+
+- S6 Wizard: 12 kept skills, 19 reference cases và 8 save cases; typecheck và 1.422 tests / 145 files đạt (5 todo, 50,59 s). High Wizard tiếp theo; metadata trên maxLevel cần phối hợp importer với Claude.

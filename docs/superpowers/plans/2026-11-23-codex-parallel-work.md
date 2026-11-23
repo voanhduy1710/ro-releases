@@ -416,3 +416,22 @@ than embed its 1,024 numbers in each sheet JSON. Do not alter asset code during 
   No UI behavior changed. Final typecheck exit 0; full tests **1,395 / 144 files, five todo**, 49.02 seconds;
   status benchmark **2.10x**. Shared risks: optional giveCarried/refund callback, friendly ground default targeting,
   ground pulse count/timing and that app test fixture. Paladin commit was 58314a4; Wizard is next in S6.
+
+### S6 checkpoint: Wizard
+
+- Added all twelve kept Wizard skills in second/wizard.ts and statuses/jobs/wizard.ts, including delayed
+  Jupitel Thunder, layout-count Water Ball, armed Fire Pillar with its additive constant and walk delay,
+  Meteor/Vermilion waves, Frost Nova, ten-pulse Storm Gust, Quagmire and reactive Sight Blaster.
+- Storm Gust's counter persists on the target across casts; frozen targets are skipped, and NoOverlap units
+  share a per-skill target interval across owners. Both optional fields round-trip at written save v2 and reject
+  malformed values. Land Protector treats only database unit skills as terrain zones, so it does not erase a
+  pending direct Jupitel hit that reuses the deterministic timer scheduler.
+- Nineteen reference-valued Wizard tests and eight additional save cases pass. Full typecheck exit 0;
+  full suite **1,422 / 145 files, five todo**, 50.59 seconds. High Wizard is next; Mage line remains partial.
+- Merge risks: optional combatant counters, their save validation, magic flat-base addition, shared unit hit
+  windows, and the terrain/direct timer distinction. These need composing with parallel-claude's save migration
+  and stage-4 world loop; the Wizard job files are isolated.
+- Reference inspection found that skill_get_lv extrapolates numeric metadata beyond the player cap using
+  thirteen stored levels, while the current importer emits only maxLevel entries. A later foundation correction
+  must preserve actual monster levels and source metadata rather than silently clamping or guessing elements;
+  importer changes remain Claude-owned, so this boundary needs coordination before changing that tool.
