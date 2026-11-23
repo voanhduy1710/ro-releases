@@ -1,6 +1,6 @@
-import { PlaceholderScreen } from '../../src/screens/PlaceholderScreen.tsx'
+import { CharacterScreen } from '../../src/screens/character/CharacterScreen.tsx'
 
-/** Tab 3. Task 8b replaces this file's body with the Character screen (`src/screens/character/…`). */
+/** Tab 3: the Character screen (status, equipment, skills, rules). */
 export default function CharacterTab() {
-  return <PlaceholderScreen title="Character" lines={['Status, equipment, skills and the skill rule list will be here.']} />
+  return <CharacterScreen />
 }

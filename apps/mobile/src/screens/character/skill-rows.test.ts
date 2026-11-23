@@ -1,0 +1,42 @@
+import { applyCommand, createNewGame, SKILL, type Character, type GameState } from '@ro-idle/game-core'
+import { describe, expect, it } from 'vitest'
+import { getGameData } from '../../data/game-data.ts'
+import { skillRows } from './skill-rows.ts'
+
+const data = getGameData()
+
+function novice(): Character {
+  const state: GameState = applyCommand(createNewGame(1), data, { kind: 'createCharacter', name: 'Aldric', gender: 'Male', hair: { style: 1, color: 0 } }).state
+  return state.characters.c1!
+}
+const swordman = (over: Partial<Character>): Character => ({ ...novice(), job: 'Swordman', baseLevel: 30, jobLevel: 20, ...over })
+
+describe('skillRows', () => {
+  it('lists a Novice with Basic Skill learnable while there are points, and none when there are not', () => {
+    const withPoints = skillRows({ ...novice(), skillPoints: 3 }, data)
+    expect(withPoints.find((row) => row.skillId === SKILL.NV_BASIC)).toMatchObject({ level: 0, maxLevel: 9, canLearn: true, why: null })
+    const without = skillRows({ ...novice(), skillPoints: 0 }, data).find((row) => row.skillId === SKILL.NV_BASIC)!
+    expect(without).toMatchObject({ canLearn: false, why: null })
+  })
+
+  it('says what a skill still needs, in the skills\' own names', () => {
+    const rows = skillRows(swordman({ skillPoints: 5, skills: { [SKILL.NV_BASIC]: 9 } }), data)
+    const magnum = rows.find((row) => row.name === 'Magnum Break')!
+    expect(magnum.canLearn).toBe(false)
+    expect(magnum.why).toBe('Needs Bash 5')
+    expect(magnum.dimmed).toBe(true)
+    expect(rows.find((row) => row.name === 'Bash')).toMatchObject({ canLearn: true, dimmed: false })
+  })
+
+  it('keeps a learned skill bright and drops the + at its highest level', () => {
+    const rows = skillRows(swordman({ skillPoints: 5, skills: { [SKILL.NV_BASIC]: 9, [SKILL.SM_BASH]: 10 } }), data)
+    expect(rows.find((row) => row.name === 'Bash')).toMatchObject({ level: 10, maxLevel: 10, canLearn: false, why: null, dimmed: false })
+  })
+
+  it('marks a skill with no handler as not in this version, with no +', () => {
+    const rows = skillRows(swordman({ skillPoints: 5, skills: { [SKILL.NV_BASIC]: 9 } }), data)
+    const missing = rows.filter((row) => row.notInVersion)
+    expect(missing.length).toBeGreaterThan(0)
+    for (const row of missing) expect(row).toMatchObject({ canLearn: false, why: 'Not in this version', dimmed: true })
+  })
+})

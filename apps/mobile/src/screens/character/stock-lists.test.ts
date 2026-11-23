@@ -1,0 +1,34 @@
+import { applyCommand, createNewGame, type Character, type GameState } from '@ro-idle/game-core'
+import { describe, expect, it } from 'vitest'
+import { getGameData } from '../../data/game-data.ts'
+import { carriedRows, clampAmount, restockCandidates, restockRows, withAmount, withoutLine } from './stock-lists.ts'
+
+const data = getGameData()
+const made: GameState = applyCommand(createNewGame(1), data, { kind: 'createCharacter', name: 'Aldric', gender: 'Male', hair: { style: 1, color: 0 } }).state
+const character: Character = { ...made.characters.c1!, restock: [{ itemId: 501, amount: 50 }], carried: { 501: 5 } }
+const state: GameState = { ...made, account: { ...made.account, storage: { ...made.account.storage, stacks: { 501: 20, 909: 7 } } } }
+
+describe('restock lines', () => {
+  it('sets an amount, adds a missing line, clamps and removes', () => {
+    expect(withAmount(character.restock, 501, 60)).toEqual([{ itemId: 501, amount: 60 }])
+    expect(withAmount(character.restock, 502, 10)).toEqual([{ itemId: 501, amount: 50 }, { itemId: 502, amount: 10 }])
+    expect(withAmount(character.restock, 501, -5)).toEqual([{ itemId: 501, amount: 0 }])
+    expect(clampAmount(5000)).toBe(999)
+    expect(clampAmount(Number.NaN)).toBe(0)
+    expect(withoutLine(character.restock, 501)).toEqual([])
+  })
+
+  it('names the lines and offers shop potions that are not listed yet', () => {
+    expect(restockRows(character, data)).toEqual([{ itemId: 501, name: 'Red Potion', amount: 50 }])
+    const names = restockCandidates(character, data).map((row) => row.name)
+    expect(names).toContain('Orange Potion')
+    expect(names).not.toContain('Red Potion')
+  })
+})
+
+describe('carriedRows', () => {
+  it('shows healing items carried or in storage, with both amounts, and leaves out what cannot be used', () => {
+    const rows = carriedRows(character, state, data)
+    expect(rows).toEqual([{ itemId: 501, name: 'Red Potion', amount: 5, inStorage: 20 }])
+  })
+})
