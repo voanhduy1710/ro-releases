@@ -1,5 +1,6 @@
 import { modifierFor } from '../equipment/bonus-set.ts'
 import type { Combatant } from '../state/types.ts'
+import {statusEntry} from './registry.ts'
 
 export type ResistanceOptions = {
   noRateDef?: boolean
@@ -80,6 +81,8 @@ export function statusResist(
   // battle.cpp:8604-8607: both default defense rates and maximum natural resistance are 100%.
   percentDef = Math.min(percentDef, 10000)
   fixedDef = Math.min(fixedDef, 10000)
+  // ref: status.cpp:9900-9901; Gospel immunity is added after the cap on natural resistance.
+  percentDef+=(statusEntry(target.statuses,'Scresist')?.[1].level ?? 0)*100
   tickDef ??= percentDef
   if (reduced && !options.noRateDef) {
     ratePer10000 -= Math.trunc(ratePer10000 * percentDef / 10000)

@@ -16,8 +16,9 @@ import {endDevotionsFrom} from '../statuses/devotion.ts'
 export function hurt(step: FightStep, source: Combatant, target: Combatant, damage: number, hit?:IncomingHit): number {
   if(damage<=0 || target.hp<=0) return 0
   const incoming=hit ?? {sourceId:source.id,amount:damage,kind:'weapon',ranged:source.attackRangeCells>3,skillId:null,blocked:false}
-  let resolved:IncomingHit=zoneHit(step,target,incoming)
-  visitStatusHandlers(target,(handler,status,name)=>{
+  const bypass=incoming.skillId===367 // Pre-renewal Pressure bypasses cell/status protection (battle.cpp).
+  let resolved:IncomingHit=bypass?incoming:zoneHit(step,target,incoming)
+  if(!bypass)visitStatusHandlers(target,(handler,status,name)=>{
     if(!resolved.blocked&&handler.onDamageTaken!==undefined) resolved=handler.onDamageTaken({step,self:target,name,status},resolved)
   })
   Object.assign(incoming,resolved)

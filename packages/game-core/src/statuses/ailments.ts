@@ -18,6 +18,7 @@ registerStatus('Blind',{modify(_status,fighter){
 
 // ref: status.cpp:7123; battle.cpp:4361. Player LUK is changed before derived stats are built.
 registerStatus('Curse',{
+  priority:100,
   stats(_status,stats){stats.luk=0},
   fighter(_status,fighter){fighter.stats={...fighter.stats,luk:0}},
   attackPercent:()=>-25

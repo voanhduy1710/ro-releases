@@ -28,6 +28,7 @@ export type StatusHandler = {
   aspdRate?(status:CombatantStatus):{add?:number;quicken?:number}
   /** Before a normal attack rolls hit/critical/damage; true means the status handled it. */
   onNormalAttack?(ctx:StatusContext,source:Combatant):boolean
+  replaceNormalAttack?(ctx:StatusContext,target:Combatant):boolean
   start?(ctx: StatusContext): number[]
   modify?(status: CombatantStatus, fighter: Combatant): void
   tickMs?: number | ((status:CombatantStatus)=>number)
@@ -68,7 +69,7 @@ export function statusTickMs(handler:StatusHandler,status:CombatantStatus):numbe
 }
 let revision=0
 type ActiveEntry=[string,StatusHandler,CombatantStatus]
-type ActiveHandlers={revision:number;entries:ActiveEntry[];normal:ActiveEntry[];attackPercent:number;weaponRatio:number}
+type ActiveHandlers={revision:number;entries:ActiveEntry[];normal:ActiveEntry[];replacements:ActiveEntry[];attackPercent:number;weaponRatio:number}
 const activeCache=new WeakMap<Statuses,ActiveHandlers>()
 
 /** Adds a status. The order of registration is the order in which statuses change a player's stats. */
@@ -92,7 +93,7 @@ function activeFor(statuses:Statuses):ActiveHandlers {
     entries.sort((a,b)=>(a[1].priority ?? 0)-(b[1].priority ?? 0))
     let attackPercent=100,weaponRatio=0
     for(const [,handler,status] of entries){attackPercent+=handler.attackPercent?.(status) ?? 0;weaponRatio+=handler.weaponRatioBonus?.(status) ?? 0}
-    cached={revision,entries,normal:entries.filter(([,handler])=>handler.onNormalAttack!==undefined),attackPercent,weaponRatio};activeCache.set(statuses,cached)
+    cached={revision,entries,normal:entries.filter(([,handler])=>handler.onNormalAttack!==undefined),replacements:entries.filter(([,handler])=>handler.replaceNormalAttack!==undefined),attackPercent,weaponRatio};activeCache.set(statuses,cached)
   }
   return cached
 }
@@ -104,6 +105,9 @@ function forEachActive(statuses: Statuses, use: (handler: StatusHandler, status:
 
 export function visitNormalAttackHandlers(fighter:Combatant,use:(handler:StatusHandler,status:CombatantStatus,name:string)=>void):void {
   for(const [name,handler,status] of activeFor(fighter.statuses).normal) if(fighter.statuses[name]===status)use(handler,status,name)
+}
+export function visitAttackReplacements(fighter:Combatant,use:(handler:StatusHandler,status:CombatantStatus,name:string)=>void):void {
+  for(const [name,handler,status] of activeFor(fighter.statuses).replacements)if(fighter.statuses[name]===status)use(handler,status,name)
 }
 
 /** Reuses derived handler lookup instead of allocating status lists on every incoming/outgoing hit. */

@@ -1,4 +1,4 @@
-Next: Triển khai Knight và các job Swordman (S5), mỗi job một file.
+Next: Triển khai Mage jobs (S6), mỗi job một file.
 Status: Implementing
 Goal: Xây foundations stage 5 và skill jobs 2/trans theo kế hoạch, loại skip list; giữ game-core pure/deterministic.
 Spec: docs/superpowers/plans/2026-11-23-codex-parallel-work.md
@@ -13,8 +13,8 @@ Executor: Codex
 - [done] S4: Generic families, passive hooks, coverage checker, handler isolation; typecheck và 1.295 tests / 137 files đạt (6 todo job coverage). <!-- Executors: Codex -->
 
 ## M2: Job lines
-- [doing] S5: Swordman jobs, mỗi job một file. <!-- Executors: Codex -->
-- [todo] S6: Mage jobs, mỗi job một file. <!-- Executors: Codex -->
+- [done] S5: Knight/Lord Knight/Crusader/Paladin và leftovers; coverage đạt, typecheck và 1.382 tests / 143 files (5 todo). <!-- Executors: Codex -->
+- [doing] S6: Mage jobs, mỗi job một file. <!-- Executors: Codex -->
 - [todo] S7: Archer jobs, mỗi job một file. <!-- Executors: Codex -->
 - [todo] S8: Acolyte jobs, mỗi job một file. <!-- Executors: Codex -->
 - [todo] S9: Merchant jobs, mỗi job một file. <!-- Executors: Codex -->

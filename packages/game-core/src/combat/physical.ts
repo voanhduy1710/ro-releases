@@ -115,15 +115,15 @@ export function physicalDamageByHand(
   if(earlyDefense!==undefined)right=applyDefense(right,earlyDefense,'reduce')
 
   // 2. Skill ratio (100% for a normal attack), then gear that raises or lowers this one skill (5465-5489).
-  const ratio=(skill?.ratioPercent ?? 100)+statusWeaponRatioBonus(attacker.statuses)
+  const ratio=(skill?.ratioPercent ?? 100)+(skill?.skillId===368?0:statusWeaponRatioBonus(attacker.statuses))
   if(ratio!==100) right=Math.trunc(right*ratio/100)
   if (skill !== undefined) {
     right = addPercent(right, modifierFor(attacker.bonuses, 'skillDamagePercent', skill.skillId))
     right = addPercent(right, -modifierFor(defender.bonuses, 'damageReductionFromSkill', skill.skillId))
   }
   // Statuses that change attack by a percentage: Provoke on the attacker (`battle_attack_sc_bonus`, 4573-4574).
-  const shieldSkill=skill?.skillId===251||skill?.skillId===480
-  const attackPercent = skill?.skillId===397||shieldSkill?100:attackPercentOf(attacker)
+  const noMastery=skill?.skillId===251||skill?.skillId===480||skill?.skillId===368
+  const attackPercent = skill?.skillId===397||noMastery?100:attackPercentOf(attacker)
   if (attackPercent !== 100) {
     right = Math.trunc((right * attackPercent) / 100)
     left = Math.trunc((left * attackPercent) / 100)
@@ -145,7 +145,7 @@ export function physicalDamageByHand(
     if (fireBonus) plain = applyDefense(plain, defense, 'reduce')
 
     // 4. Refine attack of the weapon, then the floor: 1 for the right hand, 0 for the left (4903-4912).
-    if (isPlayer && !shieldSkill) {
+    if (isPlayer && !noMastery) {
       right += refineBonus(attacker.bonuses).weaponAtk
       if (dualLeft) left += refineBonus(attacker.bonuses).leftWeaponAtk
       plain += refineBonus(attacker.bonuses).weaponAtk
@@ -157,7 +157,7 @@ export function physicalDamageByHand(
     // 5. Mastery damage, to each hand, after the floor of 1 and before the element table
     //    (`battle_calc_attack_masteries`, 3781-3806, called at 4914). The reference floors at 1 once more (4931).
     //    None of the first-job skills is among the few that masteries skip (3393-3418).
-    if (isPlayer && skill?.skillId!==397 && !shieldSkill) {
+    if (isPlayer && skill?.skillId!==397 && !noMastery) {
       const mastery = masteryDamage(attacker, defender, attacker.weapon.type)
       right += mastery
       plain += mastery

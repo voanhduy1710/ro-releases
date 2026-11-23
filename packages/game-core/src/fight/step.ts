@@ -20,7 +20,7 @@ import type { IncomingHit } from '../statuses/registry.ts'
 import { endStatuses } from './status-changes.ts'
 import type { FightStep, FightWorld } from './world.ts'
 import {disableSkill} from '../skills/failure.ts'
-import {visitNormalAttackHandlers} from '../statuses/registry.ts'
+import {visitNormalAttackHandlers,visitAttackReplacements} from '../statuses/registry.ts'
 
 export type StepOptions = {
   /** False to leave `events` empty: for long background runs whose blow-by-blow nobody reads. Default true. */
@@ -183,6 +183,7 @@ function attackTurn(step: FightStep, actor: Combatant, character: Character): vo
   }
 
   normalAttack(step, actor, target)
+  if(actor.hp<=0)return
   actor.attackReadyAtMs = atMs + delay
   enc.next[id] = usesSkills(character) ? Math.min(atMs + delay, atMs + actor.attackMotionMs + FASTEST_SWING_MS) : atMs + delay
 }
@@ -223,6 +224,9 @@ function normalAttack(step: FightStep, actor: Combatant, target: Combatant): voi
     step.events?.push({kind:'attack',atMs:step.atMs,partyId:step.partyId,sourceId:actor.id,targetId:target.id,outcome:'miss',damage:0,hits:1,leftHandDamage:0,targetHp:target.hp,killed:target.hp<=0})
     return
   }
+  let replaced=false
+  visitAttackReplacements(actor,(handler,status,name)=>{if(!replaced)replaced=handler.replaceNormalAttack?.({step,self:actor,name,status},target)===true})
+  if(replaced)return
   const attack = resolveNormalAttack(actor, target, step.rng, step.data)
   const incoming:IncomingHit={sourceId:actor.id,amount:attack.damage+attack.leftHandDamage,kind:'weapon',ranged:actor.attackRangeCells>3,skillId:null,blocked:false}
   hurt(step, actor, target, incoming.amount,incoming)

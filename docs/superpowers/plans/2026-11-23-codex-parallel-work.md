@@ -377,3 +377,23 @@ than embed its 1,024 numbers in each sheet JSON. Do not alter asset code during 
 - Three carry-over regressions were observed failing before implementation and pass now. Workspace typecheck
   exit 0; full suite **1,351 / 142 files, six todo**, 56.60 seconds; benchmark **1.98x**. Shared merge surface is
   existing first-job Swordman/Acolyte modules, Provoke soft DEF and the coverage tree filter. No pushes.
+### S5 complete: Paladin and Swordman coverage
+
+- Implemented the four Paladin skills in second/paladin.ts and statuses/jobs/paladin.ts. Pressure uses fixed
+  reference damage, bypasses cell/status protections and drains current SP. Sacrifice replaces exactly five
+  attacks, retains perfect dodge, uses 9% max HP with its own ratio, excludes mastery/refine/status ratio changes,
+  and pays HP even on a dodge or a lethal self cost. A regression caught the world attack loop re-adding a dead
+  caster's next action; it now stops after self-death.
+- Gospel implements all 13 friendly and ten hostile reference outcomes, reference upkeep, caster exclusion,
+  status/zone cleanup, status immunity, pool/stat/resistance/element buffs and enemy slows. Each outcome has a
+  deterministic reference-valued regression. Shared effects stay in registry hooks rather than item scripts.
+- Ruling: Gospel's cleanse follows status_change_clear_buffs and actual database flags. Poison and Blind lack
+  Debuff/RemoveOnRefresh in this reference snapshot, so they remain; Joint Beat is explicitly Debuff and clears.
+  The draft's broad 'all negative statuses' comment did not override executable reference behavior. No guessed
+  flags or importer changes were added. The 100% Scresist bonus is applied after natural resistance caps.
+- Thirty Paladin tests pass; Swordman line coverage is now enabled and passes for all four jobs with the two
+  approved exclusions. The other five line checks remain explicit todo. Full typecheck exit 0; full suite
+  **1,382 / 143 files, five todo**, 46.18 seconds; benchmark **2.17x**, below 3x.
+- Shared merge risks: source attack replacement hooks, Pressure bypass, post-self-damage scheduling, resistance
+  and stat ordering; new Paladin modules are isolated. S5 now covers all 35 kept second/trans skills plus both
+  Swordman leftovers, with inherited Cure pulled forward from S8. First-job carry-over commit was 71160d1.
