@@ -1,4 +1,6 @@
 import { STATS } from '@ro-idle/game-data'
+/** HP_MEDITATIO (skill id 363): +1% max SP per level. */
+const HP_MEDITATIO = 363
 import type { Element, Job, Race, Size, Stats, WeaponType } from '@ro-idle/game-data'
 import type { GameData } from '../data/game-data.ts'
 import { bonusElement, bonusValue, refineBonus, statBonus } from '../equipment/bonus-set.ts'
@@ -153,7 +155,7 @@ export function computeDerived(character: Character, state: GameState, data: Gam
       transcendent,
       statFromEquipment: statBonus(bonuses, 'int') - cardStatBonus('int', character, worn, data),
       flat: bonusValue(bonuses, 'maxSp'),
-      percent: bonusValue(bonuses, 'maxSpPercent'),statusPercent:statusPoolPercent(character.statuses,'sp')
+      percent: bonusValue(bonuses, 'maxSpPercent'),statusPercent:statusPoolPercent(character.statuses,'sp')+(character.skills[HP_MEDITATIO] ?? 0) // ref: status.cpp:3353-3354
     }),
     baseAtk: clamp(bonusValue(bonuses, 'baseAtk') + statusAttack(stats, hands.statusType), 0, USHORT_MAX),
     weaponAtk: hands.right.atk,

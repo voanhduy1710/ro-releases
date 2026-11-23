@@ -18,6 +18,7 @@ export function regenBasisPoints(character: Character): { hp: number; sp: number
   return {
     hp: lock&1?0:tuning.sitRegenBasisPoints + perLevel * (character.skills[SKILL.SM_RECOVERY] ?? 0)+(statusEntry(character.statuses,'TensionRelax')===undefined?0:tuning.tensionRelaxRestBonusBasisPoints),
     sp: lock&2?0:tuning.sitRegenBasisPoints + perLevel * (character.skills[SKILL.MG_SRECOVERY] ?? 0)+(statusEntry(character.statuses,'Magnificat')===undefined?0:tuning.magnificatRestSpBonusBasisPoints)
+      +tuning.meditatioRestSpBonusBasisPointsPerLevel*(character.skills[363] ?? 0) // HP_MEDITATIO
   }
 }
 

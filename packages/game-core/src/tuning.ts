@@ -32,6 +32,8 @@ export const tuning = {
   tensionRelaxRestBonusBasisPoints: 800,
   /** Builder's call (plan rest-rate rule): Magnificat's +100% SP regeneration (status.cpp:5439-5440) is +4% max SP per rest tick. */
   magnificatRestSpBonusBasisPoints: 400,
+  /** Builder's call (plan rest-rate rule): Meditatio's +3% SP regeneration per level (status.cpp:5296-5299) is 3% of the 400 basis-point rest rate per level. */
+  meditatioRestSpBonusBasisPointsPerLevel: 12,
   /** Builder's call: a fight that lasts this long in game time ends as a retreat with no reward. */
   fightTimeLimitMs: 600_000,
 

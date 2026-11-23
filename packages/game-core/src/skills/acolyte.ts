@@ -27,9 +27,13 @@ const MAX_HEAL = 9999
  * `(base level + INT) / 8 × (4 + 8 × level)`, the division cut off first; used as an attack it is worth half
  * (603); then the gear bonus of the caster for the skill and of the target for being healed by it.
  */
+export const HP_MEDITATIO = 363
 export function healAmount(ctx: SkillContext, target: Combatant, asAttack: boolean): number {
   if (ctx.level >= MAX_HEAL_LEVEL) return MAX_HEAL
   let hp = Math.trunc((ctx.caster.level + ctx.caster.stats.int) / 8) * (4 + 8 * ctx.level)
+  // ref: skill.cpp:586-596 (non-RENEWAL): Meditatio adds 2% per level before the halving.
+  const meditatio = ctx.caster.kind === 'player' ? (ctx.caster.skills?.[HP_MEDITATIO] ?? 0) : 0
+  if (meditatio > 0) hp += Math.trunc((hp * meditatio * 2) / 100)
   if (asAttack) hp = Math.trunc(hp / 2)
   if (ctx.caster.kind === 'player') {
     hp += Math.trunc((hp * modifierExactly(ctx.caster.bonuses, 'skillHealPercent', ctx.skill.id)) / 100)
