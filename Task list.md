@@ -5,8 +5,8 @@
 Workspace opus-skills, branch from codex-parallel 8a7955c. Plan/claim: docs/superpowers/plans/2026-11-24-opus-skills-work.md
 
 - ✅ Claim file written and committed first (6100d64)
-- Archer line (Hunter ✅ bbb4c85, Sniper ✅ a935a11): Hunter, Bard, Dancer, Sniper, Minstrel/Clown, Gypsy (+ Charge Arrow leftover)
-- Merchant line: Blacksmith, Alchemist, Whitesmith/Mastersmith, Creator/Biochemist (+ Pushcart, Cart Revolution, Crazy Uproar)
+- ✅ Archer line (Hunter bbb4c85, Sniper a935a11, Bard 818dbf8, Dancer a3c9b42, Ensembles 8c9d8ec, Clown/Gypsy acb1376; coverage dc08a52; ⚠️ Pang Voice, Ugly Dance, Loki's Veil, Arrow Crafting excluded): Hunter, Bard, Dancer, Sniper, Minstrel/Clown, Gypsy (+ Charge Arrow leftover)
+- ✅ Merchant line (e536ba8, 65586dc, 4311fc6, ffa4920, fix ed96064; ⚠️ walk speed, Maximize rest SP not modelled): Blacksmith, Alchemist, Whitesmith/Mastersmith, Creator/Biochemist (+ Pushcart, Cart Revolution, Crazy Uproar)
 - Thief line: Assassin, Rogue, Assassin Cross, Stalker (+ Steal, Hiding, Detoxify, Sand Attack, Stone Fling)
 - Formulas from rAthena reference only, ref line comments, one reference-valued test per skill
 - Save written version stays 2; new persisted fields via idempotent helper

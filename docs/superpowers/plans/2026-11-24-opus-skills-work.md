@@ -73,3 +73,51 @@ Appended per job.
   `registerNormalHitEffect`/`runNormalHitEffects`; `fight/step.ts` normal-hit hook call; `combat/critical.ts`
   per-skill bonus and no arrow critical for skills; `combat/{skill-use,physical}.ts` `plainCriticalRoll`;
   `skills/all.ts` two import lines.
+
+### Bard (818dbf8), Dancer (a3c9b42), Ensembles (8c9d8ec), Clown/Gypsy (acb1376), coverage (dc08a52), review fix (cda426a)
+
+- Bard: Musical Lesson, Musical Strike, Dissonance, Frost Joker, Whistle, Assassin Cross of Sunset, Poem of Bragi,
+  Apple of Idun. Dancer: Dancing Lesson, Throw Arrow, Scream, Humming, Don't Forget Me, Fortune's Kiss, Service for
+  You, Wink of Charm. Ensembles: Encore, Lullaby, Mr. Kim A Rich Man, Eternal Chaos, Drum on the Battlefield, Ring
+  of Nibelungen, Into the Abyss, Siegfried. Clown/Gypsy: Arrow Vulcan, Marionette Control, Longing for Freedom,
+  Tarot Card of Fate (reference chances; success at roll <= 8 x level). 68 new tests. Archer coverage check on.
+- ⚠️ Left unregistered and listed as excluded in the Archer coverage check (coordinator accepted as ⚠️):
+  BA_PANGVOICE (pre-renewal effect is Confusion only, inert without a map), DC_UGLYDANCE (drains SP only; monsters
+  spend none), BD_ROKISWEIL (blocks monster skills; waits for Task 12), AC_MAKINGARROW (Task 15 unlock only).
+  Skip list: BD_ADAPTATION, CG_MOONLIT, CG_HERMODE.
+- ⚠️ Reference over plan: Apple of Idun heals in fight every 6 s (not a rest-rate translation); song linger only for
+  players; ensemble effects reach the partner; Assassin Cross nothing for bow/gun; same song: first copy kept
+  (skill.cpp:6555); Marionette has no timer (fight-only now); Tarot Chariot armour break and Lovers teleport have
+  nothing to act on; Wink of Charm's monster-cast block waits for Task 12.
+- Review (Sonnet), all six fixed in cda426a: song statuses respect BossResist; first song copy kept; Stone Curse
+  refunds only what `itemNeed` took; Wink of Charm rejects bosses and does not block area picks; Marionette pair
+  stripped at write-back.
+- Merge risks: `skills/hiding.ts` (Wink of Charm), `state/types.ts` + `save/validate.ts` (optional Combatant
+  `lastDance`, `expBonusPercent`; save stays v2), `engine/advance.ts` (Rich Man Kim exp), `engine/write-back.ts`
+  (fight-only Marionette), `statuses/resistance.ts` (Siegfried), `skills/pipeline.ts` (`itemNeed` gem waiver,
+  Marionette cast lock, Longing blocks Encore), `skills/mage.ts` (Stone Curse refund), new statuses
+  `Incmatkrate`/`Inchitrate`, new `skills/second/{songs,performer-test-kit}.ts`.
+
+### Merchant leftovers + Blacksmith (e536ba8), Alchemist (65586dc), Whitesmith (4311fc6), Creator + coverage (ffa4920), review fix (ed96064)
+
+- Pushcart, Cart Revolution, Crazy Uproar; Blacksmith passives (Hilt Binding, Weaponry Research, Skin Tempering,
+  Dubious Salesmanship) and Hammer Fall, Adrenaline Rush, Weapon Perfection, Over Thrust, Maximize Power;
+  Alchemist Axe Mastery, Potion Research, Demonstration, Acid Terror, Potion Pitcher, four Chemical Protections;
+  Whitesmith Meltdown, Cart Boost, Cart Termination, Max Over Thrust; Creator Slim Potion Pitcher, Full Chemical
+  Protection, Acid Demonstration. Gear breaking in new `statuses/gear-break.ts` (Broken* statuses on characters;
+  monster gear only stripped under Meltdown, `break_mob_equip: no`). Plan values all matched the reference
+  (Acid Terror 100/300, Cart Termination 533/1333, Acid Demonstration 3,500). 54 new tests; Merchant coverage on.
+- ⚠️ New tuning: `cartAlwaysFull = true`, `gearRepairsAtRest = true` (also repaired at town service, review fix).
+  Not modelled: walk speed (Pushcart slow, Cart Boost speed), Maximize Power blocking rest SP, Crazy Uproar on
+  monsters, item-group potion bonuses / hplus (not imported).
+- Data dependency: Potion/Slim Potion Pitcher item list has `level: null` in the data; the pipeline picks the
+  level's potion (`requiredItems`). An importer fix could replace it later (importer not touched).
+- Review (Sonnet), fixed in ed96064: gear also repaired at town service (a party that never sits); Chemical
+  Protection fails on a broken piece; an axe in the left hand protects a dual-wielded weapon. Not changed:
+  Acid Terror's `noMastery` attack-percent rule applies to monster casters too — pre-existing Codex pattern for
+  skills 251/480/368, kept consistent.
+- Merge risks: `tuning.ts` (two keys), `equipment/worn.ts`, `engine/advance.ts` (repair at rest),
+  `engine/trips.ts` (repair in town), `combat/physical.ts` (Acid Terror, Weaponry Research/Hilt Binding,
+  Maximize), `combat/hit.ts` (Weaponry Research hit, always-hit option), `skills/pipeline.ts` (Dubious
+  Salesmanship, `requiredItems`, `weaponHit` ignoreFlee; conflict with `itemNeed` resolved by composing both),
+  `items/consumables.ts` (Potion Research), `skills/all.ts`, `coverage.test.ts`.
