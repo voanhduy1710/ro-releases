@@ -14,6 +14,7 @@ import { chooseMonsterSkill, tickStatuses, tickZones } from './hooks.ts'
 import { fightEndsAt, followingActionAt, nextActionAt, nextActorId } from './schedule.ts'
 import { refit } from './status-changes.ts'
 import { canAttack, pickTarget } from './targeting.ts'
+import { nextStatusAt } from '../statuses/due.ts'
 import type { FightStep, FightWorld } from './world.ts'
 
 export type StepOptions = {
@@ -65,8 +66,8 @@ export function takeNextAction(
 
   const id = nextActorId(enc)
   const limit = fightEndsAt(enc)
-  const atMs = id === null ? limit : (enc.next[id] as number)
-  if (id === null || atMs >= limit) {
+  const atMs = Math.min(id === null ? Infinity : enc.next[id] as number,nextStatusAt(enc))
+  if (atMs >= limit) {
     enc.nowMs = limit
     return 'timeout'
   }
@@ -76,6 +77,8 @@ export function takeNextAction(
   // The hooks of contract A9, in the agreed order.
   tickStatuses(enc, atMs, step)
   tickZones(enc, atMs)
+
+  if (id === null || enc.next[id] !== atMs) return encounterOutcome(enc)
 
   const actor = fighterById(enc, id)
   if (actor === undefined || actor.hp <= 0) {

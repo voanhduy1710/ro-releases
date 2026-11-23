@@ -252,7 +252,7 @@ describe('after a fight', () => {
     // Several fights have begun since, and the one cast still holds.
     expect(of(first.events, 'encounterStart').filter((e) => e.atMs > castAt).length).toBeGreaterThan(2)
     const blessed = characterIn(first.state, 'c1')
-    expect(blessed.statuses).toEqual({ [STATUS.blessing]: { endsAtMs: castAt + 60_000, level: 1 } })
+    expect(blessed.statuses).toEqual({ [STATUS.blessing]: { endsAtMs: castAt + 60_000, level: 1, sourceId: null, vals: [], nextTickAtMs: null } })
     expect(computeDerived(blessed, first.state, data).stats.str).toBe(plainStr + 1)
 
     // It runs out 60 seconds after the cast, and the rule casts it again in the fight after that.
@@ -444,6 +444,19 @@ describe('death (the penalty of stage 2, through advance)', () => {
     expect(novice).toMatchObject({ baseExp: 50, jobExp: 5, statuses: {} })
     expect(novice.hp).toBe(playerFighter(novice, after, data).maxHp)
     expect(after.parties.p1?.activity).toMatchObject({ kind: 'travelling', to: 'map' })
+  })
+
+  it('keeps an unexpired NoRemoveOnDead status through town service, while expired ones stay gone', () => {
+    const { after: dead } = firstDeath({ job: 'Novice', baseLevel: 9, jobLevel: 9 }, {baseExp:0,jobExp:0})
+    let after = withCharacter(dead, {statuses:{
+      Endure:{endsAtMs:HOUR,level:1,hitsLeft:7},
+      Blessing:{endsAtMs:HOUR,level:1}
+    }})
+    while (after.parties.p1?.activity.kind === 'travelling') after = advance(after,data,1000).state
+    const expired = withCharacter(after,{statuses:{Endure:{endsAtMs:after.clockMs,level:1,hitsLeft:7}}})
+    const revived = advance(after,data,tuning.townServiceMs).state
+    expect(characterIn(revived,'c1').statuses).toEqual({Endure:{endsAtMs:HOUR,level:1,hitsLeft:7}})
+    expect(characterIn(advance(expired,data,tuning.townServiceMs).state,'c1').statuses).toEqual({})
   })
 })
 

@@ -210,3 +210,24 @@ than embed its 1,024 numbers in each sheet JSON. Do not alter asset code during 
   **1,217 / 125 files**, 113.56 seconds. Resistance checkpoint commit: `b996af1`.
 - Merge risks now realized: optional additions in `state/types.ts`, status validation in `save/validate.ts`, and
   the temporary post-migration call in `save/serialize.ts`. The new helper file does not collide with Claude's.
+
+### S1: lifecycle, ailments and event scheduling
+
+- Status application now uses imported immunity, fail, cure, end and state metadata, with normalized names
+  (the database spells Increaseagi differently from existing skill code). Status hooks preserve immutable
+  entries and recompute derived stats only on start/end. Derived lookup caches do not enter saved state.
+- Implemented Blind, Curse, Poison, Deadly Poison, Bleeding, Stone wait/full phases, Freeze, Stun, Sleep,
+  Silence and Confusion's applicable state behavior. Numeric tests pin integer-order defense/Hit/Flee changes,
+  element changes, periodic damage, initial poison damage and Sleep critical chance to reference lines.
+- Status expiry/ticks are independent scheduled events, including incapacitated monsters; expiry precedes an
+  attack/killing blow at the same millisecond. Normal damage clears RemoveOnDamaged statuses, death clears
+  ordinary statuses, and NoRemoveOnDead survives death/town service until expiry. Existing cross-fight Blessing
+  and deterministic uneven-step regressions pass. Monster statuses belong only to their encounter fighters.
+- Draft correction: actual Provoke **and Blessing** carry BossResist; Angelus is the tested unrestricted buff.
+  The imported reference wins over the draft's incorrect Provoke example. No balance changes.
+- Typecheck passed; full suite **1,240 tests / 128 files**, 68.60 seconds. The required 12-member / ten-status /
+  five-monster hour benchmark measured **708.0 ms plain, 1,188.6 ms active, 1.68x**, below the 3x gate
+  (isolated run: 297.5 / 474.8 ms, 1.60x). No player stats are rebuilt per blow.
+- Additional merge risks: `combat/{combatant,critical}.ts`, `data/game-data.ts`, `engine/trips.ts`,
+  `fight/{damage,events,hooks,schedule,status-changes,step,targeting}.ts`. Claude's stage-4 hook changes must be
+  composed with status event scheduling. New status files are isolated; save integration remains the v4 ruling.

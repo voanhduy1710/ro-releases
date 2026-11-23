@@ -1,7 +1,7 @@
 import type { GameData } from '../data/game-data.ts'
 import type { Rng } from '../rng.ts'
 import type { Combatant, Encounter } from '../state/types.ts'
-import { endStatuses } from './status-changes.ts'
+import { tickStatusesAt } from '../statuses/engine.ts'
 import type { FightStep } from './world.ts'
 
 /**
@@ -17,19 +17,7 @@ import type { FightStep } from './world.ts'
  * point in game time, so it does not depend on how time is sliced. Stage 5 Task 1 adds the ticks of ailments.
  */
 export function tickStatuses(enc: Encounter, nowMs: number, step: FightStep): void {
-  endExpired(enc.players, nowMs, step)
-  endExpired(enc.monsters, nowMs, step)
-}
-
-function endExpired(side: readonly Combatant[], nowMs: number, step: FightStep): void {
-  for (const fighter of side) {
-    if (fighter.hp <= 0) continue
-    let over: string[] | undefined
-    for (const name in fighter.statuses) {
-      if ((fighter.statuses[name]?.endsAtMs ?? Infinity) <= nowMs) (over ??= []).push(name)
-    }
-    if (over !== undefined) endStatuses(step, fighter, over)
-  }
+  tickStatusesAt(step)
 }
 
 /** Stage 5 Task 3: ground skills (zones) that act over time. */

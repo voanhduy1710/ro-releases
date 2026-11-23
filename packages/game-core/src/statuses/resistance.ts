@@ -24,55 +24,55 @@ export function statusResist(
   let fixedTickDef = 0
   const levelDef = target.level * 10 - source.level * 10
   let reduced = true
-  switch (name) {
-    case 'Poison': case 'Dpoison':
+  switch (name.toLowerCase()) {
+    case 'poison': case 'dpoison':
       percentDef = vit * 100
       fixedDef = luk * 10 + levelDef
       if (target.kind === 'player') { tickDef = vit * 75; fixedTickDef = luk * 100 }
       else { durationMs = Math.trunc(durationMs / 2); tickDef = Math.trunc(vit * 200 / 3) }
       break
-    case 'Stun': case 'Silence': case 'Bleeding':
+    case 'stun': case 'silence': case 'bleeding':
       percentDef = vit * 100
       fixedDef = luk * 10 + levelDef
       fixedTickDef = luk * 10
       break
-    case 'Sleep':
+    case 'sleep':
       percentDef = int * 100
       fixedDef = luk * 10 + levelDef
       fixedTickDef = luk * 10
       break
-    case 'StoneWait':
+    case 'stonewait':
       percentDef = target.mdef * 100
       fixedDef = luk * 10 + levelDef
       tickDef = 0
       break
-    case 'Freeze':
+    case 'freeze':
       percentDef = target.mdef * 100
       fixedDef = luk * 10 + levelDef
       fixedTickDef = -source.stats.luk * 10
       break
-    case 'Curse':
+    case 'curse':
       if (luk === 0) return { ratePer10000: 0, durationMs: 0 }
       percentDef = luk * 100
       fixedDef = luk * 10 - source.level * 10
       tickDef = vit * 100
       fixedTickDef = luk * 10
       break
-    case 'Blind':
+    case 'blind':
       percentDef = (vit + int) * 50
       fixedDef = luk * 10 + levelDef
       fixedTickDef = luk * 10
       break
-    case 'Confusion':
+    case 'confusion':
       percentDef = (str + int) * 50
       fixedDef = -levelDef - luk * 10
       fixedTickDef = luk * 10
       break
-    case 'DecreaseAgi':
+    case 'decreaseagi':
       if (target.kind === 'player') durationMs = Math.trunc(durationMs / 2)
       fixedDef = target.mdef * 100
       break
-    case 'JointBeat':
+    case 'jointbeat':
       fixedTickDef = 1000 * Math.trunc((Math.trunc(luk / 2) + Math.trunc(agi / 5)) / 2)
       break
     default: reduced = false

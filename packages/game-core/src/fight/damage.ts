@@ -16,6 +16,8 @@ export function hurt(step: FightStep, source: Combatant, target: Combatant, dama
   target.hp -= taken
   recordDamage(step, source, target, taken)
   breakCast(step, target)
+  // Reference status.yml RemoveOnDamaged flags are shared by Freeze, Stone, Sleep and later skills.
+  endStatuses(step,target,Object.keys(target.statuses).filter((name)=>step.data.status(name)?.flags.includes('RemoveOnDamaged')))
 
   // Endure lasts for 7 hits by anything that is not a player (status.cpp:1583-1589).
   const endure = target.statuses[STATUS.endure]
@@ -31,6 +33,7 @@ export function reportDeath(step: FightStep, fighter: Combatant): void {
   if (fighter.hp > 0) return
   delete step.enc.next[fighter.id]
   delete fighter.casting
+  endStatuses(step,fighter,Object.keys(fighter.statuses).filter((name)=>!step.data.status(name)?.flags.includes('NoRemoveOnDead')),'death')
   step.events?.push({ kind: 'death', atMs: step.atMs, partyId: step.partyId, id: fighter.id })
   countAttackers(step.enc, step.data)
 }

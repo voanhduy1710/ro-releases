@@ -32,6 +32,7 @@ export function criticalChance(attacker: Combatant, defender: Combatant): number
   }
   const defenderIsPlayer = defender.kind === 'player'
   chance -= defender.stats.luk * (attacker.kind !== 'player' && defenderIsPlayer ? 3 : 2)
+  if (defender.statuses.Sleep !== undefined) chance *= 2 // ref: battle.cpp:3063, before crit-defense gear.
   if (defenderIsPlayer) {
     const resisted = bonusValue(defender.bonuses, 'critDefense')
     if (resisted !== 0) chance = Math.trunc((chance * (100 - resisted)) / 100)

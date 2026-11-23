@@ -84,7 +84,8 @@ export function createGameData(files: GameDataFiles): GameData {
   const jobs = indexBy(files['jobs.json'], (j) => j.name)
   const skillTrees = indexBy(files['skill-trees.json'], (t) => t.job)
   const maps = indexBy(files['maps.json'], (m) => m.name)
-  const statuses = indexBy(files['statuses.json'], (s) => s.name)
+  // skills.json uses names such as IncreaseAgi; status.yml spells the same entry Increaseagi.
+  const statuses = indexBy(files['statuses.json'], (s) => s.name.toLowerCase())
   const skillSets = indexBy(files['mob-skills.json'], (s) => s.mobId)
 
   // One table is shared by several jobs, so index it under each job name.
@@ -127,7 +128,7 @@ export function createGameData(files: GameDataFiles): GameData {
     sizeModifier: (weapon, size) => sizeTable[weapon]?.[size],
     combosFor: (itemId) => combosByItem.get(itemId) ?? NONE,
     mobSkills: (mobId) => skillSets.get(mobId)?.skills ?? NONE,
-    status: (name) => statuses.get(name),
+    status: (name) => statuses.get(name.toLowerCase()),
     refine: files['refine.json']
   }
 }

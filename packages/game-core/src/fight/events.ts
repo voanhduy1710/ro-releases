@@ -25,6 +25,7 @@ export type GameEvent =
   | HealEvent
   | StatusStartEvent
   | StatusEndEvent
+  | StatusTickEvent
   | ItemUsedEvent
   | SatEvent
   | StoodEvent
@@ -33,6 +34,8 @@ export type GameEvent =
   | ArrivedEvent
   | RestockedEvent
   | RestockFailedEvent
+
+export type StatusTickEvent = {kind:'statusTick';atMs:number;partyId:PartyId|null;id:string;status:string;damage:number;hp:number}
 
 /**
  * One normal attack, at the moment the blow lands. Ids are combatant ids: a character id or `m1`, `m2` …

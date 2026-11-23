@@ -1,6 +1,7 @@
 import { monsterCombatant } from '../combat/monster.ts'
 import type { Combatant, CombatantStatus } from '../state/types.ts'
-import { applyStatusesToFighter } from '../statuses/registry.ts'
+import { applyStatusesToFighter, statusHandler } from '../statuses/registry.ts'
+import type { StatusEndReason } from '../statuses/registry.ts'
 import { firstActionAt } from './schedule.ts'
 import { canAttack, countAttackers } from './targeting.ts'
 import type { FightStep } from './world.ts'
@@ -13,7 +14,8 @@ import type { FightStep } from './world.ts'
 
 /** Puts a status on a fighter (renewing it if it is already there) and reports it. */
 export function startStatus(step: FightStep, fighter: Combatant, name: string, status: CombatantStatus): void {
-  fighter.statuses = { ...fighter.statuses, [name]: status }
+  const active:CombatantStatus={sourceId:null,vals:[],nextTickAtMs:null,...status}
+  fighter.statuses = { ...fighter.statuses, [name]: active }
   refit(step, fighter)
   step.events?.push({
     kind: 'statusStart',
@@ -27,11 +29,15 @@ export function startStatus(step: FightStep, fighter: Combatant, name: string, s
 }
 
 /** Takes statuses off a fighter and reports each. Names the fighter is not under are ignored. */
-export function endStatuses(step: FightStep, fighter: Combatant, names: readonly string[]): void {
+export function endStatuses(step: FightStep, fighter: Combatant, names: readonly string[], reason:StatusEndReason='removed'): void {
   const left = { ...fighter.statuses }
   let ended = false
-  for (const name of names) {
+  const removed: [string,CombatantStatus][]=[]
+  for (const requested of names) {
+    const name=Object.hasOwn(left,requested)?requested:Object.keys(left).find((key)=>key.toLowerCase()===requested.toLowerCase())
+    if(name===undefined) continue
     if (left[name] === undefined) continue
+    removed.push([name,left[name]!])
     delete left[name]
     ended = true
     step.events?.push({ kind: 'statusEnd', atMs: step.atMs, partyId: step.partyId, id: fighter.id, status: name })
@@ -39,6 +45,10 @@ export function endStatuses(step: FightStep, fighter: Combatant, names: readonly
   if (!ended) return
   fighter.statuses = left
   refit(step, fighter)
+  for(const [name,status] of removed){
+    endStatuses(step,fighter,step.data.status(name)?.endOnEnd ?? [],reason)
+    statusHandler(name)?.end?.({step,self:fighter,name,status},reason)
+  }
 }
 
 /**
@@ -61,7 +71,7 @@ export function refit(step: FightStep, fighter: Combatant): void {
   overwrite(fighter, fresh)
 
   // A fighter that lost or regained the means to attack leaves or rejoins the schedule.
-  if (fighter.hp > 0 && fighter.kind !== 'monster') {
+  if (fighter.hp > 0) {
     if (!canAttack(fighter, step.data)) delete step.enc.next[fighter.id]
     else step.enc.next[fighter.id] ??= firstActionAt(fighter, step.atMs)
   }

@@ -1,5 +1,6 @@
 import type { Combatant, Encounter } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
+import { nextStatusAt } from '../statuses/due.ts'
 
 /**
  * A fight has no fixed tick. Every fighter has the time of its next action in `Encounter.next`, and the engine
@@ -44,6 +45,5 @@ export function nextActorId(enc: Encounter): string | null {
 export function nextActionAt(enc: Encounter): number {
   const id = nextActorId(enc)
   const limit = fightEndsAt(enc)
-  if (id === null) return limit
-  return Math.min(enc.next[id] as number, limit)
+  return Math.min(id === null ? Infinity : enc.next[id] as number,nextStatusAt(enc),limit)
 }

@@ -64,13 +64,17 @@ export function arrive(run: Run, partyRun: PartyRun): void {
   else lookForNextFight(run, partyRun, atMs)
 }
 
-/** Everyone back at full HP and SP; the dead stand up without the buffs they had (death ends them). */
+/** Everyone back at full HP and SP; death removes ordinary buffs, respecting NoRemoveOnDead. */
 function healInTown(run: Run, partyRun: PartyRun, atMs: number): void {
   for (const id of partyRun.party.members) {
     const known = run.draft.state.characters[id]
     if (known === undefined) continue
     const wasDead = known.hp <= 0
-    const sober: Character = wasDead && Object.keys(known.statuses).length > 0 ? { ...known, statuses: {} } : known
+    const sober: Character = wasDead && Object.keys(known.statuses).length > 0 ? {
+      ...known,
+      statuses: Object.fromEntries(Object.entries(known.statuses).filter(([name,status]) =>
+        status.endsAtMs > atMs && run.data.status(name)?.flags.includes('NoRemoveOnDead')))
+    } : known
     const full = playerFighter(sober, run.draft.state, run.data)
     if (!wasDead && sober.hp === full.maxHp && sober.sp === full.maxSp) continue
     putCharacter(run.draft, withFullHpSp(sober, full))

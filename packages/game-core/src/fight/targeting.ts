@@ -7,6 +7,7 @@ import type { Combatant, Encounter } from '../state/types.ts'
  */
 export function canAttack(fighter: Combatant, data: GameData): boolean {
   if (fighter.outOfAmmo === true) return false
+  if (Object.keys(fighter.statuses).some((name)=>data.status(name)?.states.includes('NoAttack'))) return false
   if (fighter.kind !== 'monster' || fighter.mobId === null) return true
   return data.mob(fighter.mobId)?.behavior.canAttack !== false
 }
