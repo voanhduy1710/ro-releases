@@ -248,3 +248,54 @@ integration's rules and keep only the extras below (compared against `integratio
 | 7ca95a6, 133c618 arrows | importer, `unlockArrow`, `tuning.supplyShop` (integration has 24 items with Embryo; mine 23: drop mine), supply shop as a shop source | **Equipment sources** in `unlockArrow`: 12 of the 136 sources are Armor kept in `storage.pieces`; integration reads `storage.stacks` only, so those unlocks always fail. Mine takes one unworn piece (plain first, lowest id). **Importer parity** with skill.cpp:15979-16036: skip Amount above MAX_AMOUNT 30,000; an unknown product or bad amount stops the row (integration skips the entry). **Restock suggestions** (`ruleSuggestions`, "What this character's rules use" on the restock screen, Task 15 spec); integration has none. |
 
 Not duplicated, keep whole: 78fd78d / da89070 (spirit sphere timers, failed Asura cost), and Task 12 (below).
+
+## Stage 5 remaining tasks results — 2026-11-24 (third dispatch)
+
+| Commit | What |
+|---|---|
+| 78fd78d, da89070 | Spirit sphere timers (pc.cpp:863-965: `skills/spheres.ts`, `Combatant.sphereEndsAtMs`, expiry in `tickStatuses`; Ki Translation refund keeps the paid sphere's timer) and a failed Asura Strike's cost (skill.cpp:5187-5196, new `SkillHandler.castFailed` hook). Lex Aeterna needs no expiry: the reference gives it none (status.cpp:10816). |
+| 7ca95a6, 133c618 | Task 15 (duplicate of integration; extras above) |
+| 1d397cd, e18b7bd | Task 14 (duplicate of integration; extras above) |
+| 02f30f5, e68a434 | Task 12 monster skills: `skills/monster-ai.ts` (mobskill_use, mob.cpp:4275-4503), 77 NPC_* handlers in `skills/monster.ts`, `statuses/monster.ts`; review fixes (Lick 100 SP, Coma keeps SP, Full Heal immunity and damage log, summon ids never reused, Metamorphosis sets no delays) |
+| c839401 | BD_ROKISWEIL registered (blocks non-boss monster skill lines, status.cpp:2192-2201); Wink of Charm: a charmed monster still casts at the Dancer (unit.cpp:2932, 3227, 3394) |
+
+Final tip e68a434 (before this docs commit): `pnpm typecheck` exit 0; `pnpm test` **1,836 passed / 1 todo, 174 files**;
+status benchmark 2.34x (1.9-2.0x when the machine is quiet). No push, merge or force push. All worker worktrees under
+`.wt/` were removed (junctions unlinked first) and their branches deleted.
+
+Sim, 8 h, seed 1 (before → after monster skills), kills/h and deaths: pay_fild10 4 → 3, 33 → 36; orcsdun01 493 → 486,
+0 → 0; gl_knt02 10 → 10, 17 → 15; in_sphinx4 12 → 9, 18 → 21; abyss_03 2 → 1, 22 → 21. Speed gate 763-1,090 ms.
+
+⚠️ defaults and gaps:
+- New tuning keys: `rudeAttackedNeverFires` true, `mvpIgnoresTeleport` true. Slaves follow a teleporting master;
+  on the master's death untouched slaves leave with no reward; SELFDESTRUCTION and area skills hit the whole
+  party; a walking monster with chase lines checks them at fight start; at most 10 skill checks per turn; Barrier
+  lets 1 damage through per hit; Coma is a 1 ms status.
+- Left unregistered with reasons: NPC_CALLSLAVE (slaves never leave), map/state skills (PROVOCATION, STOP,
+  HALLUCINATION, EXPULSION, RUN, RANDOMMOVE, SPEEDUP, REVENGE, REBIRTH), not built (EARTHQUAKE, GRANDDARKNESS,
+  EVILLAND, MAGICMIRROR, INVINCIBLE, INVISIBLE, WEAPONBRAKER, SMOKING, MAGICALATTACK), no pre-renewal effect
+  (HELLPOWER, WIDEHELLDIGNITY), NPC_TALK (message id missing from the data import), player skills nobody registered
+  yet (SA_DISPELL, SA_REVERSEORCISH, SA_LANDPROTECTOR, HW_GANBANTEIN, HW_NAPALMVULCAN — Codex's Sage/High Wizard may
+  now cover these after the merge —, MO_BODYRELOCATION, TF_BACKSLIDING, PF_SPIDERWEB). Mode-changing emotion lines
+  and the alchemist / trick-casting conditions are ignored.
+- BA_PANGVOICE and DC_UGLYDANCE stay excluded: Confusion only moves the walk target (pangvoice.cpp:19-22,
+  unit.cpp:891, 985); Ugly Dance only drains SP, which monster skill lines never use (hipshaker.cpp:17-22,
+  mob.cpp:4275-4503).
+- A summoned monster that cannot attack gets no turns, like one at fight start; every such mob's lines in the data
+  are idle-state, which never fire.
+- Not done: Task 13 screens (need the owner's mockups), Task 16 (after the merge).
+
+Merge risks (shared hub edits in this dispatch):
+- `fight/hooks.ts` (`tickStatuses` sphere expiry; `chooseMonsterSkill` → `monsterTurn`), `fight/step.ts` (step passed
+  to the hook), `fight/damage.ts` (sphere list on death; monster hit/death/cast-break hooks), `fight/encounter.ts`
+  (early first turn for a walking monster with chase lines), `fight/events.ts` (monsterJoined/Left/Changed, emotion).
+- `skills/pipeline.ts`: `paySpheres`, paid sphere end times in the context, `castFailed` call in the failed-cast
+  branch, cast-targeted event, skill event for no-damage skills, random element, `skillIsRanged`;
+  `skills/registry.ts` (`castFailed`, `spheresPaidEndsAtMs`); `skills/generic.ts`; `skills/acolyte.ts` (Heal under
+  Criticalwound); `skills/second/wizard.ts` (Sight Rasher's Sight check players only); `skills/hiding.ts`
+  (`canBeSeen`); `skills/all.ts`; `skills/coverage.test.ts`.
+- `state/types.ts` (`sphereEndsAtMs`, `skillDelays`, `skillCheckAtMs`, `masterId`, `lastSkillId`,
+  `casting.interruptible` / `casting.line`), `save/validate.ts`, `tuning.ts`, `tools/sim/src/report.ts`;
+  `SELF_TEST_EXPECTED` re-pinned in the sim (conflicts if the other side re-pinned it too).
+- Existing tests now ignore monster cast events (`skills.test.ts`, `engine/stage3.test.ts`); `fight/step.test.ts`
+  uses `withoutMobSkills` and a 12 s damage-record fight (Anubis's Sonic Blow kills the Knight after 13 s).

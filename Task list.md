@@ -3,13 +3,13 @@
 ## 2026-11-24 — "remaining stage 5 tasks: monster skills, arrows, job change, cheap ⚠️ gaps" (coordinator)
 
 - ✅ Claim recorded in docs/superpowers/plans/2026-11-24-opus-skills-work.md and committed
-- Task 12 monster skills; bring back Loki's Veil / Ugly Dance / Pang Voice (and Wink of Charm monster-cast block)
-- Task 14 job change quests and Rebirth (incl. quest-skill grant for Charge Arrow / Phantasmic Arrow)
-- Task 15 arrow crafting unlock, supply shop, restock (Arrow Crafting comes back)
-- Whatever else stage 5 lists (Task 13 screens need owner mockups; Task 16 after the merge)
-- ⚠️ gaps: Lex Aeterna expiry, sphere expiry, Asura SP lock
-- Skip ally targeting (stage 4) and Professor (Codex)
-- Report at the end
+- ✅ Task 12 monster skills (02f30f5, review fixes e68a434); Loki's Veil back and Wink of Charm fixed (c839401); ⚠️ Ugly Dance and Pang Voice stay excluded (SP drain / Confusion have no effect on monsters without a map, cited); ⚠️ 34 NPC_* left unregistered with reasons
+- ⚠️ Task 14 job change and Rebirth (1d397cd, e18b7bd): duplicate of parallel-claude's version on integration; only the extras listed in the plan file are kept (quest-skill grant incl. Arrow Crafting)
+- ⚠️ Task 15 arrows and supply shop (7ca95a6, 133c618): duplicate of integration; extras kept (Armor sources, importer row rules, restock suggestions); Arrow Crafting stays unregistered as a fight skill, granted by the quest-skill grant
+- ⚠️ Whatever else stage 5 lists: Task 13 screens not done (need the owner's mockups); Task 16 after the merge
+- ✅ gaps: sphere timers and failed Asura cost (78fd78d, da89070); Lex Aeterna needs no expiry (status.cpp:10816 INFINITE_TICK)
+- ✅ Skip ally targeting (stage 4) and Professor (Codex)
+- ✅ Report at the end
 
 ## 2026-11-24 — "Acolyte line — Priest, Monk, High Priest, Champion (plus Acolyte first-job leftovers)" (coordinator)
 
