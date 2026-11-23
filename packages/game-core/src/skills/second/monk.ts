@@ -1,6 +1,7 @@
 import {registerSkill,type SkillContext} from '../registry.ts'
 import {registerAttackReplacement,registerPassive} from '../passives.ts'
-import {afterCastDelayMs,enemiesOf,FASTEST_SWING_MS,skillCost,weaponHit} from '../pipeline.ts'
+import {afterCastDelayMs,enemiesOf,FASTEST_SWING_MS,skillCost,sphereCost,weaponHit} from '../pipeline.ts'
+import {addSphere,paySpheres} from '../spheres.ts'
 import {knockBack} from '../zones.ts'
 import {applyStatus,hasStatus} from '../../statuses/engine.ts'
 import {statusEntry} from '../../statuses/registry.ts'
@@ -21,6 +22,8 @@ export function comboOf(fighter:Combatant):number|undefined {
 }
 const learned=(fighter:Combatant,skillId:number)=>(fighter.skills?.[skillId] ?? 0)>0
 const spheres=(fighter:Combatant)=>fighter.spheres ?? 0
+/** skill_get_time of the skill used: how long the spheres it makes last. */
+export const durationOf=(ctx:SkillContext)=>ctx.skill.duration1[ctx.level-1] ?? 0
 
 /** ref: skill.cpp:10401-10413: the combo skills' delay is (listed, or 1000 when none) - (4 x AGI + 2 x DEX), before gear. */
 export function comboDelay(caster:Combatant,listed:number):number {
@@ -85,10 +88,11 @@ registerAttackReplacement(TRIPLE_ATTACK,(level,step,self,target)=>{
   return true
 })
 
-// ref: summonspiritsphere.cpp:13-22; skill.cpp:8407-8411 (fails at the level's number of spheres).
+// ref: summonspiritsphere.cpp:13-22 (one sphere for the skill's duration, pc_addspiritball); skill.cpp:8407-8411
+// (fails at the level's number of spheres).
 registerSkill(261,{
   usableOn:(caster,_target,_enc,level)=>spheres(caster)<(level ?? MAX_SPHERES),
-  use(ctx){if(spheres(ctx.caster)<ctx.level)ctx.caster.spheres=spheres(ctx.caster)+1}
+  use(ctx){if(spheres(ctx.caster)<ctx.level)addSphere(ctx.caster,ctx.nowMs,durationOf(ctx),ctx.level)}
 })
 
 // ref: absorbspiritsphere.cpp:14-41: on oneself, 7 SP per sphere taken back; on a monster that is not status immune,
@@ -98,7 +102,7 @@ registerSkill(262,{
   use(ctx){
     const target=ctx.target ?? ctx.caster
     let gained=0
-    if(target===ctx.caster){gained=7*spheres(ctx.caster);ctx.caster.spheres=0}
+    if(target===ctx.caster){gained=7*spheres(ctx.caster);paySpheres(ctx.caster,spheres(ctx.caster))}
     else if(target.kind==='monster'){
       const mob=target.mobId===null?undefined:ctx.data.mob(target.mobId)
       if(mob?.immunities.statusEffects!==true&&ctx.rng.int(0,99)<20) gained=2*target.level
@@ -159,6 +163,16 @@ registerSkill(ASURA,{
     ctx.caster.sp=0
     applyStatus(ctx.step,ctx.caster,'Extremityfist',{source:ctx.caster,level:ctx.level,durationMs:ctx.skill.duration1[ctx.level-1] ?? 0,ratePer10000:10000})
     endStatuses(ctx.step,ctx.caster,['Explosionspirits','Bladestop'])
+  },
+  // ref: skill.cpp:5187-5196: a player's Asura that fails to land (but not from Wall of Fog) still takes its SP and
+  // spheres (skill_consume_requirement), sets SP to 0, starts Extremityfist and ends Fury and Blade Stop.
+  castFailed(step,caster,skill,level){
+    if(caster.kind!=='player'||hasStatus(caster,'Fogwall')) return
+    const cost=sphereCost(caster,skill,level)
+    paySpheres(caster,cost<0?spheres(caster):cost)
+    caster.sp=0
+    applyStatus(step,caster,'Extremityfist',{source:caster,level,durationMs:skill.duration1[level-1] ?? 0,ratePer10000:10000})
+    endStatuses(step,caster,['Explosionspirits','Bladestop'])
   }
 })
 
@@ -195,9 +209,10 @@ registerSkill(COMBO_FINISH,{
 // Builder's call (no map to aim at): the first other living member of the party side that can take one.
 registerSkill(1015,{use(ctx){
   const ally=ctx.enc.players.find(fighter=>fighter!==ctx.caster&&fighter.hp>0&&spheres(fighter)<MAX_SPHERES)
-  if(ally!==undefined){ally.spheres=spheres(ally)+(ctx.spheresPaid ?? 1);return}
+  if(ally!==undefined){for(let i=0;i<(ctx.spheresPaid ?? 1);i++)addSphere(ally,ctx.nowMs,durationOf(ctx),MAX_SPHERES);return}
   ctx.caster.sp=Math.min(ctx.caster.maxSp,ctx.caster.sp+skillCost(ctx.skill,ctx.level,ctx.caster).sp)
-  ctx.caster.spheres=spheres(ctx.caster)+(ctx.spheresPaid ?? 0)
+  // Builder's call: the pipeline paid before the handler ran, so the sphere comes back with a fresh timer.
+  for(let i=0;i<(ctx.spheresPaid ?? 0);i++)addSphere(ctx.caster,ctx.nowMs,durationOf(ctx),MAX_SPHERES)
 }})
 
 // ref: kiexplosion.cpp:13-47: 300% on the target, which is not knocked back; when it lands, every other enemy (plan

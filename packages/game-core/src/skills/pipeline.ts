@@ -21,6 +21,7 @@ import { canBeTargeted, reveal } from './hiding.ts'
 import { ensemblePartner } from './performance.ts'
 import {disableSkill,runSkillHandler,skillDisabled} from './failure.ts'
 import {copiedLevel,plagiarize} from './plagiarism.ts'
+import {paySpheres} from './spheres.ts'
 
 /**
  * The small skill pipeline: what a skill costs, how long its cast and its delay are, whether it can be used now,
@@ -330,6 +331,7 @@ function landSkill(
   if (failed) {
     enc.next[caster.id] = Math.max(freeAt, atMs + MIN_SKILL_DELAY_MS)
     step.events?.push({ kind: 'castCancel', atMs, partyId: step.partyId, sourceId: caster.id, skillId: cast.skillId })
+    if (skill !== undefined && handler?.castFailed !== undefined) handler.castFailed(step, caster, skill, cast.level)
     return
   }
 
@@ -338,7 +340,7 @@ function landSkill(
   caster.hp -= cost.hp
   if (cost.zeny > 0) world.spendZeny(cost.zeny)
   const spheres=sphereCost(caster,skill,cast.level),heldSpheres=caster.spheres ?? 0
-  if(spheres!==0) caster.spheres=spheres<0?0:heldSpheres-spheres
+  if(spheres!==0) paySpheres(caster,spheres<0?heldSpheres:spheres)
   for(const item of requiredItems(skill,cast.level)){const amount=itemNeed(caster,skill,item.itemId,item.amount);if(amount>0)world.takeCarried(caster.id,item.itemId,amount)}
   const cooldown = skill.cooldown[cast.level - 1] ?? 0
   if (cooldown > 0) caster.cooldowns = { ...caster.cooldowns, [skill.id]: atMs + cooldown }

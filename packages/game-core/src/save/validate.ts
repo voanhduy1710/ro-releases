@@ -210,6 +210,8 @@ function combatSkillProblem(value:unknown,path:string):string|null {
   if(job!==undefined && typeof job!=='string') return `${path}.job: expected text`
   const spheres=get(value,'spheres')
   if(spheres!==undefined && (!Number.isSafeInteger(spheres) || (spheres as number)<0 || (spheres as number)>5)) return `${path}.spheres: expected a whole sphere count from 0 to 5`
+  const sphereEnds=get(value,'sphereEndsAtMs')
+  if(sphereEnds!==undefined&&(!Array.isArray(sphereEnds)||sphereEnds.length>((spheres as number|undefined) ?? 0)||sphereEnds.some((end,i)=>!Number.isSafeInteger(end)||(i>0&&end<sphereEnds[i-1]))))return `${path}.sphereEndsAtMs: expected sorted whole end times, one per timed sphere`
   const cast=get(value,'casting')
   if(cast!==undefined){
     const problem=fields(cast,`${path}.casting`,{skillId:'number',level:'number',targetId:'string',startedAtMs:'number'})

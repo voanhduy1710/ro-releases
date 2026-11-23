@@ -334,6 +334,8 @@ export type Combatant = {
   attackReadyAtMs?: number
   /** Spirit spheres held for Monk skills. Absent on older saves means zero. */
   spheres?: number
+  /** End times of the timed spirit spheres, soonest first (`skills/spheres.ts`); left out when none is timed. */
+  sphereEndsAtMs?: number[]
   /**
    * How far away the fighter starts a fight, in cells: the longer of its attack reach and the reach of the attack
    * skills in its rule list. A melee monster needs time to walk up to it. Left out: `attackRangeCells`.

@@ -4,6 +4,7 @@ import type { Combatant, Encounter } from '../state/types.ts'
 import { tickStatusesAt } from '../statuses/engine.ts'
 import type { FightStep } from './world.ts'
 import { tickZonesAt } from '../skills/zones.ts'
+import { expireSpheres } from '../skills/spheres.ts'
 
 /**
  * The three places where later stages hook into a fight (contract A9). `stepEncounter` calls them at every
@@ -18,6 +19,9 @@ import { tickZonesAt } from '../skills/zones.ts'
  */
 export function tickStatuses(enc: Encounter, nowMs: number, step: FightStep): void {
   tickStatusesAt(step)
+  // Spirit spheres run out on their own timers (pc_spiritball_timer, pc.cpp:863-891).
+  for (const fighter of enc.players) if (fighter.sphereEndsAtMs !== undefined) expireSpheres(fighter, nowMs)
+  for (const fighter of enc.monsters) if (fighter.sphereEndsAtMs !== undefined) expireSpheres(fighter, nowMs)
 }
 
 /** Stage 5 Task 3: ground skills (zones) that act over time. */

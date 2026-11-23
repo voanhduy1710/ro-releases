@@ -1,7 +1,9 @@
 import {describe,expect,it} from 'vitest'
 import {skillTest} from '../testkit.ts'
 import {skillHandler} from '../registry.ts'
-import {castMsOf,skillProblem,sphereCost} from '../pipeline.ts'
+import {castMsOf,finishCast,skillProblem,sphereCost} from '../pipeline.ts'
+import {addSphere,expireSpheres,paySpheres} from '../spheres.ts'
+import {tickStatuses} from '../../fight/hooks.ts'
 import {runAttackReplacements} from '../passives.ts'
 import {skillCoverage} from '../coverage.ts'
 import {hasStatus} from '../../statuses/engine.ts'
@@ -255,6 +257,45 @@ describe('Monk reference skills',()=>{
     f.player.statuses={Combo:{level:1,endsAtMs:1000,vals:[263]}}
     use(f,'SM_BASH',1)
     expect(hasStatus(f.player,'Combo')).toBe(false)
+  })
+  it('spirit spheres last the skill duration each, soonest-ending paid and replaced first (pc.cpp:863-965; skill_db Duration1 600000)',()=>{
+    const f=monk({MO_CALLSPIRITS:5})
+    use(f,'MO_CALLSPIRITS',5,{nowMs:1000})
+    expect(f.player).toMatchObject({spheres:1,sphereEndsAtMs:[601_000]})
+    tickStatuses(f.enc,600_999,{...f.step,atMs:600_999})
+    expect(f.player.spheres).toBe(1)
+    tickStatuses(f.enc,601_000,{...f.step,atMs:601_000})
+    expect(f.player.spheres).toBe(0)
+    expect(f.player.sphereEndsAtMs).toBeUndefined()
+    const g=monk();g.player.spheres=2;g.player.sphereEndsAtMs=[100,200]
+    addSphere(g.player,50,1000,2)
+    expect(g.player).toMatchObject({spheres:2,sphereEndsAtMs:[200,1050]})
+    addSphere(g.player,60,100,3)
+    expect(g.player).toMatchObject({spheres:3,sphereEndsAtMs:[160,200,1050]})
+    paySpheres(g.player,2)
+    expect(g.player).toMatchObject({spheres:1,sphereEndsAtMs:[1050]})
+    const h=monk();h.player.spheres=3;h.player.sphereEndsAtMs=[100]
+    expireSpheres(h.player,150)
+    expect(h.player.spheres).toBe(2)
+    expect(h.player.sphereEndsAtMs).toBeUndefined()
+  })
+  it('Zen makes five fresh spheres for its duration (zen.cpp:13-23)',()=>{
+    const f=monk({CH_SOULCOLLECT:1},'Champion');f.player.spheres=2;f.player.sphereEndsAtMs=[10,20]
+    use(f,'CH_SOULCOLLECT',1,{nowMs:0})
+    const time=skill(f,'CH_SOULCOLLECT').duration1[0]!
+    expect(f.player).toMatchObject({spheres:5,sphereEndsAtMs:[time,time,time,time,time]})
+  })
+  it('an Asura Strike that fails to land still takes SP and spheres, starts Extremityfist and ends Fury (skill.cpp:5187-5196)',()=>{
+    const f=monk({MO_EXTREMITYFIST:5,MO_EXPLOSIONSPIRITS:5})
+    f.player.sp=500;f.player.spheres=5
+    f.player.statuses={Explosionspirits:{level:5,endsAtMs:100_000}}
+    f.monster.hp=0
+    f.player.casting={skillId:skill(f,'MO_EXTREMITYFIST').id,level:5,targetId:f.monster.id,startedAtMs:0}
+    finishCast(f.step,f.player,f.draft.state.characters.c1!)
+    expect(f.step.events!.some(e=>e.kind==='castCancel')).toBe(true)
+    expect(f.player).toMatchObject({sp:0,spheres:0})
+    expect(hasStatus(f.player,'Extremityfist')).toBe(true)
+    expect(hasStatus(f.player,'Explosionspirits')).toBe(false)
   })
   it('a rule list chains Triple Attack, Chain Combo and Combo Finish inside their windows',()=>{
     const f=monk({MO_TRIPLEATTACK:10,MO_CHAINCOMBO:5,MO_COMBOFINISH:5})

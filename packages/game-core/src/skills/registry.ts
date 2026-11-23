@@ -42,6 +42,8 @@ export type SkillHandler = {
   castMs?(caster: Combatant, level: number, ms: number): number
   /** The after-cast delay before gear and Bragi, from the listed one (skill_delayfix, skill.cpp:10401-10413). */
   delayMs?(caster: Combatant, level: number, listed: number): number
+  /** The cast was cut off when it came to land (skill_castend_id's "Skill failed" path, skill.cpp:5187); nothing was paid. */
+  castFailed?(step: FightStep, caster: Combatant, skill: Skill, level: number): void
 }
 
 const active = new Map<number, SkillHandler>()

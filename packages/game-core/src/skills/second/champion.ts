@@ -3,7 +3,8 @@ import {weaponHit} from '../pipeline.ts'
 import {knockBack,placeZone,registerZone} from '../zones.ts'
 import {applyStatus,hasStatus} from '../../statuses/engine.ts'
 import type {Combatant} from '../../state/types.ts'
-import {comboDelay,comboHit,comboOf,comboSkillDelay,comboTarget,endCombo,MAX_SPHERES,startCombo} from './monk.ts'
+import {comboDelay,comboHit,comboOf,comboSkillDelay,comboTarget,durationOf,endCombo,MAX_SPHERES,startCombo} from './monk.ts'
+import {addSphere} from '../spheres.ts'
 
 const ASURA=271,COMBO_FINISH=273,TIGER_FIST=371,CHAIN_CRUSH=372
 const learned=(fighter:Combatant,skillId:number)=>(fighter.skills?.[skillId] ?? 0)>0
@@ -61,5 +62,5 @@ registerSkill(CHAIN_CRUSH,{
   }
 })
 
-// ref: zen.cpp:13-23: spheres up to five.
-registerSkill(401,{use(ctx){ctx.caster.spheres=MAX_SPHERES}})
+// ref: zen.cpp:13-23: five pc_addspiritball calls, each for the skill's duration with a limit of five.
+registerSkill(401,{use(ctx){for(let i=0;i<MAX_SPHERES;i++)addSphere(ctx.caster,ctx.nowMs,durationOf(ctx),MAX_SPHERES)}})
