@@ -257,3 +257,25 @@ than embed its 1,024 numbers in each sheet JSON. Do not alter asset code during 
 - Shared merge risks extended to `skills/pipeline.ts`, `combat/defense.ts`, optional `Combatant.spheres` /
   `PendingCast.defenseReduction`, `save/validate.ts` and the two tuning keys. Stage-4 support targeting must be
   composed with these requirements and cost paths. Missing optional sphere/cast fields retain zero defaults.
+
+### S3: zones, stealth and performances
+
+- Added JSON zones with deterministic ids, exact scheduled ticks/expiry, enter/end/hit hooks, imported instance
+  caps, Land Protector suppression, mutually exclusive Pneuma/Safety Wall and hit consumption. Party area
+  adapters preserve the stage-4 row split; knockback delays melee by reference walk speed and ignores immunity.
+- Hiding/Cloaking/Chase Walk use reference upkeep and reveal/target rules. Area skills can select a hidden enemy;
+  single-target attacks cannot. Dancing pairs terminate together on death, Silence or SP exhaustion, use the
+  truncated mean skill level, and suppress attacks. Fight-only stealth/performances are stripped at writeback.
+- Added save validation for zones, spheres, cast reduction and serials without changing written v2. The mobile
+  save-proof golden changed because encounter fighters now carry job identity for ensemble eligibility.
+- Typecheck passed; full tests **1,282 / 133 files**, 47.16 seconds. Thirty S3 focused cases plus an observed
+  RED -> GREEN area-target regression pass. No runtime I/O or wall clock was added to game-core.
+- Scheduling-only Wizard probe on gl_knt02 (level 99, INT80/DEX99/VIT20, Arc Wand, reference All In One Ring,
+  SG1, seed7, one hour): without repeated zone ticks 0 kills / 3 deaths / 3 casts; with ticks 1 kill / 3 deaths /
+  5 casts. The ignored simulator adapter intentionally excludes S6's freeze/knockback logic; this measures the
+  foundation, not final Wizard balance. Initial interrupted/unfinished-cast runs were discarded as uninformative.
+- Merge risks vs parallel-claude: state optional zone/job fields, fight scheduling/targeting/damage/events,
+  writeback, tuning, save validation, pipeline and mobile save-proof golden. Compose these with stage-4 party
+  targeting, joiners and save v4 integration; new zone/performance/stealth modules are isolated.
+- Workboard executor reporting again rejected the mandated .tasks path; no successful sync is claimed and the
+  installed task-plan skill still defines no task-sync.mjs.

@@ -18,6 +18,7 @@ import { applyFinalStatusModifiers } from '../statuses/registry.ts'
 export function toCombatant(character: Character, derived: Derived): Combatant {
   const fighter:Combatant = {
     kind: 'player',
+    job: character.job,
     id: character.id,
     mobId: null,
     level: character.baseLevel,

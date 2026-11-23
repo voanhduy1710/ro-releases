@@ -15,6 +15,9 @@ import { fightEndsAt, followingActionAt, nextActionAt, nextActorId } from './sch
 import { refit } from './status-changes.ts'
 import { canAttack, pickTarget } from './targeting.ts'
 import { nextStatusAt } from '../statuses/due.ts'
+import { nextZoneAt } from '../skills/zones.ts'
+import type { IncomingHit } from '../statuses/registry.ts'
+import { endStatuses } from './status-changes.ts'
 import type { FightStep, FightWorld } from './world.ts'
 
 export type StepOptions = {
@@ -66,7 +69,7 @@ export function takeNextAction(
 
   const id = nextActorId(enc)
   const limit = fightEndsAt(enc)
-  const atMs = Math.min(id === null ? Infinity : enc.next[id] as number,nextStatusAt(enc))
+  const atMs = Math.min(id === null ? Infinity : enc.next[id] as number,nextStatusAt(enc),nextZoneAt(enc))
   if (atMs >= limit) {
     enc.nowMs = limit
     return 'timeout'
@@ -76,7 +79,7 @@ export function takeNextAction(
 
   // The hooks of contract A9, in the agreed order.
   tickStatuses(enc, atMs, step)
-  tickZones(enc, atMs)
+  tickZones(enc, atMs, step)
 
   if (id === null || enc.next[id] !== atMs) return encounterOutcome(enc)
 
@@ -95,7 +98,7 @@ export function takeNextAction(
   enc.next[id] = followingActionAt(actor, atMs)
   if (actor.kind === 'monster' && chooseMonsterSkill(enc, actor, rng, data)) return encounterOutcome(enc)
 
-  const target = pickTarget(enc, actor)
+  const target = pickTarget(enc, actor, data)
   if (target !== null) normalAttack(step, actor, target)
   return encounterOutcome(enc)
 }
@@ -154,7 +157,7 @@ function attackTurn(step: FightStep, actor: Combatant, character: Character): vo
   const { enc, atMs, data } = step
   const id = actor.id
   const delay = Math.max(actor.attackDelayMs, 1)
-  const target = pickTarget(enc, actor)
+  const target = pickTarget(enc, actor, data)
   if (actor.overweight === true || !canAttack(actor, data) || target === null) {
     enc.next[id] = atMs + delay
     return
@@ -208,9 +211,11 @@ function useItem(step: FightStep, world: FightWorld, actor: Combatant, character
 }
 
 function normalAttack(step: FightStep, actor: Combatant, target: Combatant): void {
+  endStatuses(step,actor,['Cloaking','Chasewalk'])
   const attack = resolveNormalAttack(actor, target, step.rng, step.data)
-  const damage = attack.damage + attack.leftHandDamage
-  hurt(step, actor, target, damage)
+  const incoming:IncomingHit={sourceId:actor.id,amount:attack.damage+attack.leftHandDamage,kind:'weapon',ranged:actor.attackRangeCells>3,skillId:null,blocked:false}
+  hurt(step, actor, target, incoming.amount,incoming)
+  const damage=incoming.amount
 
   const killed = target.hp <= 0
   step.events?.push({
@@ -219,10 +224,10 @@ function normalAttack(step: FightStep, actor: Combatant, target: Combatant): voi
     partyId: step.partyId,
     sourceId: actor.id,
     targetId: target.id,
-    outcome: attack.outcome,
+    outcome: incoming.blocked?'miss':attack.outcome,
     damage,
     hits: attack.hits,
-    leftHandDamage: attack.leftHandDamage,
+    leftHandDamage: incoming.blocked?0:Math.trunc(attack.leftHandDamage*incoming.amount/Math.max(attack.damage+attack.leftHandDamage,1)),
     targetHp: target.hp,
     killed
   })

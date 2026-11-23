@@ -1,5 +1,7 @@
 import type { GameData } from '../data/game-data.ts'
 import type { Combatant, Encounter } from '../state/types.ts'
+import { canBeTargeted } from '../skills/hiding.ts'
+import { statusEntry } from '../statuses/registry.ts'
 
 /**
  * Can this fighter make normal attacks at all? Not a monster without the "can attack" behaviour (plants, eggs,
@@ -7,6 +9,9 @@ import type { Combatant, Encounter } from '../state/types.ts'
  */
 export function canAttack(fighter: Combatant, data: GameData): boolean {
   if (fighter.outOfAmmo === true) return false
+  if(statusEntry(fighter.statuses,'Hiding')!==undefined) return false
+  const dancing=statusEntry(fighter.statuses,'Dancing')?.[1]
+  if(dancing!==undefined && (dancing.sourceId===fighter.id || dancing.sourceId==null || statusEntry(fighter.statuses,'Longing')===undefined)) return false
   if (Object.keys(fighter.statuses).some((name)=>data.status(name)?.states.includes('NoAttack'))) return false
   if (fighter.kind !== 'monster' || fighter.mobId === null) return true
   return data.mob(fighter.mobId)?.behavior.canAttack !== false
@@ -17,17 +22,12 @@ export function isOnPlayerSide(enc: Encounter, fighter: Combatant): boolean {
   return enc.players.includes(fighter)
 }
 
-function firstLiving(side: readonly Combatant[]): Combatant | null {
-  for (const fighter of side) if (fighter.hp > 0) return fighter
-  return null
-}
-
 /**
  * Whom a fighter attacks. Stage 2's rule: every player the first living monster, every monster the first living
  * player. Stage 4 Task 2 replaces this with party targeting and the monsters' own target choice.
  */
-export function pickTarget(enc: Encounter, attacker: Combatant): Combatant | null {
-  return firstLiving(isOnPlayerSide(enc, attacker) ? enc.monsters : enc.players)
+export function pickTarget(enc: Encounter, attacker: Combatant, data?:GameData, area=false): Combatant | null {
+  return (isOnPlayerSide(enc, attacker) ? enc.monsters : enc.players).find(target=>canBeTargeted(enc,attacker,target,area,data)) ?? null
 }
 
 /**
@@ -44,7 +44,7 @@ export function countAttackers(enc: Encounter, data: GameData): void {
 function countSide(enc: Encounter, side: readonly Combatant[], data: GameData): void {
   for (const attacker of side) {
     if (attacker.hp <= 0 || !canAttack(attacker, data)) continue
-    const target = pickTarget(enc, attacker)
+    const target = pickTarget(enc, attacker, data)
     if (target !== null) target.attackersCount++
   }
 }

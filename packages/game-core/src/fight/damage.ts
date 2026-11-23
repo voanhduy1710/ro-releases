@@ -4,14 +4,25 @@ import { STATUS } from '../statuses/buffs.ts'
 import { endStatuses } from './status-changes.ts'
 import { countAttackers, isOnPlayerSide } from './targeting.ts'
 import type { FightStep } from './world.ts'
+import { zoneHit } from '../skills/zones.ts'
+import { visitStatusHandlers, type IncomingHit } from '../statuses/registry.ts'
 
 /**
  * Takes damage off a fighter's HP and returns what it really lost: a blow cannot take more HP than is left
  * (status_damage, status.cpp:1534). Keeps the damage records, breaks the target's cast and counts the hit against
  * its Endure. Does not report the death: the caller reports its own event first, then calls `reportDeath`.
  */
-export function hurt(step: FightStep, source: Combatant, target: Combatant, damage: number): number {
-  const taken = Math.min(damage, target.hp)
+export function hurt(step: FightStep, source: Combatant, target: Combatant, damage: number, hit?:IncomingHit): number {
+  if(damage<=0 || target.hp<=0) return 0
+  const incoming=hit ?? {sourceId:source.id,amount:damage,kind:'weapon',ranged:source.attackRangeCells>3,skillId:null,blocked:false}
+  let resolved:IncomingHit=incoming
+  visitStatusHandlers(target,(handler,status,name)=>{
+    if(handler.onDamageTaken!==undefined) resolved=handler.onDamageTaken({step,self:target,name,status},resolved)
+  })
+  resolved=zoneHit(step,target,resolved)
+  Object.assign(incoming,resolved)
+  incoming.amount=Math.max(Math.trunc(resolved.blocked?0:resolved.amount),0)
+  const taken = Math.min(incoming.amount, target.hp)
   if (taken <= 0) return 0
   target.hp -= taken
   recordDamage(step, source, target, taken)
@@ -25,6 +36,9 @@ export function hurt(step: FightStep, source: Combatant, target: Combatant, dama
     if (endure.hitsLeft <= 1) endStatuses(step, target, [STATUS.endure])
     else target.statuses = { ...target.statuses, [STATUS.endure]: { ...endure, hitsLeft: endure.hitsLeft - 1 } }
   }
+  if(source.hp>0) visitStatusHandlers(source,(handler,status,name)=>{
+    if(handler.onAttackLanded!==undefined) handler.onAttackLanded({step,self:source,name,status},{targetId:target.id,amount:taken,kind:incoming.kind,skillId:incoming.skillId})
+  })
   return taken
 }
 

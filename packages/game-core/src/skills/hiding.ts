@@ -1,0 +1,17 @@
+import type { GameData } from '../data/game-data.ts'
+import type { Combatant, Encounter } from '../state/types.ts'
+import type { FightStep } from '../fight/world.ts'
+import { endStatuses } from '../fight/status-changes.ts'
+import { statusEntry } from '../statuses/registry.ts'
+
+const HIDDEN=new Set(['hiding','cloaking','chasewalk'])
+export function isHidden(fighter:Combatant):boolean {return [...HIDDEN].some(name=>statusEntry(fighter.statuses,name)!==undefined)}
+
+/** Reference status.cpp:2241: detector mode alone bypasses hiding; area hits can reveal it. */
+export function canBeTargeted(_enc:Encounter,attacker:Combatant,target:Combatant,area:boolean,data?:GameData):boolean {
+  return target.hp>0 && (area || !isHidden(target) || (attacker.mobId!==null && data?.mob(attacker.mobId)?.detector===true))
+}
+
+export function reveal(step:FightStep,target:Combatant):void {
+  endStatuses(step,target,Object.keys(target.statuses).filter(name=>HIDDEN.has(name.toLowerCase())))
+}

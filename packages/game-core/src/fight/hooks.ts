@@ -3,6 +3,7 @@ import type { Rng } from '../rng.ts'
 import type { Combatant, Encounter } from '../state/types.ts'
 import { tickStatusesAt } from '../statuses/engine.ts'
 import type { FightStep } from './world.ts'
+import { tickZonesAt } from '../skills/zones.ts'
 
 /**
  * The three places where later stages hook into a fight (contract A9). `stepEncounter` calls them at every
@@ -12,16 +13,15 @@ import type { FightStep } from './world.ts'
  */
 
 /**
- * Ends the statuses that have run out by `nowMs` on every living fighter, which works the fighter's numbers out
- * again. A status therefore ends at the first action of the fight at or after its end time; that moment is a
- * point in game time, so it does not depend on how time is sliced. Stage 5 Task 1 adds the ticks of ailments.
+ * Processes exact status expiry/tick events on every living fighter, rebuilding values only when statuses
+ * start or end. Status scheduling is independent of the fighter's attack schedule.
  */
 export function tickStatuses(enc: Encounter, nowMs: number, step: FightStep): void {
   tickStatusesAt(step)
 }
 
 /** Stage 5 Task 3: ground skills (zones) that act over time. */
-export function tickZones(_enc: Encounter, _nowMs: number): void {}
+export function tickZones(_enc: Encounter, _nowMs: number, step?:FightStep): void {if(step!==undefined) tickZonesAt(step)}
 
 /**
  * Stage 5 Task 12: the monster's skill lines. Returns true when the monster used a skill in place of its normal

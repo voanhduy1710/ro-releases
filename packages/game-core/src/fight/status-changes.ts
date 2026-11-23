@@ -1,6 +1,6 @@
 import { monsterCombatant } from '../combat/monster.ts'
 import type { Combatant, CombatantStatus } from '../state/types.ts'
-import { applyStatusesToFighter, statusHandler } from '../statuses/registry.ts'
+import { applyStatusesToFighter, statusHandler, statusEntry } from '../statuses/registry.ts'
 import type { StatusEndReason } from '../statuses/registry.ts'
 import { firstActionAt } from './schedule.ts'
 import { canAttack, countAttackers } from './targeting.ts'
@@ -30,6 +30,7 @@ export function startStatus(step: FightStep, fighter: Combatant, name: string, s
 
 /** Takes statuses off a fighter and reports each. Names the fighter is not under are ignored. */
 export function endStatuses(step: FightStep, fighter: Combatant, names: readonly string[], reason:StatusEndReason='removed'): void {
+  if(names.length===0 || !names.some(name=>statusEntry(fighter.statuses,name)!==undefined)) return
   const left = { ...fighter.statuses }
   let ended = false
   const removed: [string,CombatantStatus][]=[]
@@ -72,7 +73,9 @@ export function refit(step: FightStep, fighter: Combatant): void {
 
   // A fighter that lost or regained the means to attack leaves or rejoins the schedule.
   if (fighter.hp > 0) {
-    if (!canAttack(fighter, step.data)) delete step.enc.next[fighter.id]
+    const mayCast=fighter.kind==='player' && step.world?.character(fighter.id)?.skillRules.some(r=>r.then.kind==='skill')===true &&
+      !Object.keys(fighter.statuses).some(name=>step.data.status(name)?.states.includes('NoCast'))
+    if (!canAttack(fighter, step.data) && !mayCast) delete step.enc.next[fighter.id]
     else step.enc.next[fighter.id] ??= firstActionAt(fighter, step.atMs)
   }
   countAttackers(step.enc, step.data)

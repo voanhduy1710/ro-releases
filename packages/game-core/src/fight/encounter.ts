@@ -36,7 +36,7 @@ export function startEncounter(players: Combatant[], monsters: Combatant[], nowM
   let apart = false
   for (const monster of enc.monsters) {
     if (monster.hp <= 0) continue
-    const target = pickTarget(enc, monster)
+    const target = pickTarget(enc, monster, data)
     const mob = monster.mobId === null ? undefined : data.mob(monster.mobId)
     const reach = target === null ? 1 : Math.min(target.engageRangeCells ?? target.attackRangeCells, tuning.engageMaxCells)
     const walk = mob === undefined ? 0 : approachMs(mob, reach)

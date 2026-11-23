@@ -7,6 +7,16 @@ export const tuning = {
   rentalsFree: true,
   /** Plan default for fights without coordinates: Water Ball does not require water cells. */
   waterBallNeedsWater: false,
+  /** Plan default, same split as pre-renewal battle_range_type and stage-4 rows. */
+  frontLineMaxCells: 3,
+  /** Plan defaults: radius 0 covers one ally, 1 one row, 2 or more the party. */
+  allyRowRadius: 1,
+  allyPartyRadius: 2,
+  /** Plan defaults for fights without coordinates. */
+  knockbackIsDelay: true,
+  playerWalkMsPerCell: 150,
+  cellCoverLostOnKnockback: true,
+  trapArmMs: 1000,
   /** Builder's call: a fight that lasts this long in game time ends as a retreat with no reward. */
   fightTimeLimitMs: 600_000,
 

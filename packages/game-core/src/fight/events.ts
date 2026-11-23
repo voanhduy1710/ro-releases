@@ -34,6 +34,9 @@ export type GameEvent =
   | ArrivedEvent
   | RestockedEvent
   | RestockFailedEvent
+  | {kind:'zonePlaced';atMs:number;partyId:PartyId|null;zoneId:string;skillId:number;ownerId:string;endsAtMs:number}
+  | {kind:'zoneEnded';atMs:number;partyId:PartyId|null;zoneId:string;skillId:number;reason:'expired'|'used'|'removed'}
+  | {kind:'knockedBack';atMs:number;partyId:PartyId|null;id:string;cells:number;delayMs:number}
 
 export type StatusTickEvent = {kind:'statusTick';atMs:number;partyId:PartyId|null;id:string;status:string;damage:number;hp:number}
 

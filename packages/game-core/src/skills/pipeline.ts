@@ -16,6 +16,9 @@ import { skillHandler } from './registry.ts'
 import type { SkillContext } from './registry.ts'
 import { applyStatus, hasStatus, statusBlocks } from '../statuses/engine.ts'
 import { tuning } from '../tuning.ts'
+import { statusEntry, type IncomingHit } from '../statuses/registry.ts'
+import { canBeTargeted, reveal } from './hiding.ts'
+import { ensemblePartner } from './performance.ts'
 
 /**
  * The small skill pipeline: what a skill costs, how long its cast and its delay are, whether it can be used now,
@@ -99,7 +102,7 @@ export function skillCost(skill: Skill, level: number, caster?: Combatant): { sp
 
 /** Handler vals are zero-based reference val2/val3 values; status level remains the separate level field. */
 function statusValue(caster:Combatant,name:string,index:number):number|undefined {
-  return Object.entries(caster.statuses).find(([key])=>key.toLowerCase()===name.toLowerCase())?.[1].vals?.[index]
+  return statusEntry(caster.statuses,name)?.[1].vals?.[index]
 }
 
 /**
@@ -147,7 +150,9 @@ export function skillProblem(
   if (caster.hp<=0) return 'state'
   if (hasStatus(caster,'Silence')) return 'silenced'
   if (statusBlocks(caster,data,'NoCast')) return 'state'
-  if (hasStatus(caster,'Dancing') && !skill.flags.includes('AllowWhenPerforming')) return 'state'
+  if (hasStatus(caster,'Hiding') && !skill.flags.includes('AllowWhenHidden')) return 'state'
+  if (hasStatus(caster,'Dancing') && !skill.flags.includes('AllowWhenPerforming') && (!hasStatus(caster,'Longing')||skill.flags.includes('IsSong')||skill.flags.includes('IsEnsemble'))) return 'state'
+  if (skill.flags.includes('IsEnsemble') && ensemblePartner({enc,data},caster,skill.id)===null) return 'state'
 
   const cost = skillCost(skill, level, caster)
   if (caster.sp < cost.sp) return 'sp'
@@ -174,8 +179,9 @@ export function skillProblem(
   }
 
   if (aimOf(skill, action) === 'self') return null
-  const target = castTarget ?? pickTarget(enc, caster)
+  const target = castTarget ?? pickTarget(enc, caster, data, isArea(skill,level))
   if (target === null) return 'noTarget'
+  if(!canBeTargeted(enc,caster,target,(skill.splashArea[level-1] ?? 0)!==0 || skill.unit!==null,data)) return 'noTarget'
   if (handler.usableOn !== undefined && !handler.usableOn(caster, target)) return 'wrongTarget'
   return inReach(enc, target, skillReachCells(skill, level, caster), enc.nowMs, data) ? null : 'outOfReach'
 }
@@ -190,7 +196,7 @@ export function beginSkill(step: FightStep, caster: Combatant, character: Charac
     step.enc.next[caster.id]=step.atMs+Math.max(caster.attackDelayMs,MIN_SKILL_DELAY_MS)
     return
   }
-  const targetId = aimOf(skill, action) === 'self' ? caster.id : (pickTarget(step.enc, caster)?.id ?? caster.id)
+  const targetId = aimOf(skill, action) === 'self' ? caster.id : (pickTarget(step.enc, caster,step.data,isArea(skill,action.level))?.id ?? caster.id)
   const castMs = castMsOf(caster, skill, action.level)
   const cast = { skillId: skill.id, level: action.level, targetId, startedAtMs: step.atMs, defenseReduction:skill.castDefenseReduction }
   // The reference consumes these at cast start even if the eventual cast is interrupted.
@@ -304,6 +310,8 @@ function landSkill(
 
 // --- What handlers build their effects from -----------------------------------------------------------------------
 
+function isArea(skill:Skill,level:number):boolean {return (skill.splashArea[level-1] ?? 0)!==0 || skill.unit!==null}
+
 /** The living fighters on the other side from the caster: whom an area skill hits (design 6.2: every monster in the fight). */
 export function enemiesOf(ctx: SkillContext): Combatant[] {
   const side = isOnPlayerSide(ctx.enc, ctx.caster) ? ctx.enc.monsters : ctx.enc.players
@@ -321,7 +329,11 @@ function hitCountOf(ctx: SkillContext): number {
 }
 
 function reportDamage(ctx: SkillContext, target: Combatant, hit: boolean, damage: number): void {
-  hurt(ctx.step, ctx.caster, target, damage)
+  const area=(ctx.skill.splashArea[ctx.level-1] ?? 0)!==0 || ctx.skill.unit!==null
+  if(area && hit) reveal(ctx.step,target)
+  const incoming:IncomingHit={sourceId:ctx.caster.id,amount:damage,kind:ctx.skill.type==='Magic'?'magic':ctx.skill.type==='Misc'?'misc':'weapon',ranged:skillReachCells(ctx.skill,ctx.level,ctx.caster)>3,skillId:ctx.skill.id,blocked:false}
+  hurt(ctx.step, ctx.caster, target, damage,incoming)
+  damage=incoming.amount
   ctx.emit({
     kind: 'skillDamage',
     atMs: ctx.nowMs,

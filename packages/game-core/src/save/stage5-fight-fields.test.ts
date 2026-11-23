@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest'
+import { statusFight } from '../statuses/test-kit.ts'
+import { addCharacter, debugGame } from '../engine/test-kit.ts'
+import { placeZone } from '../skills/zones.ts'
+import { serializeSave, parseSave } from './serialize.ts'
+
+function savedFight(){
+  const f=statusFight()
+  const {state}=addCharacter(debugGame(),f.step.data,{job:'Knight',baseLevel:50,jobLevel:40})
+  placeZone(f.step,{skillId:f.step.data.skillByName('MG_SAFETYWALL')!.id,level:1,ownerId:'c1',side:'party',covers:'one',targetId:'c1',row:null,endsAtMs:5000,tickMs:null,nextTickAtMs:null,hitsLeft:3,vals:[1,2]})
+  f.player.spheres=3
+  f.player.casting={skillId:19,level:1,targetId:'m1',startedAtMs:0,defenseReduction:25}
+  state.parties.p1!.encounter=f.enc
+  return {state,enc:f.enc,player:f.player,zone:f.enc.zones![0]!}
+}
+
+describe('stage 5 encounter fields in the reserved version-4 integration',()=>{
+  it('round trips plain zones, spirit spheres, job and pending cast fields without changing the written version',()=>{
+    const {state,enc}=savedFight()
+    const parsed=parseSave(serializeSave(state))
+    expect('state' in parsed).toBe(true)
+    if('state' in parsed){
+      expect(parsed.state.version).toBe(2)
+      expect(parsed.state.parties.p1!.encounter).toEqual(enc)
+    }
+  })
+  it.each([
+    {field:'nextTickAtMs',value:-1},{field:'tickMs',value:0},{field:'hitsLeft',value:0.5},
+    {field:'side',value:'invalid'},{field:'row',value:'middle'},{field:'vals',value:[0.1]}
+  ])('rejects invalid zone $field',({field,value})=>{
+    const f=savedFight()
+    Object.assign(f.zone,{[field]:value})
+    expect(parseSave(serializeSave(f.state))).toMatchObject({error:'invalid'})
+  })
+  it.each([-1,0.5,6])('rejects invalid sphere count %s',spheres=>{
+    const f=savedFight();f.player.spheres=spheres
+    expect(parseSave(serializeSave(f.state))).toMatchObject({error:'invalid'})
+  })
+  it('rejects duplicate zone ids and invalid cast defense percentages',()=>{
+    const f=savedFight()
+    f.enc.zones!.push({...f.zone})
+    expect(parseSave(serializeSave(f.state))).toMatchObject({error:'invalid'})
+    f.enc.zones=[f.zone];f.player.casting!.defenseReduction=101
+    expect(parseSave(serializeSave(f.state))).toMatchObject({error:'invalid'})
+  })
+})

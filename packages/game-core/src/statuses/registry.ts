@@ -20,7 +20,7 @@ export type OutgoingHit = { targetId: string; amount: number; kind: 'weapon'|'ma
 export type StatusHandler = {
   start?(ctx: StatusContext): number[]
   modify?(status: CombatantStatus, fighter: Combatant): void
-  tickMs?: number
+  tickMs?: number | ((status:CombatantStatus)=>number)
   tick?(ctx: StatusContext): void
   end?(ctx: StatusContext, reason: StatusEndReason): void
   onDamageTaken?(ctx: StatusContext, hit: IncomingHit): IncomingHit
@@ -45,8 +45,19 @@ export type StatusDefenses = { def2: number; mdef: number }
 type Statuses = Readonly<Record<string, CombatantStatus>>
 
 const handlers = new Map<string, StatusHandler>()
+const indexCache=new WeakMap<Statuses,Map<string,readonly [string,CombatantStatus]>>()
+function indexed(statuses:Statuses):Map<string,readonly [string,CombatantStatus]> {
+  let index=indexCache.get(statuses)
+  if(index===undefined){index=new Map(Object.entries(statuses).map(([name,status])=>[name.toLowerCase(),[name,status] as const]));indexCache.set(statuses,index)}
+  return index
+}
+export function statusEntry(statuses:Statuses,name:string):readonly [string,CombatantStatus]|undefined {return indexed(statuses).get(name.toLowerCase())}
+export function statusTickMs(handler:StatusHandler,status:CombatantStatus):number|null {
+  const interval=typeof handler.tickMs==='function'?handler.tickMs(status):handler.tickMs
+  return interval!==undefined && interval>0?interval:null
+}
 let revision=0
-const activeCache=new WeakMap<Statuses,{revision:number;entries:[StatusHandler,CombatantStatus][]}>()
+const activeCache=new WeakMap<Statuses,{revision:number;entries:[string,StatusHandler,CombatantStatus][]}>()
 
 /** Adds a status. The order of registration is the order in which statuses change a player's stats. */
 export function registerStatus(name: string, handler: StatusHandler): void {
@@ -67,16 +78,21 @@ function isEmpty(statuses: Statuses): boolean {
 }
 
 /** Runs `use` for each active status that has a handler, in registration order. */
-function forEachActive(statuses: Statuses, use: (handler: StatusHandler, status: CombatantStatus) => void): void {
+function forEachActive(statuses: Statuses, use: (handler: StatusHandler, status: CombatantStatus, name:string) => void): void {
   if (isEmpty(statuses)) return
   let cached=activeCache.get(statuses)
   if(cached?.revision!==revision){
-    const indexed=new Map(Object.entries(statuses).map(([name,status])=>[name.toLowerCase(),status]))
-    const entries:[StatusHandler,CombatantStatus][]=[]
-    for(const [name,handler] of handlers){const status=indexed.get(name);if(status!==undefined) entries.push([handler,status])}
+    const index=indexed(statuses)
+    const entries:[string,StatusHandler,CombatantStatus][]=[]
+    for(const [name,handler] of handlers){const entry=index.get(name);if(entry!==undefined) entries.push([entry[0],handler,entry[1]])}
     cached={revision,entries};activeCache.set(statuses,cached)
   }
-  for(const [handler,status] of cached.entries) use(handler,status)
+  for(const [name,handler,status] of cached.entries) use(handler,status,name)
+}
+
+/** Reuses derived handler lookup instead of allocating status lists on every incoming/outgoing hit. */
+export function visitStatusHandlers(fighter:Combatant,use:(handler:StatusHandler,status:CombatantStatus,name:string)=>void):void {
+  forEachActive(fighter.statuses,(handler,status,name)=>{if(fighter.statuses[name]===status) use(handler,status,name)})
 }
 
 export function applyStatusStats(statuses: Statuses, stats: Stats, fromCards: (stat: Stat) => number): void {

@@ -171,11 +171,14 @@ function partyProblem(party: unknown, path: string, id: string): string | null {
   return (
     fields(encounter, `${path}.encounter`, ENCOUNTER) ??
     list(get(encounter, 'players'), `${path}.encounter.players`, fighter) ??
-    list(get(encounter, 'monsters'), `${path}.encounter.monsters`, fighter)
+    list(get(encounter, 'monsters'), `${path}.encounter.monsters`, fighter) ??
+    zonesProblem(encounter,`${path}.encounter`)
   )
 }
 
 function combatSkillProblem(value:unknown,path:string):string|null {
+  const job=get(value,'job')
+  if(job!==undefined && typeof job!=='string') return `${path}.job: expected text`
   const spheres=get(value,'spheres')
   if(spheres!==undefined && (!Number.isSafeInteger(spheres) || (spheres as number)<0 || (spheres as number)>5)) return `${path}.spheres: expected a whole sphere count from 0 to 5`
   const cast=get(value,'casting')
@@ -186,6 +189,30 @@ function combatSkillProblem(value:unknown,path:string):string|null {
     if(reduction!==undefined && (!Number.isSafeInteger(reduction) || (reduction as number)<0 || (reduction as number)>100)) return `${path}.casting.defenseReduction: expected a whole percentage`
   }
   return null
+}
+
+function zonesProblem(value:unknown,path:string):string|null {
+  const serial=get(value,'zoneSerial'),zones=get(value,'zones')
+  if(serial!==undefined && (!Number.isSafeInteger(serial)||(serial as number)<0)) return `${path}.zoneSerial: expected a nonnegative whole number`
+  if(zones===undefined) return null
+  const ids=new Set<string>()
+  return list(zones,`${path}.zones`,(zone,at)=>{
+    const problem=fields(zone,at,{id:'string',skillId:'number',level:'number',ownerId:'string',side:'string',covers:'string',targetId:'stringOrNull',row:'stringOrNull',endsAtMs:'number',tickMs:'numberOrNull',nextTickAtMs:'numberOrNull',hitsLeft:'numberOrNull'})
+    if(problem!==null || !isObject(zone)) return problem
+    if(ids.has(zone.id as string)) return `${at}.id: expected a unique zone id`
+    ids.add(zone.id as string)
+    if(!['monsters','party','both'].includes(zone.side as string)) return `${at}.side: expected monsters, party or both`
+    if(!['one','row','all'].includes(zone.covers as string)) return `${at}.covers: expected one, row or all`
+    if(zone.row!==null && !['front','back'].includes(zone.row as string)) return `${at}.row: expected front, back or null`
+    for(const key of ['skillId','level','endsAtMs','tickMs','nextTickAtMs','hitsLeft']){
+      const field=zone[key]
+      if(field===null) continue
+      if(!Number.isSafeInteger(field) || (field as number)<0 || (['level','tickMs'].includes(key)&&field===0)) return `${at}.${key}: expected a whole nonnegative value (positive level/interval)`
+    }
+    if(zone.vals!==undefined && (!Array.isArray(zone.vals)||zone.vals.some(v=>!Number.isSafeInteger(v)))) return `${at}.vals: expected a list of whole numbers`
+    if(zone.enteredIds!==undefined && (!Array.isArray(zone.enteredIds)||zone.enteredIds.some(id=>typeof id!=='string'))) return `${at}.enteredIds: expected a list of fighter ids`
+    return null
+  })
 }
 
 /** Checks that `value` is an object and that each field named in `spec` is of its kind. */

@@ -3,11 +3,12 @@ import type { Combatant } from '../state/types.ts'
 import type { FightStep } from '../fight/world.ts'
 import { reportDeath } from '../fight/damage.ts'
 import { endStatuses, startStatus } from '../fight/status-changes.ts'
-import { hasStatusHandler, statusHandler } from './registry.ts'
+import { hasStatusHandler, statusHandler, statusEntry, statusTickMs } from './registry.ts'
 import type { StatusEndReason } from './registry.ts'
 import { statusResist } from './resistance.ts'
 import type { ResistanceOptions } from './resistance.ts'
 import './ailments.ts'
+import './stealth.ts'
 import { nextStatusAt } from './due.ts'
 
 export type ApplyStatusOptions = ResistanceOptions & {
@@ -18,7 +19,7 @@ export type ApplyStatusOptions = ResistanceOptions & {
   vals?: number[]
 }
 
-export const hasStatus = (fighter: Combatant, name: string): boolean => Object.keys(fighter.statuses).some((key)=>key.toLowerCase()===name.toLowerCase())
+export const hasStatus = (fighter: Combatant, name: string): boolean => statusEntry(fighter.statuses,name)!==undefined
 export function statusBlocks(fighter: Combatant, data: GameData, state: string): boolean {
   return Object.keys(fighter.statuses).some((name)=>data.status(name)?.states.includes(state) === true)
 }
@@ -50,11 +51,14 @@ export function applyStatus(step: FightStep, target: Combatant, name: string, op
   const status = {
     level:options.level,endsAtMs:Math.min(Number.MAX_SAFE_INTEGER,step.atMs+result.durationMs),
     sourceId:options.source.id,vals:[...(options.vals ?? [])],
-    nextTickAtMs:handler.tickMs === undefined ? null : step.atMs+handler.tickMs
+    nextTickAtMs:null as number|null
   }
   const vals=handler.start?.({step,self:target,name,status})
   if (vals !== undefined) status.vals=[...vals]
+  const interval=statusTickMs(handler,status)
+  status.nextTickAtMs=interval===null?null:step.atMs+interval
   startStatus(step,target,name,status)
+  if(statusBlocks(target,step.data,'NoCast') && hasStatus(target,'Dancing')) endStatuses(step,target,['Dancing'])
   if (statusBlocks(target,step.data,'NoCast') && target.casting !== undefined) {
     const skillId=target.casting.skillId
     delete target.casting
@@ -76,9 +80,10 @@ export function tickStatusesAt(step: FightStep): void {
       if (self.statuses[name] !== status) continue
       const handler=statusHandler(name)
       const due=status.nextTickAtMs
-      if (handler?.tickMs !== undefined && due != null && due <= step.atMs && due <= status.endsAtMs) {
+      const interval=handler===undefined?null:statusTickMs(handler,status)
+      if (handler!==undefined && interval!==null && due != null && due <= step.atMs && due <= status.endsAtMs) {
         // Replace before invoking a hook, so a caller's saved encounter never shares a mutated status entry.
-        self.statuses={...self.statuses,[name]:{...status,nextTickAtMs:step.atMs+handler.tickMs}}
+        self.statuses={...self.statuses,[name]:{...status,nextTickAtMs:step.atMs+interval}}
         handler.tick?.({step,self,name,status:self.statuses[name]!})
         if (self.hp <= 0) { reportDeath(step,self); break }
       }

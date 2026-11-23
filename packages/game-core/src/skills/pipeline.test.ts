@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Skill } from '@ro-idle/game-data'
 import { statusFight } from '../statuses/test-kit.ts'
-import { beginSkill, castMsOf, afterCastDelayMs, finishCast, skillCost, skillProblem, skillReachCells } from './pipeline.ts'
+import { beginSkill, castMsOf, afterCastDelayMs, finishCast, skillCost, skillProblem, skillReachCells, magicHit } from './pipeline.ts'
 import { registerSkill } from './registry.ts'
 import { hurt } from '../fight/damage.ts'
 import { stepEncounter } from '../fight/step.ts'
@@ -23,6 +23,22 @@ function fixture(name:string, level=1) {
 }
 
 describe('stage 5 skill pipeline',()=>{
+  it('lets an area skill select and reveal the sole hidden enemy, while a bolt cannot',()=>{
+    const f=fixture('MG_FIREBALL')
+    f.monster.statuses={Hiding:{endsAtMs:5000,level:1}}
+    expect(f.problem()).toBe(null)
+    registerSkill(f.skill.id,{use(ctx){
+      expect(ctx.target?.id).toBe(f.monster.id)
+      magicHit(ctx,ctx.target!,{ratioPercent:80})
+    }})
+    f.player.stats.dex=150
+    beginSkill(f.step,f.player,f.character,f.action)
+    expect(f.step.events!.some(e=>e.kind==='skillUsed')).toBe(true)
+    expect(f.monster.statuses.Hiding).toBeUndefined()
+    const bolt=fixture('MG_FIREBOLT')
+    bolt.monster.statuses={Hiding:{endsAtMs:5000,level:1}}
+    expect(bolt.problem()).toBe('noTarget')
+  })
   it('uses reference casts for Storm Gust and Fire Bolt (skill.cpp:10136)',()=>{
     const {player,step}=statusFight()
     const gust=step.data.skillByName('WZ_STORMGUST')!,bolt=step.data.skillByName('MG_FIREBOLT')!
@@ -115,7 +131,7 @@ describe('stage 5 skill pipeline',()=>{
     player.statuses={Poembragi:{endsAtMs:10000,level:1,vals:[20,40]},Suffragium:{endsAtMs:10000,level:1,vals:[15]}}
     expect(castMsOf(player,gust,10)).toBe(4462)
     expect(afterCastDelayMs(player,gust,10)).toBe(3000)
-    player.statuses.Poembragi={endsAtMs:10000,level:1,vals:[100,100]}
+    player.statuses={...player.statuses,Poembragi:{endsAtMs:10000,level:1,vals:[100,100]}}
     expect(afterCastDelayMs(player,gust,10)).toBe(100)
   })
   it('blocks casts under NoCast states even if a skill rule is always true',()=>{

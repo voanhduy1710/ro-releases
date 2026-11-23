@@ -9,6 +9,7 @@ import type {
   WeaponType
 } from '@ro-idle/game-data'
 import type { BonusSet } from '../equipment/bonus-set.ts'
+import type { Zone } from '../skills/zones.ts'
 
 /**
  * The whole game as plain data. The save is exactly this object, so nothing in here may be a class, a Map, a Date
@@ -237,6 +238,8 @@ export type BossTimer = {
  */
 export type Combatant = {
   kind: 'player' | 'monster' | 'pet' | 'homunculus' | 'mercenary'
+  /** Player job for class-dependent combat effects; absent on older encounters and non-players. */
+  job?: string
   /** A `CharacterId` for players; `m1`, `m2` … for monsters, unique inside the fight. */
   id: string
   /** Monster id for monsters; null for players. */
@@ -364,6 +367,9 @@ export type CombatantStatus = {
 
 /** A fight in progress, as plain data. Stage 2 Task 9 owns the rules that move it forward. */
 export type Encounter = {
+  /** Stage-5 ground effects. Absent on older saves means no zones. */
+  zones?: Zone[]
+  zoneSerial?: number
   /** Game time (`GameState.clockMs` scale) at which the fight began. */
   startedAtMs: number
   /** Game time the fight has been worked out to: when its latest action happened, or the start if none has. */

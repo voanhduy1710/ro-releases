@@ -1,4 +1,4 @@
-Next: Triển khai zones, hiding, knockback và performances (S3).
+Next: Triển khai generic handlers, passives và handler isolation (S4).
 Status: Implementing
 Goal: Xây foundations stage 5 và skill jobs 2/trans theo kế hoạch, loại skip list; giữ game-core pure/deterministic.
 Spec: docs/superpowers/plans/2026-11-23-codex-parallel-work.md
@@ -9,8 +9,8 @@ Executor: Codex
 - [done] S0: Existing hooks không đổi state/events/RNG; typecheck và 1.191 tests / 123 files đạt. <!-- Executors: Codex -->
 - [done] S1: Status engine, ailments, reference tests và benchmark; 1.240 tests / 128 files đạt. <!-- Executors: Codex -->
 - [done] S2: Pipeline cast/cost/checks; typecheck và 1.251 tests / 129 files đạt. <!-- Executors: Codex -->
-- [doing] S3: Zones, hiding, knockback, performances. <!-- Executors: Codex -->
-- [todo] S4: Generic handlers, passives, coverage và lỗi handler. <!-- Executors: Codex -->
+- [done] S3: Zones, hiding, knockback, performances; typecheck và 1.282 tests / 133 files đạt. <!-- Executors: Codex -->
+- [doing] S4: Generic handlers, passives, coverage và lỗi handler. <!-- Executors: Codex -->
 
 ## M2: Job lines
 - [todo] S5: Swordman jobs, mỗi job một file. <!-- Executors: Codex -->
