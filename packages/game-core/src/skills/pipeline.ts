@@ -1,3 +1,4 @@
+import {skillLevel} from './level.ts'
 import type { Element, Skill } from '@ro-idle/game-data'
 import { rollToHit } from '../combat/hit.ts'
 import { magicalDamage } from '../combat/magical.ts'
@@ -45,7 +46,7 @@ type SkillAction = Extract<RuleAction, { kind: 'skill' }>
 export function castTimeMs(skill: Skill, level: number, dex: number): number {
   const scale = CAST_DEX_SCALE - dex
   if (scale <= 0) return 0
-  return Math.trunc(((skill.castTime[level - 1] ?? 0) * scale) / CAST_DEX_SCALE)
+  return Math.trunc(((skillLevel(skill.castTime,level) ?? 0) * scale) / CAST_DEX_SCALE)
 }
 
 /**
@@ -56,7 +57,7 @@ export function castTimeMs(skill: Skill, level: number, dex: number): number {
 export function castMsOf(caster: Combatant, skill: Skill, level: number): number {
   const scale = CAST_DEX_SCALE - caster.stats.dex
   if (scale <= 0) return 0
-  let time = ((skill.castTime[level - 1] ?? 0) * scale) / CAST_DEX_SCALE
+  let time = ((skillLevel(skill.castTime,level) ?? 0) * scale) / CAST_DEX_SCALE
   if (caster.kind === 'player') {
     time += (time * modifierExactly(caster.bonuses, 'castTimePercent', skill.id)) / 100
     const general = modifierExactly(caster.bonuses, 'castTimePercent', 'All') - (statusValue(caster,'Poembragi',0) ?? 0)
@@ -76,7 +77,7 @@ export function castMsOf(caster: Combatant, skill: Skill, level: number): number
  * bonus, which can take off 100% at most.
  */
 export function afterCastDelayMs(caster: Combatant, skill: Skill, level: number): number {
-  let time = skill.afterCastDelay[level - 1] ?? 0
+  let time = skillLevel(skill.afterCastDelay,level) ?? 0
   if (caster.kind === 'player') {
     const change = bonusValue(caster.bonuses, 'skillDelayPercent') - (statusValue(caster,'Poembragi',1) ?? 0)
     if (change !== 0) time *= Math.fround(1 - Math.fround(Math.min(-change, 100) / 100))
@@ -86,7 +87,8 @@ export function afterCastDelayMs(caster: Combatant, skill: Skill, level: number)
 
 /** What one use costs, straight from `skills.json` (`Skill.requires`). */
 export function skillCost(skill: Skill, level: number, caster?: Combatant): { sp: number; hp: number; zeny: number } {
-  const at = level - 1
+  // skill_get_requirement caps actual costs, unlike the extrapolating metadata getters (skill.cpp:9757).
+  const at = Math.min(level,13) - 1
   let sp=skill.requires.spCost[at] ?? 0,hp=skill.requires.hpCost[at] ?? 0
   if (caster !== undefined) {
     const hpRate=skill.requires.hpRateCost[at] ?? 0,spRate=skill.requires.spRateCost[at] ?? 0
@@ -111,7 +113,7 @@ function statusValue(caster:Combatant,name:string,index:number):number|undefined
  * that many cells for a player, never above 14; skills marked for it gain a cell per level of Vulture's Eye.
  */
 export function skillReachCells(skill: Skill, level: number, caster: Combatant): number {
-  const listed=skill.range[level - 1] ?? 0
+  const listed=skillLevel(skill.range,level) ?? 0
   let reach = Math.min(listed<0?caster.attackRangeCells-listed-1:listed, MAX_SKILL_RANGE)
   if (skill.flags.includes('AlterRangeVulture')) reach += caster.skills?.[SKILL.AC_VULTURE] ?? 0
   return reach
@@ -166,11 +168,11 @@ export function skillProblem(
   if ((caster.cooldowns?.[skill.id] ?? 0) > enc.nowMs) return 'cooldown'
 
   const requires = skill.requires
-  const spheres=requires.spiritSphereCost[level-1] ?? 0
+  const spheres=requires.spiritSphereCost[Math.min(level,13)-1] ?? 0
   if ((caster.spheres ?? 0)<(spheres<0?1:spheres)) return 'spheres'
   if (requires.statuses.some(name=>!hasStatus(caster,name))) return 'status'
   if (requires.items.some(item=>(item.level===null||item.level===level) && (character.carried[item.itemId] ?? 0)<item.amount)) return 'item'
-  const hpLimit=requires.maxHpTrigger[level-1] ?? 0
+  const hpLimit=requires.maxHpTrigger[Math.min(level,13)-1] ?? 0
   if (hpLimit>0 && Math.trunc(caster.hp*100/caster.maxHp)>hpLimit) return 'hp'
   if (requires.state==='Shield' && (character.equipment.leftHand===undefined || character.equipment.leftHand===character.equipment.rightHand || caster.leftWeapon!==null)) return 'state'
   const rental=requires.state==='Cart'?'MC_PUSHCART':requires.state==='Riding'?'KN_RIDING':requires.state==='Falcon'?'HT_FALCON':null
@@ -188,7 +190,7 @@ export function skillProblem(
   }
   const target = castTarget ?? pickTarget(enc, caster, data, isArea(skill,level))
   if (target === null) return 'noTarget'
-  if(!canBeTargeted(enc,caster,target,(skill.splashArea[level-1] ?? 0)!==0 || skill.unit!==null,data)) return 'noTarget'
+  if(!canBeTargeted(enc,caster,target,(skillLevel(skill.splashArea,level) ?? 0)!==0 || skill.unit!==null,data)) return 'noTarget'
   if(handler.usableOn!==undefined){
     try {if(!handler.usableOn(caster,target)) return 'wrongTarget'}
     catch {onFailure?.(skill.id);return 'handlerFailed'}
@@ -283,10 +285,10 @@ function landSkill(
   caster.sp -= cost.sp
   caster.hp -= cost.hp
   if (cost.zeny > 0) world.spendZeny(cost.zeny)
-  const spheres=skill.requires.spiritSphereCost[cast.level-1] ?? 0
+  const spheres=skill.requires.spiritSphereCost[Math.min(cast.level,13)-1] ?? 0
   if(spheres!==0) caster.spheres=spheres<0?0:(caster.spheres ?? 0)-spheres
   for(const item of skill.requires.items) if(item.level===null||item.level===cast.level) world.takeCarried(caster.id,item.itemId,item.amount)
-  const cooldown = skill.cooldown[cast.level - 1] ?? 0
+  const cooldown = skillLevel(skill.cooldown,cast.level) ?? 0
   if (cooldown > 0) caster.cooldowns = { ...caster.cooldowns, [skill.id]: atMs + cooldown }
   step.events?.push({
     kind: 'skillUsed',
@@ -321,7 +323,7 @@ function landSkill(
 
 // --- What handlers build their effects from -----------------------------------------------------------------------
 
-function isArea(skill:Skill,level:number):boolean {return (skill.splashArea[level-1] ?? 0)!==0 || skill.unit!==null}
+function isArea(skill:Skill,level:number):boolean {return (skillLevel(skill.splashArea,level) ?? 0)!==0 || skill.unit!==null}
 
 /** The living fighters on the other side from the caster: whom an area skill hits (design 6.2: every monster in the fight). */
 export function enemiesOf(ctx: SkillContext): Combatant[] {
@@ -331,16 +333,16 @@ export function enemiesOf(ctx: SkillContext): Combatant[] {
 
 /** The skill's attacking element at the level used; `Weapon` is the element of what the caster holds or shoots. */
 function elementOf(ctx: SkillContext): Element {
-  const listed = ctx.skill.element[ctx.level - 1]
+  const listed = skillLevel(ctx.skill.element,ctx.level)
   return listed === undefined || listed === 'Weapon' || listed === 'Endowed' || listed === 'Random' ? ctx.caster.weapon.element : listed
 }
 
 function hitCountOf(ctx: SkillContext): number {
-  return ctx.skill.hitCount[ctx.level - 1] ?? 1
+  return skillLevel(ctx.skill.hitCount,ctx.level) ?? 1
 }
 
 export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boolean, damage: number, kind?:IncomingHit['kind']): number {
-  const area=(ctx.skill.splashArea[ctx.level-1] ?? 0)!==0 || ctx.skill.unit!==null
+  const area=(skillLevel(ctx.skill.splashArea,ctx.level) ?? 0)!==0 || ctx.skill.unit!==null
   if(area && hit) reveal(ctx.step,target)
   const incoming:IncomingHit={sourceId:ctx.caster.id,amount:damage,kind:kind ?? (ctx.skill.type==='Magic'?'magic':ctx.skill.type==='Misc'?'misc':'weapon'),ranged:skillReachCells(ctx.skill,ctx.level,ctx.caster)>3,skillId:ctx.skill.id,blocked:false}
   hurt(ctx.step, ctx.caster, target, damage,incoming)
@@ -431,7 +433,7 @@ export function healFighter(ctx: SkillContext, target: Combatant, amount: number
 export function giveStatus(ctx: SkillContext, target: Combatant, durationMs?: number, more: Partial<CombatantStatus> = {}): void {
   const name = ctx.skill.status
   if (name === null) return
-  const lasts = durationMs ?? ctx.skill.duration1[ctx.level - 1] ?? 0
+  const lasts = durationMs ?? skillLevel(ctx.skill.duration1,ctx.level) ?? 0
   const applied=applyStatus(ctx.step,target,name,{source:ctx.caster,level:ctx.level,durationMs:lasts,ratePer10000:10000,noRateDef:true,noTickDef:true,...(more.vals===undefined?{}:{vals:more.vals})})
   if(applied && more.hitsLeft!==undefined){
     const status=target.statuses[name]

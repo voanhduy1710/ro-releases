@@ -1,3 +1,4 @@
+import {skillLevel} from './level.ts'
 import type { Combatant, Encounter } from '../state/types.ts'
 import type { FightStep } from '../fight/world.ts'
 import type { SkillContext } from './registry.ts'
@@ -40,7 +41,7 @@ export function placeZone(step:FightStep,input:Omit<Zone,'id'>):Zone|null {
   const active=(step.enc.zones ?? []).filter(z=>z.endsAtMs>step.atMs)
   const land=skill.aegisName==='SA_LANDPROTECTOR'
   if(!land && skill.unit!==null && active.some(z=>name(step,z)==='SA_LANDPROTECTOR')) return null
-  const cap=skill.activeInstances[input.level-1] ?? 0
+  const cap=skillLevel(skill.activeInstances,input.level) ?? 0
   if(cap>0 && active.filter(z=>z.ownerId===input.ownerId&&z.skillId===input.skillId).length>=cap) return null
   // Reference skill.cpp:6103 and battle.cpp:1440: Pneuma and Safety Wall do not cover the same cell.
   if(skill.aegisName==='AL_PNEUMA'||skill.aegisName==='MG_SAFETYWALL'){

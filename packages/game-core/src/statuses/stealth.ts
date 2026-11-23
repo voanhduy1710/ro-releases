@@ -1,5 +1,6 @@
 import { endStatuses, startStatus } from '../fight/status-changes.ts'
 import { registerStatus, statusEntry, type StatusContext } from './registry.ts'
+import {skillLevel} from '../skills/level.ts'
 
 function charge(ctx:StatusContext,amount:number):boolean {
   if(ctx.self.kind!=='player') return true
@@ -20,19 +21,19 @@ registerStatus('Hiding',{
 
 // ref: status.cpp:11266-11276,14172-14176. The skill's first duration is its SP interval.
 registerStatus('Cloaking',{
-  start(ctx){return [ctx.step.data.skillByName('AS_CLOAKING')?.duration1[ctx.status.level-1] ?? 10000]},
+  start(ctx){return [skillLevel(ctx.step.data.skillByName('AS_CLOAKING')?.duration1,ctx.status.level) ?? 10000]},
   tickMs:status=>status.vals?.[0] ?? 10000,
   tick(ctx){charge(ctx,1)}
 })
 
 // ref: status.cpp:11258-11265,14178-14189. No GvG or Soul Linker multipliers in the kept jobs.
 registerStatus('Chasewalk',{
-  start(ctx){return [ctx.step.data.skillByName('ST_CHASEWALK')?.duration1[ctx.status.level-1] ?? 10000,10+ctx.status.level*2]},
+  start(ctx){return [skillLevel(ctx.step.data.skillByName('ST_CHASEWALK')?.duration1,ctx.status.level) ?? 10000,10+ctx.status.level*2]},
   tickMs:status=>status.vals?.[0] ?? 10000,
   tick(ctx){
     if(!charge(ctx,ctx.status.vals?.[1] ?? 10+ctx.status.level*2)) return
     if(statusEntry(ctx.self.statuses,'Chasewalk2')!==undefined) return
-    const duration=ctx.step.data.skillByName('ST_CHASEWALK')?.duration2[ctx.status.level-1] ?? 0
+    const duration=skillLevel(ctx.step.data.skillByName('ST_CHASEWALK')?.duration2,ctx.status.level) ?? 0
     if(duration>0) startStatus(ctx.step,ctx.self,'Chasewalk2',{
       level:2**(ctx.status.level-1),endsAtMs:ctx.step.atMs+duration,sourceId:ctx.self.id
     })

@@ -1,3 +1,4 @@
+import {skillLevel} from '../level.ts'
 import {registerSkill} from '../registry.ts'
 import {ratioSkill,groundDamageSkill,statusSkill} from '../generic.ts'
 import {enemiesOf,magicHit} from '../pipeline.ts'
@@ -18,23 +19,23 @@ registerZone(80,{tick(ctx){
   for(const target of enemies)if(magicHit(used,target,{ratioPercent:40+20*ctx.level,flatBonus:100+50*ctx.level})>0){
     const mob=target.mobId===null?undefined:ctx.data.mob(target.mobId),next=ctx.enc.next[target.id]
     if(next!==undefined&&!mob?.immunities.statusEffects&&target.attackRangeCells<=3&&distanceCells(ctx.enc,target,ctx.nowMs,ctx.data)>target.attackRangeCells)
-      ctx.enc.next[target.id]=Math.max(next,ctx.nowMs)+(ctx.skill.duration2[ctx.level-1] ?? 0)
+      ctx.enc.next[target.id]=Math.max(next,ctx.nowMs)+(skillLevel(ctx.skill.duration2,ctx.level) ?? 0)
   }
   removeZone(ctx.step,ctx.zone.id,'used')
 }})
 registerSkill(80,{use(ctx){placeZone(ctx.step,{skillId:80,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'monsters':'party',covers:'all',targetId:ctx.target?.id ?? null,row:null,
-  endsAtMs:ctx.nowMs+(ctx.skill.duration1[ctx.level-1] ?? 30000),tickMs:1000,nextTickAtMs:ctx.nowMs+1000,hitsLeft:1})}})
+  endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 30000),tickMs:1000,nextTickAtMs:ctx.nowMs+1000,hitsLeft:1})}})
 // ref: sightrasher.cpp:14-20,27-28. Requires Sight and ends it before the area attack.
 registerSkill(81,{usableOn:caster=>hasStatus(caster,'Sight'),use(ctx){
   if(!hasStatus(ctx.caster,'Sight'))return
   endStatuses(ctx.step,ctx.caster,['Sight'])
-  for(const target of enemiesOf(ctx))if(magicHit(ctx,target,{ratioPercent:100+20*ctx.level})>0)knockBack(ctx.step,target,ctx.skill.knockback[ctx.level-1] ?? 0)
+  for(const target of enemiesOf(ctx))if(magicHit(ctx,target,{ratioPercent:100+20*ctx.level})>0)knockBack(ctx.step,target,skillLevel(ctx.skill.knockback,ctx.level) ?? 0)
 }})
 // ref: meteorstorm.cpp:16-23,25-34. Abstract meteors cover all enemies, at the imported interval/count.
 groundDamageSkill(83,{ratio:()=>100,inflict:{status:'Stun',ratePer10000:level=>3*level*100}})
 // ref: jupitelthunder.cpp:10-13; skill.cpp:3775-3780. Direct delayed hits are not terrain zones for LP.
 registerZone(84,{tick(ctx){
-  if(ctx.target!==null&&ctx.target.hp>0&&ctx.caster.hp>0){delayActor(ctx);if(magicHit(ctx,ctx.target,{ratioPercent:100})>0)knockBack(ctx.step,ctx.target,ctx.skill.knockback[ctx.level-1] ?? 0)}
+  if(ctx.target!==null&&ctx.target.hp>0&&ctx.caster.hp>0){delayActor(ctx);if(magicHit(ctx,ctx.target,{ratioPercent:100})>0)knockBack(ctx.step,ctx.target,skillLevel(ctx.skill.knockback,ctx.level) ?? 0)}
   removeZone(ctx.step,ctx.zone.id,'used')
 }})
 registerSkill(84,{use(ctx){if(ctx.target!==null)placeZone(ctx.step,{skillId:84,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'monsters':'party',covers:'one',targetId:ctx.target.id,row:null,endsAtMs:ctx.nowMs+150,tickMs:null,nextTickAtMs:ctx.nowMs+150,hitsLeft:null})}})
@@ -49,7 +50,7 @@ registerZone(86,{tick(ctx){
 }})
 registerSkill(86,{use(ctx){
   if(ctx.target===null)return
-  const radius=ctx.skill.unit?.layout[ctx.level-1] ?? ctx.skill.unit?.layout.at(-1) ?? 0,count=(radius*2+1)**2
+  const radius=ctx.skill.unit===null?0:skillLevel(ctx.skill.unit.layout,ctx.level) ?? 0,count=(radius*2+1)**2
   placeZone(ctx.step,{skillId:86,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'monsters':'party',covers:'one',targetId:ctx.target.id,row:null,endsAtMs:ctx.nowMs+150*count,tickMs:150,nextTickAtMs:ctx.nowMs+150,hitsLeft:count})
 }})
 // ref: frostnova.cpp:28,36-38; status.cpp:2221-2223 rejects already frozen targets.
@@ -60,11 +61,11 @@ registerZone(89,{tick(ctx){for(const target of enemiesOf(ctx)){
   if(hasStatus(target,'Freeze')){target.stormGustHits=0;continue}
   target.stormGustHits=(target.stormGustHits ?? 0)+1
   if(magicHit(ctx,target,{ratioPercent:100+40*ctx.level})<=0){target.stormGustHits=0;continue}
-  knockBack(ctx.step,target,ctx.skill.knockback[ctx.level-1] ?? 2)
-  if(target.stormGustHits>=3&&applyStatus(ctx.step,target,'Freeze',{source:ctx.caster,level:ctx.level,durationMs:ctx.skill.duration2[ctx.level-1] ?? 12000,ratePer10000:15000}))target.stormGustHits=0
+  knockBack(ctx.step,target,skillLevel(ctx.skill.knockback,ctx.level) ?? 2)
+  if(target.stormGustHits>=3&&applyStatus(ctx.step,target,'Freeze',{source:ctx.caster,level:ctx.level,durationMs:skillLevel(ctx.skill.duration2,ctx.level) ?? 12000,ratePer10000:15000}))target.stormGustHits=0
   else if(target.stormGustHits>250)target.stormGustHits=0
 }}})
-registerSkill(89,{use(ctx){const interval=ctx.skill.unit?.intervalMs ?? 450;placeZone(ctx.step,{skillId:89,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'monsters':'party',covers:'all',targetId:null,row:null,endsAtMs:ctx.nowMs+(ctx.skill.duration1[ctx.level-1] ?? 4600),tickMs:interval,nextTickAtMs:ctx.nowMs+interval,hitsLeft:null})}})
+registerSkill(89,{use(ctx){const interval=ctx.skill.unit?.intervalMs ?? 450;placeZone(ctx.step,{skillId:89,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'monsters':'party',covers:'all',targetId:null,row:null,endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 4600),tickMs:interval,nextTickAtMs:ctx.nowMs+interval,hitsLeft:null})}})
 // ref: earthspike.cpp:18-25 and heavensdrive.cpp:23-29; pre-renewal ratio remains 100%.
 ratioSkill(90,{ratio:()=>100})
 groundDamageSkill(91,{ratio:()=>100})
@@ -72,6 +73,6 @@ groundDamageSkill(91,{ratio:()=>100})
 registerZone(92,{onEnter(ctx,target){applyStatus(ctx.step,target,'Quagmire',{source:ctx.caster,level:ctx.level,durationMs:ctx.zone.endsAtMs-ctx.nowMs,ratePer10000:10000})},end(ctx){
   for(const target of enemiesOf(ctx)){const entry=statusEntry(target.statuses,'Quagmire');if(entry?.[1].sourceId===ctx.caster.id&&entry[1].endsAtMs<=ctx.zone.endsAtMs)endStatuses(ctx.step,target,[entry[0]])}
 }})
-registerSkill(92,{use(ctx){placeZone(ctx.step,{skillId:92,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'monsters':'party',covers:'all',targetId:null,row:null,endsAtMs:ctx.nowMs+(ctx.skill.duration1[ctx.level-1] ?? 25000),tickMs:null,nextTickAtMs:null,hitsLeft:null})}})
+registerSkill(92,{use(ctx){placeZone(ctx.step,{skillId:92,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'monsters':'party',covers:'all',targetId:null,row:null,endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 25000),tickMs:null,nextTickAtMs:null,hitsLeft:null})}})
 // ref: sightblaster.cpp:13-17; status timer supplies its one-cell reactive pulse.
 statusSkill(1006)

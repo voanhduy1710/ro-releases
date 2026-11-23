@@ -1,3 +1,4 @@
+import {skillLevel} from '../level.ts'
 import {registerSkill} from '../registry.ts'
 import {ratioSkill,statusSkill} from '../generic.ts'
 import {weaponHit} from '../pipeline.ts'
@@ -23,7 +24,7 @@ registerSkill(397,{use(ctx){
   base+=Math.trunc(ctx.caster.stats.str/10)**2
   base=Math.trunc(base*(ctx.target.size==='Small'?125:ctx.target.size==='Large'?75:100)/100)
   const used=ctx.caster.kind==='player'?ctx:{...ctx,skill:{...ctx.skill,element:ctx.skill.element.map(()=>'Neutral' as const)}}
-  if(weaponHit(used,ctx.target,{ratioPercent:100,fixedDamage:base})>0)applyStatus(ctx.step,ctx.target,'Ankle',{source:ctx.caster,level:0,durationMs:ctx.skill.duration2[ctx.level-1] ?? 1000,ratePer10000:10000})
+  if(weaponHit(used,ctx.target,{ratioPercent:100,fixedDamage:base})>0)applyStatus(ctx.step,ctx.target,'Ankle',{source:ctx.caster,level:0,durationMs:skillLevel(ctx.skill.duration2,ctx.level) ?? 1000,ratePer10000:10000})
 }})
 // ref: swordman/traumaticblow.cpp:14,22-25,35-37; Demon and Undead targets do not bleed.
 ratioSkill(398,{usableOn:(_caster,target)=>target.monsterClass!=='Boss',ratio:level=>100+40*level,inflict:{status:'Bleeding',ratePer10000:(_level,ctx)=>ctx.target?.element==='Undead'||ctx.target?.race==='Demon'?0:5000}})
@@ -35,6 +36,6 @@ registerSkill(399,{use(ctx){
   let bit=1<<ctx.rng.int(0,5)
   if(old&32)bit=32
   if(weaponHit(ctx,target,{ratioPercent:(50+10*ctx.level)*(bit===32?2:1)})<=0 || old&32) return
-  applyStatus(ctx.step,target,'JointBeat',{source:ctx.caster,level:ctx.level,durationMs:ctx.skill.duration2[ctx.level-1] ?? 0,
+  applyStatus(ctx.step,target,'JointBeat',{source:ctx.caster,level:ctx.level,durationMs:skillLevel(ctx.skill.duration2,ctx.level) ?? 0,
     ratePer10000:(50*(ctx.level+1)-Math.trunc(270*target.stats.str/100))*10,vals:[old|bit,bit&~old]})
 }})

@@ -1,3 +1,4 @@
+import {skillLevel} from './level.ts'
 import { SKILL } from './ids.ts'
 import { enemiesOf, magicHit } from './pipeline.ts'
 import { registerPassive, registerSkill } from './registry.ts'
@@ -65,14 +66,14 @@ statusSkill(10)
 registerSkill(12,{use(ctx){
   const target=ctx.target ?? ctx.caster
   placeZone(ctx.step,{skillId:12,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(target)?'party':'monsters',covers:'one',targetId:target.id,row:null,
-    endsAtMs:ctx.nowMs+(ctx.skill.duration1[ctx.level-1] ?? 0),tickMs:null,nextTickAtMs:null,hitsLeft:ctx.level+1})
+    endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 0),tickMs:null,nextTickAtMs:null,hitsLeft:ctx.level+1})
 }})
 // ref: mage/frostdiver.cpp:14-15,27; raw freeze chance is min(35+3*level,60+level).
 ratioSkill(15,{ratio:level=>100+10*level,inflict:{status:'Freeze',ratePer10000:level=>Math.min(35+3*level,60+level)*100}})
 // ref: mage/stonecurse.cpp:33-47; status.cpp StoneWait subtracts the wait from the total petrification time.
 registerSkill(16,{use(ctx){
   if(ctx.target===null)return
-  const wait=ctx.skill.duration1[ctx.level-1] ?? 0,total=ctx.skill.duration2[ctx.level-1] ?? 0
+  const wait=skillLevel(ctx.skill.duration1,ctx.level) ?? 0,total=skillLevel(ctx.skill.duration2,ctx.level) ?? 0
   const applied=applyStatus(ctx.step,ctx.target,'StoneWait',{source:ctx.caster,level:ctx.level,durationMs:wait,ratePer10000:(20+4*ctx.level)*100,vals:[Math.max(1,total-wait)]})
   if(!applied&&ctx.level>5)for(const item of ctx.skill.requires.items)if(item.level===null||item.level===ctx.level)ctx.refundItem?.(item.itemId,item.amount)
 }})
@@ -85,7 +86,7 @@ function wallHit(ctx:ZoneContext,target:Combatant):void {
   const zone=ctx.enc.zones?.find(z=>z.id===ctx.zone.id),left=zone?.hitsLeft ?? 0
   if(left<=0)return
   const dealt=magicHit(ctx,target,{ratioPercent:50})
-  if(dealt>0&&!burst(ctx,target))knockBack(ctx.step,target,ctx.skill.knockback[ctx.level-1] ?? 2)
+  if(dealt>0&&!burst(ctx,target))knockBack(ctx.step,target,skillLevel(ctx.skill.knockback,ctx.level) ?? 2)
   if(left<=1)removeZone(ctx.step,ctx.zone.id,'used');else updateZone(ctx.enc,ctx.zone.id,{hitsLeft:left-1})
 }
 // ref: skill.cpp:5791-5795,6901-6917; mage/firewall.cpp:19. Abstract wall movement is the plan default.
@@ -94,6 +95,6 @@ registerZone(18,{
   tick(ctx){const target=enemiesOf(ctx).find(enemy=>approaching(ctx,enemy));if(target!==undefined)wallHit(ctx,target)}
 })
 registerSkill(18,{use(ctx){const interval=ctx.skill.unit?.intervalMs ?? 20;placeZone(ctx.step,{skillId:18,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'monsters':'party',covers:'all',targetId:null,row:null,
-  endsAtMs:ctx.nowMs+(ctx.skill.duration1[ctx.level-1] ?? 0),tickMs:interval,nextTickAtMs:ctx.nowMs+interval,hitsLeft:4+ctx.level})}})
+  endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 0),tickMs:interval,nextTickAtMs:ctx.nowMs+interval,hitsLeft:4+ctx.level})}})
 // ref: battle.cpp:1879-1894, pre-renewal weapon-only Energy Coat.
 statusSkill(157)

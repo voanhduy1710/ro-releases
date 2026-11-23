@@ -487,6 +487,29 @@ Gear bonuses the reference reads here that the game data has no bonus kind for y
 - **Not the reference's:** regeneration. The owner's rule replaces it (design 6.3; `rules/rest.ts`,
   `tuning.ts`).
 
+## Skill metadata above the learnable cap
+
+The generated skill arrays retain their existing field names and zero-based indexes, but contain thirteen
+server levels independently of `maxLevel`. That field still limits player learning. The source is
+`reference/src/map/skill.hpp:43` (`MAX_SKILL_LEVEL = 13`) and `SkillDatabase::parseNode`,
+`reference/src/map/skill.cpp:14704-14765`: scalars fill every slot; lists assign their explicit levels, then
+try constant differences with periods from one through half the listed range. The first matching period
+continues to thirteen. A descending continuation crossing below one after a nonnegative value stays at one;
+non-pattern lists repeat their final value. Element lists instead leave unlisted levels Neutral
+(`skill.cpp:14968-15022`); scalar elements fill all slots.
+
+The pure `skills/level.ts` getter follows `skill_get_lv` (`skill.cpp:161-173`). For level L > 13 and the
+thirteenth value c > 1, with a and b the eleventh and twelfth values, it returns
+`c + trunc((L - 13 + 1) * (b - a) / 2) + trunc((L - 13) * (c - b) / 2)`.
+Each signed half is truncated separately, as in C++; values <= 1 stay at c. Formulas still receive actual L,
+without clamping to the player's maximum. Element names use their reference enum values (`map.hpp:390-406`).
+Paid requirements use a different rule: `skill_get_requirement` caps L to 1..13 (`skill.cpp:9757`).
+
+Reference examples: Fire Bolt 20 has twenty Fire hits and costs 36 SP (the level-13 requirement);
+Jupitel Thunder 20 has twenty-two hits. Storm Gust 20 keeps Water and a 4,600 ms lifetime, while its DEX-zero
+cast time is 25,500 ms: `18,000 + 8*1,000/2 + 7*1,000/2`. The extra half-step follows the source expression.
+Generated JSON remains ignored; regenerate with `pnpm data:import` when checking out this change.
+
 ## Not yet covered
 
 Status ailment chances and durations, monster skills and AI modes, exp sharing in parties, MVP exp and drops.

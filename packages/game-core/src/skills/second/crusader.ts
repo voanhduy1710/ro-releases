@@ -1,3 +1,4 @@
+import {skillLevel} from '../level.ts'
 import {registerSkill} from '../registry.ts'
 import {registerPassive} from '../passives.ts'
 import {ratioSkill,statusSkill} from '../generic.ts'
@@ -34,7 +35,7 @@ registerSkill(251,{use(ctx){
 const crusader=(fighter:Combatant)=>fighter.job==='Crusader'||fighter.job==='Paladin'
 // ref: swordman/resistantsouls.cpp:18-26; Crusaders cannot receive Providence, including self.
 registerSkill(256,{usableOn:(_caster,target)=>target.kind==='player'&&!crusader(target),use(ctx){
-  if(ctx.target!==null&&ctx.target.kind==='player'&&!crusader(ctx.target))applyStatus(ctx.step,ctx.target,'Providence',{source:ctx.caster,level:ctx.level,durationMs:ctx.skill.duration1[ctx.level-1] ?? 0,ratePer10000:10000})
+  if(ctx.target!==null&&ctx.target.kind==='player'&&!crusader(ctx.target))applyStatus(ctx.step,ctx.target,'Providence',{source:ctx.caster,level:ctx.level,durationMs:skillLevel(ctx.skill.duration1,ctx.level) ?? 0,ratePer10000:10000})
 }})
 // ref: swordman/sacrifice.cpp:24-72; devotion_level_difference=15 (battle.cpp defaults).
 registerSkill(255,{usableOn:(caster,target)=>target.kind==='player'&&target.id!==caster.id&&!crusader(target)&&Math.abs(caster.level-target.level)<=15,use(ctx){
@@ -44,7 +45,7 @@ registerSkill(255,{usableOn:(caster,target)=>target.kind==='player'&&target.id!=
   if(old!==undefined&&old.sourceId!==ctx.caster.id)return
   const devoted=ctx.enc.players.filter(f=>statusEntry(f.statuses,'Devotion')?.[1].sourceId===ctx.caster.id)
   if(old===undefined&&devoted.length>=Math.min(ctx.level,5))return
-  if(applyStatus(ctx.step,target,'Devotion',{source:ctx.caster,level:ctx.level,durationMs:ctx.skill.duration2[ctx.level-1] ?? 0,ratePer10000:10000}))inheritAll(ctx.step,ctx.caster,target)
+  if(applyStatus(ctx.step,target,'Devotion',{source:ctx.caster,level:ctx.level,durationMs:skillLevel(ctx.skill.duration2,ctx.level) ?? 0,ratePer10000:10000}))inheritAll(ctx.step,ctx.caster,target)
 }})
 
 // ref: grandcross.cpp:23-35; battle.cpp:6172-6204,6245-6257; skill.cpp:6246-6248 (three ticks).
@@ -53,11 +54,11 @@ registerZone(254,{tick(ctx){
     if(target.hp<=0)continue
     const damage=magicalDamage(ctx.caster,target,{skillId:254,level:ctx.level,ratioPercent:100+40*ctx.level,hits:1,element:'Holy',hybridPhysical:true},ctx.rng,ctx.data)
     reportSkillDamage(ctx,target,true,damage,'magic')
-    if(target!==ctx.caster&&target.kind!=='player'&&(target.race==='Demon'||target.element==='Undead'))applyStatus(ctx.step,target,'Blind',{source:ctx.caster,level:ctx.level,durationMs:ctx.skill.duration2[ctx.level-1] ?? 0,ratePer10000:10000})
+    if(target!==ctx.caster&&target.kind!=='player'&&(target.race==='Demon'||target.element==='Undead'))applyStatus(ctx.step,target,'Blind',{source:ctx.caster,level:ctx.level,durationMs:skillLevel(ctx.skill.duration2,ctx.level) ?? 0,ratePer10000:10000})
   }
 }})
 registerSkill(254,{use(ctx){
   const interval=ctx.skill.unit?.intervalMs ?? 300
   placeZone(ctx.step,{skillId:254,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'monsters':'party',covers:'all',targetId:null,row:null,
-    endsAtMs:ctx.nowMs+(ctx.skill.duration1[ctx.level-1] ?? 950),tickMs:interval,nextTickAtMs:ctx.nowMs+interval,hitsLeft:null})
+    endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 950),tickMs:interval,nextTickAtMs:ctx.nowMs+interval,hitsLeft:null})
 }})

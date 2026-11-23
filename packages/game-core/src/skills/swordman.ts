@@ -1,3 +1,4 @@
+import {skillLevel} from './level.ts'
 import { ENDURE_HITS, STATUS } from '../statuses/buffs.ts'
 import { SKILL } from './ids.ts'
 import { enemiesOf, giveStatus, weaponHit } from './pipeline.ts'
@@ -23,7 +24,7 @@ registerPassive(145)
 registerSkill(SKILL.SM_BASH, {
   use(ctx) {
     if (ctx.target !== null && weaponHit(ctx, ctx.target, { ratioPercent: 100 + 30 * ctx.level, hitPercent: 5 * ctx.level })>0 && ctx.level>5 && (ctx.caster.skills?.[145] ?? 0)>0)
-      applyStatus(ctx.step,ctx.target,'Stun',{source:ctx.caster,level:ctx.level,durationMs:ctx.skill.duration2[ctx.level-1] ?? 0,ratePer10000:(ctx.level-5)*ctx.caster.level*10})
+      applyStatus(ctx.step,ctx.target,'Stun',{source:ctx.caster,level:ctx.level,durationMs:skillLevel(ctx.skill.duration2,ctx.level) ?? 0,ratePer10000:(ctx.level-5)*ctx.caster.level*10})
   }
 })
 
@@ -55,7 +56,7 @@ registerSkill(SKILL.SM_PROVOKE, {
 registerSkill(SKILL.SM_MAGNUM, {
   use(ctx) {
     for (const enemy of enemiesOf(ctx)) weaponHit(ctx, enemy, { ratioPercent: 100 + 20 * ctx.level, hitPercent: 10 * ctx.level })
-    giveStatus(ctx, ctx.caster, ctx.skill.duration2[ctx.level - 1] ?? 0)
+    giveStatus(ctx, ctx.caster, skillLevel(ctx.skill.duration2,ctx.level) ?? 0)
   }
 })
 

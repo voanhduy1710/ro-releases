@@ -1,3 +1,4 @@
+import {skillLevel} from './level.ts'
 import type {Element} from '@ro-idle/game-data'
 import type {Combatant} from '../state/types.ts'
 import {registerSkill,type SkillContext} from './registry.ts'
@@ -18,7 +19,7 @@ type RatioOptions={ratio(level:number,ctx:SkillContext,target:Combatant):number;
 function inflict(ctx:SkillContext,target:Combatant,options:Infliction):void {
   if(target.hp<=0) return
   applyStatus(ctx.step,target,options.status,{source:ctx.caster,level:ctx.level,
-    durationMs:options.durationMs?.(ctx.level,ctx) ?? ctx.skill.duration2[ctx.level-1] ?? 0,
+    durationMs:options.durationMs?.(ctx.level,ctx) ?? skillLevel(ctx.skill.duration2,ctx.level) ?? 0,
     ratePer10000:options.ratePer10000(ctx.level,ctx)})
 }
 function ratioHit(ctx:SkillContext,target:Combatant,options:RatioOptions):number {
@@ -26,7 +27,7 @@ function ratioHit(ctx:SkillContext,target:Combatant,options:RatioOptions):number
   const dealt=ctx.skill.type==='Magic'?magicHit(ctx,target,{ratioPercent}):weaponHit(ctx,target,{ratioPercent,...(options.hitBonus===undefined?{}:{hitPercent:options.hitBonus(ctx.level)})})
   if(dealt>0){
     if(options.inflict!==undefined) inflict(ctx,target,options.inflict)
-    knockBack(ctx.step,target,ctx.skill.knockback[ctx.level-1] ?? 0)
+    knockBack(ctx.step,target,skillLevel(ctx.skill.knockback,ctx.level) ?? 0)
   }
   options.after?.(ctx,target,dealt)
   return dealt
@@ -35,7 +36,7 @@ function ratioHit(ctx:SkillContext,target:Combatant,options:RatioOptions):number
 /** Ids are the reference ids already used by registry.ts; metadata is read from the supplied context. */
 export function ratioSkill(skillId:number,options:RatioOptions):void {
   registerSkill(skillId,{...(options.usableOn===undefined?{}:{usableOn:options.usableOn}),use(ctx){
-    const area=(ctx.skill.splashArea[ctx.level-1] ?? 0)!==0
+    const area=(skillLevel(ctx.skill.splashArea,ctx.level) ?? 0)!==0
     for(const target of area?enemiesOf(ctx):ctx.target===null?[]:[ctx.target]) if(options.usableOn?.(ctx.caster,target)!==false)ratioHit(ctx,target,options)
   }})
 }
@@ -46,7 +47,7 @@ export function statusSkill(skillId:number,options:{status?:string;on?:'self'|'t
     if(name===null) return
     if(options.toggle===true&&hasStatus(ctx.caster,name)){endStatuses(ctx.step,ctx.caster,[name]);return}
     const targets=options.on==='party'?alliesInArea(ctx.enc,ctx.caster,tuning.allyPartyRadius):options.on==='target'?(ctx.target===null?[]:[ctx.target]):[ctx.caster]
-    for(const target of targets) applyStatus(ctx.step,target,name,{source:ctx.caster,level:ctx.level,durationMs:ctx.skill.duration1[ctx.level-1] ?? 0,ratePer10000:options.ratePer10000?.(ctx.level) ?? 10000})
+    for(const target of targets) applyStatus(ctx.step,target,name,{source:ctx.caster,level:ctx.level,durationMs:skillLevel(ctx.skill.duration1,ctx.level) ?? 0,ratePer10000:options.ratePer10000?.(ctx.level) ?? 10000})
   }})
 }
 
@@ -60,7 +61,7 @@ export function groundDamageSkill(skillId:number,options:RatioOptions & {side?:'
     if(interval===undefined||interval<=0) return
     const side=options.side==='both'?'both':ctx.enc.players.includes(ctx.caster)?'monsters':'party'
     placeZone(ctx.step,{skillId,level:ctx.level,ownerId:ctx.caster.id,side,covers:'all',targetId:ctx.target?.id ?? null,row:null,
-      endsAtMs:ctx.nowMs+(ctx.skill.duration1[ctx.level-1] ?? 0),tickMs:interval,nextTickAtMs:ctx.nowMs+Math.min(interval,ctx.skill.duration1[ctx.level-1] ?? interval),hitsLeft:null})
+      endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 0),tickMs:interval,nextTickAtMs:ctx.nowMs+Math.min(interval,skillLevel(ctx.skill.duration1,ctx.level) ?? interval),hitsLeft:null})
   }})
 }
 
@@ -77,14 +78,14 @@ export function trapSkill(skillId:number,options:{damage?(level:number,ctx:Skill
   registerSkill(skillId,{use(ctx){
     const at=ctx.nowMs+tuning.trapArmMs
     placeZone(ctx.step,{skillId,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'monsters':'party',covers:'all',targetId:ctx.target?.id ?? null,row:null,
-      endsAtMs:Math.max(at,ctx.nowMs+(ctx.skill.duration1[ctx.level-1] ?? 0)),tickMs:tuning.trapArmMs,nextTickAtMs:at,hitsLeft:1})
+      endsAtMs:Math.max(at,ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 0)),tickMs:tuning.trapArmMs,nextTickAtMs:at,hitsLeft:1})
   }})
 }
 
 export function supportSkill(skillId:number,options:{status:string;canTarget?(ctx:SkillContext,target:Combatant):boolean;ratePer10000?(level:number,ctx:SkillContext):number}):void {
   registerSkill(skillId,{use(ctx){
     if(ctx.target===null || options.canTarget?.(ctx,ctx.target)===false) return
-    applyStatus(ctx.step,ctx.target,options.status,{source:ctx.caster,level:ctx.level,durationMs:ctx.skill.duration1[ctx.level-1] ?? 0,ratePer10000:options.ratePer10000?.(ctx.level,ctx) ?? 10000})
+    applyStatus(ctx.step,ctx.target,options.status,{source:ctx.caster,level:ctx.level,durationMs:skillLevel(ctx.skill.duration1,ctx.level) ?? 0,ratePer10000:options.ratePer10000?.(ctx.level,ctx) ?? 10000})
   }})
 }
 
@@ -115,7 +116,7 @@ export function songSkill(skillId:number,options:{side:'party'|'monsters';status
 export function miscDamage(ctx:SkillContext,target:Combatant,amount:number,options:{element?:Element;ignoreFlee?:boolean}={}):number {
   const flags=ctx.skill.damageFlags,range:'ranged'|'melee'=skillReachCells(ctx.skill,ctx.level,ctx.caster)>3?'ranged':'melee'
   const kind={type:'misc' as const,range,skill:true}
-  const listed=ctx.skill.element[ctx.level-1]
+  const listed=skillLevel(ctx.skill.element,ctx.level)
   const element=options.element ?? (listed==='Weapon'||listed==='Endowed'||listed==='Random'||listed===undefined?ctx.caster.weapon.element:listed)
   let damage=Math.max(0,Math.trunc(amount))
   if(!options.ignoreFlee&&!flags.includes('IgnoreFlee') && ctx.rng.int(0,99)>=Math.max(5,Math.min(100,80+ctx.caster.hit-fleeUnderAttack(target)))) damage=0
@@ -136,7 +137,7 @@ export function miscDamage(ctx:SkillContext,target:Combatant,amount:number,optio
   if(!flags.includes('IgnoreElement')) damage=elementFix(damage,element,target,ctx.data)
   const mob=target.mobId===null?undefined:ctx.data.mob(target.mobId)
   if(mob?.immunities.misc===true && damage>0) damage=1
-  const hits=ctx.skill.hitCount[ctx.level-1] ?? 1
+  const hits=skillLevel(ctx.skill.hitCount,ctx.level) ?? 1
   damage=hits<0?Math.trunc(damage/-hits)*-hits:damage*hits
   if(mob!==undefined && mob.damageTaken!==100 && damage>0) damage=Math.max(1,Math.trunc(damage*mob.damageTaken/100))
   return reportSkillDamage(ctx,target,damage>0,Math.max(0,damage),'misc')

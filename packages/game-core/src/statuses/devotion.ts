@@ -2,6 +2,7 @@ import type {Combatant} from '../state/types.ts'
 import type {FightStep} from '../fight/world.ts'
 import {statusEntry,type StatusContext} from './registry.ts'
 import {startStatus,endStatuses} from '../fight/status-changes.ts'
+import {skillLevel} from '../skills/level.ts'
 
 const PROTECTIONS=['AutoGuard','Defender','ReflectShield','Endure'] as const
 const IDS={AutoGuard:249,Defender:257,ReflectShield:252,Endure:8}
@@ -10,7 +11,7 @@ export function inheritProtection(step:FightStep,protector:Combatant,target:Comb
   const active=statusEntry(protector.statuses,name)?.[1]
   if(active===undefined)return
   startStatus(step,target,name,{...active,sourceId:protector.id,
-    endsAtMs:step.atMs+(step.data.skill(IDS[name])?.duration1[active.level-1] ?? 0),
+    endsAtMs:step.atMs+(skillLevel(step.data.skill(IDS[name])?.duration1,active.level) ?? 0),
     vals:name==='ReflectShield'?[active.vals?.[0] ?? 10+3*active.level,1]:[...(active.vals ?? [])],
     ...(name==='Endure'&&active.vals?.[0]!==1?{hitsLeft:7}:{})})
 }

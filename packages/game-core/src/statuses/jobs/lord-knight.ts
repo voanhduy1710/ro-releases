@@ -3,6 +3,7 @@ import {applyStatus} from '../engine.ts'
 import {startStatus,endStatuses} from '../../fight/status-changes.ts'
 import {distanceCells} from '../../fight/approach.ts'
 import type {StatusContext} from '../registry.ts'
+import {skillLevel} from '../../skills/level.ts'
 
 /** No-map movement seam: movement impairments delay only a melee monster still approaching. */
 function delayApproach(ctx:StatusContext,percent:number,flatMs=0):void {
@@ -57,7 +58,7 @@ registerStatus('Berserk',{
     if(reason==='death'||self.hp<=0) return
     self.hp=Math.min(self.hp,100)
     if(statusEntry(self.statuses,'Endure')?.[1].vals?.[0]===1)endStatuses(step,self,['Endure'])
-    startStatus(step,self,'Regeneration',{level:10,endsAtMs:step.atMs+(step.data.skill(359)?.duration1[status.level-1] ?? 300000),vals:[0,0,3]})
+    startStatus(step,self,'Regeneration',{level:10,endsAtMs:step.atMs+(skillLevel(step.data.skill(359)?.duration1,status.level) ?? 300000),vals:[0,0,3]})
   }
 })
 registerStatus('Regeneration',{})

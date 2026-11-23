@@ -132,22 +132,22 @@ describe('skills', () => {
   it('imports Bash', () => {
     const bash = skills.find((s) => s.aegisName === 'SM_BASH')
     expect(bash).toMatchObject({ id: 5, name: 'Bash', maxLevel: 10, type: 'Weapon', targetType: 'Attack', status: 'Stun' })
-    expect(bash?.range).toEqual(new Array(10).fill(-1))
-    expect(bash?.element).toEqual(new Array(10).fill('Weapon'))
-    expect(bash?.requires.spCost).toHaveLength(10)
+    expect(bash?.range).toEqual(new Array(13).fill(-1))
+    expect(bash?.element).toEqual(new Array(13).fill('Weapon'))
+    expect(bash?.requires.spCost).toHaveLength(13)
     expect(bash?.requires.spCost[0]).toBe(8)
     expect(bash?.requires.spCost[9]).toBe(15)
   })
 
-  it('gives every per-level value one entry per level', () => {
+  it('gives every per-level value thirteen server entries independently of the learnable cap', () => {
     const stormGust = skills.find((s) => s.aegisName === 'WZ_STORMGUST')
-    expect(stormGust?.castTime).toEqual([6000, 7000, 8000, 9000, 10000, 11000, 12000, 13000, 14000, 15000])
-    expect(stormGust?.afterCastDelay).toEqual(new Array(10).fill(5000))
+    expect(stormGust?.castTime).toEqual([6000, 7000, 8000, 9000, 10000, 11000, 12000, 13000, 14000, 15000,16000,17000,18000])
+    expect(stormGust?.afterCastDelay).toEqual(new Array(13).fill(5000))
     expect(stormGust?.unit).toMatchObject({ intervalMs: 450, target: 'Enemy' })
     for (const skill of skills) {
-      expect(skill.castTime, skill.aegisName).toHaveLength(skill.maxLevel)
-      expect(skill.element, skill.aegisName).toHaveLength(skill.maxLevel)
-      expect(skill.requires.spCost, skill.aegisName).toHaveLength(skill.maxLevel)
+      expect(skill.castTime, skill.aegisName).toHaveLength(13)
+      expect(skill.element, skill.aegisName).toHaveLength(13)
+      expect(skill.requires.spCost, skill.aegisName).toHaveLength(13)
     }
   })
 

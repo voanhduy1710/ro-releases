@@ -1,4 +1,4 @@
-Next: Triển khai Mage jobs (S6), mỗi job một file.
+Next: High Wizard, rồi Sage/Professor; hoàn tất coverage Mage.
 Status: Implementing
 Goal: Xây foundations stage 5 và skill jobs 2/trans theo kế hoạch, loại skip list; giữ game-core pure/deterministic.
 Spec: docs/superpowers/plans/2026-11-23-codex-parallel-work.md
@@ -15,6 +15,7 @@ Executor: Codex
 ## M2: Job lines
 - [done] S5: Knight/Lord Knight/Crusader/Paladin và leftovers; coverage đạt, typecheck và 1.382 tests / 143 files (5 todo). <!-- Executors: Codex -->
 - [doing] S6: Mage jobs, mỗi job một file. <!-- Executors: Codex -->
+- [done] S6a: Skill importer/generated data/getter trên cap, điều phối đã cho phép; typecheck và 1.431 tests / 147 files đạt. Merge risk data-import và game-data types. <!-- Executors: Codex -->
 - [todo] S7: Archer jobs, mỗi job một file. <!-- Executors: Codex -->
 - [todo] S8: Acolyte jobs, mỗi job một file. <!-- Executors: Codex -->
 - [todo] S9: Merchant jobs, mỗi job một file. <!-- Executors: Codex -->
@@ -43,3 +44,4 @@ Executor: Codex
 - S6 Mage leftovers: 6 skills và Thunderstorm zone; 13 focused tests, paid Stone Curse refund. Typecheck và 1.395 tests / 144 files đạt, benchmark 2,10x.
 
 - S6 Wizard: 12 kept skills, 19 reference cases và 8 save cases; typecheck và 1.422 tests / 145 files đạt (5 todo, 50,59 s). High Wizard tiếp theo; metadata trên maxLevel cần phối hợp importer với Claude.
+- S6a: Regenerate game-data thành công; 9 regressions mới, getter pure theo skill_get_lv và requirement cap 13. Full gates: 1.431 tests / 147 files, 5 todo, 56,28 s; không đổi written save v2.

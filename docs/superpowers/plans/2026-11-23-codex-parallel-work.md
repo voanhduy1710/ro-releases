@@ -136,6 +136,7 @@ the asset work. Implementation stays on `codex-parallel`, with no edits in Claud
 | S4 | Task 4: generic handlers, passive hooks, test kit, coverage and handler failure isolation | `skills/{generic,passives,testkit,coverage.test}.ts`, registry extensions |
 | S5 | Task 6: Swordman line | one job per `skills/second/{knight,lord-knight,crusader,paladin}.ts`, corresponding `statuses/jobs/*`, tests; first-job leftovers in the Swordman files |
 | S6 | Task 7: Mage line | `skills/second/{wizard,high-wizard,sage,professor}.ts`, corresponding statuses/tests; Mage leftovers |
+| S6a | Above-cap reference metadata, coordinator approved 2026-11-23 | `tools/data-import/src/skills.ts`, adjacent tests, generated `packages/game-data/data` skill output and skill types, `game-core/src/skills/level.ts`, metadata-read call sites and tests; exact parseNode and skill_get_lv parity |
 | S7 | Task 8: Archer line | `skills/second/{hunter,sniper,bard,clown,dancer,gypsy}.ts`, corresponding statuses/tests; Archer leftovers |
 | S8 | Task 9: Acolyte line | `skills/second/{priest,high-priest,monk,champion}.ts`, corresponding statuses/tests; Acolyte leftovers |
 | S9 | Task 10: Merchant line | `skills/second/{blacksmith,whitesmith,alchemist,creator}.ts`, corresponding statuses/tests; Merchant leftovers |
@@ -435,3 +436,21 @@ than embed its 1,024 numbers in each sheet JSON. Do not alter asset code during 
   thirteen stored levels, while the current importer emits only maxLevel entries. A later foundation correction
   must preserve actual monster levels and source metadata rather than silently clamping or guessing elements;
   importer changes remain Claude-owned, so this boundary needs coordination before changing that tool.
+- Coordinator approved S6a: Claude's importer work concerns cards, not skills.ts; claim the narrow skill import,
+  generated skill shape and pure getter correction before continuing High Wizard. Data-import and game-data
+  types are now explicit merge risks against parallel-claude; no card importer changes are included.
+
+### S6a complete: above-cap server skill metadata
+
+- Skill import now fills thirteen numeric storage levels with the reference's periodic-difference detection,
+  descending floor and final-value fallback; element lists preserve unlisted Neutral slots. JSON field names,
+  zero-based indexing and player maxLevel stay stable. Generated game-data was regenerated successfully and
+  remains ignored by the repository. New docs/formulas section cites parseNode and skill_get_lv source lines.
+- One pure core getter reproduces the source's separate signed integer halves past thirteen, including its
+  half-step offset, for metadata and elements. All existing level-dependent skill metadata reads now use it;
+  paid requirements retain the separate level-thirteen cap. The real level still reaches damage formulas.
+- Nine new tests include real Fire Bolt 20, Jupitel Thunder 20 and Storm Gust 20, plus periodic/nonlinear imports,
+  negative/floored values, sparse element lists and integer rounding. Full typecheck exit 0 and full suite
+  **1,431 / 147 files, five todo**, 56.28 seconds. No save schema/version change; High Wizard is next.
+- Merge risks vs parallel-claude: skill importer, game-data skill type documentation, shared core metadata-read
+  call sites, and the requirement cap. Claude's card importer was not changed; regenerate data after integration.

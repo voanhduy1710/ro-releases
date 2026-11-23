@@ -3,6 +3,7 @@ import type { FightStep } from '../fight/world.ts'
 import { endStatuses, startStatus } from '../fight/status-changes.ts'
 import { registerStatus } from '../statuses/registry.ts'
 import { removeZone } from './zones.ts'
+import {skillLevel} from './level.ts'
 
 function active(fighter:Combatant,name:string):boolean {return Object.keys(fighter.statuses).some(key=>key.toLowerCase()===name.toLowerCase())}
 const bardJobs=new Set(['Bard','Clown']),dancerJobs=new Set(['Dancer','Gypsy'])
@@ -29,7 +30,7 @@ export function startPerformance(step:FightStep,performer:Combatant,skillId:numb
   if(ensemble && partner===null) return false
   // Reference skill.cpp:8069 truncates the average; never substitute the skill's maximum level.
   const used=partner===null?level:Math.trunc((level+(partner.skills?.[skillId] ?? 0))/2)
-  const duration=skill.duration1[used-1] ?? skill.duration1.at(-1) ?? 0
+  const duration=skillLevel(skill.duration1,used) ?? 0
   if(duration<=0) return false
   for(const [self,other] of partner===null?[[performer,performer]]:[[performer,partner],[partner,performer]]){
     startStatus(step,self!,'Dancing',{level:used,endsAtMs:step.atMs+duration,nextTickAtMs:step.atMs+1000,

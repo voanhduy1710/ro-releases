@@ -70,8 +70,10 @@ export type SkillUnit = {
 }
 
 /**
- * One skill. Every `number[]` here has one entry per skill level: index 0 is level 1.
- * Times are milliseconds.
+ * One skill. Level arrays store thirteen server levels, independently of the learnable maxLevel; index 0
+ * is level 1. The JSON field names and array values within the old range remain compatible. Numeric arrays
+ * use reference parseNode pattern filling; Element lists leave unlisted levels Neutral. Core skillLevel
+ * reproduces skill_get_lv beyond thirteen; paid requirements cap at thirteen. Times are milliseconds.
  */
 export type Skill = {
   id: number

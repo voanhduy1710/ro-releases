@@ -1,3 +1,4 @@
+import {skillLevel} from '../level.ts'
 import {registerSkill,type SkillContext} from '../registry.ts'
 import {miscDamage} from '../generic.ts'
 import {weaponHit,healFighter} from '../pipeline.ts'
@@ -27,7 +28,7 @@ function status(ctx:SkillContext,target:Combatant,name:string,level:number,durat
 }
 // ref: skill.cpp:7175-7293, exactly thirteen friendly and ten hostile outcomes.
 function friendly(ctx:SkillContext,target:Combatant):void {
-  const duration=ctx.skill.duration2[ctx.level-1] ?? 60000
+  const duration=skillLevel(ctx.skill.duration2,ctx.level) ?? 60000
   switch(ctx.rng.int(0,12)){
     case 0:healFighter(ctx,target,ctx.rng.int(1000,9999));break
     case 1:endStatuses(ctx.step,target,Object.keys(target.statuses).filter(name=>{const flags=ctx.data.status(name)?.flags;return !flags?.includes('NoClearbuff')&&(flags?.includes('Debuff')||flags?.includes('RemoveOnRefresh'))}));break
@@ -69,8 +70,8 @@ registerZone(369,{tick(ctx){
 registerSkill(369,{use(ctx){
   if(hasStatus(ctx.caster,'Gospel')){endStatuses(ctx.step,ctx.caster,['Gospel']);return}
   const zone=placeZone(ctx.step,{skillId:369,level:ctx.level,ownerId:ctx.caster.id,side:'both',covers:'all',targetId:null,row:null,
-    endsAtMs:ctx.nowMs+(ctx.skill.duration1[ctx.level-1] ?? 60000),tickMs:ctx.skill.unit?.intervalMs ?? 10000,nextTickAtMs:ctx.nowMs+(ctx.skill.unit?.intervalMs ?? 10000),hitsLeft:null})
+    endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 60000),tickMs:ctx.skill.unit?.intervalMs ?? 10000,nextTickAtMs:ctx.nowMs+(ctx.skill.unit?.intervalMs ?? 10000),hitsLeft:null})
   if(zone===null)return
   endStatuses(ctx.step,ctx.caster,Object.keys(ctx.caster.statuses).filter(name=>!ctx.data.status(name)?.flags.includes('NoClearbuff')))
-  status(ctx,ctx.caster,'Gospel',ctx.level,ctx.skill.duration1[ctx.level-1] ?? 60000,[1])
+  status(ctx,ctx.caster,'Gospel',ctx.level,skillLevel(ctx.skill.duration1,ctx.level) ?? 60000,[1])
 }})
