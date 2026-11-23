@@ -9,6 +9,7 @@ import { statusEntry } from '../statuses/registry.ts'
  */
 export function canAttack(fighter: Combatant, data: GameData): boolean {
   if (fighter.outOfAmmo === true) return false
+  if(statusEntry(fighter.statuses,'Gravitation')?.[1].vals?.[1]===1)return false
   if(statusEntry(fighter.statuses,'Hiding')!==undefined) return false
   const dancing=statusEntry(fighter.statuses,'Dancing')?.[1]
   if(dancing!==undefined && (dancing.sourceId===fighter.id || dancing.sourceId==null || statusEntry(fighter.statuses,'Longing')===undefined)) return false

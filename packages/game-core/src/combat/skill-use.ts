@@ -34,4 +34,6 @@ export type SkillUse = {
   hybridPhysical?:boolean
   /** Added after the MATK ratio and before gear/MDEF (Fire Pillar, battle.cpp:5999-6000). */
   magicFlatBonus?:number
+  /** BF_WEAPON with a MATK base roll (Stave Crasher, battle.cpp:4150). */
+  matkBase?:boolean
 }

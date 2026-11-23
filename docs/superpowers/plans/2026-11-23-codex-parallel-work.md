@@ -137,10 +137,10 @@ the asset work. Implementation stays on `codex-parallel`, with no edits in Claud
 | S5 | Task 6: Swordman line | one job per `skills/second/{knight,lord-knight,crusader,paladin}.ts`, corresponding `statuses/jobs/*`, tests; first-job leftovers in the Swordman files |
 | S6 | Task 7: Mage line | `skills/second/{wizard,high-wizard,sage,professor}.ts`, corresponding statuses/tests; Mage leftovers |
 | S6a | Above-cap reference metadata, coordinator approved 2026-11-23 | `tools/data-import/src/skills.ts`, adjacent tests, generated `packages/game-data/data` skill output and skill types, `game-core/src/skills/level.ts`, metadata-read call sites and tests; exact parseNode and skill_get_lv parity |
-| S7 | Task 8: Archer line | `skills/second/{hunter,sniper,bard,clown,dancer,gypsy}.ts`, corresponding statuses/tests; Archer leftovers |
+| S7 | Task 8: Archer line — transferred to Opus 2026-11-24 | Released: `skills/second/{hunter,sniper,bard,clown,dancer,gypsy}.ts`, corresponding statuses/tests; Archer leftovers |
 | S8 | Task 9: Acolyte line | `skills/second/{priest,high-priest,monk,champion}.ts`, corresponding statuses/tests; Acolyte leftovers |
-| S9 | Task 10: Merchant line | `skills/second/{blacksmith,whitesmith,alchemist,creator}.ts`, corresponding statuses/tests; Merchant leftovers |
-| S10 | Task 11: Thief line | `skills/second/{assassin,assassin-cross,rogue,stalker}.ts`, corresponding statuses/tests; Thief leftovers |
+| S9 | Task 10: Merchant line — transferred to Opus 2026-11-24 | Released: `skills/second/{blacksmith,whitesmith,alchemist,creator}.ts`, corresponding statuses/tests; Merchant leftovers |
+| S10 | Task 11: Thief line — transferred to Opus 2026-11-24 | Released: `skills/second/{assassin,assassin-cross,rogue,stalker}.ts`, corresponding statuses/tests; Thief leftovers |
 
 Contract Part A applies throughout: deterministic RNG, integer reference arithmetic, no script interpretation
 or external I/O in game-core. Every nontrivial skill formula gets a reference-valued regression. A registered
@@ -454,3 +454,32 @@ than embed its 1,024 numbers in each sheet JSON. Do not alter asset code during 
   **1,431 / 147 files, five todo**, 56.28 seconds. No save schema/version change; High Wizard is next.
 - Merge risks vs parallel-claude: skill importer, game-data skill type documentation, shared core metadata-read
   call sites, and the requirement cap. Claude's card importer was not changed; regenerate data after integration.
+
+### Ownership update: 2026-11-24
+
+- Coordinator transferred S7/S9/S10 (all Archer, Merchant and Thief jobs/carry-over) to the Opus worker in
+  opus-skills, based on 8a7955c. Codex releases these jobs; its remaining job claim is High Wizard, Sage,
+  Professor, Priest, Monk, High Priest and Champion. Hub edits stay minimal for the later merge.
+- Opus starts before a5fa8ac; integrate its metadata reads with skills/level.ts and regenerate game-data after
+  merging. Shared helpers/hooks and coverage/all.ts are expected merge surfaces. No Opus files are edited here.
+
+### S6 checkpoint: High Wizard
+
+- Implemented all six High Wizard skills in second/high-wizard.ts and statuses/jobs/high-wizard.ts. Soul Drain
+  adds its reference max-SP rate and restores SP only on targeted magic kills (including targeted splash kills).
+  Stave Crasher rolls MATK through weapon size/DEF/refine and weapon then Neutral element tables. Napalm Vulcan
+  divides MATK by target count before its 125% ratio and hit multiplication, then applies its Curse chance.
+- Magic Power preserves ready/activated states: the next offensive magic cast activates its MATK bonus, and the
+  following offensive magic cast ends it. Ground pulses retain the active bonus until another cast. Imported
+  optional CastTimeFlags keep Mystical Amplification's 700ms independent of DEX/general item bonuses while
+  retaining per-skill bonuses; generated data was regenerated.
+- Ganbantein uses its 80% success rate, refunds failed gemstone consumption, and removes the oldest terrain zone
+  owned by an enemy. Gravitation uses fixed damage and the reference ASPD slow, excludes normal attacks during
+  its channel and bypasses final protections. Actual HP loss, including fixed redirected damage, ends its zone;
+  blocked hits preserve the channel. The new HP-loss hook is filtered in the existing derived status cache.
+- Eighteen reference-valued regressions pass, including one observed red/green fixed-damage channel case.
+  Full typecheck exit 0; full suite **1,449 / 148 files, five todo**, 66.46 seconds. Save version remains v2.
+  Sage and Professor remain in the Mage line.
+- Merge risks: cast-start/actual-HP-loss status hooks, passive skill-kill hooks, optional cast flags/context
+  autocast marker, MATK-based weapon base, Gravitation bypass/channel restriction, and the released Opus claims.
+  Hub imports/coverage changes are one line each; no released job implementation files were changed.

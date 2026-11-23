@@ -17,7 +17,8 @@ import { skillHandler } from './registry.ts'
 import type { SkillContext } from './registry.ts'
 import { applyStatus, hasStatus, statusBlocks } from '../statuses/engine.ts'
 import { tuning } from '../tuning.ts'
-import { statusEntry, type IncomingHit } from '../statuses/registry.ts'
+import { statusEntry, visitStatusHandlers, type IncomingHit } from '../statuses/registry.ts'
+import {passiveSkillKill} from './passives.ts'
 import { canBeTargeted, reveal } from './hiding.ts'
 import { ensemblePartner } from './performance.ts'
 import {disableSkill,runSkillHandler,skillDisabled} from './failure.ts'
@@ -44,6 +45,7 @@ type SkillAction = Extract<RuleAction, { kind: 'skill' }>
  * nothing at all from DEX 150 (`skill_castfix`, reference/src/map/skill.cpp:10122-10140, Pre-Renewal).
  */
 export function castTimeMs(skill: Skill, level: number, dex: number): number {
+  if(skill.castTimeFlags?.includes('IgnoreDex'))return skillLevel(skill.castTime,level) ?? 0
   const scale = CAST_DEX_SCALE - dex
   if (scale <= 0) return 0
   return Math.trunc(((skillLevel(skill.castTime,level) ?? 0) * scale) / CAST_DEX_SCALE)
@@ -55,18 +57,19 @@ export function castTimeMs(skill: Skill, level: number, dex: number): number {
  * step in single precision, and so does this.
  */
 export function castMsOf(caster: Combatant, skill: Skill, level: number): number {
-  const scale = CAST_DEX_SCALE - caster.stats.dex
+  const flags=skill.castTimeFlags ?? [],ignoreStatus=flags.includes('IgnoreStatus')
+  const scale = flags.includes('IgnoreDex')?CAST_DEX_SCALE:CAST_DEX_SCALE - caster.stats.dex
   if (scale <= 0) return 0
   let time = ((skillLevel(skill.castTime,level) ?? 0) * scale) / CAST_DEX_SCALE
   if (caster.kind === 'player') {
     time += (time * modifierExactly(caster.bonuses, 'castTimePercent', skill.id)) / 100
-    const general = modifierExactly(caster.bonuses, 'castTimePercent', 'All') - (statusValue(caster,'Poembragi',0) ?? 0)
+    const general = (flags.includes('IgnoreItemBonus')?0:modifierExactly(caster.bonuses, 'castTimePercent', 'All')) - (ignoreStatus?0:statusValue(caster,'Poembragi',0) ?? 0)
     if (general !== 0) time *= Math.fround(1 - Math.fround(-general / 100))
   }
-  if (hasStatus(caster,'Memorize')) time -= time * 50 / 100
-  const slow=statusValue(caster,'Slowcast',0)
+  if (!ignoreStatus&&hasStatus(caster,'Memorize')) time -= time * 50 / 100
+  const slow=ignoreStatus?undefined:statusValue(caster,'Slowcast',0)
   if (slow !== undefined) time += time * slow / 100
-  const suffragium=statusValue(caster,'Suffragium',0)
+  const suffragium=ignoreStatus?undefined:statusValue(caster,'Suffragium',0)
   if (suffragium !== undefined) time -= time * suffragium / 100
   return Math.max(Math.trunc(time), 0)
 }
@@ -211,6 +214,7 @@ export function beginSkill(step: FightStep, caster: Combatant, character: Charac
   const targetId = aimOf(skill, action) === 'self' ? caster.id : (pickTarget(step.enc, caster,step.data,isArea(skill,action.level))?.id ?? caster.id)
   const castMs = castMsOf(caster, skill, action.level)
   const cast = { skillId: skill.id, level: action.level, targetId, startedAtMs: step.atMs, defenseReduction:skill.castDefenseReduction }
+  runSkillHandler(step,skill.id,()=>visitStatusHandlers(caster,(handler,status,name)=>handler.onCastStart?.({step,self:caster,status,name},skill)))
   // The reference consumes these at cast start even if the eventual cast is interrupted.
   endStatuses(step,caster,['Suffragium'])
   const memorize=Object.entries(caster.statuses).find(([name])=>name.toLowerCase()==='memorize')
@@ -342,6 +346,8 @@ function hitCountOf(ctx: SkillContext): number {
 }
 
 export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boolean, damage: number, kind?:IncomingHit['kind']): number {
+  const alive=target.hp>0
+  if(statusEntry(ctx.caster.statuses,'Gravitation')?.[1].vals?.[1]===1&&ctx.skill.id!==484&&ctx.autocast!==true)damage=0
   const area=(skillLevel(ctx.skill.splashArea,ctx.level) ?? 0)!==0 || ctx.skill.unit!==null
   if(area && hit) reveal(ctx.step,target)
   const incoming:IncomingHit={sourceId:ctx.caster.id,amount:damage,kind:kind ?? (ctx.skill.type==='Magic'?'magic':ctx.skill.type==='Misc'?'misc':'weapon'),ranged:skillReachCells(ctx.skill,ctx.level,ctx.caster)>3,skillId:ctx.skill.id,blocked:false}
@@ -362,6 +368,7 @@ export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boo
     killed: target.hp <= 0
   })
   reportDeath(ctx.step, target)
+  if(alive&&target.hp<=0&&damage>0)passiveSkillKill(ctx,target)
   return damage
 }
 
@@ -373,7 +380,7 @@ export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boo
 export function weaponHit(
   ctx: SkillContext,
   target: Combatant,
-  options: { ratioPercent: number; hitPercent?: number; flatBonus?: number;fixedDamage?:number;defenseBeforeRatio?:boolean }
+  options: { ratioPercent: number; hitPercent?: number; flatBonus?: number;fixedDamage?:number;defenseBeforeRatio?:boolean;matkBase?:boolean }
 ): number {
   const hit = rollToHit(ctx.caster, target, ctx.rng, options.hitPercent === undefined ? undefined : { percent: options.hitPercent })
   const use: SkillUse = {
@@ -384,7 +391,8 @@ export function weaponHit(
     element: elementOf(ctx),
     ...(options.flatBonus === undefined ? {} : { flatBonus: options.flatBonus }),
     ...(options.fixedDamage===undefined?{}:{fixedDamage:options.fixedDamage}),
-    ...(options.defenseBeforeRatio===undefined?{}:{defenseBeforeRatio:options.defenseBeforeRatio})
+    ...(options.defenseBeforeRatio===undefined?{}:{defenseBeforeRatio:options.defenseBeforeRatio}),
+    ...(options.matkBase===undefined?{}:{matkBase:options.matkBase})
   }
   const dealsOnMiss = options.flatBonus !== undefined
   const damage = hit || dealsOnMiss ? physicalDamage(ctx.caster, target, { critical: false, skill: use, missed: !hit }, ctx.rng, ctx.data) : 0

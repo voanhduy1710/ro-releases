@@ -1,4 +1,4 @@
-Next: High Wizard, rồi Sage/Professor; hoàn tất coverage Mage.
+Next: Sage/Professor; hoàn tất coverage Mage, rồi bốn jobs Acolyte.
 Status: Implementing
 Goal: Xây foundations stage 5 và skill jobs 2/trans theo kế hoạch, loại skip list; giữ game-core pure/deterministic.
 Spec: docs/superpowers/plans/2026-11-23-codex-parallel-work.md
@@ -16,10 +16,10 @@ Executor: Codex
 - [done] S5: Knight/Lord Knight/Crusader/Paladin và leftovers; coverage đạt, typecheck và 1.382 tests / 143 files (5 todo). <!-- Executors: Codex -->
 - [doing] S6: Mage jobs, mỗi job một file. <!-- Executors: Codex -->
 - [done] S6a: Skill importer/generated data/getter trên cap, điều phối đã cho phép; typecheck và 1.431 tests / 147 files đạt. Merge risk data-import và game-data types. <!-- Executors: Codex -->
-- [todo] S7: Archer jobs, mỗi job một file. <!-- Executors: Codex -->
+- [partial] S7: Đã chuyển claim Archer jobs/carry-over sang Opus, điều phối ngày 2026-11-24; Codex không triển khai.
 - [todo] S8: Acolyte jobs, mỗi job một file. <!-- Executors: Codex -->
-- [todo] S9: Merchant jobs, mỗi job một file. <!-- Executors: Codex -->
-- [todo] S10: Thief jobs, mỗi job một file. <!-- Executors: Codex -->
+- [partial] S9: Đã chuyển claim Merchant jobs/carry-over sang Opus, điều phối ngày 2026-11-24; Codex không triển khai.
+- [partial] S10: Đã chuyển claim Thief jobs/carry-over sang Opus, điều phối ngày 2026-11-24; Codex không triển khai.
 
 ## Evidence
 - Claim trước implementation; nhánh codex-parallel, asset HEAD d78e817. Không sửa workspace Claude.
@@ -45,3 +45,4 @@ Executor: Codex
 
 - S6 Wizard: 12 kept skills, 19 reference cases và 8 save cases; typecheck và 1.422 tests / 145 files đạt (5 todo, 50,59 s). High Wizard tiếp theo; metadata trên maxLevel cần phối hợp importer với Claude.
 - S6a: Regenerate game-data thành công; 9 regressions mới, getter pure theo skill_get_lv và requirement cap 13. Full gates: 1.431 tests / 147 files, 5 todo, 56,28 s; không đổi written save v2.
+- S6 High Wizard: 6 skills, 18 reference regressions; typecheck và 1.449 tests / 148 files đạt (5 todo, 66,46 s). Claim Archer/Merchant/Thief đã chuyển Opus; còn Sage/Professor và bốn jobs Acolyte.

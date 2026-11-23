@@ -107,7 +107,7 @@ export function physicalDamageByHand(
   const fireBonus = isPlayer && attacker.statuses[STATUS.weaponElement] !== undefined
   const missed = opts.missed === true
   let plain = fireBonus && skill !== undefined && !missed ? baseDamage(attacker, defender, 'right', false, rng, data) : 0
-  let right = missed ? 0 : skill?.fixedDamage ?? baseDamage(attacker, defender, 'right', opts.critical, rng, data)
+  let right = missed ? 0 : skill?.fixedDamage ?? (skill?.matkBase===true?magicWeaponBase(attacker,defender,rng,data):baseDamage(attacker, defender, 'right', opts.critical, rng, data))
   let left = dualLeft ? baseDamage(attacker, defender, 'left', opts.critical, rng, data) : 0
   if (fireBonus && skill === undefined) plain = right
 
@@ -177,6 +177,7 @@ export function physicalDamageByHand(
     skill === undefined && (attacker.kind === 'monster' || attacker.kind === 'pet' || attacker.kind === 'homunculus')
   if (!attack.ignoreElement && !skipsTable && (right > 0 || left > 0)) {
     right = elementFix(right, rightElement, defender, data)
+    if(skill?.skillId===365)right=elementFix(right,'Neutral',defender,data) // battle.cpp:3693-3698
     if (dualLeft) left = elementFix(left, attacker.leftWeapon?.element ?? 'Neutral', defender, data)
   }
   // The reference leaves the bare right hand of someone with a weapon in the left hand only unfloored, so it can
@@ -302,6 +303,18 @@ function masteryDamage(attacker: Combatant, defender: Combatant, weaponType: Wea
  * 6. + over-refine damage: 1 up to the weapon's over-refine value.
  * 7. On a critical, + the gear's critical damage percentage.
  */
+/** battle.cpp:2531-2543,2566-2580,2623-2630: MATK replaces weapon/base ATK, retaining size and weapon extras. */
+function magicWeaponBase(attacker:Combatant,defender:Combatant,rng:Rng,data:GameData):number {
+  let damage=attacker.matkMin
+  if(attacker.matkMax>attacker.matkMin)damage+=rng.int(0,attacker.matkMax-attacker.matkMin-1)
+  if(attacker.kind==='player'){
+    if(!hasBonus(attacker.bonuses,'ignoreSizePenalty'))damage=Math.trunc(damage*(data.sizeModifier(attacker.weapon.type,defender.size) ?? 100)/100)
+    const over=refineBonus(attacker.bonuses).weaponOverRefine
+    if(over>0)damage+=rng.int(1,over)
+  }
+  return damage
+}
+
 function baseDamage(
   attacker: Combatant,
   defender: Combatant,

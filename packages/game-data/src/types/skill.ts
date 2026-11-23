@@ -108,6 +108,8 @@ export type Skill = {
   /** Percent of defence lost while casting. */
   castDefenseReduction: number
   castTime: number[]
+  /** Reference CastTimeFlags; absent in older generated bundles. */
+  castTimeFlags?:string[]
   /** After the skill, time before any other skill can be used. */
   afterCastDelay: number[]
   /** After the skill, time before the character can move. */

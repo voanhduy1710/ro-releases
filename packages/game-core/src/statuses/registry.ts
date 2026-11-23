@@ -19,6 +19,8 @@ export type OutgoingHit = { targetId: string; amount: number; kind: 'weapon'|'ma
  * each time the fighter is worked out again. Stage 3 has only timed buffs; stage 5 adds hooks for ailments.
  */
 export type StatusHandler = {
+  onCastStart?(ctx:StatusContext,skill:import('@ro-idle/game-data').Skill):void
+  onHpTaken?(ctx:StatusContext,source:Combatant,amount:number):void
   bonuses?(status:CombatantStatus):ResolvedBonusEffect[]
   priority?:number
   started?(ctx:StatusContext):void
@@ -69,7 +71,7 @@ export function statusTickMs(handler:StatusHandler,status:CombatantStatus):numbe
 }
 let revision=0
 type ActiveEntry=[string,StatusHandler,CombatantStatus]
-type ActiveHandlers={revision:number;entries:ActiveEntry[];normal:ActiveEntry[];replacements:ActiveEntry[];attackPercent:number;weaponRatio:number}
+type ActiveHandlers={revision:number;entries:ActiveEntry[];normal:ActiveEntry[];replacements:ActiveEntry[];hpTaken:ActiveEntry[];attackPercent:number;weaponRatio:number}
 const activeCache=new WeakMap<Statuses,ActiveHandlers>()
 
 /** Adds a status. The order of registration is the order in which statuses change a player's stats. */
@@ -93,7 +95,7 @@ function activeFor(statuses:Statuses):ActiveHandlers {
     entries.sort((a,b)=>(a[1].priority ?? 0)-(b[1].priority ?? 0))
     let attackPercent=100,weaponRatio=0
     for(const [,handler,status] of entries){attackPercent+=handler.attackPercent?.(status) ?? 0;weaponRatio+=handler.weaponRatioBonus?.(status) ?? 0}
-    cached={revision,entries,normal:entries.filter(([,handler])=>handler.onNormalAttack!==undefined),replacements:entries.filter(([,handler])=>handler.replaceNormalAttack!==undefined),attackPercent,weaponRatio};activeCache.set(statuses,cached)
+    cached={revision,entries,normal:entries.filter(([,handler])=>handler.onNormalAttack!==undefined),replacements:entries.filter(([,handler])=>handler.replaceNormalAttack!==undefined),hpTaken:entries.filter(([,handler])=>handler.onHpTaken!==undefined),attackPercent,weaponRatio};activeCache.set(statuses,cached)
   }
   return cached
 }
@@ -108,6 +110,10 @@ export function visitNormalAttackHandlers(fighter:Combatant,use:(handler:StatusH
 }
 export function visitAttackReplacements(fighter:Combatant,use:(handler:StatusHandler,status:CombatantStatus,name:string)=>void):void {
   for(const [name,handler,status] of activeFor(fighter.statuses).replacements)if(fighter.statuses[name]===status)use(handler,status,name)
+}
+
+export function visitHpTakenHandlers(fighter:Combatant,use:(handler:StatusHandler,status:CombatantStatus,name:string)=>void):void {
+  for(const [name,handler,status] of activeFor(fighter.statuses).hpTaken)if(fighter.statuses[name]===status)use(handler,status,name)
 }
 
 /** Reuses derived handler lookup instead of allocating status lists on every incoming/outgoing hit. */

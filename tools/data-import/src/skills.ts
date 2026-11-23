@@ -58,6 +58,7 @@ function toSkill(row: YamlRow, report: Report, items: NameIndex): Skill {
     castInterruptible: bool(row, 'CastCancel', true),
     castDefenseReduction: num(row, 'CastDefenseReduction', 0),
     castTime: levels(row, 'CastTime', 'Time'),
+    castTimeFlags: enabledKeys(row,'CastTimeFlags'),
     afterCastDelay: levels(row, 'AfterCastActDelay', 'Time'),
     afterCastWalkDelay: levels(row, 'AfterCastWalkDelay', 'Time'),
     duration1: levels(row, 'Duration1', 'Time'),

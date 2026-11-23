@@ -5,7 +5,7 @@ import { endStatuses } from './status-changes.ts'
 import { countAttackers, isOnPlayerSide } from './targeting.ts'
 import type { FightStep } from './world.ts'
 import { zoneHit } from '../skills/zones.ts'
-import { visitStatusHandlers, type IncomingHit } from '../statuses/registry.ts'
+import { visitStatusHandlers, visitHpTakenHandlers, type IncomingHit } from '../statuses/registry.ts'
 import {endDevotionsFrom} from '../statuses/devotion.ts'
 
 /**
@@ -16,7 +16,7 @@ import {endDevotionsFrom} from '../statuses/devotion.ts'
 export function hurt(step: FightStep, source: Combatant, target: Combatant, damage: number, hit?:IncomingHit): number {
   if(damage<=0 || target.hp<=0) return 0
   const incoming=hit ?? {sourceId:source.id,amount:damage,kind:'weapon',ranged:source.attackRangeCells>3,skillId:null,blocked:false}
-  const bypass=incoming.skillId===367 // Pre-renewal Pressure bypasses cell/status protection (battle.cpp).
+  const bypass=incoming.skillId===367||incoming.skillId===484 // Pre-renewal Pressure/Gravitation (battle.cpp:1704).
   let resolved:IncomingHit=bypass?incoming:zoneHit(step,target,incoming)
   if(!bypass)visitStatusHandlers(target,(handler,status,name)=>{
     if(!resolved.blocked&&handler.onDamageTaken!==undefined) resolved=handler.onDamageTaken({step,self:target,name,status},resolved)
@@ -35,6 +35,7 @@ function takeHp(step:FightStep,source:Combatant,target:Combatant,amount:number):
   if (taken <= 0) return 0
   target.hp -= taken
   recordDamage(step, source, target, taken)
+  visitHpTakenHandlers(target,(handler,status,name)=>handler.onHpTaken?.({step,self:target,status,name},source,taken))
   breakCast(step, target)
   // Reference status.yml RemoveOnDamaged flags are shared by Freeze, Stone, Sleep and later skills.
   endStatuses(step,target,Object.keys(target.statuses).filter((name)=>step.data.status(name)?.flags.includes('RemoveOnDamaged')))

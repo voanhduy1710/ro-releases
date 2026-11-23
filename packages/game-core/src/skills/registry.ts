@@ -24,6 +24,7 @@ export type SkillContext = {
   step: FightStep
   /** Refund an item cost already paid by this cast; absent in contexts that paid none. */
   refundItem?(itemId:number,amount:number):void
+  autocast?:boolean
 }
 
 /** The behaviour of one active skill, registered under its id (contract A5). */
