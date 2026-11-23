@@ -121,3 +121,42 @@ Appended per job.
   Maximize), `combat/hit.ts` (Weaponry Research hit, always-hit option), `skills/pipeline.ts` (Dubious
   Salesmanship, `requiredItems`, `weaponHit` ignoreFlee; conflict with `itemNeed` resolved by composing both),
   `items/consumables.ts` (Potion Research), `skills/all.ts`, `coverage.test.ts`.
+
+### Thief leftovers + Assassin (9bd9412), Rogue (c6e688a), Assassin Cross (580d3fd), Stalker (06af538), coverage (c072295), shield fix (2e5cab9), review fix (7273452)
+
+- Thief: Steal, Hiding, Envenom poison chance, Detoxify, Sand Attack, Throw Stone. Assassin: Righthand/Lefthand
+  Mastery, Katar Mastery, Sonic Acceleration, Cloaking, Sonic Blow, Grimtooth, Enchant Poison, Poison React, Venom
+  Dust, Venom Splasher, Venom Knife. Rogue: Snatcher, Steal Coin, Back Stab, Raid, four Strips, Intimidate (damage
+  only), Compulsion Discount, Plagiarism, Close Confine. Assassin Cross: Advanced Katar Mastery, EDP, Soul Breaker,
+  Meteor Assault. Stalker: Chase Walk, Reject Sword, Preserve, Full Strip. 61 new tests; Thief coverage on.
+- Plagiarism: optional persisted `Character.copiedSkill`, validated, normalized by new pure idempotent
+  `save/normalize-copied-skill.ts` called from `save/serialize.ts`; written save stays v2. Copyable set = the
+  76 Plagiarism-true ids of `db/pre-re/skill_db.yml`.
+- Integration: the Thief branch was rebased onto the Merchant line; one item helper (`requiredItems` + `itemNeed`,
+  Throw Stone's no-stone rule inside it); Strip statuses registered once in `statuses/jobs/rogue.ts`
+  (Merchant's duplicates removed from `statuses/gear-break.ts`; Meltdown strips now also really lower monster
+  shield DEF / helm INT); shield-requiring skills refused under Stripshield/BrokenShield.
+- ⚠️ Plan defaults: `throwStoneNeedsStone = false`; a stripped player piece returns when the strip ends (reference
+  unequips for good); Steal ignores the drop-rate setting; Back Stab "behind" = target not aiming at the Rogue or
+  Rogue hidden; Compulsion Discount uses the account-wide best level like Discount (party scope needs shop
+  changes); Intimidate has no teleport.
+- Review (Sonnet), fixed in 7273452: Throw Stone deals 30 from non-players (battle.cpp:6343-6347); Back Stab and
+  Venom Splasher use `ignoreFlee` so the perfect-hit roll is consumed in reference order (`alwaysHits` removed);
+  `Ankle` was registered twice (Codex's Lord Knight and Hunter) — Hunter now reuses Codex's single registration.
+- Merge risks: `skills/pipeline.ts` (weaponHit `outcome`/`usesAmmo`, Chase Walk/Cloaking rules, copied-skill
+  level, plagiarize hook), `skills/passives.ts` (`attackLanded` hook), `fight/damage.ts`, `combat/physical.ts`
+  (ammo skills, dual-wield percents, `statusNormalRatioBonus`, EDP, general Watk_Element), `combat/modifiers.ts`,
+  `combat/skill-use.ts`, `skills/generic.ts` (`miscAmount`), `statuses/registry.ts` (`normalRatioBonus`),
+  `fight/world.ts` + `engine/fight-world.ts` (`giveZeny`, `copySkill`, stripped/broken shield),
+  `equipment/worn.ts` (`stripped()`), `rules/skill-rules.ts`, `shop/shop.ts`, `state/types.ts`
+  (`Combatant.stolen`, `Character.copiedSkill`), `save/{validate,serialize}.ts`, `tuning.ts`, `skills.test.ts`.
+
+## Final state
+
+- All three lines complete: 14 jobs plus first-job leftovers. Coverage checks pass for Swordman (Codex), Archer,
+  Merchant and Thief; Mage and Acolyte remain todo for Codex.
+- Final tip 7273452: `pnpm typecheck` exit 0; `pnpm test` **1,660 passed / 2 todo, 162 files**; status benchmark
+  2.02x. No push, merge or force push.
+- Environment: worker worktrees were first created by the Agent tool under `C:\rAthena\.claude\worktrees`; all four
+  were removed after integration (junctions unlinked first, `C:\rAthena\reference` intact), the empty `.claude`
+  folder and the worker branches deleted. No tracked file in `C:\rAthena` was touched.
