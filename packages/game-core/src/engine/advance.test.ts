@@ -188,8 +188,8 @@ describe('advance: sharing and edges', () => {
     const watched = advance(start, data, 600_000, ['p2'])
     expect(watched.state).toEqual(all.state)
     expect(watched.events.length).toBeGreaterThan(0)
-    expect(watched.events).toEqual(all.events.filter((e) => ('partyId' in e ? e.partyId === 'p2' : e.characterId === 'c2')))
-    expect(new Set(all.events.map((e) => ('partyId' in e ? e.partyId : 'p' + e.characterId.slice(1))))).toEqual(new Set(['p1', 'p2']))
+    expect(watched.events).toEqual(all.events.filter((e) => ('partyId' in e ? e.partyId === 'p2' : 'characterId' in e && e.characterId === 'c2')))
+    expect(new Set(all.events.map((e) => ('partyId' in e ? e.partyId : 'characterId' in e ? 'p' + e.characterId.slice(1) : null)))).toEqual(new Set(['p1', 'p2']))
   })
 
   it('takes the death penalty, goes to town to be healed and comes back, each time the character dies', () => {

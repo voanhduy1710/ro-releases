@@ -4,6 +4,7 @@
  * the fighters in a fight in progress. It is not a full schema; it is what stops a damaged or hand-edited save
  * from reaching the rules as a half-built state.
  */
+import { buildPlanProblem } from '../character/build-plan.ts'
 import { skillRulesProblem } from '../rules/skill-rules.ts'
 
 type Kind = 'number' | 'string' | 'boolean' | 'object' | 'array' | 'stringOrNull' | 'objectOrNull' | 'numberOrNull'
@@ -72,7 +73,8 @@ const PARTY: Record<string, Kind> = {
   location: 'string',
   activity: 'object',
   encounter: 'objectOrNull',
-  wipeStreak: 'number'
+  wipeStreak: 'number',
+  useKafra: 'boolean'
 }
 /** What a party can be doing, and the fields each kind must carry. */
 const ACTIVITIES: Record<string, Record<string, Kind>> = {
@@ -128,6 +130,8 @@ function characterProblem(character: unknown, path: string, id: string): string 
     fields(get(character, 'stats'), `${path}.stats`, STATS) ??
     statusesProblem(get(character, 'statuses'), `${path}.statuses`)
   if (problem !== null) return problem
+  const plan = buildPlanProblem(get(character, 'buildPlan'))
+  if (plan !== null) return `${path}.buildPlan: ${plan}`
   const rules = skillRulesProblem(get(character, 'skillRules'))
   return rules === null ? null : `${path}.skillRules: ${rules}`
 }

@@ -43,6 +43,8 @@ export type ReportNumbers = {
   zenyAtEnd: number
   /** Zeny paid to shops by restocking. */
   zenySpent: number
+  /** Zeny paid for Kafra teleports on the trips. */
+  zenyOnKafra: number
   /** Items restocking bought from shops, and took out of the storage. */
   boughtFromShops: number
   takenFromStorage: number
@@ -102,6 +104,7 @@ export function summarize(input: ReportInput): ReportNumbers {
   let tripsAfterDeath = 0
   let restocksFailed = 0
   let zenySpent = 0
+  let zenyOnKafra = 0
   let boughtFromShops = 0
   let takenFromStorage = 0
   const skillUses = new Map<number, number>()
@@ -160,6 +163,7 @@ export function summarize(input: ReportInput): ReportNumbers {
         inTownSince = null
         // A trip still under way at the end of the run counts up to the end.
         travellingMs += Math.min(event.arriveAtMs, totalMs) - event.atMs
+        zenyOnKafra += event.zeny
         if (event.reason === 'restock') tripsToRestock++
         if (event.reason === 'death') tripsAfterDeath++
         break
@@ -218,6 +222,7 @@ export function summarize(input: ReportInput): ReportNumbers {
     zenyAtStart: input.zenyAtStart,
     zenyAtEnd: input.zenyAtEnd,
     zenySpent,
+    zenyOnKafra,
     boughtFromShops,
     takenFromStorage,
     lootZeny: input.lootZeny,
@@ -256,7 +261,7 @@ export function formatReport(r: ReportNumbers, calcMs: number): string {
     `Trips to town: ${n(r.tripsToRestock)} to restock, ${n(r.tripsAfterDeath)} after a death` +
       (r.restocksFailed > 0 ? `; ${n(r.restocksFailed)} restocks failed` : '') +
       `. At the end the party is ${r.endsAs}.`,
-    `Zeny: ${n(r.zenyAtStart)} at the start, ${n(r.zenySpent)} spent restocking (${n(r.boughtFromShops)} items bought, ${n(r.takenFromStorage)} taken from storage), ` +
+    `Zeny: ${n(r.zenyAtStart)} at the start, ${n(r.zenySpent)} spent restocking (${n(r.boughtFromShops)} items bought, ${n(r.takenFromStorage)} taken from storage) and ${n(r.zenyOnKafra)} on Kafra teleports, ` +
       `${n(r.zenyAtEnd)} left; the loot sells for ${n(r.lootZeny)}`,
     `Average fight ${r.fights === 0 ? 0 : (r.fightingMs / r.fights / 1000).toFixed(1)} s`,
     ...(r.skills.length === 0

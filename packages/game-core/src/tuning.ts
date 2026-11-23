@@ -111,5 +111,30 @@ export const tuning = {
   /** Owner's rule: zeny paid for each further character slot. */
   slotPriceZeny: 1_000_000,
   /** Reference (`MAX_PARTY`): most characters in one party. */
-  maxPartyMembers: 12
+  maxPartyMembers: 12,
+
+  /**
+   * Builder's call following the reference, OWNER DECISION OPEN (stage 6 "Needs the owner" 1): what a failed refine
+   * try past the safe limit does. `destroy`: the piece and its cards are gone, as in the reference (`breakRate`
+   * 10,000 in db/pre-re/refine.yml; `failedrefitem`, script.cpp:9817-9820). `downgrade`: the piece loses one refine
+   * level. `keep`: nothing is lost but the fee and the ore.
+   */
+  refineFailure: 'destroy' as 'destroy' | 'downgrade' | 'keep',
+  /**
+   * Reference price (npc/merchants/refine.txt:163, 186, 224): ores the refine command buys on the spot, one per try,
+   * when the storage has none. Oridecon and Elunium are not sold; they come from drops and `combineOre`.
+   */
+  refineOreShopPrice: { 1010: 200, 1011: 1000 } as Readonly<Record<number, number>>,
+
+  /** Builder's call: most stat steps a build plan may hold (there are 6 stats; room for "STR to 30, DEX to 60, ..." chains). */
+  maxBuildPlanStatSteps: 32,
+  /** Builder's call: most skill steps a build plan may hold (a job tree has well under 100 skills). */
+  maxBuildPlanSkillSteps: 128,
+  /**
+   * Builder's call, deviates from the plan's literal wording: true = a stat step whose only obstacle is cost (next
+   * point costs more stat points than the character has) WAITS: stat spending stops there and the points are kept
+   * for it. Reason: skipping to a later step leaks points into it every time the earlier stat is not yet affordable,
+   * which breaks "STR until 99, then DEX". false = the old rule, the next affordable step gets the points.
+   */
+  buildPlanWaitsForCost: true
 } as const

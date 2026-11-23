@@ -119,10 +119,10 @@ export type {
   RestockFailedEvent
 } from './fight/events.ts'
 export { effectiveCount, crowding, searchMs, pickMonster, hasMonsters } from './world/crowding.ts'
-export { shortestRoute, hopsBetween, travelMs } from './world/map-graph.ts'
+export { shortestRoute, planRoute, hopsBetween, travelMs, routeCost, type RouteOptions, type RoutePlan } from './world/map-graph.ts'
 export { towns, isTown, farmableMaps, townShops, townOf, TOWNS_WITHOUT_FLAG } from './world/town.ts'
 export { placeOf, outOfStock } from './party/activity.ts'
-export { routeToTown } from './party/travel.ts'
+export { routeToTown, routeForParty } from './party/travel.ts'
 export type { RestockLine, RestockResult } from './party/restock.ts'
 export { shopPrice, priceAt, priceToBuy, priceToSell, itemsOnSale } from './shop/shop.ts'
 export { createNewGame } from './engine/new-game.ts'

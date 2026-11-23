@@ -1,13 +1,13 @@
 import { withFullHpSp } from '../derive/hp-sp.ts'
 import { outOfStock } from '../party/activity.ts'
 import { restockParty } from '../party/restock.ts'
-import { routeToTown, travelling } from '../party/travel.ts'
+import { routeForParty, routeToTown, travelling } from '../party/travel.ts'
 import type { Character } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { searchMs } from '../world/crowding.ts'
-import { shortestRoute } from '../world/map-graph.ts'
+import type { RoutePlan } from '../world/map-graph.ts'
 import { townShops } from '../world/town.ts'
-import { putCharacter } from './draft.ts'
+import { putCharacter, takeZeny, type Draft } from './draft.ts'
 import { playerFighter } from './fighter.ts'
 import type { PartyRun, Run } from './party-run.ts'
 
@@ -49,8 +49,19 @@ export function goToTown(run: Run, partyRun: PartyRun, atMs: number, reason: 're
     route: activity.route,
     to: 'town',
     arriveAtMs: activity.arriveAtMs,
-    reason
+    reason,
+    zeny: 0
   })
+}
+
+/**
+ * Takes the zeny a route from `routeForParty` costs out of the purse, at the moment the trip starts, and returns
+ * it (0 for a route on foot). The route was only chosen when the purse could pay for all of it.
+ */
+export function chargeRoute(draft: Draft, plan: RoutePlan): number {
+  const cost = plan.cost
+  if (cost > 0) takeZeny(draft, cost)
+  return cost
 }
 
 /** The end of a route: on its map the party starts looking for monsters, in town it is served. */
@@ -105,11 +116,13 @@ export function serveInTown(run: Run, partyRun: PartyRun): void {
     partyRun.events?.push({ kind: 'restockFailed', atMs, partyId: party.id, missing: stock.missing })
     return
   }
-  const route = party.targetMap === null ? null : shortestRoute(run.data, party.location, party.targetMap)
-  if (route === null) {
+  const plan = party.targetMap === null ? null : routeForParty(run.draft.state, run.data, party, party.location, party.targetMap)
+  if (plan === null) {
     party.activity = { kind: 'idle' }
     return
   }
+  const route = plan.route
+  const zeny = chargeRoute(run.draft, plan)
   const activity = travelling(route, 'map', atMs)
   party.activity = activity
   partyRun.events?.push({
@@ -120,6 +133,7 @@ export function serveInTown(run: Run, partyRun: PartyRun): void {
     route,
     to: 'map',
     arriveAtMs: activity.arriveAtMs,
-    reason: 'toMap'
+    reason: 'toMap',
+    zeny
   })
 }

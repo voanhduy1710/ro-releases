@@ -6,13 +6,13 @@ Plan and results: docs/superpowers/plans/2026-11-23-parallel-claude-work.md. Rul
 
 - ✅ List the independent tasks of stages 4–7, write the plan file, commit
 - ✅ Stage 4 Task 1 roster and party admin (Sonnet)
-- Stage 4 Task 5 build plans (Sonnet)
-- Stage 4 Task 10 Kafra connections (Sonnet)
+- ✅ Stage 4 Task 5 build plans (Sonnet) — ⚠️ builder's call for owner review: a stat step blocked only by its cost waits and keeps the points instead of spending on a later step (`tuning.buildPlanWaitsForCost`)
+- ⚠️ Stage 4 Task 10 Kafra connections (Sonnet) — done except the setPartyMap wiring: engine/command-party.ts must call routeForParty and chargeRoute (not edited, another developer owns it)
 - Stage 4 Task 8 storage query and auto-sell rules (Sonnet)
 - ✅ Stage 5 Task 5 skip list as data (Sonnet) — ⚠️ owner has not approved the 54 skills; plan's list used
 - Stage 5 Task 14 job change table, wait timer, Rebirth (Fable) — ⚠️ owner has not edited the table; plan's draft used
 - Stage 5 Task 15 arrow unlock and supply shop (Sonnet)
-- Stage 6 Task 1 refine (Fable) — ⚠️ failure destroys the piece (plan default, owner to confirm)
+- ✅ Stage 6 Task 1 refine (Opus; the model hook refuses Fable for subagents) — ⚠️ failure destroys the piece (plan default, owner to confirm; `tuning.refineFailure`)
 - Stage 6 Task 2 card slotting (Fable)
 - Stage 6 Task 3 boss timers and MVP reward choice (Fable)
 - Stage 6 Task 7 item groups / boxes (Sonnet)

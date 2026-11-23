@@ -39,5 +39,6 @@ export const SKILL = {
   TF_MISS: 49,
   TF_POISON: 52,
   NV_FIRSTAID: 142,
-  AL_HOLYLIGHT: 156
+  AL_HOLYLIGHT: 156,
+  WS_WEAPONREFINE: 477
 } as const

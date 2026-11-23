@@ -82,7 +82,8 @@ export function createParty(state: GameState, command: CreateParty): CommandResu
     location: tuning.startingTown,
     activity: { kind: 'idle' },
     encounter: null,
-    wipeStreak: 0
+    wipeStreak: 0,
+    useKafra: true
   })
   return { state: draft.state, error: null }
 }

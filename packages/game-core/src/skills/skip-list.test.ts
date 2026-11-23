@@ -28,8 +28,10 @@ describe('skip list', () => {
     for (const name of stage6Skills) expect(skippedSkills[name], name).toBeUndefined()
   })
 
-  it('has no handler for a skipped or stage 6 skill today', () => {
-    for (const name of [...Object.keys(skippedSkills), ...stage6Skills]) {
+  it('has no handler for a skipped or stage 6 skill today, except the stage 6 skills already built', () => {
+    const built = ['WS_WEAPONREFINE'] // stage 6 Task 1, gear/refine.ts
+    expect(hasSkillHandler(data.skillByName('WS_WEAPONREFINE')?.id ?? -1)).toBe(true)
+    for (const name of [...Object.keys(skippedSkills), ...stage6Skills.filter((n) => !built.includes(n))]) {
       const skill = data.skillByName(name)
       expect(skill !== undefined && hasSkillHandler(skill.id), name).toBe(false)
     }

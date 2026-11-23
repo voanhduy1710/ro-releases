@@ -20,9 +20,9 @@ function refusal(state: GameState, command: Command): string | undefined {
 }
 
 describe('createNewGame', () => {
-  it('is version 2 with 12 slots, no zeny, empty storage, the plain Arrow unlocked, no characters and real rates', () => {
+  it('is version 3 with 12 slots, no zeny, empty storage, the plain Arrow unlocked, no characters and real rates', () => {
     expect(createNewGame(42)).toEqual({
-      version: 2,
+      version: 3,
       clockMs: 0,
       rngState: 42,
       nextIds: { character: 1, party: 1, piece: 1 },
@@ -45,7 +45,7 @@ describe('createCharacter', () => {
     expect(alice.hp).toBeGreaterThan(1)
     expect(state.parties.p1).toEqual({
       id: 'p1', name: 'Alice', members: ['c1'], targetMap: null, town: 'prontera', location: 'prontera',
-      activity: { kind: 'idle' }, encounter: null, wipeStreak: 0
+      activity: { kind: 'idle' }, encounter: null, wipeStreak: 0, useKafra: true
     })
     expect(state.nextIds).toEqual({ character: 2, party: 2, piece: 3 })
   })

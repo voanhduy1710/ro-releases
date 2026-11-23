@@ -118,13 +118,13 @@ describe('applyEvent', () => {
   it('clears the monsters when the party sets out and forgets event HP when the fight ends', () => {
     const fought = play([start, hit({ sourceId: 'm1', targetId: 'c1', damage: 9, targetHp: 91 })])
     expect(applyEvent(fought, { kind: 'encounterEnd', atMs: 0, partyId: 'p1', result: 'playersWon' }, ctx, 1100).members.c1?.hp).toBeNull()
-    const left = applyEvent(fought, { kind: 'travelStarted', atMs: 0, partyId: 'p1', from: 'a', route: ['b'], to: 'town', arriveAtMs: 9, reason: 'restock' }, ctx, 1100)
+    const left = applyEvent(fought, { kind: 'travelStarted', atMs: 0, partyId: 'p1', from: 'a', route: ['b'], to: 'town', arriveAtMs: 9, reason: 'restock', zeny: 0 }, ctx, 1100)
     expect(left.monsters).toEqual([])
   })
 
   it('lets a fallen member lie there a moment after the party sets out for town', () => {
     const dead = play([start, { kind: 'death', atMs: 5, partyId: 'p1', id: 'c1' }])
-    const road = applyEvent(dead, { kind: 'travelStarted', atMs: 5, partyId: 'p1', from: 'a', route: ['b'], to: 'town', arriveAtMs: 9, reason: 'death' }, ctx, 1000)
+    const road = applyEvent(dead, { kind: 'travelStarted', atMs: 5, partyId: 'p1', from: 'a', route: ['b'], to: 'town', arriveAtMs: 9, reason: 'death', zeny: 0 }, ctx, 1000)
     expect(poseAt(road.members.c1?.pose ?? null, 'walk', 1000 + DEATH_LINGER_MS - 1).group).toBe('die')
     expect(poseAt(road.members.c1?.pose ?? null, 'walk', 1000 + DEATH_LINGER_MS).group).toBe('walk')
   })

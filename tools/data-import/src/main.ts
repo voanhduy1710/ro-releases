@@ -44,6 +44,7 @@ function summary(result: ImportResult, sizes: Record<string, number>, root: stri
     `Item scripts: ${f.itemsFullyTranslated} of ${f.itemsWithScript} scripted items fully translated (${f.itemScriptCoveragePercent}%); ` +
       `combos ${f.comboScriptCoveragePercent}%.`
   )
+  lines.push(`Kafra edges: ${f.kafraEdges ?? 0}.`)
   const counts = Object.entries(report.counts()).sort((a, b) => b[1] - a[1])
   lines.push(counts.length === 0 ? 'No warnings.' : `Warnings (details in ${REPORT_FILE}):`)
   for (const [kind, count] of counts) lines.push(`  ${String(count).padStart(5)}  ${kind}`)

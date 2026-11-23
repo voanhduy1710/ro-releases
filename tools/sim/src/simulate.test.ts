@@ -48,7 +48,7 @@ describe('simulator: the trip to town', () => {
     expect(numbers.tripsToRestock).toBeGreaterThan(1)
     expect(numbers.zenySpent).toBeGreaterThan(15 * 50)
     expect(numbers.zenyAtStart).toBe(5_000)
-    expect(numbers.zenyAtStart - numbers.zenyAtEnd).toBe(numbers.zenySpent)
+    expect(numbers.zenyAtStart - numbers.zenyAtEnd).toBe(numbers.zenySpent + numbers.zenyOnKafra)
     expect(numbers.boughtFromShops * 50).toBe(numbers.zenySpent)
     expect(numbers.lootZeny).toBeGreaterThan(0)
     const potions = numbers.items.find((item) => item.name === 'Red Potion')

@@ -1,3 +1,4 @@
+import type { Stat } from '@ro-idle/game-data'
 import type { CharacterId, ItemInstanceId, PartyId } from '../state/types.ts'
 import type { AttackResult } from '../combat/physical.ts'
 
@@ -33,6 +34,9 @@ export type GameEvent =
   | ArrivedEvent
   | RestockedEvent
   | RestockFailedEvent
+  | PointsSpentEvent
+  | RefinedEvent
+  | RefineFailedEvent
 
 /**
  * One normal attack, at the moment the blow lands. Ids are combatant ids: a character id or `m1`, `m2` …
@@ -226,6 +230,8 @@ export type TravelStartedEvent = {
   to: 'map' | 'town'
   arriveAtMs: number
   reason: 'restock' | 'death' | 'toMap'
+  /** Zeny taken for the Kafra teleports on the route (price times members); 0 on foot. */
+  zeny: number
 }
 
 /** A party reached the end of its route: its farming map or its town. */
@@ -250,4 +256,34 @@ export type RestockFailedEvent = {
   atMs: number
   partyId: PartyId
   missing: { characterId: CharacterId; itemId: number }[]
+}
+
+/** A build plan spent waiting points on a character: points per stat raised and levels per skill learned. */
+export type PointsSpentEvent = {
+  kind: 'pointsSpent'
+  atMs: number
+  characterId: CharacterId
+  stats: Partial<Record<Stat, number>>
+  skills: Record<number, number>
+}
+
+/**
+ * The events below are the refine command's (stage 6 Task 1); `applyCommand` hands them back in
+ * `CommandResult.events`, one per try, in order. A refine try succeeded: the piece is now at `level`.
+ */
+export type RefinedEvent = { kind: 'refined'; atMs: number; pieceId: ItemInstanceId; itemId: number; level: number }
+
+/**
+ * A refine try failed. What it cost depends on `tuning.refineFailure`: `destroyed` (the piece and the cards in it,
+ * `lostCards`, are gone; it also came off whoever wore it), `downgraded` (one level lost) or `kept` (nothing lost but
+ * the fee and the ore). `level` is the piece's refine level after the try (its old level when destroyed).
+ */
+export type RefineFailedEvent = {
+  kind: 'refineFailed'
+  atMs: number
+  pieceId: ItemInstanceId
+  itemId: number
+  lostCards: number[]
+  result: 'destroyed' | 'downgraded' | 'kept'
+  level: number
 }

@@ -1,5 +1,6 @@
 import type { Stat } from '@ro-idle/game-data'
-import type { Character, CharacterId, GameState, ItemInstanceId, PartyId, RestockRule, SkillRule, WornSlot } from '../state/types.ts'
+import type { GameEvent } from '../fight/events.ts'
+import type { BuildPlan, Character, CharacterId, GameState, ItemInstanceId, PartyId, RestockRule, SkillRule, WornSlot } from '../state/types.ts'
 
 /**
  * Everything the player can do, as plain records handed to `applyCommand`. The app is written against this list.
@@ -122,6 +123,32 @@ export type Command =
    * parties end with no reward. Refused with `partyFull` at 12 members.
    */
   | { kind: 'assignToParty'; characterId: CharacterId; partyId: PartyId | null }
+  /**
+   * Replaces a character's build plan (stat and skill steps spent on in order at every level up) and spends the
+   * points already waiting. A skill the job lacks stays in the plan and is skipped. Gear is never touched.
+   */
+  | { kind: 'setBuildPlan'; characterId: CharacterId; plan: BuildPlan }
+  /** Copies both lists of one character's build plan onto another's, then spends the points waiting there. */
+  | { kind: 'copyBuildPlan'; fromCharacterId: CharacterId; toCharacterId: CharacterId }
+  /**
+   * Refines one piece of equipment, worn or not, from anywhere: up to `times` tries, each paying the fee and one
+   * ore (Phracon and Emveretarcon are bought on the spot when the storage has none). Stops early when the piece
+   * reaches +10, is destroyed, or the ore or zeny runs out; with `stopAtSafeLimit` it never tries a step that can
+   * fail. A Whitesmith in the roster with Weapon Refine does weapons for free when that is at least as likely to
+   * succeed. What each try did comes back in `CommandResult.events` (`refined`, `refineFailed`). Refused with
+   * `notInStorage`, `notRefinable`, `maxRefine`, `noOre` or `notEnoughZeny` when not even the first try can be made.
+   */
+  | { kind: 'refine'; pieceId: ItemInstanceId; times: number; stopAtSafeLimit: boolean }
+  /**
+   * Makes up to `amount` Oridecon (984) or Elunium (985) from 5 rough ores each (npc/merchants/refine.txt:251-271),
+   * as many as the storage's rough ores allow. Refused with `notEnoughInStorage` when not even one can be made.
+   */
+  | { kind: 'combineOre'; oreItemId: 984 | 985; amount: number }
+  /**
+   * Sets how a party travels. `useKafra`: trips may take Kafra teleports (each member pays the price) when the
+   * account can pay the whole route; off, every trip is on foot. Refused with `unknownParty`.
+   */
+  | { kind: 'setPartyOptions'; partyId: PartyId; useKafra: boolean }
 
 /**
  * Why a command was refused. `applyCommand` returns one of these instead of throwing, and leaves the state as
@@ -171,6 +198,17 @@ export type CommandError =
    * `overweight`, `cannotSell`, `notYet` …).
    */
   | { kind: 'rule'; rule: string; message: string }
+  /** The item cannot be refined at all (not equipment, or flagged so in the data). */
+  | { kind: 'notRefinable'; itemId: number; message: string }
+  /** The piece is already at the highest refine level. */
+  | { kind: 'maxRefine'; pieceId: ItemInstanceId; message: string }
+  /** The storage has none of the ore the next refine step needs, and no shop sells it. */
+  | { kind: 'noOre'; oreItemId: number; message: string }
 
 /** The state after the command, or the very state given when it was refused. */
-export type CommandResult = { state: GameState; error: CommandError | null }
+export type CommandResult = {
+  state: GameState
+  error: CommandError | null
+  /** What the command made happen, for the commands that roll dice (refine); left out by the others. */
+  events?: GameEvent[]
+}

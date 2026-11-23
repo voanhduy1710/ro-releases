@@ -268,3 +268,51 @@ describe('setPartyMap', () => {
     expect(characterIn(walking.state, 'c1').hp).toBeGreaterThan(0)
   })
 })
+
+describe('Kafra on the way out of town (stage 4 Task 10)', () => {
+  /** The Knight's party in Prontera, being served, about to set out for gef_fild10 (1 map by Kafra for 1,700 zeny, 5 on foot). */
+  function servedInProntera(zeny: number): GameState {
+    const added = addCharacter(debugGame(), data, KNIGHT).state
+    const state = zeny > 0 ? play(added, data, { kind: 'debugGiveZeny', amount: zeny }) : added
+    const waiting: Party = { ...party(state), town: 'prontera', location: 'prontera', targetMap: 'gef_fild10', activity: { kind: 'restocking', doneAtMs: state.clockMs + 1_000 } }
+    return { ...state, parties: { ...state.parties, p1: waiting } }
+  }
+  const trip = (state: GameState) => of(advance(state, data, 5_000).events, 'travelStarted')[0]
+
+  it('is on by default and takes the price when the trip starts: 1 map, 1,700 zeny, in the event', () => {
+    const start = servedInProntera(5_000)
+    expect(party(start).useKafra).toBe(true)
+    const after = advance(start, data, 5_000)
+    const left = of(after.events, 'travelStarted')[0]
+    expect(left).toMatchObject({ from: 'prontera', route: ['gef_fild10'], to: 'map', reason: 'toMap', zeny: 1_700 })
+    expect(after.state.account.zeny).toBe(3_300)
+  })
+
+  it('takes the shorter paid route it can afford: 1,699 zeny reach Geffen by Kafra (1,200) and walk on, 3 maps', () => {
+    const after = advance(servedInProntera(1_699), data, 5_000)
+    expect(of(after.events, 'travelStarted')[0]).toMatchObject({ route: ['geffen', 'gef_fild09', 'gef_fild10'], zeny: 1_200 })
+    expect(after.state.account.zeny).toBe(499)
+  })
+
+  it('walks, 5 maps for nothing, when not even the cheapest Kafra is affordable', () => {
+    const after = advance(servedInProntera(500), data, 5_000)
+    expect(of(after.events, 'travelStarted')[0]).toMatchObject({ zeny: 0 })
+    expect(of(after.events, 'travelStarted')[0]?.route).toHaveLength(5)
+    expect(after.state.account.zeny).toBe(500)
+  })
+
+  it('walks when the party has Kafra switched off by setPartyOptions', () => {
+    const off = applyCommand(servedInProntera(5_000), data, { kind: 'setPartyOptions', partyId: 'p1', useKafra: false })
+    expect(off.error).toBeNull()
+    expect(party(off.state).useKafra).toBe(false)
+    expect(trip(off.state)).toMatchObject({ zeny: 0 })
+    expect(trip(off.state)?.route).toHaveLength(5)
+  })
+
+  it('refuses setPartyOptions for an unknown party or a non-boolean, and changes nothing when it is already so', () => {
+    const state = servedInProntera(0)
+    expect(applyCommand(state, data, { kind: 'setPartyOptions', partyId: 'p9', useKafra: false }).error).toMatchObject({ kind: 'unknownParty' })
+    expect(applyCommand(state, data, { kind: 'setPartyOptions', partyId: 'p1', useKafra: 'no' as unknown as boolean }).error).not.toBeNull()
+    expect(applyCommand(state, data, { kind: 'setPartyOptions', partyId: 'p1', useKafra: true }).state).toBe(state)
+  })
+})

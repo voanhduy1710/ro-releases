@@ -22,6 +22,9 @@ import type { Draft } from './draft.ts'
 import { playerFighter } from './fighter.ts'
 import { assignToParty, createParty, disbandParty, renameParty } from '../account/party-admin.ts'
 import { buySlot, deleteCharacter } from '../account/roster.ts'
+import { copyBuildPlan, setBuildPlan } from './command-build-plan.ts'
+import { combineOre, refine } from '../gear/refine.ts'
+import { setPartyOptions } from './command-party-options.ts'
 
 /**
  * A player action. Never throws for something the player (or a faulty caller) asked for: a refused command gives
@@ -90,6 +93,16 @@ export function applyCommand(state: GameState, data: GameData, command: Command)
       return disbandParty(state, command)
     case 'assignToParty':
       return assignToParty(state, data, command)
+    case 'setBuildPlan':
+      return setBuildPlan(state, data, command)
+    case 'copyBuildPlan':
+      return copyBuildPlan(state, data, command)
+    case 'refine':
+      return refine(state, data, command)
+    case 'combineOre':
+      return combineOre(state, data, command)
+    case 'setPartyOptions':
+      return setPartyOptions(state, command)
     default:
       return refuse(state, { kind: 'unknownCommand', message: `There is no command "${String(kind)}".` })
   }
@@ -126,7 +139,8 @@ function createCharacter(state: GameState, data: GameData, command: Extract<Comm
     location: tuning.startingTown,
     activity: { kind: 'idle' },
     encounter: null,
-    wipeStreak: 0
+    wipeStreak: 0,
+    useKafra: true
   }
   draft.state.nextIds = { ...draft.state.nextIds, character: state.nextIds.character + 1, party: state.nextIds.party + 1 }
   putCharacter(draft, withFullHpSp(created, playerFighter(created, draft.state, data)))

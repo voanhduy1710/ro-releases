@@ -195,6 +195,8 @@ export type Party = {
   encounter: Encounter | null
   /** Wipes in a row; 3 puts the party on hold (stage 4 counts them). */
   wipeStreak: number
+  /** Whether trips may use Kafra teleports, paid for by every member (default true). */
+  useKafra: boolean
 }
 
 /**
