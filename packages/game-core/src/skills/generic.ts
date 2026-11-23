@@ -64,13 +64,16 @@ export function groundDamageSkill(skillId:number,options:RatioOptions & {side?:'
   }})
 }
 
-export function trapSkill(skillId:number,options:{damage?(level:number,ctx:SkillContext):number;inflict?:Infliction;area:boolean}):void {
+/** `triggers`: who can set the trap off (a passing target); `effect`: the trap's own effect on each target hit. */
+export function trapSkill(skillId:number,options:{damage?(level:number,ctx:SkillContext):number;inflict?:Infliction;area:boolean;triggers?(ctx:SkillContext,target:Combatant):boolean;effect?(ctx:SkillContext,target:Combatant):void}):void {
   registerZone(skillId,{tick(ctx){
-    const selected=ctx.target?.hp!>0?ctx.target:enemiesOf(ctx)[0]
+    const can=(target:Combatant)=>target.hp>0&&options.triggers?.(ctx,target)!==false
+    const selected=ctx.target!==null&&can(ctx.target)?ctx.target:enemiesOf(ctx).find(can)
     if(selected===undefined||selected===null) return
     for(const target of options.area?enemiesOf(ctx):[selected]){
       if(options.damage!==undefined) miscDamage(ctx,target,options.damage(ctx.level,ctx),{ignoreFlee:true})
       if(options.inflict!==undefined) inflict(ctx,target,options.inflict)
+      if(target.hp>0) options.effect?.(ctx,target)
     }
     removeZone(ctx.step,ctx.zone.id,'used')
   }})

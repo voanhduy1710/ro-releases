@@ -21,6 +21,7 @@ import { endStatuses } from './status-changes.ts'
 import type { FightStep, FightWorld } from './world.ts'
 import {disableSkill} from '../skills/failure.ts'
 import {visitNormalAttackHandlers,visitAttackReplacements} from '../statuses/registry.ts'
+import {runNormalHitEffects} from '../skills/passives.ts'
 
 export type StepOptions = {
   /** False to leave `events` empty: for long background runs whose blow-by-blow nobody reads. Default true. */
@@ -246,6 +247,8 @@ function normalAttack(step: FightStep, actor: Combatant, target: Combatant): voi
     targetHp: target.hp,
     killed
   })
+  // skill_additional_effect (skill.cpp:1290-1360): a connecting normal attack on a living target (auto Blitz Beat).
+  if (!killed && !incoming.blocked && (attack.outcome === 'hit' || attack.outcome === 'critical')) runNormalHitEffects(step, actor, target)
   // Whoever was attacking a dead fighter turns to someone else, and the dead one attacks nobody.
   if (killed) reportDeath(step, target)
 }
