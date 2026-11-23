@@ -4,11 +4,15 @@ export const channels = {
   saveRemove: 'save:remove',
   updateCheck: 'update:check',
   updateInstall: 'update:install',
-  notify: 'notify'
+  notify: 'notify',
+  appVersion: 'app:version',
+  appFlush: 'app:flush',
+  appFlushed: 'app:flushed'
 } as const
 
 const NAME = /^[a-z0-9-]+$/
-const MAX_TEXT = 64 * 1024 * 1024
+// The online save table caps a save at 8,000,000 characters; allow twice that locally.
+export const MAX_SAVE_TEXT = 16_000_000
 
 function fail(what: string): never {
   throw new Error(`invalid ipc argument: ${what}`)
@@ -20,16 +24,19 @@ export function validateName(value: unknown): string {
 }
 
 export function validateSaveRead(args: unknown[]): { name: string } {
+  if (args.length !== 1) fail('argument count')
   return { name: validateName(args[0]) }
 }
 
 export function validateSaveWrite(args: unknown[]): { name: string; text: string } {
+  if (args.length !== 2) fail('argument count')
   const text = args[1]
-  if (typeof text !== 'string' || text.length > MAX_TEXT) fail('text')
+  if (typeof text !== 'string' || text.length > MAX_SAVE_TEXT) fail('text')
   return { name: validateName(args[0]), text }
 }
 
 export function validateSaveRemove(args: unknown[]): { name: string } {
+  if (args.length !== 1) fail('argument count')
   return { name: validateName(args[0]) }
 }
 
@@ -38,6 +45,7 @@ export function validateNoArgs(args: unknown[]): void {
 }
 
 export function validateNotify(args: unknown[]): { title: string; body: string } {
+  if (args.length !== 2) fail('argument count')
   const [title, body] = args
   if (typeof title !== 'string' || title.length > 200) fail('title')
   if (typeof body !== 'string' || body.length > 1000) fail('body')

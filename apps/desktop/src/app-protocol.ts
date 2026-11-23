@@ -19,27 +19,28 @@ const contentTypes: Record<string, string> = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
-  '.ttf': 'font/ttf'
+  '.ttf': 'font/ttf',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.otf': 'font/otf',
+  '.ico': 'image/x-icon',
+  '.gif': 'image/gif',
+  '.map': 'application/json',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.txt': 'text/plain; charset=utf-8'
 }
 
 export function contentTypeFor(filePath: string): string {
   return contentTypes[path.extname(filePath).toLowerCase()] ?? 'application/octet-stream'
 }
 
+/** `isFile` must mean "a regular file exists at this path" (not a directory). */
 export function resolveAppRequest(
   url: string,
   distDir: string,
-  exists: (absPath: string) => boolean
+  isFile: (absPath: string) => boolean
 ): AppResolution {
-  // The URL parser may collapse "/../" silently, so look at the raw text first.
-  let rawDecoded: string
-  try {
-    rawDecoded = decodeURIComponent(url)
-  } catch {
-    return { status: 403 }
-  }
-  if (rawDecoded.split(/[/\\?#]/).some((part) => part === '..')) return { status: 403 }
-
   let parsed: URL
   try {
     parsed = new URL(url)
@@ -47,31 +48,34 @@ export function resolveAppRequest(
     return { status: 403 }
   }
   if (parsed.protocol !== `${APP_SCHEME}:` || parsed.hostname !== APP_HOST) return { status: 403 }
+  if (parsed.port !== '' || parsed.username !== '' || parsed.password !== '') return { status: 403 }
 
-  // URL parsing already collapses a literal "/../"; encoded forms survive until decoded here.
+  // Take the path from the raw text: the URL parser silently collapses "/../", and the query must not count.
+  const raw = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*([^?#]*)/i.exec(url)?.[1] ?? ''
   let pathname: string
   try {
-    pathname = decodeURIComponent(parsed.pathname)
+    pathname = decodeURIComponent(raw)
   } catch {
-    return { status: 403 }
+    return { status: 404 }
   }
-  if (pathname.includes('\0') || pathname.includes('\\')) return { status: 403 }
-  if (pathname.split('/').some((part) => part === '..')) return { status: 403 }
+  // ':' blocks NTFS streams (index.html::$DATA) and drive letters.
+  if (pathname.includes('\0') || pathname.includes('\\') || pathname.includes(':')) return { status: 403 }
+  // A second layer of escapes is never legitimate here (%252e%252e).
+  if (/%[0-9a-f]{2}/i.test(pathname)) return { status: 404 }
 
   const root = path.resolve(distDir)
   const index = path.join(root, 'index.html')
-  const relative = pathname.replace(/^\/+/, '')
-  if (relative === '') return exists(index) ? serve(index) : { status: 404 }
+  const target = path.resolve(root, '.' + (pathname.startsWith('/') ? pathname : '/' + pathname))
+  const rel = path.relative(root, target)
+  if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) return { status: 403 }
 
-  const target = path.resolve(root, relative)
-  if (target !== root && !target.startsWith(root + path.sep)) return { status: 403 }
-
+  if (rel === '') return isFile(index) ? serve(index) : { status: 404 }
   if (path.extname(target) === '') {
     // Single-page fallback, unless a file really sits there.
-    if (exists(target)) return serve(target)
-    return exists(index) ? serve(index) : { status: 404 }
+    if (isFile(target)) return serve(target)
+    return isFile(index) ? serve(index) : { status: 404 }
   }
-  return exists(target) ? serve(target) : { status: 404 }
+  return isFile(target) ? serve(target) : { status: 404 }
 }
 
 function serve(filePath: string): AppResolution {
@@ -91,11 +95,11 @@ export function registerAppProtocol(
   protocol: ProtocolLike,
   net: NetLike,
   distDir: string,
-  exists: (absPath: string) => boolean,
+  isFile: (absPath: string) => boolean,
   toFileUrl: (absPath: string) => string
 ): void {
   protocol.handle(APP_SCHEME, async (request) => {
-    const result = resolveAppRequest(request.url, distDir, exists)
+    const result = resolveAppRequest(request.url, distDir, isFile)
     if (result.status !== 200) return new Response(null, { status: result.status })
     const upstream = await net.fetch(toFileUrl(result.filePath))
     const headers = new Headers(upstream.headers)

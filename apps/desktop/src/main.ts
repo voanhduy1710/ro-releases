@@ -1,7 +1,10 @@
-// Not run yet: needs the web export of stage 7 Task 1.
+// Not run yet: needs the web export of stage 7 Task 1, and nothing builds dist/main.js or dist/preload.js yet.
+// Before the first run: dist/preload.js must be bundled to ONE CommonJS file, because the window uses
+// `sandbox: true` and a sandboxed preload cannot load ES modules or local files. dist/main.js must be built from
+// this file and sit next to preload.js. See "Before the first run" in apps/desktop/README.md (stage 7 Task 3).
 import { app, BrowserWindow, ipcMain, net, Notification, protocol, screen, shell } from 'electron'
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
-import { existsSync } from 'node:fs'
+import { statSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { APP_SCHEME, registerAppProtocol } from './app-protocol.ts'
@@ -14,6 +17,7 @@ import {
   validateSaveRemove,
   validateSaveWrite
 } from './ipc.ts'
+import { createQuitFlow } from './quit-flow.ts'
 import { readSave, removeSave, writeSave } from './save-files.ts'
 import { loadWindowState, MIN_HEIGHT, MIN_WIDTH, saveWindowState } from './window-state.ts'
 import type { DesktopUpdateState } from './bridge-types.ts'
@@ -28,6 +32,14 @@ if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   void start()
+}
+
+function isFile(p: string): boolean {
+  try {
+    return statSync(p).isFile()
+  } catch {
+    return false
+  }
 }
 
 async function start(): Promise<void> {
@@ -48,15 +60,20 @@ async function start(): Promise<void> {
     ? path.join(process.resourcesPath, 'dist')
     : path.resolve(import.meta.dirname, '../../mobile/dist')
 
-  registerAppProtocol(protocol, net, distDir, existsSync, (p) => pathToFileURL(p).toString())
+  registerAppProtocol(protocol, net, distDir, isFile, (p) => pathToFileURL(p).toString())
 
   const trusted = (event: IpcMainEvent | IpcMainInvokeEvent): void => {
     if (!isTrustedSender(event.senderFrame?.url ?? '')) throw new Error('untrusted sender')
   }
 
-  ipcMain.on('app:version', (event) => {
-    trusted(event)
-    event.returnValue = app.getVersion()
+  ipcMain.on(channels.appVersion, (event) => {
+    event.returnValue = ''
+    try {
+      trusted(event)
+      event.returnValue = app.getVersion()
+    } catch {
+      // invalid call: dropped, the page gets ''
+    }
   })
   ipcMain.handle(channels.saveRead, (e, ...a) => (trusted(e), readSave(saveDir, validateSaveRead(a).name)))
   ipcMain.handle(channels.saveWrite, (e, ...a) => {
@@ -73,10 +90,25 @@ async function start(): Promise<void> {
   })
   ipcMain.handle(channels.updateInstall, (e) => trusted(e))
   ipcMain.on(channels.notify, (e, ...a) => {
-    trusted(e)
-    const { title, body } = validateNotify(a)
-    if (win && !win.isDestroyed() && (win.isMinimized() || !win.isFocused())) {
-      new Notification({ title, body }).show()
+    try {
+      trusted(e)
+      const { title, body } = validateNotify(a)
+      if (win && !win.isDestroyed() && (win.isMinimized() || !win.isFocused())) {
+        new Notification({ title, body }).show()
+      }
+    } catch {
+      // invalid call: dropped
+    }
+  })
+
+  // The page tells us it has saved. Only the flush in progress listens.
+  let onFlushed: (() => void) | null = null
+  ipcMain.on(channels.appFlushed, (e) => {
+    try {
+      trusted(e)
+      onFlushed?.()
+    } catch {
+      // untrusted sender: dropped
     }
   })
 
@@ -115,30 +147,33 @@ async function start(): Promise<void> {
   }
   win.on('resized', remember)
   win.on('moved', remember)
-  app.on('before-quit', () => win?.close())
+  // Quit or close first gives the page up to 3 s to save; the flow cancels every quit/close until then.
+  const flow = createQuitFlow({
+    requestFlush: () =>
+      new Promise<void>((resolve) => {
+        const target = win
+        if (!target || target.isDestroyed()) return resolve()
+        onFlushed = resolve
+        target.webContents.send(channels.appFlush)
+      }),
+    timeoutMs: FLUSH_LIMIT_MS,
+    quit: () => {
+      remember()
+      app.quit()
+    },
+    setTimer: (fn, ms) => setTimeout(fn, ms),
+    clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>)
+  })
+  app.on('before-quit', (event) => {
+    if (flow.onBeforeQuit() === 'prevent') event.preventDefault()
+  })
+  win.on('close', (event) => {
+    remember()
+    if (flow.onWindowClose() === 'prevent') event.preventDefault()
+  })
   win.on('closed', () => {
     win = null
     app.quit()
-  })
-
-  // Closing the window (or quitting) first gives the page up to 3 s to save, then really closes.
-  let flushed = false
-  win.on('close', (event) => {
-    remember()
-    if (flushed) return
-    event.preventDefault()
-    flushed = true
-    const target = win
-    let done = false
-    const finish = (): void => {
-      if (done) return
-      done = true
-      clearTimeout(timer)
-      if (target && !target.isDestroyed()) target.close()
-    }
-    const timer = setTimeout(finish, FLUSH_LIMIT_MS)
-    ipcMain.once('app:flushed', finish)
-    target?.webContents.send('app:flush')
   })
 
   await win.loadURL('app://game/')
