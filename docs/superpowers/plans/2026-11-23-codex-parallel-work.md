@@ -59,3 +59,17 @@ Claim committed before implementation. Results and observed counts will be appen
   error a recolor of the old RGBA-only sheet would introduce. Monster output does not gain unused mask files.
 - Both decoder and packed-sheet regressions failed before implementation, then passed. `pnpm typecheck`
   passed; full tests: **1,182 / 119 files**, 102.83 seconds. Task 1 commit: `03392ae`.
+
+### Task 3: palette extraction
+
+- Added the `palettes` command (also part of `all`), using exact client filename mapping for supported jobs,
+  genders, hairstyle numbers and dye numbers. Transcendent first-job aliases point to their normal body.
+- Each output `.pal` is the original 1,024 bytes, with source filename/archive in the manifest. Costume
+  subfolders and unsupported jobs are excluded. Malformed palette lengths are listed as gaps, never guessed.
+- ⚠️ Palette lookup priority: standard `rdata.grf`, `data.grf`, then optional `pal.grf`, `hair-dyes.grf`, then
+  `Trinity.grf` last. These auxiliary archives are used only for palette extraction, never sprites or icons.
+  `--palette-archives none` omits them; `--fallback none` independently omits Trinity.
+- Local extraction in `C:\rAthena\assets-out\stage6`: **59,997 / 60,308 palettes**, 311 explicit gaps,
+  93.9 seconds, no warnings. Player extraction also produced the new indexed masks.
+- `pnpm typecheck` passed; full tests: **1,185 / 120 files**, 160.50 seconds. Tests cover malformed sizes,
+  exact bytes, mapping/unsupported inputs, provenance and aliases. Task 2 commit: `3486fbc`.

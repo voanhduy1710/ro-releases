@@ -18,7 +18,7 @@ interface Job {
 }
 
 /** Novice, 1st jobs, 2nd jobs and transcendent 2nd jobs. The names are fixed inside the client program. */
-const JOBS: readonly Job[] = [
+export const JOBS: readonly Job[] = [
   { name: 'Novice', sprite: '초보자' },
   { name: 'Swordman', sprite: '검사' },
   { name: 'Mage', sprite: '마법사' },
@@ -59,7 +59,7 @@ const JOBS: readonly Job[] = [
 ]
 
 /** Transcendent Novice and 1st jobs look exactly like the normal ones: the client uses the same sprite files. */
-const SAME_LOOK: Record<string, string> = {
+export const SAME_LOOK: Readonly<Record<string, string>> = {
   Novice_High: 'Novice',
   Swordman_High: 'Swordman',
   Mage_High: 'Mage',

@@ -6,18 +6,20 @@ import { ClientNames } from './names.ts'
 import { archiveNames, clientAvailable, clientDir, defaultOutDir } from './paths.ts'
 import { extractPlayers } from './players.ts'
 import { extractUi } from './ui.ts'
+import { extractPalettes } from './palettes.ts'
 import type { ExtractContext } from './write-sprite.ts'
 
-const USAGE = `Usage: pnpm assets:extract <monsters|items|players|ui|all> [options]
+const USAGE = `Usage: pnpm assets:extract <monsters|items|players|ui|palettes|all> [options]
 
   --names a,b,c      with monsters or items: extract only these (internal names; for items also ids)
   --out <folder>     where to write (default: assets-out in the repo root)
   --directions all   keep all eight facings instead of only the ones the fight screen draws
   --fallback none    use standard archives only (default: optional Trinity.grf after standard archives)
+  --palette-archives none  omit optional pal.grf and hair-dyes.grf (default: all; palette extraction only)
 
 The client folder is read from RO_CLIENT_DIR (default F:/TrinityRO) and is never written to.`
 
-const SECTIONS: readonly SectionName[] = ['monsters', 'items', 'players', 'ui']
+const SECTIONS: readonly SectionName[] = ['monsters', 'items', 'players', 'ui', 'palettes']
 
 /**
  * Runs the command line and returns the process exit code. Missing art is not an error: it is listed in
@@ -46,7 +48,14 @@ export function run(args: readonly string[], log: (line: string) => void = conso
       directions: options.directions
     }
     for (const section of command === 'all' ? SECTIONS : [command as SectionName]) {
-      const result = extractSection(section, context, options.names)
+      let result: SectionResult
+      if (section === 'palettes') {
+        const palettes = GrfSet.open(clientDir, archiveNames, [
+          ...(options.paletteArchives ? ['pal.grf', 'hair-dyes.grf'] : []), ...(options.fallback ? ['Trinity.grf'] : [])
+        ])
+        try { result = extractPalettes({ ...context, grf: palettes }) }
+        finally { palettes.close() }
+      } else result = extractSection(section, context, options.names)
       writeSection(context.outDir, section, result)
       const { found, wanted, coverage, seconds, gaps, warnings } = result.report
       log(
@@ -71,6 +80,8 @@ function extractSection(section: SectionName, context: ExtractContext, names: st
       return extractPlayers(context)
     case 'ui':
       return extractUi(context)
+    case 'palettes':
+      return extractPalettes(context)
   }
 }
 
@@ -79,10 +90,11 @@ interface Options {
   out?: string
   directions: 'needed' | 'all'
   fallback: boolean
+  paletteArchives: boolean
 }
 
 function parseOptions(args: readonly string[]): Options | undefined {
-  const options: Options = { directions: 'needed', fallback: true }
+  const options: Options = { directions: 'needed', fallback: true, paletteArchives: true }
   for (let index = 0; index < args.length; index += 2) {
     const value = args[index + 1]
     if (value === undefined) return undefined
@@ -100,6 +112,10 @@ function parseOptions(args: readonly string[]): Options | undefined {
       case '--fallback':
         if (value !== 'none' && value !== 'trinity') return undefined
         options.fallback = value === 'trinity'
+        break
+      case '--palette-archives':
+        if (value !== 'none' && value !== 'all') return undefined
+        options.paletteArchives = value === 'all'
         break
       default:
         return undefined
