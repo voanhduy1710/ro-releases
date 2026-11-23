@@ -24,7 +24,11 @@ describe('job skill coverage contract',()=>{
     const later=['AC_MAKINGARROW','BA_PANGVOICE','DC_UGLYDANCE','BD_ROKISWEIL']
     expect(skillCoverage(loadTestData(),['Hunter','Bard','Dancer','Sniper','Clown','Gypsy'],skipped,later)).toEqual([])
   })
-  it.todo('Acolyte: all four jobs covered exactly once')
+  it('Acolyte: all four jobs covered exactly once',()=>{
+    // Approved skip list entries in these trees.
+    const skipped={AL_TELEPORT:{},AL_WARP:{},AL_HOLYWATER:{},MO_BODYRELOCATION:{},HP_BASILICA:{}}
+    expect(skillCoverage(loadTestData(),['Priest','Monk','High_Priest','Champion'],skipped,[])).toEqual([])
+  })
   it('Merchant: all four jobs covered exactly once',()=>{
     const skipped={MC_IDENTIFY:{},MC_VENDING:{},MC_CHANGECART:{},ALL_BUYING_STORE:{},MC_CARTDECORATE:{},
       BS_IRON:{},BS_STEEL:{},BS_ENCHANTEDSTONE:{},BS_ORIDEOCON:{},BS_DAGGER:{},BS_SWORD:{},BS_TWOHANDSWORD:{},BS_AXE:{},BS_MACE:{},BS_KNUCKLE:{},BS_SPEAR:{},
