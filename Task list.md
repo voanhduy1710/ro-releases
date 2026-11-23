@@ -4,7 +4,7 @@
 
 Workspace opus-skills, branch from codex-parallel 8a7955c. Plan/claim: docs/superpowers/plans/2026-11-24-opus-skills-work.md
 
-- Claim file written and committed first
+- ✅ Claim file written and committed first (6100d64)
 - Archer line: Hunter, Bard, Dancer, Sniper, Minstrel/Clown, Gypsy (+ Charge Arrow leftover)
 - Merchant line: Blacksmith, Alchemist, Whitesmith/Mastersmith, Creator/Biochemist (+ Pushcart, Cart Revolution, Crazy Uproar)
 - Thief line: Assassin, Rogue, Assassin Cross, Stalker (+ Steal, Hiding, Detoxify, Sand Attack, Stone Fling)
