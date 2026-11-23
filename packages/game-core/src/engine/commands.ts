@@ -13,6 +13,7 @@ import { debugGiveItem, debugSetLevel } from './command-debug.ts'
 import { carryItem, debugSetSkill, debugUnlockArrow, equipAmmo, resetSkills, resetStats, setSkillRules } from './command-rules.ts'
 import { equip, unequip } from './command-gear.ts'
 import { setPartyMap } from './command-party.ts'
+import { unlockArrow } from '../arrows.ts'
 import { buy, debugGiveZeny, sell, setRestock } from './command-shop.ts'
 import { characterOf, invalid, isWhole, putChangedCharacter, refuse, ruleRefusal, unknownCharacter } from './command-kit.ts'
 import type { Command, CommandResult } from './command-types.ts'
@@ -72,6 +73,8 @@ export function applyCommand(state: GameState, data: GameData, command: Command)
       return debugSetLevel(state, data, command)
     case 'debugSetSkill':
       return debugSetSkill(state, data, command)
+    case 'unlockArrow':
+      return unlockArrow(state, data, command)
     case 'debugUnlockArrow':
       return debugUnlockArrow(state, data, command)
     case 'debugGiveZeny':

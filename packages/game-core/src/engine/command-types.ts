@@ -100,6 +100,15 @@ export type Command =
    * skill tree needs. Refused for a skill that is not in this version and for a level above the skill's highest.
    */
   | { kind: 'debugSetSkill'; characterId: CharacterId; skillId: number; level: number }
+  /**
+   * Unlocks an arrow type for the account for good (design 6.6: crafted once), from then on unlimited and
+   * weightless. Arrow Crafting turns one `sourceItemId` from the shared storage into the arrow (`arrow-crafting.json`)
+   * and needs a character on the roster who knows Arrow Crafting. An arrow no recipe makes (Arrow of Counter Evil,
+   * Venom Knife) unlocks by handing in one of itself: `sourceItemId` is the arrow, and no crafter is needed.
+   * Refused with `alreadyUnlocked`, `noArrowCrafter`, `missingItems`, or `invalidInput` when the source does not
+   * make that arrow.
+   */
+  | { kind: 'unlockArrow'; arrowItemId: number; sourceItemId: number }
   /** Debug only: unlocks an ammunition type for the account, as crafting it once will in stage 5. */
   | { kind: 'debugUnlockArrow'; itemId: number }
   /** Debug only: puts zeny into the purse. */
@@ -141,6 +150,12 @@ export type CommandError =
   | { kind: 'notEnoughInStorage'; itemId: number; have: number; message: string }
   /** Nothing is worn in the place named. */
   | { kind: 'nothingWorn'; slot: string; message: string }
+  /** The arrow type is unlocked already. */
+  | { kind: 'alreadyUnlocked'; itemId: number; message: string }
+  /** Nobody on the roster knows Arrow Crafting. */
+  | { kind: 'noArrowCrafter'; message: string }
+  /** The shared storage holds none of the item the command hands in. */
+  | { kind: 'missingItems'; itemId: number; message: string }
   /** A debug command while `settings.debug` is off. */
   | { kind: 'debugOff'; message: string }
   /**

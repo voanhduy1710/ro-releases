@@ -30,7 +30,8 @@ const DATA_FILES: GameDataFile[] = [
   'pets.json',
   'homunculus.json',
   'mercenaries.json',
-  'statuses.json'
+  'statuses.json',
+  'arrow-crafting.json'
 ]
 
 function capture(): { lines: string[]; errors: string[]; log(line: string): void; error(line: string): void } {

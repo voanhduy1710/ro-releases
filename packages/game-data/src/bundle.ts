@@ -19,6 +19,7 @@ import spawns from '../data/spawns.json' with { type: 'json' }
 import statpoints from '../data/statpoints.json' with { type: 'json' }
 import statuses from '../data/statuses.json' with { type: 'json' }
 import warps from '../data/warps.json' with { type: 'json' }
+import arrowCrafting from '../data/arrow-crafting.json' with { type: 'json' }
 
 /**
  * Every generated data file, built from static JSON imports so Metro and the web build can bundle it (no `fs`).
@@ -45,5 +46,6 @@ export const gameDataFiles = {
   'pets.json': pets,
   'homunculus.json': homunculus,
   'mercenaries.json': mercenaries,
-  'statuses.json': statuses
+  'statuses.json': statuses,
+  'arrow-crafting.json': arrowCrafting
 } as unknown as GameDataFiles

@@ -3,6 +3,7 @@ import type { GameData } from '../data/game-data.ts'
 import { SKILL } from '../skills/ids.ts'
 import { buyPrice, sellPrice } from '../skills/merchant.ts'
 import type { GameState } from '../state/types.ts'
+import { SUPPLY_SHOP } from './supply-shop.ts'
 
 /**
  * NPC shop prices. A shop's price is `ShopItem.price`; selling pays `Item.sell`. Discount and Overcharge count at
@@ -48,9 +49,21 @@ export function priceAt(state: GameState, shops: readonly Shop[], itemId: number
   return price === undefined ? undefined : discounted(state, price)
 }
 
-/** What the `buy` command charges for one of the item: the lowest price of any shop in the game, after Discount. */
+const everyShop = new WeakMap<GameData, readonly Shop[]>()
+
+/** Every NPC shop of the data and the supply shop: where the `buy` command buys. */
+function allShops(data: GameData): readonly Shop[] {
+  let shops = everyShop.get(data)
+  if (shops === undefined) everyShop.set(data, (shops = [...data.shops(), SUPPLY_SHOP]))
+  return shops
+}
+
+/**
+ * What the `buy` command charges for one of the item: the lowest price of any shop in the game (the supply shop
+ * included), after Discount.
+ */
 export function priceToBuy(state: GameState, data: GameData, itemId: number): number | undefined {
-  return priceAt(state, data.shops(), itemId)
+  return priceAt(state, allShops(data), itemId)
 }
 
 /** What an NPC pays this account for one of the item, after Overcharge; 0 for an item NPCs do not buy. */
@@ -66,7 +79,7 @@ const onSale = new WeakMap<GameData, readonly number[]>()
 export function itemsOnSale(data: GameData): readonly number[] {
   let ids = onSale.get(data)
   if (ids === undefined) {
-    ids = [...new Set(data.shops().flatMap((shop) => shop.items.map((offer) => offer.itemId)))].sort((a, b) => a - b)
+    ids = [...new Set(allShops(data).flatMap((shop) => shop.items.map((offer) => offer.itemId)))].sort((a, b) => a - b)
     onSale.set(data, ids)
   }
   return ids

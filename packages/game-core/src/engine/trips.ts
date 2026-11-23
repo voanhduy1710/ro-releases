@@ -1,12 +1,12 @@
 import { withFullHpSp } from '../derive/hp-sp.ts'
 import { outOfStock } from '../party/activity.ts'
 import { restockParty } from '../party/restock.ts'
+import { restockShops } from '../shop/supply-shop.ts'
 import { routeToTown, travelling } from '../party/travel.ts'
 import type { Character } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { searchMs } from '../world/crowding.ts'
 import { shortestRoute } from '../world/map-graph.ts'
-import { townShops } from '../world/town.ts'
 import { putCharacter } from './draft.ts'
 import { playerFighter } from './fighter.ts'
 import type { PartyRun, Run } from './party-run.ts'
@@ -104,7 +104,7 @@ export function serveInTown(run: Run, partyRun: PartyRun): void {
   if (party.activity.kind !== 'restocking') return
   const atMs = party.activity.doneAtMs
   healInTown(run, partyRun, atMs)
-  const stock = restockParty(run.draft, run.data, party, townShops(run.data, party.location))
+  const stock = restockParty(run.draft, run.data, party, restockShops(run.data, party.location))
   partyRun.events?.push({ kind: 'restocked', atMs, partyId: party.id, town: party.location, bought: stock.lines, zenySpent: stock.zenySpent })
 
   if (stock.missing.length > 0) {

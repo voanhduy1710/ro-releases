@@ -1,6 +1,7 @@
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { GameDataFiles, Meta } from '@ro-idle/game-data'
+import { importArrowCrafting } from './arrows.ts'
 import { importCombos } from './combos.ts'
 import { importHomunculus, importMercenaries, importPets } from './companions.ts'
 import { importItems } from './items.ts'
@@ -64,7 +65,8 @@ export function runImport(ref: Reference, now: Date = new Date()): ImportResult 
     'pets.json': importPets(ref, report, ctx),
     'homunculus.json': importHomunculus(ref, report, ctx.items, ctx.skills),
     'mercenaries.json': importMercenaries(ref, report, ctx.skills),
-    'statuses.json': importStatuses(ref)
+    'statuses.json': importStatuses(ref),
+    'arrow-crafting.json': importArrowCrafting(ref, report, ctx.items)
   }
 
   const counts: Record<string, number> = {}

@@ -143,5 +143,36 @@ export const tuning = {
   /** Builder's call: longest character name, in characters (the reference's NAME_LENGTH leaves room for 23). */
   maxNameLength: 23,
   /** Builder's call: highest value the exp and drop rate settings accept, in percent (1,000×). */
-  maxRatePercent: 100_000
+  maxRatePercent: 100_000,
+  /**
+   * Builder's call (stage 5 Task 15, plan default): the supply shop. Crafting is a non-goal, but most catalysts the
+   * kept skills consume are sold by no imported shop, so every town with a Tool Dealer also sells these. Prices are
+   * the reference's own buy price (item_db) where it is a real price; the four lines marked "Builder's call" replace
+   * a token price. Yggdrasil Berry, Yggdrasil Seed and Royal Jelly stay drop-only.
+   */
+  supplyShop: [
+    { itemId: 716, price: 600 }, // Red Gemstone (reference): Stone Curse, Venom Dust
+    { itemId: 715, price: 600 }, // Yellow Gemstone (reference): Sage zones, Dispell
+    { itemId: 7135, price: 2_000 }, // Bottle Grenade: Builder's call (reference 200)
+    { itemId: 7136, price: 2_000 }, // Acid Bottle: Builder's call (reference 200)
+    { itemId: 7139, price: 2_000 }, // Glistening Coat: Builder's call (reference 200)
+    { itemId: 7137, price: 2_000 }, // Plant Bottle: Builder's call (reference 200)
+    { itemId: 7138, price: 2_000 }, // Marine Sphere Bottle: Builder's call (reference 200)
+    { itemId: 678, price: 5_000 }, // Poison Bottle (reference): Enchant Deadly Poison
+    { itemId: 523, price: 200 }, // Holy Water: Builder's call (reference 20)
+    { itemId: 7134, price: 8 }, // Medicine Bowl (reference): Alchemist's quest
+    { itemId: 545, price: 150 }, // Red Slim Potion (reference): Slim Potion Pitcher
+    { itemId: 546, price: 600 }, // Yellow Slim Potion (reference)
+    { itemId: 547, price: 1_650 }, // White Slim Potion (reference)
+    { itemId: 505, price: 5_000 }, // Blue Potion (reference): Potion Pitcher level 5
+    { itemId: 990, price: 1_000 }, // Red Blood (reference): Sage endows
+    { itemId: 991, price: 1_000 }, // Crystal Blue (reference)
+    { itemId: 992, price: 1_000 }, // Wind of Verdure (reference)
+    { itemId: 993, price: 1_000 }, // Green Live (reference)
+    { itemId: 1025, price: 184 }, // Cobweb (reference): Spider Web
+    { itemId: 12114, price: 1_500 }, // Elemental Converter (fire): Builder's call (reference 2)
+    { itemId: 12115, price: 1_500 }, // Elemental Converter (water): Builder's call (reference 2)
+    { itemId: 12116, price: 1_500 }, // Elemental Converter (earth): Builder's call (reference 2)
+    { itemId: 12117, price: 1_500 } // Elemental Converter (wind): Builder's call (reference 2)
+  ] as readonly { itemId: number; price: number }[]
 } as const
