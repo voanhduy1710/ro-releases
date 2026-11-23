@@ -15,6 +15,15 @@ function savedFight(){
 }
 
 describe('stage 5 encounter fields in the reserved version-4 integration',()=>{
+  it('round trips failed skill ids and rejects malformed or duplicate breaker entries',()=>{
+    const f=savedFight()
+    f.enc.disabledSkills=[89]
+    expect(parseSave(serializeSave(f.state))).toHaveProperty('state')
+    for(const value of [[89,89],[-1],[0.5],'invalid']){
+      Object.assign(f.enc,{disabledSkills:value})
+      expect(parseSave(serializeSave(f.state))).toMatchObject({error:'invalid'})
+    }
+  })
   it('round trips plain zones, spirit spheres, job and pending cast fields without changing the written version',()=>{
     const {state,enc}=savedFight()
     const parsed=parseSave(serializeSave(state))

@@ -1,0 +1,142 @@
+import type {Element} from '@ro-idle/game-data'
+import type {Combatant} from '../state/types.ts'
+import {registerSkill,type SkillContext} from './registry.ts'
+import {enemiesOf,weaponHit,magicHit,reportSkillDamage,skillReachCells} from './pipeline.ts'
+import {applyStatus} from '../statuses/engine.ts'
+import {alliesInArea} from './area.ts'
+import {knockBack,placeZone,registerZone,removeZone,type ZoneContext} from './zones.ts'
+import {startPerformance} from './performance.ts'
+import {startStatus} from '../fight/status-changes.ts'
+import {tuning} from '../tuning.ts'
+import {fleeUnderAttack} from '../combat/hit.ts'
+import {elementFix,raceGroups} from '../combat/modifiers.ts'
+import {bonusValue,modifierExactly,modifierFor} from '../equipment/bonus-set.ts'
+
+type Infliction={status:string;ratePer10000(level:number,ctx:SkillContext):number;durationMs?(level:number,ctx:SkillContext):number}
+type RatioOptions={ratio(level:number,ctx:SkillContext,target:Combatant):number;hitBonus?(level:number):number;inflict?:Infliction;after?(ctx:SkillContext,target:Combatant,dealt:number):void}
+function inflict(ctx:SkillContext,target:Combatant,options:Infliction):void {
+  if(target.hp<=0) return
+  applyStatus(ctx.step,target,options.status,{source:ctx.caster,level:ctx.level,
+    durationMs:options.durationMs?.(ctx.level,ctx) ?? ctx.skill.duration2[ctx.level-1] ?? 0,
+    ratePer10000:options.ratePer10000(ctx.level,ctx)})
+}
+function ratioHit(ctx:SkillContext,target:Combatant,options:RatioOptions):number {
+  const ratioPercent=options.ratio(ctx.level,ctx,target)
+  const dealt=ctx.skill.type==='Magic'?magicHit(ctx,target,{ratioPercent}):weaponHit(ctx,target,{ratioPercent,...(options.hitBonus===undefined?{}:{hitPercent:options.hitBonus(ctx.level)})})
+  if(dealt>0){
+    if(options.inflict!==undefined) inflict(ctx,target,options.inflict)
+    knockBack(ctx.step,target,ctx.skill.knockback[ctx.level-1] ?? 0)
+  }
+  options.after?.(ctx,target,dealt)
+  return dealt
+}
+
+/** Ids are the reference ids already used by registry.ts; metadata is read from the supplied context. */
+export function ratioSkill(skillId:number,options:RatioOptions):void {
+  registerSkill(skillId,{use(ctx){
+    const area=(ctx.skill.splashArea[ctx.level-1] ?? 0)!==0
+    for(const target of area?enemiesOf(ctx):ctx.target===null?[]:[ctx.target]) ratioHit(ctx,target,options)
+  }})
+}
+
+export function statusSkill(skillId:number,options:{status?:string;on?:'self'|'target'|'party';ratePer10000?(level:number):number}={}):void {
+  registerSkill(skillId,{use(ctx){
+    const name=options.status ?? ctx.skill.status
+    if(name===null) return
+    const targets=options.on==='party'?alliesInArea(ctx.enc,ctx.caster,tuning.allyPartyRadius):options.on==='target'?(ctx.target===null?[]:[ctx.target]):[ctx.caster]
+    for(const target of targets) applyStatus(ctx.step,target,name,{source:ctx.caster,level:ctx.level,durationMs:ctx.skill.duration1[ctx.level-1] ?? 0,ratePer10000:options.ratePer10000?.(ctx.level) ?? 10000})
+  }})
+}
+
+export function groundDamageSkill(skillId:number,options:RatioOptions & {side?:'monsters'|'both'}):void {
+  registerZone(skillId,{tick(ctx){
+    // Unit tick damage is one hit; duration and interval determine the number of ticks.
+    const single={...ctx,skill:{...ctx.skill,hitCount:ctx.skill.hitCount.map(()=>1)}}
+    for(const target of enemiesOf(ctx)) ratioHit(single,target,options)
+  }})
+  registerSkill(skillId,{use(ctx){
+    const interval=ctx.skill.unit?.intervalMs
+    if(interval===undefined||interval<=0) return
+    const side=options.side==='both'?'both':ctx.enc.players.includes(ctx.caster)?'monsters':'party'
+    placeZone(ctx.step,{skillId,level:ctx.level,ownerId:ctx.caster.id,side,covers:'all',targetId:ctx.target?.id ?? null,row:null,
+      endsAtMs:ctx.nowMs+(ctx.skill.duration1[ctx.level-1] ?? 0),tickMs:interval,nextTickAtMs:ctx.nowMs+interval,hitsLeft:null})
+  }})
+}
+
+export function trapSkill(skillId:number,options:{damage?(level:number,ctx:SkillContext):number;inflict?:Infliction;area:boolean}):void {
+  registerZone(skillId,{tick(ctx){
+    const selected=ctx.target?.hp!>0?ctx.target:enemiesOf(ctx)[0]
+    if(selected===undefined||selected===null) return
+    for(const target of options.area?enemiesOf(ctx):[selected]){
+      if(options.damage!==undefined) miscDamage(ctx,target,options.damage(ctx.level,ctx),{ignoreFlee:true})
+      if(options.inflict!==undefined) inflict(ctx,target,options.inflict)
+    }
+    removeZone(ctx.step,ctx.zone.id,'used')
+  }})
+  registerSkill(skillId,{use(ctx){
+    const at=ctx.nowMs+tuning.trapArmMs
+    placeZone(ctx.step,{skillId,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'monsters':'party',covers:'all',targetId:ctx.target?.id ?? null,row:null,
+      endsAtMs:Math.max(at,ctx.nowMs+(ctx.skill.duration1[ctx.level-1] ?? 0)),tickMs:tuning.trapArmMs,nextTickAtMs:at,hitsLeft:1})
+  }})
+}
+
+export function supportSkill(skillId:number,options:{status:string;canTarget?(ctx:SkillContext,target:Combatant):boolean;ratePer10000?(level:number,ctx:SkillContext):number}):void {
+  registerSkill(skillId,{use(ctx){
+    if(ctx.target===null || options.canTarget?.(ctx,ctx.target)===false) return
+    applyStatus(ctx.step,ctx.target,options.status,{source:ctx.caster,level:ctx.level,durationMs:ctx.skill.duration1[ctx.level-1] ?? 0,ratePer10000:options.ratePer10000?.(ctx.level,ctx) ?? 10000})
+  }})
+}
+
+export function songSkill(skillId:number,options:{side:'party'|'monsters';status:string;vals(level:number,ctx:SkillContext):number[]}):void {
+  const affect=(ctx:ZoneContext,target:Combatant)=>{
+    if(target.id===ctx.caster.id) return
+    const duration=Math.max(0,ctx.zone.endsAtMs-ctx.nowMs)+tuning.songLingerMs
+    const old=Object.entries(target.statuses).find(([name])=>name.toLowerCase()===options.status.toLowerCase())?.[1]
+    // One status per song: identical songs never add their values together.
+    if(old!==undefined && old.level>ctx.level && old.endsAtMs>=ctx.nowMs+duration) return
+    startStatus(ctx.step,target,options.status,{level:ctx.level,endsAtMs:ctx.nowMs+duration,sourceId:ctx.caster.id,vals:options.vals(ctx.level,ctx)})
+  }
+  registerZone(skillId,{onEnter:affect,end(ctx){
+    for(const target of [...ctx.enc.players,...ctx.enc.monsters]){
+      const entry=Object.entries(target.statuses).find(([name,status])=>name.toLowerCase()===options.status.toLowerCase()&&status.sourceId===ctx.caster.id)
+      if(entry!==undefined) startStatus(ctx.step,target,entry[0],{...entry[1],endsAtMs:ctx.nowMs+tuning.songLingerMs})
+    }
+  }})
+  registerSkill(skillId,{use(ctx){
+    if(!startPerformance(ctx.step,ctx.caster,skillId,ctx.level)) return
+    const dancing=ctx.caster.statuses.Dancing!
+    const side=options.side==='party'?(ctx.enc.players.includes(ctx.caster)?'party':'monsters'):(ctx.enc.players.includes(ctx.caster)?'monsters':'party')
+    placeZone(ctx.step,{skillId,level:dancing.level,ownerId:ctx.caster.id,side,covers:'all',targetId:null,row:null,endsAtMs:dancing.endsAtMs,tickMs:null,nextTickAtMs:null,hitsLeft:null})
+  }})
+}
+
+/** battle.cpp:6290-6690, BF_MISC. Formula comes from the caller; DEF/MDEF never enter this path. */
+export function miscDamage(ctx:SkillContext,target:Combatant,amount:number,options:{element?:Element;ignoreFlee?:boolean}={}):number {
+  const flags=ctx.skill.damageFlags,range:'ranged'|'melee'=skillReachCells(ctx.skill,ctx.level,ctx.caster)>3?'ranged':'melee'
+  const kind={type:'misc' as const,range,skill:true}
+  const listed=ctx.skill.element[ctx.level-1]
+  const element=options.element ?? (listed==='Weapon'||listed==='Endowed'||listed==='Random'||listed===undefined?ctx.caster.weapon.element:listed)
+  let damage=Math.max(0,Math.trunc(amount))
+  if(!options.ignoreFlee&&!flags.includes('IgnoreFlee') && ctx.rng.int(0,99)>=Math.max(5,Math.min(100,80+ctx.caster.hit-fleeUnderAttack(target)))) damage=0
+  if(target.kind==='player'&&!flags.includes('IgnoreDefCard')){
+    let rate=1000
+    const reduce=(value:number)=>{rate=Math.trunc(rate*(100-value)/100)}
+    if(!flags.includes('IgnoreElement')) reduce(modifierFor(target.bonuses,'damageReductionFromElement',element,kind))
+    reduce(modifierFor(target.bonuses,'damageReductionFromRace',ctx.caster.race,kind))
+    reduce(modifierFor(target.bonuses,'damageReductionFromSize',ctx.caster.size))
+    reduce(raceGroups(ctx.caster,ctx.data).reduce((sum,group)=>sum+modifierExactly(target.bonuses,'damageReductionFromRaceGroup',group),0))
+    reduce(modifierFor(target.bonuses,'damageReductionFromClass',ctx.caster.monsterClass))
+    reduce(bonusValue(target.bonuses,'miscDamageReduction'))
+    if(range==='melee'||!flags.includes('IgnoreLongCard')) reduce(bonusValue(target.bonuses,range==='melee'?'meleeDamageReduction':'rangedDamageReduction'))
+    damage-=Math.trunc(damage*(1000-rate)/1000)
+  }
+  if(ctx.caster.kind==='player') damage+=Math.trunc(damage*modifierExactly(ctx.caster.bonuses,'skillDamagePercent',ctx.skill.id)/100)
+  if(target.kind==='player') damage-=Math.trunc(damage*modifierExactly(target.bonuses,'damageReductionFromSkill',ctx.skill.id)/100)
+  if(!flags.includes('IgnoreElement')) damage=elementFix(damage,element,target,ctx.data)
+  const mob=target.mobId===null?undefined:ctx.data.mob(target.mobId)
+  if(mob?.immunities.misc===true && damage>0) damage=1
+  const hits=ctx.skill.hitCount[ctx.level-1] ?? 1
+  damage=hits<0?Math.trunc(damage/-hits)*-hits:damage*hits
+  if(mob!==undefined && mob.damageTaken!==100 && damage>0) damage=Math.max(1,Math.trunc(damage*mob.damageTaken/100))
+  return reportSkillDamage(ctx,target,damage>0,Math.max(0,damage),'misc')
+}

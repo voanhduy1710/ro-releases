@@ -1,4 +1,4 @@
-Next: Triển khai generic handlers, passives và handler isolation (S4).
+Next: Triển khai Knight và các job Swordman (S5), mỗi job một file.
 Status: Implementing
 Goal: Xây foundations stage 5 và skill jobs 2/trans theo kế hoạch, loại skip list; giữ game-core pure/deterministic.
 Spec: docs/superpowers/plans/2026-11-23-codex-parallel-work.md
@@ -10,10 +10,10 @@ Executor: Codex
 - [done] S1: Status engine, ailments, reference tests và benchmark; 1.240 tests / 128 files đạt. <!-- Executors: Codex -->
 - [done] S2: Pipeline cast/cost/checks; typecheck và 1.251 tests / 129 files đạt. <!-- Executors: Codex -->
 - [done] S3: Zones, hiding, knockback, performances; typecheck và 1.282 tests / 133 files đạt. <!-- Executors: Codex -->
-- [doing] S4: Generic handlers, passives, coverage và lỗi handler. <!-- Executors: Codex -->
+- [done] S4: Generic families, passive hooks, coverage checker, handler isolation; typecheck và 1.295 tests / 137 files đạt (6 todo job coverage). <!-- Executors: Codex -->
 
 ## M2: Job lines
-- [todo] S5: Swordman jobs, mỗi job một file. <!-- Executors: Codex -->
+- [doing] S5: Swordman jobs, mỗi job một file. <!-- Executors: Codex -->
 - [todo] S6: Mage jobs, mỗi job một file. <!-- Executors: Codex -->
 - [todo] S7: Archer jobs, mỗi job một file. <!-- Executors: Codex -->
 - [todo] S8: Acolyte jobs, mỗi job một file. <!-- Executors: Codex -->

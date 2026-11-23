@@ -3,6 +3,7 @@ import { shootsAmmo } from '../derive/weapons.ts'
 import { weightState } from '../derive/weight.ts'
 import type { Character, Combatant } from '../state/types.ts'
 import { applyFinalStatusModifiers } from '../statuses/registry.ts'
+import {applyPassives} from '../skills/passives.ts'
 
 /**
  * Turns a character and its worked-out stats into a fighter. Everything the damage rules need is copied in, so a
@@ -65,6 +66,7 @@ export function toCombatant(character: Character, derived: Derived): Combatant {
     ...(shootsAmmo(derived.weaponType) && character.ammo === null ? { outOfAmmo: true as const } : {}),
     ...(weightState(derived) === 'over90' ? { overweight: true as const } : {})
   }
+  applyPassives(fighter)
   applyFinalStatusModifiers(fighter)
   return fighter
 }

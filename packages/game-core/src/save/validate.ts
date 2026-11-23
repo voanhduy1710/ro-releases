@@ -192,6 +192,13 @@ function combatSkillProblem(value:unknown,path:string):string|null {
 }
 
 function zonesProblem(value:unknown,path:string):string|null {
+  const disabled=get(value,'disabledSkills')
+  if(disabled!==undefined){
+    if(!Array.isArray(disabled)) return `${path}.disabledSkills: expected a list`
+    const problem=list(disabled,`${path}.disabledSkills`,(id,at)=>Number.isSafeInteger(id)&&(id as number)>0?null:`${at}: expected a positive whole skill id`)
+    if(problem!==null) return problem
+    if(new Set(disabled as number[]).size!==(disabled as number[]).length) return `${path}.disabledSkills: duplicate skill ids`
+  }
   const serial=get(value,'zoneSerial'),zones=get(value,'zones')
   if(serial!==undefined && (!Number.isSafeInteger(serial)||(serial as number)<0)) return `${path}.zoneSerial: expected a nonnegative whole number`
   if(zones===undefined) return null

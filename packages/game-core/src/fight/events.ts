@@ -10,6 +10,7 @@ export type EncounterResult = 'ongoing' | 'playersWon' | 'playersDead' | 'timeou
  * order. Any stage may add kinds; a reader ignores the kinds it does not know.
  */
 export type GameEvent =
+  | {kind:'engineWarning';atMs:number;partyId:PartyId|null;skillId:number;message:string}
   | AttackEvent
   | DeathEvent
   | EncounterStartEvent

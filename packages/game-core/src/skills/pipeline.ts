@@ -19,6 +19,7 @@ import { tuning } from '../tuning.ts'
 import { statusEntry, type IncomingHit } from '../statuses/registry.ts'
 import { canBeTargeted, reveal } from './hiding.ts'
 import { ensemblePartner } from './performance.ts'
+import {disableSkill,runSkillHandler,skillDisabled} from './failure.ts'
 
 /**
  * The small skill pipeline: what a skill costs, how long its cast and its delay are, whether it can be used now,
@@ -139,11 +140,13 @@ export function skillProblem(
   enc: Encounter,
   data: GameData,
   zeny: number,
-  castTarget?: Combatant
+  castTarget?: Combatant,
+  onFailure?:(skillId:number)=>void
 ): string | null {
   const skill = data.skill(action.skillId)
   const handler = skillHandler(action.skillId)
   if (skill === undefined || handler === undefined) return 'notInThisVersion'
+  if(skillDisabled(enc,skill.id)) return 'handlerFailed'
   const level = action.level
   if (!Number.isInteger(level) || level < 1 || level > knownLevel(character, caster, skill.id)) return 'notLearned'
   if (caster.overweight === true) return 'overweight'
@@ -182,7 +185,10 @@ export function skillProblem(
   const target = castTarget ?? pickTarget(enc, caster, data, isArea(skill,level))
   if (target === null) return 'noTarget'
   if(!canBeTargeted(enc,caster,target,(skill.splashArea[level-1] ?? 0)!==0 || skill.unit!==null,data)) return 'noTarget'
-  if (handler.usableOn !== undefined && !handler.usableOn(caster, target)) return 'wrongTarget'
+  if(handler.usableOn!==undefined){
+    try {if(!handler.usableOn(caster,target)) return 'wrongTarget'}
+    catch {onFailure?.(skill.id);return 'handlerFailed'}
+  }
   return inReach(enc, target, skillReachCells(skill, level, caster), enc.nowMs, data) ? null : 'outOfReach'
 }
 
@@ -192,7 +198,7 @@ export function skillProblem(
  */
 export function beginSkill(step: FightStep, caster: Combatant, character: Character, action: SkillAction): void {
   const skill = step.data.skill(action.skillId)
-  if (skill === undefined || skillProblem(character,caster,action,step.enc,step.data,step.world?.zeny() ?? 0)!==null) {
+  if (skill === undefined || skillProblem(character,caster,action,step.enc,step.data,step.world?.zeny() ?? 0,undefined,id=>disableSkill(step,id))!==null) {
     step.enc.next[caster.id]=step.atMs+Math.max(caster.attackDelayMs,MIN_SKILL_DELAY_MS)
     return
   }
@@ -262,7 +268,7 @@ function landSkill(
     world === null ||
     target === undefined ||
     target.hp <= 0 ||
-    skillProblem(character, caster, action, enc, data, world.zeny(), target) !== null
+    skillProblem(character, caster, action, enc, data, world.zeny(), target,id=>disableSkill(step,id)) !== null
   if (failed) {
     enc.next[caster.id] = Math.max(freeAt, atMs + MIN_SKILL_DELAY_MS)
     step.events?.push({ kind: 'castCancel', atMs, partyId: step.partyId, sourceId: caster.id, skillId: cast.skillId })
@@ -290,7 +296,7 @@ function landSkill(
     sp: caster.sp
   })
 
-  handler.use({
+  runSkillHandler(step,skill.id,()=>handler.use({
     enc,
     data,
     rng: step.rng,
@@ -301,7 +307,7 @@ function landSkill(
     nowMs: atMs,
     emit: (event) => step.events?.push(event),
     step
-  })
+  }))
 
   const nextAt = Math.max(atMs + afterCastDelayMs(caster, skill, cast.level), freeAt)
   caster.attackReadyAtMs = Math.max(cast.startedAtMs + caster.attackDelayMs, nextAt)
@@ -328,10 +334,10 @@ function hitCountOf(ctx: SkillContext): number {
   return ctx.skill.hitCount[ctx.level - 1] ?? 1
 }
 
-function reportDamage(ctx: SkillContext, target: Combatant, hit: boolean, damage: number): void {
+export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boolean, damage: number, kind?:IncomingHit['kind']): number {
   const area=(ctx.skill.splashArea[ctx.level-1] ?? 0)!==0 || ctx.skill.unit!==null
   if(area && hit) reveal(ctx.step,target)
-  const incoming:IncomingHit={sourceId:ctx.caster.id,amount:damage,kind:ctx.skill.type==='Magic'?'magic':ctx.skill.type==='Misc'?'misc':'weapon',ranged:skillReachCells(ctx.skill,ctx.level,ctx.caster)>3,skillId:ctx.skill.id,blocked:false}
+  const incoming:IncomingHit={sourceId:ctx.caster.id,amount:damage,kind:kind ?? (ctx.skill.type==='Magic'?'magic':ctx.skill.type==='Misc'?'misc':'weapon'),ranged:skillReachCells(ctx.skill,ctx.level,ctx.caster)>3,skillId:ctx.skill.id,blocked:false}
   hurt(ctx.step, ctx.caster, target, damage,incoming)
   damage=incoming.amount
   ctx.emit({
@@ -349,6 +355,7 @@ function reportDamage(ctx: SkillContext, target: Combatant, hit: boolean, damage
     killed: target.hp <= 0
   })
   reportDeath(ctx.step, target)
+  return damage
 }
 
 /**
@@ -360,7 +367,7 @@ export function weaponHit(
   ctx: SkillContext,
   target: Combatant,
   options: { ratioPercent: number; hitPercent?: number; flatBonus?: number }
-): void {
+): number {
   const hit = rollToHit(ctx.caster, target, ctx.rng, options.hitPercent === undefined ? undefined : { percent: options.hitPercent })
   const use: SkillUse = {
     skillId: ctx.skill.id,
@@ -372,7 +379,7 @@ export function weaponHit(
   }
   const dealsOnMiss = options.flatBonus !== undefined
   const damage = hit || dealsOnMiss ? physicalDamage(ctx.caster, target, { critical: false, skill: use, missed: !hit }, ctx.rng, ctx.data) : 0
-  reportDamage(ctx, target, hit, damage)
+  return reportSkillDamage(ctx, target, hit, damage)
 }
 
 /** One target takes the skill as magic, which always hits: `magicalDamage` with the skill's ratio, hit count and element. */
@@ -380,7 +387,7 @@ export function magicHit(
   ctx: SkillContext,
   target: Combatant,
   options: { ratioPercent: number; splitAmong?: number; fixedDamage?: number }
-): void {
+): number {
   const use: SkillUse = {
     skillId: ctx.skill.id,
     level: ctx.level,
@@ -390,7 +397,7 @@ export function magicHit(
     ...(options.splitAmong === undefined ? {} : { splitAmong: options.splitAmong }),
     ...(options.fixedDamage === undefined ? {} : { fixedDamage: options.fixedDamage })
   }
-  reportDamage(ctx, target, true, magicalDamage(ctx.caster, target, use, ctx.rng, ctx.data))
+  return reportSkillDamage(ctx, target, true, magicalDamage(ctx.caster, target, use, ctx.rng, ctx.data))
 }
 
 /** Gives HP back to a fighter, up to its maximum (`status_heal`, status.cpp:1820-1840). */

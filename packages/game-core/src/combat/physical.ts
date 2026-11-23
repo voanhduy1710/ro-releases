@@ -14,6 +14,7 @@ import { rollPerfectDodge, rollToHit } from './hit.ts'
 import { attackerCardFix, defenderCardFix, elementFix } from './modifiers.ts'
 import type { PhysicalAttack } from './modifiers.ts'
 import type { SkillUse } from './skill-use.ts'
+import {passiveMastery} from '../skills/passives.ts'
 
 export type AttackResult = {
   /** `miss` also covers a hit that ends up doing nothing (an element the target is immune to), as in the reference. */
@@ -266,7 +267,7 @@ function rollDoubleAttack(attacker: Combatant, skillLevel: number, rng: Rng): bo
 function masteryDamage(attacker: Combatant, defender: Combatant, weaponType: WeaponType): number {
   const skills = attacker.skills
   if (skills === undefined) return 0
-  let damage = 0
+  let damage = passiveMastery(attacker,defender,weaponType)
   const demonBane = skills[SKILL.AL_DEMONBANE] ?? 0
   if (demonBane > 0 && defender.kind === 'monster' && (defender.element === 'Undead' || defender.race === 'Demon')) {
     damage += Math.trunc(demonBane * (attacker.level / 20.0 + 3.0))

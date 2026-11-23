@@ -279,3 +279,24 @@ than embed its 1,024 numbers in each sheet JSON. Do not alter asset code during 
   targeting, joiners and save v4 integration; new zone/performance/stealth modules are isolated.
 - Workboard executor reporting again rejected the mandated .tasks path; no successful sync is claimed and the
   installed task-plan skill still defines no task-sync.mjs.
+### S4: generic handlers, passives, coverage and failure isolation
+
+- Added ratio/status/ground/trap/song/conditional-support families and reference BF_MISC arithmetic, with
+  reference-valued Spear Boomerang, Storm Gust tick and elemental fixed-damage tests. Generic registration uses
+  numeric reference ids, matching the existing registry; metadata is read from SkillContext, with no global
+  data loading or runtime I/O. Added a shared disk-backed test fixture used only by test files.
+- Passive modify hooks run on fighter rebuild before statuses; mastery hooks run at the existing pre-renewal
+  mastery seam. Empty passive declarations remain allowed only for effects already implemented elsewhere.
+- Throwing active use, target predicates and zone hooks cannot abort catch-up. Each failing skill emits one
+  engineWarning and stays disabled for the encounter, including save/load; normal attacks continue and time
+  advances. Costs and effects already completed before an exception remain committed (no speculative rollback).
+- Added a pure coverage checker that names missing and overlapping skills. Six job-line checks are explicitly
+  todo until those lines are complete, as the stage-5 plan requires; Claude's canonical skip/stage6 files were
+  read without being copied or changed.
+- Observed missing-module failures for generic/passive tests and thrown-handler failures before implementation.
+  Focused tests cover all six generic families, passive hooks, failure paths and save validation. Typecheck exit
+  0 across all six projects; full suite **1,295 passed / 137 files, six todo**, 61.07 seconds. Diff check passed.
+- Shared merge risks vs parallel-claude now include rules/skill-rules.ts callback plumbing, optional
+  Encounter.disabledSkills validation, engineWarning events and combat mastery/rebuild seams. New helper and
+  test files are isolated. Save output remains v2 for integration into the coordinator-reserved v4.
+- S2 commit was 2ba32d9; S3 commit was b4f04b7. No push, merge or asset nit changes.

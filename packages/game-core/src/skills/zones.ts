@@ -4,6 +4,7 @@ import type { SkillContext } from './registry.ts'
 import type { IncomingHit } from '../statuses/registry.ts'
 import { rowOf, type Row } from './area.ts'
 import { tuning } from '../tuning.ts'
+import {runSkillHandler,skillDisabled} from './failure.ts'
 
 export type Zone={
   id:string;skillId:number;level:number;ownerId:string;side:'monsters'|'party'|'both'
@@ -26,7 +27,7 @@ export function zonesCovering(enc:Encounter,fighter:Combatant):Zone[] {
 function name(step:FightStep,zone:Zone):string|undefined {return step.data.skill(zone.skillId)?.aegisName}
 export function placeZone(step:FightStep,input:Omit<Zone,'id'>):Zone|null {
   const skill=step.data.skill(input.skillId)
-  if(skill===undefined || input.endsAtMs<=step.atMs || (input.tickMs!==null&&input.tickMs<=0)) return null
+  if(skill===undefined || skillDisabled(step.enc,input.skillId) || input.endsAtMs<=step.atMs || (input.tickMs!==null&&input.tickMs<=0)) return null
   const active=(step.enc.zones ?? []).filter(z=>z.endsAtMs>step.atMs)
   const land=skill.aegisName==='SA_LANDPROTECTOR'
   if(!land && active.some(z=>name(step,z)==='SA_LANDPROTECTOR')) return null
@@ -59,7 +60,7 @@ export function removeZone(step:FightStep,id:string,reason:'expired'|'used'|'rem
   step.enc.zones=step.enc.zones!.filter(z=>z.id!==id)
   step.events?.push({kind:'zoneEnded',atMs:step.atMs,partyId:step.partyId,zoneId:id,skillId:zone.skillId,reason})
   const ctx=context(step,zone)
-  if(ctx!==null) handlers.get(zone.skillId)?.end?.(ctx,reason)
+  if(ctx!==null) runSkillHandler(step,zone.skillId,()=>handlers.get(zone.skillId)?.end?.(ctx,reason))
 }
 
 export function updateZone(enc:Encounter,id:string,changes:Partial<Omit<Zone,'id'>>):void {
@@ -87,7 +88,7 @@ function enterZone(step:FightStep,zone:Zone):void {
   if(ctx===null) return
   const members=[...step.enc.players,...step.enc.monsters].filter(f=>f.hp>0 && covers(zone,step.enc,f))
   updateZone(step.enc,zone.id,{enteredIds:members.map(f=>f.id)})
-  for(const member of members) if(!zone.enteredIds?.includes(member.id)) handler.onEnter(ctx,member)
+  for(const member of members) if(!zone.enteredIds?.includes(member.id)) runSkillHandler(step,zone.skillId,()=>handler.onEnter!(ctx,member))
 }
 
 export function tickZonesAt(step:FightStep):void {
@@ -98,7 +99,7 @@ export function tickZonesAt(step:FightStep):void {
     if(zone.nextTickAtMs!==null && zone.nextTickAtMs<=step.atMs && zone.nextTickAtMs<=zone.endsAtMs){
       updateZone(step.enc,zone.id,{nextTickAtMs:zone.tickMs===null?null:step.atMs+zone.tickMs})
       const ctx=context(step,zone)
-      if(ctx!==null) handlers.get(zone.skillId)?.tick?.(ctx)
+      if(ctx!==null) runSkillHandler(step,zone.skillId,()=>handlers.get(zone.skillId)?.tick?.(ctx))
     }
     if(zone.endsAtMs<=step.atMs) removeZone(step,zone.id,'expired')
   }
@@ -117,7 +118,7 @@ export function zoneHit(step:FightStep,target:Combatant,hit:IncomingHit):Incomin
       return {...hit,amount:0,blocked:true}
     }
     const ctx=context(step,zone)
-    if(ctx!==null) hit=handlers.get(zone.skillId)?.onHit?.(ctx,target,hit) ?? hit
+    if(ctx!==null) hit=runSkillHandler(step,zone.skillId,()=>handlers.get(zone.skillId)?.onHit?.(ctx,target,hit)) ?? hit
   }
   return hit
 }

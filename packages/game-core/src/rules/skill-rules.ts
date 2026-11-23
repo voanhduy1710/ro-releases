@@ -19,6 +19,7 @@ const HEAL_PREVIEW: Rng = { next: () => 0, int: (_min, max) => max, chance: (rat
 
 /** What the chooser may count on besides the character and the fight. */
 export type RuleMeans = {
+  onSkillFailure?:(skillId:number)=>void
   /** Zeny in the purse, for skills that cost it. */
   zeny: number
   /** False once the character has used its items for this turn. */
@@ -96,7 +97,7 @@ function possible(
       return (actor.hp < actor.maxHp && healing.hp > 0) || (actor.sp < actor.maxSp && healing.sp > 0)
     }
     case 'skill':
-      return encounter !== null && skillProblem(character, actor, action, encounter, data, means.zeny) === null
+      return encounter !== null && skillProblem(character, actor, action, encounter, data, means.zeny,undefined,means.onSkillFailure) === null
   }
 }
 

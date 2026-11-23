@@ -370,6 +370,8 @@ export type Encounter = {
   /** Stage-5 ground effects. Absent on older saves means no zones. */
   zones?: Zone[]
   zoneSerial?: number
+  /** Skills whose handlers failed in this encounter; older saves have none. */
+  disabledSkills?: number[]
   /** Game time (`GameState.clockMs` scale) at which the fight began. */
   startedAtMs: number
   /** Game time the fight has been worked out to: when its latest action happened, or the start if none has. */

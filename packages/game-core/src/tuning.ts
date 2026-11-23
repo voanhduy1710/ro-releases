@@ -17,6 +17,8 @@ export const tuning = {
   playerWalkMsPerCell: 150,
   cellCoverLostOnKnockback: true,
   trapArmMs: 1000,
+  /** Plan default: songs remain for 20 seconds after their area stops covering a member. */
+  songLingerMs: 20000,
   /** Builder's call: a fight that lasts this long in game time ends as a retreat with no reward. */
   fightTimeLimitMs: 600_000,
 

@@ -19,6 +19,7 @@ import { nextZoneAt } from '../skills/zones.ts'
 import type { IncomingHit } from '../statuses/registry.ts'
 import { endStatuses } from './status-changes.ts'
 import type { FightStep, FightWorld } from './world.ts'
+import {disableSkill} from '../skills/failure.ts'
 
 export type StepOptions = {
   /** False to leave `events` empty: for long background runs whose blow-by-blow nobody reads. Default true. */
@@ -130,6 +131,7 @@ function playerTurn(step: FightStep, world: FightWorld, actor: Combatant): void 
     }
     const action = chooseAction(character, actor, step.enc, step.data, {
       zeny: world.zeny(),
+      onSkillFailure:id=>disableSkill(step,id),
       items: itemsUsed < tuning.itemUsesPerTurn
     })
     if (action.kind === 'item') {
