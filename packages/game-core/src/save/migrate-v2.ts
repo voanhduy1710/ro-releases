@@ -1,3 +1,6 @@
+import { withBossTimers } from '../bosses/timer-shape.ts'
+import { withCompanionFields } from '../companions/shape.ts'
+
 type Json = Record<string, unknown>
 
 const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -8,6 +11,10 @@ const isObject = (value: unknown): value is Json => typeof value === 'object' &&
  *
  * - Every party gains `useKafra: true` (stage 4 Task 10).
  * - Every character gains `jobChange: null`, `rebornFrom: null` and `copiedSkill: null` (stage 5 Task 14).
+ * - Boss timers get their stage 6 fields (`withBossTimers`, bosses/timer-shape.ts; stage 6 Task 3).
+ * - The account gains `pets: {}` and `tameOrders: []`, every character `petId`, `homunculus`, `mercenary` and
+ *   `mercenaryOrder` of null and `mercenaryLoyalty` of 0 with each guild (`withCompanionFields`, companions/shape.ts;
+ *   stage 6 Tasks 4b, 5, 6).
  *
  * Version 3 grows during stage 4: every later change of that stage to the shape of the state goes into this one
  * step, until the first release that writes version 3.
@@ -18,7 +25,10 @@ export function fromVersion2(old: unknown): unknown {
   for (const [id, party] of Object.entries(old.parties)) parties[id] = isObject(party) ? { useKafra: true, ...party } : party
   old = withJobChangeFields(old)
   if (!isObject(old)) return old
-  return { ...withAutoSellKeep({ ...old }), parties }
+  old = withCompanionFields(old)
+  if (!isObject(old)) return old
+  const withBosses = withBossTimers(old)
+  return { ...withAutoSellKeep({ ...withBosses }), parties }
 }
 
 /** Stage 4 Task 8: every auto-sell rule gains `keep: 0` (sell all), unless it already has one. */

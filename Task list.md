@@ -1,5 +1,16 @@
 # Task list
 
+## 2026-11-23 — companions review fixes (Opus subagent; part of the parallel Claude list below)
+
+- ✅ 1 HIGH pet bonuses never reach a fighter (fighter cache misses the pet)
+- ✅ 2 MEDIUM upkeep speed: split advance only where upkeep meets the game
+- ✅ 3 MEDIUM bulk starving keeps the loyal bonus on a live fighter
+- ✅ 4 MEDIUM Embryo sold nowhere (supply shop entry, buy-then-create test)
+- ✅ 5 LOW 100,000-step cap: stop cleanly, upkeepCapped event
+- ✅ 6 LOW restore exact toEqual in migrate tests
+- ✅ 7 LOW deleteCharacter companion clean-up
+- ✅ 8 comment in takeDeathPenalty on the pet's owner-death loss
+
 ## 2026-11-23 — "build RO Idle plan parts that do not depend on Codex's current work" (parallel Claude, branch voanhduy1710/parallel-claude)
 
 Plan and results: docs/superpowers/plans/2026-11-23-parallel-claude-work.md. Rules halves only; no screens, no phone.
@@ -11,12 +22,12 @@ Plan and results: docs/superpowers/plans/2026-11-23-parallel-claude-work.md. Rul
 - ⚠️ Stage 4 Task 8 storage query and auto-sell rules (Sonnet) — rules built; storage screen and phone save-size check not done
 - ✅ Stage 5 Task 5 skip list as data (Sonnet) — ⚠️ owner has not approved the 54 skills; plan's list used
 - ✅ Stage 5 Task 14 job change table, wait timer, Rebirth (Opus) — ⚠️ owner has not edited the table; plan's draft used; stand-in changeJob kept until the screen is rewired
-- Stage 5 Task 15 arrow unlock and supply shop (Sonnet)
+- ✅ Stage 5 Task 15 arrow unlock and supply shop (Sonnet) — ⚠️ supply shop items and the chosen prices are builder's calls for owner review
 - ✅ Stage 6 Task 1 refine (Opus; the model hook refuses Fable for subagents) — ⚠️ failure destroys the piece (plan default, owner to confirm; `tuning.refineFailure`)
 - ⚠️ Stage 6 Task 2 card slotting (Opus) — rules built; the importer part (more item-script statements) and the screen are not done
-- Stage 6 Task 3 boss timers and MVP reward choice (Fable)
+- ⚠️ Stage 6 Task 3 boss timers and MVP reward choice (Opus) — timers, respawn and MVP reward rule built; hunts, boss alerts, the 29-file boss audit and the screen wait for stages 4–5
 - ✅ Stage 6 Task 7 item groups / boxes (Sonnet)
-- Stage 6 Tasks 4b, 5, 6 companions, upkeep half (Fable) — ⚠️ pets do not fight (plan default, owner to confirm)
+- ⚠️ Stage 6 Tasks 4b, 5, 6 companions, upkeep half (Opus) — ⚠️ pets do not fight (plan default, owner to confirm); built: companion types, slicing-independent `upkeep` hooked into `advance`, pets (taming commands, `tryTame`, feeding, bonuses, owner-death penalty wired), mercenary contracts with auto-renew, homunculus create/evolve/level-up/hunger, save migration and shape checks; not built: companion combatants and skills, the taming call at fight start, mercenary death and homunculus exp wiring, Pet/Homunculus/Mercenary windows, food on the restock list
 - ⚠️ Stage 7 Task 2 desktop shell, Node half (Sonnet) — tested modules built; main/preload written but not run (needs web export)
 - ⚠️ Stage 7 Task 5 sync decision table and save summary (Sonnet) — pure decision and summary built; upload/download, dialogs and auto-upload wait for the Supabase project (Task 4)
 

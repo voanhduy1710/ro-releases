@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { GameDataFiles, Meta } from '@ro-idle/game-data'
 import { importCombos } from './combos.ts'
 import { importHomunculus, importMercenaries, importPets } from './companions.ts'
+import { importArrowCrafting } from './arrows.ts'
 import { checkGroupScripts, importItemGroups } from './item-groups.ts'
 import { importItems } from './items.ts'
 import { importJobs, importSkillTrees, importStatPoints } from './jobs.ts'
@@ -54,6 +55,7 @@ export function runImport(ref: Reference, now: Date = new Date()): ImportResult 
     'item-combos.json': importCombos(ref, report, ctx),
     'refine.json': importRefine(ref, report, ctx.items),
     'item-groups.json': itemGroups,
+    'arrow-crafting.json': importArrowCrafting(ref, report, ctx.items),
     'maps.json': world.maps,
     'warps.json': world.warps,
     'spawns.json': world.spawns,

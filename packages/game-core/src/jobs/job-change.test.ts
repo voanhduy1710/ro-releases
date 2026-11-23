@@ -394,6 +394,18 @@ describe('the wait (Review Focus 3)', () => {
     expect(advance(whole.state, data, 0).state).toBe(whole.state)
   })
 
+  it('80 hours in one step with a party farming and every event collected does not overflow the call stack', () => {
+    let state = swordman()
+    state = change(state, 'c1', { partyId: null })
+    state = withCharacterOf(state, { name: 'Farmer', job: 'Knight', baseLevel: 60, jobLevel: 40 }).state
+    state = change(state, 'c1', { jobChange: { toJob: 'Knight', readyAtMs: state.clockMs + HOUR } })
+    state = play(state, data, { kind: 'assignToParty', characterId: 'c2', partyId: 'p1' })
+    state = farmAt(state, data, 'prt_fild08', 'p1')
+    const stepped = advance(state, data, 80 * HOUR)
+    expect(stepped.events.filter((e) => e.kind === 'jobChanged')).toHaveLength(1)
+    expect(stepped.events.length).toBeGreaterThan(100_000)
+  }, 300_000)
+
   it('handles two characters changing at once', () => {
     let state = give(swordman(), KNIGHT_ITEMS)
     state = withCharacterOf(state, { name: 'Mage', job: 'Mage', baseLevel: 50, jobLevel: 40 }).state

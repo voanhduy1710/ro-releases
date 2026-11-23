@@ -27,7 +27,7 @@ describe('createNewGame', () => {
       rngState: 42,
       nextIds: { character: 1, party: 1, piece: 1 },
       settings: { expRate: 100, dropRate: 100, debug: false },
-      account: { zeny: 0, slots: 12, storage: { stacks: {}, pieces: {} }, unlockedArrows: [1750], autoSellRules: [] },
+      account: { zeny: 0, slots: 12, storage: { stacks: {}, pieces: {} }, unlockedArrows: [1750], autoSellRules: [], pets: {}, tameOrders: [] },
       characters: {},
       parties: {},
       bosses: {}

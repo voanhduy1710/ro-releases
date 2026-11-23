@@ -11,6 +11,7 @@ import { addBonus, emptyBonusSet } from './bonus-set.ts'
 import type { BonusSet, RefineBonus, ResolvedBonusEffect } from './bonus-set.ts'
 import { evalCondition } from './conditions.ts'
 import { wearsAll, wornPieces } from './worn.ts'
+import { bonusPet } from '../companions/pet-bonus.ts'
 import type { EffectContext, WornPiece } from './worn.ts'
 
 /**
@@ -32,7 +33,9 @@ export function collectBonuses(character: Character, state: GameState, data: Gam
   const worn = wornPieces(character, state, data)
   const set = emptyBonusSet()
   const untranslated = new Set<number>()
-  const context = (refine: number): EffectContext => ({ character, data, worn, refine })
+  const pet = bonusPet(character, state, data)
+  const petIntimacy = pet?.pet.intimacy ?? 0
+  const context = (refine: number): EffectContext => ({ character, data, worn, refine, petIntimacy })
 
   for (const w of worn) {
     if (!w.item.fullyTranslated) untranslated.add(w.item.id)
@@ -50,6 +53,12 @@ export function collectBonuses(character: Character, state: GameState, data: Gam
       if (!card.fullyTranslated) untranslated.add(card.id)
       addEffects(set, card.effects, w.source, context(w.piece.refine), rngFor(w.piece.id, card.id))
     }
+  }
+
+  // Stage 6 Task 4b: the script of the pet out with the character, after the gear (status.cpp:4205-4210).
+  if (pet !== null) {
+    if (!pet.row.fullyTranslated) untranslated.add(pet.row.eggItemId)
+    addEffects(set, pet.row.effects, 'main', context(0), rngFor('pet', pet.row.mobId))
   }
 
   const refine = refineOf(worn, data)

@@ -1,4 +1,5 @@
 import type {
+  ArrowRecipe,
   ExpTable,
   GameDataFiles,
   GameMap,
@@ -20,6 +21,7 @@ import type {
   Size,
   WeaponType
 } from '@ro-idle/game-data'
+import type { HomunculusData, Mercenary, Pet } from '@ro-idle/game-data'
 
 /**
  * Read-only lookups over the generated game data. Built once by `createGameData`; every lookup of something
@@ -57,6 +59,16 @@ export type GameData = {
   readonly refine: readonly RefineTable[]
   /** Item group by its name without `IG_`, for example `BLUEBOX`. */
   itemGroup(name: string): ItemGroup | undefined
+  /** Arrow crafting recipes (each source item makes one or more arrow types). */
+  readonly arrowRecipes: readonly ArrowRecipe[]
+  arrowRecipe(sourceItemId: number): ArrowRecipe | undefined
+  /** Pet row of a monster (`pets.json`, stage 6 Task 4b); undefined for a monster that is no pet. */
+  pet(mobId: number): Pet | undefined
+  /** Homunculus kinds in the order of `homunculus.json` (the reference's class order) and their exp table. */
+  readonly homunculus: HomunculusData
+  mercenary(id: number): Mercenary | undefined
+  /** Mercenary by its internal name, for example `MER_ARCHER03`. */
+  mercenaryByName(aegisName: string): Mercenary | undefined
 }
 
 const NONE: readonly never[] = []
@@ -90,6 +102,10 @@ export function createGameData(files: GameDataFiles): GameData {
   const statuses = indexBy(files['statuses.json'], (s) => s.name)
   const skillSets = indexBy(files['mob-skills.json'], (s) => s.mobId)
   const itemGroups = indexBy(files['item-groups.json'], (g) => g.name)
+  const arrowRecipes = indexBy(files['arrow-crafting.json'], (r) => r.sourceItemId)
+  const pets = indexBy(files['pets.json'], (p) => p.mobId)
+  const mercenaries = indexBy(files['mercenaries.json'], (m) => m.id)
+  const mercenariesByName = indexBy(files['mercenaries.json'], (m) => m.aegisName)
 
   // One table is shared by several jobs, so index it under each job name.
   const expTables = new Map<string, ExpTable>()
@@ -133,6 +149,12 @@ export function createGameData(files: GameDataFiles): GameData {
     mobSkills: (mobId) => skillSets.get(mobId)?.skills ?? NONE,
     status: (name) => statuses.get(name),
     refine: files['refine.json'],
-    itemGroup: (name) => itemGroups.get(name)
+    itemGroup: (name) => itemGroups.get(name),
+    arrowRecipes: files['arrow-crafting.json'],
+    arrowRecipe: (id) => arrowRecipes.get(id),
+    pet: (mobId) => pets.get(mobId),
+    homunculus: files['homunculus.json'],
+    mercenary: (id) => mercenaries.get(id),
+    mercenaryByName: (name) => mercenariesByName.get(name)
   }
 }

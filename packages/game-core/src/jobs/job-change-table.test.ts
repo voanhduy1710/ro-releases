@@ -21,13 +21,12 @@ const JOB_NAMES = [
 /**
  * Hand-in items that cannot be had with today's data, with the reason. The offenders must be exactly these: the
  * test fails on a new offender and on an entry that has become obtainable (then take it out). Holy Water drops
- * from Merman on beach_dun, and Orange Net Mushroom's map job_thief1 is reached from moc_ruins by an `npc` warp.
+ * from Merman on beach_dun, and Orange Net Mushroom's map job_thief1 is reached from moc_ruins by an `npc` warp. Medicine Bowl is sold by the
+ * supply shop (Task 15), so the list is empty.
  */
-const KNOWN_UNOBTAINABLE: Record<string, string> = {
-  Medicine_Bowl: 'no shop sells it and no monster drops it; the supply shop of Task 15 will'
-}
+const KNOWN_UNOBTAINABLE: Record<string, string> = {}
 
-/** Every item some shop sells or some monster drops on a map a party can reach from Prontera. */
+/** Every item some shop or the supply shop (itemsOnSale) sells or some monster drops on a map a party can reach from Prontera. */
 function obtainable(): Set<number> {
   const ids = new Set<number>(itemsOnSale(data))
   for (const map of farmableMaps(data)) {

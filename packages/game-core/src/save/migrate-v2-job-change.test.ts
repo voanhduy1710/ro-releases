@@ -35,9 +35,11 @@ describe('fromVersion2: job change fields (stage 5 Task 14)', () => {
       characters: { c1: { id: 'c1' }, c2: { id: 'c2', jobChange: { toJob: 'Knight', readyAtMs: 9 }, rebornFrom: 'Knight' }, c3: 7 }
     }
     const copy = structuredClone(old)
+    // The same step also adds the companion fields (stage 6, save/migrate-v2-companions.test.ts).
+    const companions = { petId: null, homunculus: null, mercenary: null, mercenaryOrder: null, mercenaryLoyalty: { Archer: 0, Lancer: 0, Swordman: 0 } }
     expect((fromVersion2(old) as typeof old).characters).toEqual({
-      c1: { id: 'c1', jobChange: null, rebornFrom: null, copiedSkill: null },
-      c2: { id: 'c2', jobChange: { toJob: 'Knight', readyAtMs: 9 }, rebornFrom: 'Knight', copiedSkill: null },
+      c1: { ...companions, id: 'c1', jobChange: null, rebornFrom: null, copiedSkill: null },
+      c2: { ...companions, id: 'c2', jobChange: { toJob: 'Knight', readyAtMs: 9 }, rebornFrom: 'Knight', copiedSkill: null },
       c3: 7
     })
     expect(old).toEqual(copy)

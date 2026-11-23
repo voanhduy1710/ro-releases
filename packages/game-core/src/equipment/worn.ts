@@ -43,6 +43,11 @@ export type EffectContext = {
   worn: readonly WornPiece[]
   /** Refine level of the item carrying the effect; for a card, of the piece it sits in; 0 for a combo. */
   refine: number
+  /**
+   * Intimacy of the character's pet, for the `petIntimacy` operand (stage 6 Task 4b, `companions/pet-bonus.ts`).
+   * Left out (read as 0) where no state is at hand.
+   */
+  petIntimacy?: number
 }
 
 /**

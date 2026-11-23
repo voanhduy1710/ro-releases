@@ -175,7 +175,7 @@ Things one stage's plan needs from another that no single plan owned. The owner 
 | `FightWorld` | what a fight may read and change outside its encounter (`character(id)`, `zeny()`, `spendZeny`, `takeCarried`, `rebuilt(fighter)`); `advance` passes one made by `worldOver(draft, data)`; without it players only attack | stage 3 Task 6 |
 | Damage records | `Encounter.damageBy` and `Encounter.tankedBy` | stage 2 Task 9 |
 | `JoinEvent.masterId` | optional id of the monster that summoned the joiner | stage 4 Task 3 |
-| `BossTimer` fields, `initBossTimers` | defined by stage 6 Task 3; `createNewGame` leaves `bosses` empty until then and a save migration fills it | stage 6 |
+| `BossTimer` fields, `initBossTimers` | defined by stage 6 Task 3 (built 2026-11-23). Timers are stored lazily: a boss with no entry in `bosses` is alive and was never killed, so `createNewGame` keeps `bosses` empty and no migration needs the data. Read with `bossTimer(state, data, key)` / `bossTimers(state, data)`; 45 MVP spawns | stage 6 |
 | `petIntimacy` in effect conditions | `evalAmount` returns 0 when the character has no pet out | stage 2 Task 3 (the 0), stage 6 (the real value) |
 | `invalidateRates(state, partyId)` | marks a party's measured rates stale after gear, refine, card or companion changes | stage 4 Task 6 |
 | Extra `Character` fields | `statuses`, `jobChange`, `copiedSkill`, companions — added by the stage that needs them, each with a save migration | stages 5, 6 |

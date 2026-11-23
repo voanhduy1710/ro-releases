@@ -18,7 +18,9 @@ export function createNewGame(seed: number): GameState {
       slots: tuning.startingSlots,
       storage: { stacks: {}, pieces: {} },
       unlockedArrows: [tuning.startingArrow],
-      autoSellRules: []
+      autoSellRules: [],
+      pets: {},
+      tameOrders: []
     },
     characters: {},
     parties: {},

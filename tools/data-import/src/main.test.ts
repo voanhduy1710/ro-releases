@@ -17,6 +17,7 @@ const DATA_FILES: GameDataFile[] = [
   'item-combos.json',
   'refine.json',
   'item-groups.json',
+  'arrow-crafting.json',
   'maps.json',
   'warps.json',
   'spawns.json',

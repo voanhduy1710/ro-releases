@@ -29,6 +29,9 @@ import { slotCard } from '../gear/cards.ts'
 import { openBoxes } from '../items/boxes.ts'
 import { setPartyOptions } from './command-party-options.ts'
 import { startJobChange, startRebirth } from '../jobs/job-change.ts'
+import { watchBoss } from '../bosses/command-watch.ts'
+import { unlockArrow } from '../arrows.ts'
+import { applyCompanionCommand } from '../companions/commands.ts'
 
 /**
  * A player action. Never throws for something the player (or a faulty caller) asked for: a refused command gives
@@ -115,8 +118,21 @@ export function applyCommand(state: GameState, data: GameData, command: Command)
       return startJobChange(state, data, command)
     case 'rebirth':
       return startRebirth(state, data, command)
+    case 'watchBoss':
+      return watchBoss(state, data, command)
+    case 'unlockArrow':
+      return unlockArrow(state, data, command)
     case 'setPartyOptions':
       return setPartyOptions(state, command)
+    case 'orderTame':
+    case 'cancelTame':
+    case 'assignPet':
+    case 'equipPetAccessory':
+    case 'hireMercenary':
+    case 'dismissMercenary':
+    case 'createHomunculus':
+    case 'evolveHomunculus':
+      return applyCompanionCommand(state, data, command)
     default:
       return refuse(state, { kind: 'unknownCommand', message: `There is no command "${String(kind)}".` })
   }

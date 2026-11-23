@@ -414,7 +414,7 @@ export function advanceAcrossJobChanges(
     if (at > current.clockMs) {
       const stepped = step(current, Math.max(1, Math.ceil(at - current.clockMs)))
       current = stepped.state
-      events.push(...stepped.events)
+      for (const e of stepped.events) events.push(e)
     }
     const stepped = current
     current = finishJobChanges(current, data, collectEvents ? events : null)
@@ -423,7 +423,7 @@ export function advanceAcrossJobChanges(
   if (untilMs > current.clockMs) {
     const stepped = step(current, untilMs - current.clockMs)
     current = stepped.state
-    events.push(...stepped.events)
+    for (const e of stepped.events) events.push(e)
   }
   return { state: current, events }
 }

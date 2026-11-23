@@ -9,6 +9,7 @@ import type {
   WeaponType
 } from '@ro-idle/game-data'
 import type { BonusSet } from '../equipment/bonus-set.ts'
+import type { Homunculus, Mercenary, MercenaryLoyalty, MercenaryOrder, Pet, TameOrder } from '../companions/types.ts'
 
 /**
  * The whole game as plain data. The save is exactly this object, so nothing in here may be a class, a Map, a Date
@@ -38,7 +39,10 @@ export type GameState = {
   account: Account
   characters: Record<CharacterId, Character>
   parties: Record<PartyId, Party>
-  /** Key: `${map}:${mobId}`. Empty until stage 6 defines boss timers. */
+  /**
+   * Key: `${map}:${mobId}`, one per fixed MVP spawn (stage 6 Task 3, `bosses/timers.ts`). Timers are written lazily:
+   * a boss spawn with no entry here is alive and was never killed, so a new game starts with `{}`.
+   */
   bosses: Record<string, BossTimer>
 }
 
@@ -60,6 +64,13 @@ export type Account = {
   /** Item ids of arrow types that were crafted once and are now unlimited. */
   unlockedArrows: number[]
   autoSellRules: AutoSellRule[]
+  /**
+   * Pets the account owns (stage 6 Task 4b), by `Pet.id`; one is out with a character through `Character.petId`.
+   * Left out (read as none) in a state made before stage 6; `createNewGame` and the save migration put it in.
+   */
+  pets?: Record<string, Pet>
+  /** Taming items reserved for a monster (stage 6 Task 4b). Left out: none. */
+  tameOrders?: TameOrder[]
 }
 
 /** The one storage shared by all characters. It has no size limit. */
@@ -145,6 +156,16 @@ export type Character = {
    * Null or left out when there is none.
    */
   copiedSkill?: { skillId: number; level: number } | null
+  /** Stage 6 Task 4b: id of the account's pet out with this character. Null or left out: none. */
+  petId?: string | null
+  /** Stage 6 Task 5: the character's homunculus (Alchemist, Creator). Null or left out: none. */
+  homunculus?: Homunculus | null
+  /** Stage 6 Task 6: the mercenary under contract. Null or left out: none. */
+  mercenary?: Mercenary | null
+  /** Stage 6 Task 6: the mercenary to hire (again). Null or left out: none. */
+  mercenaryOrder?: MercenaryOrder | null
+  /** Stage 6 Task 6: loyalty with each mercenary guild. Left out: 0 with each. */
+  mercenaryLoyalty?: MercenaryLoyalty
 }
 
 /** A job change under way: the job the character becomes, and the game time at which it does. */
@@ -248,9 +269,18 @@ export type PartyActivity =
    */
   | { kind: 'held'; reason: 'wipes' | 'restockFailed' }
 
-/** Fields are fixed in stage 6. */
+/** The timer of one fixed MVP spawn (stage 6 Task 3). All times are game time. */
 export type BossTimer = {
-  respawnAtMs: number
+  map: string
+  mobId: number
+  /** When the boss comes back; null while it is alive. */
+  respawnAtMs: number | null
+  /** When it was last killed; null when never. */
+  lastKilledAtMs: number | null
+  /** Who got the MVP award at the last kill; null when never killed or nobody got it. */
+  lastMvp: CharacterId | null
+  /** The player asked to be told when it comes back. */
+  watched: boolean
 }
 
 /**

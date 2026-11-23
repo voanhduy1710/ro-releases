@@ -5,6 +5,8 @@ import { changeStack, openDraft, takeZeny } from '../engine/draft.ts'
 import type { GameState } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { putPartyWithout } from './party-admin.ts'
+import { ownerOfPet, petOutWith } from '../companions/fields.ts'
+import { dropTameOrders, putPetInEgg } from '../companions/pets.ts'
 
 /** The character slots of the account: buying them, and freeing one by deleting a character. */
 
@@ -27,6 +29,12 @@ export function buySlot(state: GameState): CommandResult {
   return { state: draft.state, error: null }
 }
 
+/**
+ * Deletes a character, freeing its slot. What it carries goes to the shared storage (worn pieces live there
+ * already). Its companions (stage 6): a taming order it made is dropped and the reserved taming item goes back to
+ * the storage; the pet it had out stays with the account, back in its egg as `assignPet(…, null)` leaves it; its
+ * homunculus and its mercenary (with the mercenary's order and loyalty) go with it.
+ */
 export function deleteCharacter(state: GameState, data: GameData, command: Extract<Command, { kind: 'deleteCharacter' }>): CommandResult {
   const character = characterOf(state, command.characterId)
   if (character === undefined) return unknownCharacter(state, command.characterId)
@@ -36,6 +44,9 @@ export function deleteCharacter(state: GameState, data: GameData, command: Extra
   for (const [itemId, amount] of Object.entries(character.carried)) {
     if (amount > 0) changeStack(draft, Number(itemId), amount)
   }
+  dropTameOrders(draft, data, (order) => order.characterId === character.id)
+  const pet = petOutWith(character, state)
+  if (pet !== null && ownerOfPet(state, pet.id)?.id === character.id) putPetInEgg(draft, pet)
   const party = character.partyId === null ? undefined : state.parties[character.partyId]
   if (party !== undefined) putPartyWithout(draft, data, party, character.id)
   draft.state.characters = { ...draft.state.characters }

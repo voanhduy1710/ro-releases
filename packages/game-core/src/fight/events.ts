@@ -1,6 +1,7 @@
 import type { Stat } from '@ro-idle/game-data'
 import type { CharacterId, ItemInstanceId, PartyId } from '../state/types.ts'
 import type { AttackResult } from '../combat/physical.ts'
+import type { CompanionEvent } from '../companions/events.ts'
 
 /** How a fight ended, or `ongoing` while it has not. */
 export type EncounterResult = 'ongoing' | 'playersWon' | 'playersDead' | 'timeout'
@@ -43,6 +44,10 @@ export type GameEvent =
   | JobChangeStartedEvent
   | JobChangedEvent
   | JobChangeDroppedEvent
+  | BossRespawnedEvent
+  | BossDefeatedEvent
+  | MvpEvent
+  | CompanionEvent
 
 /**
  * One normal attack, at the moment the blow lands. Ids are combatant ids: a character id or `m1`, `m2` …
@@ -321,3 +326,19 @@ export type JobChangedEvent = { kind: 'jobChanged'; atMs: number; characterId: C
  * character's job to `toJob` (only a hand-edited save can hold one). The job is unchanged; nothing is paid back.
  */
 export type JobChangeDroppedEvent = { kind: 'jobChangeDropped'; atMs: number; characterId: CharacterId; toJob: string }
+
+/**
+ * The events below are the MVP bosses' (stage 6 Task 3). A boss's respawn time came: it is alive again on its map.
+ * `key` is its `GameState.bosses` key, `${map}:${mobId}`. Reported by `advance` at that exact moment, whatever the
+ * watched parties.
+ */
+export type BossRespawnedEvent = { kind: 'bossRespawned'; atMs: number; key: string }
+
+/** A party killed an MVP boss of a fixed spawn; its timer now runs. */
+export type BossDefeatedEvent = { kind: 'bossDefeated'; atMs: number; key: string; partyId: PartyId }
+
+/**
+ * The MVP award of a boss kill: `exp` base exp (after the rates) and at most one MVP item, `itemId`, which went into
+ * the shared storage (null when none of the MVP drops was rolled).
+ */
+export type MvpEvent = { kind: 'mvp'; atMs: number; characterId: CharacterId; mobId: number; exp: number; itemId: number | null }

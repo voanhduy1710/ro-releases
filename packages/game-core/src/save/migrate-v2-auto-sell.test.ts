@@ -15,7 +15,8 @@ describe('fromVersion2: auto-sell rules (stage 4 Task 8)', () => {
   })
 
   it('leaves a save without a rule list alone', () => {
-    expect(fromVersion2({ version: 2, parties: {}, account: { zeny: 1 } })).toEqual({ version: 2, parties: {}, account: { zeny: 1 } })
+    // `pets` and `tameOrders` come from the companions' part of the same step (stage 6).
+    expect(fromVersion2({ version: 2, parties: {}, account: { zeny: 1 } })).toEqual({ version: 2, parties: {}, account: { zeny: 1, pets: {}, tameOrders: [] } })
   })
 
   it('makes a shape that the shape check accepts, and the check refuses a rule without keep', () => {

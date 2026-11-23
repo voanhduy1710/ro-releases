@@ -51,4 +51,91 @@ All paths are under `packages/game-core/src/` unless they start with another fol
 
 ## Results
 
-Filled in as tasks finish.
+All 14 tasks are built, reviewed and committed on `voanhduy1710/parallel-claude` (local commits only). At the end:
+`pnpm typecheck` clean, `pnpm test` 151 files / 1,536 tests pass (the branch started at 115 files / 1,158 tests).
+
+Models: the owner's Agent hook refuses `fable` for subagents, so hard tasks and their reviews ran on Opus and the
+rest on Sonnet, as the hook's own policy says.
+
+| # | Task | State | Review findings (all fixed unless noted) |
+|---|---|---|---|
+| 1 | Stage 4 Task 1 roster | built | 3 low |
+| 2 | Stage 4 Task 5 build plans | built | 1 medium (a test that proved nothing), 3 low |
+| 3 | Stage 4 Task 10 Kafra | built, one line open | low only; hidden route cost replaced by an explicit `planRoute` result |
+| 4 | Stage 4 Task 8 storage rules | rules built; no screen | 1 high: a hand-edited save with a negative `keep` could mint zeny |
+| 5 | Stage 5 Task 5 skip list | built | none |
+| 6 | Stage 5 Task 14 job change | rules built; stand-in kept | 1 high: a fractional `readyAtMs` in a save froze `advance`; 3 medium; 6 low |
+| 7 | Stage 5 Task 15 arrows, supply shop | built | low only (missing refusal tests) |
+| 8 | Stage 6 Task 1 refine | rules built; no screen | low only |
+| 9 | Stage 6 Task 2 cards | rules built; importer part and screen not done | 1 low (error renamed `noFreeCardSlot`) |
+| 10 | Stage 6 Task 3 boss timers | timers, respawn, MVP reward rule; no hunts | 1 medium: one long `advance` with all events crashed when a respawn fell due (same in the job-change step) |
+| 11 | Stage 6 Task 7 boxes | built | 2 low |
+| 12 | Stage 6 Tasks 4b, 5, 6 companions | upkeep half built; no fighting | 1 high: the fighter cache ignored pets (bonuses never applied, results differed after a save round-trip); 3 medium (30 days away took 6–20 s; now under 1 s) |
+| 13 | Stage 7 Task 2 desktop shell | tested Node modules; `main` / `preload` never run | 1 high: the quit flush was skipped on most quit paths; several medium |
+| 14 | Stage 7 Task 5 sync decision | pure decision table and summary | none |
+
+### Left open inside the built tasks
+
+- **Kafra:** `setPartyMap`'s direct start in `engine/command-party.ts` still calls `shortestRoute` without options,
+  so a party that is not in a town walks. It should call `routeForParty` and `chargeRoute`.
+- **Job change:** the instant `changeJob` stand-in still exists (the Character Status screen uses it). It is refused
+  while a paid change waits. Removing it, and the screen, are left for the merge.
+- **Cards:** the importer half of stage 6 Task 2 (more item-script statements) is not done.
+- **Bosses:** `huntBoss`, `cancelBossHunt`, `Party.bossOrder`, the `bossUp` alert, the 29-file boss audit.
+  `onBossDefeated` is tested but nothing calls it yet, because no boss can enter a fight on this branch. When hunts
+  arrive, a boss killed inside one step needs its respawn fed back to the respawn step (comment in
+  `bosses/timers.ts`).
+- **Companions:** not wired: taming at fight start (`tryTame`), mercenary death (`onMercenaryDied`), homunculus
+  exp (`levelUpHomunculus`). Not built: companions as fighters, their skills, `learnHomunculusSkill`, food added
+  to the restock list by itself, homunculus revival.
+- **Desktop:** the preload must be bundled to CommonJS and `dist/main.js` built before the first run
+  (`apps/desktop/README.md`); root scripts `desktop:dev` / `desktop:build` wait for the web export.
+- **Arrows:** no character can learn Arrow Crafting yet (quest skill with no handler until the Archer line).
+- **Boxes:** Ore Discovery is not built. One importer difference from the reference: rewriting an existing group
+  entry without a rate deletes it here; the reference keeps it at rate 0. No real group does this.
+
+### Decisions for the owner (⚠️)
+
+| Topic | What was built | Where to change it |
+|---|---|---|
+| Skip list (54 skills) | the plan's list, unapproved | `skills/skip-list.ts` |
+| Job change table | the plan's draft, checked against the scripts | `jobs/job-change-table.ts` |
+| Refine failure | destroys the piece and its cards | `tuning.refineFailure` |
+| Pets do not fight | as the reference's default | `tuning.petsFight` |
+| Build plan and cost | a stat step blocked only by its cost waits and keeps the points (the plan's wording would spend them on a later step) | `tuning.buildPlanWaitsForCost` |
+| Supply shop | 24 items; 11 prices chosen here (Embryo 50,000) | `tuning.supplyShop` |
+| Pet bonus without accessory | given, as the reference does (`status.cpp:4205`); the plan asked for the accessory | `tuning.petBonusNeedsAccessory` |
+| Owner dead | upkeep goes on (feeding, renewals); the plan said it stops | `companions/upkeep.ts` |
+| MVP items and the drop rate setting | not scaled by `settings.dropRate`; own tunable | `tuning.mvpItemRatePercent` |
+| Card removal | none | `tuning.cardRemoval` |
+
+### Where the reference overruled the plan
+
+- **Mercenary:** loyalty 50 / 100 / 300 is asked for grades 7 / 8 / 9, not 8 / 9 / 10; grade 10 asks 500 loyalty,
+  costs 400 of it and no zeny (`npc/other/mercenary_rent.txt:51`, `:156`, `:207`).
+- **Mage job change:** solution 1 needs a quest-only item, so solution 2 is used (`mage.txt:564`).
+- **Sage job change:** the script never takes the 25 Iron Ore (`sage.txt:544`); removed from the row.
+- **Boss timers:** 45, not 46: `abbey03:1873` is Beelzebub's fly form, not an MVP. Timers are stored lazily (no
+  entry means alive), so `createNewGame` still needs no data and old saves need nothing filled in. This departs
+  from contract A9, which said a migration fills them; A9 is updated in the same commit.
+- **Weapon Refine:** limited by the piece's refine level against the skill level, not by weapon level
+  (`skill.cpp:10614`).
+- **Poring pet:** a feeding adds 20 hunger, so feedings come every 6 to 7 ticks, not every 7.
+
+### Likely conflicts when merged with Codex's `stage-3-first-playable`
+
+| File | Why |
+|---|---|
+| `packages/game-core/src/tuning.ts` | Both add lines; here only at the end of the object. |
+| `engine/self-test.ts` (`SELF_TEST_EXPECTED`), `apps/mobile/src/save/save-proof.ts` (`SAVE_PROOF_EXPECTED`) | Pinned checksums. Codex's default rules (H1) change them too. Take both changes, then put in the values the tests print. |
+| `packages/game-core/src/save/*`, `CURRENT_SAVE_VERSION` | The save is version 3 here (one step, `migrate-v2.ts`). If Codex also bumped the version, the steps must be put in order. |
+| `engine/commands.ts`, `engine/command-types.ts`, `fight/events.ts`, `state/types.ts`, `index.ts` | Lines added for new commands, errors, events and fields. `CommandResult` gained an optional `events`. |
+| `engine/advance.ts` | Three exact-time steps (job changes, boss respawns, upkeep) wrap the plain step; auto-sell hooks into `giveRewards`; the pet's owner-death loss in `takeDeathPenalty`. Codex's H2 fix may touch nearby lines. |
+| `engine/command-debug.ts`, `character/job-change.ts`, `engine/fighter.ts` | Small edits (transcendent points, the waiting guard, the fighter cache). |
+| `engine/command-shop.test.ts` | Counts items on sale (now 294). |
+| `apps/mobile/src/screens/fight/*.test.ts` | Fixtures gained `useKafra` and `zeny`. |
+| `pnpm-lock.yaml` | `apps/desktop` adds Electron. Re-run `pnpm install` after the merge. |
+| `Task list.md` | New section at the top. |
+
+Not touched: `character/create.ts`, `engine/command-party.ts`, `engine/command-rules.ts`,
+`engine/command-shop.ts`, `tools/release/*`, the Character screens, `apps/mobile/src/app-update/*`.

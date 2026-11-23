@@ -1,5 +1,6 @@
 import type { Stat } from '@ro-idle/game-data'
 import type { GameEvent } from '../fight/events.ts'
+import type { CompanionCommand } from '../companions/command-types.ts'
 import type { AutoSellRule, BuildPlan, Character, CharacterId, GameState, ItemInstanceId, PartyId, RestockRule, SkillRule, WornSlot } from '../state/types.ts'
 
 /**
@@ -187,6 +188,19 @@ export type Command =
    * `Novice_High`, with the same refusals.
    */
   | { kind: 'rebirth'; characterId: CharacterId }
+  /**
+   * Marks an MVP boss timer (`key` = `${map}:${mobId}`, stage 6 Task 3) as watched or not; a watched boss will raise
+   * an alert when it respawns. Refused with `unknownBoss` or `invalidInput`.
+   */
+  | { kind: 'watchBoss'; key: string; watched: boolean }
+  /**
+   * Unlocks an arrow type for the account (stage 5 Task 15) by handing in one `sourceItemId` from the storage (the
+   * arrow itself for the one arrow no recipe makes). Refused with `rule: noArrowCrafter` (nobody knows Arrow
+   * Crafting), `rule: alreadyUnlocked`, `rule: wrongSource`, `missingItems` or `unknownItem`.
+   */
+  | { kind: 'unlockArrow'; arrowItemId: number; sourceItemId: number }
+  /** Pets, homunculus and mercenaries (stage 6 Tasks 4b, 5, 6): see `companions/command-types.ts`. */
+  | CompanionCommand
 
 /**
  * Why a command was refused. `applyCommand` returns one of these instead of throwing, and leaves the state as
@@ -260,6 +274,12 @@ export type CommandError =
   | { kind: 'unspentSkillPoints'; skillPoints: number; message: string }
   /** The character is already waiting for a job change. */
   | { kind: 'alreadyChanging'; toJob: string; readyAtMs: number; message: string }
+  /** The key names no fixed MVP boss spawn of the data. */
+  | { kind: 'unknownBoss'; key: string; message: string }
+  /** The character's base level is below what the mercenary grade needs (`need`). From `hireMercenary`. */
+  | { kind: 'baseLevelTooLow'; need: number; have: number; message: string }
+  /** The character's loyalty with the mercenary guild is below what the grade needs (`need`). From `hireMercenary`. */
+  | { kind: 'loyaltyTooLow'; need: number; have: number; message: string }
 
 /** The state after the command, or the very state given when it was refused. */
 export type CommandResult = {

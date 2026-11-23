@@ -20,6 +20,9 @@ import { monsterFighters, pickEncounter } from './spawn.ts'
 import { arrive, goToTown, lookForNextFight, serveInTown } from './trips.ts'
 import { writeBackPlayers } from './write-back.ts'
 import { advanceAcrossJobChanges } from '../jobs/job-change.ts'
+import { advanceAcrossBossRespawns } from '../bosses/timers.ts'
+import { advanceAcrossUpkeep } from '../companions/upkeep.ts'
+import { onOwnerDied } from '../companions/pets.ts'
 
 export type AdvanceOptions = {
   /**
@@ -32,6 +35,16 @@ export type AdvanceOptions = {
    * due, which it finishes itself. Callers leave it out.
    */
   jobChangesHandled?: boolean
+  /**
+   * Internal (stage 6 Task 3): set on the steps `advanceAcrossBossRespawns` makes between two boss respawns falling
+   * due, which it does itself. Callers leave it out.
+   */
+  bossRespawnsHandled?: boolean
+  /**
+   * Internal (stage 6 Task 4): set on the steps `advanceAcrossUpkeep` makes between two companion ticks (hunger,
+   * feeding, contracts), which it works out itself. Callers leave it out.
+   */
+  upkeepHandled?: boolean
 }
 
 /**
@@ -67,6 +80,20 @@ export function advance(
   if (options.jobChangesHandled !== true) {
     const stepped = advanceAcrossJobChanges(state, data, until, options.collectEvents !== false, (from, dt) =>
       advance(from, data, dt, watch, { ...options, jobChangesHandled: true })
+    )
+    if (stepped !== null) return stepped
+  }
+  // Boss respawns falling due inside this step happen at their moment, between steps (bosses/timers.ts).
+  if (options.bossRespawnsHandled !== true) {
+    const stepped = advanceAcrossBossRespawns(state, data, until, options.collectEvents !== false, (from, dt) =>
+      advance(from, data, dt, watch, { ...options, bossRespawnsHandled: true })
+    )
+    if (stepped !== null) return stepped
+  }
+  // Companion upkeep falling due inside this step is worked out at its moment, between steps (companions/upkeep.ts).
+  if (options.upkeepHandled !== true) {
+    const stepped = advanceAcrossUpkeep(state, data, until, options.collectEvents !== false, (from, dt) =>
+      advance(from, data, dt, watch, { ...options, upkeepHandled: true })
     )
     if (stepped !== null) return stepped
   }
@@ -239,6 +266,10 @@ function takeDeathPenalty(run: Run, partyRun: PartyRun, enc: Encounter, atMs: nu
   for (const fighter of enc.players) {
     const character = run.draft.state.characters[fighter.id]
     if (fighter.hp > 0 || character === undefined) continue
+    // Stage 6 Task 4b: the pet out with the dead character loses intimacy (pc.cpp:9839-9843). It runs here, so on
+    // this branch only when the whole party is wiped; the reference applies it on every death. To be moved to the
+    // single-death place when stage 4 Task 4 gives single deaths one.
+    onOwnerDied(run.draft, run.data, character.id)
     const after = deathPenalty(character, run.data)
     if (after === character) continue
     putCharacter(run.draft, after)

@@ -8,6 +8,8 @@ import { buildPlanProblem } from '../character/build-plan.ts'
 import { skillRulesProblem } from '../rules/skill-rules.ts'
 import { jobChangeFieldsProblem } from '../jobs/job-change-shape.ts'
 import { autoSellRulesProblem } from '../storage/auto-sell-rules.ts'
+import { bossTimersProblem } from '../bosses/timer-shape.ts'
+import { companionsProblem } from '../companions/shape.ts'
 
 type Kind = 'number' | 'wholeMs' | 'string' | 'boolean' | 'object' | 'array' | 'stringOrNull' | 'objectOrNull' | 'numberOrNull'
 
@@ -124,7 +126,9 @@ export function shapeProblem(save: unknown): string | null {
     fields(get(get(save, 'account'), 'storage'), 'account.storage', STORAGE) ??
     autoSellRulesProblem(get(get(save, 'account'), 'autoSellRules'), 'account.autoSellRules') ??
     each(get(save, 'characters'), 'characters', characterProblem) ??
-    each(get(save, 'parties'), 'parties', partyProblem)
+    each(get(save, 'parties'), 'parties', partyProblem) ??
+    companionsProblem(save) ??
+    bossTimersProblem(get(save, 'bosses'), 'bosses')
   )
 }
 

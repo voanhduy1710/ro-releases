@@ -101,6 +101,44 @@ export const tuning = {
    */
   startingArrow: 1750,
   /**
+   * Builder's call, for the owner's review (stage 5 Task 15; crafting is a non-goal and these items are sold by no
+   * imported shop): what every town's tool dealer sells besides its own stock, `itemId` (aegis name in the comment)
+   * at `price`. `priceSource: 'reference'` is the item's own `buy` price in items.json; `'chosen'` is a price picked
+   * here because the reference's is a token price for an item the player would have crafted. Yggdrasil Berry,
+   * Yggdrasil Seed and Royal Jelly are deliberately not sold.
+   */
+  supplyShop: [
+    { itemId: 716, price: 600, priceSource: 'reference' }, // Red_Gemstone
+    { itemId: 715, price: 600, priceSource: 'reference' }, // Yellow_Gemstone
+    // Bottle Grenade, Acid Bottle, Glistening Coat, Plant Bottle, Marine Sphere Bottle: the reference asks 200 for what
+    // a Creator makes by hand from cheap parts; 10 times that keeps a Creator's restock a real cost without ruining it.
+    { itemId: 7135, price: 2_000, priceSource: 'chosen' }, // Fire_Bottle (Bottle Grenade)
+    { itemId: 7136, price: 2_000, priceSource: 'chosen' }, // Acid_Bottle
+    { itemId: 7139, price: 2_000, priceSource: 'chosen' }, // Coating_Bottle (Glistening Coat)
+    { itemId: 7137, price: 2_000, priceSource: 'chosen' }, // MenEater_Plant_Bottle (Plant Bottle)
+    { itemId: 7138, price: 2_000, priceSource: 'chosen' }, // Mini_Bottle (Marine Sphere Bottle)
+    { itemId: 678, price: 5_000, priceSource: 'reference' }, // Poison_Bottle
+    // Holy Water: the reference's 20 is a token price; 200 makes Aspersio and the Crusader's quest cost something.
+    { itemId: 523, price: 200, priceSource: 'chosen' }, // Holy_Water
+    { itemId: 7134, price: 8, priceSource: 'reference' }, // Medicine_Bowl
+    { itemId: 545, price: 150, priceSource: 'reference' }, // Red_Slim_Potion
+    { itemId: 546, price: 600, priceSource: 'reference' }, // Yellow_Slim_Potion
+    { itemId: 547, price: 1_650, priceSource: 'reference' }, // White_Slim_Potion
+    { itemId: 505, price: 5_000, priceSource: 'reference' }, // Blue_Potion
+    { itemId: 990, price: 1_000, priceSource: 'reference' }, // Boody_Red (Red Blood)
+    { itemId: 991, price: 1_000, priceSource: 'reference' }, // Crystal_Blue
+    { itemId: 992, price: 1_000, priceSource: 'reference' }, // Wind_Of_Verdure
+    { itemId: 993, price: 1_000, priceSource: 'reference' }, // Yellow_Live (Green Live)
+    { itemId: 1025, price: 184, priceSource: 'reference' }, // Spiderweb (Cobweb)
+    // Elemental Converters: the reference's 2 is a token price; 1,500 each (Elemental Change uses one per cast).
+    { itemId: 12114, price: 1_500, priceSource: 'chosen' }, // Elemental_Fire
+    { itemId: 12115, price: 1_500, priceSource: 'chosen' }, // Elemental_Water
+    { itemId: 12116, price: 1_500, priceSource: 'chosen' }, // Elemental_Earth
+    { itemId: 12117, price: 1_500, priceSource: 'chosen' }, // Elemental_Wind
+    // Embryo, for Call Homunculus (design 6.10, builder's price): the same number as `embryoPrice` below (a test checks).
+    { itemId: 7142, price: 50_000, priceSource: 'chosen' } // Germination_Breed (Embryo)
+  ] as readonly { itemId: number; price: number; priceSource: 'reference' | 'chosen' }[],
+  /**
    * Builder's default: what every new character owns and wears from the start, so that a level 1 Novice survives its
    * first fights. The reference's own starter kit (`start_items_pre`): Knife (1201) and Cotton Shirt (2301).
    */
@@ -136,6 +174,17 @@ export const tuning = {
    * good. False = there is no command to take a card out (stage 6 Task 2).
    */
   cardRemoval: false,
+  /**
+   * Reference (`mvp_exp_rate: 100`, conf/battle/exp.conf:54, applied to MvpExp at load, mob.cpp:5095): percent of an
+   * MVP boss's MVP exp the MVP gets, on top of `settings.expRate` (stage 6 Task 3).
+   */
+  mvpExpRatePercent: 100,
+  /**
+   * Reference (`item_rate_mvp: 100`, conf/battle/drops.conf:93, applied to each MVP drop at load, mob.cpp:6790-6802):
+   * percent of an MVP drop's chance. The reference has this separate rate for MVP items, so `settings.dropRate`
+   * (the ordinary drop rate) does not change them (stage 6 Task 3, builder's call to follow the reference).
+   */
+  mvpItemRatePercent: 100,
 
   /**
    * Owner's rule (design 6.9, `JOB_CHANGE_WAIT_MS`): game time a job change waits after its items and zeny are
@@ -165,5 +214,51 @@ export const tuning = {
    * for it. Reason: skipping to a later step leaks points into it every time the earlier stat is not yet affordable,
    * which breaks "STR until 99, then DEX". false = the old rule, the next affordable step gets the points.
    */
-  buildPlanWaitsForCost: true
+  buildPlanWaitsForCost: true,
+
+  /**
+   * Builder's call following the reference, OWNER DECISION OPEN (stage 6 "Needs the owner" 2): pets do not fight;
+   * they give the bonuses of their script. Reference default `pet_attack_support: no` and `pet_damage_support: no`
+   * (conf/battle/pet.conf). Nothing reads true yet (pets as fighters are not built).
+   */
+  petsFight: false,
+  /**
+   * Builder's call (stage 6 Task 4): a starved or neglected companion never runs away; pet intimacy stops at 1 and
+   * homunculus intimacy at 1.00 (100), where the reference deletes them at 0 (pet.cpp:649-650, homunculus.cpp:961-962).
+   * Only false is built.
+   */
+  companionsCanLeave: false,
+  /**
+   * Builder's call (stage 6 Task 4b): the engine feeds a pet when its hunger falls to this or lower
+   * (`PET_HUNGRY_HUNGRY`, pet.hpp:88): the cheapest point, as any feeding at 75 or less gives the full intimacy
+   * (pet.cpp:1652-1671). The reference's own autofeed waits for `feature.pet_autofeed_rate: 89` (conf/battle/feature.conf:101).
+   */
+  petFeedAtHunger: 25,
+  /**
+   * Builder's call (stage 6 Task 5): the engine feeds a homunculus when its hunger falls to this or lower, the top of
+   * the 11-25 band that gives the most intimacy, +1.00 (homunculus.cpp:899-901). The reference's autofeed uses
+   * `feature.homunculus_autofeed_rate: 30` (conf/battle/feature.conf:114).
+   */
+  homunculusFeedAtHunger: 25,
+  /**
+   * Builder's call, OWNER DECISION OPEN: whether a pet's script bonuses need its accessory. False follows the
+   * reference, which runs the pet's script with no accessory check (status.cpp:4205-4210); `pet_equip_required: yes`
+   * (conf/battle/pet.conf) only holds back the old support bonus and the support skills (status.cpp:4211, pet.cpp:711,
+   * 812). The stage 6 plan assumed the accessory was needed; true does that.
+   */
+  petBonusNeedsAccessory: false as boolean,
+  /**
+   * Builder's call (stage 6 Task 4b): the HP percent of the monster when the reserved taming item is used, at the
+   * start of the fight. Read by the fight-start call site of `tryTame`, which is not wired yet.
+   */
+  tameAtHpPercent: 100,
+  /**
+   * Builder's call (stage 6 Task 6): with `autoRenew` a mercenary is hired again the moment its contract ends,
+   * wherever the party is, the fee from the purse (the reference sells the scroll in town). Only true is built.
+   */
+  mercenaryRenewAnywhere: true,
+  /** Builder's price (design 6.10, stage 6 Task 5): what the supply shop asks for an Embryo (item 7142). */
+  embryoPrice: 50_000,
+  /** Builder's call: most upkeep events (feedings, contract ends, tries) one `upkeep` call works out per companion. */
+  maxUpkeepEventsPerCall: 100_000
 } as const
