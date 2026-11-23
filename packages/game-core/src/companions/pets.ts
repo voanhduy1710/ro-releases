@@ -68,10 +68,16 @@ function newPetId(state: GameState): string {
  * made, so nothing more is paid): the order is dropped, the roll is made with `rng`, and on success a pet with the
  * data's starting intimacy and hunger 100 (pet.cpp:1349) joins the account, out with the character when it had
  * none. To be called by the fight start of the ordering character's party against `order.mobId` with
- * `tuning.tameAtHpPercent` (that call site is not wired yet: fight start belongs to code being changed elsewhere).
+ * `tuning.tameAtHpPercent`: the fight start of engine/party-step.ts (`tameAtFightStart`), at `atMs`.
  */
-export function tryTame(draft: Draft, data: GameData, rng: Rng, order: TameOrder, hpPercent: number): TameTriedEvent {
-  const atMs = draft.state.clockMs
+export function tryTame(
+  draft: Draft,
+  data: GameData,
+  rng: Rng,
+  order: TameOrder,
+  hpPercent: number,
+  atMs: number = draft.state.clockMs
+): TameTriedEvent {
   putTameOrders(draft, tameOrdersOf(draft.state).filter((o) => o.mobId !== order.mobId))
   const row = data.pet(order.mobId)
   if (row === undefined) return { kind: 'tameTried', atMs, mobId: order.mobId, success: false, petId: null }

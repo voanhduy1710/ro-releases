@@ -19,6 +19,10 @@ import type { FightStep } from '../fight/world.ts'
 import { countWipeFreeFight, wipeParty } from '../party/wipe.ts'
 import { writeBackPlayers } from './write-back.ts'
 import { afterBossFight, huntedBoss, markBossFight, waitForBossAt } from '../bosses/hunt.ts'
+import { companionFighters, restCompanions } from '../companions/combatant.ts'
+import { tameOrdersOf } from '../companions/fields.ts'
+import { hireAtFightStart } from '../companions/mercenary.ts'
+import { tryTame } from '../companions/pets.ts'
 
 /**
  * One party's next thing, blow by blow: the part of `advance` (engine/advance.ts) that works out a watched party,
@@ -92,11 +96,24 @@ function beginFight(run: Run, partyRun: PartyRun): void {
     }
     if (map !== null) startsAtMs = recastBuffs(run.draft, run.data, party, atMs, partyRun.events)
   }
-  const { players, living } = partyFighters(run, party)
+  let { players, living } = partyFighters(run, party)
   // Stage 6 Task 3 (bosses/hunt.ts): a hunting party on its boss's map meets the boss itself while it is alive.
   const boss = map === null || startsAtMs === null ? null : huntedBoss(run.draft.state, run.data, party, startsAtMs)
   const mobIds = map === null ? [] : boss !== null ? [boss.mobId] : pickEncounter(map, run.rng, run.data)
-  const monsters = monsterFighters(mobIds, run.data)
+  let monsters = monsterFighters(mobIds, run.data)
+  // Stage 6 Tasks 4b, 6: mercenaries replaced, then a reserved taming item used on the monster met.
+  if (map !== null && startsAtMs !== null && living && monsters.length > 0 && companionsAtFightStart(run, partyRun, startsAtMs)) {
+    const tamed = tameAtFightStart(run, partyRun, monsters, startsAtMs)
+    if (tamed !== monsters) {
+      monsters = tamed
+      if (monsters.length === 0) {
+        // The monster met became a pet: the party looks for the next one.
+        lookForNextFight(run, partyRun, startsAtMs)
+        return
+      }
+    }
+    ;({ players, living } = partyFighters(run, party))
+  }
   if (map === null || startsAtMs === null || !living || monsters.length === 0) {
     const waitUntil = living && startsAtMs !== null ? waitForBossAt(run.draft.state, run.data, party) : null
     if (waitUntil !== null && startsAtMs !== null && waitUntil > startsAtMs) {
@@ -135,16 +152,62 @@ function fightStep(run: Run, partyRun: PartyRun, enc: Encounter, atMs: number): 
  */
 function partyFighters(run: Run, party: Party): { players: Combatant[]; living: boolean } {
   const players: Combatant[] = []
+  let companions: Combatant[] | null = null
   let living = false
   for (const id of party.members) {
     const character = run.draft.state.characters[id]
     if (character === undefined) continue
     const fighter = playerFighter(character, run.draft.state, run.data)
     const engage = character.skillRules.length === 0 ? fighter.attackRangeCells : engageRangeCells(character, fighter, run.data)
-    players.push(engage > fighter.attackRangeCells ? { ...fighter, engageRangeCells: engage } : fighter)
+    const member = engage > fighter.attackRangeCells ? { ...fighter, engageRangeCells: engage } : fighter
+    players.push(member)
     if (character.hp > 0) living = true
+    // Stage 6 Task 4 (companions/combatant.ts): a living member's homunculus and mercenary fight beside it.
+    if (character.hp > 0 && (character.homunculus != null || character.mercenary != null)) {
+      for (const companion of companionFighters(character, member, run.data)) (companions ??= []).push(companion)
+    }
   }
+  // After the members, so that a party without companions is the same fight as before.
+  if (companions !== null) players.push(...companions)
   return { players, living }
+}
+
+/**
+ * Stage 6 Task 6: at a fight start, every member with an `autoRenew` order and no mercenary (it died, or a renewal
+ * could not be paid) hires one now (`hireAtFightStart`). A new contract has an upkeep time of its own, so `advance`
+ * is told (`upkeepChanged`). Returns true when the fighters may have to be worked out again: a mercenary was
+ * hired, or a taming item is reserved (`tameAtFightStart`).
+ */
+function companionsAtFightStart(run: Run, partyRun: PartyRun, atMs: number): boolean {
+  let hired = false
+  for (const id of partyRun.party.members) {
+    if (hireAtFightStart(run.draft, run.data, id, atMs, partyRun.events)) hired = true
+  }
+  if (hired) run.world.upkeepChanged?.()
+  return hired || tameOrdersOf(run.draft.state).length > 0
+}
+
+/**
+ * Stage 6 Task 4b: a member of the party reserved a taming item for the monster the fight starts against (the
+ * fight's first one): the item is used on it now, at full HP (`tuning.tameAtHpPercent`; only 100, the fight start, is
+ * built), by `tryTame`. A tamed monster leaves the fight (it is the new pet, out with the tamer when the tamer had
+ * none: its hunger ticks start, so `advance` is told). Returns the monsters left; the very same list when no item
+ * was used or the taming failed.
+ */
+function tameAtFightStart(run: Run, partyRun: PartyRun, monsters: Combatant[], atMs: number): Combatant[] {
+  const orders = tameOrdersOf(run.draft.state)
+  const first = monsters[0]
+  if (orders.length === 0 || first === undefined || first.mobId === null) return monsters
+  const party = partyRun.party
+  const order = orders.find(
+    (o) => o.mobId === first.mobId && party.members.includes(o.characterId) && (run.draft.state.characters[o.characterId]?.hp ?? 0) > 0
+  )
+  if (order === undefined) return monsters
+  const tried = tryTame(run.draft, run.data, run.rng, order, tuning.tameAtHpPercent, atMs)
+  partyRun.events?.push(tried)
+  if (!tried.success) return monsters
+  run.world.upkeepChanged?.()
+  return monsters.slice(1)
 }
 
 /**
@@ -182,7 +245,7 @@ function endFight(run: Run, partyRun: PartyRun, enc: Encounter, result: Exclude<
  * a fight begun or continued by this version was paid when it died and has its entry, so nothing is paid twice.
  */
 function payOldKills(run: Run, partyRun: PartyRun, enc: Encounter, atMs: number): void {
-  const living = enc.players.filter((player) => player.hp > 0).map((player) => player.id)
+  const living = enc.players.filter((player) => player.hp > 0 && player.kind === 'player').map((player) => player.id)
   for (const monster of enc.monsters) {
     if (monster.hp > 0 || enc.livingAtKill?.[monster.id] !== undefined) continue
     const mob = monster.mobId === null ? undefined : run.data.mob(monster.mobId)
@@ -270,6 +333,8 @@ function restTick(run: Run, partyRun: PartyRun): void {
       if (character.hp < fighter.maxHp || character.sp < fighter.maxSp) allFull = false
     }
     if (character !== known) putCharacter(run.draft, character)
+    // Stage 6 Task 4: its companions rest with it (they do not keep the party sitting).
+    if (character.homunculus != null || character.mercenary != null) restCompanions(run.draft, data, character, tick)
     sitters.push(character)
   }
 

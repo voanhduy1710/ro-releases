@@ -1,3 +1,4 @@
+import { damageLogKey } from '../companions/ids.ts'
 import { hasBonus } from '../equipment/bonus-set.ts'
 import type { Combatant } from '../state/types.ts'
 import { STATUS } from '../statuses/buffs.ts'
@@ -44,8 +45,11 @@ export function reportDeath(step: FightStep, fighter: Combatant): void {
     const lost = fighter.kind === 'player' ? (step.world?.died?.(fighter.id) ?? null) : null
     if (lost !== null) step.events?.push({ kind: 'expLoss', atMs: step.atMs, characterId: fighter.id, base: lost.base, job: lost.job })
     onMemberDown(step, fighter.id)
+    // Stage 6 Task 4: a dead companion leaves, and so do the companions of a dead member (companions/combatant.ts).
+    if (step.world?.companions !== undefined) step.companionsChanged = true
   } else {
-    const living = enc.players.filter((player) => player.hp > 0).map((player) => player.id)
+    // Companions take no share (stage 6 Task 4): only the members alive now are noted.
+    const living = enc.players.filter((player) => player.hp > 0 && player.kind === 'player').map((player) => player.id)
     if (enc.livingAtKill?.[fighter.id] === undefined && step.world?.killed?.(step, fighter, living) === true) {
       enc.livingAtKill = { ...enc.livingAtKill, [fighter.id]: living }
     }
@@ -67,12 +71,15 @@ function breakCast(step: FightStep, target: Combatant): void {
   step.events?.push({ kind: 'castCancel', atMs: step.atMs, partyId: step.partyId, sourceId: target.id, skillId: cast.skillId })
 }
 
-/** Keeps `damageBy` (players hitting a monster) and `tankedBy` (a monster hitting players). */
+/**
+ * Keeps `damageBy` (players hitting a monster) and `tankedBy` (a monster hitting players), under the key of the
+ * reference's damage log (`damageLogKey`): a mercenary's on its owner, a homunculus's on `${owner}:hom`.
+ */
 function recordDamage(step: FightStep, source: Combatant, target: Combatant, taken: number): void {
   const sourceIsPlayerSide = isOnPlayerSide(step.enc, source)
   const records = sourceIsPlayerSide ? step.enc.damageBy : step.enc.tankedBy
   const monsterId = sourceIsPlayerSide ? target.id : source.id
-  const characterId = sourceIsPlayerSide ? source.id : target.id
+  const characterId = damageLogKey(sourceIsPlayerSide ? source : target)
   const record = (records[monsterId] ??= {})
   record[characterId] = (record[characterId] ?? 0) + taken
 }

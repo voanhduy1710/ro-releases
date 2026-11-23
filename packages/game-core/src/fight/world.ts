@@ -36,6 +36,16 @@ export type FightWorld = {
    * paid (no party, or no monster data). Left out: nothing is paid during the fight.
    */
   killed?(step: FightStep, monster: Combatant, living: readonly string[]): boolean
+  /**
+   * Stage 6 Task 4 (companions/combatant.ts `syncCompanions`): after an action in which a member or a companion
+   * died or a member stood up again, companions leave or come back. Left out: nothing happens.
+   */
+  companions?(step: FightStep): void
+  /**
+   * Stage 6 Task 4: a party's step gave a companion a new upkeep time (a mercenary hired at a fight start, a
+   * homunculus back in town, a pet tamed), so `advance` stops there to work it out at its moment. Left out: nothing.
+   */
+  upkeepChanged?(): void
 }
 
 /** Everything one action of a fight works with. `enc` is the engine's own copy and is changed in place. */
@@ -50,4 +60,9 @@ export type FightStep = {
   /** Where events go; null when nobody is listening. */
   events: GameEvent[] | null
   world: FightWorld | null
+  /**
+   * Stage 6 Task 4: set during an action in which a player-side fighter died or stood up again; the companions are
+   * brought in line at the end of that action (`FightWorld.companions`). Left out otherwise.
+   */
+  companionsChanged?: boolean
 }

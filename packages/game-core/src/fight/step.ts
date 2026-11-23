@@ -95,22 +95,39 @@ export function takeNextAction(
   const actor = fighterById(enc, id)
   if (actor === undefined || actor.hp <= 0) {
     delete enc.next[id]
-    return encounterOutcome(enc)
+    return settle(step)
   }
 
   const character = actor.kind === 'player' ? world?.character(actor.id) : undefined
   if (world !== null && character !== undefined) {
     playerTurn(step, world, actor)
-    return encounterOutcome(enc)
+    return settle(step)
+  }
+  // Stage 6 Task 4: a homunculus or mercenary fights like a member with no rule list: normal attacks at the focus.
+  if (world !== null && (actor.kind === 'homunculus' || actor.kind === 'mercenary')) {
+    attackTurn(step, actor, false)
+    return settle(step)
   }
 
   enc.next[id] = followingActionAt(actor, atMs)
-  if (actor.kind === 'monster' && chooseMonsterSkill(enc, actor, rng, data)) return encounterOutcome(enc)
+  if (actor.kind === 'monster' && chooseMonsterSkill(enc, actor, rng, data)) return settle(step)
   if (actor.kind === 'monster') rollRandomTarget(step, actor)
 
   const target = pickTarget(enc, actor)
   if (target !== null) normalAttack(step, actor, target)
-  return encounterOutcome(enc)
+  return settle(step)
+}
+
+/**
+ * The end of an action: when a player-side fighter died or stood up in it, the companions leave or come back
+ * (stage 6 Task 4, `FightWorld.companions`); then who has won, if anyone.
+ */
+function settle(step: FightStep): EncounterResult {
+  if (step.companionsChanged === true) {
+    step.companionsChanged = false
+    step.world?.companions?.(step)
+  }
+  return encounterOutcome(step.enc)
 }
 
 function fighterById(enc: Encounter, id: string): Combatant | undefined {
@@ -135,7 +152,7 @@ function playerTurn(step: FightStep, world: FightWorld, actor: Combatant): void 
       return
     }
     if (character.skillRules.length === 0) {
-      attackTurn(step, actor, character)
+      attackTurn(step, actor, usesSkills(character))
       return
     }
     const { action, allyId } = chooseTurn(character, actor, step.enc, step.data, {
@@ -150,7 +167,7 @@ function playerTurn(step: FightStep, world: FightWorld, actor: Combatant): void 
       continue
     }
     if (action.kind === 'skill') beginSkill(step, actor, character, action, allyId)
-    else attackTurn(step, actor, character)
+    else attackTurn(step, actor, usesSkills(character))
     return
   }
 }
@@ -187,10 +204,10 @@ function reviveWithItem(step: FightStep, world: FightWorld, actor: Combatant, ch
  * - After a skill, the next attack has its own earliest time (`attackReadyAtMs`): the turn moves there.
  * - A target that is still walking up is waited for; one that will not come closer is walked up to, at the
  *   walking pace of a player, and the fight is at close quarters from then on.
- * - A character with skills in its list gets its next turn as soon as a skill could follow the attack (one swing
+ * - A character with skills in its list (`skills`) gets its next turn as soon as a skill could follow the attack (one swing
  *   plus 100 ms, unit.cpp:1893-1897); that turn moves on to the next attack when no skill is used.
  */
-function attackTurn(step: FightStep, actor: Combatant, character: Character): void {
+function attackTurn(step: FightStep, actor: Combatant, skills: boolean): void {
   const { enc, atMs, data } = step
   const id = actor.id
   const delay = Math.max(actor.attackDelayMs, 1)
@@ -218,7 +235,7 @@ function attackTurn(step: FightStep, actor: Combatant, character: Character): vo
 
   normalAttack(step, actor, target)
   actor.attackReadyAtMs = atMs + delay
-  enc.next[id] = usesSkills(character) ? Math.min(atMs + delay, atMs + actor.attackMotionMs + FASTEST_SWING_MS) : atMs + delay
+  enc.next[id] = skills ? Math.min(atMs + delay, atMs + actor.attackMotionMs + FASTEST_SWING_MS) : atMs + delay
 }
 
 /** Uses one carried item: its healing goes to the fighter, the item is gone. An item is no action, so no time passes. */

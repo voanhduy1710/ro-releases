@@ -7,6 +7,7 @@ import type { GameEvent, MvpEvent } from '../fight/events.ts'
 import type { Rng } from '../rng.ts'
 import { applyAutoSell } from '../storage/auto-sell.ts'
 import type { BossTimer, CharacterId, Encounter, Party, Settings } from '../state/types.ts'
+import { ownerKey } from '../companions/ids.ts'
 import { tuning } from '../tuning.ts'
 import { bossIsUp, bossSpawns, markBossKilled } from './timers.ts'
 
@@ -58,11 +59,14 @@ export function pickMvp(records: BossRecords, livingMemberIds: readonly Characte
   let best = 0
   let mvp: CharacterId | null = null
   for (const id of inLogOrder(records)) {
-    if (!living.has(id)) continue
+    // Stage 6 Task 4: a homunculus's entry (`c1:hom`) stands for its owner, as the log's entry names the master
+    // (mob.cpp:2692-2698, 2910); a mercenary's damage is on its owner's own entry already.
+    const owner = ownerKey(id)
+    if (!living.has(owner)) continue
     const total = amount(records.damageBy[id]) + amount(records.tankedBy[id])
     if (best >= total) continue
     best = total
-    mvp = id
+    mvp = owner
   }
   return mvp
 }

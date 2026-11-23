@@ -1,5 +1,19 @@
 # Task list
 
+## 2026-11-24 — stage 6 Tasks 4/5/6 companions as fighters (Opus subagent)
+
+- ✅ companionCombatant for homunculus and mercenary, ids `${ownerId}:hom` / `${ownerId}:merc` (companions/combatant.ts, ids.ts)
+- ✅ Fights: living companion of a living member joins, normal attacks at the focus target; monsters target it as part of its owner's row (random targeting too); leaves when the owner dies, back when the owner stands up; HP/SP written back to its record
+- ✅ Dead mercenary → onMercenaryDied (loyalty −1), replaced at the next fight start with autoRenew; dead homunculus alive=false, back at the next town service
+- ✅ Exp: no party share for companions; their damage counts as the owner's (sharing, MVP); homunculus base exp from its own damage entry (mob.cpp:3205-3206) through levelUpHomunculus — ⚠️ builder's call: its entry's share, not "full" exp
+- ✅ Taming: tryTame at fight start — ⚠️ only blow by blow (no taming in background rates)
+- ✅ Background rates measured with companions; rates cleared when a companion changes; advance slicing-independent (one call = minute slices = 7.2 s slices; background too)
+- ✅ Tests (companions/combatant.test.ts, 17) + old onMercenaryDied test updated to the fight-start rehire
+- ✅ Speed bench 8 h, 12 Knights each with a mercenary: 1.2–1.5× alone (best of 3), fights have 24 fighters instead of 12; test allows +200 ms load slack like the upkeep bench
+- ❌ Companion skills and learnHomunculusSkill — out of scope (need the stage 5 skill pipeline, off-limits)
+- ✅ Verify: typecheck clean; full suite 1626/1628, the 2 failures are speed benches under load (upkeep bench, sim bench-catchup) and pass alone; self-test checksum and save-proof unchanged
+- ✅ Review (Sonnet): 1 fixed (an upkeep time inside a call cut earlier by a boss respawn skipped the upkeep step: result depended on slicing); kept for owner/merge: rest ambush fights skip the fight-start rehire and taming, a mercenary rehired by upkeep mid-fight joins only at the next fight, ally rules (heal/buff) can pick companions
+
 ## 2026-11-24 — stage 6 Task 3 boss hunts, rules half (Opus subagent)
 
 - ⚠️ Party.bossOrder with save migration + shape check — no version bump: added to the 2→3 step as every stage 4/6 field before it (version 3 not released yet); optional field, left out = no hunt

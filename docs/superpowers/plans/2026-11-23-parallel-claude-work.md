@@ -85,9 +85,13 @@ rest on Sonnet, as the hook's own policy says.
   `onBossDefeated` is tested but nothing calls it yet, because no boss can enter a fight on this branch. When hunts
   arrive, a boss killed inside one step needs its respawn fed back to the respawn step (comment in
   `bosses/timers.ts`).
-- **Companions:** not wired: taming at fight start (`tryTame`), mercenary death (`onMercenaryDied`), homunculus
-  exp (`levelUpHomunculus`). Not built: companions as fighters, their skills, `learnHomunculusSkill`, food added
-  to the restock list by itself, homunculus revival.
+- **Companions:** built 2026-11-24 (companions/combatant.ts): homunculus and mercenary fight beside their owner
+  (normal attacks at the focus target, in the owner's row, out while the owner is down), taming at fight start
+  (`tryTame`), mercenary death (`onMercenaryDied`, replaced at the next fight start with autoRenew), homunculus
+  base exp from its own damage entry (`levelUpHomunculus`), homunculus revival at the next town service, rates
+  measured with companions. Not built: companion skills and `learnHomunculusSkill` (need the stage 5 skill
+  pipeline), food added to the restock list by itself, mercenary kill count / loyalty from kills, taming in the
+  background (rates), mercenary death in the background.
 - **Desktop:** the preload must be bundled to CommonJS and `dist/main.js` built before the first run
   (`apps/desktop/README.md`); root scripts `desktop:dev` / `desktop:build` wait for the web export.
 - **Arrows:** no character can learn Arrow Crafting yet (quest skill with no handler until the Archer line).

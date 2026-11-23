@@ -1,4 +1,5 @@
 import type { GameData } from '../data/game-data.ts'
+import { withFullCompanions } from '../companions/combatant.ts'
 import { withFullHpSp } from '../derive/hp-sp.ts'
 import { openDraft } from '../engine/draft.ts'
 import { worldOver } from '../engine/fight-world.ts'
@@ -73,7 +74,8 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
       start[id] = known
     } else {
       const calm: Character = { ...known, statuses: {} }
-      start[id] = withFullHpSp(calm, playerFighter(calm, state, data))
+      // Stage 6 Task 4: its companions fight in the sample, at full HP and SP as it is.
+      start[id] = withFullCompanions(withFullHpSp(calm, playerFighter(calm, state, data)), data)
     }
     for (const rule of known.restock) stacks[rule.itemId] = PLENTY
   }

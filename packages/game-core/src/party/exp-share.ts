@@ -2,6 +2,7 @@ import type { Mob } from '@ro-idle/game-data'
 import type { GameData } from '../data/game-data.ts'
 import { killExp } from '../rewards/exp.ts'
 import type { CharacterId, GameState, Party } from '../state/types.ts'
+import { isHomunculusKey, ownerKey } from '../companions/ids.ts'
 import { tuning } from '../tuning.ts'
 
 /** Exp each character gets from one kill. */
@@ -53,13 +54,13 @@ export function shareExp(kill: Kill, party: Party, state: GameState, _data: Game
   const even = evenShare(party, state)
   let poolBase = 0
   let poolJob = 0
-  for (const [id, damage] of attackers) {
+  for (const [key, damage] of attackers) {
+    // Stage 6 Task 5: a homunculus's entry (`c1:hom`) is its owner's: alive with it, and its share goes to it
+    // (mob.cpp:2692-2698, `tmpsd[i]` is the master), its job exp lost in Pre-Renewal (mob.cpp:3166-3168).
+    const id = ownerKey(key)
     if (!alive(id)) continue
-    let per = damage / total
-    if (per > 1) per = 1
-    if (count > 1 && tuning.expBonusAttackerPercent > 0) per += (per * ((count - 1) * tuning.expBonusAttackerPercent)) / 100
-    const base = partOf(exp.base, per)
-    const job = partOf(exp.job, per)
+    const base = partOf(exp.base, perOf(damage, total, count))
+    const job = isHomunculusKey(key) ? 0 : partOf(exp.job, perOf(damage, total, count))
     if (even && party.members.includes(id)) {
       poolBase += base
       poolJob += job
@@ -80,6 +81,44 @@ export function shareExp(kill: Kill, party: Party, state: GameState, _data: Game
     job = Math.trunc((job * percent) / 100)
   }
   for (const id of sharers) add(id, base, job)
+  return shares
+}
+
+/**
+ * One damage-log entry's part of the monster (mob.cpp:3113-3131): its damage ÷ the total, at most 1, raised by
+ * `expBonusAttackerPercent` for each attacker after the first.
+ */
+function perOf(damage: number, total: number, count: number): number {
+  let per = damage / total
+  if (per > 1) per = 1
+  if (count > 1 && tuning.expBonusAttackerPercent > 0) per += (per * ((count - 1) * tuning.expBonusAttackerPercent)) / 100
+  return per
+}
+
+/**
+ * Stage 6 Task 5: the base exp each homunculus gets from a kill (`hom_gainexp(tmpsd[i]->hd, base_exp)` for an
+ * `MDLF_HOMUN` entry, mob.cpp:3205-3206, Pre-Renewal): its own entry's part (`c1:hom`), worked out as every entry's
+ * (`perOf`), when its owner is alive. Owner id to exp; null when no homunculus damaged the monster.
+ */
+export function homunculusExpShares(kill: Kill, state: GameState): Record<CharacterId, number> | null {
+  let shares: Record<CharacterId, number> | null = null
+  for (const key in kill.damageBy) {
+    if (!isHomunculusKey(key)) continue
+    const exp = killExp(kill.mob, state.settings)
+    const alive = (id: CharacterId): boolean =>
+      kill.living !== undefined ? kill.living.includes(id) : (state.characters[id]?.hp ?? 0) > 0
+    const attackers = Object.entries(kill.damageBy).filter(([, damage]) => damage > 0)
+    let total = 0
+    for (const [, damage] of attackers) total += damage
+    const count = Math.min(attackers.length, tuning.expBonusMaxAttackers)
+    for (const [entry, damage] of attackers) {
+      const owner = ownerKey(entry)
+      if (!isHomunculusKey(entry) || !alive(owner)) continue
+      const base = partOf(exp.base, perOf(damage, total, count))
+      if (base > 0) (shares ??= {})[owner] = (shares[owner] ?? 0) + base
+    }
+    break
+  }
   return shares
 }
 

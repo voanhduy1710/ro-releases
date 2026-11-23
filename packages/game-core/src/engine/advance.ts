@@ -9,7 +9,7 @@ import type { PartyRun, Run } from './party-run.ts'
 import { doNext, dueAtOf } from './party-step.ts'
 import { advanceAcrossJobChanges } from '../jobs/job-change.ts'
 import { advanceAcrossBossRespawns } from '../bosses/timers.ts'
-import { advanceAcrossUpkeep } from '../companions/upkeep.ts'
+import { advanceAcrossUpkeep, nextUpkeepExchangeAt } from '../companions/upkeep.ts'
 import { backgroundDueAt, backgroundRun, backgroundStep, endBackgroundCall, forgetRates, leaveBackground } from '../background/apply.ts'
 import { isRateFighting } from '../background/rates.ts'
 
@@ -114,9 +114,21 @@ export function advance(
   // the rest of the call is a new call from that moment (below), so the respawn is done between steps as if the call
   // had been cut there (bosses/timers.ts, `advanceAcrossBossRespawns`).
   let stopAtMs = until
+  // Stage 6 Task 4: a party's step gave a companion a new upkeep time (a mercenary hired at a fight start, a
+  // homunculus back in town, a pet tamed). When its next exchange (companions/upkeep.ts) falls inside this call, the
+  // main loop stops there and the rest is a new call with upkeep on, as if the call had been cut there.
+  let upkeepStop = false
   const hooks = {
     bossKilled(timer: { respawnAtMs: number | null }): void {
       const at = timer.respawnAtMs === null ? Infinity : Math.ceil(timer.respawnAtMs)
+      if (at < stopAtMs) stopAtMs = at
+    },
+    upkeepChanged(): void {
+      if (opened === null) return
+      const at = nextUpkeepExchangeAt((opened as Run).draft.state, data)
+      // Inside this call at all: the rest must go through the upkeep step, even when an earlier stop (a boss's
+      // respawn) is what cuts the call.
+      if (at < until) upkeepStop = true
       if (at < stopAtMs) stopAtMs = at
     }
   }
@@ -181,8 +193,13 @@ export function advance(
   run.draft.state.clockMs = endMs
   run.draft.state.rngState = run.rng.state()
   if (endMs >= until) return { state: run.draft.state, events }
-  // A boss killed in this call is due back before its end: the rest goes through the respawn step again.
-  const rest = advance(run.draft.state, data, until - endMs, watch, { ...options, bossRespawnsHandled: false })
+  // A boss killed in this call is due back before its end: the rest goes through the respawn step again. The same for
+  // a companion's upkeep that falls due before it (stage 6 Task 4): the rest goes through the upkeep step again.
+  const rest = advance(run.draft.state, data, until - endMs, watch, {
+    ...options,
+    bossRespawnsHandled: false,
+    ...(upkeepStop ? { upkeepHandled: false } : {})
+  })
   for (const event of rest.events) events.push(event)
   return { state: rest.state, events }
 }

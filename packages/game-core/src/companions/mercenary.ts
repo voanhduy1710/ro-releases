@@ -2,12 +2,17 @@ import type { Mercenary as MercenaryRow } from '@ro-idle/game-data'
 import type { GameData } from '../data/game-data.ts'
 import { characterOf, invalid, isWhole, refuse, ruleRefusal, unknownCharacter } from '../engine/command-kit.ts'
 import type { CommandResult } from '../engine/command-types.ts'
-import { openDraft, putCharacter, takeZeny } from '../engine/draft.ts'
+import { openDraft, putCharacter, putParty, takeZeny } from '../engine/draft.ts'
 import type { Draft } from '../engine/draft.ts'
+import { invalidateRatesInDraft } from '../background/rates.ts'
+import { openEncounter } from '../fight/encounter.ts'
+import { countAttackers } from '../fight/targeting.ts'
+import type { GameEvent } from '../fight/events.ts'
 import type { Character, GameState } from '../state/types.ts'
 import type { CompanionCommand } from './command-types.ts'
 import type { MercenaryLeftEvent } from './events.ts'
 import { loyaltyOf, mercenaryOf, mercenaryOrderOf } from './fields.ts'
+import { mercenaryFighterId } from './ids.ts'
 import { MERCENARY_TYPES } from './types.ts'
 import type { Mercenary, MercenaryLoyalty, MercenaryOrder, MercenaryType, UpkeepStopReason } from './types.ts'
 import { dueTime, stopUpkeep } from './upkeep-kit.ts'
@@ -15,8 +20,9 @@ import type { UpkeepActor, UpkeepRun } from './upkeep-kit.ts'
 
 /**
  * Mercenary contracts (stage 6 Task 6), from the hiring NPC (npc/other/mercenary_rent.txt) and the scrolls it sells
- * (db/pre-re/item_db_usable.yml). Only the account side is built: hiring, renewing, loyalty. Mercenaries as
- * fighters need the companion combatant, which is not built yet.
+ * (db/pre-re/item_db_usable.yml): hiring, renewing, loyalty. The mercenary as a fighter is companions/combatant.ts;
+ * a contract that ends or is renewed while its owner's party is in a fight changes the fight here
+ * (`mercenaryInFight`), and one that dies there is replaced at the next fight start (`hireAtFightStart`).
  */
 
 /** A contract lasts 30 minutes (`mercenary_create <id>,1800000`, db/pre-re/item_db_usable.yml:4013 and every scroll). */
@@ -148,6 +154,7 @@ function contractTick(run: UpkeepRun, characterId: string, t: number): void {
     character = { ...character, mercenary: null, mercenaryLoyalty: { ...loyalty } }
     if (order === null || !order.autoRenew) {
       putCharacter(draft, { ...character, mercenaryOrder: null })
+      mercenaryGone(draft, run.data, character)
       return
     }
   }
@@ -156,11 +163,16 @@ function contractTick(run: UpkeepRun, characterId: string, t: number): void {
   if (row === undefined) {
     // An order naming a grade the data lacks can never be met; it is dropped.
     putCharacter(draft, { ...character, mercenaryOrder: null })
+    if (mercenary !== null) mercenaryGone(draft, run.data, character)
     return
   }
   const problem = hireProblem(character, draft.state.account.zeny, order.type, order.grade)
   if (problem === null) {
-    putCharacter(draft, hire(draft, character, row, order, t, run))
+    const renewed = hire(draft, character, row, order, t, run)
+    putCharacter(draft, renewed)
+    if (mercenary !== null) mercenaryInFight(draft, run.data, renewed, renewed.mercenary ?? null)
+    // A mercenary hired after a wait changes how the party fights; a renewal of the one it had does not.
+    else invalidateRatesInDraft(draft, renewed.partyId)
     return
   }
   order = {
@@ -168,15 +180,55 @@ function contractTick(run: UpkeepRun, characterId: string, t: number): void {
     retryAtMs: t + MERCENARY_CONTRACT_MS,
     upkeepStopped: stopUpkeep(run, order.upkeepStopped, problem.reason, characterId, 'mercenary', t)
   }
-  putCharacter(draft, { ...character, mercenaryOrder: order })
+  const waiting = { ...character, mercenaryOrder: order }
+  putCharacter(draft, waiting)
+  if (mercenary !== null) mercenaryGone(draft, run.data, waiting)
+}
+
+/** The character's mercenary has left for good (no renewal): out of a fight under way, and the party's rates are stale. */
+function mercenaryGone(draft: Draft, data: GameData, character: Character): void {
+  mercenaryInFight(draft, data, character, null)
+  invalidateRatesInDraft(draft, character.partyId)
 }
 
 /**
- * The mercenary died: loyalty with its guild falls by 1 (`mercenary_delete(md, 1)`, mercenary.cpp:445, 313-315) and
- * it leaves. With `autoRenew` a new one is tried at the next upkeep (the plan's "next fight start", which needs the
- * fights). Not wired yet: mercenaries do not fight before the companion combatant is built.
+ * The character's mercenary changed outside a fight step (its contract ended or was renewed by `upkeep`, or it was
+ * dismissed) while its party is in a fight: `fresh` null takes it out of the fight (the monsters that went for it
+ * turn to its owner while the owner lives, else they wait), a renewed one stands in it with the full HP and SP of
+ * the new contract. Upkeep runs between steps of `advance`, on the state itself, so the party's encounter is there.
  */
-export function onMercenaryDied(draft: Draft, data: GameData, characterId: string): MercenaryLeftEvent | null {
+export function mercenaryInFight(draft: Draft, data: GameData, character: Character, fresh: Mercenary | null): void {
+  const party = character.partyId === null ? undefined : draft.state.parties[character.partyId]
+  const encounter = party?.encounter ?? null
+  if (party === undefined || encounter === null) return
+  const id = mercenaryFighterId(character.id)
+  const index = encounter.players.findIndex((fighter) => fighter.id === id)
+  if (index < 0) return
+  const enc = openEncounter(encounter)
+  const fighter = enc.players[index]
+  if (fighter === undefined) return
+  if (fresh !== null) {
+    fighter.hp = Math.min(fresh.hp, fighter.maxHp)
+    fighter.sp = Math.min(fresh.sp, fighter.maxSp)
+  } else {
+    enc.players = enc.players.filter((player) => player !== fighter)
+    delete enc.next[id]
+    const owner = enc.players.find((player) => player.id === character.id && player.hp > 0)
+    for (const monster of enc.monsters) {
+      if (monster.provokedBy === id) delete monster.provokedBy
+      if (monster.targetId === id) monster.targetId = owner === undefined ? null : owner.id
+    }
+    countAttackers(enc, data)
+  }
+  putParty(draft, { ...party, encounter: enc })
+}
+
+/**
+ * The mercenary died at `atMs`: loyalty with its guild falls by 1 (`mercenary_delete(md, 1)`, mercenary.cpp:445,
+ * 313-315) and it leaves. With `autoRenew` the order stays, with no retry time of its own: a new one is hired at the
+ * party's next fight start (`hireAtFightStart`, stage 6 plan Task 6).
+ */
+export function onMercenaryDied(draft: Draft, data: GameData, characterId: string, atMs: number = draft.state.clockMs): MercenaryLeftEvent | null {
   const character = draft.state.characters[characterId]
   const mercenary = character === undefined ? null : mercenaryOf(character)
   if (character === undefined || mercenary === null) return null
@@ -186,9 +238,35 @@ export function onMercenaryDied(draft: Draft, data: GameData, characterId: strin
     ...character,
     mercenary: null,
     mercenaryLoyalty: type === null ? { ...loyaltyOf(character) } : withLoyalty(character, type, -1),
-    mercenaryOrder: order !== null && order.autoRenew ? { ...order, retryAtMs: draft.state.clockMs } : null
+    mercenaryOrder: order !== null && order.autoRenew ? { ...order, retryAtMs: null } : null
   })
-  return { kind: 'mercenaryLeft', atMs: draft.state.clockMs, characterId, mercId: mercenary.mercId, reason: 'died' }
+  return { kind: 'mercenaryLeft', atMs, characterId, mercId: mercenary.mercId, reason: 'died' }
+}
+
+/**
+ * At the start of a fight of its party: a living character with an `autoRenew` order and no mercenary (it died, or
+ * a renewal could not be paid) hires one now, the fee from the purse (stage 6 plan Task 6: "tried again at each
+ * fight start"). When it still cannot, the order stays as it was (one `upkeepStopped` event when it was running).
+ * Returns true when a mercenary was hired.
+ */
+export function hireAtFightStart(draft: Draft, data: GameData, characterId: string, atMs: number, events: GameEvent[] | null): boolean {
+  const character = draft.state.characters[characterId]
+  if (character === undefined || character.hp <= 0 || mercenaryOf(character) !== null) return false
+  const order = mercenaryOrderOf(character)
+  if (order === null || !order.autoRenew) return false
+  const row = mercenaryRow(data, order.type, order.grade)
+  if (row === undefined) return false
+  const run: UpkeepRun = { draft, data, toMs: atMs, events }
+  const problem = hireProblem(character, draft.state.account.zeny, order.type, order.grade)
+  if (problem !== null) {
+    if (order.upkeepStopped === null) {
+      const stopped = stopUpkeep(run, null, problem.reason, characterId, 'mercenary', atMs)
+      putCharacter(draft, { ...character, mercenaryOrder: { ...order, upkeepStopped: stopped } })
+    }
+    return false
+  }
+  putCharacter(draft, hire(draft, character, row, order, atMs, run))
+  return true
 }
 
 // Commands
@@ -242,7 +320,7 @@ export function hireMercenary(state: GameState, data: GameData, command: Of<'hir
 
 type MercenaryHiredEventList = NonNullable<UpkeepRun['events']>
 
-export function dismissMercenary(state: GameState, command: Of<'dismissMercenary'>): CommandResult {
+export function dismissMercenary(state: GameState, data: GameData, command: Of<'dismissMercenary'>): CommandResult {
   const character = characterOf(state, command.characterId)
   if (character === undefined) return unknownCharacter(state, command.characterId)
   const mercenary = mercenaryOf(character)
@@ -251,7 +329,9 @@ export function dismissMercenary(state: GameState, command: Of<'dismissMercenary
   }
   const draft = openDraft(state)
   // ref: src/map/clif.cpp:18371 (`mercenary_delete(sd->md, 2)`: sent away, no loyalty change)
-  putCharacter(draft, { ...character, mercenary: null, mercenaryOrder: null })
+  const sentAway: Character = { ...character, mercenary: null, mercenaryOrder: null }
+  putCharacter(draft, sentAway)
+  if (mercenary !== null) mercenaryInFight(draft, data, sentAway, null)
   const events =
     mercenary === null
       ? []

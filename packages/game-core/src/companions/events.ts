@@ -2,7 +2,20 @@ import type { CharacterId } from '../state/types.ts'
 import type { UpkeepStopReason } from './types.ts'
 
 /** The companions' events (stage 6 Tasks 4, 4b, 5, 6); part of `GameEvent`. */
-export type CompanionEvent = UpkeepStoppedEvent | UpkeepCappedEvent | TameTriedEvent | PetLoyalEvent | MercenaryHiredEvent | MercenaryLeftEvent
+export type CompanionEvent =
+  | UpkeepStoppedEvent
+  | UpkeepCappedEvent
+  | TameTriedEvent
+  | PetLoyalEvent
+  | MercenaryHiredEvent
+  | MercenaryLeftEvent
+  | HomunculusExpEvent
+
+/**
+ * Stage 6 Task 5: the homunculus of `characterId` got `exp` base exp from a kill it had damaged (mob.cpp:3205-3206);
+ * `level` is its level after it.
+ */
+export type HomunculusExpEvent = { kind: 'homunculusExp'; atMs: number; characterId: CharacterId; exp: number; level: number }
 
 /**
  * A companion's upkeep stopped quietly: nothing is fed or hired, nothing is lost, no party waits for it. Raised

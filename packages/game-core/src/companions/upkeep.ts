@@ -127,6 +127,15 @@ export function nextUpkeepAt(state: GameState, data: GameData): number {
   return earliest(state, data, false)
 }
 
+/**
+ * Game time of the earliest companion tick that exchanges something with the rest of the game (see
+ * `advanceAcrossUpkeep`); Infinity when there is none. `advance` stops there when a party's step gave a companion a
+ * new upkeep time (stage 6 Task 4).
+ */
+export function nextUpkeepExchangeAt(state: GameState, data: GameData): number {
+  return earliest(state, data, true)
+}
+
 /** Whether some party can change anything by itself: it is in a fight, or fighting, resting, travelling or restocking. */
 function partiesCanChange(state: GameState): boolean {
   for (const id in state.parties) {

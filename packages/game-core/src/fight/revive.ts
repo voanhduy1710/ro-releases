@@ -19,4 +19,6 @@ export function reviveFighter(step: FightStep, fighter: Combatant, percent: numb
   if (statuses.length > 0) endStatuses(step, fighter, statuses)
   if (canAttack(fighter, step.data)) step.enc.next[fighter.id] ??= firstActionAt(fighter, step.atMs)
   countAttackers(step.enc, step.data, step.atMs)
+  // Stage 6 Task 4: the member's companions come back with it (companions/combatant.ts, after this action).
+  if (step.world?.companions !== undefined) step.companionsChanged = true
 }

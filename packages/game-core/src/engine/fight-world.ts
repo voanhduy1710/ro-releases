@@ -1,4 +1,7 @@
+import { payHomunculusExp, rebuiltCompanion, syncCompanions } from '../companions/combatant.ts'
+import { isCompanionFighter } from '../companions/ids.ts'
 import { onOwnerDied } from '../companions/pets.ts'
+import { homunculusExpShares } from '../party/exp-share.ts'
 import type { GameData } from '../data/game-data.ts'
 import { refit } from '../fight/status-changes.ts'
 import type { FightStep, FightWorld } from '../fight/world.ts'
@@ -18,6 +21,11 @@ export type WorldHooks = {
    * cut into steps.
    */
   bossKilled?(timer: BossTimer): void
+  /**
+   * Stage 6 Task 4: a party's step gave a companion a new upkeep time (`FightWorld.upkeepChanged`). `advance` ends
+   * its main loop at the next upkeep exchange, so that it is worked out at its moment however time is cut.
+   */
+  upkeepChanged?(): void
 }
 
 /**
@@ -39,6 +47,8 @@ export function worldOver(draft: Draft, data: GameData, hooks: WorldHooks = {}):
       putCharacter(draft, { ...character, carried })
     },
     rebuilt(fighter) {
+      // Stage 6 Task 4: a companion is worked out from its record with the fight's statuses.
+      if (isCompanionFighter(fighter)) return rebuiltCompanion(draft, data, fighter)
       const character = draft.state.characters[fighter.id]
       if (character === undefined) return undefined
       // The fight's statuses are the true ones; the character follows, so its numbers are worked out from them.
@@ -67,6 +77,11 @@ export function worldOver(draft: Draft, data: GameData, hooks: WorldHooks = {}):
         if (fighter.hp <= 0 || character === undefined || character.statuses === fighter.statuses) continue
         putCharacter(draft, { ...character, statuses: fighter.statuses })
       }
+      // Stage 6 Task 5: a homunculus that damaged the monster gets the base exp of its own entry first, as `mob_dead`
+      // does inside its loop over the damage log, before the party's share (mob.cpp:3205-3206, 3226-3227).
+      const damageBy = step.enc.damageBy[monster.id] ?? {}
+      const homShares = homunculusExpShares({ mob, damageBy, living }, draft.state)
+      if (homShares !== null) payHomunculusExp(draft, data, step, homShares)
       const levelled = payKill(draft, data, step.rng, party, mob, step.enc.damageBy[monster.id] ?? {}, living, step.atMs, step.events)
       refitLevelled(step, levelled)
       // Stage 6 Task 3: the boss of a hunt also gives the MVP award and starts its timer, after the ordinary rewards
@@ -78,6 +93,12 @@ export function worldOver(draft: Draft, data: GameData, hooks: WorldHooks = {}):
         if (timer !== null) hooks.bossKilled?.(timer)
       }
       return true
+    },
+    companions(step) {
+      syncCompanions(draft, data, step)
+    },
+    upkeepChanged() {
+      hooks.upkeepChanged?.()
     }
   }
 }

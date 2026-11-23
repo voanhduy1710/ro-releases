@@ -1,3 +1,5 @@
+import { withoutRates } from '../background/rates.ts'
+import { healCompanionsInTown } from '../companions/combatant.ts'
 import { withFullHpSp } from '../derive/hp-sp.ts'
 import { outOfStock } from '../party/activity.ts'
 import { restockParty } from '../party/restock.ts'
@@ -78,6 +80,21 @@ export function arrive(run: Run, partyRun: PartyRun): void {
 
 /** Everyone back at full HP and SP; the dead stand up without the buffs they had (death ends them). */
 function healInTown(run: Run, partyRun: PartyRun, atMs: number): void {
+  let revived = false
+  for (const id of partyRun.party.members) {
+    const owner = run.draft.state.characters[id]
+    // Stage 6 Task 4: the companions are healed too, and a homunculus that died stands up here (builder's call).
+    if (owner !== undefined && (owner.homunculus != null || owner.mercenary != null)) {
+      if (healCompanionsInTown(run.draft, run.data, owner, atMs)) revived = true
+    }
+  }
+  if (revived) {
+    // Its hunger ticks run again: `advance` works the next one out at its moment, and rates measured without it are stale.
+    run.world.upkeepChanged?.()
+    const party = partyRun.party
+    const cleared = withoutRates(party).background
+    if (cleared !== undefined) party.background = cleared
+  }
   for (const id of partyRun.party.members) {
     const known = run.draft.state.characters[id]
     if (known === undefined) continue

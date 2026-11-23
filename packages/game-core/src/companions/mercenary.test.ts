@@ -128,12 +128,15 @@ describe('contracts over game time', () => {
     expect(applyCommand(result.state, data, { kind: 'dismissMercenary', characterId: 'c1' }).error).toMatchObject({ rule: 'noMercenary' })
   })
 
-  it('onMercenaryDied: −1 loyalty (never below 0); with autoRenew a new one is hired at the next upkeep', () => {
+  it('onMercenaryDied: −1 loyalty (never below 0); with autoRenew the order waits for the next fight start (stage 6 Task 5)', () => {
     const state = withCharacter(hired(archer(40, 100_000)), 'c1', { mercenaryLoyalty: { Archer: 5, Lancer: 0, Swordman: 0 } })
     const draft = openDraft({ ...state, clockMs: 1_000 })
     expect(onMercenaryDied(draft, data, 'c1')).toMatchObject({ kind: 'mercenaryLeft', reason: 'died' })
     expect(draft.state.characters.c1?.mercenaryLoyalty?.Archer).toBe(4)
-    const next = advance(draft.state, data, 1)
-    expect(next.state.characters.c1?.mercenary?.contractEndsAtMs).toBe(1_000 + MERCENARY_CONTRACT_MS)
+    expect(draft.state.characters.c1?.mercenaryOrder).toMatchObject({ autoRenew: true, retryAtMs: null })
+    // Idle (no fight starts): nothing is hired by upkeep alone; companions/combatant.test.ts has the fight-start hire.
+    const next = advance(draft.state, data, HOUR)
+    expect(next.state.characters.c1?.mercenary).toBeNull()
+    expect(MERCENARY_CONTRACT_MS).toBe(1_800_000)
   })
 })

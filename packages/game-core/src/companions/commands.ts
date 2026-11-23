@@ -20,7 +20,7 @@ export function applyCompanionCommand(state: GameState, data: GameData, command:
     case 'hireMercenary':
       return hireMercenary(state, data, command)
     case 'dismissMercenary':
-      return dismissMercenary(state, command)
+      return dismissMercenary(state, data, command)
     case 'createHomunculus':
       return createHomunculus(state, data, command)
     case 'evolveHomunculus':
