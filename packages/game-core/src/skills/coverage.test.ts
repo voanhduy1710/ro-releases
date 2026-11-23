@@ -33,5 +33,7 @@ describe('job skill coverage contract',()=>{
     const stage6=['AM_CALLHOMUN','AM_RESURRECTHOMUN','AM_BIOETHICS','AM_CANNIBALIZE','AM_SPHEREMINE','WS_WEAPONREFINE','BS_FINDINGORE']
     expect(skillCoverage(loadTestData(),['Blacksmith','Alchemist','Whitesmith','Creator'],skipped,stage6)).toEqual([])
   })
-  it.todo('Thief: all four jobs covered exactly once')
+  it('Thief: all four jobs covered exactly once',()=>{
+    expect(skillCoverage(loadTestData(),['Assassin','Rogue','Assassin_Cross','Stalker'],{TF_PICKSTONE:{},TF_BACKSLIDING:{},RG_TUNNELDRIVE:{},RG_GRAFFITI:{},RG_FLAGGRAFFITI:{},RG_CLEANER:{},RG_GANGSTER:{},HT_REMOVETRAP:{},ASC_CDP:{}},[])).toEqual([])
+  })
 })
