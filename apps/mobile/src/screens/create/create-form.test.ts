@@ -13,6 +13,8 @@ import {
   nameProblem,
   nextFacing,
   pageOfHair,
+  presetProblem,
+  presetRows,
   previewSheets,
   refusalPlace,
   routeAfterCreate,
@@ -80,6 +82,19 @@ describe('command and routes', () => {
   it('knows when the slots are used', () => {
     expect(slotsFull(11, 12)).toBe(false)
     expect(slotsFull(12, 12)).toBe(true)
+  })
+})
+
+describe('build plan presets at creation (owner decision 2026-11-24)', () => {
+  it('lists six presets with names, asks for one, and puts the chosen id in the command', () => {
+    expect(presetRows().map((row) => row.id)).toEqual(['swordman', 'mage', 'archer', 'acolyte', 'merchant', 'thief'])
+    expect(presetRows().every((row) => row.name.length > 0 && row.description.length > 0)).toBe(true)
+    expect(presetProblem(null)).toBe('Pick a build plan.')
+    expect(presetProblem('archer')).toBeNull()
+    expect(createCommand(' Ana ', 'Female', 3, 'archer')).toEqual({
+      kind: 'createCharacter', name: 'Ana', gender: 'Female', hair: { style: 3, color: 0 }, buildPlan: 'archer'
+    })
+    expect(createCommand('Ana', 'Female', 3)).not.toHaveProperty('buildPlan')
   })
 })
 

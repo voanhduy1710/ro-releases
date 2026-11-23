@@ -17,16 +17,21 @@ interface Props {
   disabled?: boolean
   /** The last row of a list has no line under it. */
   last?: boolean
+  /** The row is the chosen one of a pick list (shown with a tinted background, read out as selected). */
+  selected?: boolean
+  testID?: string
 }
 
 /** One row of a list: icon, two lines of text and something on the right, at least 56 px high. */
-export function ListRow({ title, subtitle, reason, left, right, onPress, disabled = false, last = false }: Props) {
+export function ListRow({ title, subtitle, reason, left, right, onPress, disabled = false, last = false, selected, testID }: Props) {
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
+      aria-selected={selected}
+      testID={testID}
       disabled={!onPress || disabled}
       onPress={onPress}
-      style={[styles.row, !last && styles.line, disabled && { opacity: 0.55 }]}
+      style={[styles.row, !last && styles.line, selected === true && styles.selected, disabled && { opacity: 0.55 }]}
     >
       {left}
       <View style={styles.text}>
@@ -52,5 +57,6 @@ export function ListRow({ title, subtitle, reason, left, right, onPress, disable
 const styles = StyleSheet.create({
   row: { minHeight: Math.max(56, minTouch), flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4, paddingHorizontal: 2 },
   line: { borderBottomWidth: 1, borderBottomColor: colors.line },
-  text: { flex: 1, minWidth: 0 }
+  text: { flex: 1, minWidth: 0 },
+  selected: { backgroundColor: colors.buttonFlat }
 })

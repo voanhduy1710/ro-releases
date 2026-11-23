@@ -1,4 +1,4 @@
-import { tuning } from '@ro-idle/game-core'
+import { tuning, type BuildPlanPresetId } from '@ro-idle/game-core'
 import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native'
@@ -9,6 +9,7 @@ import { SpriteView } from '../../render/SpriteView.tsx'
 import { spriteNowMs } from '../../render/SpriteCanvas.tsx'
 import { gameStore, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
+import { ListRow } from '../../ui/ListRow.tsx'
 import { LookScope } from '../../ui/look.tsx'
 import { Scroller } from '../../ui/Scroller.tsx'
 import { Text } from '../../ui/Text.tsx'
@@ -23,6 +24,8 @@ import {
   nameProblem,
   nextFacing,
   pageOfHair,
+  presetProblem,
+  presetRows,
   previewSheets,
   refusalPlace
 } from './create-form.ts'
@@ -33,7 +36,8 @@ const STAGE_HEIGHT = 250
 const STAGE_SCALE = 2
 
 /**
- * The character creation screen: a large idle preview of the Novice, the name, the gender and the hair style.
+ * The character creation screen: a large idle preview of the Novice, the name, the gender, the hair style and the
+ * build plan preset (owner decision 2026-11-24: picked per character at creation; a flat Look B list).
  * "Create" sends the engine's command; the screen decides nothing about the rules. With no character yet there
  * is nowhere to go back to, so Cancel is not offered.
  */
@@ -48,6 +52,7 @@ export function CreateCharacter() {
   const [style, setStyle] = useState(1)
   const [page, setPage] = useState(0)
   const [facing, setFacing] = useState(0)
+  const [preset, setPreset] = useState<BuildPlanPresetId | null>(null)
   const [refusal, setRefusal] = useState<{ place: 'name' | 'form'; text: string } | null>(null)
   const [startedAtMs] = useState(spriteNowMs)
 
@@ -66,8 +71,8 @@ export function CreateCharacter() {
   }
   const create = (): void => {
     setTouched(true)
-    if (problem !== null) return
-    const outcome = submitCharacter(gameStore, name, gender, style)
+    if (problem !== null || presetProblem(preset) !== null) return
+    const outcome = submitCharacter(gameStore, name, gender, style, preset)
     if (outcome.ok) router.replace(outcome.route)
     else setRefusal({ place: refusalPlace(outcome.error), text: outcome.error.message })
   }
@@ -138,6 +143,36 @@ export function CreateCharacter() {
                   Hair colours (dyes) arrive later. The preview shows the sprite's own colour.
                 </Text>
               </Window>
+
+              <Window title="Build plan" variant="b">
+                <Text kind="small" tone="muted" style={{ marginBottom: 4 }}>
+                  Spends stat and skill points at each level up. It can be changed later on the Character screen.
+                </Text>
+                {presetRows().map((row, index, rows) => (
+                  <ListRow
+                    key={row.id}
+                    title={row.name}
+                    subtitle={row.description}
+                    onPress={() => {
+                      setPreset(row.id)
+                      setRefusal(null)
+                    }}
+                    right={
+                      <Text kind="heading" tone={preset === row.id ? 'good' : 'muted'}>
+                        {preset === row.id ? '✓' : ''}
+                      </Text>
+                    }
+                    last={index === rows.length - 1}
+                    testID={`preset-${row.id}`}
+                    selected={preset === row.id}
+                  />
+                ))}
+                {preset === null ? (
+                  <Text kind="small" tone={touched ? 'bad' : 'muted'} style={{ marginTop: 4 }}>
+                    {presetProblem(preset)}
+                  </Text>
+                ) : null}
+              </Window>
             </Scroller>
 
             <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 4) }]}>
@@ -148,7 +183,7 @@ export function CreateCharacter() {
               ) : null}
               <View style={styles.row}>
                 {hasCharacter ? <Button label="Cancel" onPress={cancel} style={{ flex: 1 }} testID="cancel" /> : null}
-                <Button label="Create character" onPress={create} disabled={problem !== null} style={{ flex: 2 }} testID="create" />
+                <Button label="Create character" onPress={create} disabled={problem !== null || preset === null} style={{ flex: 2 }} testID="create" />
               </View>
             </View>
           </View>

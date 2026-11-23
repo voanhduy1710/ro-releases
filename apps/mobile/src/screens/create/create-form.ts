@@ -1,4 +1,4 @@
-import { tuning, type Command, type CommandError } from '@ro-idle/game-core'
+import { buildPlanPresetIds, buildPlanPresets, tuning, type BuildPlanPresetId, type Command, type CommandError } from '@ro-idle/game-core'
 import type { AssetIndex, Gender } from '../../data/asset-lookup.ts'
 
 // The rules of the character creation form, with no React in them so tests can run them.
@@ -66,9 +66,23 @@ export function previewSheets(lookup: SheetLookup, gender: Gender, hairStyle: nu
   return { body: lookup.bodySheet('Novice', gender), head: lookup.headSheet(hairStyle, gender) }
 }
 
-/** The command that makes the character. */
-export function createCommand(typedName: string, gender: Gender, hairStyle: number): Command {
-  return { kind: 'createCharacter', name: cleanName(typedName), gender, hair: { style: hairStyle, color: HAIR_COLOR } }
+/** One row of the build plan picker: the preset's id, its name and what it does. */
+export type PresetRow = { id: BuildPlanPresetId; name: string; description: string }
+
+/** The build plan presets, one per first-job path, in the engine's order. */
+export function presetRows(): PresetRow[] {
+  return buildPlanPresetIds.map((id) => ({ id, name: buildPlanPresets[id].name, description: buildPlanPresets[id].description }))
+}
+
+/** Owner decision 2026-11-24: every new character picks a build plan preset at creation. */
+export function presetProblem(preset: BuildPlanPresetId | null): string | null {
+  return preset === null ? 'Pick a build plan.' : null
+}
+
+/** The command that makes the character, with the chosen build plan preset (left out: the engine's empty plan). */
+export function createCommand(typedName: string, gender: Gender, hairStyle: number, preset?: BuildPlanPresetId | null): Command {
+  const command: Command = { kind: 'createCharacter', name: cleanName(typedName), gender, hair: { style: hairStyle, color: HAIR_COLOR } }
+  return preset === undefined || preset === null ? command : { ...command, buildPlan: preset }
 }
 
 /** Where the engine's refusal is shown: under the name field when it is about the name, otherwise at the bottom. */
