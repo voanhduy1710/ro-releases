@@ -5,6 +5,7 @@ import {requiredItems} from '../pipeline.ts'
 import {tickZonesAt} from '../zones.ts'
 import {itemHealing} from '../../items/consumables.ts'
 import {createRng,type Rng} from '../../rng.ts'
+import {breakEquip} from '../../statuses/gear-break.ts'
 import '../all.ts'
 
 type Fight=ReturnType<typeof skillTest>
@@ -74,6 +75,22 @@ describe('Alchemist reference skills',()=>{
     run(f,{...f.context('AM_CP_WEAPON',1),refundItem:(id,amount)=>{refunds.push([id,amount])}})
     expect(f.monster.statuses.Cp_Weapon).toBeUndefined()
     expect(refunds).toEqual([[7139,1]])
+  })
+  it('Chemical Protection Weapon fails on a broken weapon (unequipped in the reference) and refunds the coat',()=>{
+    const f=fixed(),refunds:number[][]=[]
+    f.player.statuses={...f.player.statuses,BrokenWeapon:{endsAtMs:Number.MAX_SAFE_INTEGER,level:0}}
+    run(f,onSelf(f,'AM_CP_WEAPON',1,refunds))
+    expect(f.player.statuses.Cp_Weapon).toBeUndefined()
+    expect(refunds).toEqual([[7139,1]])
+  })
+  it('an axe in the left hand keeps a dual-wielded weapon from breaking (skill.cpp:1979-1981)',()=>{
+    const f=fixed()
+    f.player.weapon={atk:100,level:1,type:'Dagger',element:'Neutral',refine:0}
+    expect(breakEquip(f.step,f.monster,f.player,['weapon'],10000)).toEqual(['weapon'])
+    const g=fixed()
+    g.player.weapon={atk:100,level:1,type:'Dagger',element:'Neutral',refine:0}
+    g.player.leftWeapon={atk:100,level:1,type:'1hAxe',element:'Neutral',refine:0}
+    expect(breakEquip(g.step,g.monster,g.player,['weapon'],10000)).toEqual([])
   })
   it('Chemical Protection Weapon fails on bare hands',()=>{
     const f=fixed(),refunds:number[][]=[];f.player.weapon={...f.player.weapon,type:'Fist'}

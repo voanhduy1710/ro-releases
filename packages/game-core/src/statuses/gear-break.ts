@@ -28,6 +28,8 @@ const UNBREAKABLE_WEAPONS = new Set(['Fist', '1hAxe', '2hAxe', 'Mace', '2hMace',
 
 /** Whether the fighter has something in that slot (`pc_checkequip`): a held weapon, a shield, body armour, a top headgear. */
 export function wears(step: FightStep, fighter: Combatant, part: GearPart): boolean {
+  // A broken piece is unequipped in the reference, so pc_checkequip no longer finds it.
+  if (statusEntry(fighter.statuses, BROKEN[part]) !== undefined) return false
   if (part === 'weapon') return fighter.weapon.type !== 'Fist' || fighter.leftWeapon !== null
   if (part === 'shield') return (step.world?.shield?.(fighter.id) ?? null) !== null
   const equipment = step.world?.character(fighter.id)?.equipment
@@ -46,7 +48,8 @@ export function breakEquip(step: FightStep, source: Combatant, target: Combatant
   let where = parts.filter((part) => !player || modifierExactly(target.bonuses, 'unbreakable', part) === 0)
   if (player) {
     rate -= Math.trunc((rate * bonusValue(target.bonuses, 'breakResistancePercent')) / 100)
-    if (UNBREAKABLE_WEAPONS.has(target.weapon.type)) where = where.filter((part) => part !== 'weapon')
+    // skill.cpp:1968-1983 also lists W_DOUBLE_AA/DA/SA: an axe in either hand protects the weapon.
+    if (UNBREAKABLE_WEAPONS.has(target.weapon.type) || target.leftWeapon?.type === '1hAxe') where = where.filter((part) => part !== 'weapon')
   }
   // equip_skill_break_rate and equip_self_break_rate are 100 (battle.conf:144-148): no scaling.
   const broken: GearPart[] = []
