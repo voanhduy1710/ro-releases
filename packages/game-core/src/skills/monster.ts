@@ -5,6 +5,7 @@ import { endStatuses } from '../fight/status-changes.ts'
 import type { Combatant } from '../state/types.ts'
 import { applyStatus } from '../statuses/engine.ts'
 import { breakEquip, type GearPart } from '../statuses/gear-break.ts'
+import { bonusValue } from '../equipment/bonus-set.ts'
 import { tuning } from '../tuning.ts'
 import { miscDamage } from './generic.ts'
 import { changeMonster, joinMonster, lineParams, registerMonsterSkill, removeMonster } from './monster-ai.ts'
@@ -227,16 +228,16 @@ registerMonsterSkill(680, {
     for (const target of enemiesOf(ctx)) target.sp -= Math.trunc((target.sp * (((ctx.level - 1) % 5) + 1) * 20) / 100)
   }
 })
-// ref: skills/npc/lick.cpp:12-16: all SP (status_zap 100%), Stun at 20% per level.
+// ref: skills/npc/lick.cpp:12-16: 100 SP (status_zap(target, 0, 100)), Stun at 20% per level.
 registerMonsterSkill(206, {
   use(ctx) {
     const target = ctx.target
     if (target === null || target === ctx.caster || target.hp <= 0) return
-    target.sp = 0
+    target.sp = Math.max(0, target.sp - 100)
     inflictOn(ctx, target, { status: 'Stun', ratePer10000: (level) => 20 * level * 100 })
   }
 })
-// ref: skills/npc/darkblessing.cpp:12-14, status.cpp:11483-11486: Coma at 50 + 5% per level: 1 HP and 1 SP.
+// ref: skills/npc/darkblessing.cpp:12-14, status.cpp:11483-11486: Coma at 50 + 5% per level: 1 HP; val2 = level keeps SP.
 registerMonsterSkill(203, {
   use(ctx) {
     const target = ctx.target
@@ -247,11 +248,14 @@ registerMonsterSkill(203, {
 })
 
 // --- Healing, dying --------------------------------------------------------------------------------------------
-// ref: skills/npc/fullheal.cpp:12-24: the target gets its whole HP back.
+// ref: skills/npc/fullheal.cpp:12-24: not on a status-immune target (status_isimmune, status.cpp:9285-9301: a player
+// whose gear takes gtb_sc_immunity 50% of magic); the whole HP back; a monster's damage log is cleared.
 registerMonsterSkill(687, {
   use(ctx) {
     const target = ctx.target ?? ctx.caster
+    if (target.kind === 'player' && bonusValue(target.bonuses, 'magicImmunityPercent') >= 50) return
     if (target.hp > 0) healFighter(ctx, target, target.maxHp - target.hp)
+    if (target.kind === 'monster') ctx.enc.damageBy[target.id] = {}
   }
 })
 // ref: skills/npc/suicidebombing.cpp:12-47, battle.cpp:6403-6404: misc damage of the caster's HP to everyone around

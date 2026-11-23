@@ -344,18 +344,20 @@ function landMonsterSkill(step: FightStep, monster: Combatant, cast: PendingCast
   step.events?.push({ kind: 'skillUsed', atMs: step.atMs, partyId: step.partyId, sourceId: monster.id, targetId: target.id, skillId: cast.skillId, level: cast.level, hp: monster.hp, sp: monster.sp })
   const ctx = monsterSkillContext(step, monster, target, listed, cast.level)
   const line = cast.line === undefined ? undefined : linesOf(data, monster)[cast.line]
+  const mobBefore = monster.mobId
   runSkillHandler(step, cast.skillId, () => useMonsterSkill(ctx, handler, line?.skillId === cast.skillId ? line.params : []))
   // skill.cpp:4608: a skill that does no damage tells a monster it was used on it.
   if (target !== monster && target.kind === 'monster' && listed.damageFlags.includes('NoDamage')) monsterEvent(step, target, { kind: 'skill', skillId: listed.id, damage: 0, ground: false })
-  afterMonsterCast(step, monster, cast)
+  afterMonsterCast(step, monster, cast, monster.mobId !== mobBefore)
 }
 
 /**
  * After the cast ends or is broken (`mob_set_delay`, mob.cpp:4545-4555): the line delays of `mobskill_delay`, and
  * the monster acts again one attack delay later (`unit_set_attackdelay` for a monster).
  */
-function afterMonsterCast(step: FightStep, monster: Combatant, cast: PendingCast): void {
-  setLineDelays(step, monster, cast)
+function afterMonsterCast(step: FightStep, monster: Combatant, cast: PendingCast, changed = false): void {
+  // mob_class_change (mob.cpp:3856-3858) clears every line delay: a Metamorphosis sets none of the new mob's.
+  if (!changed) setLineDelays(step, monster, cast)
   if (monster.hp <= 0 || !step.enc.monsters.includes(monster)) return
   // status.cpp:10835-10840: Keeping and Barrier hold the monster's next action until they end.
   let at = step.atMs + Math.max(monster.attackDelayMs, 1)
@@ -462,9 +464,10 @@ export function joinMonster(step: FightStep, mobId: number, masterId: string | n
   const { enc, data } = step
   const mob = data.mob(mobId)
   if (mob === undefined) return null
+  // Ids are never reused: a monster that left still has its damage records (and may be some cast's target).
   let serial = 0
-  for (const other of enc.monsters) {
-    const number = /^m(\d+)$/.exec(other.id)
+  for (const id of [...enc.monsters.map((other) => other.id), ...Object.keys(enc.damageBy), ...Object.keys(enc.tankedBy)]) {
+    const number = /^m(\d+)$/.exec(id)
     if (number !== null) serial = Math.max(serial, Number(number[1]))
   }
   const fighter = monsterCombatant(mob, `m${serial + 1}`)
@@ -474,6 +477,8 @@ export function joinMonster(step: FightStep, mobId: number, masterId: string | n
   enc.tankedBy[fighter.id] = {}
   const swing = attackFromMs(enc, fighter, data)
   if (swing !== null && mob.behavior.canAttack) enc.next[fighter.id] = Math.max(step.atMs, swing)
+  // Like a monster at fight start (fight/encounter.ts), one that cannot attack gets no turns: every such mob's lines
+  // in the data are idle-state, which never fire in a fight.
   step.events?.push({ kind: 'monsterJoined', atMs: step.atMs, partyId: step.partyId, id: fighter.id, mobId, masterId, skillId })
   countAttackers(enc, data)
   return fighter

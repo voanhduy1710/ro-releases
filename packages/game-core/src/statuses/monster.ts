@@ -60,10 +60,10 @@ registerStatus('Slowcast', { start(ctx) { return [20 * (1 + ((ctx.status.level -
 // ref: status.cpp:11751-11756: Heal is worth 20% less per level (1 to 5); read by healAmount (skills/acolyte.ts).
 registerStatus('Criticalwound', { start(ctx) { return [20 * (1 + ((ctx.status.level - 1) % 5))] } })
 
-// ref: status.cpp:11483-11486: Coma sends the fighter to 1 HP and 1 SP at once and does not stay.
+// ref: status.cpp:11483-11486: Coma sends the fighter to 1 HP at once and does not stay; SP goes to 1 only without
+// val2. Its one source here, Dark Blessing, passes val2 = skill level (darkblessing.cpp:13), so SP is kept.
 registerStatus('Coma', {
   started(ctx) {
     ctx.self.hp = Math.min(ctx.self.hp, 1)
-    ctx.self.sp = Math.min(ctx.self.sp, 1)
   }
 })

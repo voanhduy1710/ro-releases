@@ -4,7 +4,7 @@ import { skillTest } from './testkit.ts'
 import { attackPercentOf } from '../statuses/registry.ts'
 import { hasSkillHandler } from './registry.ts'
 import {
-  MOB_SKILL_INTERVAL, conditionHolds, monsterSkillContext, monsterSkillHandler, monsterTurn, tryMonsterLines, useMonsterSkill
+  MOB_SKILL_INTERVAL, conditionHolds, monsterSkillContext, monsterSkillHandler, monsterTurn, removeMonster, tryMonsterLines, useMonsterSkill
 } from './monster-ai.ts'
 import { hurt, reportDeath } from '../fight/damage.ts'
 import { stepEncounter } from '../fight/step.ts'
@@ -132,6 +132,37 @@ describe('monster skill handlers (reference values)', () => {
     f.cast('NPC_METAMORPHOSIS', 1, f.monster, [1113])
     expect(f.monster.mobId).toBe(1113)
     expect(f.monster.hp).toBe(f.monster.maxHp)
+  })
+  it('review fixes: Lick takes 100 SP (lick.cpp:13); Dark Blessing leaves 1 HP and keeps SP (darkblessing.cpp:13, status.cpp:11483)', () => {
+    const f = arena()
+    f.player.sp = 150
+    f.cast('NPC_LICK', 1)
+    expect(f.player.sp).toBe(50)
+    const g = arena()
+    Object.assign(g.player, { stats: { ...g.player.stats, vit: 0, luk: 0, int: 0 }, level: 1 })
+    g.cast('NPC_DARKBLESSING', 10)
+    expect(g.player.hp).toBe(1)
+    expect(g.player.sp).toBeGreaterThan(1)
+  })
+  it('NPC_ALLHEAL heals a monster fully and clears its damage log; a magic-immune player is skipped (fullheal.cpp:12-24)', () => {
+    const f = arena()
+    f.monster.hp = 1
+    f.enc.damageBy[f.monster.id] = { [f.player.id]: 50 }
+    f.cast('NPC_ALLHEAL', 1, f.monster)
+    expect(f.monster.hp).toBe(f.monster.maxHp)
+    expect(f.enc.damageBy[f.monster.id]).toEqual({})
+    f.player.hp = 10
+    f.player.bonuses = { untranslated: [], main: { totals: { magicImmunityPercent: 50 }, keyed: {} } } as never
+    f.cast('NPC_ALLHEAL', 1, f.player)
+    expect(f.player.hp).toBe(10)
+  })
+  it('a summon never reuses the id of a monster that left', () => {
+    const f = arena(1039)
+    f.cast('NPC_SUMMONMONSTER', 1, f.monster, [1113])
+    const first = f.enc.monsters.at(-1)!
+    removeMonster(f.step, first, 'teleport')
+    f.cast('NPC_SUMMONMONSTER', 1, f.monster, [1113])
+    expect(f.enc.monsters.at(-1)!.id).not.toBe(first.id)
   })
   it('NPC_EMOTION only shows the emotion', () => {
     const f = arena()
