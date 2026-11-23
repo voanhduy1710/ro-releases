@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { channels, isTrustedSender, MAX_SAVE_TEXT, validateNoArgs, validateSaveRemove, validateNotify, validateSaveRead, validateSaveWrite } from './ipc.ts'
+import { appVersionReply, channels, isTrustedSender, MAX_SAVE_TEXT, validateNoArgs, validateSaveRemove, validateNotify, validateSaveRead, validateSaveWrite } from './ipc.ts'
 
 describe('ipc validators', () => {
   it('accepts well-formed arguments', () => {
@@ -41,5 +41,26 @@ describe('ipc validators', () => {
   it("preload.ts repeats every channel literal exactly as in channels", () => {
     const preload = readFileSync(new URL("./preload.ts", import.meta.url), "utf8")
     for (const value of Object.values(channels)) expect(preload).toContain("'" + value + "'")
+  })
+})
+
+describe('appVersionReply', () => {
+  it('gives the version to the app page only', () => {
+    expect(appVersionReply('app://game/', () => '1.2.3')).toBe('1.2.3')
+    expect(appVersionReply('https://evil.example/', () => '1.2.3')).toBe('')
+    expect(appVersionReply('', () => '1.2.3')).toBe('')
+  })
+
+  it('never throws (a sync reply must always be sent)', () => {
+    expect(
+      appVersionReply('app://game/', () => {
+        throw new Error('x')
+      })
+    ).toBe('')
+  })
+
+  it('main assigns event.returnValue exactly once (Electron replies on the first assignment)', () => {
+    const main = readFileSync(new URL('./main.ts', import.meta.url), 'utf8')
+    expect(main.match(/event\.returnValue\s*=/g)?.length).toBe(1)
   })
 })

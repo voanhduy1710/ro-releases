@@ -61,3 +61,17 @@ export function isTrustedSender(url: string): boolean {
     return false
   }
 }
+
+/**
+ * Reply for the synchronous `app:version` call. Electron sends a sync reply on the FIRST assignment to
+ * `event.returnValue`, so main must compute the value first and assign it exactly once (assigning '' as a
+ * default and then the version sent '' every time).
+ */
+export function appVersionReply(senderUrl: string, getVersion: () => string): string {
+  if (!isTrustedSender(senderUrl)) return ''
+  try {
+    return getVersion()
+  } catch {
+    return ''
+  }
+}

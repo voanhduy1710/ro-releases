@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- Throw-away page for the shell's first run (stage 7 Task 2, risk 1): serve it with
+     electron . --web-dist=dev/hello --smoke --smoke-wait=#ok --smoke-wasm=tiny.wasm  (see README). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RO Idle shell check</title>
+    <style>
+      body { margin: 0; font: 16px system-ui, sans-serif; background: #1d2330; color: #e8ecf3; }
+      main { padding: 16px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Shell check</h1>
+      <div id="ok"></div>
+    </main>
+    <script type="module">
+      const ok = document.getElementById('ok')
+      const line = (text) => ok.appendChild(Object.assign(document.createElement('p'), { textContent: text }))
+      line('origin: ' + location.href)
+      line('bridge: ' + typeof window.roidle)
+      const r = await fetch('tiny.wasm')
+      line('tiny.wasm: ' + r.headers.get('content-type'))
+      // instantiateStreaming refuses anything not served as application/wasm.
+      await WebAssembly.instantiateStreaming(r)
+      line('wasm instantiated')
+      // The quit flow must wait for this (it takes 300 ms) before the app exits.
+      window.roidle?.onBeforeQuit(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        await window.roidle.save.write('smoke-flushed', JSON.stringify({ at: Date.now() }))
+      })
+    </script>
+  </body>
+</html>

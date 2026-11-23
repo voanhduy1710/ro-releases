@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultWindowState, restoreWindowState } from './window-state.ts'
+import { defaultWindowState, portraitSize, restoreWindowState, windowAspectRatio } from './window-state.ts'
 
 const screens = [{ x: 0, y: 0, width: 1920, height: 1080 }]
 
@@ -46,5 +46,48 @@ describe('restoreWindowState', () => {
 
   it("never goes under 360x640 even on a tiny display", () => {
     expect(restoreWindowState(null, [{ x: 0, y: 0, width: 800, height: 500 }])).toMatchObject({ width: 360, height: 640 })
+  })
+})
+
+describe('windowAspectRatio', () => {
+  // Measured on the first real run: a 450 x 800 content area sits in a 466 x 839 window once the menu is removed.
+  const frame = { width: 16, height: 39 }
+
+  it('on Windows is the ratio of content + frame, so the content (not the outer window) stays 9:16', () => {
+    const r = windowAspectRatio('win32', frame, { width: 450, height: 800 })
+    expect(r).toBeCloseTo(466 / 839, 10)
+    // Windows keeps outer width = r * outer height; the content at 800 high is then exactly 450 wide.
+    expect(Math.round(r * (800 + 39)) - 16).toBe(450)
+    // Resized by the user to the largest size a 1080p screen allows, the content drifts under 2 px from 9:16
+    // (the frame is a fixed size, not a ratio); main saves portraitSize() of it, which restoreWindowState accepts.
+    const h = 1032
+    const w = Math.round(r * (h + 39)) - 16
+    expect(Math.abs(w - (h * 9) / 16)).toBeLessThan(2)
+    const restored = restoreWindowState({ x: 0, y: 0, ...portraitSize({ width: w, height: h }) }, [{ x: 0, y: 0, width: 1920, height: 1200 }])
+    expect(restored).toMatchObject({ x: 0, y: 0 }) // kept, not the centred fallback
+    expect(Math.abs(restored.height - h)).toBeLessThanOrEqual(1)
+  })
+
+  it('is 9/16 elsewhere, and ignores a negative frame', () => {
+    expect(windowAspectRatio('darwin', frame, { width: 450, height: 800 })).toBe(9 / 16)
+    expect(windowAspectRatio('win32', { width: -5, height: -5 }, { width: 450, height: 800 })).toBe(9 / 16)
+  })
+})
+
+describe('portraitSize', () => {
+  it('keeps the height and forces the width to 9:16', () => {
+    expect(portraitSize({ width: 456, height: 800 })).toEqual({ width: 450, height: 800 })
+    expect(portraitSize({ width: 539, height: 960 })).toEqual({ width: 540, height: 960 })
+    expect(portraitSize({ width: 360, height: 640 })).toEqual({ width: 360, height: 640 })
+  })
+
+  it('a 456 x 800 state (what the plain 9/16 ratio saved) is refused; its portraitSize is kept', () => {
+    expect(restoreWindowState({ x: 10, y: 10, width: 456, height: 800 }, screens)).toEqual(restoreWindowState(null, screens))
+    expect(restoreWindowState({ x: 10, y: 10, ...portraitSize({ width: 456, height: 800 }) }, screens)).toEqual({
+      x: 10,
+      y: 10,
+      width: 450,
+      height: 800
+    })
   })
 })

@@ -1,7 +1,5 @@
-// Not run yet: needs the web export of stage 7 Task 1, and nothing builds dist/preload.js yet.
-// Before the first run this file must be bundled to ONE CommonJS file (dist/preload.js): a sandboxed preload
-// (sandbox: true) cannot load ES modules or local files, and the `.ts` import above is not resolvable there.
-// See "Before the first run" in apps/desktop/README.md (stage 7 Task 3).
+// scripts/build.mjs bundles this file to ONE CommonJS file (dist/preload.js): a sandboxed preload
+// (sandbox: true) cannot load ES modules or local files. src/build.test.ts checks the output stays sandbox-safe.
 // Sandboxed preloads cannot require local modules, so channel names are repeated here as literals
 // (they must match `channels` in ipc.ts; ipc.test.ts reads this file and checks each one).
 import { contextBridge, ipcRenderer } from 'electron'
