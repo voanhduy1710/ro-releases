@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.19.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "vitest run",
     "typecheck": "pnpm -r --parallel typecheck",
@@ -17,6 +19,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "happy-dom": "^21.0.4",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0",
     "vitest": "^3.0.0"

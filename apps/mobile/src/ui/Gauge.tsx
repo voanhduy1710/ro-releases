@@ -28,6 +28,9 @@ export function Gauge({ value, max, kind, size = 'normal', style }: Props) {
       onLayout={onLayout}
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: Math.max(0, max), now: Math.max(0, Math.min(value, max)) }}
+      aria-valuemin={0}
+      aria-valuemax={Math.max(0, max)}
+      aria-valuenow={Math.max(0, Math.min(value, max))}
       style={[styles.track, { height: 9 * scale }, style]}
     >
       {box ? <ThreeSliceArt pieces={trio('gze_bg_')} width={box.width} height={9 * scale} scale={scale} /> : null}
