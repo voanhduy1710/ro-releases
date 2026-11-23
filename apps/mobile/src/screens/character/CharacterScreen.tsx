@@ -44,13 +44,12 @@ function CharacterScreenBody() {
   const { say } = useNotice()
   const list = ids === '' ? [] : ids.split(',')
   const id = chosen !== null && list.includes(chosen) ? chosen : (list[0] ?? null)
-  const look = tab === 'rules' ? 'lists' : 'fight'
   // A message belongs to what was on screen when it came up.
   useEffect(() => say(null), [tab, id, say])
 
   return (
-    <LookScope surface={look}>
-      <View style={[styles.screen, { backgroundColor: look === 'fight' ? colors.screen.a : colors.screen.b, paddingTop: insets.top + 6 }]}>
+    <LookScope surface="lists">
+      <View style={[styles.screen, { backgroundColor: colors.screen.b, paddingTop: insets.top + 6 }]}>
         {id === null ? (
           <View style={{ padding: 8 }}>
             <Window title="No character yet">
