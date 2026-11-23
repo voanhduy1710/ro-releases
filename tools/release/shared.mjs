@@ -32,7 +32,8 @@ export function signingEnv() {
     const key = line.slice(0, at).trim()
     if (at < 1 || !signingNames.includes(key)) throw new Error('Invalid key in android-signing.env')
     const value = line.slice(at + 1).trim()
-    env[key] = value.startsWith('"') ? JSON.parse(value) : value
+    try { env[key] = value.startsWith('"') ? JSON.parse(value) : value }
+    catch { throw new Error('Invalid quoted value in android-signing.env') }
   }
   if (signingNames.some((name) => typeof env[name] !== 'string' || env[name] === '')) throw new Error('Android signing environment is incomplete')
   env.ROIDLE_ANDROID_KEYSTORE_PATH = path.resolve(root, env.ROIDLE_ANDROID_KEYSTORE_PATH)

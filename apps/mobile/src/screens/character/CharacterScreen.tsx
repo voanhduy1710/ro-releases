@@ -71,7 +71,7 @@ function CharacterScreenBody() {
               <NoticeLine />
             </View>
             <Scroller contentStyle={styles.content}>
-              <TabBody tab={tab} characterId={id} />
+              <TabBody key={id} tab={tab} characterId={id} />
             </Scroller>
           </>
         )}

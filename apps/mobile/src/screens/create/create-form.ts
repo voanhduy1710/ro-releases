@@ -76,9 +76,9 @@ export function refusalPlace(error: CommandError): 'name' | 'form' {
   return error.kind === 'invalidInput' && error.field === 'name' ? 'name' : 'form'
 }
 
-/** The tab to open after a character is made: the map picker if its party has nowhere to go yet, else the fight. */
-export function routeAfterCreate(targetMap: string | null): '/party' | '/fight' {
-  return targetMap === null ? '/party' : '/fight'
+/** The stage 3 plan opens Fight after creation. The Party tab chooses a farming map. */
+export function routeAfterCreate(_targetMap: string | null): '/fight' {
+  return '/fight'
 }
 
 /** True when every character slot of the account has a character in it. */

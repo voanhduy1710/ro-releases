@@ -4,6 +4,7 @@ import { saveNow } from '../save/app-save.ts'
 import { saveStatus } from '../save/save-status.ts'
 import { Popup } from '../ui/Popup.tsx'
 import { Text } from '../ui/Text.tsx'
+import { Scroller } from '../ui/Scroller.tsx'
 // No extension so Metro picks the Android or web implementation.
 import { canInstallApk, downloadApk, installApk } from './apk-download'
 import { installUpdate } from './install-update.ts'
@@ -44,7 +45,7 @@ export function UpdatePopup() {
     ]}>
       <View style={{ gap: 8 }}>
         <Text>{`Version ${update.version} · ${(update.sizeBytes / 1_048_576).toFixed(1)} MB`}</Text>
-        <Text>{update.notes.slice(0, 8_000) || 'No release notes.'}</Text>
+        <View style={{ height: 160 }}><Scroller><Text>{update.notes.slice(0, 8_000) || 'No release notes.'}</Text></Scroller></View>
         {!canInstallApk ? <Text tone="muted">Install APK updates from the Android app.</Text> : null}
         {busy ? <Text>{`Downloading ${Math.floor(progress * 100)}%…`}</Text> : null}
         {problem !== null ? <Text tone="bad">{problem}</Text> : null}

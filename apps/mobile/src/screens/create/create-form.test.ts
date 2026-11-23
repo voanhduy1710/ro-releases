@@ -73,8 +73,8 @@ describe('command and routes', () => {
   it('sends the cleaned name, the style and colour 0', () => {
     expect(createCommand('  Aya ', 'Female', 3)).toEqual({ kind: 'createCharacter', name: 'Aya', gender: 'Female', hair: { style: 3, color: HAIR_COLOR } })
   })
-  it('opens the map picker for a party with no map and the fight otherwise', () => {
-    expect(routeAfterCreate(null)).toBe('/party')
+  it('opens Fight after creation, including before a map is chosen', () => {
+    expect(routeAfterCreate(null)).toBe('/fight')
     expect(routeAfterCreate('prt_fild08')).toBe('/fight')
   })
   it('knows when the slots are used', () => {
@@ -86,10 +86,10 @@ describe('command and routes', () => {
 describe('submitCharacter on the real engine', () => {
   const data = getGameData()
 
-  it('makes the character, watches its party and points at the Party tab', () => {
+  it('makes the character, watches its party and points at the Fight tab', () => {
     const store = createGameStore(data, 1)
     const outcome = submitCharacter(store, 'Nguyễn Thành', 'Female', 4)
-    expect(outcome).toEqual({ ok: true, route: '/party' })
+    expect(outcome).toEqual({ ok: true, route: '/fight' })
     const { state, watchPartyId } = store.getState()
     expect(state.characters.c1?.name).toBe('Nguyễn Thành')
     expect(state.characters.c1?.hair).toEqual({ style: 4, color: 0 })

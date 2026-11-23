@@ -217,6 +217,16 @@ describe('saving', () => {
 })
 
 describe('export and import', () => {
+  it('keeps progress since the last autosave when undo itself is undone', async () => {
+    const run = await playing()
+    await run.save.importSaveText(serializeSave(createNewGame(9)))
+    run.store.getState().skip(30_000)
+    const playedImportedGame = run.state()
+    expect(await run.save.undoImport()).toEqual({ ok: true })
+    expect(await run.save.undoImport()).toEqual({ ok: true })
+    expect(run.state()).toEqual(playedImportedGame)
+  })
+
   it('refuses undo while catch-up is running and preserves the current game and files', async () => {
     const run = await playing()
     expect(await run.save.importSaveText(serializeSave(createNewGame(9)))).toEqual({ ok: true })

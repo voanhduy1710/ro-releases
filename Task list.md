@@ -31,13 +31,13 @@ tools, phone, GitHub token and PAT) — when the APK step is reached without the
 
 - ✅ Check the stage 3 plan against what stage 2 produced; fix the plan in place (Fable)
 - ⚠️ Task 1 Android tools, app skeleton, signed APK, installer check (Fable) — skeleton and web build done; APK, keystore and phone check wait for the owner's Android tools
-- ⚠️ Task 2 data and art into the app; game-data loader split first (Sonnet) — done except map-names (needs `assets:extract tables`, extractor off-limits this run)
+- ⚠️ Task 2 data and art into the app; game-data loader split first (Sonnet) — bundled; readable map-name fallback now covers farmable maps/towns and labels include codes. Exact client name-table extraction still pending.
 - ⚠️ Task 3 sprite renderer (Fable) — renderer, tests and Debug → Sprites done and checked on web (60 frames/s with 24 sprites); Android emulator look and memory check wait for the Android tools
-- ⚠️ Task 4 UI kit and mockups (Sonnet) — UI art, mockups and UI kit done; look awaiting owner review
+- ✅ Task 4 UI kit and mockups — built; owner selected Look A for Fight, Look B for list screens/rules/More; HP green. Device visual acceptance remains with the skipped phone checks.
 - ⚠️ Task 5 store and game loop; Hermes self-test (Fable) — store, loop, catch-up, away notice, Debug → Loop and Debug → Self-test done and watched on web; the self-test has not run on Hermes (no Android tools), so `docs/dev-setup.md` has no phone figures yet
 - ✅ Task 6 rules: skills, rule list, consumables, sit and regen, arrows (Fable) — 36 skills have handlers (Holy Light is a quest skill no character has yet); save is version 2; re-runs in docs/superpowers/plans/2026-11-20-stage-3-rules-results.md
 - ✅ Task 7 rules: travel, town, shops, restock (Fable) — 324 farmable maps, 59 with no route from Prontera (list and reasons in docs/superpowers/plans/2026-11-20-stage-3-rules-results.md); save stays version 2; loot is not sold by itself until stage 4
-- ⚠️ Task 8a Fight screen + tab shell (Sonnet) — built from the default look (A), awaiting owner review; watched on web at 412 and 360 wide (travel, fight, rest, death), nothing seen on a device; not done: party of more than one, real map names, dungeon / town backgrounds are plain colours, no sound
+- ⚠️ Task 8a Fight screen + tab shell — owner-selected Look A, green HP, readable map names plus codes (wrapped for narrow screens). Prior web checks at 412/360 covered travel/fight/rest/death; device check is still skipped. Multi-member party behavior is stage 4; picture backgrounds are stage 6; no sound.
 - ✅ Task 8b Character — Status, Equipment, Skills, ordered rules, carried items and restock editor; engine-backed models; typecheck and 1,113 tests pass. Device visual check waits for Android tools.
 - ✅ Task 8c Storage / Map picker / More — stacks, pieces, buy/sell, map details and routes, rates and debug; Look B lists, readable map names plus codes. Typecheck and 1,113 tests pass; browser/device checks recorded separately.
 - ⚠️ Screen defaults: hand-written map-name fallback is used until client map-name extraction; inherited search/filter/sort controls retained; rate steppers replace free text (positive rates only).
@@ -46,7 +46,9 @@ tools, phone, GitHub token and PAT) — when the APK step is reached without the
 - ✅ Task 10 local save — startup load before play, autosave every 60 seconds and on background, backups and write recovery, export/import/undo, migration fixture and large-save proof. Typecheck and 1,114 tests pass; undo during catch-up regression reproduced then fixed.
 - ⚠️ Task 10 Hermes round-trip/performance proof waits for Android tools; Debug → Self-test includes save proof. Node pinned save proof: 36,544 characters, checksum 1465684265; no phone figures claimed.
 - ⚠️ Task 11 updater, release script and key handling — software built: private GitHub source, startup/foreground/manual checks, timeout, persisted dismissal, APK download with auth-free redirect fallback, byte verification/cleanup and save-before-installer; signing/build/release scripts have dry-run mode and never push. Typecheck and 1,149 tests pass. Actual private download, Android installer and update-over-install checks wait for token, SDK and phone.
-- Task 12 release 0.1.0 and install on the phone (Fable)
+- ⚠️ Task 12 release 0.1.0 and phone install — skipped explicitly: no SDK installation, Android build, keystore generation, private release upload/download, phone/Hermes check or 0.1.0 → 0.1.1 upgrade. Nothing pushed or merged; stage 3 is not a verified APK release.
+- ✅ First-playable integration fixes — creation opens Fight, rule drafts reset per character, map labels wrap, shop prices refresh after skills change, import undo preserves live progress, update notes scroll, Windows Metro cache I/O is bounded. Typecheck and 1,152 tests / 111 files pass.
+- ⚠️ Workboard reporting: the installed Agent Ops command rejects the required repository .tasks plan path; its skill defines no task-sync.mjs. Plan/evidence is saved in .tasks/ro-idle-stage-3-codex.md; no successful refresh is claimed.
 - Stage 4 … 7: lists added when each stage starts
 
 ## 2026-11-20 — "Create full solid implementation plan first"

@@ -28,7 +28,7 @@ export function FightHeader({ party }: { party: Party }) {
         <Text kind="title" tone="onDark" numberOfLines={1}>
           {party.name}
         </Text>
-        <Text kind="small" tone="onDark" numberOfLines={1}>
+        <Text kind="small" tone="onDark" numberOfLines={3} style={{ textAlign: 'center' }}>
           {mapDisplayName(party.targetMap ?? party.location)} · {members}
         </Text>
       </View>

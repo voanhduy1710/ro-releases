@@ -10,7 +10,7 @@ rules of the code) and lists every task of every stage in one place.
 |---|---|---|
 | 1 Foundations | `2026-11-20-stage-1-foundations.md` | built |
 | 2 Rules core | `2026-11-20-stage-2-rules-core.md` | planned, 12 tasks |
-| 3 First playable APK | `2026-11-20-stage-3-first-playable.md` | planned, 12 tasks |
+| 3 First playable APK | `2026-11-20-stage-3-first-playable.md` | app software built; Android/device/release gates pending (SDK step skipped) |
 | 4 Roster and parties | `2026-11-20-stage-4-roster-and-parties.md` | planned, 12 tasks |
 | 5 All jobs | `2026-11-20-stage-5-all-jobs.md` | planned, 17 tasks |
 | 6 Systems | `2026-11-20-stage-6-systems.md` | planned, 11 tasks |

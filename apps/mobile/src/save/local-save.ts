@@ -157,6 +157,10 @@ export function createLocalSave(deps: LocalSaveDeps): LocalSave {
       if (status.getState().phase !== 'ready' || game.isCatchingUp()) return { ok: false, message: 'Wait until the game has finished loading and calculating time away.' }
       const before = await file.loadBeforeImport()
       if (before === null) return { ok: false, message: 'The game from before the import is no longer there.' }
+      // The undo can itself be undone: keep the live game, including progress since its last autosave.
+      const kept = await saver.saveNow()
+      if (kept.kind === 'notNow') return { ok: false, message: kept.why }
+      if (kept.kind === 'failed') return { ok: false, message: 'Your current game could not be saved first, so nothing was changed.' }
       return replaceGame(before, 'The earlier game could not be written to this device, so nothing was changed.')
     },
 

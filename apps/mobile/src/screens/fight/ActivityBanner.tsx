@@ -34,11 +34,11 @@ export function ActivityBanner({ partyId }: { partyId: string }) {
   const detail = useGame((store) => bannerFor(partyId, store).detail)
   return (
     <View style={styles.banner}>
-      <Text kind="heading" numberOfLines={1} style={styles.title}>
+      <Text kind="heading" numberOfLines={3} style={styles.title}>
         {title}
       </Text>
       {detail === '' ? null : (
-        <Text kind="small" tone="muted" numberOfLines={1} style={styles.detail}>
+        <Text kind="small" tone="muted" numberOfLines={2} style={styles.detail}>
           {detail}
         </Text>
       )}
@@ -49,8 +49,8 @@ export function ActivityBanner({ partyId }: { partyId: string }) {
 const styles = StyleSheet.create({
   banner: {
     minHeight: 34,
-    flexDirection: 'row',
-    alignItems: 'baseline',
+    flexDirection: 'column',
+    alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     paddingHorizontal: 10,
@@ -60,6 +60,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#7a8dc0'
   },
-  title: { flexShrink: 1 },
-  detail: { flexShrink: 1 }
+  title: { flexShrink: 1, textAlign: 'center' },
+  detail: { flexShrink: 1, textAlign: 'center' }
 })

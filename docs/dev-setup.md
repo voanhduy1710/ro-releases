@@ -2,8 +2,8 @@
 
 Use Node 22+ and pnpm (`pnpm install`). Generated game data and client art stay outside git. Run
 `pnpm typecheck` and `pnpm test` from the repository root. `pnpm mobile:web --max-workers 2` starts the browser
-app. Windows Metro uses two workers and no disk transform cache: reading over 9,000 cached modules concurrently
-exhausted file handles in the browser check. Cold transforms take longer, but avoid that startup failure.
+app. Windows Metro uses two workers and limits concurrent cache I/O to 32 operations per store: reading over
+9,000 cached modules concurrently exhausted file handles in the browser check. The disk cache stays enabled.
 `pnpm mobile:export:web --max-workers 2` builds the web app. Both web scripts omit the private updater token.
 
 Android builds, keystore generation, publishing and phone checks were **not run** in this stage 3 worker session.

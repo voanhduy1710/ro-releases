@@ -48,6 +48,8 @@ export function StorageScreen() {
   const zeny = useGame((store) => store.state.account.zeny)
   const storage = useGame((store) => store.state.account.storage)
   const worn = useGame((store) => wornPieceIds(store.state).join(','))
+  // Discount/Overcharge can change while Storage stays mounted under another tab.
+  const pricing = useGame((store) => Object.values(store.state.characters).map((character) => JSON.stringify(character.skills)).join('|'))
   const [page, setPage] = useState('items')
   const [filter, setFilter] = useState<StorageFilter>('all')
   const [sort, setSort] = useState<StorageSort>('name')
@@ -55,9 +57,9 @@ export function StorageScreen() {
   const [pickedKey, setPickedKey] = useState<string | null>(null)
 
   // Worked out again only when the storage or the worn pieces change, not on every frame of the game.
-  const everything = useMemo(() => allRows(gameStore.getState().state, data), [storage, worn])
+  const everything = useMemo(() => allRows(gameStore.getState().state, data), [storage, worn, pricing])
   const itemRows = useMemo(() => storageRows(everything, { filter, sort, query }), [everything, filter, sort, query])
-  const buyRows = useMemo(() => (page === 'shop' ? shopRows(gameStore.getState().state, data, { filter, query }) : []), [page, filter, query, zeny])
+  const buyRows = useMemo(() => (page === 'shop' ? shopRows(gameStore.getState().state, data, { filter, query }) : []), [page, filter, query, zeny, pricing])
   const lines: Line[] = useMemo(
     () =>
       page === 'items'

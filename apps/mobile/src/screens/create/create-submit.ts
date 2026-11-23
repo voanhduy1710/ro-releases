@@ -17,7 +17,7 @@ export function submitCharacter(store: StoreApi<GameStore>, typedName: string, g
   if (error !== null) return { ok: false, error }
   const party = store.getState().state.characters[newId]?.partyId
   const made = party === null || party === undefined ? undefined : store.getState().state.parties[party]
-  if (made === undefined) return { ok: true, route: '/party' }
+  if (made === undefined) return { ok: true, route: '/fight' }
   watch(made.id)
   return { ok: true, route: routeAfterCreate(made.targetMap) }
 }

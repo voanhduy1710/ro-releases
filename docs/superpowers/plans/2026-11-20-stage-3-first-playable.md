@@ -930,6 +930,34 @@ Needs the owner: update token, push token or `gh auth login`, the phone (owner s
 
 ---
 
+## As built in the stage 3 continuation (2026-11-23)
+
+- Tasks 8b/8c: Character Status/Equipment/Skills/Rules, carried items and restock; Storage/Shop, Map picker and
+  More are implemented. Owner selected Look A for Fight and Look B for lists/rules/More; HP uses green art.
+  Map labels include readable names and codes, with a hand-written fallback pending client name-table extraction.
+  The actual map count is 324, as recorded under Task 7. Inherited storage search/filter/sort is retained;
+  positive rate steppers replace free text. Character creation opens Fight, as Task 9 specifies.
+- Task 9: new characters receive and wear Knife 1201 and Cotton Shirt 2301, from
+  `reference/conf/char_athena.conf:start_items_pre`. This is a builder default for owner review, not an owner rule.
+  Piece IDs in tests and future stages must be selected by item ID instead of assuming the first piece is
+  newly granted debug gear. The six-job popup uses the existing `changeJob` command; hair dye stays in stage 6.
+- Task 10: `device-storage.ts` / `.web.ts` provide platform storage; `save-file.ts` manages verified writes,
+  previous/temp recovery and three backups. Export remains the core gzip/base64 blob; local envelopes add a
+  checksum and timestamps. Startup gates play until load finishes. `oweGameTime` hands the loaded gap to the
+  stage 3 capped catch-up loop. Import and undo preserve replaced games and refuse swaps during catch-up.
+  Save version remains 2. Debug → Self-test includes a Unicode/5,000-piece/live-fight save proof.
+- Task 11: the checker has a source, injected clock/timers/storage, an eight-second timeout and persistent
+  dismissal; startup always checks and foreground checks after six hours. Native APK download has an authenticated
+  API path and a signed-URL fallback without bearer headers, validates byte count, and saves before installation.
+  Every native adapter has a web twin. Release tools support dry runs and separate preparation from publication;
+  publishing explicitly requires `--publish --notes-file`, a clean tree and an existing verified tag. No script
+  pushes. Web wrappers strip the private updater token. See `docs/dev-setup.md`.
+- Windows Metro cache reads/writes are bounded (32 per store), with two transform workers, after reproducing
+  EMFILE while loading the full sprite manifest. The cache remains enabled. Queue and failure recovery have tests.
+- Task 12's Android/phone/release steps are skipped by the owner's instruction. No SDK install, key generation,
+  APK build, private release download, Hermes proof, phone install or 0.1.0 → 0.1.1 update was performed. Stage 3
+  is not a verified APK release; device gates remain open for the owner. No publish, push or merge was performed.
+
 ## Design sections covered
 
 | Design section | Task |
