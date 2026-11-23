@@ -1,4 +1,4 @@
-Next: Hoàn thiện tạo nhân vật và đổi nghề theo Task 9.
+Next: Hoàn thiện tải và lưu game cục bộ theo Task 10.
 Status: Implementing
 Goal: Hoàn thiện phần stage 3 có thể chạy và kiểm chứng tại máy này, không build Android hoặc xuất bản.
 Spec: docs/superpowers/plans/2026-11-20-stage-3-first-playable.md
@@ -12,7 +12,7 @@ Executor: Codex
 ## M1: Màn hình và tạo nhân vật
 - [done] Task 8b: Character, trang bị, kỹ năng và quy tắc; typecheck và 1.113 tests đạt. <!-- Executors: Codex -->
 - [done] Task 8c: Storage, Map picker và More; typecheck và 1.113 tests đạt. <!-- Executors: Codex -->
-- [todo] Task 9: Kiểm chứng tạo nhân vật đã commit và nối đổi nghề. <!-- Executors: Codex -->
+- [done] Task 9: Tạo nhân vật, sáu nghề đầu và trang bị mặc định theo reference; typecheck và 1.113 tests đạt. <!-- Executors: Codex -->
 
 ## M2: Lưu và cập nhật
 - [todo] Task 10: Lưu cục bộ, tự lưu, xuất và nhập. <!-- Executors: Codex -->
@@ -20,6 +20,7 @@ Executor: Codex
 - [partial] Task 12: Android, phát hành và cài trên điện thoại bị bỏ qua theo yêu cầu.
 
 ## Evidence
+- Task 9: Giữ starter kit của code bàn giao, đối chiếu reference/conf/char_athena.conf:125; đây là mặc định của người xây dựng, chờ chủ dự án xem lại.
 - Task 8c: 324 map; tên dễ đọc kèm mã trên toàn bộ UI; Look B cho danh sách. Dùng bảng tên dự phòng cho tới khi có client table; giữ bộ lọc đã bàn giao.
 - 2026-11-23: Nhận bàn giao toàn bộ thay đổi stage 3 chưa commit; giữ nguyên Z_prompt_typer.md, example save file.txt, assets-out và logs của chủ dự án.
 - 2026-11-23: Task 8b đã đối chiếu model với engine; pnpm typecheck và pnpm test đạt (104 files, 1.113 tests). Không có task-sync.mjs trong protocol đang cài; không khẳng định đồng bộ Workboard thành công.

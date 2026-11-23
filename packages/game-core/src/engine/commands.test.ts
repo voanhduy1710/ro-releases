@@ -47,7 +47,21 @@ describe('createCharacter', () => {
       id: 'p1', name: 'Alice', members: ['c1'], targetMap: null, town: 'prontera', location: 'prontera',
       activity: { kind: 'idle' }, encounter: null, wipeStreak: 0
     })
-    expect(state.nextIds).toEqual({ character: 2, party: 2, piece: 1 })
+    expect(state.nextIds).toEqual({ character: 2, party: 2, piece: 3 })
+  })
+
+  it('gives the starter kit, worn: a Knife and a Cotton Shirt as pieces in the storage, and no zeny', () => {
+    const state = play(deepFreeze(createNewGame(1)), data, create)
+    expect(state.account.storage.pieces).toEqual({
+      i1: { id: 'i1', itemId: itemId(data, 'Knife'), refine: 0, cards: [] },
+      i2: { id: 'i2', itemId: itemId(data, 'Cotton_Shirt'), refine: 0, cards: [] }
+    })
+    expect(characterIn(state, 'c1').equipment).toEqual({ rightHand: 'i1', armor: 'i2' })
+    expect(state.account.zeny).toBe(0)
+    expect(computeDerived(characterIn(state, 'c1'), state, data).weightCarried).toBe(500)
+    // The second character gets a kit of its own.
+    const two = play(state, data, { ...create, name: 'Bob' })
+    expect(characterIn(two, 'c2').equipment).toEqual({ rightHand: 'i3', armor: 'i4' })
   })
 
   it('refuses the 13th character with 12 slots', () => {
@@ -150,10 +164,11 @@ describe('equip and unequip', () => {
 
   it('wear a piece from the storage and take it off again', () => {
     let state = dressedKnight()
-    expect(characterIn(state, 'c1').equipment).toEqual({ rightHand: 'i1' })
+    // i1 and i2 are the starter kit; the Claymore took the Knife's place.
+    expect(characterIn(state, 'c1').equipment).toEqual({ armor: 'i2', rightHand: 'i3' })
     state = play(state, data, { kind: 'unequip', characterId: 'c1', slot: 'rightHand' })
-    expect(characterIn(state, 'c1').equipment).toEqual({})
-    expect(state.account.storage.pieces.i1).toBeDefined()
+    expect(characterIn(state, 'c1').equipment).toEqual({ armor: 'i2' })
+    expect(state.account.storage.pieces.i3).toBeDefined()
     expect(refusal(state, { kind: 'unequip', characterId: 'c1', slot: 'rightHand' })).toBe('nothingWorn')
   })
 
@@ -169,18 +184,18 @@ describe('equip and unequip', () => {
     expect(guard.error).toMatchObject({ kind: 'rule', rule: 'handsFull' })
     state = play(state, data, { kind: 'unequip', characterId: 'c1', slot: 'rightHand' })
     state = play(state, data, { kind: 'equip', characterId: 'c1', pieceId: pieceOf(state, data, 'Guard').id })
-    expect(characterIn(state, 'c1').equipment).toEqual({ leftHand: pieceOf(state, data, 'Guard').id })
+    expect(characterIn(state, 'c1').equipment).toEqual({ armor: 'i2', leftHand: pieceOf(state, data, 'Guard').id })
   })
 
   it('swap a two-handed weapon for a one-handed one in the same command', () => {
     let state = play(dressedKnight(), data, { kind: 'debugGiveItem', itemId: itemId(data, 'Blade_') })
     state = play(state, data, { kind: 'equip', characterId: 'c1', pieceId: pieceOf(state, data, 'Blade_').id })
-    expect(characterIn(state, 'c1').equipment).toEqual({ rightHand: pieceOf(state, data, 'Blade_').id })
+    expect(characterIn(state, 'c1').equipment).toEqual({ armor: 'i2', rightHand: pieceOf(state, data, 'Blade_').id })
   })
 
   it('refuse a piece another character is wearing', () => {
     const { state } = addCharacter(dressedKnight(), data, { ...KNIGHT, name: 'Second', gear: [] })
-    expect(refusal(state, { kind: 'equip', characterId: 'c2', pieceId: 'i1' })).toBe('wornByOther')
+    expect(refusal(state, { kind: 'equip', characterId: 'c2', pieceId: 'i3' })).toBe('wornByOther')
   })
 
   it('rebuild the fighter of a character who changes gear in the middle of a fight', () => {

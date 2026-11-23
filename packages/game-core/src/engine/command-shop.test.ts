@@ -29,7 +29,8 @@ describe('buy', () => {
     const knife = itemId(data, 'Knife')
     const price = priceToBuy(rich(), data, knife) as number
     const state = play(play(rich(), data, { kind: 'debugGiveZeny', amount: 2 * price }), data, { kind: 'buy', itemId: knife, amount: 2 })
-    expect(Object.values(state.account.storage.pieces).filter((piece) => piece.itemId === knife)).toHaveLength(2)
+    // Two bought, beside the one of the starter kit.
+    expect(Object.values(state.account.storage.pieces).filter((piece) => piece.itemId === knife)).toHaveLength(3)
     expect(state.account.zeny).toBe(1_000)
   })
 

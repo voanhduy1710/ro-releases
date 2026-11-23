@@ -57,11 +57,11 @@ describe('changeJob', () => {
   })
 
   it('takes off what the new job may not wear and keeps the rest', () => {
-    // A Novice may hold a Knife and a Rod; a Swordman may not hold a Rod.
-    const withKnife = play(novice(10, 9, { gear: ['Knife'] }), data, { kind: 'changeJob', characterId: 'c1', job: 'Swordman' })
-    expect(characterIn(withKnife, 'c1').equipment).toEqual({ rightHand: pieceOf(withKnife, data, 'Knife').id })
+    // A Novice may hold a Knife and a Rod; a Swordman may not hold a Rod. The starter kit is pieces i1 and i2.
+    const withKnife = play(novice(10, 9), data, { kind: 'changeJob', characterId: 'c1', job: 'Swordman' })
+    expect(characterIn(withKnife, 'c1').equipment).toEqual({ rightHand: 'i1', armor: 'i2' })
     const withRod = play(novice(10, 9, { gear: ['Rod'] }), data, { kind: 'changeJob', characterId: 'c1', job: 'Swordman' })
-    expect(characterIn(withRod, 'c1').equipment).toEqual({})
+    expect(characterIn(withRod, 'c1').equipment).toEqual({ armor: 'i2' })
     expect(pieceOf(withRod, data, 'Rod')).toBeDefined()
   })
 })

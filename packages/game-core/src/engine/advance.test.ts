@@ -61,10 +61,10 @@ describe('advance: one hour on prt_fild08', () => {
     }
     expect(stacked.size).toBeGreaterThan(3)
     expect(state.account.storage.stacks).toEqual(Object.fromEntries(stacked))
-    // The Knight's own Claymore is piece i1; every other piece came from a drop.
-    expect(Object.keys(state.account.storage.pieces)).toHaveLength(pieces + 1)
+    // The Knight's starter kit and Claymore are pieces i1 to i3; every other piece came from a drop.
+    expect(Object.keys(state.account.storage.pieces)).toHaveLength(pieces + 3)
     expect(pieces).toBeGreaterThan(0)
-    expect(state.nextIds.piece).toBe(pieces + 2)
+    expect(state.nextIds.piece).toBe(pieces + 4)
   })
 
   it('reports events in time order, inside the hour, and each fight with its monsters', () => {
@@ -267,10 +267,10 @@ describe('grantExp, pickEncounter, mixSeed, playerFighter', () => {
     state = play(state, data, { kind: 'debugSetLevel', characterId: 'c1', baseLevel: 70 })
     check()
     // The same piece id, refined: only the piece object changed.
-    const claymore = state.account.storage.pieces.i1
-    state = { ...state, account: { ...state.account, storage: { ...state.account.storage, pieces: { i1: { ...claymore!, refine: 10 } } } } }
+    const pieces = state.account.storage.pieces
+    state = { ...state, account: { ...state.account, storage: { ...state.account.storage, pieces: { ...pieces, i3: { ...pieces.i3!, refine: 10 } } } } }
     check()
-    state = play(state, data, { kind: 'debugGiveItem', itemId: itemId(data, 'Blade_') }, { kind: 'equip', characterId: 'c1', pieceId: 'i2' })
+    state = play(state, data, { kind: 'debugGiveItem', itemId: itemId(data, 'Blade_') }, { kind: 'equip', characterId: 'c1', pieceId: 'i4' })
     check()
     state = { ...state, characters: { c1: { ...characterIn(state, 'c1'), hp: 5, sp: 1 } } }
     check()

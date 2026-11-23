@@ -88,6 +88,11 @@ export const tuning = {
    * archer can shoot at all. Item 1750 is the plain Arrow.
    */
   startingArrow: 1750,
+  /**
+   * Builder's default: what every new character owns and wears from the start, so that a level 1 Novice survives its
+   * first fights. The reference's own starter kit (`start_items_pre`): Knife (1201) and Cotton Shirt (2301).
+   */
+  starterKit: [1201, 2301],
   /** Builder's call: the town a new character's party belongs to. */
   startingTown: 'prontera',
   /** Builder's call: longest character name, in characters (the reference's NAME_LENGTH leaves room for 23). */

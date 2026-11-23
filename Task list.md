@@ -41,7 +41,8 @@ tools, phone, GitHub token and PAT) — when the APK step is reached without the
 - ✅ Task 8b Character — Status, Equipment, Skills, ordered rules, carried items and restock editor; engine-backed models; typecheck and 1,113 tests pass. Device visual check waits for Android tools.
 - ✅ Task 8c Storage / Map picker / More — stacks, pieces, buy/sell, map details and routes, rates and debug; Look B lists, readable map names plus codes. Typecheck and 1,113 tests pass; browser/device checks recorded separately.
 - ⚠️ Screen defaults: hand-written map-name fallback is used until client map-name extraction; inherited search/filter/sort controls retained; rate steppers replace free text (positive rates only).
-- ⚠️ Task 9 character creation; stand-in job change (Sonnet); game-core half done (changeJob); app half built from the default look, awaiting owner review
+- ✅ Task 9 character creation and stand-in job change — existing creation checked, six first jobs selectable from Character Status; job/gear rules covered; hair colour stays 0. Typecheck and 1,113 tests pass.
+- ⚠️ Starter equipment default: retained inherited Knife (1201) + Cotton Shirt (2301), matching reference/conf/char_athena.conf start_items_pre; each new character wears its own kit. Awaiting owner review; no free zeny.
 - Task 10 local save (Fable)
 - Task 11 updater, release script, key handling (Fable)
 - Task 12 release 0.1.0 and install on the phone (Fable)

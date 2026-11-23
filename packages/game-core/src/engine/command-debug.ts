@@ -1,3 +1,4 @@
+import { stillWearable } from '../character/job-change.ts'
 import { pointsSpent } from '../character/stat-points.ts'
 import type { GameData } from '../data/game-data.ts'
 import { withFullHpSp } from '../derive/hp-sp.ts'
@@ -57,7 +58,7 @@ export function debugSetLevel(state: GameState, data: GameData, command: SetLeve
   const earned = data.statPoints.points[command.baseLevel - 1] ?? 0
   const spent = pointsSpent(character.stats)
   const keepsStats = spent <= earned
-  const levelled: Character = {
+  const inNewJob: Character = {
     ...character,
     job: job.name,
     baseLevel: command.baseLevel,
@@ -68,6 +69,8 @@ export function debugSetLevel(state: GameState, data: GameData, command: SetLeve
     statPoints: keepsStats ? earned - spent : earned,
     skillPoints: changesJob ? jobLevel - 1 : Math.max(0, character.skillPoints + jobLevel - character.jobLevel)
   }
+  // As in a real job change: what the new job may not wear (a Mage's Knife is fine, an Acolyte's is not) comes off.
+  const levelled = changesJob ? { ...inNewJob, equipment: stillWearable(inNewJob, state, data) } : inNewJob
 
   const draft = openDraft(state)
   putChangedCharacter(draft, data, withFullHpSp(levelled, playerFighter(levelled, draft.state, data)))

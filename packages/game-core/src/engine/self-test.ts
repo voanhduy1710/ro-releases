@@ -15,7 +15,7 @@ export const SELF_TEST_MS = 3_600_000
  * (contract A2), so their self-test screen compares against this. Any change to the rules or to the shape of the
  * state changes it: the Node test prints the new values to put here.
  */
-export const SELF_TEST_EXPECTED = { length: 836, checksum: 2737962721 }
+export const SELF_TEST_EXPECTED = { length: 872, checksum: 2341807877 }
 
 /** Stats bought with the level's points, so that the hour holds some sixty fights, won and lost. */
 const SELF_TEST_STATS: [Stat, number][] = [['str', 30], ['vit', 20], ['dex', 15]]
@@ -37,7 +37,7 @@ export function selfTestStart(data: GameData): GameState {
     for (let at = 1; at < value; at++) play({ kind: 'raiseStat', characterId: 'c1', stat })
   }
   play({ kind: 'debugGiveItem', itemId: blade.id })
-  const pieceId = Object.keys(state.account.storage.pieces)[0]
+  const pieceId = Object.values(state.account.storage.pieces).find((piece) => piece.itemId === blade.id)?.id
   if (pieceId === undefined) throw new Error('self-test setup: the Blade was not stored')
   play({ kind: 'equip', characterId: 'c1', pieceId })
   play({ kind: 'setPartyMap', partyId: 'p1', map: 'pay_dun00' })

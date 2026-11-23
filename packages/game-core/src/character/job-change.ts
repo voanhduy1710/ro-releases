@@ -37,11 +37,16 @@ export function changeJob(character: Character, job: string, state: GameState, d
     return ruleError('notYet', `${character.name} cannot become ${String(job)} yet.`)
   }
   const changed: Character = { ...character, job, jobLevel: 1, jobExp: 0 }
+  return { ...changed, equipment: stillWearable(changed, state, data) }
+}
+
+/** What the character wears, without the pieces its job (just changed) may not wear; those stay in the storage. */
+export function stillWearable(character: Character, state: GameState, data: GameData): Character['equipment'] {
   const equipment: Character['equipment'] = {}
   for (const slot of WORN_ORDER) {
     const pieceId = character.equipment[slot]
     const item = pieceId === undefined ? undefined : data.item(state.account.storage.pieces[pieceId]?.itemId ?? -1)
-    if (pieceId !== undefined && item !== undefined && canWear(changed, item, slot, state, data) === null) equipment[slot] = pieceId
+    if (pieceId !== undefined && item !== undefined && canWear(character, item, slot, state, data) === null) equipment[slot] = pieceId
   }
-  return { ...changed, equipment }
+  return equipment
 }

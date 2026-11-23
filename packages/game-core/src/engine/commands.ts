@@ -17,7 +17,8 @@ import { buy, debugGiveZeny, sell, setRestock } from './command-shop.ts'
 import { characterOf, invalid, isWhole, putChangedCharacter, refuse, ruleRefusal, unknownCharacter } from './command-kit.ts'
 import type { Command, CommandResult } from './command-types.ts'
 import '../skills/all.ts'
-import { openDraft, putCharacter, putParty } from './draft.ts'
+import { openDraft, putCharacter, putParty, storeItem } from './draft.ts'
+import type { Draft } from './draft.ts'
 import { playerFighter } from './fighter.ts'
 
 /**
@@ -99,6 +100,7 @@ function createCharacter(state: GameState, data: GameData, command: Extract<Comm
   const partyId = `p${state.nextIds.party}`
   const created: Character = {
     ...newCharacter({ id: `c${state.nextIds.character}`, name, gender: command.gender, hair: { style: hair.style, color: hair.color } }),
+    equipment: wearStarterKit(draft, data),
     partyId
   }
   const party: Party = {
@@ -112,10 +114,24 @@ function createCharacter(state: GameState, data: GameData, command: Extract<Comm
     encounter: null,
     wipeStreak: 0
   }
-  draft.state.nextIds = { ...state.nextIds, character: state.nextIds.character + 1, party: state.nextIds.party + 1 }
+  draft.state.nextIds = { ...draft.state.nextIds, character: state.nextIds.character + 1, party: state.nextIds.party + 1 }
   putCharacter(draft, withFullHpSp(created, playerFighter(created, draft.state, data)))
   putParty(draft, party)
   return { state: draft.state, error: null }
+}
+
+/**
+ * Puts the starter kit into the shared storage as new pieces and returns them as worn, each in its item's own
+ * place. It costs nothing: the purse is not touched.
+ */
+function wearStarterKit(draft: Draft, data: GameData): Character['equipment'] {
+  const equipment: Character['equipment'] = {}
+  for (const itemId of tuning.starterKit) {
+    const slot = data.item(itemId)?.slotsWorn[0]
+    const pieceId = storeItem(draft, data, itemId, 1)[0]
+    if (slot !== undefined && slot !== 'accessory' && pieceId !== undefined) equipment[slot] = pieceId
+  }
+  return equipment
 }
 
 /** Runs one of the character rules (which give back the changed character or a refusal) as a command. */

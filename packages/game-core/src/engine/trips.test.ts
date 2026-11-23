@@ -96,12 +96,12 @@ describe('out of a restock item: to town and back', () => {
   })
 
   it('never loads a character past 49% of its weight limit', () => {
-    // A level 1 Novice carries 2,030; 49% is 994.7, and a Red Potion weighs 7: 142 of the 500 asked for.
+    // A level 1 Novice carries 2,030; 49% is 994.7, its starter kit weighs 50 and a Red Potion 7: 134 of the 500 asked for.
     const novice: Build = { job: 'Novice', baseLevel: 1, jobLevel: 1 }
     const start = stocked(100_000, [{ itemId: RED_POTION, amount: 500 }], novice)
     const served = until(until(start, 'restocking', 8 * HOUR).state, 'travelling')
-    expect(potions(served.state)).toBe(142)
-    expect(served.state.account.zeny).toBe(100_000 - 142 * 50)
+    expect(potions(served.state)).toBe(134)
+    expect(served.state.account.zeny).toBe(100_000 - 134 * 50)
   })
 
   it('stays in town when it cannot get an item at all, and tries again when the player buys, or changes the list', () => {

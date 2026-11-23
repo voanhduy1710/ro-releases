@@ -123,15 +123,15 @@ describe('carrying items and weight', () => {
   })
 
   it('knows the 50% and 90% limits, and refuses a load past 100%', () => {
-    // A level 50 Swordman with STR 1 carries 28,000 + 300 = 28,300; a Red Potion weighs 70.
+    // A level 50 Swordman with STR 1 carries 28,000 + 300 = 28,300; the starter kit it wears weighs 500, a Red Potion 70.
     expect(computeDerived(characterIn(base, 'c1'), base, data).weightLimit).toBe(28_300)
-    expect(stateOf(carry(202))).toBe('ok') // 14,140
-    expect(stateOf(carry(203))).toBe('over50') // 14,210 of 14,150
-    expect(stateOf(carry(363))).toBe('over50') // 25,410
-    expect(stateOf(carry(364))).toBe('over90') // 25,480 of 25,470
+    expect(stateOf(carry(194))).toBe('ok') // 14,080
+    expect(stateOf(carry(196))).toBe('over50') // 14,220 of 14,150
+    expect(stateOf(carry(356))).toBe('over50') // 25,420
+    expect(stateOf(carry(357))).toBe('over90') // 25,490 of 25,470
     expect(playerFighter(characterIn(carry(364), 'c1'), carry(364), data).overweight).toBe(true)
-    expect(stateOf(carry(404))).toBe('over90') // 28,280
-    expect(refusal(stocked, { kind: 'carryItem', characterId: 'c1', itemId: RED_POTION, amount: 405 })).toMatchObject({ kind: 'rule', rule: 'overweight' })
+    expect(stateOf(carry(397))).toBe('over90') // 28,290
+    expect(refusal(stocked, { kind: 'carryItem', characterId: 'c1', itemId: RED_POTION, amount: 398 })).toMatchObject({ kind: 'rule', rule: 'overweight' })
   })
 
   it('at 90% the character does not attack until potions have made it lighter', () => {

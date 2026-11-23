@@ -40,7 +40,7 @@ export function runBenchmark(data: GameData, nowMs: () => number): { fights: num
     ...raises,
     { kind: 'debugGiveItem', itemId: claymore.id }
   ])
-  const pieceId = Object.keys(state.account.storage.pieces)[0]
+  const pieceId = Object.values(state.account.storage.pieces).find((piece) => piece.itemId === claymore.id)?.id
   if (pieceId === undefined) throw new Error('benchmark setup: the Claymore was not stored')
   state = play(state, data, [
     { kind: 'equip', characterId: 'c1', pieceId },
