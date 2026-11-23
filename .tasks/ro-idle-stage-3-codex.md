@@ -1,5 +1,5 @@
-Next: Kiểm chứng tích hợp trên web; ghi rõ Android và phát hành bị bỏ qua.
-Status: Testing - kiểm chứng bổ sung bản web
+Next: Điều phối viên Claude review các commits; kiểm chứng tiếp web export, rồi chủ dự án xử lý các gates SDK/token/điện thoại.
+Status: Reviewing - phần mềm đã commit, còn kiểm chứng web và thiết bị
 Goal: Hoàn thiện phần stage 3 có thể chạy và kiểm chứng tại máy này, không build Android hoặc xuất bản.
 Spec: docs/superpowers/plans/2026-11-20-stage-3-first-playable.md
 Agent: Codex
@@ -21,6 +21,7 @@ Summary: 68f6842, 9c28121, a54ce5e; màn hình và đổi nghề đã xây, các
 - [partial] Task 12: Android, phát hành và cài trên điện thoại bị bỏ qua theo yêu cầu.
 
 ## Evidence
+- Báo cáo bàn giao: docs/superpowers/plans/2026-11-23-stage-3-continuation-results.md; source HEAD a130082. Web export minified khoảng 7 phút và unminified khoảng 5 phút không tạo được bundle nên đã dừng, không khẳng định browser smoke cuối đạt.
 - Kiểm chứng tích hợp: pnpm typecheck và 1.152 tests / 111 files đạt. Sửa RED→GREEN cho tuyến tạo nhân vật, hàng đợi cache Windows và undo làm mất tiến độ chưa autosave; quét bản diff không có lỗi whitespace.
 - Commits bổ sung: 2d21a5d (local save), eed1d95 (updater/release tools). Kiểm chứng Android và tải thật vẫn chưa chạy.
 - Task 11: 35 tests mới cho updater/config/release (RED trước khi triển khai); sửa regression startup không được throttle bằng phiên trước. Không build APK, không tạo key, không publish/push.

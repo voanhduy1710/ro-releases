@@ -59,5 +59,9 @@ Run Debug → Self-test on a release build and record Hermes figures before acce
 Also check unknown-source install permission, the popup/download/installer sequence, save persistence across
 an app upgrade, and the 0.1.0 → 0.1.1 exit test on the owner's phone. These are open checks, not a completed APK release.
 
+The continuation's supplementary web exports did not complete in bounded attempts (about seven minutes minified,
+five minutes unminified) and were stopped while still processing the manifest. Final export/browser smoke needs
+another check; passing cache-limiter unit tests alone is not evidence of a completed app bundle.
+
 References for the native adapter: [Expo IntentLauncher](https://docs.expo.dev/versions/latest/sdk/intent-launcher/)
 and [GitHub release assets (200/302 downloads)](https://docs.github.com/en/rest/releases/assets).
