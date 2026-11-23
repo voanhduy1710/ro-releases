@@ -1,13 +1,15 @@
 import { STATS } from '@ro-idle/game-data'
 import type { Stat } from '@ro-idle/game-data'
 import { createCharacter as newCharacter } from '../character/create.ts'
+import { checkBuildPlan } from '../character/build-plan.ts'
+import { buildPlanPreset } from '../character/build-plan-presets.ts'
 import { changeJob } from '../character/job-change.ts'
 import { isRuleError } from '../character/rule-error.ts'
 import { learnSkill } from '../character/skill-points.ts'
 import { raiseStat } from '../character/stat-points.ts'
 import type { GameData } from '../data/game-data.ts'
 import { withFullHpSp } from '../derive/hp-sp.ts'
-import type { Character, GameState, Party, RuleError } from '../state/types.ts'
+import type { BuildPlan, Character, GameState, Party, RuleError } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { debugGiveItem, debugSetLevel } from './command-debug.ts'
 import { carryItem, debugSetSkill, debugUnlockArrow, equipAmmo, resetSkills, resetStats, setSkillRules } from './command-rules.ts'
@@ -32,6 +34,7 @@ import { startJobChange, startRebirth } from '../jobs/job-change.ts'
 import { watchBoss } from '../bosses/command-watch.ts'
 import { unlockArrow } from '../arrows.ts'
 import { applyCompanionCommand } from '../companions/commands.ts'
+import { resetStreakAfterCommand, resumeParty } from '../party/wipe.ts'
 
 /**
  * A player action. Never throws for something the player (or a faulty caller) asked for: a refused command gives
@@ -39,6 +42,14 @@ import { applyCompanionCommand } from '../companions/commands.ts'
  * part the command did not touch.
  */
 export function applyCommand(state: GameState, data: GameData, command: Command): CommandResult {
+  const result = dispatch(state, data, command)
+  if (result.error !== null || result.state === state) return result
+  // Stage 4 Task 4: the player did something about a party's wipes (party/wipe.ts), checked once for every command.
+  const after = resetStreakAfterCommand(state, result.state, command)
+  return after === result.state ? result : { ...result, state: after }
+}
+
+function dispatch(state: GameState, data: GameData, command: Command): CommandResult {
   // Commands may come from saved input or from outside TypeScript, so the shape is checked, not trusted.
   const kind: unknown = typeof command === 'object' && command !== null ? command.kind : undefined
   switch (command?.kind) {
@@ -124,6 +135,8 @@ export function applyCommand(state: GameState, data: GameData, command: Command)
       return unlockArrow(state, data, command)
     case 'setPartyOptions':
       return setPartyOptions(state, command)
+    case 'resumeParty':
+      return resumeParty(state, data, command)
     case 'orderTame':
     case 'cancelTame':
     case 'assignPet':
@@ -152,6 +165,14 @@ function createCharacter(state: GameState, data: GameData, command: Extract<Comm
   if (typeof hair !== 'object' || hair === null || !isWhole(hair.style, 0, 999) || !isWhole(hair.color, 0, 999)) {
     return invalid(state, 'hair', 'Hair style and colour are whole numbers.')
   }
+  // Owner decision of 2026-11-23: a chosen build plan (preset id or own plan) is checked before anything is created.
+  let chosenPlan: BuildPlan | undefined
+  if (command.buildPlan !== undefined) {
+    const given = typeof command.buildPlan === 'string' ? buildPlanPreset(command.buildPlan) : command.buildPlan
+    const checked = checkBuildPlan(given)
+    if ('problem' in checked) return invalid(state, 'buildPlan', given === undefined ? 'There is no such build plan preset.' : checked.problem)
+    chosenPlan = checked.plan
+  }
 
   const draft = openDraft(state)
   const partyId = `p${state.nextIds.party}`
@@ -175,7 +196,14 @@ function createCharacter(state: GameState, data: GameData, command: Extract<Comm
   draft.state.nextIds = { ...draft.state.nextIds, character: state.nextIds.character + 1, party: state.nextIds.party + 1 }
   putCharacter(draft, withFullHpSp(created, playerFighter(created, draft.state, data)))
   putParty(draft, party)
-  return { state: draft.state, error: null }
+  if (chosenPlan === undefined) return { state: draft.state, error: null }
+  // Same path as `setBuildPlan`: the plan is set and the waiting points are spent; then the new maximums are filled.
+  const planned = setBuildPlan(draft.state, data, { kind: 'setBuildPlan', characterId: created.id, plan: chosenPlan })
+  if (planned.error !== null) return planned
+  const filled = openDraft(planned.state)
+  const spent = filled.state.characters[created.id] as Character
+  putCharacter(filled, withFullHpSp(spent, playerFighter(spent, filled.state, data)))
+  return { ...planned, state: filled.state }
 }
 
 /**

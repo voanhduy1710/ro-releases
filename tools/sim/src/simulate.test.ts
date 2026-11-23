@@ -8,6 +8,8 @@ import { simulate } from './simulate.ts'
 
 const data = loadGameData()
 const ARGS = '--job Swordman --level 30 --stats str=30,agi=20,dex=15 --weapon Blade_ --map pay_dun00 --hours 2 --seed 7'
+/** The Swordman of `ARGS` at level 40, strong enough to farm pay_dun00 with the monsters that join its fights. */
+const STRONGER = ARGS.replace('--level 30', '--level 40')
 const run = (args = ARGS) => simulate(data, parseOptions(args.split(' ')), () => performance.now())
 
 describe('simulator report', () => {
@@ -27,7 +29,9 @@ describe('simulator report', () => {
   })
 
   it('gives the character skills, a rule list, potions and arrows from the command line', () => {
-    const skilled = `${ARGS} --skills SM_BASH=10,SM_RECOVERY=5 --carry Red_Potion=30 --rules hp<40:item=Red_Potion;sp<15:sit;always:skill=SM_BASH`
+    // Level 40: with the monsters that join fights on pay_dun00 (stage 4 Task 3) a level 30 Swordman wipes three
+    // times in a row and is held in town for most of the run (stage 4 Task 4).
+    const skilled = `${STRONGER} --skills SM_BASH=10,SM_RECOVERY=5 --carry Red_Potion=30 --rules hp<40:item=Red_Potion;sp<15:sit;always:skill=SM_BASH`
     const { numbers } = run(skilled)
     expect(numbers.skills).toEqual([{ name: 'Bash', uses: expect.any(Number) }])
     expect(numbers.skills[0]?.uses).toBeGreaterThan(100)
@@ -88,6 +92,37 @@ describe('simulator: a party (--party)', () => {
     expect(numbers.restingMs).toBe(5_000)
   })
 
+  it('counts every monster of a fight once: a fight begun by a rest ambush lists its joiners in encounterStart and in monsterJoined', () => {
+    const joined = (combatantId: string, atMs: number) => ({ kind: 'monsterJoined' as const, atMs, partyId: 'p1', combatantId, mobId: 1015, arrivesAtMs: atMs + 3_000, why: 'aggressive' as const })
+    const events = [
+      // A rest ambush: the joiner m1 starts the fight; it is listed in encounterStart and reported as joined.
+      { kind: 'encounterStart' as const, atMs: 1_000, partyId: 'p1', map: 'pay_dun00', monsters: [{ id: 'm1', mobId: 1015 }] },
+      joined('m1', 1_000),
+      // A normal fight: one monster, then one that joined later.
+      { kind: 'encounterStart' as const, atMs: 50_000, partyId: 'p1', map: 'pay_dun00', monsters: [{ id: 'm1', mobId: 1015 }] },
+      joined('m2', 60_000)
+    ]
+    const numbers = summarize({
+      data,
+      startsInTown: false,
+      endsAs: 'fighting',
+      zenyAtStart: 0,
+      zenyAtEnd: 0,
+      lootZeny: 0,
+      map: 'pay_dun00',
+      hours: 1,
+      events,
+      characterId: 'c1',
+      derived: { maxHp: 1, baseAtk: 1, weaponAtk: 1, hit: 1, flee: 1, aspd: 1, def: 1, def2: 1 },
+      baseLevelsGained: 0,
+      jobLevelsGained: 0,
+      baseExpMissing: null,
+      carried: {}
+    })
+    expect(numbers.monstersPerFight).toBe(1.5)
+    expect(numbers.joined).toBe(2)
+  })
+
   it('reports what every member still carries at the end, as it sums what every member used', () => {
     const carrying = JSON.stringify({
       members: [
@@ -111,7 +146,8 @@ describe('simulator: a party (--party)', () => {
 
 describe('simulator: the trip to town', () => {
   it('starts in town with zeny and a restock list, runs out, restocks and comes back', () => {
-    const looping = `${ARGS} --hours 4 --zeny 5000 --restock Red_Potion=15 --rules hp<50:item=Red_Potion`
+    // Level 40, as above: a level 30 Swordman is held after three wipes before it runs out twice.
+    const looping = `${STRONGER} --hours 4 --zeny 5000 --restock Red_Potion=15 --rules hp<50:item=Red_Potion`
     const { numbers } = run(looping)
     expect(numbers.tripsToRestock).toBeGreaterThan(1)
     expect(numbers.zenySpent).toBeGreaterThan(15 * 50)

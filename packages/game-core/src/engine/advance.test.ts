@@ -192,20 +192,24 @@ describe('advance: sharing and edges', () => {
     expect(new Set(all.events.map((e) => ('partyId' in e ? e.partyId : 'characterId' in e ? 'p' + e.characterId.slice(1) : null)))).toEqual(new Set(['p1', 'p2']))
   })
 
-  it('takes the death penalty, goes to town to be healed and comes back, each time the character dies', () => {
+  it('takes the death penalty at each wipe, is healed in town and comes back, and after three wipes in a row is held', () => {
     const { state: made } = addCharacter(debugGame(), data, { job: 'Swordman', baseLevel: 20, jobLevel: 10 })
     const start = farmAt(grantExp(made, data, 'c1', 1_000, 500).state, data, 'in_sphinx4')
     const { state, events } = advance(start, data, 8 * HOUR)
     const deaths = events.filter((e) => e.kind === 'encounterEnd' && e.result === 'playersDead').length
-    expect(deaths).toBeGreaterThan(3)
+    // Stage 4 Task 4: each death of the one member is a wipe; the third in a row holds the party in its town.
+    expect(deaths).toBe(3)
+    expect(events.filter((e) => e.kind === 'partyWiped')).toHaveLength(3)
+    expect(events.filter((e) => e.kind === 'partyHeld')).toEqual([{ kind: 'partyHeld', atMs: expect.any(Number), partyId: 'p1', reason: 'wipes' }])
+    expect(state.parties.p1).toMatchObject({ activity: { kind: 'held', reason: 'wipes' }, location: 'moc_ruins', wipeStreak: 3 })
     const lost = events.find((e) => e.kind === 'expLoss')
     const needed = data.expTable('Swordman', 'base')?.exp[19] as number
     expect(lost).toMatchObject({ characterId: 'c1', base: Math.trunc(needed / 100) })
     expect(characterIn(state, 'c1').baseExp).toBeLessThan(1_000)
-    // Every death is one trip to town and one trip back; the last may still be under way.
+    // No trip to town after a wipe (the party is there at once); a trip back after each of the first two.
     const trips = events.filter((e) => e.kind === 'travelStarted')
-    expect(trips.filter((e) => e.kind === 'travelStarted' && e.reason === 'death')).toHaveLength(deaths)
-    expect(trips.length).toBeGreaterThanOrEqual(2 * deaths - 1)
+    expect(trips.filter((e) => e.kind === 'travelStarted' && e.reason === 'death')).toEqual([])
+    expect(trips.filter((e) => e.kind === 'travelStarted' && e.reason === 'toMap' && e.from === 'moc_ruins')).toHaveLength(2)
   })
 
   it('levels a new Novice with a Knife up while it farms', () => {

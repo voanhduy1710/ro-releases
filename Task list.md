@@ -2,6 +2,7 @@
 
 ## 2026-11-23 — party fight rules review fixes (Opus subagent; part of stage 4 Task 2 above)
 
+- ✅ Owner decision: build plan presets chosen at character creation (rules side; the creation-screen picker waits for the merge)
 - ✅ 1 MEDIUM monster turns only to a blow that connects (not a miss)
 - ✅ 2 MEDIUM exp and loot paid at each kill, not at fight end — old mid-fight saves: kills without a paid mark are paid at the end of a won fight, as before
 - ✅ 3 LOW randomTarget only among members in the monster's reach
@@ -19,8 +20,8 @@ Same rules; Opus for hard tasks (Fable is blocked by the model hook), Sonnet for
 - ✅ Remove the changeJob stand-in (stage 5 Task 14) — ⚠️ the Character Status screen's job buttons now get a refusal until the screen is rewired to startJobChange (screen not touched)
 - ✅ Desktop first run (stage 7 Task 2: bundle preload, build main, run the window) — smoke green on dev/hello and on the real web export (first screen renders); root scripts desktop:dev / desktop:build to add at merge
 - ✅ Stage 4 Task 2 party fight rules (needed by hunts and companions) — ⚠️ apps/mobile rule editor no longer typechecks (new rule kinds and the `ally` target; not mine to edit); the reference gives 24 base, not the plan's 25, for the three-member Zombie case
-- Stage 4 Task 3 extra monsters joining
-- Stage 4 Task 4 party wipe and the 3-wipes hold
+- ✅ Stage 4 Task 3 extra monsters joining — ⚠️ builder's call: aggressive monsters also wander into rests (needed for the plan's "sitting when a joiner arrives" test); targetWeak test uses level 99, not 90 (Luciola Vespa is level 104)
+- ✅ Stage 4 Task 4 party wipe and the 3-wipes hold — ⚠️ SELF_TEST_EXPECTED not updated (prints length 984, checksum 4106929541); a fresh Novice on prt_fild08 is now held after ~10 minutes
 - Stage 4 Task 6 background parties by measured rates
 - Stage 4 Task 7 offline catch-up (rules half)
 - Stage 4 Task 11 predictAlerts (rules half)

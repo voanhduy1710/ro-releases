@@ -1,5 +1,6 @@
 import type { Item } from '@ro-idle/game-data'
 import type { GameData } from '../data/game-data.ts'
+import { hasArrived } from '../fight/focus.ts'
 import { isUsableItem } from '../items/consumables.ts'
 import { revivePercent } from '../items/revive.ts'
 import '../skills/all.ts'
@@ -162,7 +163,7 @@ function holds(when: RuleCondition, actor: Combatant, encounter: Encounter | nul
 
 function livingMonsters(encounter: Encounter | null): number {
   let count = 0
-  for (const monster of encounter?.monsters ?? []) if (monster.hp > 0) count++
+  for (const monster of encounter?.monsters ?? []) if (monster.hp > 0 && hasArrived(monster, encounter?.nowMs ?? 0)) count++
   return count
 }
 

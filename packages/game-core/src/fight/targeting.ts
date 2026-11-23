@@ -1,7 +1,7 @@
 import type { GameData } from '../data/game-data.ts'
 import type { Combatant, Encounter } from '../state/types.ts'
 import { distanceCells } from './approach.ts'
-import { focusFighter } from './focus.ts'
+import { focusFighter, hasArrived } from './focus.ts'
 
 /**
  * Can this fighter make normal attacks at all? Not a monster without the "can attack" behaviour (plants, eggs,
@@ -62,7 +62,7 @@ export function countAttackers(enc: Encounter, data: GameData, atMs: number = en
 /** `walks`: the side whose fighters walk to their targets (the monsters, fight/approach.ts). */
 function countSide(enc: Encounter, side: readonly Combatant[], data: GameData, atMs: number, walks: boolean): void {
   for (const attacker of side) {
-    if (attacker.hp <= 0 || !canAttack(attacker, data)) continue
+    if (attacker.hp <= 0 || !canAttack(attacker, data) || !hasArrived(attacker, atMs)) continue
     const target = pickTarget(enc, attacker)
     if (target === null) continue
     if (walks && !arrived(enc, attacker, atMs, data)) continue

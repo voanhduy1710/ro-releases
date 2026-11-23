@@ -50,10 +50,14 @@ describe('a version 2 save from stage 3', () => {
 })
 
 describe('fromVersion2', () => {
-  it('adds useKafra: true and keeps a party that already has it, and everything else', () => {
-    const old = { version: 2, clockMs: 7, parties: { p1: { id: 'p1' }, p2: { id: 'p2', useKafra: false } } }
+  it('adds useKafra: true and wipeFreeFightMs: 0 and keeps a party that already has them, and everything else', () => {
+    const old = { version: 2, clockMs: 7, parties: { p1: { id: 'p1' }, p2: { id: 'p2', useKafra: false, wipeFreeFightMs: 5_000 } } }
     const copy = structuredClone(old)
-    expect(fromVersion2(old)).toEqual({ version: 2, clockMs: 7, parties: { p1: { id: 'p1', useKafra: true }, p2: { id: 'p2', useKafra: false } } })
+    expect(fromVersion2(old)).toEqual({
+      version: 2,
+      clockMs: 7,
+      parties: { p1: { id: 'p1', useKafra: true, wipeFreeFightMs: 0 }, p2: { id: 'p2', useKafra: false, wipeFreeFightMs: 5_000 } }
+    })
     expect(old).toEqual(copy)
   })
 

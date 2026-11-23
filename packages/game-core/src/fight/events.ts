@@ -49,6 +49,34 @@ export type GameEvent =
   | MvpEvent
   | CompanionEvent
   | RevivedEvent
+  | MonsterJoinedEvent
+  | PartyWipedEvent
+  | PartyHeldEvent
+
+/**
+ * Stage 4 Task 3 (`fight/joiners.ts`): a monster came into the fight by itself - an aggressive one that noticed it,
+ * or one of the caller's own kind answering a call for help. It is there, and may act, from `arrivesAtMs` on.
+ * `masterId` (contract A9) is the monster that summoned it, for summons; left out otherwise.
+ */
+export type MonsterJoinedEvent = {
+  kind: 'monsterJoined'
+  atMs: number
+  partyId: PartyId | null
+  combatantId: string
+  mobId: number
+  arrivesAtMs: number
+  why: 'aggressive' | 'assist'
+  masterId?: string
+}
+
+/**
+ * Stage 4 Task 4 (`party/wipe.ts`): every member of the party died. It is in its town at once, being served;
+ * `wipeStreak` is the number of wipes in a row, this one included.
+ */
+export type PartyWipedEvent = { kind: 'partyWiped'; atMs: number; partyId: PartyId; town: string; wipeStreak: number }
+
+/** Stage 4 Task 4: the party stopped in its town and waits for the player (`resumeParty`). */
+export type PartyHeldEvent = { kind: 'partyHeld'; atMs: number; partyId: PartyId; reason: 'wipes' }
 
 /**
  * A dead character stood up again (stage 4 Task 2): revived in a fight by `sourceId` (a Yggdrasil Leaf), or at the

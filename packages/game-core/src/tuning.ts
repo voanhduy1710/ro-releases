@@ -294,5 +294,42 @@ export const tuning = {
    * of it. Each recast takes the caster's cast time and after-cast delay, and the fight starts when the slowest
    * caster is done.
    */
-  buffRecastBelowMs: 30_000
+  buffRecastBelowMs: 30_000,
+
+  /**
+   * Builder's call (stage 4 Task 3, `AGGRO_JOIN_PERCENT`): of the aggressive monsters within view range
+   * (`range2`, mob.cpp:1314 `mob_ai_sub_hard_activesearch`) of a fight, this share notices it and joins.
+   */
+  aggroJoinPercent: 50,
+  /**
+   * Builder's call (stage 4 Task 3, `ASSIST_JOIN_PERCENT`): of the monsters of the caller's own kind within
+   * `assistRangeCells` of a monster that calls for help (unit.cpp:3293-3298, `mob_linksearch` mob.cpp:1013), this
+   * share answers.
+   */
+  assistJoinPercent: 100,
+  /** Reference (`assist_range: 11`, conf/battle/monster.conf:111-114): range in which assist monsters hear a call. */
+  assistRangeCells: 11,
+  /** Builder's call (`JOIN_TRIALS`): independent rolls per spawn, each with chance λ ÷ this. */
+  joinTrials: 8,
+  /** Builder's call (`JOIN_RECHECK_MS`): during a fight (and a rest) aggressive kinds are rolled again this often. */
+  joinRecheckMs: 10_000,
+  /** Builder's call (`JOIN_RECHECK_PERCENT`): a recheck rolls this share of the start's chance. */
+  joinRecheckPercent: 25,
+  /**
+   * Builder's addition, not in the stage 4 plan; OWNER DECISION: percent of the aggressive join chance rolled every
+   * `joinRecheckMs` while a party rests; 25 would match the in-fight recheck. Measured at 25 on pay_dun00 (level 30-40
+   * Swordman): about 42% of rests interrupted, about 5% fewer kills per hour, no change in wipes. 0 = off: a rest
+   * uses no roll.
+   */
+  restJoinPercent: 0 as number,
+  /** Builder's call (`MAX_MONSTERS_IN_FIGHT`): no fight holds more living monsters than this; no joiner beyond it. */
+  maxMonstersInFight: 12,
+
+  /** Owner's rule (design 6.4, `WIPES_BEFORE_HOLD`): after this many wipes in a row the party stays in town, held. */
+  wipesBeforeHold: 3,
+  /**
+   * Builder's call (stage 4 Task 4, `WIPE_STREAK_RESET_MS`): this much fighting time (time inside fights) with no
+   * wipe sets the wipe streak back to 0.
+   */
+  wipeStreakResetMs: 600_000
 } as const

@@ -115,9 +115,11 @@ function turnTo(ctx: TargetContext, monster: Combatant, characterId: CharacterId
     const cells = reachOf(target)
     const walk = approachMs(mob, cells)
     if (walk !== Infinity) {
-      monster.approach = { fromMs: atMs, cells }
+      // A monster still on its way to the fight (stage 4 Task 3) starts this walk when it arrives.
+      const fromMs = Math.max(atMs, monster.arrivesAtMs ?? atMs)
+      monster.approach = { fromMs, cells }
       if (walk > 0 && canAttack(monster, data)) {
-        enc.next[monster.id] = Math.max(enc.next[monster.id] ?? -Infinity, atMs + walk + monster.attackMotionMs)
+        enc.next[monster.id] = Math.max(enc.next[monster.id] ?? -Infinity, fromMs + walk + monster.attackMotionMs)
       }
     }
   }
@@ -220,7 +222,8 @@ export function onMemberDown(ctx: TargetContext, memberId: CharacterId): void {
 /**
  * Puts a monster into a fight already under way (stage 4 Task 3's joiners use this): it gets the next free `m`
  * id unless it has its own, empty damage records, a target (`initialTarget` with `how`), and its first action once
- * it has arrived at `arriveAtMs` and walked from its target's reach (`approachMs`). Changes the encounter given;
+ * it has arrived at `arriveAtMs` and walked from its target's reach (`approachMs`). Arriving later than now, it
+ * carries `arrivesAtMs` and is out of the fight until then. Changes the encounter given;
  * returns the monster as it is in the fight.
  */
 export function addMonster(
@@ -231,6 +234,8 @@ export function addMonster(
 ): Combatant {
   const { enc, data } = ctx
   const joined: Combatant = { ...monster }
+  // Until it arrives it takes no action, is not attacked and counts for nobody (`hasArrived`, fight/focus.ts).
+  if (arriveAtMs > ctx.atMs) joined.arrivesAtMs = arriveAtMs
   const taken = (id: string): boolean => enc.monsters.some((fighter) => fighter.id === id)
   for (let n = enc.monsters.length + 1; taken(joined.id); n++) joined.id = `m${n}`
   enc.monsters.push(joined)

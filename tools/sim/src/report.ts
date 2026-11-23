@@ -32,9 +32,14 @@ export type ReportNumbers = {
   travellingMs: number
   /** Time in town: being served, or waiting there because a restock failed. */
   inTownMs: number
-  /** Trips to town because a restock item ran out, and because the character died. */
+  /** Trips to town because a restock item ran out, and wipes (the whole party died; it is in town at once). */
   tripsToRestock: number
   tripsAfterDeath: number
+  /** Monsters that joined fights under way (stage 4 Task 3), and the mean number of monsters per fight started. */
+  joined: number
+  monstersPerFight: number
+  /** Times the party was held in town after three wipes in a row. */
+  holds: number
   /** Times a restock left the party waiting in town. */
   restocksFailed: number
   /** What the party is doing when the run ends. */
@@ -117,6 +122,10 @@ export function summarize(input: ReportInput): ReportNumbers {
   let tripsToRestock = 0
   let tripsAfterDeath = 0
   let restocksFailed = 0
+  let joined = 0
+  let fightMonsters = 0
+  const inFight = new Map<string, Set<string>>()
+  let holds = 0
   let zenySpent = 0
   let zenyOnKafra = 0
   let boughtFromShops = 0
@@ -139,6 +148,8 @@ export function summarize(input: ReportInput): ReportNumbers {
       case 'encounterStart':
         startedAt = event.atMs
         started++
+        fightMonsters += event.monsters.length
+        inFight.set(event.partyId, new Set(event.monsters.map((m) => m.id)))
         for (const mobId of new Set(event.monsters.map((m) => m.mobId))) monsterFights.set(mobId, (monsterFights.get(mobId) ?? 0) + 1)
         break
       case 'encounterEnd':
@@ -207,6 +218,20 @@ export function summarize(input: ReportInput): ReportNumbers {
       case 'restockFailed':
         restocksFailed++
         break
+      case 'monsterJoined':
+        joined++
+        // A fight begun by a rest ambush lists its joiners in `encounterStart` already: each monster counts once.
+        if (!(inFight.get(event.partyId ?? '')?.has(event.combatantId) ?? false)) fightMonsters++
+        inFight.get(event.partyId ?? '')?.add(event.combatantId)
+        break
+      case 'partyWiped':
+        // The party is in its town at once (stage 4 Task 4): no trip, the time in town starts now.
+        tripsAfterDeath++
+        inTownSince = event.atMs
+        break
+      case 'partyHeld':
+        holds++
+        break
       default:
         break
     }
@@ -244,6 +269,9 @@ export function summarize(input: ReportInput): ReportNumbers {
     inTownMs,
     tripsToRestock,
     tripsAfterDeath,
+    joined,
+    monstersPerFight: started === 0 ? 0 : fightMonsters / started,
+    holds,
     restocksFailed,
     endsAs: input.endsAs,
     zenyAtStart: input.zenyAtStart,
@@ -288,7 +316,9 @@ export function formatReport(r: ReportNumbers, calcMs: number): string {
     `Hours to the next base level at the end: ${r.hoursToNextBaseLevel === null ? 'never at this rate' : r.hoursToNextBaseLevel.toFixed(1)}`,
     `Time fighting ${pct(r.fightingMs)}, resting ${pct(r.restingMs)} (sat down ${n(r.rests)} times), searching ${pct(r.searchingMs)}, ` +
       `travelling ${pct(r.travellingMs)}, in town ${pct(r.inTownMs)}`,
-    `Trips to town: ${n(r.tripsToRestock)} to restock, ${n(r.tripsAfterDeath)} after a death` +
+    `Monsters per fight ${r.monstersPerFight.toFixed(2)}   (${n(r.joined)} joined fights under way)`,
+    `Trips to town: ${n(r.tripsToRestock)} to restock, ${n(r.tripsAfterDeath)} after a wipe` +
+      (r.holds > 0 ? `; held ${n(r.holds)} times after three wipes in a row` : '') +
       (r.restocksFailed > 0 ? `; ${n(r.restocksFailed)} restocks failed` : '') +
       `. At the end the party is ${r.endsAs}.`,
     `Zeny: ${n(r.zenyAtStart)} at the start, ${n(r.zenySpent)} spent restocking (${n(r.boughtFromShops)} items bought, ${n(r.takenFromStorage)} taken from storage) and ${n(r.zenyOnKafra)} on Kafra teleports, ` +

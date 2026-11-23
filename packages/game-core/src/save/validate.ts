@@ -80,7 +80,7 @@ const PARTY: Record<string, Kind> = {
   location: 'string',
   activity: 'object',
   encounter: 'objectOrNull',
-  wipeStreak: 'number',
+  wipeStreak: 'wholeMs',
   useKafra: 'boolean'
 }
 /** What a party can be doing, and the fields each kind must carry. */
@@ -117,7 +117,11 @@ const COMBATANT: Record<string, Kind> = {
   attackersCount: 'number'
 }
 /** Fields a fighter of a fight begun in stage 4 may carry (`Combatant`); a fight saved before has none. */
-const OPTIONAL_COMBATANT: Record<string, Kind> = { targetId: 'stringOrNull', provokedBy: 'string', approach: 'object' }
+const OPTIONAL_COMBATANT: Record<string, Kind> = { targetId: 'stringOrNull', provokedBy: 'string', approach: 'object', arrivesAtMs: 'wholeMs' }
+/** The roll for monsters wandering in (`Encounter.joinCheck`, stage 4 Task 3): left out, or a time and a map. */
+const JOIN_CHECK: Record<string, Kind> = { atMs: 'wholeMs', map: 'string' }
+/** Party fields added in stage 4 that a party may lack (read as their default): `wipeFreeFightMs` (Task 4). */
+const OPTIONAL_PARTY: Record<string, Kind> = { wipeFreeFightMs: 'wholeMs' }
 /** Where a monster's walk began (`Combatant.approach`): a point in game time and a distance in cells. */
 const APPROACH: Record<string, Kind> = { fromMs: 'wholeMs', cells: 'nonNegative' }
 
@@ -167,6 +171,7 @@ function partyProblem(party: unknown, path: string, id: string): string | null {
   const problem =
     fields(party, path, PARTY) ??
     sameId(party, path, id) ??
+    optionalFields(party, path, OPTIONAL_PARTY) ??
     activityProblem(get(party, 'activity'), `${path}.activity`) ??
     list(get(party, 'members'), `${path}.members`, (member, at) => (typeof member === 'string' ? null : `${at}: expected text, found ${describe(member)}`))
   const encounter = get(party, 'encounter')
@@ -180,7 +185,8 @@ function partyProblem(party: unknown, path: string, id: string): string | null {
     fields(encounter, `${path}.encounter`, ENCOUNTER) ??
     list(get(encounter, 'players'), `${path}.encounter.players`, fighter) ??
     list(get(encounter, 'monsters'), `${path}.encounter.monsters`, fighter) ??
-    livingAtKillProblem(get(encounter, 'livingAtKill'), `${path}.encounter.livingAtKill`)
+    livingAtKillProblem(get(encounter, 'livingAtKill'), `${path}.encounter.livingAtKill`) ??
+    (get(encounter, 'joinCheck') === undefined ? null : fields(get(encounter, 'joinCheck'), `${path}.encounter.joinCheck`, JOIN_CHECK))
   )
 }
 

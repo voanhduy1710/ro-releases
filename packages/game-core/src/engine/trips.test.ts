@@ -96,6 +96,18 @@ describe('out of a restock item: to town and back', () => {
     expect(state.account.storage.stacks[RED_POTION]).toBeUndefined()
   })
 
+  it('the third wipe and a failed restock together: restockFailed is reported with what is missing, then the party is held for wipes', () => {
+    const served = until(stocked(0), 'restocking').state
+    const third = { ...served, parties: { ...served.parties, p1: { ...party(served), wipeStreak: 3 } } }
+    const { state, events } = until(third, 'held')
+    expect(party(state).activity).toEqual({ kind: 'held', reason: 'wipes' })
+    expect(of(events, 'restockFailed')).toEqual([
+      { kind: 'restockFailed', atMs: expect.any(Number), partyId: 'p1', missing: [{ characterId: 'c1', itemId: RED_POTION }] }
+    ])
+    const kinds = events.map((e) => e.kind)
+    expect(kinds.indexOf('restockFailed')).toBeLessThan(kinds.indexOf('partyHeld'))
+  })
+
   it('never loads a character past 49% of its weight limit', () => {
     // A level 1 Novice carries 2,030; 49% is 994.7, its starter kit weighs 50 and a Red Potion 7: 134 of the 500 asked for.
     const novice: Build = { job: 'Novice', baseLevel: 1, jobLevel: 1 }
@@ -136,21 +148,21 @@ describe('out of a restock item: to town and back', () => {
 describe('death: to town and back', () => {
   const weak: Build = { job: 'Swordman', baseLevel: 20, jobLevel: 10 }
 
-  it('carries the dead to town, raises them there and walks back to the map', () => {
+  it('a wipe puts the dead in their town at once (stage 4 Task 4), raises them there and walks back to the map', () => {
     const start = farmAt(addCharacter(debugGame(), data, weak).state, data, 'in_sphinx4')
-    const dead = until(start, 'travelling')
-    expect(of(dead.events, 'encounterEnd').at(-1)?.result).toBe('playersDead')
-    expect(of(dead.events, 'travelStarted')[0]).toMatchObject({ reason: 'death', to: 'town', from: 'in_sphinx4' })
+    const dead = until(start, 'restocking')
+    const end = of(dead.events, 'encounterEnd').at(-1)
+    expect(end?.result).toBe('playersDead')
+    // No trip: the party is in its town the moment the last member falls.
+    expect(of(dead.events, 'travelStarted')).toEqual([])
+    expect(of(dead.events, 'partyWiped')).toEqual([{ kind: 'partyWiped', atMs: end?.atMs, partyId: 'p1', town: 'moc_ruins', wipeStreak: 1 }])
+    expect(party(dead.state)).toMatchObject({ town: 'moc_ruins', location: 'moc_ruins', wipeStreak: 1 })
+    expect(party(dead.state).activity).toEqual({ kind: 'restocking', doneAtMs: (end?.atMs ?? 0) + 10_000 })
     expect(characterIn(dead.state, 'c1').hp).toBe(0)
-    // The trip to town costs what the trip out costs.
-    const town = party(dead.state).town
-    expect(town).toBe('moc_ruins')
-    const home = of(dead.events, 'travelStarted')[0]
-    const back = until(until(dead.state, 'restocking').state, 'travelling')
+    const back = until(dead.state, 'travelling')
     const out = of(back.events, 'travelStarted')[0]
-    expect(out).toMatchObject({ reason: 'toMap', from: 'moc_ruins' })
+    expect(out).toMatchObject({ reason: 'toMap', from: 'moc_ruins', atMs: (end?.atMs ?? 0) + 10_000 })
     expect(out?.route.at(-1)).toBe('in_sphinx4')
-    expect(home?.route).toHaveLength(out?.route.length ?? 0)
     const swordman = characterIn(back.state, 'c1')
     expect(swordman.hp).toBe(playerFighter(swordman, back.state, data).maxHp)
     expect(party(until(back.state, 'fighting').state).location).toBe('in_sphinx4')
@@ -258,13 +270,14 @@ describe('setPartyMap', () => {
     expect(party(play(home.state, data, { kind: 'setPartyMap', partyId: 'p1', map: null })).activity).toEqual({ kind: 'idle' })
   })
 
-  it('takes a dead party to town first when it is given a new map on its way there', () => {
+  it('lets a wiped party being served in town finish its service, then walk to the new map it was given', () => {
     const start = farmAt(addCharacter(debugGame(), data, { job: 'Swordman', baseLevel: 20, jobLevel: 10 }).state, data, 'in_sphinx4')
-    const dead = until(start, 'travelling').state
+    const dead = until(start, 'restocking').state
     const sent = play(dead, data, { kind: 'setPartyMap', partyId: 'p1', map: 'in_sphinx3' })
-    expect(party(sent)).toMatchObject({ targetMap: 'in_sphinx3', activity: { kind: 'travelling', to: 'town' } })
-    const walking = until(until(sent, 'restocking').state, 'travelling')
+    expect(party(sent)).toMatchObject({ targetMap: 'in_sphinx3', activity: party(dead).activity, wipeStreak: 0 })
+    const walking = until(sent, 'travelling')
     expect(party(walking.state).activity).toMatchObject({ to: 'map' })
+    expect((party(walking.state).activity as { route: string[] }).route.at(-1)).toBe('in_sphinx3')
     expect(characterIn(walking.state, 'c1').hp).toBeGreaterThan(0)
   })
 })

@@ -249,8 +249,13 @@ export type Party = {
   activity: PartyActivity
   /** The fight in progress; null between fights. */
   encounter: Encounter | null
-  /** Wipes in a row; 3 puts the party on hold (stage 4 counts them). */
+  /** Wipes in a row; 3 puts the party on hold (stage 4 Task 4, party/wipe.ts). */
   wipeStreak: number
+  /**
+   * Stage 4 Task 4: time spent inside fights since the last wipe (or since the streak was last set back), in game
+   * ms; at `tuning.wipeStreakResetMs` the streak returns to 0. Left out (read as 0) in a party made before.
+   */
+  wipeFreeFightMs?: number
   /** Whether trips may use Kafra teleports, paid for by every member (default true). */
   useKafra: boolean
 }
@@ -401,6 +406,12 @@ export type Combatant = {
    * game time `fromMs`.
    */
   approach?: { fromMs: number; cells: number }
+  /**
+   * Monsters only (stage 4 Task 3, `fight/joiners.ts`): a monster that joined a fight under way is still on its way
+   * until this game time. Before it, it takes no action, is not attacked and counts for nobody. Left out for
+   * monsters that are there.
+   */
+  arrivesAtMs?: number
 }
 
 /** A skill between the start of its cast and the moment it takes effect. */
@@ -463,6 +474,12 @@ export type Encounter = {
    * monsters still alive; a dead monster without an entry is a kill from an older save, paid when the fight is won.
    */
   livingAtKill?: Record<string, CharacterId[]>
+  /**
+   * Stage 4 Task 3 (`fight/joiners.ts`): the next roll for aggressive monsters wandering in, at game time `atMs`,
+   * with the map they come from. It is part of the fight's own schedule, so it falls at the same moment however
+   * time is sliced. Left out on maps with no aggressive kind (and in fights saved before stage 4 Task 3).
+   */
+  joinCheck?: { atMs: number; map: string }
 }
 
 /** Why a rule refused something. Rules return this instead of throwing. */

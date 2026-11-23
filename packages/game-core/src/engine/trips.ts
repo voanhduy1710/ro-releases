@@ -1,6 +1,7 @@
 import { withFullHpSp } from '../derive/hp-sp.ts'
 import { outOfStock } from '../party/activity.ts'
 import { restockParty } from '../party/restock.ts'
+import { holdAfterWipes } from '../party/wipe.ts'
 import { routeForParty, routeToTown, travelling } from '../party/travel.ts'
 import type { Character } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
@@ -100,8 +101,8 @@ function healInTown(run: Run, partyRun: PartyRun, atMs: number): void {
 
 /**
  * The town's service is done: the party is healed and restocked. A party that still has none of an item on a
- * restock list stays in town until the player does something about it; one with a map to farm walks there; one
- * without stays, idle.
+ * restock list stays in town until the player does something about it, as does one that has just wiped for the
+ * `wipesBeforeHold`th time in a row (held for `wipes`); one with a map to farm walks there; one without stays, idle.
  */
 export function serveInTown(run: Run, partyRun: PartyRun): void {
   const party = partyRun.party
@@ -111,9 +112,12 @@ export function serveInTown(run: Run, partyRun: PartyRun): void {
   const stock = restockParty(run.draft, run.data, party, townShops(run.data, party.location))
   partyRun.events?.push({ kind: 'restocked', atMs, partyId: party.id, town: party.location, bought: stock.lines, zenySpent: stock.zenySpent })
 
+  // A failed restock is always reported, with what is missing, even when the wipes hold wins below.
+  if (stock.missing.length > 0) partyRun.events?.push({ kind: 'restockFailed', atMs, partyId: party.id, missing: stock.missing })
+  // Stage 4 Task 4: after `wipesBeforeHold` wipes in a row it does not set out again (party/wipe.ts).
+  if (holdAfterWipes(partyRun, atMs)) return
   if (stock.missing.length > 0) {
     party.activity = { kind: 'held', reason: 'restockFailed' }
-    partyRun.events?.push({ kind: 'restockFailed', atMs, partyId: party.id, missing: stock.missing })
     return
   }
   const plan = party.targetMap === null ? null : routeForParty(run.draft.state, run.data, party, party.location, party.targetMap)

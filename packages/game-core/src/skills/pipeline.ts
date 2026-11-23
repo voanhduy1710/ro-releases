@@ -9,6 +9,7 @@ import { inReach } from '../fight/approach.ts'
 import { hurt, reportDeath } from '../fight/damage.ts'
 import { onCastStart, onMonsterHit } from '../fight/monster-target.ts'
 import { startStatus } from '../fight/status-changes.ts'
+import { hasArrived } from '../fight/focus.ts'
 import { isOnPlayerSide, pickTarget } from '../fight/targeting.ts'
 import type { FightStep } from '../fight/world.ts'
 import type { Character, Combatant, CombatantStatus, Encounter, RuleAction } from '../state/types.ts'
@@ -272,7 +273,7 @@ function landSkill(
 /** The living fighters on the other side from the caster: whom an area skill hits (design 6.2: every monster in the fight). */
 export function enemiesOf(ctx: SkillContext): Combatant[] {
   const side = isOnPlayerSide(ctx.enc, ctx.caster) ? ctx.enc.monsters : ctx.enc.players
-  return side.filter((fighter) => fighter.hp > 0)
+  return side.filter((fighter) => fighter.hp > 0 && hasArrived(fighter, ctx.nowMs))
 }
 
 /** The skill's attacking element at the level used; `Weapon` is the element of what the caster holds or shoots. */

@@ -1,4 +1,5 @@
 import type { Stat } from '@ro-idle/game-data'
+import type { BuildPlanPresetId } from '../character/build-plan-presets.ts'
 import type { GameEvent } from '../fight/events.ts'
 import type { CompanionCommand } from '../companions/command-types.ts'
 import type { AutoSellRule, BuildPlan, Character, CharacterId, GameState, ItemInstanceId, PartyId, RestockRule, SkillRule, WornSlot } from '../state/types.ts'
@@ -12,7 +13,20 @@ export type Command =
    * Makes a level 1 Novice with full HP and SP, and a party of its own that belongs to Prontera and has no map
    * to farm yet. Refused when every character slot is used.
    */
-  | { kind: 'createCharacter'; name: string; gender: Character['gender']; hair: Character['hair'] }
+  | {
+      kind: 'createCharacter'
+      name: string
+      gender: Character['gender']
+      hair: Character['hair']
+      /**
+       * The build plan the character starts with: a preset's id (`build-plan-presets.ts`) or a plan of its own.
+       * Per owner decision of 2026-11-23 the creation screen will always send one; when left out the character starts
+       * with an empty plan as before, so existing saves, tests and the current creation screen keep working. An
+       * unknown preset or a malformed plan refuses the whole command (`invalidInput`, field `buildPlan`). The 48
+       * starting points are spent by the plan at once.
+       */
+      buildPlan?: BuildPlanPresetId | BuildPlan
+    }
   /** Raises one stat by one, paying with stat points. */
   | { kind: 'raiseStat'; characterId: CharacterId; stat: Stat }
   /** Spends one skill point on one level of a skill. */
@@ -198,6 +212,12 @@ export type Command =
    * Crafting), `rule: alreadyUnlocked`, `rule: wrongSource`, `missingItems` or `unknownItem`.
    */
   | { kind: 'unlockArrow'; arrowItemId: number; sourceItemId: number }
+  /**
+   * Releases a party waiting in town (stage 4 Task 4, `party/wipe.ts`), held after three wipes in a row or because a
+   * restock failed: its wipe streak is 0 and it sets out for its map (served again first when a restock is
+   * missing). Refused with `unknownParty`, or `rule: notHeld` for a party that is not held.
+   */
+  | { kind: 'resumeParty'; partyId: PartyId }
   /** Pets, homunculus and mercenaries (stage 6 Tasks 4b, 5, 6): see `companions/command-types.ts`. */
   | CompanionCommand
 

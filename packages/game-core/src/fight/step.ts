@@ -14,7 +14,8 @@ import type { EncounterResult, GameEvent } from './events.ts'
 import { chooseMonsterSkill, tickStatuses, tickZones } from './hooks.ts'
 import { hitKindOf, onMonsterHit, rollRandomTarget } from './monster-target.ts'
 import { reviveFighter } from './revive.ts'
-import { fightEndsAt, followingActionAt, nextActionAt, nextActorId } from './schedule.ts'
+import { fightEndsAt, followingActionAt, joinCheckDue, nextActionAt, nextActorId } from './schedule.ts'
+import { recheckJoiners } from './joiners.ts'
 import { refit } from './status-changes.ts'
 import { canAttack, countAttackers, isOnPlayerSide, pickTarget } from './targeting.ts'
 import type { FightStep, FightWorld } from './world.ts'
@@ -50,7 +51,8 @@ export function stepEncounter(enc: Encounter, untilMs: number, rng: Rng, data: G
 }
 
 /**
- * Does the one next thing of the fight - the earliest fighter's action, or the time limit - and moves `nowMs`
+ * Does the one next thing of the fight - the earliest fighter's action, a roll for monsters wandering in
+ * (stage 4 Task 3), or the time limit - and moves `nowMs`
  * to it. CHANGES the encounter given: only call it on a copy made by `openEncounter` or on a fresh
  * `startEncounter`. `events` null means nobody is listening; `partyId` is written on the events. With a `world`
  * the players follow their characters' rule lists (skills, items); without one they only attack.
@@ -65,6 +67,14 @@ export function takeNextAction(
 ): EncounterResult {
   const decided = encounterOutcome(enc)
   if (decided !== 'ongoing') return decided
+
+  // Stage 4 Task 3: the roll for monsters wandering in is part of the fight's schedule; at a tie it comes first.
+  if (joinCheckDue(enc) && enc.joinCheck !== undefined) {
+    const atMs = enc.joinCheck.atMs
+    enc.nowMs = atMs
+    recheckJoiners({ enc, rng, data, atMs, partyId, events, world })
+    return encounterOutcome(enc)
+  }
 
   const id = nextActorId(enc)
   const limit = fightEndsAt(enc)

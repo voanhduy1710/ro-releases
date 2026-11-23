@@ -15,7 +15,10 @@ import { playerFighter, playerWeightState } from './fighter.ts'
 import { worldOver } from './fight-world.ts'
 import type { PartyRun, Run } from './party-run.ts'
 import { monsterFighters, pickEncounter } from './spawn.ts'
-import { arrive, goToTown, lookForNextFight, serveInTown } from './trips.ts'
+import { arrive, lookForNextFight, serveInTown } from './trips.ts'
+import { hasAggressiveJoiners, rollJoiners, startJoiners } from '../fight/joiners.ts'
+import type { FightStep } from '../fight/world.ts'
+import { countWipeFreeFight, wipeParty } from '../party/wipe.ts'
 import { writeBackPlayers } from './write-back.ts'
 import { advanceAcrossJobChanges } from '../jobs/job-change.ts'
 import { advanceAcrossBossRespawns } from '../bosses/timers.ts'
@@ -191,17 +194,7 @@ function beginFight(run: Run, partyRun: PartyRun): void {
     }
     if (map !== null) startsAtMs = recastBuffs(run.draft, run.data, party, atMs, partyRun.events)
   }
-  const players: Combatant[] = []
-  let living = false
-  for (const id of party.members) {
-    const character = run.draft.state.characters[id]
-    if (character === undefined) continue
-    const fighter = playerFighter(character, run.draft.state, run.data)
-    // A character with a spell or a bow starts the fight from as far away as it reaches (fight/approach.ts).
-    const engage = character.skillRules.length === 0 ? fighter.attackRangeCells : engageRangeCells(character, fighter, run.data)
-    players.push(engage > fighter.attackRangeCells ? { ...fighter, engageRangeCells: engage } : fighter)
-    if (character.hp > 0) living = true
-  }
+  const { players, living } = partyFighters(run, party)
   const monsters = map === null ? [] : monsterFighters(pickEncounter(map, run.rng, run.data), run.data)
   if (map === null || startsAtMs === null || !living || monsters.length === 0) {
     // Nobody to fight or nobody to fight with: the party stops until it is given a new map.
@@ -209,7 +202,8 @@ function beginFight(run: Run, partyRun: PartyRun): void {
     return
   }
 
-  party.encounter = startEncounter(players, monsters, startsAtMs, run.data)
+  const enc = startEncounter(players, monsters, startsAtMs, run.data)
+  party.encounter = enc
   party.activity = { kind: 'fighting', nextEncounterAtMs: null }
   partyRun.events?.push({
     kind: 'encounterStart',
@@ -218,12 +212,37 @@ function beginFight(run: Run, partyRun: PartyRun): void {
     map,
     monsters: monsters.map((monster) => ({ id: monster.id, mobId: monster.mobId as number }))
   })
+  // Stage 4 Task 3: monsters near enough come too (fight/joiners.ts); on a map with no kind that joins, no roll.
+  startJoiners(fightStep(run, partyRun, enc, startsAtMs), map)
+}
+
+/** What one moment of a party's fight works with, over the run's state and random source. */
+function fightStep(run: Run, partyRun: PartyRun, enc: Encounter, atMs: number): FightStep {
+  return { enc, rng: run.rng, data: run.data, atMs, partyId: partyRun.party.id, events: partyRun.events, world: run.world }
+}
+
+/**
+ * The party's members as fighters, the dead among them (down, so that an ally can revive them), and whether one is
+ * alive. A character with a spell or a bow starts the fight from as far away as it reaches (fight/approach.ts).
+ */
+function partyFighters(run: Run, party: Party): { players: Combatant[]; living: boolean } {
+  const players: Combatant[] = []
+  let living = false
+  for (const id of party.members) {
+    const character = run.draft.state.characters[id]
+    if (character === undefined) continue
+    const fighter = playerFighter(character, run.draft.state, run.data)
+    const engage = character.skillRules.length === 0 ? fighter.attackRangeCells : engageRangeCells(character, fighter, run.data)
+    players.push(engage > fighter.attackRangeCells ? { ...fighter, engageRangeCells: engage } : fighter)
+    if (character.hp > 0) living = true
+  }
+  return { players, living }
 }
 
 /**
  * The fight is over at `enc.nowMs`. What the fighters have left goes back to the characters, then rewards or
- * penalty. A party that lost goes to its town to be healed (design 6.4); any other sits down if a member's rule
- * says so, and otherwise looks for the next monster.
+ * penalty. A party that lost is in its town at once (a wipe, design 6.4, `wipeParty`); any other sits down if a
+ * member's rule says so, and otherwise looks for the next monster.
  */
 function endFight(run: Run, partyRun: PartyRun, enc: Encounter, result: Exclude<EncounterResult, 'ongoing'>): void {
   const party = partyRun.party
@@ -235,8 +254,14 @@ function endFight(run: Run, partyRun: PartyRun, enc: Encounter, result: Exclude<
   partyRun.events?.push({ kind: 'encounterEnd', atMs, partyId: party.id, result })
 
   party.encounter = null
-  if (result === 'playersDead') goToTown(run, partyRun, atMs, 'death')
-  else if (!beginRest(run, partyRun, atMs)) lookForNextFight(run, partyRun, atMs)
+  // A wipe (stage 4 Task 4, party/wipe.ts): the party is in its town at once. Any other end counts as fighting time
+  // with no wipe, toward setting a wipe streak back to 0.
+  if (result === 'playersDead') {
+    wipeParty(partyRun, atMs)
+    return
+  }
+  countWipeFreeFight(party, atMs - enc.startedAtMs)
+  if (!beginRest(run, partyRun, atMs)) lookForNextFight(run, partyRun, atMs)
 }
 
 /**
@@ -338,6 +363,8 @@ function restTick(run: Run, partyRun: PartyRun): void {
   }
 
   if (!allFull) {
+    // Wanderers get their look only after this tick's HP is back (`tuning.restJoinPercent`, 0 = never).
+    if (ambushRest(run, partyRun, sinceMs, tick <= 1 ? sinceMs : atMs - tuning.sitRegenTickMs, atMs)) return
     party.activity = { kind: 'resting', sinceMs, nextTickAtMs: atMs + tuning.sitRegenTickMs }
     return
   }
@@ -345,4 +372,53 @@ function restTick(run: Run, partyRun: PartyRun): void {
     partyRun.events?.push({ kind: 'stood', atMs, partyId: party.id, characterId: character.id, hp: character.hp, sp: character.sp })
   }
   lookForNextFight(run, partyRun, atMs)
+}
+
+/**
+ * Stage 4 Task 3: aggressive monsters wander in during a rest too. Every `joinRecheckMs` of the rest (counted from
+ * `sinceMs`; the checks that fell in (`prevMs`, `atMs`] are rolled at this tick) the map's aggressive kinds are
+ * rolled at `restJoinPercent` of the chance (`rollJoiners` 'rest'). If one comes, everyone stands up and a
+ * fight begins with the newcomers, who arrive after their walk. Returns true when a fight began. A map with no
+ * aggressive kind uses no roll.
+ */
+function ambushRest(run: Run, partyRun: PartyRun, sinceMs: number, prevMs: number, atMs: number): boolean {
+  const party = partyRun.party
+  const map = party.targetMap
+  if (tuning.restJoinPercent <= 0 || map === null || party.location !== map) return false
+  const checks = Math.floor((atMs - sinceMs) / tuning.joinRecheckMs) - Math.floor((prevMs - sinceMs) / tuning.joinRecheckMs)
+  if (checks <= 0) return false
+  // As at every tick of the rest, statuses that ran out are gone (restTick drops them too).
+  for (const id of party.members) {
+    const known = run.draft.state.characters[id]
+    if (known === undefined || known.hp <= 0) continue
+    const character = withoutExpired(known, atMs)
+    if (character !== known) putCharacter(run.draft, character)
+  }
+  const { players, living } = partyFighters(run, party)
+  if (!living) return false
+  const enc = startEncounter(players, [], atMs, run.data)
+  if (!hasAggressiveJoiners(run.data, map, enc)) return false
+  const joinedEvents: GameEvent[] = []
+  const step: FightStep = { ...fightStep(run, partyRun, enc, atMs), events: partyRun.events === null ? null : joinedEvents }
+  for (let n = 0; n < checks && enc.monsters.length === 0; n++) rollJoiners(step, map, 'rest')
+  if (enc.monsters.length === 0) return false
+
+  // Everyone stands up and fights.
+  for (const id of party.members) {
+    const character = run.draft.state.characters[id]
+    if (character === undefined || character.hp <= 0) continue
+    partyRun.events?.push({ kind: 'stood', atMs, partyId: party.id, characterId: character.id, hp: character.hp, sp: character.sp })
+  }
+  enc.joinCheck = { atMs: atMs + tuning.joinRecheckMs, map }
+  party.encounter = enc
+  party.activity = { kind: 'fighting', nextEncounterAtMs: null }
+  partyRun.events?.push({
+    kind: 'encounterStart',
+    atMs,
+    partyId: party.id,
+    map,
+    monsters: enc.monsters.map((monster) => ({ id: monster.id, mobId: monster.mobId as number }))
+  })
+  partyRun.events?.push(...joinedEvents)
+  return true
 }
