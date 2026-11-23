@@ -20,6 +20,8 @@ import '../skills/all.ts'
 import { openDraft, putCharacter, putParty, storeItem } from './draft.ts'
 import type { Draft } from './draft.ts'
 import { playerFighter } from './fighter.ts'
+import { assignToParty, createParty, disbandParty, renameParty } from '../account/party-admin.ts'
+import { buySlot, deleteCharacter } from '../account/roster.ts'
 
 /**
  * A player action. Never throws for something the player (or a faulty caller) asked for: a refused command gives
@@ -76,6 +78,18 @@ export function applyCommand(state: GameState, data: GameData, command: Command)
       return debugUnlockArrow(state, data, command)
     case 'debugGiveZeny':
       return debugGiveZeny(state, command)
+    case 'buySlot':
+      return buySlot(state)
+    case 'deleteCharacter':
+      return deleteCharacter(state, data, command)
+    case 'createParty':
+      return createParty(state, command)
+    case 'renameParty':
+      return renameParty(state, command)
+    case 'disbandParty':
+      return disbandParty(state, command)
+    case 'assignToParty':
+      return assignToParty(state, data, command)
     default:
       return refuse(state, { kind: 'unknownCommand', message: `There is no command "${String(kind)}".` })
   }

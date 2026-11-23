@@ -104,6 +104,24 @@ export type Command =
   | { kind: 'debugUnlockArrow'; itemId: number }
   /** Debug only: puts zeny into the purse. */
   | { kind: 'debugGiveZeny'; amount: number }
+  /** Buys one more character slot for `tuning.slotPriceZeny`. Refused with `slotLimit` or `notEnoughZeny`. */
+  | { kind: 'buySlot' }
+  /**
+   * Deletes a character for good. Worn pieces stay in the shared storage (they were never anywhere else) and the
+   * carried items go into it. The party loses the member; a fight it was in ends with no reward (HP and SP of its
+   * fighters are kept); a party left with no member becomes idle. Ids are not reused.
+   */
+  | { kind: 'deleteCharacter'; characterId: CharacterId }
+  /** Makes an empty idle party in Prontera. Any number of parties may exist. */
+  | { kind: 'createParty'; name: string }
+  | { kind: 'renameParty'; partyId: PartyId; name: string }
+  /** Removes a party; its members are left without a party. Its fight ends with no reward. */
+  | { kind: 'disbandParty'; partyId: PartyId }
+  /**
+   * Moves a character to a party (`null`: to none, where it does nothing). Works at any time; the fights of both
+   * parties end with no reward. Refused with `partyFull` at 12 members.
+   */
+  | { kind: 'assignToParty'; characterId: CharacterId; partyId: PartyId | null }
 
 /**
  * Why a command was refused. `applyCommand` returns one of these instead of throwing, and leaves the state as
@@ -117,6 +135,10 @@ export type CommandError =
   | { kind: 'unknownCharacter'; characterId: string; message: string }
   /** Every character slot the account owns is used. */
   | { kind: 'noFreeSlot'; slots: number; message: string }
+  /** The account already owns the most slots there are. */
+  | { kind: 'slotLimit'; slots: number; max: number; message: string }
+  /** The party already has the most members it can have. */
+  | { kind: 'partyFull'; partyId: PartyId; max: number; message: string }
   | { kind: 'unknownParty'; partyId: string; message: string }
   | { kind: 'unknownMap'; map: string; message: string }
   /** The map is a town: parties are served there, they do not farm it. */

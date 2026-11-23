@@ -104,5 +104,12 @@ export const tuning = {
   /** Builder's call: longest character name, in characters (the reference's NAME_LENGTH leaves room for 23). */
   maxNameLength: 23,
   /** Builder's call: highest value the exp and drop rate settings accept, in percent (1,000×). */
-  maxRatePercent: 100_000
+  maxRatePercent: 100_000,
+
+  /** Owner's rule (design: up to 30 slots): most character slots an account can own. */
+  maxSlots: 30,
+  /** Owner's rule: zeny paid for each further character slot. */
+  slotPriceZeny: 1_000_000,
+  /** Reference (`MAX_PARTY`): most characters in one party. */
+  maxPartyMembers: 12
 } as const
