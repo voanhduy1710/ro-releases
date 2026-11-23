@@ -51,6 +51,8 @@ describe('character slots', () => {
     const refused = applyCommand(state, data, { kind: 'buySlot' })
     expect(refused.error).toMatchObject({ kind: 'slotLimit', max: 30 })
     expect(refused.state.account.zeny).toBe(1_000_000)
+    const broke = { ...state, account: { ...state.account, zeny: 0 } }
+    expect(applyCommand(broke, data, { kind: 'buySlot' }).error?.kind).toBe('slotLimit')
   })
 
   it('frees a slot when a character is deleted, and never reuses ids', () => {

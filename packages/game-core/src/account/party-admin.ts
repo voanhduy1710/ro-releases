@@ -116,7 +116,7 @@ export function assignToParty(state: GameState, data: GameData, command: AssignT
   if (character === undefined) return unknownCharacter(state, command.characterId)
   const target = command.partyId === null ? null : partyOf(state, command.partyId)
   if (target === undefined) return unknownParty(state, command.partyId)
-  if (target !== null && target.id === character.partyId) return { state, error: null }
+  if ((target?.id ?? null) === character.partyId) return { state, error: null }
   if (target !== null && target.members.length >= tuning.maxPartyMembers) {
     return refuse(state, {
       kind: 'partyFull',

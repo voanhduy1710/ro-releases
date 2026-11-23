@@ -99,6 +99,16 @@ describe('party administration', () => {
     expectConsistent(result.state)
   })
 
+  it('disbands a party of several members and leaves each without a party', () => {
+    let state = play(createNewGame(1), data, make('A'), make('B'), make('C'))
+    state = play(state, data, { kind: 'assignToParty', characterId: 'c2', partyId: 'p1' }, { kind: 'assignToParty', characterId: 'c3', partyId: 'p1' })
+    state = play(state, data, { kind: 'disbandParty', partyId: 'p1' })
+    expect(state.parties.p1).toBeUndefined()
+    for (const id of ['c1', 'c2', 'c3']) expect(state.characters[id]!.partyId).toBeNull()
+    expectConsistent(state)
+    expect(applyCommand(state, data, { kind: 'assignToParty', characterId: 'c1', partyId: null }).state).toBe(state)
+  })
+
   it('a party on the road with its last member removed stands idle on a valid map', () => {
     let state = play(createNewGame(1), data, make('A'))
     const route = { kind: 'travelling' as const, route: ['prt_fild08'], arriveAtMs: 120_000, to: 'map' as const }
