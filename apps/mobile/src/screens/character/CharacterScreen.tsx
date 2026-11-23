@@ -9,25 +9,27 @@ import { Text } from '../../ui/Text.tsx'
 import { Window } from '../../ui/Window.tsx'
 import { colors } from '../../ui/theme.ts'
 import { jobName } from '../fight/member-view.ts'
+import { CompanionsTab } from './CompanionsTab.tsx'
 import { EquipmentTab } from './EquipmentTab.tsx'
 import { NoticeLine, NoticeProvider, useNotice } from './notice.tsx'
 import { RulesTab } from './RulesTab.tsx'
 import { SkillsTab } from './SkillsTab.tsx'
 import { StatusTab } from './StatusTab.tsx'
 
-type TabKey = 'status' | 'equipment' | 'skills' | 'rules'
+type TabKey = 'status' | 'equipment' | 'skills' | 'rules' | 'allies'
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'status', label: 'Status' },
   { key: 'equipment', label: 'Equipment' },
   { key: 'skills', label: 'Skills' },
-  { key: 'rules', label: 'Rules' }
+  { key: 'rules', label: 'Rules' },
+  { key: 'allies', label: 'Allies' }
 ]
 
 /** Character ids in the order they were made (`c2` before `c10`). */
 const byNumber = (a: string, b: string): number => Number(a.slice(1)) - Number(b.slice(1))
 
-/** Tab 3: one character at a time, chosen from the chips at the top; Status, Equipment, Skills and Rules under them. */
+/** Tab 3: one character at a time, chosen from the chips at the top; Status, Equipment, Skills, Rules and Allies (pet, homunculus, mercenary) under them. */
 export function CharacterScreen() {
   return (
     <NoticeProvider>
@@ -91,6 +93,8 @@ function TabBody({ tab, characterId }: { tab: TabKey; characterId: string }) {
       return <SkillsTab character={character} />
     case 'rules':
       return <RulesTab character={character} />
+    case 'allies':
+      return <CompanionsTab character={character} />
   }
 }
 
