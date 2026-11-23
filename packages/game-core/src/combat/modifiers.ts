@@ -94,6 +94,9 @@ export function attackerCardFix(
     }
     rate = scale(rate, 100 + bothHands('physicalDamageVsClass', defender.monsterClass))
   }
+  // Advanced Katar Mastery works like a +% damage card with a katar (battle.cpp:1055-1057, pre-renewal).
+  const katarMastery = attacker.weapon.type === 'Katar' ? (attacker.skills?.[376] ?? 0) : 0
+  if (katarMastery > 0) rate = scale(rate, 100 + 10 + 2 * katarMastery)
   rate = scale(rate, 100 + againstMonster('main'))
   rate = scale(
     rate,

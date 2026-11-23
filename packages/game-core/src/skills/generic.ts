@@ -116,16 +116,23 @@ export function songSkill(skillId:number,options:{side:'party'|'monsters';status
 
 /** battle.cpp:6290-6690, BF_MISC. Formula comes from the caller; DEF/MDEF never enter this path. */
 export function miscDamage(ctx:SkillContext,target:Combatant,amount:number,options:{element?:Element;ignoreFlee?:boolean}={}):number {
+  const damage=miscAmount(ctx,target,amount,options)
+  return reportSkillDamage(ctx,target,damage>0,damage,'misc')
+}
+
+/** What `miscDamage` deals, without dealing it (Soul Breaker adds it to its weapon part, battle.cpp:5257-5261). */
+export function miscAmount(ctx:SkillContext,target:Combatant,amount:number,options:{element?:Element;ignoreFlee?:boolean;ignoreElement?:boolean}={}):number {
   const flags=ctx.skill.damageFlags,range:'ranged'|'melee'=skillReachCells(ctx.skill,ctx.level,ctx.caster)>3?'ranged':'melee'
   const kind={type:'misc' as const,range,skill:true}
   const listed=ctx.skill.element[ctx.level-1]
   const element=options.element ?? (listed==='Weapon'||listed==='Endowed'||listed==='Random'||listed===undefined?ctx.caster.weapon.element:listed)
+  const ignoreElement=options.ignoreElement===true||flags.includes('IgnoreElement')
   let damage=Math.max(0,Math.trunc(amount))
   if(!options.ignoreFlee&&!flags.includes('IgnoreFlee') && ctx.rng.int(0,99)>=Math.max(5,Math.min(100,80+ctx.caster.hit-fleeUnderAttack(target)))) damage=0
   if(target.kind==='player'&&!flags.includes('IgnoreDefCard')){
     let rate=1000
     const reduce=(value:number)=>{rate=Math.trunc(rate*(100-value)/100)}
-    if(!flags.includes('IgnoreElement')) reduce(modifierFor(target.bonuses,'damageReductionFromElement',element,kind))
+    if(!ignoreElement) reduce(modifierFor(target.bonuses,'damageReductionFromElement',element,kind))
     reduce(modifierFor(target.bonuses,'damageReductionFromRace',ctx.caster.race,kind))
     reduce(modifierFor(target.bonuses,'damageReductionFromSize',ctx.caster.size))
     reduce(raceGroups(ctx.caster,ctx.data).reduce((sum,group)=>sum+modifierExactly(target.bonuses,'damageReductionFromRaceGroup',group),0))
@@ -136,11 +143,11 @@ export function miscDamage(ctx:SkillContext,target:Combatant,amount:number,optio
   }
   if(ctx.caster.kind==='player') damage+=Math.trunc(damage*modifierExactly(ctx.caster.bonuses,'skillDamagePercent',ctx.skill.id)/100)
   if(target.kind==='player') damage-=Math.trunc(damage*modifierExactly(target.bonuses,'damageReductionFromSkill',ctx.skill.id)/100)
-  if(!flags.includes('IgnoreElement')) damage=elementFix(damage,element,target,ctx.data)
+  if(!ignoreElement) damage=elementFix(damage,element,target,ctx.data)
   const mob=target.mobId===null?undefined:ctx.data.mob(target.mobId)
   if(mob?.immunities.misc===true && damage>0) damage=1
   const hits=ctx.skill.hitCount[ctx.level-1] ?? 1
   damage=hits<0?Math.trunc(damage/-hits)*-hits:damage*hits
   if(mob!==undefined && mob.damageTaken!==100 && damage>0) damage=Math.max(1,Math.trunc(damage*mob.damageTaken/100))
-  return reportSkillDamage(ctx,target,damage>0,Math.max(0,damage),'misc')
+  return Math.max(0,damage)
 }

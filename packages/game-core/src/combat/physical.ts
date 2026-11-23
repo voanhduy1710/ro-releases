@@ -1,5 +1,5 @@
 import type { GameData } from '../data/game-data.ts'
-import type { WeaponType } from '@ro-idle/game-data'
+import { ELEMENTS, type WeaponType } from '@ro-idle/game-data'
 import { bonusValue, hasBonus, modifierFor, refineBonus } from '../equipment/bonus-set.ts'
 import type { Rng } from '../rng.ts'
 import { SKILL } from '../skills/ids.ts'
@@ -104,7 +104,8 @@ export function physicalDamageByHand(
   // 1. Base damage, with the critical bonus of gear. Under Magnum Break's after-effect the reference also keeps
   //    the damage a plain attack would do (`basedamage`): for a skill that is a roll of its own, made first
   //    (5456-5461); for a normal attack it is the same roll.
-  const fireBonus = isPlayer && attacker.statuses[STATUS.weaponElement] !== undefined
+  const watk = isPlayer ? attacker.statuses[STATUS.weaponElement] : undefined
+  const fireBonus = watk !== undefined
   const missed = opts.missed === true
   let plain = fireBonus && skill !== undefined && !missed ? baseDamage(attacker, defender, 'right', false, rng, data) : 0
   let right = missed ? 0 : skill?.fixedDamage ?? baseDamage(attacker, defender, 'right', opts.critical && skill?.plainCriticalRoll !== true, rng, data, skill?.usesAmmo === true)
@@ -191,10 +192,20 @@ export function physicalDamageByHand(
   if (skill?.flatBonus !== undefined) {
     right = Math.max(elementFix(right + skill.flatBonus, rightElement, defender, data), 0)
   }
-  // Magnum Break's after-effect: the plain attack's number is put through the table as Fire and a fifth of it is
-  // added (3750-3765). Not for skills that ignore the element or the attacker's cards, nor on a hit that does nothing.
-  if (fireBonus && !attack.ignoreElement && !flags.includes('IgnoreAtkCard') && (right > 0 || left > 0)) {
-    right += Math.trunc((Math.max(elementFix(plain, 'Fire', defender, data), 0) * MAGNUM_BONUS_PERCENT) / 100)
+  // Enchant Deadly Poison: + val3 % of the right hand, after masteries and before the element bonus below
+  // (battle.cpp:3746-3752). Not for skills that ignore the element or the attacker's cards.
+  const edp = statusEntry(attacker.statuses, 'Edp')?.[1]
+  if (edp !== undefined && !attack.ignoreElement && !flags.includes('IgnoreAtkCard') && (right > 0 || left > 0)) {
+    right += Math.trunc((right * (edp.vals?.[2] ?? 50 * (edp.level + 1))) / 100)
+  }
+  // Watk_Element: the plain attack's number is put through the table as the status's element and its percentage
+  // is added (3754-3765): Magnum Break's Fire 20% (vals left empty), Enchant Deadly Poison's Poison 25%
+  // (vals [element index in ELEMENTS, percent]). Not for skills that ignore the element or the attacker's cards,
+  // nor on a hit that does nothing.
+  if (watk !== undefined && !attack.ignoreElement && !flags.includes('IgnoreAtkCard') && (right > 0 || left > 0)) {
+    const element = watk.vals !== undefined && watk.vals.length >= 2 ? (ELEMENTS[watk.vals[0]!] ?? 'Fire') : 'Fire'
+    const percent = watk.vals !== undefined && watk.vals.length >= 2 ? watk.vals[1]! : MAGNUM_BONUS_PERCENT
+    right += Math.trunc((Math.max(elementFix(plain, element, defender, data), 0) * percent) / 100)
   }
   // EXTENSION POINT (stage 5): Star Crumb and Spirit Sphere damage (3709-3717) are added here.
   // ref: battle.cpp:5720-5728. Weaponry Research (+2 per level) and Hilt Binding (+4, not for Cart Revolution)
