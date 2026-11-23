@@ -3,14 +3,13 @@
 ## 2026-11-24 — "Acolyte line — Priest, Monk, High Priest, Champion (plus Acolyte first-job leftovers)" (coordinator)
 
 - ✅ Claim recorded in docs/superpowers/plans/2026-11-24-opus-skills-work.md and committed
-- Acolyte first-job leftovers: Ruwach, Pneuma, Decrease AGI, Signum Crucis
-- Priest
-- Monk
-- High Priest
-- Champion
-- Per job: reference-cited formulas, reference-valued tests, Sonnet review, local commit; no worktrees under C:\rAthena
-Athena
-- Report at the end with merge risks
+- ✅ Acolyte first-job leftovers: Ruwach, Pneuma, Decrease AGI, Signum Crucis (ac69125)
+- ✅ Priest (ac69125, review fixes 716a97f; ⚠️ no ally targeting in rules, revive only this fight's dead, Sanctuary no monster heal, Benedictio by row, Lex Aeterna no expiry)
+- ✅ Monk (df55cb0, review fixes 2c74388; ⚠️ Body Relocation skip list; sphere expiry, Asura fail-path SP lock, Combo Finish splash, Steel Body move speed not modelled)
+- ✅ High Priest (b69a1b6; ⚠️ Basilica skip list; Meditatio rest share tuning 12)
+- ✅ Champion (f532f3d, review fixes 2c74388)
+- ✅ Per job: reference-cited formulas, reference-valued tests, Sonnet review, local commit; workers in .wt/ inside this workspace, removed after (coverage 558e4d6; 1,744 passed / 1 todo)
+- ✅ Report at the end with merge risks (plan file "Acolyte line results")
 
 ## 2026-11-24 — "stage 5 skill effects for the Archer, Merchant and Thief job lines (Opus)" (coordinator)
 

@@ -176,3 +176,47 @@ The coordinator moved stage 5 Task 9 (Acolyte line) from Codex to this branch; C
 
 Skip list in these trees: AL_TELEPORT, AL_WARP, AL_HOLYWATER, MO_BODYRELOCATION, HP_BASILICA. Worker worktrees, if
 any, live under this workspace (`.wt/`, excluded), never under `C:\rAthena`.
+
+## Acolyte line results — 2026-11-24
+
+Built by two Opus workers in `.wt/priest` (Acolyte leftovers, Priest, High Priest) and `.wt/monk` (Monk, Champion)
+inside this workspace, cherry-picked here; both worktrees, their junctions and branches were removed afterwards.
+Sonnet reviewed each job; every finding was checked against the reference and fixed.
+
+| Commit | What |
+|---|---|
+| ac69125 | Acolyte leftovers (AL_RUWACH, AL_PNEUMA, AL_DECAGI, AL_CRUCIS) and Priest (incl. ALL_RESURRECTION) |
+| b69a1b6 | High Priest: HP_ASSUMPTIO, HP_MEDITATIO, HP_MANARECHARGE (HP_BASILICA skip list) |
+| 716a97f | Priest review: protection order (Aeterna/Assumptio, Kyrie, then Safety Wall/Pneuma; `beforeCellProtection`), B.S. Sacramenti SP rules (skill.cpp:7951) |
+| df55cb0 | Monk (all but MO_BODYRELOCATION, skip list) |
+| f532f3d | Champion: CH_PALMSTRIKE, CH_TIGERFIST, CH_CHAINCRUSH, CH_SOULCOLLECT |
+| 558e4d6 | Acolyte line coverage test enabled (all four jobs covered exactly once) |
+| 2c74388 | Monk review: Ki Translation refunds the SP really charged; combo skills strike the aimed (Blade Stop) monster; Finger Offensive reports spheres paid as hits; any skill attack ends the combo window (skill.cpp:2410-2430) |
+
+Final tip 2c74388: `pnpm typecheck` exit 0; `pnpm test` **1,744 passed / 1 todo (Mage coverage), 167 files**;
+status benchmark 2.19x. No push, merge or force push.
+
+⚠️ defaults and gaps:
+- No ally targeting in rules (self/enemy only): Heal, buffs and Suffragium have no ally target yet; tests use explicit allies.
+- Resurrection/Redemptio revive only members who died in the current fight; Sanctuary does not heal monsters;
+  B.S. Sacramenti uses the row instead of left/right cells; Lex Aeterna has no expiry.
+- Tuning (rest-rate rule): `magnificatRestSpBonusBasisPoints` 400, `meditatioRestSpBonusBasisPointsPerLevel` 12,
+  `spiritualCadenceRestBonusBasisPointsPerLevel` 20.
+- Ki Translation goes to the first other party member that can take a sphere; Ki Explosion knocks back/stuns every
+  other enemy (area rule); Blade Stop range by plan.
+- Not modelled: sphere expiry, Asura's fail-path SP lock (skill.cpp:5190), Combo Finish splash, Steel Body move speed.
+
+Merge risks vs codex-parallel (shared hub edits):
+- `skills/registry.ts`: `usableOn(caster,target,enc?,level?)`; Monk hooks `sphereCost`/`castMs`/`delayMs`; `SkillContext.spheresPaid`.
+- `skills/pipeline.ts`: passes enc+level to `usableOn`; Benedictio ensemble skip; sphere hooks and `sphereCost`
+  export; Blade Stop allowed skills; `weaponHit` `hits`/`extra`; `reportSkillDamage` `hits` arg and central Combo end;
+  attack-ready time only grows.
+- `fight/damage.ts` `hurt()`: status pass before cell protection, then `zoneHit`, then the rest;
+  `statuses/registry.ts` `beforeCellProtection`.
+- `combat/skill-use.ts` (`constantAddition`, `pierceFactor`, `sphereDamage`), `combat/physical.ts` (Asura flat,
+  Investigate pierce, sphere +3), `combat/defense.ts` (Steel Body).
+- `skills/passives.ts` `registerAttackReplacement`/`runAttackReplacements`; `fight/step.ts` Triple Attack before
+  normal attacks, next-turn times only grow.
+- `rules/rest.ts` (Magnificat, Meditatio, Spiritual Cadence, Fury/Asura SP lock), `derive/derived.ts` (Meditatio max SP),
+  `fight/world.ts` + `engine/fight-world.ts` (`loseBaseExp`), `skills/acolyte.ts` (exported `healAmount`),
+  `statuses/jobs/acolyte.ts`, `tuning.ts`, `skills/all.ts`, `skills/coverage.test.ts`.
