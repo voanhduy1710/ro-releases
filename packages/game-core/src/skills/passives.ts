@@ -51,3 +51,19 @@ export function passiveAttackLanded(step:FightStep,self:Combatant,target:Combata
   if(self.kind!=='player'||self.skills===undefined) return
   for(const [id,handler] of landed){const level=self.skills[id] ?? 0;if(level>0&&target.hp>0)handler.attackLanded!(level,step,self,target,hit)}
 }
+
+type AttackReplacement=(level:number,step:FightStep,self:Combatant,target:Combatant)=>boolean
+const attackReplacements=new Map<number,AttackReplacement>()
+/** A learned skill that may take the place of a normal attack (Triple Attack, battle.cpp:7267-7285); true: it did. */
+export function registerAttackReplacement(skillId:number,replace:AttackReplacement):void {attackReplacements.set(skillId,replace)}
+/** Called by the fight before a player's normal attack rolls anything, after the target's own interceptions. */
+export function runAttackReplacements(step:FightStep,self:Combatant,target:Combatant):boolean {
+  if(self.kind!=='player'||self.skills===undefined) return false
+  for(const [id,replace] of attackReplacements){
+    const level=self.skills[id] ?? 0
+    let replaced=false
+    if(level>0) runSkillHandler(step,id,()=>{replaced=replace(level,step,self,target)})
+    if(replaced) return true
+  }
+  return false
+}

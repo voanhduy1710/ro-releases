@@ -34,6 +34,12 @@ export const tuning = {
   magnificatRestSpBonusBasisPoints: 400,
   /** Builder's call (plan rest-rate rule): Meditatio's +3% SP regeneration per level (status.cpp:5296-5299) is 3% of the 400 basis-point rest rate per level. */
   meditatioRestSpBonusBasisPointsPerLevel: 12,
+  /**
+   * Builder's call (plan rest rule): Spiritual Cadence's sitting regeneration (`lv × 4 + lv × max HP / 500` HP and
+   * `lv × 2 + lv × max SP / 500` SP every 10 s, status.cpp:5328-5342) has the same per-level share of the maximum as
+   * Increase HP / SP Recovery, so it adds the same to both rest shares per level.
+   */
+  spiritualCadenceRestBonusBasisPointsPerLevel: 20,
   /** Builder's call: a fight that lasts this long in game time ends as a retreat with no reward. */
   fightTimeLimitMs: 600_000,
 

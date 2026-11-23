@@ -63,6 +63,8 @@ export function castMsOf(caster: Combatant, skill: Skill, level: number): number
     const general = modifierExactly(caster.bonuses, 'castTimePercent', 'All') - (statusValue(caster,'Poembragi',0) ?? 0)
     if (general !== 0) time *= Math.fround(1 - Math.fround(-general / 100))
   }
+  const own=skillHandler(skill.id)?.castMs
+  if (own !== undefined) time = own(caster, level, Math.trunc(time))
   if (hasStatus(caster,'Memorize')) time -= time * 50 / 100
   const slow=statusValue(caster,'Slowcast',0)
   if (slow !== undefined) time += time * slow / 100
@@ -78,6 +80,8 @@ export function castMsOf(caster: Combatant, skill: Skill, level: number): number
  */
 export function afterCastDelayMs(caster: Combatant, skill: Skill, level: number): number {
   let time = skill.afterCastDelay[level - 1] ?? 0
+  const own=skillHandler(skill.id)?.delayMs
+  if (own !== undefined) time = own(caster, level, time)
   if (caster.kind === 'player') {
     const change = bonusValue(caster.bonuses, 'skillDelayPercent') - (statusValue(caster,'Poembragi',1) ?? 0)
     if (change !== 0) time *= Math.fround(1 - Math.fround(Math.min(-change, 100) / 100))
@@ -129,6 +133,15 @@ export function itemNeed(caster: Combatant, skill: Skill, itemId: number, amount
   if (!GEMSTONES.has(itemId) || caster.kind !== 'player' || !(hasStatus(caster, 'Intoabyss') || hasBonus(caster.bonuses, 'noGemstones'))) return amount
   return skill.aegisName === 'SA_ABRACADABRA' || skill.aegisName === 'HW_GANBANTEIN' ? Math.max(1, amount - 1) : 0
 }
+
+/** Spirit spheres one use needs and pays: the listed cost, or the skill's own rule (`SkillHandler.sphereCost`). */
+export function sphereCost(caster: Combatant, skill: Skill, level: number): number {
+  const listed=skill.requires.spiritSphereCost[level-1] ?? 0
+  return skillHandler(skill.id)?.sphereCost?.(caster,level,listed) ?? listed
+}
+
+/** ref: status.cpp:2122-2142: under Blade Stop only these skills, one more per level from level 2, may be used. */
+const BLADE_STOP_SKILLS = ['MO_FINGEROFFENSIVE', 'MO_INVESTIGATE', 'MO_CHAINCOMBO', 'MO_EXTREMITYFIST']
 
 /** Handler vals are zero-based reference val2/val3 values; status level remains the separate level field. */
 function statusValue(caster:Combatant,name:string,index:number):number|undefined {
@@ -183,6 +196,8 @@ export function skillProblem(
   if (caster.hp<=0) return 'state'
   if (hasStatus(caster,'Silence')) return 'silenced'
   if (statusBlocks(caster,data,'NoCast')) return 'state'
+  const bladeStop=statusEntry(caster.statuses,'Bladestop')?.[1]
+  if (bladeStop!==undefined && !BLADE_STOP_SKILLS.slice(0,Math.max(0,bladeStop.level-1)).includes(skill.aegisName)) return 'state'
   if (hasStatus(caster,'Hiding') && !skill.flags.includes('AllowWhenHidden')) return 'state'
   // ref: status.cpp:2210: nothing but Chase Walk itself while chase walking.
   if (hasStatus(caster,'Chasewalk') && skill.aegisName!=='ST_CHASEWALK') return 'state'
@@ -200,7 +215,7 @@ export function skillProblem(
   if ((caster.cooldowns?.[skill.id] ?? 0) > enc.nowMs) return 'cooldown'
 
   const requires = skill.requires
-  const spheres=requires.spiritSphereCost[level-1] ?? 0
+  const spheres=sphereCost(caster,skill,level)
   if ((caster.spheres ?? 0)<(spheres<0?1:spheres)) return 'spheres'
   if (requires.statuses.some(name=>!hasStatus(caster,name))) return 'status'
   if (requiredItems(skill,level).some(item=>(character.carried[item.itemId] ?? 0)<itemNeed(caster,skill,item.itemId,item.amount))) return 'item'
@@ -220,14 +235,14 @@ export function skillProblem(
   }
 
   if (aimOf(skill, action) === 'self') {
-    try{return handler.usableOn?.(caster,caster,enc)===false?'wrongTarget':null}
+    try{return handler.usableOn?.(caster,caster,enc,level)===false?'wrongTarget':null}
     catch{onFailure?.(skill.id);return 'handlerFailed'}
   }
   const target = castTarget ?? pickTarget(enc, caster, data, isArea(skill,level))
   if (target === null) return 'noTarget'
   if(!canBeTargeted(enc,caster,target,(skill.splashArea[level-1] ?? 0)!==0 || skill.unit!==null,data)) return 'noTarget'
   if(handler.usableOn!==undefined){
-    try {if(!handler.usableOn(caster,target,enc)) return 'wrongTarget'}
+    try {if(!handler.usableOn(caster,target,enc,level)) return 'wrongTarget'}
     catch {onFailure?.(skill.id);return 'handlerFailed'}
   }
   return inReach(enc, target, skillReachCells(skill, level, caster), enc.nowMs, data) ? null : 'outOfReach'
@@ -322,8 +337,8 @@ function landSkill(
   caster.sp -= cost.sp
   caster.hp -= cost.hp
   if (cost.zeny > 0) world.spendZeny(cost.zeny)
-  const spheres=skill.requires.spiritSphereCost[cast.level-1] ?? 0
-  if(spheres!==0) caster.spheres=spheres<0?0:(caster.spheres ?? 0)-spheres
+  const spheres=sphereCost(caster,skill,cast.level),heldSpheres=caster.spheres ?? 0
+  if(spheres!==0) caster.spheres=spheres<0?0:heldSpheres-spheres
   for(const item of requiredItems(skill,cast.level)){const amount=itemNeed(caster,skill,item.itemId,item.amount);if(amount>0)world.takeCarried(caster.id,item.itemId,amount)}
   const cooldown = skill.cooldown[cast.level - 1] ?? 0
   if (cooldown > 0) caster.cooldowns = { ...caster.cooldowns, [skill.id]: atMs + cooldown }
@@ -350,11 +365,13 @@ function landSkill(
     nowMs: atMs,
     emit: (event) => step.events?.push(event),
     refundItem:(itemId,amount)=>world.giveCarried?.(caster.id,itemId,amount),
-    step
+    step,
+    ...(spheres===0?{}:{spheresPaid:spheres<0?heldSpheres:spheres})
   }))
 
   const nextAt = Math.max(atMs + afterCastDelayMs(caster, skill, cast.level), freeAt)
-  caster.attackReadyAtMs = Math.max(cast.startedAtMs + caster.attackDelayMs, nextAt)
+  // Attack delays only ever grow (unit.cpp:1969-1972): a combo the handler started keeps its own.
+  caster.attackReadyAtMs = Math.max(cast.startedAtMs + caster.attackDelayMs, nextAt, caster.attackReadyAtMs ?? 0)
   if (caster.hp > 0) enc.next[caster.id] = nextAt
 }
 
@@ -411,7 +428,11 @@ export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boo
 export function weaponHit(
   ctx: SkillContext,
   target: Combatant,
-  options: { ratioPercent: number; hitPercent?: number; flatBonus?: number;fixedDamage?:number;defenseBeforeRatio?:boolean;ignoreFlee?:boolean;outcome?:{hit:boolean};usesAmmo?:boolean }
+  options: { ratioPercent: number; hitPercent?: number; flatBonus?: number;fixedDamage?:number;defenseBeforeRatio?:boolean;ignoreFlee?:boolean;outcome?:{hit:boolean};usesAmmo?:boolean
+    /** Hit count in place of the skill's listed one (Finger Offensive: one per sphere paid). */
+    hits?: number
+    /** Monk skill parts of the damage rules (`SkillUse`). */
+    extra?: Pick<SkillUse,'constantAddition'|'pierceFactor'|'sphereDamage'> }
 ): number {
   // An `ignoreFlee` skill lands after the perfect-hit roll (battle.cpp:3242-3253, NK_IGNOREFLEE).
   const hit = rollToHit(ctx.caster, target, ctx.rng, { ...(options.hitPercent === undefined ? {} : { percent: options.hitPercent }), ...(options.ignoreFlee === true ? { always: true } : {}) })
@@ -420,8 +441,9 @@ export function weaponHit(
     skillId: ctx.skill.id,
     level: ctx.level,
     ratioPercent: options.ratioPercent,
-    hits: hitCountOf(ctx),
+    hits: options.hits ?? hitCountOf(ctx),
     element: elementOf(ctx),
+    ...options.extra,
     ...(options.flatBonus === undefined ? {} : { flatBonus: options.flatBonus }),
     ...(options.fixedDamage===undefined?{}:{fixedDamage:options.fixedDamage}),
     ...(options.defenseBeforeRatio===undefined?{}:{defenseBeforeRatio:options.defenseBeforeRatio}),

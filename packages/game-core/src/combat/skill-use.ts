@@ -38,4 +38,10 @@ export type SkillUse = {
   hybridPhysical?:boolean
   /** Added after the MATK ratio and before gear/MDEF (Fire Pillar, battle.cpp:5999-6000). */
   magicFlatBonus?:number
+  /** Weapon skills: added right after the ratio (`battle_calc_skill_constant_addition`, battle.cpp:5467-5468; Asura Strike). */
+  constantAddition?:number
+  /** Weapon skills: defence becomes `factor × (hard + soft)` percent of the damage (`is_attack_piercing`, battle.cpp:3167-3168, 4873-4876; Investigate 2). */
+  pierceFactor?:number
+  /** Spirit sphere bonus in place of `3 × spheres held` (battle_get_spiritball_damage, battle.cpp:3600-3633; Finger Offensive). */
+  sphereDamage?:number
 }

@@ -24,6 +24,8 @@ export type SkillContext = {
   step: FightStep
   /** Refund an item cost already paid by this cast; absent in contexts that paid none. */
   refundItem?(itemId:number,amount:number):void
+  /** Spirit spheres this use paid (Finger Offensive hits once per sphere); absent when none were paid. */
+  spheresPaid?:number
 }
 
 /** The behaviour of one active skill, registered under its id (contract A5). */
@@ -33,7 +35,13 @@ export type SkillHandler = {
    * Left out: the skill can be aimed at anyone it is aimed at. Heal says no to a living enemy that is not Undead.
    * `enc` lets a skill look at the rest of the fight (Resurrection needs a fallen member).
    */
-  usableOn?(caster: Combatant, target: Combatant, enc?: Encounter): boolean
+  usableOn?(caster: Combatant, target: Combatant, enc?: Encounter, level?: number): boolean
+  /** Spheres this use needs and pays, from the listed cost (skill_get_requirement, skill.cpp:9986-10019). */
+  sphereCost?(caster: Combatant, level: number, listed: number): number
+  /** The cast after DEX and gear, before statuses (unit.cpp:2380-2393); 0 casts at once. */
+  castMs?(caster: Combatant, level: number, ms: number): number
+  /** The after-cast delay before gear and Bragi, from the listed one (skill_delayfix, skill.cpp:10401-10413). */
+  delayMs?(caster: Combatant, level: number, listed: number): number
 }
 
 const active = new Map<number, SkillHandler>()

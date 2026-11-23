@@ -122,12 +122,14 @@ export function physicalDamageByHand(
     // Normal attacks and Auto Counter only (battle.cpp:4435-4440: Poison React's boost).
     +(skill===undefined||skill.skillId===61?statusNormalRatioBonus(attacker.statuses):0)
   if(ratio!==100) right=Math.trunc(right*ratio/100)
+  if (skill?.constantAddition !== undefined) right += skill.constantAddition
   if (skill !== undefined) {
     right = addPercent(right, modifierFor(attacker.bonuses, 'skillDamagePercent', skill.skillId))
     right = addPercent(right, -modifierFor(defender.bonuses, 'damageReductionFromSkill', skill.skillId))
   }
   // Statuses that change attack by a percentage: Provoke on the attacker (`battle_attack_sc_bonus`, 4573-4574).
-  const noMastery=skill?.skillId===251||skill?.skillId===480||skill?.skillId===368||skill?.skillId===230
+  // ref: battle.cpp:3393-3418: these skills take no mastery, refine, sphere or attack-percent bonus (Investigate 266, Asura 271).
+  const noMastery=skill?.skillId===251||skill?.skillId===480||skill?.skillId===368||skill?.skillId===230||skill?.skillId===266||skill?.skillId===271
   const attackPercent = skill?.skillId===397||noMastery?100:attackPercentOf(attacker)
   if (attackPercent !== 100) {
     right = Math.trunc((right * attackPercent) / 100)
@@ -144,7 +146,10 @@ export function physicalDamageByHand(
         rightHanded,
         skillIgnoresDefense: flags.includes('IgnoreDefense')
       })
-    if(skill?.defenseBeforeRatio!==true)right = applyDefense(right, defense, modeOf('right'))
+    const rightMode=modeOf('right')
+    // ref: battle.cpp:4873-4876: a piercing skill turns defence into `factor × (hard + soft)` percent unless ignored.
+    if(skill?.pierceFactor!==undefined && rightMode!=='ignore') right=Math.trunc(right*skill.pierceFactor*(defense.hard+defense.soft)/100)
+    else if(skill?.defenseBeforeRatio!==true)right = applyDefense(right, defense, rightMode)
     if (dualLeft) left = applyDefense(left, defense, modeOf('left'))
     // The plain attack's number is always reduced the ordinary way (4877, 4882).
     if (fireBonus) plain = applyDefense(plain, defense, 'reduce')
@@ -184,6 +189,12 @@ export function physicalDamageByHand(
     right = elementFix(right, rightElement, defender, data)
     if (dualLeft) left = elementFix(left, attacker.leftWeapon?.element ?? 'Neutral', defender, data)
   }
+  // ref: battle.cpp:3714-3716 (ATK_ADD): spirit spheres add 3 each to both hands of a player's weapon attack,
+  // after the element table and before the floor at 0.
+  if (isPlayer && !noMastery) {
+    const spheres = skill?.sphereDamage ?? 3 * (attacker.spheres ?? 0)
+    if (spheres !== 0) { right += spheres; if (dualLeft) left += spheres }
+  }
   // The reference leaves the bare right hand of someone with a weapon in the left hand only unfloored, so it can
   // go below 0 there; that hand then simply does nothing here.
   right = Math.max(right, 0)
@@ -207,7 +218,7 @@ export function physicalDamageByHand(
     const percent = watk.vals !== undefined && watk.vals.length >= 2 ? watk.vals[1]! : MAGNUM_BONUS_PERCENT
     right += Math.trunc((Math.max(elementFix(plain, element, defender, data), 0) * percent) / 100)
   }
-  // EXTENSION POINT (stage 5): Star Crumb and Spirit Sphere damage (3709-3717) are added here.
+  // EXTENSION POINT (stage 5): Star Crumb damage (3709-3712) is added here.
   // ref: battle.cpp:5720-5728. Weaponry Research (+2 per level) and Hilt Binding (+4, not for Cart Revolution)
   // add flat attack after the element table.
   if (isPlayer && rightHanded) {
