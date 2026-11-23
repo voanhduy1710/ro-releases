@@ -25,6 +25,13 @@ describe('job skill coverage contract',()=>{
     expect(skillCoverage(loadTestData(),['Hunter','Bard','Dancer','Sniper','Clown','Gypsy'],skipped,later)).toEqual([])
   })
   it.todo('Acolyte: all four jobs covered exactly once')
-  it.todo('Merchant: all four jobs covered exactly once')
+  it('Merchant: all four jobs covered exactly once',()=>{
+    const skipped={MC_IDENTIFY:{},MC_VENDING:{},MC_CHANGECART:{},ALL_BUYING_STORE:{},MC_CARTDECORATE:{},
+      BS_IRON:{},BS_STEEL:{},BS_ENCHANTEDSTONE:{},BS_ORIDEOCON:{},BS_DAGGER:{},BS_SWORD:{},BS_TWOHANDSWORD:{},BS_AXE:{},BS_MACE:{},BS_KNUCKLE:{},BS_SPEAR:{},
+      BS_REPAIRWEAPON:{},BS_GREED:{},BS_ADRENALINE2:{},
+      AM_PHARMACY:{},AM_TWILIGHT1:{},AM_TWILIGHT2:{},AM_TWILIGHT3:{},AM_BERSERKPITCHER:{},AM_REST:{},CR_CULTIVATION:{}}
+    const stage6=['AM_CALLHOMUN','AM_RESURRECTHOMUN','AM_BIOETHICS','AM_CANNIBALIZE','AM_SPHEREMINE','WS_WEAPONREFINE','BS_FINDINGORE']
+    expect(skillCoverage(loadTestData(),['Blacksmith','Alchemist','Whitesmith','Creator'],skipped,stage6)).toEqual([])
+  })
   it.todo('Thief: all four jobs covered exactly once')
 })
