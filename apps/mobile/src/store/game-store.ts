@@ -8,6 +8,7 @@ import {
   type Command,
   type CommandError,
   type GameData,
+  type GameEvent,
   type GameState,
   type PartyId
 } from '@ro-idle/game-core'
@@ -43,6 +44,12 @@ export interface GameStore {
   step(realDtMs: number): void
   /** Plays whole milliseconds of game time without events: for making up time away. */
   skip(gameMs: number): void
+  /**
+   * Stage 7: plays whole milliseconds with nobody watched (every party by rates) and returns the summary events
+   * (`partyHeld`, `restockFailed`, …). The web build calls it once a second while the page is hidden (a minimised
+   * exe keeps playing). The feed is left as it was.
+   */
+  stepUnwatched(gameMs: number): readonly GameEvent[]
   /**
    * The same as `skip` (the engine's `stepCatchUp` is `advance` with nobody watched: the very same state), and adds
    * what the parties did to `awaySummary`. Used by the app's away path.
@@ -121,6 +128,14 @@ export function createGameStore(
       const whole = Math.floor(gameMs)
       if (!(whole > 0)) return
       set({ state: engine.advance(get().state, data, whole, [], { collectEvents: false }).state })
+    },
+
+    stepUnwatched(gameMs) {
+      const whole = Math.floor(gameMs)
+      if (!(whole > 0)) return []
+      const { state, events } = engine.advance(get().state, data, whole, [])
+      set({ state })
+      return events
     },
 
     catchUpSkip(gameMs) {

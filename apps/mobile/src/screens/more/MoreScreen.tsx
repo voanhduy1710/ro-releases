@@ -1,11 +1,13 @@
 import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { onlineSave } from '../../online/app-online.ts'
 import { SaveSection } from '../../save/SaveSection.tsx'
 import { Scroller } from '../../ui/Scroller.tsx'
 import { colors } from '../../ui/theme.ts'
 import { AboutSection } from './AboutSection.tsx'
 import { DebugSection } from './DebugSection.tsx'
 import { GameSection } from './GameSection.tsx'
+import { OnlineSaveSection } from './OnlineSaveSection.tsx'
 import { RatesSection } from './RatesSection.tsx'
 import { UpdatesSection } from './UpdatesSection.tsx'
 
@@ -17,6 +19,7 @@ export function MoreScreen() {
       <Scroller contentStyle={{ padding: 12, gap: 10 }}>
         <GameSection />
         <SaveSection />
+        <OnlineSaveSection online={onlineSave} />
         <RatesSection />
         <UpdatesSection />
         <AboutSection />

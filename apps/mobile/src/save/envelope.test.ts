@@ -43,4 +43,31 @@ describe('the envelope around a save', () => {
     const newer = { format: 1, savedAtWallMs: 5, appVersion: '9.0.0', saveVersion: version, checksum: textChecksum(`5|9.0.0|${version}|${save}`), save }
     expect(readEnvelope(JSON.stringify(newer))).toMatchObject({ problem: 'newer' })
   })
+
+  it('without an online revision the file is exactly what earlier builds wrote, checksum included', () => {
+    const at = 1_700_000_000_000
+    expect(JSON.parse(file)).toEqual({
+      format: 1,
+      savedAtWallMs: at,
+      appVersion: '0.1.0',
+      saveVersion: CURRENT_SAVE_VERSION,
+      checksum: textChecksum(`${at}|0.1.0|${CURRENT_SAVE_VERSION}|${save}`),
+      save
+    })
+    expect(readEnvelope(file)).toMatchObject({ envelope: { online: null } })
+  })
+
+  it('keeps the online link (stage 7) and notices when any part of it is changed', () => {
+    const online = { account: 'user-1', baseRevision: 12, unanswered: '40:123' }
+    const synced = wrapSave(save, 5, '1.0.0', online)
+    expect(readEnvelope(synced)).toMatchObject({ envelope: { online, save } })
+    expect(readEnvelope(synced.replace('"baseRevision":12', '"baseRevision":13'))).toMatchObject({ problem: 'damaged' })
+    expect(readEnvelope(synced.replace('"account":"user-1"', '"account":"user-2"'))).toMatchObject({ problem: 'damaged' })
+    expect(readEnvelope(synced.replace('"unanswered":"40:123"', '"unanswered":null'))).toMatchObject({ problem: 'damaged' })
+    expect(readEnvelope(synced.replace(/,"online":\{[^}]*\}/, ''))).toMatchObject({ problem: 'damaged' })
+    expect(readEnvelope(synced.replace('"baseRevision":12', '"baseRevision":"12"'))).toMatchObject({ problem: 'damaged' })
+    expect(readEnvelope(synced.replace('"baseRevision":12', '"baseRevision":0'))).toMatchObject({ problem: 'damaged' })
+    const firstUploadLost = { account: 'user-1', baseRevision: null, unanswered: '40:123' }
+    expect(readEnvelope(wrapSave(save, 5, '1.0.0', firstUploadLost))).toMatchObject({ envelope: { online: firstUploadLost } })
+  })
 })

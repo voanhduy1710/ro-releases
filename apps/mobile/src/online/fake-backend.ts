@@ -1,0 +1,135 @@
+import type { GetSaveResult, OnlineBackend, OnlineError, OnlineResult, RemoteSave, SessionInfo, UploadParams } from './backend.ts'
+
+/**
+ * For tests only: an online save server in memory that behaves like `upload_save` / `get_save` in the migration
+ * (revision check, older-format check, one row per account), with knobs to make requests fail.
+ *
+ * - `failNext(kind)`: the next request of any client fails with that kind and does nothing on the server.
+ * - `dropNextResponse()`: the next request IS carried out on the server but its answer is lost (`offline`), like a
+ *   network drop after the server committed.
+ * - `paused`: every request fails with `paused` while true (the free project went to sleep).
+ * - `expireSessions()`: every signed-in client is signed out by the server (the next call says `expired`).
+ * - `put(email, row)`: sets the online save directly, as another device or an older/newer app would have.
+ */
+export interface FakeOnlineServer {
+  /** The server's clock (ISO text comes from it). */
+  nowMs: number
+  paused: boolean
+  /** Every request so far, by name, in order. */
+  requests: string[]
+  accounts: Map<string, string>
+  rows: Map<string, RemoteSave>
+  failNext(kind: OnlineError['kind']): void
+  dropNextResponse(): void
+  expireSessions(): void
+  put(email: string, row: { save: string; saveVersion: number; revision: number; updatedAtMs: number; device?: string }): void
+  /** A device's view of the server: its own session. `signedInAs` starts it signed in. */
+  client(options?: { signedInAs?: string }): OnlineBackend
+}
+
+export function createFakeOnlineServer(options: { accounts?: Record<string, string>; nowMs?: number } = {}): FakeOnlineServer {
+  let failure: OnlineError['kind'] | 'drop' | null = null
+  let sessionEpoch = 0
+  // One revision counter for every row, like the database's `saves_revision_seq`: a revision is never reused.
+  let lastRevision = 0
+  const userIdOf = (email: string): string => `user-${email}`
+
+  const server: FakeOnlineServer = {
+    nowMs: options.nowMs ?? Date.UTC(2026, 10, 20, 14, 0),
+    paused: false,
+    requests: [],
+    accounts: new Map(Object.entries(options.accounts ?? { 'owner@example.com': 'right password' })),
+    rows: new Map(),
+    failNext(kind) {
+      failure = kind
+    },
+    dropNextResponse() {
+      failure = 'drop'
+    },
+    expireSessions() {
+      sessionEpoch += 1
+    },
+    put(email, row) {
+      lastRevision = Math.max(lastRevision, row.revision)
+      server.rows.set(email, {
+        save: row.save,
+        gameClockMs: 0,
+        meta: {
+          revision: row.revision,
+          updatedAt: new Date(row.updatedAtMs).toISOString(),
+          device: row.device ?? 'exe',
+          appVersion: '1.0.0',
+          saveVersion: row.saveVersion,
+          summary: { gameClockMs: 0, characters: 0, totalBaseLevels: 0, zeny: 0 }
+        }
+      })
+    },
+    client(clientOptions = {}) {
+      let session: { email: string; epoch: number } | null =
+        clientOptions.signedInAs === undefined ? null : { email: clientOptions.signedInAs, epoch: sessionEpoch }
+
+      /** Runs one request through the knobs. `work` is the server's side; it runs unless the request fails first. */
+      async function call<T>(name: string, needsSession: boolean, work: (email: string | null) => OnlineResult<T>): Promise<OnlineResult<T>> {
+        server.requests.push(name)
+        const failing = failure
+        failure = null
+        if (server.paused) return { ok: false, error: { kind: 'paused', message: 'HTTP 540' } }
+        if (failing !== null && failing !== 'drop') return { ok: false, error: { kind: failing, message: `fake ${failing}` } }
+        if (needsSession && (session === null || session.epoch !== sessionEpoch)) {
+          session = null
+          return { ok: false, error: { kind: 'expired', message: 'JWT expired' } }
+        }
+        const result = work(session?.email ?? null)
+        if (failing === 'drop') return { ok: false, error: { kind: 'offline', message: 'the connection dropped' } }
+        return result
+      }
+
+      return {
+        signIn: (email, password) =>
+          call<SessionInfo>('signIn', false, () => {
+            if (server.accounts.get(email) !== password) return { ok: false, error: { kind: 'wrongLogin', message: 'Invalid login credentials' } }
+            session = { email, epoch: sessionEpoch }
+            return { ok: true, value: { email, userId: userIdOf(email) } }
+          }),
+        async signOut() {
+          session = null
+        },
+        async session() {
+          return session === null || session.epoch !== sessionEpoch ? null : { email: session.email, userId: userIdOf(session.email) }
+        },
+        getSave: () =>
+          call<GetSaveResult>('getSave', true, (email) => {
+            const row = server.rows.get(email!)
+            const serverNow = new Date(server.nowMs).toISOString()
+            return { ok: true, value: row === undefined ? { row: null, serverNow: null } : { row: structuredClone(row), serverNow } }
+          }),
+        uploadSave: (params: UploadParams, expected) =>
+          call<{ revision: number }>('uploadSave', true, (email) => {
+            const stored = server.rows.get(email!)
+            if (stored === undefined) {
+              if (expected !== null) return { ok: false, error: { kind: 'conflict', message: 'conflict' } }
+            } else {
+              if (params.saveVersion < stored.meta.saveVersion) return { ok: false, error: { kind: 'older_format', message: 'older_format' } }
+              if (expected !== stored.meta.revision) return { ok: false, error: { kind: 'conflict', message: 'conflict' } }
+            }
+            lastRevision += 1
+            const revision = lastRevision
+            server.rows.set(email!, {
+              save: params.save,
+              gameClockMs: params.gameClockMs,
+              meta: {
+                revision,
+                updatedAt: new Date(server.nowMs).toISOString(),
+                device: params.device,
+                appVersion: params.appVersion,
+                saveVersion: params.saveVersion,
+                summary: params.summary
+              }
+            })
+            return { ok: true, value: { revision } }
+          })
+      }
+    }
+  }
+  return server
+}

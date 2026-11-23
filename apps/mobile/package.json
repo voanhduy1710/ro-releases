@@ -10,6 +10,7 @@
     "prepare:web": "setup-skia-web public",
     "web": "pnpm assets:copy && pnpm prepare:web && node scripts/expo-web.mjs start",
     "export:web": "pnpm assets:copy && pnpm prepare:web && node scripts/expo-web.mjs export",
+    "check:web-export": "node scripts/check-web-export.mjs",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

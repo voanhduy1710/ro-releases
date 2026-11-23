@@ -1,5 +1,5 @@
 import { parseSave, serializeSave, type GameState } from '@ro-idle/game-core'
-import { readEnvelope, wrapSave } from './envelope.ts'
+import { readEnvelope, wrapSave, type OnlineLink } from './envelope.ts'
 import type { SaveStorage } from './save-storage.ts'
 
 /**
@@ -12,6 +12,7 @@ import type { SaveStorage } from './save-storage.ts'
  * And two that loading never tries by itself:
  * - `set-aside`: a main file that could not be loaded, kept instead of being written over.
  * - `before-import`: the game an import replaced.
+ * - `before-online-load`: the game a "Load online" replaced (stage 7).
  */
 export const SAVE_FILES = {
   current: 'current',
@@ -19,7 +20,8 @@ export const SAVE_FILES = {
   previous: 'previous',
   backups: ['backup-1', 'backup-2', 'backup-3'],
   setAside: 'set-aside',
-  beforeImport: 'before-import'
+  beforeImport: 'before-import',
+  beforeOnlineLoad: 'before-online-load'
 } as const
 
 const LOAD_ORDER: readonly string[] = [SAVE_FILES.current, SAVE_FILES.temp, SAVE_FILES.previous, ...SAVE_FILES.backups]
@@ -37,21 +39,27 @@ export type PassedOver = { file: string; why: 'damaged' | 'invalid' | 'unreadabl
 export type LoadOutcome =
   /** No save at all: a first start. */
   | { kind: 'none' }
-  | { kind: 'loaded'; state: GameState; savedAtWallMs: number; from: string; passedOver: PassedOver[] }
+  | { kind: 'loaded'; state: GameState; savedAtWallMs: number; from: string; passedOver: PassedOver[]; online: OnlineLink | null }
   /**
    * There are save files and none may be used: one is from a newer version of the game, or all are unreadable.
    * Nothing was changed, and nothing must be written until the player has decided.
    */
   | { kind: 'blocked'; reason: 'newerVersion' | 'unreadable'; passedOver: PassedOver[] }
 
-/** `replacing`: the game being saved replaces another one (an import), which is kept as `before-import`. */
-export type WriteMode = 'normal' | 'replacing'
+/**
+ * `replacing`: the game being saved replaces another one (an import), which is kept as `before-import`.
+ * `replacingOnline`: the same for a game loaded from the online save; the old one is kept as `before-online-load`.
+ */
+export type WriteMode = 'normal' | 'replacing' | 'replacingOnline'
 
 export interface SaveFile {
   /** Finds the newest save that can be used. Never throws and never writes. */
   load(): Promise<LoadOutcome>
-  /** Saves the game. Resolves with the save text when the main file holds it for certain; rejects otherwise. */
-  write(state: GameState, savedAtWallMs: number, mode?: WriteMode): Promise<string>
+  /**
+   * Saves the game. Resolves with the save text when the main file holds it for certain; rejects otherwise.
+   * `online`: the online save the game descends from, kept in the file (null: never synced).
+   */
+  write(state: GameState, savedAtWallMs: number, mode?: WriteMode, online?: OnlineLink | null): Promise<string>
   /** The game an import replaced, if it is still there and can be used. */
   loadBeforeImport(): Promise<GameState | null>
   /** The text of the newest save file as it lies on the device, for the player to copy when it cannot be loaded. */
@@ -60,7 +68,7 @@ export interface SaveFile {
 
 type Judged =
   | { kind: 'missing' }
-  | { kind: 'good'; state: GameState; savedAtWallMs: number }
+  | { kind: 'good'; state: GameState; savedAtWallMs: number; online: OnlineLink | null }
   | { kind: 'newer' }
   | { kind: 'bad'; why: PassedOver['why']; detail: string }
 
@@ -90,7 +98,7 @@ export function createSaveFile(storage: SaveStorage, appVersion: string): SaveFi
     const opened = readEnvelope(text)
     if ('problem' in opened) return opened.problem === 'newer' ? { kind: 'newer' } : { kind: 'bad', why: 'damaged', detail: opened.detail }
     const parsed = parseSave(opened.envelope.save)
-    if ('state' in parsed) return { kind: 'good', state: parsed.state, savedAtWallMs: opened.envelope.savedAtWallMs }
+    if ('state' in parsed) return { kind: 'good', state: parsed.state, savedAtWallMs: opened.envelope.savedAtWallMs, online: opened.envelope.online }
     return parsed.error === 'newerVersion' ? { kind: 'newer' } : { kind: 'bad', why: 'invalid', detail: `${parsed.error}: ${parsed.detail}` }
   }
 
@@ -140,7 +148,7 @@ export function createSaveFile(storage: SaveStorage, appVersion: string): SaveFi
         if (judged.kind === 'newer') return { kind: 'blocked', reason: 'newerVersion', passedOver }
         if (judged.kind === 'good') {
           mainGood = file === SAVE_FILES.current
-          return { kind: 'loaded', state: judged.state, savedAtWallMs: judged.savedAtWallMs, from: file, passedOver }
+          return { kind: 'loaded', state: judged.state, savedAtWallMs: judged.savedAtWallMs, from: file, passedOver, online: judged.online }
         }
         // Set aside only what was read and found broken; a file that would not open may be fine the next time.
         if (file === SAVE_FILES.current && judged.why !== 'unreadable') setAsideDue = true
@@ -150,9 +158,9 @@ export function createSaveFile(storage: SaveStorage, appVersion: string): SaveFi
       return passedOver.length > 0 ? { kind: 'blocked', reason: 'unreadable', passedOver } : { kind: 'none' }
     },
 
-    async write(state, savedAtWallMs, mode = 'normal') {
+    async write(state, savedAtWallMs, mode = 'normal', online = null) {
       const save = serializeSave(state)
-      const text = wrapSave(save, savedAtWallMs, appVersion)
+      const text = wrapSave(save, savedAtWallMs, appVersion, online)
 
       if (setAsideDue) {
         await storage.move(SAVE_FILES.current, SAVE_FILES.setAside)
@@ -165,8 +173,8 @@ export function createSaveFile(storage: SaveStorage, appVersion: string): SaveFi
       // 2. The old save moves on. From here `current` is in question; the temporary file is the newest save.
       if (mainGood) {
         mainGood = false
-        if (mode === 'replacing') {
-          await storage.move(SAVE_FILES.current, SAVE_FILES.beforeImport)
+        if (mode === 'replacing' || mode === 'replacingOnline') {
+          await storage.move(SAVE_FILES.current, mode === 'replacing' ? SAVE_FILES.beforeImport : SAVE_FILES.beforeOnlineLoad)
         } else {
           if (sinceBackup === null || sinceBackup >= SAVES_PER_BACKUP) {
             await shiftBackups()

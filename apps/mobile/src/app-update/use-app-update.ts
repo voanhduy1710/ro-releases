@@ -1,6 +1,7 @@
 import Constants from 'expo-constants'
 import { useEffect, useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
+// Import this module without the file extension: the web build (the exe) takes `use-app-update.web.ts`.
 // Metro selects .web.ts for the browser; preferences use a separate storage key from saves.
 import { deviceStorage } from '../save/device-storage'
 import { createGithubReleaseSource } from './github-release-source.ts'
@@ -19,6 +20,9 @@ export const updateChecker = createUpdateChecker({
   read: () => deviceStorage.read('update-preferences'), write: (text) => deviceStorage.write('update-preferences', text),
   setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>)
 })
+
+/** The exe's installer (`use-app-update.web.ts`); the phone installs the APK instead. */
+export const desktopInstall: ((onProgress: (fraction: number) => void) => Promise<void>) | null = null
 
 export function useUpdateSnapshot() {
   return useSyncExternalStore(updateChecker.subscribe, updateChecker.getSnapshot, updateChecker.getSnapshot)

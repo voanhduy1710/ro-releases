@@ -17,6 +17,10 @@
       "bundler": "metro",
       "output": "single"
     },
-    "plugins": ["expo-router", "./plugins/android-release-signing.js"]
+    "plugins": ["expo-router", "./plugins/android-release-signing.js"],
+    "extra": {
+      "supabaseUrl": "",
+      "supabaseAnonKey": ""
+    }
   }
 }

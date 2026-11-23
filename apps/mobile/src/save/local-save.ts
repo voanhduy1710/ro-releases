@@ -2,6 +2,7 @@ import type { GameState } from '@ro-idle/game-core'
 import type { StoreApi } from 'zustand/vanilla'
 import { elapsedSince } from '../store/elapsed.ts'
 import { createSaver, type SaveResult } from './autosave.ts'
+import type { OnlineLink } from './envelope.ts'
 import { importSave } from './export-import.ts'
 import { SAVE_FILES, createSaveFile, type PassedOver } from './save-file.ts'
 import type { SaveStatus } from './save-status.ts'
@@ -53,6 +54,20 @@ export interface LocalSave {
   /** The app came to the front, or left it. */
   foreground(): void
   background(): Promise<SaveResult>
+  /** How the game on this device stands to the online save (stage 7); null: never synced. */
+  onlineLink(): OnlineLink | null
+  /**
+   * The link changed (an upload worked, or its answer was lost): remembered at once and written to the device
+   * with a save made now.
+   */
+  setOnlineLink(link: OnlineLink | null): Promise<SaveResult>
+  /**
+   * Replaces the game with one loaded from the online save. The game being played is saved first and kept as
+   * `before-online-load`; the new game is written with `link` and stamped `gapMs` before now (the time it still
+   * has to make up, so a restart before that is done makes it up again), and only then swapped in. When any
+   * write fails nothing has been replaced.
+   */
+  replaceWithOnline(state: GameState, link: OnlineLink, gapMs: number): Promise<Done>
 }
 
 const WHY: Record<PassedOver['why'], string> = {
@@ -65,9 +80,11 @@ const WHY: Record<PassedOver['why'], string> = {
 export function createLocalSave(deps: LocalSaveDeps): LocalSave {
   const { status, game } = deps
   const file = createSaveFile(deps.storage, deps.appVersion)
+  // How the game stands to the online save (stage 7). Read from the file at the start, set by online save.
+  let link: OnlineLink | null = null
 
   const saver = createSaver({
-    write: (state, savedAtWallMs, mode) => file.write(state, savedAtWallMs, mode),
+    write: (state, savedAtWallMs, mode, online) => file.write(state, savedAtWallMs, mode, online === undefined ? link : online),
     getState: game.getState,
     heldBy() {
       const { phase } = status.getState()
@@ -87,9 +104,19 @@ export function createLocalSave(deps: LocalSaveDeps): LocalSave {
     }
   })
 
-  /** Saves `state` over the game on the device, then swaps it in; the game it replaces is kept. */
+  /**
+   * Saves `state` over the game on the device, then swaps it in; the game it replaces is kept. An imported game
+   * does not descend from the online save: it is written with no online link, so the next upload asks first.
+   */
   async function replaceGame(state: GameState, failure: string): Promise<Done> {
-    const written = await saver.replaceWith(state, () => game.replaceState(state))
+    const written = await saver.replaceWith(
+      state,
+      () => {
+        link = null
+        game.replaceState(state)
+      },
+      { online: null }
+    )
     if (written.kind !== 'saved') return { ok: false, message: failure }
     status.setState({ canUndoImport: true })
     return { ok: true }
@@ -112,6 +139,7 @@ export function createLocalSave(deps: LocalSaveDeps): LocalSave {
       }
 
       const gapMs = elapsedSince(outcome.savedAtWallMs, deps.nowMs())
+      link = outcome.online
       game.replaceState(outcome.state)
       // The loaded game is what the device holds; writing it back now would stamp it with this moment and lose the gap.
       saver.noteSaved(outcome.state)
@@ -171,6 +199,31 @@ export function createLocalSave(deps: LocalSaveDeps): LocalSave {
     },
 
     foreground: () => saver.foreground(),
-    background: () => saver.background()
+    background: () => saver.background(),
+
+    onlineLink: () => link,
+
+    setOnlineLink(next) {
+      link = next
+      return saver.saveNow({ force: true })
+    },
+
+    async replaceWithOnline(state, next, gapMs) {
+      if (status.getState().phase !== 'ready') return { ok: false, message: 'Loading is off until the save on this device has been dealt with.' }
+      // First the game being replaced, as it is now: that is what `before-online-load` must keep.
+      const kept = await saver.saveNow({ force: true })
+      if (kept.kind === 'notNow') return { ok: false, message: kept.why }
+      if (kept.kind === 'failed') return { ok: false, message: 'Your current game could not be saved first, so nothing was replaced.' }
+      const written = await saver.replaceWith(
+        state,
+        () => {
+          link = next
+          game.replaceState(state)
+        },
+        { mode: 'replacingOnline', online: next, savedAtWallMs: deps.nowMs() - Math.max(0, gapMs) }
+      )
+      if (written.kind !== 'saved') return { ok: false, message: 'The online game could not be written to this device, so nothing was replaced.' }
+      return { ok: true }
+    }
   }
 }

@@ -405,5 +405,10 @@ export const tuning = {
    * attempt; a fight that wipes leaves it no weaker for the next. It is the only value built: each boss fight
    * begins with a fresh boss (bosses/hunt.ts), and no boss HP is kept between fights.
    */
-  bossHealsBetweenFights: true
+  bossHealsBetweenFights: true,
+  /**
+   * Builder's call (stage 7 Task 5, `ONLINE_AUTOSAVE_INTERVAL_MS`): while signed in, the game is uploaded to the
+   * online save every 20 minutes (design 8 says every 15 to 30), plus on leaving the app and on quitting the exe.
+   */
+  onlineAutosaveIntervalMs: 1_200_000
 } as const

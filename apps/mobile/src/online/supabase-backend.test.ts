@@ -1,0 +1,229 @@
+import { describe, expect, it } from 'vitest'
+import { readOnlineConfig } from './online-config.ts'
+import { createMemorySessionStore } from './session-store.ts'
+import { createSupabaseBackend } from './supabase-backend.ts'
+
+const URL_ = 'https://abcdefghijklmnopqrst.supabase.co'
+const KEY = 'publishable-test-key'
+const NOW = Date.UTC(2026, 10, 20, 14, 0)
+
+type Call = { url: string; method: string; headers: Record<string, string>; body: unknown }
+type Reply = { status: number; body?: unknown } | 'network-error'
+
+/** A fetch that never touches the network: answers from `replies` in order and records every call. */
+function mockFetch(replies: Reply[]) {
+  const calls: Call[] = []
+  const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({
+      url: String(input),
+      method: init?.method ?? 'GET',
+      headers: { ...(init?.headers as Record<string, string>) },
+      body: init?.body === undefined ? undefined : JSON.parse(String(init.body))
+    })
+    const reply = replies.shift()
+    if (reply === undefined) throw new Error('unexpected request')
+    if (reply === 'network-error') throw new TypeError('Failed to fetch')
+    const text = reply.body === undefined ? '' : typeof reply.body === 'string' ? reply.body : JSON.stringify(reply.body)
+    return new Response(text, { status: reply.status })
+  }) as typeof fetch
+  return { calls, fetchFn }
+}
+
+const session = (overrides: Partial<{ accessToken: string; refreshToken: string; expiresAtMs: number; email: string; userId: string }> = {}) =>
+  JSON.stringify({ accessToken: 'access-1', refreshToken: 'refresh-1', expiresAtMs: NOW + 3_600_000, email: 'owner@example.com', userId: 'user-1', ...overrides })
+
+function backend(replies: Reply[], stored: string | null = session()) {
+  const { calls, fetchFn } = mockFetch(replies)
+  const store = createMemorySessionStore(stored)
+  const api = createSupabaseBackend({ url: `${URL_}/`, anonKey: KEY, fetch: fetchFn, sessionStore: store, nowMs: () => NOW })
+  return { api, calls, store }
+}
+
+const tokenAnswer = { access_token: 'access-2', refresh_token: 'refresh-2', expires_in: 3600, expires_at: NOW / 1000 + 3600, user: { id: 'user-1', email: 'owner@example.com' } }
+const row = {
+  save: 'SAVE-TEXT',
+  save_version: 3,
+  game_clock_ms: 1234,
+  device: 'exe',
+  app_version: '1.0.0',
+  summary: { gameClockMs: 1234, characters: 2, totalBaseLevels: 30, zeny: 50 },
+  revision: 4,
+  updated_at: '2026-11-20T13:00:00+00:00',
+  server_now: '2026-11-20T14:00:00+00:00'
+}
+const params = { save: 'S', saveVersion: 3, gameClockMs: 9, device: 'phone', appVersion: '1.0.0', summary: { gameClockMs: 9, characters: 1, totalBaseLevels: 1, zeny: 0 } }
+
+describe('Supabase adapter: request shapes', () => {
+  it('signs in with GoTrue password grant and keeps the session', async () => {
+    const { api, calls, store } = backend([{ status: 200, body: tokenAnswer }], null)
+    expect(await api.signIn('owner@example.com', 'pw')).toEqual({ ok: true, value: { email: 'owner@example.com', userId: 'user-1' } })
+    expect(calls[0]).toMatchObject({
+      url: `${URL_}/auth/v1/token?grant_type=password`,
+      method: 'POST',
+      headers: { apikey: KEY, 'Content-Type': 'application/json' },
+      body: { email: 'owner@example.com', password: 'pw' }
+    })
+    expect(JSON.parse(store.text!)).toMatchObject({ accessToken: 'access-2', refreshToken: 'refresh-2', email: 'owner@example.com', userId: 'user-1' })
+    expect(await api.session()).toEqual({ email: 'owner@example.com', userId: 'user-1' })
+  })
+
+  it('calls get_save with the session token and reads the row', async () => {
+    const { api, calls } = backend([{ status: 200, body: [row] }])
+    const result = await api.getSave()
+    expect(calls[0]).toMatchObject({ url: `${URL_}/rest/v1/rpc/get_save`, method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer access-1' }, body: {} })
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        serverNow: row.server_now,
+        row: {
+          save: 'SAVE-TEXT',
+          gameClockMs: 1234,
+          meta: { revision: 4, updatedAt: row.updated_at, device: 'exe', appVersion: '1.0.0', saveVersion: 3, summary: row.summary }
+        }
+      }
+    })
+  })
+
+  it('get_save with no rows is "no online save"', async () => {
+    const { api } = backend([{ status: 200, body: [] }])
+    expect(await api.getSave()).toEqual({ ok: true, value: { row: null, serverNow: null } })
+  })
+
+  it('calls upload_save with every parameter and the expected revision, and reads the new revision', async () => {
+    const { api, calls } = backend([{ status: 200, body: 5 }])
+    expect(await api.uploadSave(params, 4)).toEqual({ ok: true, value: { revision: 5 } })
+    expect(calls[0]).toMatchObject({
+      url: `${URL_}/rest/v1/rpc/upload_save`,
+      headers: { Authorization: 'Bearer access-1' },
+      body: { p_save: 'S', p_save_version: 3, p_game_clock_ms: 9, p_device: 'phone', p_app_version: '1.0.0', p_summary: params.summary, p_expected_revision: 4 }
+    })
+  })
+
+  it('sends a null expected revision for the first upload', async () => {
+    const { api, calls } = backend([{ status: 200, body: '1' }])
+    expect(await api.uploadSave(params, null)).toEqual({ ok: true, value: { revision: 1 } })
+    expect((calls[0]!.body as Record<string, unknown>).p_expected_revision).toBeNull()
+  })
+
+  it('renews an access token about to run out before the call', async () => {
+    const { api, calls, store } = backend([{ status: 200, body: tokenAnswer }, { status: 200, body: [] }], session({ expiresAtMs: NOW + 30_000 }))
+    expect(await api.getSave()).toMatchObject({ ok: true })
+    expect(calls[0]).toMatchObject({ url: `${URL_}/auth/v1/token?grant_type=refresh_token`, body: { refresh_token: 'refresh-1' } })
+    expect(calls[1]!.headers.Authorization).toBe('Bearer access-2')
+    expect(JSON.parse(store.text!).refreshToken).toBe('refresh-2')
+  })
+
+  it('renews once and retries when the server says the JWT expired', async () => {
+    const { api, calls } = backend([
+      { status: 401, body: { code: 'PGRST303', message: 'JWT expired' } },
+      { status: 200, body: tokenAnswer },
+      { status: 200, body: 7 }
+    ])
+    expect(await api.uploadSave(params, 6)).toEqual({ ok: true, value: { revision: 7 } })
+    expect(calls.map((call) => call.url.replace(URL_, ''))).toEqual(['/rest/v1/rpc/upload_save', '/auth/v1/token?grant_type=refresh_token', '/rest/v1/rpc/upload_save'])
+  })
+
+  it('signs out: forgets the session and tells the server', async () => {
+    const { api, calls, store } = backend([{ status: 204 }])
+    await api.signOut()
+    expect(store.text).toBeNull()
+    expect(await api.session()).toBeNull()
+    expect(calls[0]).toMatchObject({ url: `${URL_}/auth/v1/logout`, headers: { Authorization: 'Bearer access-1' } })
+  })
+
+  it('signing out offline still forgets the session on this device', async () => {
+    const { api, store } = backend(['network-error'])
+    await api.signOut()
+    expect(store.text).toBeNull()
+  })
+})
+
+describe('Supabase adapter: status codes → error kinds', () => {
+  const kindOf = async (reply: Reply, call: 'getSave' | 'upload' | 'signIn' = 'getSave') => {
+    const { api } = backend([reply, { status: 401, body: { message: 'JWT expired' } }, { status: 401, body: {} }])
+    const result = call === 'signIn' ? await api.signIn('a@b.c', 'x') : call === 'upload' ? await api.uploadSave(params, 1) : await api.getSave()
+    return result.ok ? 'ok' : result.error.kind
+  }
+
+  it('540 and 503 are a paused project', async () => {
+    expect(await kindOf({ status: 540, body: 'Project paused' })).toBe('paused')
+    expect(await kindOf({ status: 503, body: { message: 'Service Unavailable' } })).toBe('paused')
+    expect(await kindOf({ status: 540 }, 'signIn')).toBe('paused')
+  })
+
+  it('no answer at all is offline', async () => {
+    expect(await kindOf('network-error')).toBe('offline')
+    expect(await kindOf('network-error', 'signIn')).toBe('offline')
+    expect(await kindOf('network-error', 'upload')).toBe('offline')
+  })
+
+  it('400 invalid_grant / invalid_credentials on sign-in is a wrong login', async () => {
+    expect(await kindOf({ status: 400, body: { error: 'invalid_grant', error_description: 'Invalid login credentials' } }, 'signIn')).toBe('wrongLogin')
+    expect(await kindOf({ status: 400, body: { code: 'invalid_credentials', msg: 'Invalid login credentials' } }, 'signIn')).toBe('wrongLogin')
+    expect(await kindOf({ status: 400, body: { error_code: 'invalid_credentials' } }, 'signIn')).toBe('wrongLogin')
+    expect(await kindOf({ status: 422, body: { msg: 'something else' } }, 'signIn')).toBe('other')
+  })
+
+  it('401 that renewing cannot cure is expired', async () => {
+    const { api, store } = backend([
+      { status: 401, body: { code: 'PGRST301', message: 'JWT expired' } },
+      { status: 400, body: { error: 'invalid_grant', error_description: 'Refresh Token Not Found' } }
+    ])
+    const result = await api.getSave()
+    expect(result.ok === false && result.error.kind).toBe('expired')
+    expect(store.text).toBeNull()
+  })
+
+  it('a 401 still there after renewing forgets the session (L5)', async () => {
+    const { api, store } = backend([
+      { status: 401, body: { code: 'PGRST301', message: 'JWT expired' } },
+      { status: 200, body: tokenAnswer },
+      { status: 401, body: { code: 'PGRST301', message: 'JWT expired' } }
+    ])
+    const result = await api.getSave()
+    expect(result.ok === false && result.error.kind).toBe('expired')
+    expect(store.text).toBeNull()
+    expect(await api.session()).toBeNull()
+  })
+
+  it('with no session at all the call is expired and nothing is sent', async () => {
+    const { api, calls } = backend([], null)
+    const result = await api.getSave()
+    expect(result.ok === false && result.error.kind).toBe('expired')
+    expect(calls).toEqual([])
+  })
+
+  it('the database refusals conflict and older_format come through by name', async () => {
+    expect(await kindOf({ status: 400, body: { code: 'P0001', message: 'conflict', details: null, hint: null } }, 'upload')).toBe('conflict')
+    expect(await kindOf({ status: 400, body: { code: 'P0001', message: 'older_format', details: null, hint: null } }, 'upload')).toBe('older_format')
+    expect(await kindOf({ status: 400, body: { code: 'P0001', message: 'save_too_large' } }, 'upload')).toBe('other')
+    expect(await kindOf({ status: 500, body: 'oops' }, 'upload')).toBe('other')
+  })
+
+  it('an answer that is not a row is other, never a crash', async () => {
+    expect(await kindOf({ status: 200, body: { not: 'an array' } })).toBe('other')
+    expect(await kindOf({ status: 200, body: [{ save: 1 }] })).toBe('other')
+    expect(await kindOf({ status: 200, body: '<html>' }, 'upload')).toBe('other')
+  })
+})
+
+describe('online config from app.json extra', () => {
+  it('is off while the URL or key is empty (the repository default)', () => {
+    expect(readOnlineConfig({ supabaseUrl: '', supabaseAnonKey: '' })).toBeNull()
+    expect(readOnlineConfig({ supabaseUrl: URL_, supabaseAnonKey: ' ' })).toBeNull()
+    expect(readOnlineConfig(undefined)).toBeNull()
+    expect(readOnlineConfig({ supabaseUrl: 'http://insecure.example', supabaseAnonKey: KEY })).toBeNull()
+  })
+
+  it('is on with both filled', () => {
+    expect(readOnlineConfig({ supabaseUrl: ` ${URL_} `, supabaseAnonKey: KEY })).toEqual({ url: URL_, anonKey: KEY })
+  })
+
+  it('app.json carries both fields (empty until the owner fills them in)', async () => {
+    const { readFile } = await import('node:fs/promises')
+    const { resolve } = await import('node:path')
+    const appJson = JSON.parse(await readFile(resolve(import.meta.dirname, '../../app.json'), 'utf8')) as { expo: { extra: Record<string, unknown> } }
+    expect(typeof appJson.expo.extra.supabaseUrl).toBe('string')
+    expect(typeof appJson.expo.extra.supabaseAnonKey).toBe('string')
+  })
+})

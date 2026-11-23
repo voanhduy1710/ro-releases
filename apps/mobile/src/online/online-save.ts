@@ -1,0 +1,322 @@
+import { parseSave, serializeSave, textChecksum, type GameState } from '@ro-idle/game-core'
+import { createStore, type StoreApi } from 'zustand/vanilla'
+import type { OnlineLink } from '../save/envelope.ts'
+import type { OnlineBackend, OnlineError, SessionInfo } from './backend.ts'
+import { clockText, madeOn, pausedText, reasonOf, UPDATE_FIRST } from './online-messages.ts'
+import { saveSummary, type SaveSummary } from './save-summary.ts'
+import { decideSync, type OnlineMeta } from './sync-decision.ts'
+
+/** What More → Online save and the start-of-app offer show. */
+export interface OnlineStatus {
+  /** False when this build has no Supabase URL and key: nothing online is shown or called. */
+  configured: boolean
+  /** Who is signed in on this device; null: signed out. */
+  signedIn: SessionInfo | null
+  /** The online save as last seen (by an upload, a download or a check); null: none, or not looked yet. */
+  remote: OnlineMeta | null
+  /** Wall-clock time of this device's last upload that worked. */
+  lastUploadAtMs: number | null
+  /** Set while automatic upload is paused (another device uploaded, or a newer format): the banner text. */
+  autoPaused: string | null
+  /** One line about the last online action: "Last online save 14:02 — 14:22 failed: no network". */
+  statusLine: string | null
+  /** True while a call is under way: the buttons are off. */
+  busy: boolean
+  /** The start-of-app offer: a newer online save exists. */
+  offer: { remote: OnlineMeta; local: SaveSummary } | null
+}
+
+export function createOnlineStatus(configured: boolean): StoreApi<OnlineStatus> {
+  return createStore<OnlineStatus>()(() => ({
+    configured,
+    signedIn: null,
+    remote: null,
+    lastUploadAtMs: null,
+    autoPaused: null,
+    statusLine: null,
+    busy: false,
+    offer: null
+  }))
+}
+
+/** The local save, as much of it as online save needs (`LocalSave` from `save/local-save.ts` fits). */
+export interface LocalSide {
+  onlineLink(): OnlineLink | null
+  setOnlineLink(link: OnlineLink | null): Promise<unknown>
+  replaceWithOnline(state: GameState, link: OnlineLink, gapMs: number): Promise<{ ok: true } | { ok: false; message: string }>
+}
+
+/** A short fingerprint of a save text: enough to recognise this device's own upload on the server. */
+export const fingerprint = (text: string): string => `${text.length}:${textChecksum(text)}`
+
+export interface OnlineSaveDeps {
+  /** null: online save is not set up in this build. */
+  backend: OnlineBackend | null
+  local: LocalSide
+  getState(): GameState
+  /** A reason not to upload or load now (the save is loading, time away is being worked out), or null. */
+  heldBy(): string | null
+  /** Hands the loop game time to make up, measured by the server's clock (`server_now − updated_at`). */
+  catchUp(gapMs: number): void
+  /** The save version this app writes (`CURRENT_SAVE_VERSION`). */
+  appSaveVersion: number
+  appVersion: string
+  /** "phone", "exe" or "browser": shown on the other device. */
+  device: string
+  /** The wall clock, for status lines only: no decision uses it. */
+  nowMs(): number
+  status: StoreApi<OnlineStatus>
+  log(line: string): void
+}
+
+export type UploadOutcome =
+  | { kind: 'uploaded'; revision: number }
+  /** The online save was changed on another device: ask before replacing it (then `uploadNow({ overwriteRevision })`). */
+  | { kind: 'confirmOverwrite'; remote: OnlineMeta }
+  | { kind: 'failed'; message: string }
+
+export type DownloadOutcome = { kind: 'loaded'; gapMs: number } | { kind: 'failed'; message: string }
+
+export type Done = { ok: true } | { ok: false; message: string }
+
+export interface OnlineSave {
+  status: StoreApi<OnlineStatus>
+  /** Reads the session kept on this device; then, if signed in, looks at the online save (`checkOnStart`). */
+  init(): Promise<void>
+  signIn(email: string, password: string): Promise<Done>
+  signOut(): Promise<void>
+  /**
+   * "Save online". Uploads over the revision this device descends from, or over `force.overwriteRevision` once
+   * the player agreed to replace it. A refused upload goes through the decision table again with fresh data.
+   */
+  uploadNow(force?: { overwriteRevision: number }): Promise<UploadOutcome>
+  /** "Load online": the online save replaces this device's game (kept as `before-online-load`). */
+  downloadNow(): Promise<DownloadOutcome>
+  /** The automatic upload: quiet, one status line on failure, pauses itself on a conflict. */
+  autoUpload(): Promise<void>
+  /** At the start (and after signing in): offers the online save when it is not the one this device descends from. */
+  checkOnStart(): Promise<void>
+  /** "Keep this device's": the offer goes away; nothing is uploaded by it. */
+  dismissOffer(): void
+}
+
+const NOT_SET_UP = 'Online save is not set up in this build.'
+
+/** Online save: upload, download, the automatic upload and the offer at the start, on top of an `OnlineBackend`. */
+export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
+  const { status, backend, local } = deps
+  /** The account signed in now (its user id), or null. */
+  const account = (): string | null => status.getState().signedIn?.userId ?? null
+  /** The device's link to the online save of the account signed in now; a link to another account counts as none. */
+  const link = (): OnlineLink | null => {
+    const kept = local.onlineLink()
+    return kept !== null && kept.account === account() ? kept : null
+  }
+  /** The online revision the game descends from, for the account signed in now (revisions of another do not count). */
+  const baseRevision = (): number | null => link()?.baseRevision ?? null
+  // One online action at a time: an automatic upload never runs across a manual one.
+  let queue: Promise<unknown> = Promise.resolve()
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+    const run = queue.then(work, work)
+    queue = run.catch(() => undefined)
+    return run
+  }
+
+  const set = (patch: Partial<OnlineStatus>): void => status.setState(patch)
+
+  /** A failed call: one status line, and a sign-out when the server no longer knows the session. */
+  function failed(error: OnlineError, what: string): string {
+    const now = deps.nowMs()
+    const last = status.getState().lastUploadAtMs
+    const reason = reasonOf(error)
+    deps.log(`${what} failed (${error.kind}): ${error.message}`)
+    const lead = what === 'online save' ? `Last online save ${last === null ? 'none yet' : clockText(last)} — ${clockText(now)}` : `${clockText(now)} ${what}`
+    set({ statusLine: `${lead} failed: ${reason}`, ...(error.kind === 'expired' && { signedIn: null }) })
+    return `The ${what} did not work: ${reason}.`
+  }
+
+  async function succeeded(revision: number, uploadedAtMs: number, summary: SaveSummary): Promise<UploadOutcome> {
+    await local.setOnlineLink({ account: account()!, baseRevision: revision, unanswered: null })
+    set({
+      lastUploadAtMs: uploadedAtMs,
+      remote: {
+        revision,
+        updatedAt: new Date(uploadedAtMs).toISOString(),
+        device: deps.device,
+        appVersion: deps.appVersion,
+        saveVersion: deps.appSaveVersion,
+        summary
+      },
+      autoPaused: null,
+      offer: null,
+      statusLine: `Saved online at ${clockText(uploadedAtMs)}.`
+    })
+    return { kind: 'uploaded', revision }
+  }
+
+  async function upload(trigger: 'auto' | 'manualSave', force?: { overwriteRevision: number }): Promise<UploadOutcome> {
+    if (backend === null) return { kind: 'failed', message: NOT_SET_UP }
+    const held = deps.heldBy()
+    if (held !== null) return { kind: 'failed', message: held }
+    if (account() === null) return { kind: 'failed', message: failed({ kind: 'expired', message: 'not signed in' }, 'online save') }
+    let expected = force?.overwriteRevision ?? baseRevision()
+    // At most: the first try, one retry after an answer that never came, one after "no online save any more".
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const state = deps.getState()
+      const text = serializeSave(state)
+      const summary = saveSummary(state)
+      const result = await backend.uploadSave(
+        { save: text, saveVersion: deps.appSaveVersion, gameClockMs: state.clockMs, device: deps.device, appVersion: deps.appVersion, summary },
+        expected
+      )
+      if (result.ok) return succeeded(result.value.revision, deps.nowMs(), summary)
+      const { error } = result
+      // The answer never came: the server may hold this upload. Its fingerprint is kept with the save, so that the
+      // next try (even after a restart) can tell it from another device's.
+      if (error.kind === 'offline') await local.setOnlineLink({ account: account()!, baseRevision: baseRevision(), unanswered: fingerprint(text) })
+      if (error.kind === 'older_format') {
+        set({ statusLine: UPDATE_FIRST, ...(trigger === 'auto' && { autoPaused: `Automatic online save is paused. ${UPDATE_FIRST}` }) })
+        return { kind: 'failed', message: UPDATE_FIRST }
+      }
+      if (error.kind !== 'conflict') return { kind: 'failed', message: failed(error, 'online save') }
+
+      // Refused: the online save is not the one expected. Look at it and decide again.
+      const fresh = await backend.getSave()
+      if (!fresh.ok) return { kind: 'failed', message: failed(fresh.error, 'online save') }
+      const row = fresh.value.row
+      set({ remote: row?.meta ?? null })
+      const unanswered = link()?.unanswered ?? null
+      if (row !== null && unanswered !== null && fingerprint(row.save) === unanswered) {
+        // An earlier upload whose answer was lost did arrive: that revision is ours. Upload what is new since.
+        deps.log(`an unanswered upload had arrived as revision ${row.meta.revision}`)
+        await local.setOnlineLink({ account: account()!, baseRevision: row.meta.revision, unanswered: null })
+        expected = row.meta.revision
+        continue
+      }
+      const decision = decideSync({ baseRevision: baseRevision(), remote: row?.meta ?? null, appSaveVersion: deps.appSaveVersion, trigger })
+      if (decision === 'upload') {
+        expected = row?.meta.revision ?? null
+        continue
+      }
+      if (decision === 'warnBeforeOverwrite' && row !== null) return { kind: 'confirmOverwrite', remote: row.meta }
+      if (decision === 'blockedNewerFormat') {
+        set({ statusLine: UPDATE_FIRST })
+        return { kind: 'failed', message: UPDATE_FIRST }
+      }
+      // pauseAuto: another device uploaded (or a newer format). Nothing is overwritten until the player chooses.
+      const banner = row === null ? 'Automatic online save is paused.' : row.meta.saveVersion > deps.appSaveVersion ? `Automatic online save is paused. ${UPDATE_FIRST}` : pausedText(row.meta, deps.nowMs())
+      set({ autoPaused: banner, statusLine: `${clockText(deps.nowMs())} automatic online save paused.` })
+      return { kind: 'failed', message: banner }
+    }
+    return { kind: 'failed', message: failed({ kind: 'conflict', message: 'the online save kept changing' }, 'online save') }
+  }
+
+  async function download(): Promise<DownloadOutcome> {
+    if (backend === null) return { kind: 'failed', message: NOT_SET_UP }
+    const held = deps.heldBy()
+    if (held !== null) return { kind: 'failed', message: held }
+    const fresh = await backend.getSave()
+    if (!fresh.ok) return { kind: 'failed', message: failed(fresh.error, 'online load') }
+    const { row, serverNow } = fresh.value
+    set({ remote: row?.meta ?? null })
+    if (row === null) return { kind: 'failed', message: 'There is no online save yet.' }
+    if (account() === null) return { kind: 'failed', message: failed({ kind: 'expired', message: 'not signed in' }, 'online load') }
+    const decision = decideSync({ baseRevision: baseRevision(), remote: row.meta, appSaveVersion: deps.appSaveVersion, trigger: 'manualLoad' })
+    if (decision === 'blockedNewerFormat') {
+      set({ statusLine: UPDATE_FIRST })
+      return { kind: 'failed', message: UPDATE_FIRST }
+    }
+    const parsed = parseSave(row.save)
+    if ('error' in parsed) {
+      deps.log(`online save refused (${parsed.error}): ${parsed.detail}`)
+      const message = parsed.error === 'newerVersion' ? UPDATE_FIRST : 'The online save could not be read, so nothing was changed.'
+      set({ statusLine: message })
+      return { kind: 'failed', message }
+    }
+    // Both times come from the server, so a wrong clock on this device cannot invent or lose time.
+    const gapMs = Math.max(0, Date.parse(serverNow) - Date.parse(row.meta.updatedAt))
+    const replaced = await local.replaceWithOnline(parsed.state, { account: account()!, baseRevision: row.meta.revision, unanswered: null }, gapMs)
+    if (!replaced.ok) {
+      set({ statusLine: replaced.message })
+      return { kind: 'failed', message: replaced.message }
+    }
+    deps.catchUp(gapMs)
+    set({ autoPaused: null, offer: null, statusLine: `Loaded the online save from ${madeOn(row.meta, deps.nowMs())}.` })
+    return { kind: 'loaded', gapMs }
+  }
+
+  async function check(): Promise<void> {
+    if (backend === null || status.getState().signedIn === null) return
+    const fresh = await backend.getSave()
+    if (!fresh.ok) {
+      failed(fresh.error, 'online check')
+      return
+    }
+    const row = fresh.value.row
+    set({ remote: row?.meta ?? null })
+    const decision = decideSync({ baseRevision: baseRevision(), remote: row?.meta ?? null, appSaveVersion: deps.appSaveVersion, trigger: 'start' })
+    if (decision === 'offerDownload' && row !== null) set({ offer: { remote: row.meta, local: saveSummary(deps.getState()) } })
+    if (decision === 'blockedNewerFormat') set({ statusLine: UPDATE_FIRST, autoPaused: `Automatic online save is paused. ${UPDATE_FIRST}` })
+  }
+
+  /** Runs an action with the buttons off. */
+  const busy = <T>(work: () => Promise<T>): Promise<T> =>
+    inTurn(async () => {
+      set({ busy: true })
+      try {
+        return await work()
+      } finally {
+        set({ busy: false })
+      }
+    })
+
+  return {
+    status,
+
+    async init() {
+      if (backend === null) return
+      const session = await backend.session()
+      set({ signedIn: session })
+      if (session !== null) await inTurn(check)
+    },
+
+    signIn: (email, password) =>
+      busy(async (): Promise<Done> => {
+        if (backend === null) return { ok: false, message: NOT_SET_UP }
+        const result = await backend.signIn(email.trim(), password)
+        if (!result.ok) {
+          const message = result.error.kind === 'wrongLogin' ? 'Wrong email or password.' : `Could not sign in: ${reasonOf(result.error)}.`
+          deps.log(`sign-in failed (${result.error.kind}): ${result.error.message}`)
+          set({ statusLine: message })
+          return { ok: false, message }
+        }
+        set({ signedIn: result.value, autoPaused: null, statusLine: `Signed in as ${result.value.email}.` })
+        await check()
+        return { ok: true }
+      }),
+
+    signOut: () =>
+      busy(async () => {
+        await backend?.signOut()
+        set({ signedIn: null, offer: null, autoPaused: null, statusLine: 'Signed out. The game on this device is unchanged.' })
+      }),
+
+    uploadNow: (force) => busy(() => upload('manualSave', force)),
+    downloadNow: () => busy(download),
+
+    autoUpload: () =>
+      inTurn(async () => {
+        const now = status.getState()
+        if (backend === null || now.signedIn === null || now.autoPaused !== null) return
+        // A game being loaded or caught up is behind the clock: it waits for the next interval.
+        if (deps.heldBy() !== null) return
+        await upload('auto')
+      }),
+
+    checkOnStart: () => inTurn(check),
+
+    dismissOffer() {
+      set({ offer: null })
+    }
+  }
+}

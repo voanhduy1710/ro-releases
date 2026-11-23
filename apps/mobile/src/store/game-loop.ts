@@ -1,4 +1,4 @@
-import { elapsedSince, planFrame } from './elapsed.ts'
+import { elapsedSince, FRAME_DT_MAX_MS, planFrame } from './elapsed.ts'
 
 export interface LoopDeps {
   /** The wall clock, in milliseconds. The one place real time enters the game. */
@@ -22,6 +22,22 @@ export interface GameLoop {
    * loaded save, whose game stopped when it was written. Nothing is owed for a gap of 0 or less.
    */
   owe(gapMs: number): void
+  /**
+   * The opposite of `owe`: `ms` of real time since the last frame has been played some other way (stage 7: while
+   * the page was hidden), so the next frame must not play it again. Never moves the loop's clock past now. When that
+   * brings the game to within a frame of now, nothing is owed any more.
+   */
+  played(ms: number): void
+  /**
+   * Real time went by that nobody played (stage 7: the PC slept while the page was hidden): it stays in the next
+   * frame's gap, and until then the game counts as behind the clock (`owesTime`), so nothing saves or uploads it.
+   */
+  markOwed(): void
+  /**
+   * True from an `owe` until the frame after it has played the time (a gap being made up counts as owed). The
+   * game is then behind the clock (stage 7: online upload waits for it).
+   */
+  owesTime(): boolean
 }
 
 /**
@@ -35,6 +51,8 @@ export function createGameLoop(deps: LoopDeps): GameLoop {
   let makingUp = false
   let handle: number | null = null
   let lastWallMs: number | null = null
+  // Set by `owe`, cleared once a frame has played up to now.
+  let owed = false
 
   const schedule = (): void => {
     if (!running || makingUp || handle !== null) return
@@ -47,6 +65,8 @@ export function createGameLoop(deps: LoopDeps): GameLoop {
     const now = deps.nowMs()
     const plan = planFrame(elapsedSince(lastWallMs ?? now, now))
     lastWallMs = now
+    // This frame plays everything owed so far (as a step or as a gap); a later `owe` sets it again.
+    owed = false
     if (plan.kind === 'frame') {
       deps.step(plan.dtMs)
       schedule()
@@ -73,7 +93,21 @@ export function createGameLoop(deps: LoopDeps): GameLoop {
       handle = null
     },
     owe(gapMs) {
-      if (gapMs > 0) lastWallMs = (lastWallMs ?? deps.nowMs()) - gapMs
+      if (!(gapMs > 0)) return
+      lastWallMs = (lastWallMs ?? deps.nowMs()) - gapMs
+      owed = true
+    },
+    played(ms) {
+      if (!(ms > 0) || lastWallMs === null) return
+      const now = deps.nowMs()
+      lastWallMs = Math.min(lastWallMs + ms, now)
+      if (now - lastWallMs <= FRAME_DT_MAX_MS) owed = false
+    },
+    markOwed() {
+      owed = true
+    },
+    owesTime() {
+      return makingUp || owed
     }
   }
 }

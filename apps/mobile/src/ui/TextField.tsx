@@ -10,10 +10,12 @@ interface Props {
   onSubmitEditing?: () => void
   accessibilityLabel?: string
   testID?: string
+  /** `password`: hides what is typed; `email`: an email keyboard. Both: no capitals, no autocorrect. */
+  kind?: 'text' | 'email' | 'password'
 }
 
 /** A one-line box to type in: white, with the kit's border, at least 44 px high. It never limits the length itself. */
-export function TextField({ value, onChangeText, placeholder, invalid = false, onSubmitEditing, accessibilityLabel, testID }: Props) {
+export function TextField({ value, onChangeText, placeholder, invalid = false, onSubmitEditing, accessibilityLabel, testID, kind = 'text' }: Props) {
   return (
     <TextInput
       testID={testID}
@@ -26,6 +28,9 @@ export function TextField({ value, onChangeText, placeholder, invalid = false, o
       placeholderTextColor={colors.muted}
       autoCorrect={false}
       spellCheck={false}
+      {...(kind !== 'text' && { autoCapitalize: 'none' as const })}
+      {...(kind === 'email' && { keyboardType: 'email-address' as const, autoComplete: 'email' as const })}
+      {...(kind === 'password' && { secureTextEntry: true, autoComplete: 'current-password' as const })}
       returnKeyType="done"
     />
   )

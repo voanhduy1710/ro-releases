@@ -1,0 +1,5 @@
+# Supabase CLI working files: never commit
+.temp/
+.branches/
+.env
+.env.*

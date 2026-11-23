@@ -2,7 +2,9 @@ import Constants from 'expo-constants'
 import { useEffect } from 'react'
 import { AppState } from 'react-native'
 import { useStore } from 'zustand'
-import { oweGameTime } from '../store/app-loop.ts'
+import { host } from '../platform/host.ts'
+import { createQuitFlush, isQuitting } from '../platform/quit-flush.ts'
+import { loopOwesTime, oweGameTime, setHiddenSave } from '../store/app-loop.ts'
 import { gameStore } from '../store/use-game.ts'
 // No file extension on purpose: the bundler then takes `device-storage.web.ts` for the browser and the exe.
 import { deviceStorage } from './device-storage'
@@ -17,7 +19,9 @@ export const localSave = createLocalSave({
   game: {
     getState: () => gameStore.getState().state,
     replaceState: (state) => gameStore.getState().replaceState(state),
-    isCatchingUp: () => gameStore.getState().away?.done === false
+    // Also while the loop owes time (a loaded save's gap before its first frame, a sleep while hidden): a save
+    // stamped "now" would then lose that time.
+    isCatchingUp: () => gameStore.getState().away?.done === false || loopOwesTime()
   },
   owe: oweGameTime,
   status: saveStatus,
@@ -46,8 +50,17 @@ export function useLocalSave(): void {
     if (!loadStarted) {
       loadStarted = true
       void loadOnStart()
+      // The exe: quitting (closing the window, an update's restart) first saves here, then runs the steps added
+      // with `addQuitFlush` (platform/quit-flush.ts). The shell waits for it at most 3 s.
+      host.bridge?.onBeforeQuit(createQuitFlush(() => saveNow()))
+      // Web: a hidden page plays on (store/hidden-ticker.ts) and saves once a minute.
+      setHiddenSave(() => {
+        if (!isQuitting()) void saveNow()
+      })
     }
     const follow = (state: string | null | undefined): void => {
+      // The exe is closing: its quit flush has saved; a save started now would be cut off by the exit.
+      if (isQuitting()) return
       if (state === 'background' || state === 'inactive') void localSave.background()
       else localSave.foreground()
     }

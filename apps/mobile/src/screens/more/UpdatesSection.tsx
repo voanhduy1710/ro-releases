@@ -1,4 +1,4 @@
-import { appVersion, updateChecker, useUpdateSnapshot } from '../../app-update/use-app-update.ts'
+import { appVersion, updateChecker, useUpdateSnapshot } from '../../app-update/use-app-update'
 import { View } from 'react-native'
 import { Button } from '../../ui/Button.tsx'
 import { Text } from '../../ui/Text.tsx'

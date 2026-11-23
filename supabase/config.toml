@@ -1,0 +1,29 @@
+# Minimal Supabase CLI config for RO Idle's online save (stage 7). The database itself lives in a hosted
+# project; this folder only carries the migrations that `supabase db push` applies to it. See docs/online-save.md.
+# No key, token or password belongs in this file.
+
+project_id = "ro-idle"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:3000"
+# The game has one player: after the owner's account exists, sign-ups stay off (switch them off in the
+# dashboard too: Authentication -> Sign In / Providers -> "Allow new users to sign up").
+enable_signup = false
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+
+[auth.email]
+enable_signup = false
+enable_confirmations = false

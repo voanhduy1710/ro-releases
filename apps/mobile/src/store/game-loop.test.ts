@@ -159,4 +159,19 @@ describe('game loop', () => {
     early.frameAfter(16)
     expect(early.gaps).toEqual([90_016])
   })
+
+  it('owes time from an owe until the gap has been made up (stage 7: uploads wait for it)', async () => {
+    const r = rig()
+    r.loop.start()
+    r.frameAfter(16)
+    expect(r.loop.owesTime()).toBe(false)
+    r.loop.owe(3_600_000)
+    expect(r.loop.owesTime()).toBe(true)
+    r.frameAfter(16)
+    expect(r.gaps.length).toBe(1)
+    expect(r.loop.owesTime()).toBe(true)
+    await r.finishGap()
+    expect(r.loop.owesTime()).toBe(false)
+  })
 })
+

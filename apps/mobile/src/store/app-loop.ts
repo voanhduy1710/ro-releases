@@ -1,7 +1,10 @@
 import { useEffect } from 'react'
-import { AppState } from 'react-native'
+import { AppState, Platform } from 'react-native'
+// No file extension: the web build (the exe) takes `notify.web.ts`, which shows the notification.
+import { notifyAlertEvents } from '../notify/notify'
 import { makeUpGap } from './away.ts'
 import { createGameLoop } from './game-loop.ts'
+import { createHiddenTicker } from './hidden-ticker.ts'
 import { createLoopStats } from './loop-stats.ts'
 import { gameStore } from './use-game.ts'
 import { saveStatus } from '../save/save-status.ts'
@@ -40,9 +43,42 @@ const appLoop = createGameLoop({
     })
 })
 
+/**
+ * Stage 7, web only: while the page is hidden (a minimised exe, a background tab) the frame loop gets no frames, so
+ * this plays the game once a second with nobody watched, and the exe notifies held parties and failed restocks.
+ */
+const hiddenTicker =
+  Platform.OS === 'web'
+    ? createHiddenTicker({
+        nowMs: () => Date.now(),
+        setInterval: (callback, ms) => setInterval(callback, ms),
+        clearInterval: (handle) => clearInterval(handle as ReturnType<typeof setInterval>),
+        canPlay: () => saveStatus.getState().phase === 'ready' && gameStore.getState().away?.done !== false,
+        play: (ms) => {
+          const events = gameStore.getState().stepUnwatched(ms)
+          if (events.length > 0) notifyAlertEvents(events, gameStore.getState().state)
+        },
+        played: (ms) => appLoop.played(ms),
+        dropped: () => appLoop.markOwed(),
+        save: () => hiddenSave?.()
+      })
+    : null
+
+// Set by the save (app-save.ts, which imports this module): how the ticker saves once a minute while hidden.
+let hiddenSave: (() => void) | null = null
+/** The save to make every minute the page is hidden and the game plays on (web only). */
+export function setHiddenSave(save: () => void): void {
+  hiddenSave = save
+}
+
 /** Hands the loop the time a loaded save has been lying there: it is made up like any other time away. */
 export function oweGameTime(gapMs: number): void {
   appLoop.owe(gapMs)
+}
+
+/** True while the loop still owes real time it has not played (stage 7: online upload waits for it). */
+export function loopOwesTime(): boolean {
+  return appLoop.owesTime()
 }
 
 /**
@@ -55,6 +91,9 @@ export function useGameLoop(): void {
       // Android does not always know the state at launch (null or `unknown`): only a clear "not in front" stops the game.
       if (saveStatus.getState().phase !== 'ready' || status === 'background' || status === 'inactive') appLoop.stop()
       else appLoop.start()
+      // Web: hidden is `background`; the ticker plays on until the page is shown and the frames take over.
+      if (status === 'background') hiddenTicker?.start()
+      else hiddenTicker?.stop()
     }
     follow(AppState.currentState)
     const subscription = AppState.addEventListener('change', follow)
@@ -63,6 +102,7 @@ export function useGameLoop(): void {
       subscription.remove()
       unsubscribe()
       appLoop.stop()
+      hiddenTicker?.stop()
     }
   }, [])
 }

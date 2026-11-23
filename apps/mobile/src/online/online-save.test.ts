@@ -1,0 +1,436 @@
+import { CURRENT_SAVE_VERSION, serializeSave, type Command } from '@ro-idle/game-core'
+import { describe, expect, it } from 'vitest'
+import { getGameData } from '../data/game-data.ts'
+import { readEnvelope } from '../save/envelope.ts'
+import { createFakeStorage, type FakeStorage } from '../save/fake-storage.ts'
+import { createLocalSave } from '../save/local-save.ts'
+import { SAVE_FILES } from '../save/save-file.ts'
+import { createSaveStatus } from '../save/save-status.ts'
+import { createGameStore } from '../store/game-store.ts'
+import { createFakeOnlineServer, type FakeOnlineServer } from './fake-backend.ts'
+import { UPDATE_FIRST } from './online-messages.ts'
+import { createOnlineSave, createOnlineStatus } from './online-save.ts'
+
+const data = getGameData()
+const EMAIL = 'owner@example.com'
+/** The user id the fake server gives the account. */
+const ACCOUNT = `user-${EMAIL}`
+const newCharacter = (name: string): Command => ({ kind: 'createCharacter', name, gender: 'Male', hair: { style: 1, color: 1 } })
+
+/**
+ * One device: its own storage, game store, local save and online save, signed in to `server`, with a character
+ * who has played a little. `appSaveVersion` is the save version the app writes (the real one unless a test says).
+ */
+async function device(server: FakeOnlineServer, name: string, options: { appSaveVersion?: number; signedIn?: boolean; fake?: FakeStorage } = {}) {
+  const fake = options.fake ?? createFakeStorage()
+  const store = createGameStore(data, 1)
+  const saveStatus = createSaveStatus()
+  let wallMs = Date.UTC(2026, 10, 20, 12, 0)
+  const owed: number[] = []
+  const caughtUp: number[] = []
+  const local = createLocalSave({
+    storage: fake.storage,
+    appVersion: '1.0.0',
+    nowMs: () => wallMs,
+    game: {
+      getState: () => store.getState().state,
+      replaceState: (state) => store.getState().replaceState(state),
+      isCatchingUp: () => false
+    },
+    owe: (gapMs) => void owed.push(gapMs),
+    status: saveStatus,
+    setTimer: () => 0,
+    clearTimer: () => {},
+    log: () => {}
+  })
+  await local.loadOnStart()
+  if (Object.keys(store.getState().state.characters).length === 0) {
+    expect(store.getState().dispatch(newCharacter(name === 'phone' ? 'Ann' : 'Bob'))).toBeNull()
+  }
+  const backend = server.client(options.signedIn === false ? {} : { signedInAs: EMAIL })
+  const online = createOnlineSave({
+    backend,
+    local,
+    getState: () => store.getState().state,
+    heldBy: () => null,
+    catchUp: (gapMs) => void caughtUp.push(gapMs),
+    appSaveVersion: options.appSaveVersion ?? CURRENT_SAVE_VERSION,
+    appVersion: '1.0.0',
+    device: name,
+    nowMs: () => wallMs,
+    status: createOnlineStatus(true),
+    log: () => {}
+  })
+  await online.init()
+  return {
+    fake,
+    store,
+    local,
+    online,
+    caughtUp,
+    state: () => store.getState().state,
+    /** Plays some game time: the device's game changes. */
+    play: (ms = 5_000) => store.getState().skip(ms),
+    /** The online revision this device's game descends from, for the account signed in. */
+    base: () => local.onlineLink()?.baseRevision ?? null,
+    setBase: (revision: number, account = ACCOUNT) => local.setOnlineLink({ account, baseRevision: revision, unanswered: null }),
+    setWallClock: (ms: number) => void (wallMs = ms),
+    status: () => online.status.getState()
+  }
+}
+
+/** The server with an online save at `revision`, holding a real game. */
+function serverAt(revision: number, options: { saveVersion?: number; updatedAtMs?: number; save?: string } = {}) {
+  const server = createFakeOnlineServer()
+  const game = createGameStore(data, 1)
+  game.getState().dispatch(newCharacter('Cid'))
+  server.put(EMAIL, {
+    save: options.save ?? serializeSave(game.getState().state),
+    saveVersion: options.saveVersion ?? CURRENT_SAVE_VERSION,
+    revision,
+    updatedAtMs: options.updatedAtMs ?? server.nowMs - 60_000
+  })
+  return server
+}
+
+describe('Review Focus 1: the same account open on two devices', () => {
+  it('neither overwrites the other silently; the second to upload is paused until the player chooses', async () => {
+    const server = serverAt(3)
+    const a = await device(server, 'phone')
+    const b = await device(server, 'exe')
+    await a.setBase(3)
+    await b.setBase(3)
+    a.play()
+    b.play()
+
+    expect(await a.online.uploadNow()).toEqual({ kind: 'uploaded', revision: 4 })
+    expect(a.base()).toBe(4)
+
+    const bBefore = b.state()
+    await b.online.autoUpload()
+    expect(server.rows.get(EMAIL)!.meta).toMatchObject({ revision: 4, device: 'phone' })
+    expect(b.status().autoPaused).toMatch(/^Automatic online save is paused: the online save was changed on phone, /)
+    expect(b.state()).toBe(bBefore)
+    expect(b.base()).toBe(3)
+
+    // Paused: the next automatic upload does not even try.
+    const requests = server.requests.length
+    await b.online.autoUpload()
+    expect(server.requests.length).toBe(requests)
+
+    // B chooses to replace: first the warning, then the upload over the revision it was shown.
+    const asked = await b.online.uploadNow()
+    expect(asked).toMatchObject({ kind: 'confirmOverwrite', remote: { revision: 4, device: 'phone' } })
+    expect(await b.online.uploadNow({ overwriteRevision: 4 })).toEqual({ kind: 'uploaded', revision: 5 })
+    expect(b.status().autoPaused).toBeNull()
+    expect(server.rows.get(EMAIL)!.meta).toMatchObject({ revision: 5, device: 'exe' })
+
+    // A, on its next automatic upload, is paused in turn.
+    a.play()
+    await a.online.autoUpload()
+    expect(a.status().autoPaused).toMatch(/changed on exe/)
+    expect(server.rows.get(EMAIL)!.meta.revision).toBe(5)
+  })
+
+  it('a Replace agreed for revision 4 is asked again when revision 5 arrived meanwhile', async () => {
+    const server = serverAt(4)
+    const b = await device(server, 'exe')
+    server.put(EMAIL, { save: server.rows.get(EMAIL)!.save, saveVersion: CURRENT_SAVE_VERSION, revision: 5, updatedAtMs: server.nowMs })
+    expect(await b.online.uploadNow({ overwriteRevision: 4 })).toMatchObject({ kind: 'confirmOverwrite', remote: { revision: 5 } })
+    expect(server.rows.get(EMAIL)!.meta.revision).toBe(5)
+  })
+})
+
+describe('Review Focus 2: the network drops during an upload or a download', () => {
+  it('an upload whose request fails leaves baseRevision unchanged; the next one succeeds', async () => {
+    const server = serverAt(2)
+    const a = await device(server, 'phone')
+    await a.setBase(2)
+    a.play()
+    server.failNext('offline')
+    await a.online.autoUpload()
+    expect(a.base()).toBe(2)
+    expect(server.rows.get(EMAIL)!.meta.revision).toBe(2)
+    expect(a.status().statusLine).toMatch(/^Last online save none yet — \d\d:\d\d failed: no network$/)
+    expect(a.status().autoPaused).toBeNull()
+
+    await a.online.autoUpload()
+    expect(a.base()).toBe(3)
+    expect(server.rows.get(EMAIL)!.save).toBe(serializeSave(a.state()))
+  })
+
+  it('an upload the server kept but whose answer was lost is recognised as ours, not as a conflict', async () => {
+    const server = serverAt(2)
+    const a = await device(server, 'phone')
+    await a.setBase(2)
+    a.play()
+    server.dropNextResponse()
+    await a.online.autoUpload()
+    expect(server.rows.get(EMAIL)!.meta.revision).toBe(3)
+    expect(a.base()).toBe(2)
+
+    a.play()
+    await a.online.autoUpload()
+    expect(a.status().autoPaused).toBeNull()
+    expect(a.base()).toBe(4)
+    expect(server.rows.get(EMAIL)!.save).toBe(serializeSave(a.state()))
+  })
+
+  it('a download that fails after get_save() but before the local write leaves the old local state', async () => {
+    const server = serverAt(7)
+    const a = await device(server, 'phone')
+    const before = a.state()
+    const current = a.fake.files.get(SAVE_FILES.current)
+    a.fake.setFaults((call) => (call.kind === 'write' ? 'refuse' : null))
+    const result = await a.online.downloadNow()
+    expect(result.kind).toBe('failed')
+    expect(a.state()).toBe(before)
+    expect(a.fake.files.get(SAVE_FILES.current)).toBe(current)
+    expect(a.base()).toBeNull()
+    expect(a.caughtUp).toEqual([])
+
+    a.fake.setFaults(() => null)
+    expect(await a.online.downloadNow()).toMatchObject({ kind: 'loaded' })
+    expect(a.base()).toBe(7)
+  })
+
+  it('a download whose text does not parse is refused with the local state untouched', async () => {
+    const server = serverAt(7, { save: 'this is not a save' })
+    const a = await device(server, 'phone')
+    const before = a.state()
+    const files = new Map(a.fake.files)
+    const result = await a.online.downloadNow()
+    expect(result).toEqual({ kind: 'failed', message: 'The online save could not be read, so nothing was changed.' })
+    expect(a.state()).toBe(before)
+    expect(a.fake.files).toEqual(files)
+    expect(a.base()).toBeNull()
+  })
+
+  it('a download keeps the replaced game as before-online-load and writes the revision into the save file', async () => {
+    const server = serverAt(7)
+    const a = await device(server, 'phone')
+    a.play()
+    const replacedText = serializeSave(a.state())
+    expect(await a.online.downloadNow()).toMatchObject({ kind: 'loaded' })
+    const backup = readEnvelope(a.fake.files.get(SAVE_FILES.beforeOnlineLoad)!)
+    expect(backup).toMatchObject({ envelope: { save: replacedText } })
+    const current = readEnvelope(a.fake.files.get(SAVE_FILES.current)!)
+    expect(current).toMatchObject({ envelope: { save: server.rows.get(EMAIL)!.save, online: { account: ACCOUNT, baseRevision: 7, unanswered: null } } })
+
+    // The next start of the app reads the revision back from the file.
+    const again = await device(server, 'phone', { fake: a.fake })
+    expect(again.base()).toBe(7)
+    expect(again.status().offer).toBeNull()
+  })
+})
+
+describe('Review Focus 4: the online save was made by a newer app version', () => {
+  it('remote saveVersion 9 with app version 8: no download, no upload, "update this app first"', async () => {
+    const server = serverAt(3, { saveVersion: 9 })
+    const a = await device(server, 'phone', { appSaveVersion: 8 })
+    expect(a.status().statusLine).toBe(UPDATE_FIRST)
+    expect(UPDATE_FIRST).toContain('update this app first')
+    const before = a.state()
+    const row = structuredClone(server.rows.get(EMAIL))
+
+    expect(await a.online.downloadNow()).toEqual({ kind: 'failed', message: UPDATE_FIRST })
+    expect(a.state()).toBe(before)
+
+    await a.setBase(3)
+    expect(await a.online.uploadNow()).toEqual({ kind: 'failed', message: UPDATE_FIRST })
+    expect(await a.online.uploadNow({ overwriteRevision: 3 })).toEqual({ kind: 'failed', message: UPDATE_FIRST })
+    expect(server.rows.get(EMAIL)).toEqual(row)
+    expect(a.state()).toBe(before)
+  })
+})
+
+describe('Review Focus 5: wrong password, signed-out session, paused project', () => {
+  it('each gives its own message, the game keeps running and the local save is untouched', async () => {
+    const server = serverAt(1)
+    const a = await device(server, 'phone', { signedIn: false })
+    const files = new Map(a.fake.files)
+    const messages: string[] = []
+
+    const wrong = await a.online.signIn(EMAIL, 'not the password')
+    expect(wrong).toEqual({ ok: false, message: 'Wrong email or password.' })
+    messages.push(wrong.ok ? '' : wrong.message)
+    expect(a.status().signedIn).toBeNull()
+
+    expect(await a.online.signIn(EMAIL, 'right password')).toEqual({ ok: true })
+    expect(a.status().signedIn).toEqual({ email: EMAIL, userId: ACCOUNT })
+
+    server.expireSessions()
+    const expired = await a.online.uploadNow()
+    expect(expired.kind).toBe('failed')
+    messages.push(expired.kind === 'failed' ? expired.message : '')
+    expect(a.status().signedIn).toBeNull()
+    expect(messages[1]).toContain('signed out')
+
+    await a.online.signIn(EMAIL, 'right password')
+    server.paused = true
+    const paused = await a.online.uploadNow()
+    messages.push(paused.kind === 'failed' ? paused.message : '')
+    expect(messages[2]).toContain('paused')
+    const pausedLoad = await a.online.downloadNow()
+    expect(pausedLoad.kind === 'failed' && pausedLoad.message).toContain('paused')
+
+    expect(new Set(messages).size).toBe(3)
+    expect(a.fake.files).toEqual(files)
+    // Play goes on.
+    const clock = a.state().clockMs
+    a.play(1_000)
+    expect(a.state().clockMs).toBe(clock + 1_000)
+  })
+
+  it('signing in on a paused project says so', async () => {
+    const server = serverAt(1)
+    server.paused = true
+    const a = await device(server, 'phone', { signedIn: false })
+    const result = await a.online.signIn(EMAIL, 'right password')
+    expect(result.ok === false && result.message).toContain('paused')
+  })
+})
+
+describe('time away after a download', () => {
+  it('downloadNow with server_now − updated_at = 3,600,000 catches up 3,600,000 whatever the device clock says', async () => {
+    const server = createFakeOnlineServer()
+    const game = createGameStore(data, 1)
+    game.getState().dispatch(newCharacter('Cid'))
+    server.put(EMAIL, { save: serializeSave(game.getState().state), saveVersion: CURRENT_SAVE_VERSION, revision: 2, updatedAtMs: server.nowMs - 3_600_000 })
+    for (const wrongClock of [Date.UTC(2001, 0, 1), Date.UTC(2040, 0, 1)]) {
+      const a = await device(server, 'phone')
+      a.setWallClock(wrongClock)
+      expect(await a.online.downloadNow()).toEqual({ kind: 'loaded', gapMs: 3_600_000 })
+      expect(a.caughtUp).toEqual([3_600_000])
+    }
+  })
+})
+
+describe('the offer at the start', () => {
+  it('offers a newer online save; keeping this one uploads nothing and the next Save online warns first', async () => {
+    const server = serverAt(4)
+    const a = await device(server, 'phone')
+    expect(a.status().offer).toMatchObject({ remote: { revision: 4, device: 'exe' }, local: { characters: 1 } })
+    const requests = server.requests.length
+    a.online.dismissOffer()
+    expect(a.status().offer).toBeNull()
+    expect(server.requests.length).toBe(requests)
+    expect(await a.online.uploadNow()).toMatchObject({ kind: 'confirmOverwrite', remote: { revision: 4 } })
+  })
+
+  it('says nothing when the online save is the one this device descends from, and uploads over it', async () => {
+    const server = serverAt(4)
+    const fake = createFakeStorage()
+    const first = await device(server, 'phone', { fake })
+    await first.setBase(4)
+    const again = await device(server, 'phone', { fake })
+    expect(again.status().offer).toBeNull()
+    expect(await again.online.uploadNow()).toEqual({ kind: 'uploaded', revision: 5 })
+  })
+
+  it('the first upload of a never-synced device to an empty account creates revision 1', async () => {
+    const server = createFakeOnlineServer()
+    const a = await device(server, 'phone')
+    expect(a.status().offer).toBeNull()
+    expect(await a.online.uploadNow()).toEqual({ kind: 'uploaded', revision: 1 })
+    expect(a.status().remote).toMatchObject({ revision: 1, device: 'phone' })
+  })
+})
+
+describe('a build without online save', () => {
+  it('calls nothing and says it is not set up', async () => {
+    const store = createGameStore(data, 1)
+    const online = createOnlineSave({
+      backend: null,
+      local: { onlineLink: () => null, setOnlineLink: async () => undefined, replaceWithOnline: async () => ({ ok: true }) },
+      getState: () => store.getState().state,
+      heldBy: () => null,
+      catchUp: () => {},
+      appSaveVersion: CURRENT_SAVE_VERSION,
+      appVersion: '1.0.0',
+      device: 'phone',
+      nowMs: () => 0,
+      status: createOnlineStatus(false),
+      log: () => {}
+    })
+    await online.init()
+    await online.autoUpload()
+    expect(await online.uploadNow()).toEqual({ kind: 'failed', message: 'Online save is not set up in this build.' })
+    expect(await online.signIn('a', 'b')).toEqual({ ok: false, message: 'Online save is not set up in this build.' })
+    expect(online.status.getState().configured).toBe(false)
+  })
+})
+
+describe('the online link: account, imports, restarts', () => {
+  it('a revision remembered for another account does not count: the upload asks first (M1)', async () => {
+    const server = serverAt(3)
+    const a = await device(server, 'phone')
+    a.online.dismissOffer()
+    await a.setBase(3, 'user-someone-else@example.com')
+    expect(a.base()).toBe(3)
+    expect(await a.online.uploadNow()).toMatchObject({ kind: 'confirmOverwrite', remote: { revision: 3 } })
+    expect(server.rows.get(EMAIL)!.meta.revision).toBe(3)
+  })
+
+  it('an online save deleted and made again never reuses a revision, so a stale one cannot match (M1)', async () => {
+    const server = serverAt(3)
+    const a = await device(server, 'phone')
+    const b = await device(server, 'exe')
+    await a.setBase(3)
+    server.rows.delete(EMAIL)
+    // B starts the online save afresh: the revision goes on from the shared counter instead of 1.
+    expect(await b.online.uploadNow()).toEqual({ kind: 'uploaded', revision: 4 })
+    await a.online.autoUpload()
+    expect(a.status().autoPaused).toMatch(/changed on exe/)
+    expect(server.rows.get(EMAIL)!.meta.device).toBe('exe')
+  })
+
+  it('after an import the next automatic upload is paused instead of replacing the online save (M3)', async () => {
+    const server = serverAt(3)
+    const a = await device(server, 'phone')
+    await a.setBase(3)
+    const other = createGameStore(data, 1)
+    other.getState().dispatch(newCharacter('Imp'))
+    expect(await a.local.importSaveText(serializeSave(other.getState().state))).toEqual({ ok: true })
+    expect(a.local.onlineLink()).toBeNull()
+    await a.online.autoUpload()
+    expect(a.status().autoPaused).not.toBeNull()
+    expect(server.rows.get(EMAIL)!.meta.revision).toBe(3)
+
+    // Undo the import: the game brought back is written with no link either.
+    expect(await a.local.undoImport()).toEqual({ ok: true })
+    expect(a.local.onlineLink()).toBeNull()
+  })
+
+  it('an upload whose answer was lost is still recognised after a restart (L12)', async () => {
+    const server = serverAt(2)
+    const fake = createFakeStorage()
+    const a = await device(server, 'phone', { fake })
+    await a.setBase(2)
+    a.play()
+    server.dropNextResponse()
+    await a.online.autoUpload()
+    expect(server.rows.get(EMAIL)!.meta.revision).toBe(3)
+    expect(a.local.onlineLink()).toMatchObject({ baseRevision: 2, unanswered: expect.any(String) })
+
+    const again = await device(server, 'phone', { fake })
+    again.online.dismissOffer()
+    again.play()
+    await again.online.autoUpload()
+    expect(again.status().autoPaused).toBeNull()
+    expect(again.base()).toBe(4)
+    expect(again.local.onlineLink()!.unanswered).toBeNull()
+  })
+
+  it('a download stamps the local save with the gap still to make up, and uploads wait while it is owed (L4)', async () => {
+    const server = createFakeOnlineServer()
+    const game = createGameStore(data, 1)
+    game.getState().dispatch(newCharacter('Cid'))
+    server.put(EMAIL, { save: serializeSave(game.getState().state), saveVersion: CURRENT_SAVE_VERSION, revision: 2, updatedAtMs: server.nowMs - 3_600_000 })
+    const a = await device(server, 'phone')
+    const wall = Date.UTC(2026, 10, 20, 15, 0)
+    a.setWallClock(wall)
+    expect(await a.online.downloadNow()).toMatchObject({ kind: 'loaded', gapMs: 3_600_000 })
+    expect(readEnvelope(a.fake.files.get(SAVE_FILES.current)!)).toMatchObject({ envelope: { savedAtWallMs: wall - 3_600_000 } })
+  })
+})

@@ -1,4 +1,5 @@
 import type { GameState } from '@ro-idle/game-core'
+import type { OnlineLink } from './envelope.ts'
 import type { WriteMode } from './save-file.ts'
 
 /** Wall-clock time between two automatic saves while the app is in front (contract A7). */
@@ -13,8 +14,11 @@ export type SaveResult =
   | { kind: 'failed'; message: string }
 
 export interface SaverDeps {
-  /** Writes the save; rejects when it is not safely on the device. */
-  write(state: GameState, savedAtWallMs: number, mode: WriteMode): Promise<string>
+  /**
+   * Writes the save; rejects when it is not safely on the device. `online` is given only by a replacement that
+   * brings its own online link (a game loaded online: its link; an import: none); otherwise it is left out.
+   */
+  write(state: GameState, savedAtWallMs: number, mode: WriteMode, online?: OnlineLink | null): Promise<string>
   getState(): GameState
   /** A reason not to save now (the save is still loading, time away is being made up), or null. */
   heldBy(): string | null
@@ -25,6 +29,12 @@ export interface SaverDeps {
   /** Told about every write that was tried, for the "last saved" line. */
   onResult(result: SaveResult): void
 }
+
+/**
+ * How a replacement is written: the mode (default `replacing`, an import), the online link it carries (left out:
+ * the device's current one), and the wall-clock time to stamp it with (left out: now).
+ */
+export type ReplaceOptions = { mode?: Exclude<WriteMode, 'normal'>; online?: OnlineLink | null; savedAtWallMs?: number }
 
 export interface Saver {
   /**
@@ -37,7 +47,7 @@ export interface Saver {
    * Saves `state` in place of the game on the device (an import). Only when it is safely written is `swapIn`
    * called, to put it in place of the game being played; when the write fails nothing has been replaced.
    */
-  replaceWith(state: GameState, swapIn: () => void): Promise<SaveResult>
+  replaceWith(state: GameState, swapIn: () => void, options?: ReplaceOptions): Promise<SaveResult>
   /** The app is in front: the automatic save runs from now on. */
   foreground(): void
   /** The app left the front: the automatic save stops, and the game is saved once more at once. */
@@ -77,15 +87,20 @@ export function createSaver(deps: SaverDeps): Saver {
   }
 
   /** One write. `replacement` is a game to save in place of the one being played, with what to do once it is safe. */
-  async function writeOnce(force: boolean, replacement?: { state: GameState; swapIn(): void }): Promise<SaveResult> {
+  async function writeOnce(force: boolean, replacement?: { state: GameState; swapIn(): void; options?: ReplaceOptions }): Promise<SaveResult> {
     const held = replacement === undefined ? deps.heldBy() : null
     if (held !== null) return { kind: 'notNow', why: held }
     const saving = replacement?.state ?? deps.getState()
     if (!force && saving === lastSaved) return { kind: 'unchanged' }
-    const atWallMs = deps.nowMs()
+    const atWallMs = replacement?.options?.savedAtWallMs ?? deps.nowMs()
     let result: SaveResult
     try {
-      const text = await deps.write(saving, atWallMs, replacement === undefined ? 'normal' : 'replacing')
+      const text =
+        replacement === undefined
+          ? await deps.write(saving, atWallMs, 'normal')
+          : replacement.options?.online === undefined
+            ? await deps.write(saving, atWallMs, replacement.options?.mode ?? 'replacing')
+            : await deps.write(saving, atWallMs, replacement.options.mode ?? 'replacing', replacement.options.online)
       lastSaved = saving
       // Before anything else runs: a write waiting behind this one must find the new game, not the old one.
       replacement?.swapIn()
@@ -122,8 +137,8 @@ export function createSaver(deps: SaverDeps): Saver {
       return waiting
     },
 
-    replaceWith(state, swapIn) {
-      return inTurn(() => writeOnce(true, { state, swapIn }))
+    replaceWith(state, swapIn, options) {
+      return inTurn(() => writeOnce(true, options === undefined ? { state, swapIn } : { state, swapIn, options }))
     },
 
     foreground() {
