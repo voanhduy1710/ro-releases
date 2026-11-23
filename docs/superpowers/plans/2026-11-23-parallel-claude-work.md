@@ -148,3 +148,20 @@ after the merge, makes the choice required).
 
 Not touched: `character/create.ts`, `engine/command-party.ts`, `engine/command-rules.ts`,
 `engine/command-shop.ts`, `tools/release/*`, the Character screens, `apps/mobile/src/app-update/*`.
+
+### Conflict list, updated 2026-11-24 (after catch-up, boss hunts, companions as fighters)
+
+Files changed on both sides since the common base `5560c36`:
+
+| Other branch | Files changed there and here |
+|---|---|
+| `stage-3-first-playable` (`c9c0a12`) | `engine/fresh-novice.test.ts`, `equipment/amounts.ts`, `rules/skill-rules.ts`, `save/migrate-v1.test.ts`, `save/validate.ts`, `skills/pipeline.ts`, `tuning.ts`, `pnpm-lock.yaml` |
+| `codex-parallel` (`b66de77`) | the eight above plus `apps/mobile/src/save/save-proof.ts`, `data/game-data.ts`, `engine/{advance,fight-world,stage3.test,trips,write-back}.ts`, `equipment/collect.ts`, `fight/{damage,encounter,events,schedule,status-changes,step,targeting,world}.ts`, `skills/{acolyte,swordman,skills.test}.ts`, `state/types.ts` |
+
+Hardest to merge: `engine/advance.ts` (job change, boss respawn and upkeep steps wrap the plain step; the call is
+now cut at a boss respawn or a new upkeep time inside it), `fight/{world,step,damage}.ts` (companions join and leave
+fights, damage logged under the owner) and `fight/events.ts` (`levelUp.partyId`, `backgroundProgress.travelZeny` /
+`townTrips`, `bossDefeated` / `mvp`, travel reason `bossDone`, `homunculusExp`). The skills files listed were changed
+here only by the party fight rules commits of 2026-11-23 (`bbba2ed`, `45725cc`); nothing in skills/ or
+`tools/data-import/src/skills.ts` was touched on 2026-11-24. Pinned checksums (`SELF_TEST_EXPECTED`,
+`SAVE_PROOF_EXPECTED`) were not changed by the 2026-11-24 work.

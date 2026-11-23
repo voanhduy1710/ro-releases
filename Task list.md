@@ -27,10 +27,10 @@
 ## 2026-11-24 — "finish the parallel Claude batch 2 (Opus), then stage 4/6 rules leftovers" (coordinator dispatch)
 
 - ✅ Inspect the uncommitted batch 2 work; finish, verify (typecheck + full tests), review, commit in logical pieces — ⚠️ the uncommitted work was stage 4 Tasks 7 and 11 (presets were already committed); review: 2 high fixed (wipe deaths counted twice, level ups credited to the wrong party), Infinity guard, restock text; full suite needs RO_REFERENCE_DIR (no reference/ in this worktree) and the two speed benches fail only under full-suite load
-- Finish the rest of batch 2: card importer half, remove the changeJob stand-in, boss hunts, companions as fighters, desktop first run — card importer, changeJob removal, desktop first run were already done (1f781ef, bbba2ed, ccc42e0)
+- ✅ Finish the rest of batch 2: card importer half, remove the changeJob stand-in, boss hunts, companions as fighters, desktop first run — card importer, changeJob removal, desktop first run were already done (1f781ef, bbba2ed, ccc42e0); boss hunts e1d3c54 and companions as fighters b82acd0 built (rules halves; slaves, boss audit, companion skills wait for stage 5)
 - ✅ Owner decisions approved: refine failure destroys the item; build plan waits until it can afford the next cost; every new character picks a build-plan preset at creation (picker UI after the merge) — already the built defaults; recorded in the plan file; `createCharacter.buildPlan` stays optional in the command, the picker makes it required
-- Do not touch stage 5 job skills or tools/data-import/src/skills.ts
-- Local commits only; report built, commits, tests, review findings, conflict list
+- ✅ Do not touch stage 5 job skills or tools/data-import/src/skills.ts
+- ✅ Local commits only; report built, commits, tests, review findings, conflict list — conflict list in the plan file (2026-11-24 section)
 
 ## 2026-11-23 — background rates review fixes (Opus subagent; part of stage 4 Task 6)
 
