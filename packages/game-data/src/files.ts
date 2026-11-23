@@ -1,4 +1,5 @@
 import type { Item, ItemCombo, RefineTable } from './types/item.ts'
+import type { ItemGroup } from './types/item-group.ts'
 import type { ExpTable, Job, SkillTree, StatPointTable } from './types/job.ts'
 import type { Mob, MobSkillSet } from './types/mob.ts'
 import type { Skill } from './types/skill.ts'
@@ -23,6 +24,7 @@ export type GameDataFiles = {
   'items.json': Item[]
   'item-combos.json': ItemCombo[]
   'refine.json': RefineTable[]
+  'item-groups.json': ItemGroup[]
   'maps.json': GameMap[]
   'warps.json': Warp[]
   'spawns.json': Spawn[]

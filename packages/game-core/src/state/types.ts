@@ -82,6 +82,8 @@ export type EquipmentPiece = {
 /** Sell every drop of this item to an NPC as it arrives. Fields are fixed in stage 4. */
 export type AutoSellRule = {
   itemId: number
+  /** Everything above this amount is sold; 0 sells it all. */
+  keep: number
 }
 
 export type Character = {
@@ -126,7 +128,27 @@ export type Character = {
   skillRules: SkillRule[]
   restock: RestockRule[]
   partyId: PartyId | null
+  /**
+   * The job change being waited for (stage 5 Task 14): items and zeny are paid, the character is out of every
+   * party, and at `readyAtMs` (game time) it becomes `toJob`. Null, or left out (a character made before stage 5),
+   * when none is under way.
+   */
+  jobChange?: JobChange | null
+  /**
+   * For a character that went through Rebirth: the normal 2nd job it had (`Knight`), which fixes its transcendent
+   * 2nd job (`Lord_Knight`), as `ADVJOB` does in the reference (npc/jobs/valkyrie.txt:148). Null or left out
+   * otherwise.
+   */
+  rebornFrom?: string | null
+  /**
+   * Plagiarism (stage 5 Task 11): the last player skill a monster hit the Rogue with, usable in its rule list.
+   * Null or left out when there is none.
+   */
+  copiedSkill?: { skillId: number; level: number } | null
 }
+
+/** A job change under way: the job the character becomes, and the game time at which it does. */
+export type JobChange = { toJob: string; readyAtMs: number }
 
 /** A place on the character. Unlike `EquipSlot`, the two accessory places are told apart. */
 export type WornSlot = Exclude<EquipSlot, 'accessory'> | 'accessoryLeft' | 'accessoryRight'

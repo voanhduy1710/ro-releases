@@ -6,14 +6,18 @@
  */
 import { buildPlanProblem } from '../character/build-plan.ts'
 import { skillRulesProblem } from '../rules/skill-rules.ts'
+import { jobChangeFieldsProblem } from '../jobs/job-change-shape.ts'
+import { autoSellRulesProblem } from '../storage/auto-sell-rules.ts'
 
-type Kind = 'number' | 'string' | 'boolean' | 'object' | 'array' | 'stringOrNull' | 'objectOrNull' | 'numberOrNull'
+type Kind = 'number' | 'wholeMs' | 'string' | 'boolean' | 'object' | 'array' | 'stringOrNull' | 'objectOrNull' | 'numberOrNull'
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const CHECKS: Record<Kind, { label: string; test: (value: unknown) => boolean }> = {
   number: { label: 'a number', test: (value) => typeof value === 'number' && Number.isFinite(value) },
+  // The game clock: `advance` moves it in whole milliseconds, so a fraction or a negative time is refused.
+  wholeMs: { label: 'a whole number of 0 or more', test: (value) => Number.isSafeInteger(value) && (value as number) >= 0 },
   string: { label: 'text', test: (value) => typeof value === 'string' },
   boolean: { label: 'true or false', test: (value) => typeof value === 'boolean' },
   object: { label: 'an object', test: isObject },
@@ -25,7 +29,7 @@ const CHECKS: Record<Kind, { label: string; test: (value: unknown) => boolean }>
 
 const TOP: Record<string, Kind> = {
   version: 'number',
-  clockMs: 'number',
+  clockMs: 'wholeMs',
   rngState: 'number',
   nextIds: 'object',
   settings: 'object',
@@ -118,6 +122,7 @@ export function shapeProblem(save: unknown): string | null {
     fields(get(save, 'settings'), 'settings', SETTINGS) ??
     fields(get(save, 'account'), 'account', ACCOUNT) ??
     fields(get(get(save, 'account'), 'storage'), 'account.storage', STORAGE) ??
+    autoSellRulesProblem(get(get(save, 'account'), 'autoSellRules'), 'account.autoSellRules') ??
     each(get(save, 'characters'), 'characters', characterProblem) ??
     each(get(save, 'parties'), 'parties', partyProblem)
   )
@@ -132,6 +137,8 @@ function characterProblem(character: unknown, path: string, id: string): string 
   if (problem !== null) return problem
   const plan = buildPlanProblem(get(character, 'buildPlan'))
   if (plan !== null) return `${path}.buildPlan: ${plan}`
+  const jobChange = jobChangeFieldsProblem(character as Record<string, unknown>, path)
+  if (jobChange !== null) return jobChange
   const rules = skillRulesProblem(get(character, 'skillRules'))
   return rules === null ? null : `${path}.skillRules: ${rules}`
 }

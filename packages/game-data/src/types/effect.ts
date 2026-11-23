@@ -382,8 +382,8 @@ export type ActionEffect =
   | { kind: 'castSkill'; skillId: number; level: Amount }
   /** Gives items; `rentalSeconds` is set for items that expire. */
   | { kind: 'giveItem'; itemId: number; amount: Amount; rentalSeconds?: Amount }
-  /** Gives a random pick from an item group (boxes). */
-  | { kind: 'giveGroupItem'; itemGroup: string; amount: Amount }
+  /** A box: opening it rolls the item group of that name in `item-groups.json` (rAthena `getgroupitem`). */
+  | { kind: 'openGroup'; group: string }
   /** Taming item: tries to catch a pet. Without `mobId`, `pets.json` says which monster the item catches. */
   | { kind: 'tamePet'; mobId?: number }
   | { kind: 'hireMercenary'; mercenaryId: number; durationMs: Amount }

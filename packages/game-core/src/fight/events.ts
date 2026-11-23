@@ -37,6 +37,12 @@ export type GameEvent =
   | PointsSpentEvent
   | RefinedEvent
   | RefineFailedEvent
+  | AutoSoldEvent
+  | CardSlottedEvent
+  | BoxesOpenedEvent
+  | JobChangeStartedEvent
+  | JobChangedEvent
+  | JobChangeDroppedEvent
 
 /**
  * One normal attack, at the moment the blow lands. Ids are combatant ids: a character id or `m1`, `m2` …
@@ -287,3 +293,31 @@ export type RefineFailedEvent = {
   result: 'destroyed' | 'downgraded' | 'kept'
   level: number
 }
+
+/** An auto-sell rule sold `amount` of an item the moment it entered the storage, for `zeny` in all. */
+export type AutoSoldEvent = { kind: 'autoSold'; atMs: number; itemId: number; amount: number; zeny: number }
+
+/** The `slotCard` command (stage 6 Task 2) put card `cardItemId` into piece `pieceId` (an `itemId`), for good. */
+export type CardSlottedEvent = { kind: 'cardSlotted'; atMs: number; pieceId: ItemInstanceId; itemId: number; cardItemId: number }
+
+/**
+ * The `openBoxes` command (stage 6 Task 7) opened `opened` boxes of item `itemId`; `items` is everything they gave,
+ * by item id (a piece of equipment counts as 1), before any auto-sell rule sold some of it.
+ */
+export type BoxesOpenedEvent = { kind: 'boxesOpened'; atMs: number; itemId: number; opened: number; items: Record<number, number> }
+
+/**
+ * A job change was started by `startJobChange` or `rebirth` (stage 5 Task 14): its items and zeny are paid and the
+ * character becomes `toJob` at `readyAtMs` (the same moment for a change with no wait). Handed back in
+ * `CommandResult.events`.
+ */
+export type JobChangeStartedEvent = { kind: 'jobChangeStarted'; atMs: number; characterId: CharacterId; toJob: string; readyAtMs: number }
+
+/** A character's job change is done: it is now `job`, at job level 1 (base level 1 too after Rebirth). */
+export type JobChangedEvent = { kind: 'jobChanged'; atMs: number; characterId: CharacterId; job: string }
+
+/**
+ * A waiting job change was dropped when it fell due, because no row of the job change table leads from the
+ * character's job to `toJob` (only a hand-edited save can hold one). The job is unchanged; nothing is paid back.
+ */
+export type JobChangeDroppedEvent = { kind: 'jobChangeDropped'; atMs: number; characterId: CharacterId; toJob: string }

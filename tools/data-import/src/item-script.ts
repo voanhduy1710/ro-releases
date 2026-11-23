@@ -285,7 +285,8 @@ class Translator {
       case 'rentitem':
         return [{ kind: 'giveItem', itemId: itemIdOf(arg(0), this.ctx), amount: 1, rentalSeconds: amount(1) }]
       case 'getgroupitem':
-        return [{ kind: 'giveGroupItem', itemGroup: itemGroupOf(arg(0)), amount: amount(1, 1) }]
+        // The optional second argument only says whether the items arrive identified; it does not change the roll.
+        return [{ kind: 'openGroup', group: itemGroupOf(arg(0)) }]
       case 'pet':
         // Newer scripts leave the monster out; the pet database says which monster the item catches.
         return [args.length === 0 ? { kind: 'tamePet' } : { kind: 'tamePet', mobId: mobIdOf(arg(0), this.ctx) }]

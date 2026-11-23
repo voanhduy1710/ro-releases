@@ -171,6 +171,9 @@ describe('save: text that cannot be read (Review Focus 5)', () => {
     for (const value of [null, 5, 'text', [], {}]) expect(parseSave(saveTextOf(value))).toMatchObject({ error: 'invalid' })
     expect(broken(edit((s) => delete s.version))).toEqual(invalid('version'))
     expect(broken(edit((s) => (s.clockMs = '5')))).toEqual(invalid('clockMs'))
+    // A fraction or a negative clock would stall `advance` (it steps whole milliseconds).
+    expect(broken(edit((s) => (s.clockMs = 1000.5)))).toEqual(invalid('clockMs'))
+    expect(broken(edit((s) => (s.clockMs = -1)))).toEqual(invalid('clockMs'))
     expect(broken(edit((s) => (s.rngState = null)))).toEqual(invalid('rngState'))
     expect(broken(edit((s) => delete s.nextIds.piece))).toEqual(invalid('nextIds.piece'))
     expect(broken(edit((s) => (s.settings.debug = 1)))).toEqual(invalid('settings.debug'))

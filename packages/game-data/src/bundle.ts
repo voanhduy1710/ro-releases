@@ -3,6 +3,7 @@ import elementTable from '../data/element-table.json' with { type: 'json' }
 import exp from '../data/exp.json' with { type: 'json' }
 import homunculus from '../data/homunculus.json' with { type: 'json' }
 import itemCombos from '../data/item-combos.json' with { type: 'json' }
+import itemGroups from '../data/item-groups.json' with { type: 'json' }
 import items from '../data/items.json' with { type: 'json' }
 import jobs from '../data/jobs.json' with { type: 'json' }
 import maps from '../data/maps.json' with { type: 'json' }
@@ -31,6 +32,7 @@ export const gameDataFiles = {
   'items.json': items,
   'item-combos.json': itemCombos,
   'refine.json': refine,
+  'item-groups.json': itemGroups,
   'maps.json': maps,
   'warps.json': warps,
   'spawns.json': spawns,

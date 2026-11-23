@@ -4,6 +4,7 @@ import type {
   GameMap,
   Item,
   ItemCombo,
+  ItemGroup,
   Job,
   Mob,
   MobSkill,
@@ -54,6 +55,8 @@ export type GameData = {
   mobSkills(mobId: number): readonly MobSkill[]
   status(name: string): Status | undefined
   readonly refine: readonly RefineTable[]
+  /** Item group by its name without `IG_`, for example `BLUEBOX`. */
+  itemGroup(name: string): ItemGroup | undefined
 }
 
 const NONE: readonly never[] = []
@@ -86,6 +89,7 @@ export function createGameData(files: GameDataFiles): GameData {
   const maps = indexBy(files['maps.json'], (m) => m.name)
   const statuses = indexBy(files['statuses.json'], (s) => s.name)
   const skillSets = indexBy(files['mob-skills.json'], (s) => s.mobId)
+  const itemGroups = indexBy(files['item-groups.json'], (g) => g.name)
 
   // One table is shared by several jobs, so index it under each job name.
   const expTables = new Map<string, ExpTable>()
@@ -128,6 +132,7 @@ export function createGameData(files: GameDataFiles): GameData {
     combosFor: (itemId) => combosByItem.get(itemId) ?? NONE,
     mobSkills: (mobId) => skillSets.get(mobId)?.skills ?? NONE,
     status: (name) => statuses.get(name),
-    refine: files['refine.json']
+    refine: files['refine.json'],
+    itemGroup: (name) => itemGroups.get(name)
   }
 }

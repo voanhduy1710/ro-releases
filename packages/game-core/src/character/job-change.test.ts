@@ -56,6 +56,17 @@ describe('changeJob', () => {
     expect(characterIn(play(levelled, data, { kind: 'learnSkill', characterId: 'c1', skillId: SKILL.SM_BASH }), 'c1').skills[SKILL.SM_BASH]).toBe(1)
   })
 
+  it('refuses a character waiting for a paid job change with alreadyChanging, and offers it nothing', () => {
+    const ready = novice(10, 9)
+    const waiting = { ...ready, characters: { c1: { ...characterIn(ready, 'c1'), jobChange: { toJob: 'Mage', readyAtMs: 3_600_000 } } } }
+    expect(jobChangeOptions(characterIn(waiting, 'c1'), data)).toEqual([])
+    expect(refusal(waiting, 'Swordman')).toMatchObject({ kind: 'rule', rule: 'alreadyChanging' })
+    expect(characterIn(applyCommand(waiting, data, { kind: 'changeJob', characterId: 'c1', job: 'Swordman' }).state, 'c1').jobChange).toEqual({
+      toJob: 'Mage',
+      readyAtMs: 3_600_000
+    })
+  })
+
   it('takes off what the new job may not wear and keeps the rest', () => {
     // A Novice may hold a Knife and a Rod; a Swordman may not hold a Rod. The starter kit is pieces i1 and i2.
     const withKnife = play(novice(10, 9), data, { kind: 'changeJob', characterId: 'c1', job: 'Swordman' })

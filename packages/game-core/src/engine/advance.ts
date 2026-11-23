@@ -5,6 +5,7 @@ import { nextActionAt } from '../fight/schedule.ts'
 import { takeNextAction } from '../fight/step.ts'
 import { deathPenalty, killExp } from '../rewards/exp.ts'
 import { rollDrops } from '../rewards/drops.ts'
+import { applyAutoSell } from '../storage/auto-sell.ts'
 import { createRng } from '../rng.ts'
 import { firstRestTickAt, regenBasisPoints, restGain, restTickNumber } from '../rules/rest.ts'
 import { chooseAction, engageRangeCells } from '../rules/skill-rules.ts'
@@ -18,6 +19,7 @@ import type { PartyRun, Run } from './party-run.ts'
 import { monsterFighters, pickEncounter } from './spawn.ts'
 import { arrive, goToTown, lookForNextFight, serveInTown } from './trips.ts'
 import { writeBackPlayers } from './write-back.ts'
+import { advanceAcrossJobChanges } from '../jobs/job-change.ts'
 
 export type AdvanceOptions = {
   /**
@@ -25,6 +27,11 @@ export type AdvanceOptions = {
    * of blows. The state that comes out is the same either way. Default true.
    */
   collectEvents?: boolean
+  /**
+   * Internal (stage 5 Task 14): set on the steps `advanceAcrossJobChanges` makes between two job changes falling
+   * due, which it finishes itself. Callers leave it out.
+   */
+  jobChangesHandled?: boolean
 }
 
 /**
@@ -56,6 +63,13 @@ export function advance(
   const whole = Math.floor(dtMs)
   if (!(whole > 0)) return { state, events }
   const until = state.clockMs + whole
+  // Job changes falling due inside this step are finished at their moment, between steps (jobs/job-change.ts).
+  if (options.jobChangesHandled !== true) {
+    const stepped = advanceAcrossJobChanges(state, data, until, options.collectEvents !== false, (from, dt) =>
+      advance(from, data, dt, watch, { ...options, jobChangesHandled: true })
+    )
+    if (stepped !== null) return stepped
+  }
 
   const runs: PartyRun[] = []
   for (const id of Object.keys(state.parties).sort()) {
@@ -212,6 +226,10 @@ function giveRewards(run: Run, partyRun: PartyRun, enc: Encounter, atMs: number)
         amount: drop.amount,
         pieceId: pieces[0] ?? null
       })
+      if (pieces.length === 0) {
+        const sold = applyAutoSell(run.draft, run.data, drop.itemId, atMs)
+        if (sold !== null) partyRun.events?.push(sold)
+      }
     }
   }
 }

@@ -31,7 +31,7 @@ export function isUsableItem(item: Item): boolean {
  *
  * `percentHeal`: that percentage of the maximum, nothing added (`pc_percentheal`).
  *
- * Not here: the bonuses for item groups (the groups are not imported) and for ranked brewers.
+ * Not here: the bonuses for item groups (the groups are imported, see boxes.ts, but these bonuses are not applied) and for ranked brewers.
  */
 export function itemHealing(
   item: Item,

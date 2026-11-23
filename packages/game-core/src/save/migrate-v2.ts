@@ -7,6 +7,7 @@ const isObject = (value: unknown): value is Json => typeof value === 'object' &&
  * it changes; a part that is not shaped as expected is left alone for the shape check to name.
  *
  * - Every party gains `useKafra: true` (stage 4 Task 10).
+ * - Every character gains `jobChange: null`, `rebornFrom: null` and `copiedSkill: null` (stage 5 Task 14).
  *
  * Version 3 grows during stage 4: every later change of that stage to the shape of the state goes into this one
  * step, until the first release that writes version 3.
@@ -15,5 +16,25 @@ export function fromVersion2(old: unknown): unknown {
   if (!isObject(old) || !isObject(old.parties)) return old
   const parties: Json = {}
   for (const [id, party] of Object.entries(old.parties)) parties[id] = isObject(party) ? { useKafra: true, ...party } : party
-  return { ...old, parties }
+  old = withJobChangeFields(old)
+  if (!isObject(old)) return old
+  return { ...withAutoSellKeep({ ...old }), parties }
+}
+
+/** Stage 4 Task 8: every auto-sell rule gains `keep: 0` (sell all), unless it already has one. */
+function withAutoSellKeep(old: Json): Json {
+  const account = old.account
+  if (!isObject(account) || !Array.isArray(account.autoSellRules)) return old
+  const autoSellRules = account.autoSellRules.map((rule: unknown) => (isObject(rule) ? { keep: 0, ...rule } : rule))
+  return { ...old, account: { ...account, autoSellRules } }
+}
+
+/** Stage 5 Task 14: every character gains `jobChange`, `rebornFrom` and `copiedSkill`, all null, unless it has them. */
+function withJobChangeFields(old: Json): Json {
+  if (!isObject(old.characters)) return old
+  const characters: Json = {}
+  for (const [id, character] of Object.entries(old.characters)) {
+    characters[id] = isObject(character) ? { jobChange: null, rebornFrom: null, copiedSkill: null, ...character } : character
+  }
+  return { ...old, characters }
 }

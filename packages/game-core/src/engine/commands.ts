@@ -23,8 +23,12 @@ import { playerFighter } from './fighter.ts'
 import { assignToParty, createParty, disbandParty, renameParty } from '../account/party-admin.ts'
 import { buySlot, deleteCharacter } from '../account/roster.ts'
 import { copyBuildPlan, setBuildPlan } from './command-build-plan.ts'
+import { setAutoSellRules } from '../storage/command-auto-sell.ts'
 import { combineOre, refine } from '../gear/refine.ts'
+import { slotCard } from '../gear/cards.ts'
+import { openBoxes } from '../items/boxes.ts'
 import { setPartyOptions } from './command-party-options.ts'
+import { startJobChange, startRebirth } from '../jobs/job-change.ts'
 
 /**
  * A player action. Never throws for something the player (or a faulty caller) asked for: a refused command gives
@@ -93,6 +97,8 @@ export function applyCommand(state: GameState, data: GameData, command: Command)
       return disbandParty(state, command)
     case 'assignToParty':
       return assignToParty(state, data, command)
+    case 'setAutoSellRules':
+      return setAutoSellRules(state, data, command)
     case 'setBuildPlan':
       return setBuildPlan(state, data, command)
     case 'copyBuildPlan':
@@ -101,6 +107,14 @@ export function applyCommand(state: GameState, data: GameData, command: Command)
       return refine(state, data, command)
     case 'combineOre':
       return combineOre(state, data, command)
+    case 'slotCard':
+      return slotCard(state, data, command)
+    case 'openBoxes':
+      return openBoxes(state, data, command)
+    case 'startJobChange':
+      return startJobChange(state, data, command)
+    case 'rebirth':
+      return startRebirth(state, data, command)
     case 'setPartyOptions':
       return setPartyOptions(state, command)
     default:

@@ -84,8 +84,14 @@ export const tuning = {
   maxRestockRules: 20,
   /** Builder's call: most of one plain item a command carries, buys or sells at once. */
   maxItemAmount: 30_000,
+  /** Builder's call: most boxes one `openBoxes` command opens (the plan's "open 100 boxes" check, with room to spare). */
+  maxBoxesPerCommand: 1_000,
   /** Builder's call: most pieces of equipment one `buy` command makes (each becomes a piece of its own). */
   maxPiecesBought: 100,
+  /** Builder's call: most rules an auto-sell list can have. */
+  maxAutoSellRules: 200,
+  /** Builder's call: highest `keep` of an auto-sell rule. */
+  maxAutoSellKeep: 1_000_000_000,
 
   /** Owner's rule: character slots of a new account (design: 12, later up to 30). */
   startingSlots: 12,
@@ -125,6 +131,29 @@ export const tuning = {
    * when the storage has none. Oridecon and Elunium are not sold; they come from drops and `combineOre`.
    */
   refineOreShopPrice: { 1010: 200, 1011: 1000 } as Readonly<Record<number, number>>,
+  /**
+   * Builder's call, as in the reference (`pc_insert_card` has no way back): a slotted card stays in its piece for
+   * good. False = there is no command to take a card out (stage 6 Task 2).
+   */
+  cardRemoval: false,
+
+  /**
+   * Owner's rule (design 6.9, `JOB_CHANGE_WAIT_MS`): game time a job change waits after its items and zeny are
+   * handed in: 1 hour to a 1st job, 4 hours to a 2nd job, 8 hours for Rebirth. Changes on the transcendent path
+   * after Rebirth wait 0 (builder's call: the 8 hours of Rebirth cover them).
+   */
+  jobChangeWaitMs: { firstJob: 3_600_000, secondJob: 14_400_000, rebirth: 28_800_000 },
+  /**
+   * Builder's call (`jobChangeAwayDuringWait`): a character waiting for its job change leaves its party when the
+   * change starts and cannot be put into one until it is done; the player puts it back by hand afterwards.
+   */
+  jobChangeAwayDuringWait: true as boolean,
+  /**
+   * Reference (`transcendent_status_points: 52`, conf/battle/player.conf:125): stat points a character of the
+   * transcendent tier earns on top of statpoints.json at every base level (pc.cpp:9361-9363, `pc_resetstate`).
+   * Rebirth's 100 points are the level 1 entry (48) plus these (pc.cpp:9270).
+   */
+  transcendentStatPoints: 52,
 
   /** Builder's call: most stat steps a build plan may hold (there are 6 stats; room for "STR to 30, DEX to 60, ..." chains). */
   maxBuildPlanStatSteps: 32,

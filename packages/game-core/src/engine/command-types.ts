@@ -1,6 +1,6 @@
 import type { Stat } from '@ro-idle/game-data'
 import type { GameEvent } from '../fight/events.ts'
-import type { BuildPlan, Character, CharacterId, GameState, ItemInstanceId, PartyId, RestockRule, SkillRule, WornSlot } from '../state/types.ts'
+import type { AutoSellRule, BuildPlan, Character, CharacterId, GameState, ItemInstanceId, PartyId, RestockRule, SkillRule, WornSlot } from '../state/types.ts'
 
 /**
  * Everything the player can do, as plain records handed to `applyCommand`. The app is written against this list.
@@ -121,6 +121,7 @@ export type Command =
   /**
    * Moves a character to a party (`null`: to none, where it does nothing). Works at any time; the fights of both
    * parties end with no reward. Refused with `partyFull` at 12 members.
+   * Refused with `rule: changingJob` for a character waiting for its job change (stage 5 Task 14).
    */
   | { kind: 'assignToParty'; characterId: CharacterId; partyId: PartyId | null }
   /**
@@ -128,6 +129,12 @@ export type Command =
    * points already waiting. A skill the job lacks stays in the plan and is skipped. Gear is never touched.
    */
   | { kind: 'setBuildPlan'; characterId: CharacterId; plan: BuildPlan }
+  /**
+   * Replaces the auto-sell rule list: what the storage keeps of a plain item, the rest being sold the moment it
+   * arrives. Refused with `rule: notSellableByRule` (a card, equipment, a pet egg), `rule: cannotSell` (NPCs do not
+   * buy it), `unknownItem` or `invalidInput` (not whole numbers, `keep` below 0, an item twice, too many rules).
+   */
+  | { kind: 'setAutoSellRules'; rules: AutoSellRule[] }
   /** Copies both lists of one character's build plan onto another's, then spends the points waiting there. */
   | { kind: 'copyBuildPlan'; fromCharacterId: CharacterId; toCharacterId: CharacterId }
   /**
@@ -149,6 +156,37 @@ export type Command =
    * account can pay the whole route; off, every trip is on foot. Refused with `unknownParty`.
    */
   | { kind: 'setPartyOptions'; partyId: PartyId; useKafra: boolean }
+  /**
+   * Puts one card from the shared storage into the first free slot of a piece of equipment, worn or not, for good
+   * (there is no removal, `tuning.cardRemoval`). Never fails by chance. The `cardSlotted` event comes back in
+   * `CommandResult.events`. Refused with `notInStorage` (no such piece), `notEquipment`, `noSuchCard` (not a card),
+   * `notEnoughInStorage` (the storage has none of the card), `wrongSlot` or `noFreeCardSlot`.
+   */
+  | { kind: 'slotCard'; pieceId: ItemInstanceId; cardItemId: number }
+  /**
+   * Opens up to `amount` boxes (items with an `openGroup` effect, stage 6 Task 7) from the shared storage in one go;
+   * what they give goes into the shared storage (equipment as pieces), summarised in ONE `boxesOpened` event in
+   * `CommandResult.events` (plus the `autoSold` events of items an auto-sell rule sells). A box that comes out of a
+   * box stays closed. Refused with `unknownItem`, `notABox`, `invalidInput` (`amount` not 1 to `tuning.maxBoxesPerCommand`)
+   * or `notEnoughInStorage` (fewer boxes than `amount`).
+   */
+  | { kind: 'openBoxes'; itemId: number; amount: number }
+  /**
+   * Starts a job change by the table of `jobs/job-change-table.ts` (stage 5 Task 14): the items are taken from the
+   * shared storage and the zeny from the purse at once, the character leaves its party, and after the row's wait
+   * (game time) it is `toJob` at job level 1; `advance` finishes it. A row with no wait (the transcendent path) is
+   * finished at once. The `jobChangeStarted` (and then `jobChanged`) events come back in `CommandResult.events`.
+   * Refused with `unknownJob`, `alreadyChanging`, `jobLevelTooLow`, `unspentSkillPoints`, `notEnoughZeny`,
+   * `missingItems`, or `rule`: `noJobChange` (no row leads there), `wrongJob` (not from this job), `wrongGender`,
+   * `wrongRebirthPath`, `baseLevelTooLow`, `basicSkillTooLow`.
+   */
+  | { kind: 'startJobChange'; characterId: CharacterId; toJob: string }
+  /**
+   * Rebirth (npc/jobs/valkyrie.txt): a normal 2nd job at base level 99 and job level 50 pays 1,285,000 zeny and
+   * after 8 hours is a Novice High at base and job level 1 with 100 stat points. The same as `startJobChange` to
+   * `Novice_High`, with the same refusals.
+   */
+  | { kind: 'rebirth'; characterId: CharacterId }
 
 /**
  * Why a command was refused. `applyCommand` returns one of these instead of throwing, and leaves the state as
@@ -204,6 +242,24 @@ export type CommandError =
   | { kind: 'maxRefine'; pieceId: ItemInstanceId; message: string }
   /** The storage has none of the ore the next refine step needs, and no shop sells it. */
   | { kind: 'noOre'; oreItemId: number; message: string }
+  /** The piece has as many cards as it has slots (`slots`; 0 for a piece without slots). From `slotCard`. */
+  | { kind: 'noFreeCardSlot'; pieceId: ItemInstanceId; slots: number; message: string }
+  /** The card goes into another kind of equipment than this piece (a weapon card into a shield). */
+  | { kind: 'wrongSlot'; pieceId: ItemInstanceId; cardItemId: number; message: string }
+  /** The item named as a card is not a card, or does not exist. */
+  | { kind: 'noSuchCard'; cardItemId: number; message: string }
+  /** The piece's item is not a weapon or armour, so it takes no cards. */
+  | { kind: 'notEquipment'; itemId: number; message: string }
+  /** The item has no `openGroup` effect, so `openBoxes` cannot open it. */
+  | { kind: 'notABox'; itemId: number; message: string }
+  /** The character's job level is below what the job change asks (`need`). */
+  | { kind: 'jobLevelTooLow'; need: number; have: number; message: string }
+  /** The shared storage lacks hand-in items of a job change: each line is one item it has too few of. Nothing was taken. */
+  | { kind: 'missingItems'; missing: { itemId: number; need: number; have: number }[]; message: string }
+  /** The character still has skill points to spend; a job change waits for them (npc/jobs/2-1/knight.txt:132). */
+  | { kind: 'unspentSkillPoints'; skillPoints: number; message: string }
+  /** The character is already waiting for a job change. */
+  | { kind: 'alreadyChanging'; toJob: string; readyAtMs: number; message: string }
 
 /** The state after the command, or the very state given when it was refused. */
 export type CommandResult = {

@@ -4,7 +4,8 @@ import type { GameData } from '../data/game-data.ts'
 import { withFullHpSp } from '../derive/hp-sp.ts'
 import type { Character, GameState } from '../state/types.ts'
 import type { Command, CommandResult } from './command-types.ts'
-import { characterOf, invalid, isWhole, putChangedCharacter, refuse, unknownCharacter } from './command-kit.ts'
+import { tuning } from '../tuning.ts'
+import { characterOf, invalid, isWhole, putChangedCharacter, refuse, ruleRefusal, unknownCharacter } from './command-kit.ts'
 import { openDraft, storeItem } from './draft.ts'
 import { playerFighter } from './fighter.ts'
 
@@ -46,6 +47,11 @@ export function debugSetLevel(state: GameState, data: GameData, command: SetLeve
   const jobName = command.job ?? character.job
   const job = typeof jobName === 'string' ? data.job(jobName) : undefined
   if (job === undefined) return refuse(state, { kind: 'unknownJob', job: String(jobName), message: `There is no job ${String(jobName)}.` })
+  const pending = character.jobChange ?? null
+  if (command.job !== undefined && pending !== null) {
+    // The paid change would overwrite this job when it falls due.
+    return ruleRefusal(state, { kind: 'alreadyChanging', message: `${character.name} is already becoming ${pending.toJob}.` })
+  }
   const changesJob = job.name !== character.job
   const jobLevel = command.jobLevel ?? (changesJob ? 1 : Math.min(character.jobLevel, job.maxJobLevel))
   if (!isWhole(command.baseLevel, 1, job.maxBaseLevel)) {
@@ -55,7 +61,9 @@ export function debugSetLevel(state: GameState, data: GameData, command: SetLeve
     return invalid(state, 'jobLevel', `The job level of a ${job.name} is 1 to ${job.maxJobLevel}.`)
   }
 
-  const earned = data.statPoints.points[command.baseLevel - 1] ?? 0
+  // A transcendent job earns 52 more at every level (tuning.transcendentStatPoints, conf/battle/player.conf:125).
+  const bonus = job.tier === 'transcendent' ? tuning.transcendentStatPoints : 0
+  const earned = (data.statPoints.points[command.baseLevel - 1] ?? 0) + bonus
   const spent = pointsSpent(character.stats)
   const keepsStats = spent <= earned
   const inNewJob: Character = {
