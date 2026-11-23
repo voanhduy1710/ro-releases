@@ -11,7 +11,7 @@ import { cardStatBonus } from './card-stats.ts'
 import type { WornPiece } from '../equipment/worn.ts'
 import { maxHp, maxSp } from './hp-sp.ts'
 import '../statuses/buffs.ts'
-import { applyStatusDefenses, applyStatusStats } from '../statuses/registry.ts'
+import { applyStatusDefenses, applyStatusStats,statusAspdRate } from '../statuses/registry.ts'
 import { passiveAdjustments } from './passives.ts'
 import type { PassiveAdjustments } from './passives.ts'
 import { readHands, usesDexForBaseAttack } from './weapons.ts'
@@ -120,7 +120,7 @@ export function computeDerived(character: Character, state: GameState, data: Gam
     dex: stats.dex,
     aspdPoints: bonusValue(bonuses, 'aspd'),
     // `aspdPercent` 1 is 1% faster: 10 off a rate of 1000 (pc.cpp:3976-3979).
-    rateChange: -10 * bonusValue(bonuses, 'aspdPercent') + passives.aspdRate
+    rateChange: -10 * bonusValue(bonuses, 'aspdPercent') + passives.aspdRate + statusAspdRate(character.statuses)
   })
 
   // Magic attack: status.cpp:2511-2516 and 6239-6255.

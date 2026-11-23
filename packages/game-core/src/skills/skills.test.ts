@@ -38,11 +38,11 @@ describe('skills in this version', () => {
     for (const [name, id] of Object.entries(SKILL)) expect(data.skillByName(name)?.id, name).toBe(id)
   })
 
-  it('has a handler for 36 skills and for no other', () => {
+  it('retains all 36 stage-3 handlers as later job lines are added', () => {
     for (const id of Object.values(SKILL)) expect(hasSkillHandler(id), String(id)).toBe(true)
     expect(Object.values(SKILL)).toHaveLength(36)
     const handled = [...Array(3000).keys()].filter((id) => hasSkillHandler(id))
-    expect(handled).toEqual(Object.values(SKILL).sort((a, b) => a - b))
+    expect(handled).toEqual(expect.arrayContaining(Object.values(SKILL)))
     // Frost Diver, Steal and Hiding are ailment or position skills: not before stage 5.
     for (const name of ['MG_FROSTDIVER', 'TF_STEAL', 'TF_HIDING']) expect(hasSkillHandler(data.skillByName(name)?.id ?? -1)).toBe(false)
   })

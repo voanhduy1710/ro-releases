@@ -300,3 +300,19 @@ than embed its 1,024 numbers in each sheet JSON. Do not alter asset code during 
   Encounter.disabledSkills validation, engineWarning events and combat mastery/rebuild seams. New helper and
   test files are isolated. Save output remains v2 for integration into the coordinator-reserved v4.
 - S2 commit was 2ba32d9; S3 commit was b4f04b7. No push, merge or asset nit changes.
+### S5 checkpoint: Knight
+
+- Implemented the 11 kept Knight skills in skills/second/knight.ts with statuses/jobs/knight.ts. One-Hand
+  Quicken stays excluded as approved. Pierce uses target size and its hit bonus; Brandish sums each truncated
+  inner-area term; Spear Stab maps its line splash to enemies; Bowling Bash uses the approved double-hit threshold;
+  Charge Attack uses the plan's opening/later distances. Mounted mastery, capacity, ASPD penalty and Medium-size
+  spear adjustment follow reference values.
+- Two-Hand Quicken now joins gear and passive ASPD rates before clamping, using the largest quicken-family
+  value. Auto Counter intercepts normal attacks before hit/critical rolls, consumes itself, and returns the
+  reference guaranteed critical with BF_NORMAL card conditions. No facing coordinates were invented.
+- 21 Knight tests pin per-skill numbers, size/hit counts, levels, mounted effects and counter behavior. Missing
+  module failure was observed before implementation. Full typecheck exit 0; **1,316 tests / 138 files, six todo**,
+  62.11 seconds. Swordman coverage stays pending until its other jobs and first-job leftovers are complete.
+- New shared merge surfaces: derive/{derived,passives}.ts, status ASPD/normal-attack hooks, SkillUse.normal,
+  physical mounted-size rules and skills/all.ts. Existing first-job handler retention tests now allow later
+  registered skills. Lord Knight, Crusader and Paladin remain in S5.

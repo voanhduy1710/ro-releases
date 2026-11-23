@@ -88,7 +88,7 @@ export function physicalDamageByHand(
   const hits = skill?.hits ?? opts.hits ?? 1
   const flags = skill === undefined ? [] : (data.skill(skill.skillId)?.damageFlags ?? [])
   const attack: PhysicalAttack = {
-    kind: { range: attackRange(attacker, skill, data), type: 'weapon', skill: skill !== undefined },
+    kind: { range: attackRange(attacker, skill, data), type: 'weapon', skill: skill !== undefined && skill.normal!==true },
     ignoreElement: flags.includes('IgnoreElement')
   }
 
@@ -325,7 +325,9 @@ function baseDamage(
   if (shooting && arrowAtk > 0) damage += critical ? arrowAtk : rng.int(0, arrowAtk - 1)
 
   if (!hasBonus(attacker.bonuses, 'ignoreSizePenalty')) {
-    damage = Math.trunc((damage * (data.sizeModifier(weapon.type, defender.size) ?? 100)) / 100)
+    // ref: status.cpp:4237-4244; a mounted spear treats Medium as Large for its weapon modifier.
+    const size=defender.size==='Medium' && (attacker.skills?.[63] ?? 0)>0 && (weapon.type==='1hSpear'||weapon.type==='2hSpear')?'Large':defender.size
+    damage = Math.trunc((damage * (data.sizeModifier(weapon.type, size) ?? 100)) / 100)
   }
 
   damage += attacker.baseAtk

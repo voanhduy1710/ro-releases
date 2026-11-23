@@ -28,4 +28,6 @@ export type SkillUse = {
   fixedDamage?: number
   /** Magic only: the MATK roll is divided by this many targets before the ratio (Napalm Beat, battle.cpp:5975-5980). */
   splitAmong?: number
+  /** Auto Counter uses BF_NORMAL for card conditions (counterattack.cpp:12). */
+  normal?: boolean
 }

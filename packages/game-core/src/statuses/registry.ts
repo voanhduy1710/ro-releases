@@ -18,6 +18,10 @@ export type OutgoingHit = { targetId: string; amount: number; kind: 'weapon'|'ma
  * each time the fighter is worked out again. Stage 3 has only timed buffs; stage 5 adds hooks for ailments.
  */
 export type StatusHandler = {
+  /** Additive ASPD rate changes and the mutually exclusive quicken family (status.cpp:8410-8472). */
+  aspdRate?(status:CombatantStatus):{add?:number;quicken?:number}
+  /** Before a normal attack rolls hit/critical/damage; true means the status handled it. */
+  onNormalAttack?(ctx:StatusContext,source:Combatant):boolean
   start?(ctx: StatusContext): number[]
   modify?(status: CombatantStatus, fighter: Combatant): void
   tickMs?: number | ((status:CombatantStatus)=>number)
@@ -97,6 +101,12 @@ export function visitStatusHandlers(fighter:Combatant,use:(handler:StatusHandler
 
 export function applyStatusStats(statuses: Statuses, stats: Stats, fromCards: (stat: Stat) => number): void {
   forEachActive(statuses, (handler, status) => handler.stats?.(status, stats, fromCards))
+}
+
+export function statusAspdRate(statuses:Statuses):number {
+  let add=0,quicken=0
+  forEachActive(statuses,(handler,status)=>{const rate=handler.aspdRate?.(status);add+=rate?.add ?? 0;quicken=Math.max(quicken,rate?.quicken ?? 0)})
+  return add-quicken
 }
 
 export function applyStatusDefenses(statuses: Statuses, values: StatusDefenses): void {

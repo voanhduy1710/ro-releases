@@ -31,3 +31,5 @@ Executor: Codex
 - Báo cáo executor lần này bị Agent Ops từ chối đường dẫn .tasks; không có task-sync.mjs trong skill cài đặt.
 - S1 lifecycle: metadata immunity/fail/cure/end lists, 10 ailments, exact ticks/expiry, death flags, immutable derived caches; typecheck exit 0, 1.240 tests / 128 files (68,60 s). Benchmark 12 members x 10 statuses vs 5 monsters for 1 hour: 708,0 ms -> 1.188,6 ms, 1,68x (gate <=3x).
 - S2: 11 focused pipeline regressions; typecheck exit 0, 1.251 tests / 129 files (69,81 s). Catalysts/spheres paid at cast end, reference percent costs and range correction, state/weapon/shield checks, Bragi/Suffragium/Memorize and cast DEF reduction. Defaults rentalsFree=true, waterBallNeedsWater=false from plan; save version unchanged.
+
+- S5 checkpoint Knight: 11 kept skills, 21 reference tests; typecheck và 1.316 tests / 138 files đạt (6 todo). Lord Knight/Crusader/Paladin còn lại.
