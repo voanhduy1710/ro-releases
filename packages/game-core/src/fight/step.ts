@@ -2,7 +2,8 @@ import { resolveNormalAttack } from '../combat/physical.ts'
 import type { GameData } from '../data/game-data.ts'
 import { itemHealing } from '../items/consumables.ts'
 import type { Rng } from '../rng.ts'
-import { chooseAction, usesSkills } from '../rules/skill-rules.ts'
+import { revivePercent } from '../items/revive.ts'
+import { chooseTurn, usesSkills } from '../rules/skill-rules.ts'
 import { beginSkill, FASTEST_SWING_MS, finishCast } from '../skills/pipeline.ts'
 import type { Character, Combatant, Encounter, PartyId } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
@@ -11,9 +12,11 @@ import { hurt, reportDeath } from './damage.ts'
 import { encounterOutcome, openEncounter } from './encounter.ts'
 import type { EncounterResult, GameEvent } from './events.ts'
 import { chooseMonsterSkill, tickStatuses, tickZones } from './hooks.ts'
+import { hitKindOf, onMonsterHit, rollRandomTarget } from './monster-target.ts'
+import { reviveFighter } from './revive.ts'
 import { fightEndsAt, followingActionAt, nextActionAt, nextActorId } from './schedule.ts'
 import { refit } from './status-changes.ts'
-import { canAttack, pickTarget } from './targeting.ts'
+import { canAttack, countAttackers, isOnPlayerSide, pickTarget } from './targeting.ts'
 import type { FightStep, FightWorld } from './world.ts'
 
 export type StepOptions = {
@@ -72,6 +75,8 @@ export function takeNextAction(
   }
   enc.nowMs = atMs
   const step: FightStep = { enc, rng, data, atMs, partyId, events, world }
+  // A monster whose walk has ended by now attacks, and so counts for the Flee and defence penalties (unit.cpp:2944).
+  countAttackers(enc, data, atMs)
 
   // The hooks of contract A9, in the agreed order.
   tickStatuses(enc, atMs, step)
@@ -91,6 +96,7 @@ export function takeNextAction(
 
   enc.next[id] = followingActionAt(actor, atMs)
   if (actor.kind === 'monster' && chooseMonsterSkill(enc, actor, rng, data)) return encounterOutcome(enc)
+  if (actor.kind === 'monster') rollRandomTarget(step, actor)
 
   const target = pickTarget(enc, actor)
   if (target !== null) normalAttack(step, actor, target)
@@ -122,19 +128,46 @@ function playerTurn(step: FightStep, world: FightWorld, actor: Combatant): void 
       attackTurn(step, actor, character)
       return
     }
-    const action = chooseAction(character, actor, step.enc, step.data, {
+    const { action, allyId } = chooseTurn(character, actor, step.enc, step.data, {
       zeny: world.zeny(),
       items: itemsUsed < tuning.itemUsesPerTurn
     })
     if (action.kind === 'item') {
-      useItem(step, world, actor, character, action.itemId)
+      const ally = allyId === null ? undefined : step.enc.players.find((player) => player.id === allyId)
+      if (ally !== undefined && ally.hp <= 0) reviveWithItem(step, world, actor, character, action.itemId, ally)
+      else useItem(step, world, actor, character, action.itemId)
       itemsUsed++
       continue
     }
-    if (action.kind === 'skill') beginSkill(step, actor, character, action)
+    if (action.kind === 'skill') beginSkill(step, actor, character, action, allyId)
     else attackTurn(step, actor, character)
     return
   }
+}
+
+/**
+ * A reviving item (Yggdrasil Leaf: `itemskill ALL_RESURRECTION,1`) used on a dead ally: it stands up with the
+ * share of its maximum HP the item's Resurrection level gives (resurrection.cpp:47-55, `status_revive`), its
+ * statuses gone as death ends them. Like every item, no time passes.
+ */
+function reviveWithItem(step: FightStep, world: FightWorld, actor: Combatant, character: Character, itemId: number, ally: Combatant): void {
+  const item = step.data.item(itemId)
+  const percent = item === undefined ? 0 : revivePercent(item)
+  if (percent <= 0) return
+  world.takeCarried(actor.id, itemId, 1)
+  step.events?.push({
+    kind: 'itemUsed',
+    atMs: step.atMs,
+    partyId: step.partyId,
+    characterId: actor.id,
+    itemId,
+    hpGained: 0,
+    spGained: 0,
+    hp: actor.hp,
+    sp: actor.sp,
+    left: (character.carried[itemId] ?? 1) - 1
+  })
+  reviveFighter(step, ally, percent, actor.id)
 }
 
 /**
@@ -208,6 +241,13 @@ function normalAttack(step: FightStep, actor: Combatant, target: Combatant): voi
   const attack = resolveNormalAttack(actor, target, step.rng, step.data)
   const damage = attack.damage + attack.leftHandDamage
   hurt(step, actor, target, damage)
+  // A monster that lives through a blow that connected may turn to its attacker (stage 4 Task 2). A miss, a perfect
+  // dodge or a blow that did nothing raises no attacked event (battle.cpp:345-362 needs `dmg_lv > ATK_BLOCK`; a
+  // blow of no damage is turned into ATK_MISS at 6763-6767).
+  const connected = attack.outcome === 'hit' || attack.outcome === 'critical'
+  if (connected && target.hp > 0 && target.kind === 'monster' && isOnPlayerSide(step.enc, actor)) {
+    onMonsterHit(step, target, actor.id, hitKindOf(actor, target, step.data))
+  }
 
   const killed = target.hp <= 0
   step.events?.push({

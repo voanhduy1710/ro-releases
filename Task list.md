@@ -1,5 +1,33 @@
 # Task list
 
+## 2026-11-23 — party fight rules review fixes (Opus subagent; part of stage 4 Task 2 above)
+
+- ✅ 1 MEDIUM monster turns only to a blow that connects (not a miss)
+- ✅ 2 MEDIUM exp and loot paid at each kill, not at fight end — old mid-fight saves: kills without a paid mark are paid at the end of a won fight, as before
+- ✅ 3 LOW randomTarget only among members in the monster's reach
+- ✅ 4 LOW attackers count only monsters that arrived
+- ✅ 5 LOW between-fight buffs take time; no recast while still on — ⚠️ builder's call: the fight is created at the search's end with its start pushed to when the slowest caster is done
+- ✅ 6 LOW validate the new encounter fields on load
+- ✅ 7 LOW tests that cannot fail
+- ✅ 8 LOW sim party report: rests and carried items
+
+## 2026-11-23 — "Keep going on the same branch … build the leftovers" (parallel Claude, second dispatch)
+
+Same rules; Opus for hard tasks (Fable is blocked by the model hook), Sonnet for the rest. The setPartyMap Kafra line stays for the merge.
+
+- ✅ Card importer half (stage 6 Task 2: more item-script statements) — ⚠️ autobonus and refine/job conditions were already translated; only 3 cards and 0 MVP drops were left, 7 items gained (3506 of 3602)
+- ✅ Remove the changeJob stand-in (stage 5 Task 14) — ⚠️ the Character Status screen's job buttons now get a refusal until the screen is rewired to startJobChange (screen not touched)
+- ✅ Desktop first run (stage 7 Task 2: bundle preload, build main, run the window) — smoke green on dev/hello and on the real web export (first screen renders); root scripts desktop:dev / desktop:build to add at merge
+- ✅ Stage 4 Task 2 party fight rules (needed by hunts and companions) — ⚠️ apps/mobile rule editor no longer typechecks (new rule kinds and the `ally` target; not mine to edit); the reference gives 24 base, not the plan's 25, for the three-member Zombie case
+- Stage 4 Task 3 extra monsters joining
+- Stage 4 Task 4 party wipe and the 3-wipes hold
+- Stage 4 Task 6 background parties by measured rates
+- Stage 4 Task 7 offline catch-up (rules half)
+- Stage 4 Task 11 predictAlerts (rules half)
+- Boss hunts (stage 6 Task 3, second half)
+- Companions as fighters (stage 6 Tasks 4, 5, 6, fighting half)
+- Stage 5 rules-side tasks, as far as they can go without screens (status engine, pipeline, no-map rules, generic handlers, job lines, monster skills)
+
 ## 2026-11-23 — companions review fixes (Opus subagent; part of the parallel Claude list below)
 
 - ✅ 1 HIGH pet bonuses never reach a fighter (fighter cache misses the pet)

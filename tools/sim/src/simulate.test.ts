@@ -2,7 +2,8 @@ import { performance } from 'node:perf_hooks'
 import { describe, expect, it } from 'vitest'
 import { runBenchmark } from '@ro-idle/game-core'
 import { loadGameData } from './load-data.ts'
-import { parseOptions, SimError } from './options.ts'
+import { parseOptions, parsePartyFile, SimError } from './options.ts'
+import { formatReport, summarize } from './report.ts'
 import { simulate } from './simulate.ts'
 
 const data = loadGameData()
@@ -38,6 +39,73 @@ describe('simulator report', () => {
 
     const archer = '--job Archer --level 20 --stats agi=20,dex=30 --weapon Bow --armor Arrow --map prt_fild08 --hours 1 --skills AC_DOUBLE=5 --rules sp>=50:skill=AC_DOUBLE'
     expect(run(archer).numbers.skills[0]).toMatchObject({ name: 'Double Strafe' })
+  })
+})
+
+describe('simulator: a party (--party)', () => {
+  const file = JSON.stringify({
+    members: [
+      { job: 'Swordman', level: 30, stats: 'str=30,agi=20,dex=15', weapon: 'Blade_' },
+      { job: 'Acolyte', level: 30, stats: 'int=30,dex=20', weapon: 'Mace', skills: 'AL_HEAL=5,AL_BLESSING=5', rules: 'ally<50:skill=AL_HEAL@5;allyno=Blessing:skill=AL_BLESSING@5' }
+    ]
+  })
+
+  it('plays every member and reports each one\'s exp; the levels are close, so the exp is shared evenly', () => {
+    const options = parseOptions('--party party.json --map prt_fild08 --hours 2 --seed 7'.split(' '))
+    const members = parsePartyFile(file, options)
+    expect(members.map((m) => m.job)).toEqual(['Swordman', 'Acolyte'])
+    const { numbers } = simulate(data, options, () => performance.now(), members)
+    expect(numbers.members?.map((m) => m.id)).toEqual(['c1', 'c2'])
+    const [sword, acolyte] = numbers.members ?? []
+    expect(sword?.baseExp).toBeGreaterThan(0)
+    expect(acolyte?.baseExp).toBe(sword?.baseExp)
+    expect(numbers.skills.map((s) => s.name)).toEqual(expect.arrayContaining(['Blessing']))
+    expect(formatReport(numbers, 0)).toMatch(/Members \(exp per hour/)
+  })
+
+  it('counts one rest per party rest, not one per member who sat', () => {
+    const sat = (characterId: string, atMs: number) => ({ kind: 'sat' as const, atMs, partyId: 'p1', characterId, hp: 1, sp: 1 })
+    const stood = (characterId: string, atMs: number) => ({ kind: 'stood' as const, atMs, partyId: 'p1', characterId, hp: 1, sp: 1 })
+    const numbers = summarize({
+      data,
+      startsInTown: false,
+      endsAs: 'fighting',
+      zenyAtStart: 0,
+      zenyAtEnd: 0,
+      lootZeny: 0,
+      map: 'prt_fild08',
+      hours: 1,
+      events: [sat('c1', 1_000), sat('c2', 1_000), sat('c3', 1_000), stood('c1', 5_000), stood('c2', 5_000), stood('c3', 5_000), sat('c1', 9_000), sat('c2', 9_000), stood('c1', 10_000), stood('c2', 10_000)],
+      characterId: 'c1',
+      derived: { maxHp: 1, baseAtk: 1, weaponAtk: 1, hit: 1, flee: 1, aspd: 1, def: 1, def2: 1 },
+      baseLevelsGained: 0,
+      jobLevelsGained: 0,
+      baseExpMissing: null,
+      carried: {},
+      members: ['c1', 'c2', 'c3'].map((id) => ({ id, job: 'Knight', levelAtStart: 1, levelAtEnd: 1 }))
+    })
+    expect(numbers.rests).toBe(2)
+    expect(numbers.restingMs).toBe(5_000)
+  })
+
+  it('reports what every member still carries at the end, as it sums what every member used', () => {
+    const carrying = JSON.stringify({
+      members: [
+        { job: 'Swordman', level: 30, stats: 'str=30,agi=20,dex=15', weapon: 'Blade_', carry: 'Red_Potion=10' },
+        { job: 'Swordman', level: 30, stats: 'str=30,agi=20,dex=15', weapon: 'Blade_', carry: 'Red_Potion=7' }
+      ]
+    })
+    const options = parseOptions('--party party.json --map prt_fild08 --hours 1 --seed 7'.split(' '))
+    const { numbers } = simulate(data, options, () => performance.now(), parsePartyFile(carrying, options))
+    // Nobody has a rule to drink them: all 17 are still carried.
+    expect(numbers.items.find((item) => item.name === 'Red Potion')).toEqual({ name: 'Red Potion', used: 0, left: 17 })
+  })
+
+  it('refuses a party file that is not one', () => {
+    const options = parseOptions('--party x --map pay_dun00'.split(' '))
+    expect(() => parsePartyFile('nope', options)).toThrow(SimError)
+    expect(() => parsePartyFile('{"members": []}', options)).toThrow(/members/)
+    expect(() => parsePartyFile('{"members": [{"job": "Knight", "level": 60, "map": "x"}]}', options)).toThrow(/map/)
   })
 })
 

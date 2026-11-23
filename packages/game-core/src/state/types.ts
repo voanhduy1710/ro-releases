@@ -201,16 +201,29 @@ export type RuleCondition =
   | { kind: 'monstersAtLeast'; count: number }
   /** The character is not under this status (a name from `statuses.json`, such as `Blessing`). */
   | { kind: 'selfLacksStatus'; status: string }
+  /**
+   * Stage 4 Task 2, conditions about the party (the character itself counts as one of its allies). A living ally
+   * is below `percent` of its maximum HP; the ally aimed at is the one with the lowest share.
+   */
+  | { kind: 'allyHpBelow'; percent: number }
+  /** A living ally is not under this status; the ally aimed at is the first such in the party's order. */
+  | { kind: 'allyLacksStatus'; status: string }
+  /** An ally in the fight is dead; the ally aimed at is the first such in the party's order. */
+  | { kind: 'allyDead' }
 
 export type RuleAction =
   /**
    * Use a learned skill at `level` (its learned level or lower). `target` is whom to aim it at; left out, attack
-   * skills go at the enemy and everything else at the character itself. Naming `enemy` for Heal uses it against
-   * Undead.
+   * skills go at the enemy, others at the ally an ally condition found, and everything else at the character
+   * itself. Naming `enemy` for Heal uses it against Undead; `ally` (stage 4) aims it at the ally the rule's
+   * condition found, else at the living ally with the lowest HP share.
    */
-  | { kind: 'skill'; skillId: number; level: number; target?: 'self' | 'enemy' }
-  /** Use one carried item. */
-  | { kind: 'item'; itemId: number }
+  | { kind: 'skill'; skillId: number; level: number; target?: 'self' | 'enemy' | 'ally' }
+  /**
+   * Use one carried item. `target` (stage 4): left out, a reviving item (Yggdrasil Leaf) goes at a dead ally and
+   * everything else at the character itself.
+   */
+  | { kind: 'item'; itemId: number; target?: 'self' | 'ally' }
   /** Sit down to regenerate. Only between fights. */
   | { kind: 'sit' }
   /** A normal attack: ends the list early. */
@@ -374,6 +387,20 @@ export type Combatant = {
    * skills in its rule list. A melee monster needs time to walk up to it. Left out: `attackRangeCells`.
    */
   engageRangeCells?: number
+  /**
+   * Monsters only (stage 4 Task 2, `fight/monster-target.ts`): the player fighter it goes for; null when it has
+   * none (it lost its target and waits to be attacked). Left out in a fight begun before stage 4: then it goes for
+   * the first living player, the old rule.
+   */
+  targetId?: string | null
+  /** Monsters only: the character that provoked it (`forceTarget`); it keeps that target until it dies. */
+  provokedBy?: string
+  /**
+   * Monsters only: where its walk to its target began, when that is not the fight's `engageCells` from the start of
+   * the fight - it goes for a member with another reach, or it turned to a new target. It started `cells` away at
+   * game time `fromMs`.
+   */
+  approach?: { fromMs: number; cells: number }
 }
 
 /** A skill between the start of its cast and the moment it takes effect. */
@@ -430,6 +457,12 @@ export type Encounter = {
   damageBy: Record<string, Record<CharacterId, number>>
   /** `tankedBy[monsterId][characterId]`: damage that monster dealt to that character. */
   tankedBy: Record<string, Record<CharacterId, number>>
+  /**
+   * `livingAtKill[monsterId]`: the player fighters alive at the moment that monster died, who share its exp
+   * (stage 4 Task 2). An entry also means that kill has been paid (exp and loot are given at the kill). Left out for
+   * monsters still alive; a dead monster without an entry is a kill from an older save, paid when the fight is won.
+   */
+  livingAtKill?: Record<string, CharacterId[]>
 }
 
 /** Why a rule refused something. Rules return this instead of throwing. */

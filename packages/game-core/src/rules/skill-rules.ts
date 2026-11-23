@@ -1,5 +1,7 @@
+import type { Item } from '@ro-idle/game-data'
 import type { GameData } from '../data/game-data.ts'
 import { isUsableItem } from '../items/consumables.ts'
+import { revivePercent } from '../items/revive.ts'
 import '../skills/all.ts'
 import { aimOf, skillProblem, skillReachCells } from '../skills/pipeline.ts'
 import { skillHandler } from '../skills/registry.ts'
@@ -42,10 +44,98 @@ export function chooseAction(
   data: GameData,
   means: RuleMeans = ANY_MEANS
 ): RuleAction {
+  return chooseTurn(character, actor, encounter, data, means).action
+}
+
+/** What `chooseTurn` decided: the action, and for an action aimed at an ally the player fighter it goes at. */
+export type RuleChoice = { action: RuleAction; allyId: string | null }
+
+/**
+ * `chooseAction` with the ally an action goes at (stage 4 Task 2). An ally condition (`allyHpBelow`,
+ * `allyLacksStatus`, `allyDead`) finds the ally; a skill with no `target` in such a rule goes at that ally unless
+ * it is an attack or ground skill, so the returned action then names `target: 'ally'`. An action aimed at an ally
+ * without an ally condition goes at the living ally with the lowest HP share (a reviving item: the first dead one).
+ * The character itself is one of its allies.
+ */
+export function chooseTurn(
+  character: Character,
+  actor: Combatant,
+  encounter: Encounter | null,
+  data: GameData,
+  means: RuleMeans = ANY_MEANS
+): RuleChoice {
   for (const rule of character.skillRules) {
-    if (holds(rule.when, actor, encounter) && possible(rule.then, character, actor, encounter, data, means)) return rule.then
+    const ally = allyFound(rule.when, encounter)
+    if (ally === null || !holds(rule.when, actor, encounter)) continue
+    const action = aimedAction(rule, data)
+    const allyId = allyFor(action, ally, encounter, data)
+    if (possible(action, character, actor, encounter, data, means, allyId)) return { action, allyId }
   }
-  return ATTACK
+  return { action: ATTACK, allyId: null }
+}
+
+const ALLY_CONDITIONS: ReadonlySet<RuleCondition['kind']> = new Set(['allyHpBelow', 'allyLacksStatus', 'allyDead'])
+
+/**
+ * The ally an ally condition finds in the fight; null when it holds for nobody (the rule does not apply);
+ * undefined for a condition that is not about allies. Between fights there are no allies to look at.
+ */
+export function allyFound(when: RuleCondition, encounter: Encounter | null): Combatant | null | undefined {
+  if (!ALLY_CONDITIONS.has(when.kind)) return undefined
+  const players = encounter?.players ?? []
+  switch (when.kind) {
+    case 'allyHpBelow': {
+      let lowest: Combatant | null = null
+      for (const ally of players) {
+        if (ally.hp <= 0 || ally.hp * 100 >= when.percent * ally.maxHp) continue
+        // The lowest share of its own maximum: a × B < b × A compares a/A with b/B in whole numbers.
+        if (lowest === null || ally.hp * lowest.maxHp < lowest.hp * ally.maxHp) lowest = ally
+      }
+      return lowest
+    }
+    case 'allyLacksStatus':
+      return players.find((ally) => ally.hp > 0 && ally.statuses[when.status] === undefined) ?? null
+    case 'allyDead':
+      return players.find((ally) => ally.hp <= 0) ?? null
+    default:
+      return undefined
+  }
+}
+
+/** True when the rule's condition holds for this fighter in this fight (null: between fights). */
+export function ruleHolds(when: RuleCondition, actor: Combatant, encounter: Encounter | null): boolean {
+  return holds(when, actor, encounter)
+}
+
+/** The rule's action with the aim an ally condition gives a skill that names none (see `chooseTurn`). */
+export function aimedAction(rule: SkillRule, data: GameData): RuleAction {
+  const action = rule.then
+  if (action.kind !== 'skill' || action.target !== undefined || !ALLY_CONDITIONS.has(rule.when.kind)) return action
+  const type = data.skill(action.skillId)?.targetType
+  if (type === undefined || type === 'Attack' || type === 'Ground') return action
+  return { ...action, target: 'ally' }
+}
+
+/** Whom an item is used on: what the rule says, else a dead ally for a reviving item and oneself for the rest. */
+function itemAimOf(action: Extract<RuleAction, { kind: 'item' }>, item: Item): 'self' | 'ally' {
+  return action.target ?? (revivePercent(item) > 0 ? 'ally' : 'self')
+}
+
+/** The player fighter an action aimed at an ally goes at, or null when the action is not aimed at an ally. */
+export function allyFor(action: RuleAction, found: Combatant | undefined, encounter: Encounter | null, data: GameData): string | null {
+  const players = encounter?.players ?? []
+  if (action.kind === 'item') {
+    const item = data.item(action.itemId)
+    if (item === undefined || itemAimOf(action, item) !== 'ally') return null
+    return (found ?? players.find((ally) => ally.hp <= 0))?.id ?? null
+  }
+  if (action.kind !== 'skill' || action.target !== 'ally') return null
+  if (found !== undefined) return found.id
+  let lowest: Combatant | null = null
+  for (const ally of players) {
+    if (ally.hp > 0 && (lowest === null || ally.hp * lowest.maxHp < lowest.hp * ally.maxHp)) lowest = ally
+  }
+  return lowest?.id ?? null
 }
 
 function holds(when: RuleCondition, actor: Combatant, encounter: Encounter | null): boolean {
@@ -62,6 +152,11 @@ function holds(when: RuleCondition, actor: Combatant, encounter: Encounter | nul
       return livingMonsters(encounter) >= when.count
     case 'selfLacksStatus':
       return actor.statuses[when.status] === undefined
+    case 'allyHpBelow':
+    case 'allyLacksStatus':
+    case 'allyDead':
+      // The ally itself is found by `allyFound`; the condition holds when it finds one.
+      return allyFound(when, encounter) !== null
   }
 }
 
@@ -77,7 +172,8 @@ function possible(
   actor: Combatant,
   encounter: Encounter | null,
   data: GameData,
-  means: RuleMeans
+  means: RuleMeans,
+  allyId: string | null
 ): boolean {
   switch (action.kind) {
     case 'attack':
@@ -87,10 +183,14 @@ function possible(
     case 'item': {
       if (encounter === null || !means.items || (character.carried[action.itemId] ?? 0) <= 0) return false
       const item = data.item(action.itemId)
-      return item !== undefined && isUsableItem(item)
+      if (item === undefined) return false
+      if (itemAimOf(action, item) === 'self') return isUsableItem(item)
+      // Only a reviving item can be used on someone else, and only on a dead ally.
+      const ally = allyId === null ? undefined : encounter.players.find((player) => player.id === allyId)
+      return revivePercent(item) > 0 && ally !== undefined && ally.hp <= 0
     }
     case 'skill':
-      return encounter !== null && skillProblem(character, actor, action, encounter, data, means.zeny) === null
+      return encounter !== null && skillProblem(character, actor, action, encounter, data, means.zeny, allyId) === null
   }
 }
 
@@ -122,7 +222,10 @@ const CONDITIONS: Record<RuleCondition['kind'], readonly string[]> = {
   selfSpBelow: ['percent'],
   selfSpAtLeast: ['percent'],
   monstersAtLeast: ['count'],
-  selfLacksStatus: []
+  selfLacksStatus: [],
+  allyHpBelow: ['percent'],
+  allyLacksStatus: [],
+  allyDead: []
 }
 
 /**
@@ -148,7 +251,7 @@ export function skillRulesProblem(rules: unknown): string | null {
       const value = when[field]
       if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) return `${at}: ${field} must be a whole number.`
     }
-    if (when.kind === 'selfLacksStatus' && typeof when.status !== 'string') return `${at} must name a status.`
+    if ((when.kind === 'selfLacksStatus' || when.kind === 'allyLacksStatus') && typeof when.status !== 'string') return `${at} must name a status.`
 
     const then = rule.then as Record<string, unknown> | undefined
     const whole = (value: unknown): boolean => typeof value === 'number' && Number.isInteger(value) && value > 0
@@ -158,10 +261,13 @@ export function skillRulesProblem(rules: unknown): string | null {
         break
       case 'item':
         if (!whole(then?.itemId)) return `${at} must name an item.`
+        if (then?.target !== undefined && then.target !== 'self' && then.target !== 'ally') return `${at}: an item is used on self or an ally.`
         break
       case 'skill':
         if (!whole(then?.skillId) || !whole(then?.level)) return `${at} must name a skill and a level.`
-        if (then?.target !== undefined && then.target !== 'self' && then.target !== 'enemy') return `${at}: the target is self or enemy.`
+        if (then?.target !== undefined && then.target !== 'self' && then.target !== 'enemy' && then.target !== 'ally') {
+          return `${at}: the target is self, ally or enemy.`
+        }
         break
       default:
         return `${at} has no action this version knows.`

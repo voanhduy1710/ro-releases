@@ -19,6 +19,12 @@ export function conditionText(when: RuleCondition): string {
       return `When ${when.count} or more monsters`
     case 'selfLacksStatus':
       return `When not under ${statusText(when.status)}`
+    case 'allyHpBelow':
+      return `When an ally's HP is under ${when.percent}%`
+    case 'allyLacksStatus':
+      return `When an ally is not under ${statusText(when.status)}`
+    case 'allyDead':
+      return 'When an ally is dead'
   }
 }
 
@@ -33,7 +39,7 @@ export function actionText(then: RuleAction, data: GameData): string {
     case 'skill': {
       const skill = data.skill(then.skillId)
       const level = skill !== undefined && then.level < skill.maxLevel ? ` Lv ${then.level}` : ''
-      const aim = then.target === 'enemy' ? ' on the enemy' : then.target === 'self' ? ' on self' : ''
+      const aim = then.target === 'enemy' ? ' on the enemy' : then.target === 'self' ? ' on self' : then.target === 'ally' ? ' on an ally' : ''
       return `use ${skill?.name ?? `skill ${then.skillId}`}${level}${aim}`
     }
   }

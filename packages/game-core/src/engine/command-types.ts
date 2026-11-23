@@ -55,9 +55,8 @@ export type Command =
   | { kind: 'sell'; itemId: number; amount: number }
   | { kind: 'sell'; pieceId: ItemInstanceId }
   /**
-   * Stand-in until stage 5's job quests: changes a Novice at job level 10 with Basic Skill 9 into a 1st job at
-   * once (one of `jobChangeOptions`). Job level 1, job exp 0, skill points kept, HP and SP filled; worn pieces
-   * the new job may not wear come off. Anything else is refused with `rule: notYet`.
+   * Retired stage 3 stand-in, kept so old senders still type-check: always refused with `rule: useStartJobChange`
+   * (use `startJobChange`). The state is unchanged.
    */
   | { kind: 'changeJob'; characterId: CharacterId; job: string }
   /** Switches the debug commands on or off. */

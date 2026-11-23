@@ -208,15 +208,11 @@ function changeCharacter(
   return { state: draft.state, error: null }
 }
 
-/** The stand-in job change: the character in its new job, at full HP and SP. */
+/** The retired stand-in job change: always refused with `useStartJobChange`; the state is untouched. */
 function becomeJob(state: GameState, data: GameData, command: Extract<Command, { kind: 'changeJob' }>): CommandResult {
   const character = characterOf(state, command.characterId)
   if (character === undefined) return unknownCharacter(state, command.characterId)
-  const changed = changeJob(character, command.job, state, data)
-  if (isRuleError(changed)) return ruleRefusal(state, changed)
-  const draft = openDraft(state)
-  putChangedCharacter(draft, data, withFullHpSp(changed, playerFighter(changed, draft.state, data)))
-  return { state: draft.state, error: null }
+  return ruleRefusal(state, changeJob(character, command.job, state, data))
 }
 
 function setRates(state: GameState, command: Extract<Command, { kind: 'setRates' }>): CommandResult {

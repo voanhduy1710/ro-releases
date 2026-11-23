@@ -260,5 +260,39 @@ export const tuning = {
   /** Builder's price (design 6.10, stage 6 Task 5): what the supply shop asks for an Embryo (item 7142). */
   embryoPrice: 50_000,
   /** Builder's call: most upkeep events (feedings, contract ends, tries) one `upkeep` call works out per companion. */
-  maxUpkeepEventsPerCall: 100_000
+  maxUpkeepEventsPerCall: 100_000,
+
+  /**
+   * Builder's call (stage 4 plan, Task 2): a party member whose reach (`engageRangeCells`, else its attack range) is
+   * this many cells or less stands in the front line, where monsters that join by themselves go first.
+   */
+  frontLineMaxCells: 3,
+  /**
+   * Reference (`exp_bonus_attacker: 25`, `exp_bonus_max_attacker: 12`, conf/battle/exp.conf:42-46; mob.cpp:3126-3131):
+   * each attacker's share of a kill's exp is raised by 25% of itself for every further attacker, counting at most 12.
+   */
+  expBonusAttackerPercent: 25,
+  expBonusMaxAttackers: 12,
+  /**
+   * Reference (`party_share_level: 15`, conf/inter_athena.conf:13; int_party.cpp:341) and owner's rule (design: exp
+   * is shared only between members within 15 levels): the highest and lowest base level of a party may differ by
+   * this much for the exp of its kills to be pooled and split evenly.
+   */
+  partyShareLevel: 15,
+  /** Reference (`party_even_share_bonus: 0`, conf/battle/party.conf:54; party.cpp:1264-1273): extra exp per further member of an even share, in percent. */
+  partyEvenShareBonusPercent: 0,
+  /**
+   * Plan's rule (stage 4 Task 2: "Provoke turns anything"), which the reference only does with `monster_ai` 0x800
+   * (conf/battle/monster.conf:52-62, default off; mob.cpp:1232): a provoked monster goes for the provoker until it
+   * dies, whatever its target-change flags. False = the reference default: Provoke turns it only where
+   * `mob_can_changetarget` would (provoke.cpp:38-42 calls `mob_target`, mob.cpp:1296).
+   */
+  provokeForcesTarget: true as boolean,
+  /**
+   * Builder's call (stage 4 Task 2 review; the reference has no "between fights"): a buff of a rule list is recast
+   * between fights (`recastBuffs`, party/buffs.ts) only on a target that lacks its status or has less than this left
+   * of it. Each recast takes the caster's cast time and after-cast delay, and the fight starts when the slowest
+   * caster is done.
+   */
+  buffRecastBelowMs: 30_000
 } as const

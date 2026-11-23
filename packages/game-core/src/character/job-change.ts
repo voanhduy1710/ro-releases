@@ -1,52 +1,36 @@
 import type { GameData } from '../data/game-data.ts'
 import { canWear } from '../equipment/wear.ts'
 import { WORN_ORDER } from '../equipment/worn.ts'
-import { SKILL } from '../skills/ids.ts'
+import { jobChangeRows } from '../jobs/job-change.ts'
 import type { Character, GameState, RuleError } from '../state/types.ts'
 import { ruleError } from './rule-error.ts'
 
 /**
- * The stand-in job change of stage 3 (design 10): a Novice that is ready becomes a 1st job at once, without the
- * job quest. Stage 5 brings the real job changes; everything else is refused until then.
+ * Job changes are started by the `startJobChange` command (jobs/job-change.ts) and paid for by the job change
+ * quest. The instant stand-in of stage 3 is gone: `changeJob` is only refused, and `jobChangeOptions` reads the
+ * job change table.
  */
 
-/** Ragnarok's own conditions for leaving Novice: job level 10 and Basic Skill at level 9. */
-const NOVICE_JOB_LEVEL = 10
-const BASIC_SKILL_LEVEL = 9
-
-/** The 1st jobs stage 3 has skills for. The expanded jobs that also follow Novice (Gunslinger, Ninja …) come in stage 5. */
-const FIRST_JOBS: readonly string[] = ['Swordman', 'Mage', 'Archer', 'Acolyte', 'Merchant', 'Thief']
-
 /**
- * The jobs this character may change to right now: for a ready Novice the six 1st jobs, for everyone else
- * none.
+ * The jobs this character could start a change to from its current job: the rows of the table from its job
+ * that match its gender and, for a transcendent job, the 2nd job it was reborn from. Items, zeny and levels are not
+ * looked at (`jobChangeRows` says what is still missing). Empty while a change is waiting.
  */
 export function jobChangeOptions(character: Character, data: GameData): string[] {
-  // A character waiting for a paid change (jobs/job-change.ts) is offered nothing: that change would overwrite it.
-  if ((character.jobChange ?? null) !== null) return []
-  if (character.job !== 'Novice' || character.jobLevel < NOVICE_JOB_LEVEL) return []
-  if ((character.skills[SKILL.NV_BASIC] ?? 0) < BASIC_SKILL_LEVEL) return []
-  return FIRST_JOBS.filter((name) => data.job(name)?.previousJob === 'Novice')
+  const offers = jobChangeRows(character, data)
+  const open = offers.filter((offer) => !offer.missing.some((line) => line.kind === 'gender' || line.kind === 'rebirthPath'))
+  return open.map((offer) => offer.row.toJob)
 }
 
-/**
- * The character in its new job: job level 1, job exp 0, skills and skill points kept as Ragnarok keeps them
- * (`pc_jobchange`), and worn pieces the new job may not wear taken off. Filling HP and SP is left to the caller,
- * which knows the new maximum. Refused with `notYet` for any change that is not on offer.
- */
-export function changeJob(character: Character, job: string, state: GameState, data: GameData): Character | RuleError {
-  const pending = character.jobChange ?? null
-  if (pending !== null) return ruleError('alreadyChanging', `${character.name} is already becoming ${pending.toJob}.`)
-  if (!jobChangeOptions(character, data).includes(job)) {
-    return ruleError('notYet', `${character.name} cannot become ${String(job)} yet.`)
-  }
-  return inNewJob(character, job, state, data)
+/** The stand-in is retired: every `changeJob` is refused with `useStartJobChange`. */
+export function changeJob(character: Character, job: string, _state: GameState, _data: GameData): RuleError {
+  return ruleError('useStartJobChange', `${character.name} cannot change to ${String(job)} at once; start the job change quest instead.`)
 }
 
 /**
  * The character in another job, as Ragnarok's `pc_jobchange` makes it: job level 1, job exp 0, skills and skill
  * points kept, and worn pieces the new job may not wear taken off (they stay in the storage). HP and SP are left
- * to the caller. Shared by the stand-in above and stage 5's job changes (`jobs/job-change.ts`).
+ * to the caller. Shared by stage 5's job changes (`jobs/job-change.ts`) and the debug level command.
  */
 export function inNewJob(character: Character, job: string, state: GameState, data: GameData): Character {
   const changed: Character = { ...character, job, jobLevel: 1, jobExp: 0 }

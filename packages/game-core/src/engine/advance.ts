@@ -3,18 +3,16 @@ import { openEncounter, startEncounter } from '../fight/encounter.ts'
 import type { EncounterResult, GameEvent } from '../fight/events.ts'
 import { nextActionAt } from '../fight/schedule.ts'
 import { takeNextAction } from '../fight/step.ts'
-import { deathPenalty, killExp } from '../rewards/exp.ts'
-import { rollDrops } from '../rewards/drops.ts'
-import { applyAutoSell } from '../storage/auto-sell.ts'
+import { recastBuffs } from '../party/buffs.ts'
+import { payKill } from '../party/pay-kill.ts'
 import { createRng } from '../rng.ts'
 import { firstRestTickAt, regenBasisPoints, restGain, restTickNumber } from '../rules/rest.ts'
 import { chooseAction, engageRangeCells } from '../rules/skill-rules.ts'
 import type { Character, Combatant, Encounter, GameState, Party, PartyId } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
-import { openDraft, putCharacter, putParty, storeItem } from './draft.ts'
+import { openDraft, putCharacter, putParty } from './draft.ts'
 import { playerFighter, playerWeightState } from './fighter.ts'
 import { worldOver } from './fight-world.ts'
-import { giveExp } from './grant-exp.ts'
 import type { PartyRun, Run } from './party-run.ts'
 import { monsterFighters, pickEncounter } from './spawn.ts'
 import { arrive, goToTown, lookForNextFight, serveInTown } from './trips.ts'
@@ -22,7 +20,6 @@ import { writeBackPlayers } from './write-back.ts'
 import { advanceAcrossJobChanges } from '../jobs/job-change.ts'
 import { advanceAcrossBossRespawns } from '../bosses/timers.ts'
 import { advanceAcrossUpkeep } from '../companions/upkeep.ts'
-import { onOwnerDied } from '../companions/pets.ts'
 
 export type AdvanceOptions = {
   /**
@@ -174,34 +171,49 @@ function withoutExpired(character: Character, atMs: number): Character {
   return left === undefined ? character : { ...character, statuses: left }
 }
 
-/** The party has found a monster: the fight begins at the moment the search ended. */
+/**
+ * The party has found a monster at the moment the search ended. Buffs that ran out (or are about to) are recast
+ * first (`recastBuffs`), which takes the casters' time: the fight begins when the slowest caster is done, at once
+ * when nothing was cast. A member who died in an earlier fight and has not stood up yet is in the fight too, down,
+ * so that an ally can revive it; the fight needs one living member.
+ */
 function beginFight(run: Run, partyRun: PartyRun): void {
   const party = partyRun.party
   const map = party.targetMap
   const atMs = party.activity.kind === 'fighting' ? party.activity.nextEncounterAtMs : null
+  let startsAtMs = atMs
+  if (atMs !== null) {
+    for (const id of party.members) {
+      const known = run.draft.state.characters[id]
+      if (known === undefined || known.hp <= 0) continue
+      const character = withoutExpired(known, atMs)
+      if (character !== known) putCharacter(run.draft, character)
+    }
+    if (map !== null) startsAtMs = recastBuffs(run.draft, run.data, party, atMs, partyRun.events)
+  }
   const players: Combatant[] = []
+  let living = false
   for (const id of party.members) {
-    const known = run.draft.state.characters[id]
-    if (known === undefined || known.hp <= 0) continue
-    const character = atMs === null ? known : withoutExpired(known, atMs)
-    if (character !== known) putCharacter(run.draft, character)
+    const character = run.draft.state.characters[id]
+    if (character === undefined) continue
     const fighter = playerFighter(character, run.draft.state, run.data)
     // A character with a spell or a bow starts the fight from as far away as it reaches (fight/approach.ts).
     const engage = character.skillRules.length === 0 ? fighter.attackRangeCells : engageRangeCells(character, fighter, run.data)
     players.push(engage > fighter.attackRangeCells ? { ...fighter, engageRangeCells: engage } : fighter)
+    if (character.hp > 0) living = true
   }
   const monsters = map === null ? [] : monsterFighters(pickEncounter(map, run.rng, run.data), run.data)
-  if (map === null || atMs === null || players.length === 0 || monsters.length === 0) {
+  if (map === null || startsAtMs === null || !living || monsters.length === 0) {
     // Nobody to fight or nobody to fight with: the party stops until it is given a new map.
     party.activity = { kind: 'idle' }
     return
   }
 
-  party.encounter = startEncounter(players, monsters, atMs, run.data)
+  party.encounter = startEncounter(players, monsters, startsAtMs, run.data)
   party.activity = { kind: 'fighting', nextEncounterAtMs: null }
   partyRun.events?.push({
     kind: 'encounterStart',
-    atMs,
+    atMs: startsAtMs,
     partyId: party.id,
     map,
     monsters: monsters.map((monster) => ({ id: monster.id, mobId: monster.mobId as number }))
@@ -217,8 +229,9 @@ function endFight(run: Run, partyRun: PartyRun, enc: Encounter, result: Exclude<
   const party = partyRun.party
   const atMs = enc.nowMs
   writeBackPlayers(run.draft, enc)
-  if (result === 'playersWon') giveRewards(run, partyRun, enc, atMs)
-  if (result === 'playersDead') takeDeathPenalty(run, partyRun, enc, atMs)
+  // Each death already cost its exp, and each kill was paid, at the moment it happened (`FightWorld.died` and
+  // `FightWorld.killed`, fight/damage.ts). Only a fight saved by an older version can hold kills not paid yet.
+  if (result === 'playersWon') payOldKills(run, partyRun, enc, atMs)
   partyRun.events?.push({ kind: 'encounterEnd', atMs, partyId: party.id, result })
 
   party.encounter = null
@@ -227,76 +240,40 @@ function endFight(run: Run, partyRun: PartyRun, enc: Encounter, result: Exclude<
 }
 
 /**
- * The HP, SP and statuses the fighters have at the end of the fight become the characters'. Nothing heals between
- * fights but potions, skills, sitting and the town.
+ * Kills of a fight saved by a version that paid at the end of a won fight (before the review fixes of stage 4
+ * Task 2): a dead monster with no `livingAtKill` entry was not paid. Such kills are paid now, at the end of the
+ * won fight as that version did, in the fight's monster order, to the members alive now (`payKill`). Every kill of
+ * a fight begun or continued by this version was paid when it died and has its entry, so nothing is paid twice.
  */
-/**
- * Exp and drops for every monster of a won fight, in the fight's monster order. The whole exp goes to the
- * party's one fighter (stage 4 Task 2 shares it by `enc.damageBy`); drops go to the shared storage.
- */
-function giveRewards(run: Run, partyRun: PartyRun, enc: Encounter, atMs: number): void {
-  const winner = enc.players[0]
+function payOldKills(run: Run, partyRun: PartyRun, enc: Encounter, atMs: number): void {
+  const living = enc.players.filter((player) => player.hp > 0).map((player) => player.id)
   for (const monster of enc.monsters) {
+    if (monster.hp > 0 || enc.livingAtKill?.[monster.id] !== undefined) continue
     const mob = monster.mobId === null ? undefined : run.data.mob(monster.mobId)
     if (mob === undefined) continue
-    const settings = run.draft.state.settings
-    const exp = killExp(mob, settings)
-    if (winner !== undefined) giveExp(run.draft, run.data, winner.id, exp.base, exp.job, atMs, partyRun.events)
-    for (const drop of rollDrops(mob, settings, run.rng)) {
-      const pieces = storeItem(run.draft, run.data, drop.itemId, drop.amount)
-      partyRun.events?.push({
-        kind: 'drop',
-        atMs,
-        partyId: partyRun.party.id,
-        mobId: mob.id,
-        itemId: drop.itemId,
-        amount: drop.amount,
-        pieceId: pieces[0] ?? null
-      })
-      if (pieces.length === 0) {
-        const sold = applyAutoSell(run.draft, run.data, drop.itemId, atMs)
-        if (sold !== null) partyRun.events?.push(sold)
-      }
-    }
-  }
-}
-
-/** Every character that died in the fight loses exp as the reference's death penalty says. */
-function takeDeathPenalty(run: Run, partyRun: PartyRun, enc: Encounter, atMs: number): void {
-  for (const fighter of enc.players) {
-    const character = run.draft.state.characters[fighter.id]
-    if (fighter.hp > 0 || character === undefined) continue
-    // Stage 6 Task 4b: the pet out with the dead character loses intimacy (pc.cpp:9839-9843). It runs here, so on
-    // this branch only when the whole party is wiped; the reference applies it on every death. To be moved to the
-    // single-death place when stage 4 Task 4 gives single deaths one.
-    onOwnerDied(run.draft, run.data, character.id)
-    const after = deathPenalty(character, run.data)
-    if (after === character) continue
-    putCharacter(run.draft, after)
-    partyRun.events?.push({
-      kind: 'expLoss',
-      atMs,
-      characterId: character.id,
-      base: character.baseExp - after.baseExp,
-      job: character.jobExp - after.jobExp
-    })
+    payKill(run.draft, run.data, run.rng, partyRun.party, mob, enc.damageBy[monster.id] ?? {}, living, atMs, partyRun.events)
   }
 }
 
 /**
  * The party sits down when the rule list of a living member says `sit` and sitting would give that member
  * something: there is HP or SP to regain and it carries less than half its weight limit. Everyone sits with it
- * (design 6.3: the party waits for its sitting members). Returns false when nobody wants to sit.
+ * (design 6.3: the party waits for its sitting members). A member who died in a fight the party won stands up at
+ * 1 HP now, without the statuses death ended, and rests with it (design 6.4). Returns false when nobody wants to
+ * sit.
  */
 function beginRest(run: Run, partyRun: PartyRun, atMs: number): boolean {
   const party = partyRun.party
   const state = run.draft.state
-  const sitters: Character[] = []
+  const down: Character[] = []
   let wanted = false
   for (const id of party.members) {
     const character = state.characters[id]
-    if (character === undefined || character.hp <= 0) continue
-    sitters.push(character)
+    if (character === undefined) continue
+    if (character.hp <= 0) {
+      down.push(character)
+      continue
+    }
     if (wanted || character.skillRules.length === 0) continue
     const wantsTo = chooseAction(character, playerFighter(character, state, run.data), null, run.data).kind === 'sit'
     wanted = wantsTo && playerWeightState(character, state, run.data) === 'ok'
@@ -304,7 +281,14 @@ function beginRest(run: Run, partyRun: PartyRun, atMs: number): boolean {
   if (!wanted) return false
 
   party.activity = { kind: 'resting', sinceMs: atMs, nextTickAtMs: firstRestTickAt(atMs) }
-  for (const character of sitters) {
+  for (const dead of down) {
+    const stood: Character = { ...dead, hp: 1, statuses: {} }
+    putCharacter(run.draft, stood)
+    partyRun.events?.push({ kind: 'revived', atMs, partyId: party.id, sourceId: stood.id, characterId: stood.id, hp: stood.hp, sp: stood.sp })
+  }
+  for (const id of party.members) {
+    const character = run.draft.state.characters[id]
+    if (character === undefined || character.hp <= 0) continue
     partyRun.events?.push({ kind: 'sat', atMs, partyId: party.id, characterId: character.id, hp: character.hp, sp: character.sp })
   }
   return true

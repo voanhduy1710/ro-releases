@@ -58,6 +58,18 @@ export type ReportNumbers = {
   items: { name: string; used: number; left: number }[]
   /** Times the party sat down. */
   rests: number
+  /** A party run (`--party`): each member's exp (gained, before deaths took some away), deaths and levels. */
+  members?: MemberNumbers[]
+}
+
+export type MemberNumbers = {
+  id: string
+  job: string
+  levelAtStart: number
+  levelAtEnd: number
+  baseExp: number
+  jobExp: number
+  deaths: number
 }
 
 export type ReportInput = {
@@ -71,7 +83,7 @@ export type ReportInput = {
   jobLevelsGained: number
   /** Exp still missing for the next base level at the end; null at the highest level. */
   baseExpMissing: number | null
-  /** What the character carries at the end: item id to amount. */
+  /** What the character carries at the end - in a party run, every member together: item id to amount. */
   carried: Record<number, number>
   /** True when the run begins with the party being served in town. */
   startsInTown: boolean
@@ -79,6 +91,8 @@ export type ReportInput = {
   zenyAtStart: number
   zenyAtEnd: number
   lootZeny: number
+  /** A party run: its members in order. Their deaths count as deaths, not kills. */
+  members?: { id: string; job: string; levelAtStart: number; levelAtEnd: number }[]
 }
 
 const HOUR_MS = 3_600_000
@@ -111,6 +125,14 @@ export function summarize(input: ReportInput): ReportNumbers {
   const itemUses = new Map<number, number>()
   const monsterFights = new Map<number, number>()
   const dropped = new Map<number, number>()
+  const memberIds = new Set((input.members ?? []).map((member) => member.id))
+  memberIds.add(characterId)
+  const perMember = new Map<string, { baseExp: number; jobExp: number; deaths: number }>()
+  const tallyOf = (id: string) => {
+    let tally = perMember.get(id)
+    if (tally === undefined) perMember.set(id, (tally = { baseExp: 0, jobExp: 0, deaths: 0 }))
+    return tally
+  }
 
   for (const event of events) {
     switch (event.kind) {
@@ -127,12 +149,16 @@ export function summarize(input: ReportInput): ReportNumbers {
         else timedOut++
         break
       case 'death':
-        if (event.id === characterId) deaths++
-        else kills++
+        if (memberIds.has(event.id)) {
+          deaths++
+          tallyOf(event.id).deaths++
+        } else kills++
         break
       case 'exp':
         baseExp += event.base
         jobExp += event.job
+        tallyOf(event.characterId).baseExp += event.base
+        tallyOf(event.characterId).jobExp += event.job
         break
       case 'expLoss':
         baseExpLost += event.base
@@ -151,8 +177,9 @@ export function summarize(input: ReportInput): ReportNumbers {
         itemUses.set(event.itemId, (itemUses.get(event.itemId) ?? 0) + 1)
         break
       case 'sat':
+        // Every member who sits reports it; the party sits down once.
+        if (satAt === null) rests++
         satAt = event.atMs
-        rests++
         break
       case 'stood':
         if (satAt !== null) restingMs += event.atMs - satAt
@@ -233,7 +260,10 @@ export function summarize(input: ReportInput): ReportNumbers {
     items: [...new Set([...itemUses.keys(), ...Object.keys(input.carried).map(Number)])]
       .map((itemId) => ({ name: data.item(itemId)?.name ?? `item ${itemId}`, used: itemUses.get(itemId) ?? 0, left: input.carried[itemId] ?? 0 }))
       .sort((a, b) => b.used - a.used || a.name.localeCompare(b.name)),
-    rests
+    rests,
+    ...(input.members === undefined
+      ? {}
+      : { members: input.members.map((member) => ({ ...member, ...(perMember.get(member.id) ?? { baseExp: 0, jobExp: 0, deaths: 0 }) })) })
   }
 }
 
@@ -264,6 +294,17 @@ export function formatReport(r: ReportNumbers, calcMs: number): string {
     `Zeny: ${n(r.zenyAtStart)} at the start, ${n(r.zenySpent)} spent restocking (${n(r.boughtFromShops)} items bought, ${n(r.takenFromStorage)} taken from storage) and ${n(r.zenyOnKafra)} on Kafra teleports, ` +
       `${n(r.zenyAtEnd)} left; the loot sells for ${n(r.lootZeny)}`,
     `Average fight ${r.fights === 0 ? 0 : (r.fightingMs / r.fights / 1000).toFixed(1)} s`,
+    ...(r.members === undefined
+      ? []
+      : [
+          '',
+          'Members (exp per hour, before deaths):',
+          ...r.members.map(
+            (m) =>
+              `  ${m.id.padEnd(4)} ${m.job.padEnd(14)} level ${m.levelAtStart} -> ${m.levelAtEnd}   base ${perHour(m.baseExp, r.hours).padStart(9)}/h   ` +
+              `job ${perHour(m.jobExp, r.hours).padStart(9)}/h   deaths ${n(m.deaths)}`
+          )
+        ]),
     ...(r.skills.length === 0
       ? []
       : ['', 'Skills used:', ...r.skills.map((s) => `  ${s.name.padEnd(28)} ${n(s.uses).padStart(8)}`), `  casts broken by a hit       ${n(r.castsBroken).padStart(8)}`]),

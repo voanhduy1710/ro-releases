@@ -20,7 +20,7 @@ export interface RuleDraft {
   skillId: number | null
   level: number
   /** `default` leaves the aim to the engine (attack skills at the enemy, the rest at oneself). */
-  aim: 'default' | 'self' | 'enemy'
+  aim: 'default' | 'self' | 'enemy' | 'ally'
   itemId: number | null
 }
 
@@ -56,7 +56,7 @@ export function draftOf(rule: SkillRule): RuleDraft {
   draft.condition = when.kind
   if ('percent' in when) draft.number = when.percent
   if (when.kind === 'monstersAtLeast') draft.number = when.count
-  if (when.kind === 'selfLacksStatus') draft.status = when.status
+  if (when.kind === 'selfLacksStatus' || when.kind === 'allyLacksStatus') draft.status = when.status
   draft.action = then.kind
   if (then.kind === 'skill') {
     draft.skillId = then.skillId
@@ -78,6 +78,13 @@ export function buildRule(draft: RuleDraft, id: string): { rule: SkillRule } | {
     case 'selfLacksStatus':
       if (draft.status === null) return { problem: 'Choose which buff the character must lack.' }
       when = { kind: 'selfLacksStatus', status: draft.status }
+      break
+    case 'allyLacksStatus':
+      if (draft.status === null) return { problem: 'Choose which buff the ally must lack.' }
+      when = { kind: 'allyLacksStatus', status: draft.status }
+      break
+    case 'allyDead':
+      when = { kind: 'allyDead' }
       break
     case 'monstersAtLeast':
       if (!whole) return { problem: 'Enter how many monsters, as a whole number.' }

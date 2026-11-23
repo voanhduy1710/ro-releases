@@ -1,6 +1,7 @@
 import { hasBonus } from '../equipment/bonus-set.ts'
 import type { Combatant } from '../state/types.ts'
 import { STATUS } from '../statuses/buffs.ts'
+import { onMemberDown } from './monster-target.ts'
 import { endStatuses } from './status-changes.ts'
 import { countAttackers, isOnPlayerSide } from './targeting.ts'
 import type { FightStep } from './world.ts'
@@ -26,13 +27,30 @@ export function hurt(step: FightStep, source: Combatant, target: Combatant, dama
   return taken
 }
 
-/** When the fighter has just died: it leaves the schedule, the death is reported, and attackers turn elsewhere. */
+/**
+ * When the fighter has just died: it leaves the schedule and the death is reported. A character pays the death
+ * penalty at once (through the world, which reports what it lost), and the monsters that went for it lose their
+ * target. A monster's exp and drops are paid at once through the world (`FightWorld.killed`, as `mob_dead` does,
+ * mob.cpp:2986-3229) to the members alive at this moment, who are noted in `livingAtKill`: an entry there means
+ * the kill was paid, so it is paid exactly once whatever is saved and loaded between. Attackers turn elsewhere.
+ */
 export function reportDeath(step: FightStep, fighter: Combatant): void {
   if (fighter.hp > 0) return
-  delete step.enc.next[fighter.id]
+  const enc = step.enc
+  delete enc.next[fighter.id]
   delete fighter.casting
   step.events?.push({ kind: 'death', atMs: step.atMs, partyId: step.partyId, id: fighter.id })
-  countAttackers(step.enc, step.data)
+  if (isOnPlayerSide(enc, fighter)) {
+    const lost = fighter.kind === 'player' ? (step.world?.died?.(fighter.id) ?? null) : null
+    if (lost !== null) step.events?.push({ kind: 'expLoss', atMs: step.atMs, characterId: fighter.id, base: lost.base, job: lost.job })
+    onMemberDown(step, fighter.id)
+  } else {
+    const living = enc.players.filter((player) => player.hp > 0).map((player) => player.id)
+    if (enc.livingAtKill?.[fighter.id] === undefined && step.world?.killed?.(step, fighter, living) === true) {
+      enc.livingAtKill = { ...enc.livingAtKill, [fighter.id]: living }
+    }
+  }
+  countAttackers(enc, step.data, step.atMs)
 }
 
 /**

@@ -48,6 +48,21 @@ export type GameEvent =
   | BossDefeatedEvent
   | MvpEvent
   | CompanionEvent
+  | RevivedEvent
+
+/**
+ * A dead character stood up again (stage 4 Task 2): revived in a fight by `sourceId` (a Yggdrasil Leaf), or at the
+ * party's next rest (`sourceId` is its own id there). `hp` and `sp` are what it has now.
+ */
+export type RevivedEvent = {
+  kind: 'revived'
+  atMs: number
+  partyId: PartyId | null
+  sourceId: string
+  characterId: CharacterId
+  hp: number
+  sp: number
+}
 
 /**
  * One normal attack, at the moment the blow lands. Ids are combatant ids: a character id or `m1`, `m2` …
