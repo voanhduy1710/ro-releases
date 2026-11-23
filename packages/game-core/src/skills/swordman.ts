@@ -17,8 +17,8 @@ registerPassive(SKILL.SM_RECOVERY)
 registerPassive(145)
 
 /**
- * Bash: 100% + 30% per level, and the hit chance gains 5% of itself per level (bash.cpp:12-21). Its stun needs
- * the quest skill Fatal Blow, which is not in this version.
+ * Bash: 100% + 30% per level, and the hit chance gains 5% of itself per level (bash.cpp:12-21). Above level 5,
+ * learned Fatal Blow enables the reference base-level-scaled stun chance (bash.cpp:26-29).
  */
 registerSkill(SKILL.SM_BASH, {
   use(ctx) {

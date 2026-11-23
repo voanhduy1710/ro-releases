@@ -52,16 +52,15 @@ export function statusSkill(skillId:number,options:{status?:string;on?:'self'|'t
 
 export function groundDamageSkill(skillId:number,options:RatioOptions & {side?:'monsters'|'both'}):void {
   registerZone(skillId,{tick(ctx){
-    // Unit tick damage is one hit; duration and interval determine the number of ticks.
-    const single={...ctx,skill:{...ctx.skill,hitCount:ctx.skill.hitCount.map(()=>1)}}
-    for(const target of enemiesOf(ctx)) ratioHit(single,target,options)
+    // A pulse retains its database hit count (Meteor, Vermilion and short Thunderstorm bursts differ).
+    for(const target of enemiesOf(ctx)) ratioHit(ctx,target,options)
   }})
   registerSkill(skillId,{use(ctx){
     const interval=ctx.skill.unit?.intervalMs
     if(interval===undefined||interval<=0) return
     const side=options.side==='both'?'both':ctx.enc.players.includes(ctx.caster)?'monsters':'party'
     placeZone(ctx.step,{skillId,level:ctx.level,ownerId:ctx.caster.id,side,covers:'all',targetId:ctx.target?.id ?? null,row:null,
-      endsAtMs:ctx.nowMs+(ctx.skill.duration1[ctx.level-1] ?? 0),tickMs:interval,nextTickAtMs:ctx.nowMs+interval,hitsLeft:null})
+      endsAtMs:ctx.nowMs+(ctx.skill.duration1[ctx.level-1] ?? 0),tickMs:interval,nextTickAtMs:ctx.nowMs+Math.min(interval,ctx.skill.duration1[ctx.level-1] ?? interval),hitsLeft:null})
   }})
 }
 

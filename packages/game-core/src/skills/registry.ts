@@ -22,6 +22,8 @@ export type SkillContext = {
   emit(event: GameEvent): void
   /** The action this use is part of; the pipeline's helpers need it. */
   step: FightStep
+  /** Refund an item cost already paid by this cast; absent in contexts that paid none. */
+  refundItem?(itemId:number,amount:number):void
 }
 
 /** The behaviour of one active skill, registered under its id (contract A5). */

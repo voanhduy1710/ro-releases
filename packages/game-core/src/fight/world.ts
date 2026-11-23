@@ -20,6 +20,7 @@ export type FightWorld = {
   spendZeny(amount: number): void
   /** Takes carried items from a character. The caller has checked that it carries them. */
   takeCarried(characterId: string, itemId: number, amount: number): void
+  giveCarried?(characterId:string,itemId:number,amount:number):void
   /**
    * The fighter's numbers worked out again from its character, after its statuses (given here, and stored on the
    * character) or its load changed. HP, SP and everything else of the fight are the caller's to keep. Undefined

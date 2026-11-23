@@ -120,6 +120,7 @@ export function skillReachCells(skill: Skill, level: number, caster: Combatant):
 /** Whom a rule's skill goes at: what the rule says, else the enemy for attack and ground skills and oneself for the rest. */
 export function aimOf(skill: Skill, action: SkillAction): 'self' | 'enemy' {
   if (action.target !== undefined) return action.target
+  if(skill.targetType==='Ground'&&skill.unit?.flags.includes('NoEnemy'))return 'self'
   return skill.targetType === 'Attack' || skill.targetType === 'Ground' ? 'enemy' : 'self'
 }
 
@@ -309,6 +310,7 @@ function landSkill(
     level: cast.level,
     nowMs: atMs,
     emit: (event) => step.events?.push(event),
+    refundItem:(itemId,amount)=>world.giveCarried?.(caster.id,itemId,amount),
     step
   }))
 

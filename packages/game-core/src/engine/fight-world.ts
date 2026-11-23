@@ -34,6 +34,10 @@ export function worldOver(draft: Draft, data: GameData): FightWorld {
       else delete carried[itemId]
       putCharacter(draft, { ...character, carried })
     },
+    giveCarried(characterId,itemId,amount){
+      const character=draft.state.characters[characterId]
+      if(character!==undefined&&amount>0)putCharacter(draft,{...character,carried:{...character.carried,[itemId]:(character.carried[itemId] ?? 0)+amount}})
+    },
     rebuilt(fighter) {
       const character = draft.state.characters[fighter.id]
       if (character === undefined) return undefined

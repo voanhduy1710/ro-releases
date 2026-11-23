@@ -397,3 +397,22 @@ than embed its 1,024 numbers in each sheet JSON. Do not alter asset code during 
 - Shared merge risks: source attack replacement hooks, Pressure bypass, post-self-damage scheduling, resistance
   and stat ordering; new Paladin modules are isolated. S5 now covers all 35 kept second/trans skills plus both
   Swordman leftovers, with inherited Cure pulled forward from S8. First-job carry-over commit was 71160d1.
+### S6 checkpoint: Mage first-job carry-over
+
+- Implemented Sight, Safety Wall, Frost Diver, Stone Curse, Fire Wall and Energy Coat in the Mage module and
+  statuses/jobs/mage.ts. Sight uses 20ms reveal checks; Safety Wall defaults to the caster and has level+1 hits;
+  Frost Diver uses its reference ratio/chance cap; Stone Curse splits its twenty-second total into five waiting
+  seconds and fifteen petrified seconds. Failed level-6+ Stone Curse refunds its paid Red Gemstone through a
+  pure cast-context/world callback while retaining SP cost.
+- Fire Wall has 4+level shared charges at its imported 20ms interval, affects approaching melee targets, and
+  uses 50% MATK plus two-cell walk delay. Undead/knockback-immune targets consume its remaining hits immediately
+  without movement delay. Energy Coat uses exact SP tiers, integer costs and reductions, weapon-only behavior
+  and its unaffordable-final-hit rule.
+- Thunderstorm now uses the scheduled ground family. Short ground bursts tick at their lifetime when that is
+  shorter than the interval, retaining the imported per-pulse hit count; Thunderstorm 10 is one 100ms pulse with
+  ten hits, not ten repeated full-count pulses. Existing helper tests still pass.
+- Thirteen focused tests, including the real paid-cast refund path, pass. The full suite initially found a UI
+  fixture still asserting Stone Curse was unavailable; it now checks approved excluded Ice Wall on a Wizard.
+  No UI behavior changed. Final typecheck exit 0; full tests **1,395 / 144 files, five todo**, 49.02 seconds;
+  status benchmark **2.10x**. Shared risks: optional giveCarried/refund callback, friendly ground default targeting,
+  ground pulse count/timing and that app test fixture. Paladin commit was 58314a4; Wizard is next in S6.

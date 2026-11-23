@@ -43,8 +43,8 @@ describe('skills in this version', () => {
     expect(Object.values(SKILL)).toHaveLength(36)
     const handled = [...Array(3000).keys()].filter((id) => hasSkillHandler(id))
     expect(handled).toEqual(expect.arrayContaining(Object.values(SKILL)))
-    // Frost Diver, Steal and Hiding are ailment or position skills: not before stage 5.
-    for (const name of ['MG_FROSTDIVER', 'TF_STEAL', 'TF_HIDING']) expect(hasSkillHandler(data.skillByName(name)?.id ?? -1)).toBe(false)
+    // These Thief carry-over skills wait for their stage-5 job line.
+    for (const name of ['TF_STEAL', 'TF_HIDING']) expect(hasSkillHandler(data.skillByName(name)?.id ?? -1)).toBe(false)
   })
 })
 

@@ -39,3 +39,5 @@ Executor: Codex
 - S5 checkpoint Crusader: 12 skills riêng, 14 reference tests; typecheck và 1.348 tests / 141 files đạt. Ally rules cần ghép stage 4; Paladin/Fatal Blow/Auto Berserk còn lại.
 
 - S5 leftovers: Fatal Blow, Auto Berserk và inherited Cure; typecheck và 1.351 tests / 142 files đạt, benchmark 1,98x. Chỉ còn Paladin để bật coverage Swordman.
+
+- S6 Mage leftovers: 6 skills và Thunderstorm zone; 13 focused tests, paid Stone Curse refund. Typecheck và 1.395 tests / 144 files đạt, benchmark 2,10x.
