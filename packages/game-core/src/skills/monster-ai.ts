@@ -11,7 +11,7 @@ import { hasStatus, statusBlocks } from '../statuses/engine.ts'
 import { statusEntry, type IncomingHit } from '../statuses/registry.ts'
 import { tuning } from '../tuning.ts'
 import { disableSkill, runSkillHandler, skillDisabled } from './failure.ts'
-import { canBeTargeted } from './hiding.ts'
+import { canBeSeen } from './hiding.ts'
 import { skillHandler, type SkillContext, type SkillHandler } from './registry.ts'
 
 /**
@@ -216,26 +216,36 @@ function enemiesOf(enc: Encounter, monster: Combatant): Combatant[] {
   return (enc.monsters.includes(monster) ? enc.players : enc.monsters).filter((f) => f.hp > 0)
 }
 
+/**
+ * The monster's target for its skills. Wink of Charm only stops its attacks on the charmer (unit_can_attack,
+ * unit.cpp:3394-3395, called at unit.cpp:2932 and 3227); the target search and skill use do not check it, so a
+ * charmed monster's skill lines still go at the charmer.
+ */
+function skillTargetOf(enc: Encounter, monster: Combatant, data: GameData): Combatant | null {
+  return enemiesOf(enc, monster).find((f) => canBeSeen(monster, f, false, data)) ?? null
+}
+
 /** Whom the line goes at (mob.cpp:4400-4478); null when nobody fits. */
 function lineTarget(step: FightStep, monster: Combatant, line: MobSkill, skill: Skill, found: Found): Combatant | null {
   const { enc, data } = step
   switch (line.target.kind) {
-    case 'target': return pickTarget(enc, monster, data)
+    case 'target': return skillTargetOf(enc, monster, data)
     // battle_getenemy: a random enemy within the skill's reach.
     case 'randomEnemy': {
       const reach = monsterSkillReach(skill, line.level)
-      const near = enemiesOf(enc, monster).filter((f) => canBeTargeted(enc, monster, f, false, data) && inReach(enc, monster, reach, step.atMs, data))
+      const near = enemiesOf(enc, monster).filter((f) => canBeSeen(monster, f, false, data) && inReach(enc, monster, reach, step.atMs, data))
       return near.length === 0 ? null : near[step.rng.int(0, near.length - 1)]!
     }
     case 'master': return masterOf(enc, monster) ?? found.friend ?? monster
     case 'friend': return found.friend ?? monster
-    case 'area': return line.target.around === 'target' ? pickTarget(enc, monster, data) : monster
+    case 'area': return line.target.around === 'target' ? skillTargetOf(enc, monster, data) : monster
     default: return monster
   }
 }
 
+/** status_check_skilluse (status.cpp:2192-2201, pre-renewal): Loki's Veil stops every skill but Adaptation. */
 function blockedFromCasting(monster: Combatant, data: GameData): boolean {
-  return hasStatus(monster, 'Silence') || statusBlocks(monster, data, 'NoCast')
+  return hasStatus(monster, 'Silence') || hasStatus(monster, 'Rokisweil') || statusBlocks(monster, data, 'NoCast')
 }
 
 /** The monster's skill lines it can use: those of skills this version has. */
@@ -276,7 +286,7 @@ function beginMonsterSkill(step: FightStep, monster: Combatant, line: MobSkill, 
   const target = lineTarget(step, monster, line, skill, found)
   if (target === null || target.hp <= 0) return false
   const enemy = !enc.monsters.includes(target)
-  if (enemy && !canBeTargeted(enc, monster, target, (skill.splashArea[line.level - 1] ?? 0) !== 0 || skill.unit !== null, data)) return false
+  if (enemy && !canBeSeen(monster, target, (skill.splashArea[line.level - 1] ?? 0) !== 0 || skill.unit !== null, data)) return false
   if (enemy && !inReach(enc, monster, monsterSkillReach(listed, line.level), step.atMs, data)) return false
   try {
     if (handler.usableOn?.(monster, target, enc, line.level) === false) return false

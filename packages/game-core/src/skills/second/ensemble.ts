@@ -46,6 +46,9 @@ performSong(308,{side:'monsters',ensemble:true,status:'Eternalchaos'})
 performSong(309,{side:'party',ensemble:true,status:'Drumbattle',vals:level=>[(level+1)*25,(level+1)*2]})
 // ref: skill.cpp:5970-5972; status.cpp:7359-7369.
 performSong(310,{side:'party',ensemble:true,status:'Nibelungen',vals:level=>[(level+2)*25]})
+// ref: skill.cpp:4331-4332 (BCT_ENEMY), 6548-6556; status.cpp:2196. On every non-boss monster (BossResist): it
+// cannot use skills (skills/monster-ai.ts).
+performSong(311,{side:'monsters',ensemble:true,status:'Rokisweil'})
 // ref: skill.cpp:9936-9949.
 performSong(312,{side:'party',ensemble:true,status:'Intoabyss'})
 // ref: skill.cpp:5976-5979; status.cpp:4803-4818, 9906-9907.

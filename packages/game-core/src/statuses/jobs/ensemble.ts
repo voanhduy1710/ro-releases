@@ -21,6 +21,8 @@ registerStatus('Nibelungen',{modify(status,self){
   if(self.kind!=='player'){self.atkMin+=atk;self.atkMax+=atk}
   else if(self.weapon.level===4) self.weapon={...self.weapon,atk:self.weapon.atk+atk}
 }})
+// ref: status.cpp:2192-2201 (pre-renewal): no skill while it lasts; read by skills/monster-ai.ts blockedFromCasting.
+registerStatus('Rokisweil',{})
 // ref: skill.cpp:9936-9949; skills/pipeline.ts itemNeed waives gemstones under it.
 registerStatus('Intoabyss',{})
 // ref: status.cpp:4803-4818 (non-RENEWAL list: every element but Neutral); status resistance in statuses/resistance.ts.

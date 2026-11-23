@@ -9,12 +9,13 @@ import {skillCoverage} from '../coverage.ts'
 import {troupe} from './performer-test-kit.ts'
 import {skillTest} from '../testkit.ts'
 import {startStatus} from '../../fight/status-changes.ts'
+import {tryMonsterLines} from '../monster-ai.ts'
 import '../all.ts'
 
 const VIOLIN=1901,ROPE=1950,SWORD=1101,NAGAN=1130
-const ENSEMBLES=['BD_LULLABY','BD_RICHMANKIM','BD_ETERNALCHAOS','BD_DRUMBATTLEFIELD','BD_RINGNIBELUNGEN','BD_INTOABYSS','BD_SIEGFRIED','BD_ENCORE']
+const ENSEMBLES=['BD_LULLABY','BD_RICHMANKIM','BD_ETERNALCHAOS','BD_DRUMBATTLEFIELD','BD_RINGNIBELUNGEN','BD_ROKISWEIL','BD_INTOABYSS','BD_SIEGFRIED','BD_ENCORE']
 function duo(level=5,allyWeapon=SWORD){
-  const skills=Object.fromEntries(ENSEMBLES.map(name=>[name,name==='BD_ENCORE'?1:level]))
+  const skills=Object.fromEntries(ENSEMBLES.map(name=>[name,name==='BD_ENCORE'||name==='BD_ROKISWEIL'?1:level]))
   const f=troupe([
     {job:'Bard',stats:{int:50},weapon:VIOLIN,skills},
     {job:'Dancer',female:true,stats:{int:50},weapon:ROPE,skills},
@@ -129,13 +130,27 @@ describe('Bard and Dancer ensembles',()=>{
     expect(f.bard.statuses.Dancing).toBeUndefined()
     expect(f.enc.zones ?? []).toEqual([])
   })
-  it('leaves Loki\'s Veil (blocks monster skills, which no fight has yet) and Amp (skip list) unregistered',()=>{
-    expect(hasSkillHandler(311)).toBe(false)
+  it('Loki\'s Veil stops every monster\'s skill lines while it plays, not the party\'s (status.cpp:2192-2201)',()=>{
+    const f=duo(),line={skillId:186,level:1,state:'any' as const,rate:10000,castTime:0,delay:0,interruptible:true,target:{kind:'target' as const},condition:{kind:'always' as const},params:[]}
+    play(f,'BD_ROKISWEIL',1)
+    expect(f.monster.statuses.Rokisweil).toBeDefined()
+    expect(f.ally.statuses.Rokisweil).toBeUndefined()
+    expect(tryMonsterLines(f.step,f.monster,[line],null)).toBe(false)
+    stopPerformance(f.step,f.dancer)
+    expect(f.monster.statuses.Rokisweil).toBeUndefined()
+    expect(tryMonsterLines(f.step,f.monster,[line],null)).toBe(true)
+  })
+  it('Loki\'s Veil does not reach a boss-class monster (status.yml Rokisweil: BossResist)',()=>{
+    const f=duo();f.monster.mobId=1039
+    play(f,'BD_ROKISWEIL',1)
+    expect(f.monster.statuses.Rokisweil).toBeUndefined()
+  })
+  it('leaves Amp (skip list) unregistered',()=>{
     expect(hasSkillHandler(304)).toBe(false)
   })
   it('Bard and Dancer performer skills: only the reported exclusions are missing',()=>{
     const issues=skillCoverage(loadData(),['Bard','Dancer'],{BD_ADAPTATION:{}},[]).filter(issue=>/^(BA|DC|BD)_/.test(issue))
-    expect(issues).toEqual(['BA_PANGVOICE: missing implementation','BD_ROKISWEIL: missing implementation','DC_UGLYDANCE: missing implementation'])
+    expect(issues).toEqual(['BA_PANGVOICE: missing implementation','DC_UGLYDANCE: missing implementation'])
   })
 })
 function loadData(){return duo().data}

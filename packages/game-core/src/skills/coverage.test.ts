@@ -19,9 +19,12 @@ describe('job skill coverage contract',()=>{
     // Approved skip list entries in these trees.
     const skipped={HT_REMOVETRAP:{},HT_SPRINGTRAP:{},HT_TALKIEBOX:{},HT_POWER:{},BD_ADAPTATION:{},CG_MOONLIT:{},CG_HERMODE:{}}
     // Excluded with reason (opus-skills ruling, awaiting owner review): Arrow Crafting is not a fight skill; its
-    // only role is the `unlockArrow` command (arrows.ts), which asks for a roster character who knows it; Pang Voice is pre-renewal Confusion only (inert without a map); Ugly Dance only drains SP, which
-    // monsters do not spend; Loki's Veil only blocks monster skills, which arrive with Task 12.
-    const later=['AC_MAKINGARROW','BA_PANGVOICE','DC_UGLYDANCE','BD_ROKISWEIL']
+    // only role is the `unlockArrow` command (arrows.ts), which asks for a roster character who knows it; Pang Voice
+    // is pre-renewal Confusion only (pangvoice.cpp:19-22), which only moves the walk target (unit.cpp:891, 985),
+    // inert without a map; Ugly Dance only drains SP (hipshaker.cpp:17-22), which monsters never spend: their skill
+    // lines carry no cost (mobskill_use, mob.cpp:4275-4503; the SP check is a player's, skill.cpp:8237). Loki's Veil
+    // came back with Task 12's monster skills.
+    const later=['AC_MAKINGARROW','BA_PANGVOICE','DC_UGLYDANCE']
     expect(skillCoverage(loadTestData(),['Hunter','Bard','Dancer','Sniper','Clown','Gypsy'],skipped,later)).toEqual([])
   })
   it('Acolyte: all four jobs covered exactly once',()=>{

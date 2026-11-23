@@ -7,7 +7,8 @@ import {pickTarget} from '../../fight/targeting.ts'
 import {distanceCells} from '../../fight/approach.ts'
 import {hurt} from '../../fight/damage.ts'
 import {troupe} from './performer-test-kit.ts'
-import './dancer.ts'
+import {tryMonsterLines} from '../monster-ai.ts'
+import '../all.ts'
 
 const ROPE=1950
 const DANCER={str:1,agi:50,vit:40,int:50,dex:55,luk:39} // Dancer job level 1 adds LUK +1
@@ -85,6 +86,15 @@ describe('Dancer reference skills',()=>{
     expect(pickTarget(f.enc,f.monster,f.data,true)).toBe(f.dancer) // unit_can_attack checks direct attacks only
     hurt(f.step,f.ally,f.monster,10)
     expect(f.monster.statuses.Winkcharm).toBeUndefined()
+  })
+  it('a charmed monster still casts its skill lines at the Dancer: only its attacks are held back (unit.cpp:2932, 3227, 3394)',()=>{
+    const f=stage();f.monster.level=1
+    f.step.rng={...f.step.rng,chance:()=>true}
+    const ctx=f.context(f.dancer,'DC_WINKCHARM',1);skillHandler(ctx.skill.id)!.use(ctx)
+    expect(f.monster.statuses.Winkcharm).toBeDefined()
+    f.step.events=[]
+    expect(tryMonsterLines(f.step,f.monster,[{skillId:186,level:1,state:'any' as const,rate:10000,castTime:0,delay:0,interruptible:true,target:{kind:'target' as const},condition:{kind:'always' as const},params:[]}],null)).toBe(true)
+    expect(f.step.events.find(e=>e.kind==='skillUsed')).toMatchObject({sourceId:f.monster.id,targetId:f.dancer.id})
   })
   it('Wink of Charm is never aimed at a boss-class monster (unit.cpp:2248-2253)',()=>{
     const f=stage(),wink=f.data.skillByName('DC_WINKCHARM')!.id
