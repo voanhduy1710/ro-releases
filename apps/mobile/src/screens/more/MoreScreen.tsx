@@ -1,5 +1,6 @@
 import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { SaveSection } from '../../save/SaveSection.tsx'
 import { Scroller } from '../../ui/Scroller.tsx'
 import { colors } from '../../ui/theme.ts'
 import { AboutSection } from './AboutSection.tsx'
@@ -13,6 +14,7 @@ export function MoreScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.screen.b, paddingTop: insets.top }}>
       <Scroller contentStyle={{ padding: 12, gap: 10 }}>
+        <SaveSection />
         <RatesSection />
         <UpdatesSection />
         <AboutSection />

@@ -1,0 +1,172 @@
+import type { GameState } from '@ro-idle/game-core'
+import type { StoreApi } from 'zustand/vanilla'
+import { elapsedSince } from '../store/elapsed.ts'
+import { createSaver, type SaveResult } from './autosave.ts'
+import { importSave } from './export-import.ts'
+import { SAVE_FILES, createSaveFile, type PassedOver } from './save-file.ts'
+import type { SaveStatus } from './save-status.ts'
+import type { SaveStorage } from './save-storage.ts'
+
+export interface LocalSaveDeps {
+  storage: SaveStorage
+  appVersion: string
+  /** The wall clock. */
+  nowMs(): number
+  /** The running game: read for saving, swapped for loading and importing. */
+  game: {
+    getState(): GameState
+    replaceState(state: GameState): void
+    /** True while time away is being made up: the game is behind the clock and must not be saved. */
+    isCatchingUp(): boolean
+  }
+  /** Hands the loop real time the loaded game has not played yet. */
+  owe(gapMs: number): void
+  status: StoreApi<SaveStatus>
+  setTimer(callback: () => void, ms: number): unknown
+  clearTimer(handle: unknown): void
+  /** One line for the developer's log; never shown on screen. */
+  log(line: string): void
+}
+
+/** What a button's action gives back: done, or a sentence for the screen saying why not. */
+export type Done = { ok: true } | { ok: false; message: string }
+
+export interface LocalSave {
+  /**
+   * Reads the save once, at the start of the app. With a save: the game is swapped in and the time since it was
+   * written is handed to the loop as time away; the result names both. Without one, or when the start is
+   * blocked (see `SaveStatus`), null: the new game the store began with stays.
+   */
+  loadOnStart(): Promise<{ state: GameState; gapMs: number } | null>
+  /** The "Save now" button: writes even when nothing changed. */
+  saveNow(): Promise<SaveResult>
+  /** Saves, and gives the save text exactly as the file now holds it. */
+  exportSave(): Promise<{ ok: true; text: string } | { ok: false; message: string }>
+  /** Replaces the game with the one in `text`, if the text is a whole, valid save. Otherwise nothing changes. */
+  importSaveText(text: string): Promise<Done>
+  /** Brings back the game the last import replaced (and keeps the imported one in its place, to undo again). */
+  undoImport(): Promise<Done>
+  /** While the start is blocked: the newest save file as it lies on the device, for the player to copy. */
+  blockedSaveText(): Promise<string | null>
+  /** Blocked by unreadable files only: the player gives them up. The main file is set aside, not deleted. */
+  startNewGame(): void
+  /** The app came to the front, or left it. */
+  foreground(): void
+  background(): Promise<SaveResult>
+}
+
+const WHY: Record<PassedOver['why'], string> = {
+  damaged: 'it was cut short or damaged',
+  invalid: 'what it holds is not a game this version can read',
+  unreadable: 'the device would not open it'
+}
+
+/** The local save of the app: loading at the start, saving by timer, button and on leaving, export and import. */
+export function createLocalSave(deps: LocalSaveDeps): LocalSave {
+  const { status, game } = deps
+  const file = createSaveFile(deps.storage, deps.appVersion)
+
+  const saver = createSaver({
+    write: (state, savedAtWallMs, mode) => file.write(state, savedAtWallMs, mode),
+    getState: game.getState,
+    heldBy() {
+      const { phase } = status.getState()
+      if (phase === 'loading') return 'The save is still being loaded.'
+      if (phase === 'blocked') return 'Saving is off until the save on this device has been dealt with.'
+      return game.isCatchingUp() ? 'Time away is still being worked out.' : null
+    },
+    nowMs: deps.nowMs,
+    setTimer: deps.setTimer,
+    clearTimer: deps.clearTimer,
+    onResult(result) {
+      if (result.kind === 'saved') status.setState({ lastSavedAtWallMs: result.atWallMs, lastProblem: null })
+      if (result.kind === 'failed') {
+        status.setState({ lastProblem: 'The game could not be saved. It will be tried again in a minute.' })
+        deps.log(`save failed: ${result.message}`)
+      }
+    }
+  })
+
+  /** Saves `state` over the game on the device, then swaps it in; the game it replaces is kept. */
+  async function replaceGame(state: GameState, failure: string): Promise<Done> {
+    const written = await saver.replaceWith(state, () => game.replaceState(state))
+    if (written.kind !== 'saved') return { ok: false, message: failure }
+    status.setState({ canUndoImport: true })
+    return { ok: true }
+  }
+
+  return {
+    async loadOnStart() {
+      const outcome = await file.load()
+      if (outcome.kind !== 'none') {
+        for (const passed of outcome.passedOver) deps.log(`save file ${passed.file} passed over (${passed.why}): ${passed.detail}`)
+      }
+      if (outcome.kind === 'blocked') {
+        status.setState({ phase: 'blocked', blocked: outcome.reason })
+        return null
+      }
+      const canUndoImport = (await file.loadBeforeImport()) !== null
+      if (outcome.kind === 'none') {
+        status.setState({ phase: 'ready', canUndoImport })
+        return null
+      }
+
+      const gapMs = elapsedSince(outcome.savedAtWallMs, deps.nowMs())
+      game.replaceState(outcome.state)
+      // The loaded game is what the device holds; writing it back now would stamp it with this moment and lose the gap.
+      saver.noteSaved(outcome.state)
+      deps.owe(gapMs)
+      const broken = outcome.passedOver[0]
+      // The temporary file holds the newest save in full; only an older file is worth telling the player about.
+      const older = outcome.from !== SAVE_FILES.current && outcome.from !== SAVE_FILES.temp
+      status.setState({
+        phase: 'ready',
+        canUndoImport,
+        lastSavedAtWallMs: outcome.savedAtWallMs,
+        loadNotice:
+          older && broken !== undefined
+            ? `The newest save could not be used: ${WHY[broken.why]}. An older save was loaded instead (${outcome.from}), made ${new Date(outcome.savedAtWallMs).toLocaleString()}. The file that could not be used is kept.`
+            : null
+      })
+      return { state: outcome.state, gapMs }
+    },
+
+    saveNow: () => saver.saveNow({ force: true }),
+
+    async exportSave() {
+      const result = await saver.saveNow({ force: true })
+      if (result.kind === 'saved') return { ok: true, text: result.text }
+      return { ok: false, message: result.kind === 'notNow' ? result.why : 'The game could not be saved, so there is nothing to export yet.' }
+    },
+
+    async importSaveText(text) {
+      if (status.getState().phase !== 'ready') return { ok: false, message: 'Importing is off until the save on this device has been dealt with.' }
+      const read = importSave(text)
+      if (!read.ok) {
+        deps.log(`import refused (${read.reason}): ${read.detail}`)
+        return { ok: false, message: read.message }
+      }
+      // First the game being replaced, as it is now: that is what "undo" must bring back.
+      const kept = await saver.saveNow()
+      if (kept.kind === 'notNow') return { ok: false, message: kept.why }
+      if (kept.kind === 'failed') return { ok: false, message: 'Your current game could not be saved first, so nothing was replaced.' }
+      return replaceGame(read.state, 'The imported game could not be written to this device, so nothing was replaced.')
+    },
+
+    async undoImport() {
+      if (status.getState().phase !== 'ready' || game.isCatchingUp()) return { ok: false, message: 'Wait until the game has finished loading and calculating time away.' }
+      const before = await file.loadBeforeImport()
+      if (before === null) return { ok: false, message: 'The game from before the import is no longer there.' }
+      return replaceGame(before, 'The earlier game could not be written to this device, so nothing was changed.')
+    },
+
+    blockedSaveText: () => file.rawText(),
+
+    startNewGame() {
+      if (status.getState().blocked === 'unreadable') status.setState({ phase: 'ready', blocked: null })
+    },
+
+    foreground: () => saver.foreground(),
+    background: () => saver.background()
+  }
+}

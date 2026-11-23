@@ -131,4 +131,32 @@ describe('game loop', () => {
     await r.finishGap()
     expect(r.pending()).toBe(0)
   })
+
+  it('owed time (a loaded save) reaches the next frame as its gap, on top of the frame time', () => {
+    const r = rig()
+    r.loop.start()
+    r.frameAfter(16)
+    r.loop.owe(3_600_000)
+    r.frameAfter(16)
+    expect(r.steps).toEqual([16])
+    expect(r.gaps).toEqual([3_600_016])
+  })
+
+  it('owes nothing for a save from the future (the clock was set back)', () => {
+    const r = rig()
+    r.loop.start()
+    r.loop.owe(-5_000)
+    r.loop.owe(0)
+    r.frameAfter(16)
+    expect(r.steps).toEqual([16])
+    expect(r.gaps).toEqual([])
+  })
+
+  it('keeps time owed before the loop has started', () => {
+    const early = rig()
+    early.loop.owe(90_000)
+    early.loop.start()
+    early.frameAfter(16)
+    expect(early.gaps).toEqual([90_016])
+  })
 })

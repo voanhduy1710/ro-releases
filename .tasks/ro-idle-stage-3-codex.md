@@ -1,4 +1,4 @@
-Next: Hoàn thiện tải và lưu game cục bộ theo Task 10.
+Next: Xây updater, đường tải APK và script phát hành theo Task 11.
 Status: Implementing
 Goal: Hoàn thiện phần stage 3 có thể chạy và kiểm chứng tại máy này, không build Android hoặc xuất bản.
 Spec: docs/superpowers/plans/2026-11-20-stage-3-first-playable.md
@@ -15,11 +15,12 @@ Executor: Codex
 - [done] Task 9: Tạo nhân vật, sáu nghề đầu và trang bị mặc định theo reference; typecheck và 1.113 tests đạt. <!-- Executors: Codex -->
 
 ## M2: Lưu và cập nhật
-- [todo] Task 10: Lưu cục bộ, tự lưu, xuất và nhập. <!-- Executors: Codex -->
+- [done] Task 10: Lưu cục bộ, tự lưu, xuất/nhập/hoàn tác; typecheck và 1.114 tests đạt. <!-- Executors: Codex -->
 - [todo] Task 11: Kiểm tra cập nhật, tải APK và script phát hành. <!-- Executors: Codex -->
 - [partial] Task 12: Android, phát hành và cài trên điện thoại bị bỏ qua theo yêu cầu.
 
 ## Evidence
+- Task 10: Chặn loop và màn hình trước khi load hoàn tất; tái hiện lỗi undo khi catch-up (RED), sửa và toàn bộ tests GREEN. Hermes chưa kiểm chứng vì không có SDK.
 - Task 9: Giữ starter kit của code bàn giao, đối chiếu reference/conf/char_athena.conf:125; đây là mặc định của người xây dựng, chờ chủ dự án xem lại.
 - Task 8c: 324 map; tên dễ đọc kèm mã trên toàn bộ UI; Look B cho danh sách. Dùng bảng tên dự phòng cho tới khi có client table; giữ bộ lọc đã bàn giao.
 - 2026-11-23: Nhận bàn giao toàn bộ thay đổi stage 3 chưa commit; giữ nguyên Z_prompt_typer.md, example save file.txt, assets-out và logs của chủ dự án.

@@ -1,0 +1,198 @@
+import { parseSave, serializeSave, type GameState } from '@ro-idle/game-core'
+import { readEnvelope, wrapSave } from './envelope.ts'
+import type { SaveStorage } from './save-storage.ts'
+
+/**
+ * The save files, in the order loading tries them:
+ * - `current`: the save. `current.tmp`: the same text, written first (see `write`).
+ * - `previous`: the save before the last one, about a minute older.
+ * - `backup-1` … `backup-3`: older saves, shifted one place on the first save after each start of the app and
+ *   then every `SAVES_PER_BACKUP` saves.
+ *
+ * And two that loading never tries by itself:
+ * - `set-aside`: a main file that could not be loaded, kept instead of being written over.
+ * - `before-import`: the game an import replaced.
+ */
+export const SAVE_FILES = {
+  current: 'current',
+  temp: 'current.tmp',
+  previous: 'previous',
+  backups: ['backup-1', 'backup-2', 'backup-3'],
+  setAside: 'set-aside',
+  beforeImport: 'before-import'
+} as const
+
+const LOAD_ORDER: readonly string[] = [SAVE_FILES.current, SAVE_FILES.temp, SAVE_FILES.previous, ...SAVE_FILES.backups]
+
+/**
+ * Saves between two shifts of the backups (builder's call). At one save a minute the three backups are about
+ * 10, 20 and 30 minutes old: `previous` covers a write that went wrong, the backups cover a save that was
+ * written whole but holds a game gone wrong, for long enough to notice.
+ */
+export const SAVES_PER_BACKUP = 10
+
+/** A file that was there but could not be used, and why. */
+export type PassedOver = { file: string; why: 'damaged' | 'invalid' | 'unreadable'; detail: string }
+
+export type LoadOutcome =
+  /** No save at all: a first start. */
+  | { kind: 'none' }
+  | { kind: 'loaded'; state: GameState; savedAtWallMs: number; from: string; passedOver: PassedOver[] }
+  /**
+   * There are save files and none may be used: one is from a newer version of the game, or all are unreadable.
+   * Nothing was changed, and nothing must be written until the player has decided.
+   */
+  | { kind: 'blocked'; reason: 'newerVersion' | 'unreadable'; passedOver: PassedOver[] }
+
+/** `replacing`: the game being saved replaces another one (an import), which is kept as `before-import`. */
+export type WriteMode = 'normal' | 'replacing'
+
+export interface SaveFile {
+  /** Finds the newest save that can be used. Never throws and never writes. */
+  load(): Promise<LoadOutcome>
+  /** Saves the game. Resolves with the save text when the main file holds it for certain; rejects otherwise. */
+  write(state: GameState, savedAtWallMs: number, mode?: WriteMode): Promise<string>
+  /** The game an import replaced, if it is still there and can be used. */
+  loadBeforeImport(): Promise<GameState | null>
+  /** The text of the newest save file as it lies on the device, for the player to copy when it cannot be loaded. */
+  rawText(): Promise<string | null>
+}
+
+type Judged =
+  | { kind: 'missing' }
+  | { kind: 'good'; state: GameState; savedAtWallMs: number }
+  | { kind: 'newer' }
+  | { kind: 'bad'; why: PassedOver['why']; detail: string }
+
+const messageOf = (thrown: unknown): string => (thrown instanceof Error ? thrown.message : String(thrown))
+
+/**
+ * Reading and writing the save so that a write stopped at any point (the app killed, the disk full, a file cut
+ * short) never costs more than the save being written. The storage is not trusted to do anything in one piece:
+ * every text written is read back, and no step removes the only good copy.
+ */
+export function createSaveFile(storage: SaveStorage, appVersion: string): SaveFile {
+  // True while `current` is known to hold a whole save: only then may it be moved on to `previous`.
+  let mainGood = false
+  // True when `current` was read and could not be loaded: the next write moves it out of the way first.
+  let setAsideDue = false
+  // Saves since the backups were last shifted; null until the first save after a start.
+  let sinceBackup: number | null = null
+
+  async function judge(name: string): Promise<Judged> {
+    let text: string | null
+    try {
+      text = await storage.read(name)
+    } catch (thrown) {
+      return { kind: 'bad', why: 'unreadable', detail: messageOf(thrown) }
+    }
+    if (text === null) return { kind: 'missing' }
+    const opened = readEnvelope(text)
+    if ('problem' in opened) return opened.problem === 'newer' ? { kind: 'newer' } : { kind: 'bad', why: 'damaged', detail: opened.detail }
+    const parsed = parseSave(opened.envelope.save)
+    if ('state' in parsed) return { kind: 'good', state: parsed.state, savedAtWallMs: opened.envelope.savedAtWallMs }
+    return parsed.error === 'newerVersion' ? { kind: 'newer' } : { kind: 'bad', why: 'invalid', detail: `${parsed.error}: ${parsed.detail}` }
+  }
+
+  /** Writes a file and reads it back: a write that was cut short without an error is caught here. */
+  async function writeChecked(name: string, text: string): Promise<void> {
+    await storage.write(name, text)
+    if ((await storage.read(name)) !== text) throw new Error(`${name} did not read back as written`)
+  }
+
+  /** The file's text when it holds a whole envelope, otherwise null. */
+  async function wholeText(name: string): Promise<string | null> {
+    const text = await storage.read(name)
+    return text !== null && 'envelope' in readEnvelope(text) ? text : null
+  }
+
+  /**
+   * After a write that stopped half-way (or a start from another file than `current`): makes `current` good
+   * again from what is there. A whole `current.tmp` is the newest save there is; it is copied, not moved, so it
+   * stays the fallback until `current` has been read back.
+   */
+  async function finishEarlierWrite(): Promise<void> {
+    if ((await wholeText(SAVE_FILES.current)) !== null) {
+      mainGood = true
+      return
+    }
+    const newest = await wholeText(SAVE_FILES.temp)
+    if (newest === null) return
+    await writeChecked(SAVE_FILES.current, newest)
+    mainGood = true
+  }
+
+  async function shiftBackups(): Promise<void> {
+    const [first, second, third] = SAVE_FILES.backups
+    await storage.move(second, third)
+    await storage.move(first, second)
+    await storage.move(SAVE_FILES.previous, first)
+  }
+
+  return {
+    async load() {
+      const passedOver: PassedOver[] = []
+      mainGood = false
+      setAsideDue = false
+      for (const file of LOAD_ORDER) {
+        const judged = await judge(file)
+        if (judged.kind === 'missing') continue
+        if (judged.kind === 'newer') return { kind: 'blocked', reason: 'newerVersion', passedOver }
+        if (judged.kind === 'good') {
+          mainGood = file === SAVE_FILES.current
+          return { kind: 'loaded', state: judged.state, savedAtWallMs: judged.savedAtWallMs, from: file, passedOver }
+        }
+        // Set aside only what was read and found broken; a file that would not open may be fine the next time.
+        if (file === SAVE_FILES.current && judged.why !== 'unreadable') setAsideDue = true
+        // A broken temporary file is only a write that never finished; it is no save that was lost.
+        if (file !== SAVE_FILES.temp) passedOver.push({ file, why: judged.why, detail: judged.detail })
+      }
+      return passedOver.length > 0 ? { kind: 'blocked', reason: 'unreadable', passedOver } : { kind: 'none' }
+    },
+
+    async write(state, savedAtWallMs, mode = 'normal') {
+      const save = serializeSave(state)
+      const text = wrapSave(save, savedAtWallMs, appVersion)
+
+      if (setAsideDue) {
+        await storage.move(SAVE_FILES.current, SAVE_FILES.setAside)
+        setAsideDue = false
+      }
+      if (!mainGood) await finishEarlierWrite()
+
+      // 1. The new save goes to the temporary file. `current` is untouched, so stopping here costs nothing.
+      await writeChecked(SAVE_FILES.temp, text)
+      // 2. The old save moves on. From here `current` is in question; the temporary file is the newest save.
+      if (mainGood) {
+        mainGood = false
+        if (mode === 'replacing') {
+          await storage.move(SAVE_FILES.current, SAVE_FILES.beforeImport)
+        } else {
+          if (sinceBackup === null || sinceBackup >= SAVES_PER_BACKUP) {
+            await shiftBackups()
+            sinceBackup = 0
+          }
+          await storage.move(SAVE_FILES.current, SAVE_FILES.previous)
+        }
+      }
+      // 3. The new save goes to `current`, and only when it reads back whole is the save done.
+      await writeChecked(SAVE_FILES.current, text)
+      mainGood = true
+      sinceBackup = (sinceBackup ?? 0) + 1
+      return save
+    },
+
+    async loadBeforeImport() {
+      const judged = await judge(SAVE_FILES.beforeImport)
+      return judged.kind === 'good' ? judged.state : null
+    },
+
+    async rawText() {
+      for (const file of LOAD_ORDER) {
+        const text = await storage.read(file).catch(() => null)
+        if (text !== null) return text
+      }
+      return null
+    }
+  }
+}

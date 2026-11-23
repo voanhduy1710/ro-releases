@@ -1,0 +1,326 @@
+import { CURRENT_SAVE_VERSION, createNewGame, serializeSave, type Command, type GameState } from '@ro-idle/game-core'
+import { describe, expect, it } from 'vitest'
+import { getGameData } from '../data/game-data.ts'
+import { createGameStore } from '../store/game-store.ts'
+import { AUTOSAVE_INTERVAL_MS } from './autosave.ts'
+import { wrapSave } from './envelope.ts'
+import { createFakeStorage, type FakeStorage } from './fake-storage.ts'
+import { createLocalSave } from './local-save.ts'
+import { createSaveStatus } from './save-status.ts'
+import { VERSION_1_SAVE } from './version-1-save.fixture.ts'
+
+const data = getGameData()
+const newCharacter = (name: string): Command => ({ kind: 'createCharacter', name, gender: 'Male', hair: { style: 1, color: 1 } })
+
+/** One run of the app on the given storage: its own store, status and clock, as after a fresh start. */
+function app(fake: FakeStorage = createFakeStorage(), startClock = 1_000_000) {
+  let clock = startClock
+  const store = createGameStore(data, 1)
+  const status = createSaveStatus()
+  const owed: number[] = []
+  const log: string[] = []
+  const timers = new Map<number, { at: number; callback: () => void }>()
+  let nextTimer = 1
+  const save = createLocalSave({
+    storage: fake.storage,
+    appVersion: '0.1.0',
+    nowMs: () => clock,
+    game: {
+      getState: () => store.getState().state,
+      replaceState: (state) => store.getState().replaceState(state),
+      isCatchingUp: () => store.getState().away?.done === false
+    },
+    owe: (gapMs) => void owed.push(gapMs),
+    status,
+    setTimer: (callback, ms) => {
+      timers.set(nextTimer, { at: clock + ms, callback })
+      return nextTimer++
+    },
+    clearTimer: (handle) => void timers.delete(handle as number),
+    log: (line) => void log.push(line)
+  })
+  return {
+    fake,
+    save,
+    store,
+    status,
+    owed,
+    log,
+    state: () => store.getState().state,
+    wait: (ms: number) => void (clock += ms),
+    /** Runs the automatic save's timer if it has come due, and lets the write finish. */
+    async tick(): Promise<void> {
+      for (const [handle, timer] of [...timers]) {
+        if (timer.at > clock) continue
+        timers.delete(handle)
+        timer.callback()
+      }
+      for (let turn = 0; turn < 50; turn++) await Promise.resolve()
+    }
+  }
+}
+
+/** An app that has started with no save and has a character who has played a little. */
+async function playing(fake?: FakeStorage) {
+  const run = app(fake)
+  await run.save.loadOnStart()
+  expect(run.store.getState().dispatch(newCharacter('Aya'))).toBeNull()
+  run.store.getState().skip(5_000)
+  return run
+}
+
+describe('the start of the app', () => {
+  it('with no save: a new game, ready to be saved', async () => {
+    const run = app()
+    const before = run.state()
+    expect(await run.save.loadOnStart()).toBeNull()
+    expect(run.state()).toBe(before)
+    expect(run.status.getState()).toMatchObject({ phase: 'ready', blocked: null, lastSavedAtWallMs: null, loadNotice: null })
+    expect(run.owed).toEqual([])
+  })
+
+  it('with a save: the same game, and the time since it was written handed over as time away', async () => {
+    const first = await playing()
+    const saved = first.state()
+    expect(await first.save.saveNow()).toMatchObject({ kind: 'saved', atWallMs: 1_000_000 })
+
+    const second = app(first.fake, 1_000_000 + 3_600_000)
+    const loaded = await second.save.loadOnStart()
+    expect(loaded?.gapMs).toBe(3_600_000)
+    expect(loaded?.state).toEqual(saved)
+    expect(second.state()).toBe(loaded?.state)
+    expect(second.owed).toEqual([3_600_000])
+    expect(second.status.getState()).toMatchObject({ phase: 'ready', lastSavedAtWallMs: 1_000_000, loadNotice: null })
+    // And it plays on from there.
+    second.store.getState().skip(60_000)
+    expect(second.state().clockMs).toBe(saved.clockMs + 60_000)
+  })
+
+  it('a clock set back since the save gives no time away, and nothing breaks', async () => {
+    const first = await playing()
+    await first.save.saveNow()
+    const second = app(first.fake, 1_000_000 - 86_400_000)
+    expect((await second.save.loadOnStart())?.gapMs).toBe(0)
+    expect(second.owed).toEqual([0])
+    expect(await second.save.saveNow()).toMatchObject({ kind: 'saved', atWallMs: 1_000_000 - 86_400_000 })
+  })
+
+  it('does not save before the save has been read: the empty new game must not replace it', async () => {
+    const first = await playing()
+    await first.save.saveNow()
+    const fileBefore = first.fake.files.get('current')
+
+    const second = app(first.fake)
+    second.save.foreground()
+    expect(await second.save.saveNow()).toMatchObject({ kind: 'notNow' })
+    expect(await second.save.background()).toMatchObject({ kind: 'notNow' })
+    expect(first.fake.files.get('current')).toBe(fileBefore)
+  })
+
+  it('does not write the loaded game back before it has been played on: leaving at once keeps the gap', async () => {
+    const first = await playing()
+    await first.save.saveNow()
+    const fileBefore = first.fake.files.get('current')
+    const second = app(first.fake, 1_000_000 + 7_200_000)
+    await second.save.loadOnStart()
+    expect(await second.save.background()).toEqual({ kind: 'unchanged' })
+    expect(first.fake.files.get('current')).toBe(fileBefore)
+  })
+
+  it('does not save while time away is being made up', async () => {
+    const run = await playing()
+    run.store.getState().setAway({ awayMs: 100_000, coveredMs: 10_000, done: false })
+    expect(await run.save.saveNow()).toEqual({ kind: 'notNow', why: 'Time away is still being worked out.' })
+    run.store.getState().setAway({ awayMs: 100_000, coveredMs: 100_000, done: true })
+    expect(await run.save.saveNow()).toMatchObject({ kind: 'saved' })
+  })
+
+  it('a damaged main file: the backup is loaded and the player is told which and why', async () => {
+    const first = await playing()
+    await first.save.saveNow()
+    const older = first.state()
+    first.store.getState().skip(60_000)
+    first.wait(60_000)
+    await first.save.saveNow()
+    const current = first.fake.files.get('current') ?? ''
+    first.fake.files.set('current', current.slice(0, current.length / 2))
+    first.fake.files.delete('current.tmp')
+
+    const second = app(first.fake, 1_000_000 + 120_000)
+    const loaded = await second.save.loadOnStart()
+    expect(loaded?.state).toEqual(older)
+    expect(loaded?.gapMs).toBe(120_000)
+    expect(second.status.getState().loadNotice).toMatch(/could not be used: it was cut short or damaged\. An older save was loaded instead \(previous\)/)
+    expect(second.log[0]).toMatch(/^save file current passed over \(damaged\)/)
+  })
+
+  it('a save from a newer version: nothing starts, nothing is written, the text can be copied', async () => {
+    const fake = createFakeStorage()
+    const newer = wrapSave(serializeSave({ ...createNewGame(1), version: CURRENT_SAVE_VERSION + 1 }), 5, '9.0.0')
+    fake.files.set('current', newer)
+    const run = app(fake)
+    const before = run.state()
+    run.save.foreground()
+    expect(await run.save.loadOnStart()).toBeNull()
+    expect(run.status.getState()).toMatchObject({ phase: 'blocked', blocked: 'newerVersion' })
+    expect(run.state()).toBe(before)
+
+    expect(await run.save.saveNow()).toMatchObject({ kind: 'notNow' })
+    expect(await run.save.background()).toMatchObject({ kind: 'notNow' })
+    expect(await run.save.importSaveText(serializeSave(createNewGame(2)))).toMatchObject({ ok: false })
+    run.save.startNewGame()
+    expect(run.status.getState().phase).toBe('blocked')
+    run.wait(10 * AUTOSAVE_INTERVAL_MS)
+    await run.tick()
+    expect([...fake.files]).toEqual([['current', newer]])
+    expect(await run.save.blockedSaveText()).toBe(newer)
+  })
+
+  it('files that cannot be read: blocked until the player starts a new game, and the old file is set aside', async () => {
+    const fake = createFakeStorage()
+    fake.files.set('current', 'what is left of a save')
+    const run = app(fake)
+    await run.save.loadOnStart()
+    expect(run.status.getState()).toMatchObject({ phase: 'blocked', blocked: 'unreadable' })
+    expect(await run.save.saveNow()).toMatchObject({ kind: 'notNow' })
+
+    run.save.startNewGame()
+    expect(run.status.getState()).toMatchObject({ phase: 'ready', blocked: null })
+    expect(await run.save.saveNow()).toMatchObject({ kind: 'saved' })
+    expect(fake.files.get('set-aside')).toBe('what is left of a save')
+  })
+})
+
+describe('saving', () => {
+  it('saves by itself a minute after coming to the front', async () => {
+    const run = await playing()
+    run.save.foreground()
+    run.wait(AUTOSAVE_INTERVAL_MS - 1)
+    await run.tick()
+    expect(run.fake.files.has('current')).toBe(false)
+    run.wait(1)
+    await run.tick()
+    expect(run.status.getState().lastSavedAtWallMs).toBe(1_000_000 + AUTOSAVE_INTERVAL_MS)
+    expect(JSON.parse(run.fake.files.get('current') ?? '')).toMatchObject({ savedAtWallMs: 1_000_000 + AUTOSAVE_INTERVAL_MS, appVersion: '0.1.0' })
+  })
+
+  it('tells the player when a save failed, and clears that when one works again', async () => {
+    const run = await playing()
+    run.fake.setFaults((call) => (call.kind === 'write' ? 'refuse' : null))
+    expect(await run.save.saveNow()).toMatchObject({ kind: 'failed' })
+    expect(run.status.getState()).toMatchObject({ lastProblem: expect.stringContaining('could not be saved'), lastSavedAtWallMs: null })
+    expect(run.log).toEqual(['save failed: fake storage: write current.tmp failed'])
+    run.fake.setFaults(() => null)
+    expect(await run.save.saveNow()).toMatchObject({ kind: 'saved' })
+    expect(run.status.getState()).toMatchObject({ lastProblem: null, lastSavedAtWallMs: 1_000_000 })
+  })
+})
+
+describe('export and import', () => {
+  it('refuses undo while catch-up is running and preserves the current game and files', async () => {
+    const run = await playing()
+    expect(await run.save.importSaveText(serializeSave(createNewGame(9)))).toEqual({ ok: true })
+    run.store.getState().setAway({ awayMs: 90_000, coveredMs: 0, done: false })
+    const before = run.state()
+    const files = new Map(run.fake.files)
+    expect(await run.save.undoImport()).toMatchObject({ ok: false })
+    expect(run.state()).toBe(before)
+    expect(run.fake.files).toEqual(files)
+  })
+
+  it('exports the very text the file holds, and that text imports into a fresh install', async () => {
+    const first = await playing()
+    const exported = await first.save.exportSave()
+    if (!exported.ok) throw new Error(exported.message)
+    expect(exported.text).toBe(serializeSave(first.state()))
+    expect(JSON.parse(first.fake.files.get('current') ?? '')).toMatchObject({ save: exported.text })
+
+    const second = app()
+    await second.save.loadOnStart()
+    expect(await second.save.importSaveText(`  ${exported.text.slice(0, 50)}\n${exported.text.slice(50)}\n`)).toEqual({ ok: true })
+    expect(second.state()).toEqual(first.state())
+    // The import is on the device at once, stamped with the moment of the import: it grants no time away.
+    const third = app(second.fake, 1_000_000)
+    expect(await third.save.loadOnStart()).toMatchObject({ gapMs: 0 })
+    expect(third.state()).toEqual(first.state())
+  })
+
+  it('a broken text changes nothing: the game is the same object as before (Review Focus 1)', async () => {
+    const run = await playing()
+    await run.save.saveNow()
+    const text = serializeSave(run.state())
+    const half = text.slice(0, text.length / 2)
+    const newer = serializeSave({ ...run.state(), version: CURRENT_SAVE_VERSION + 1 })
+    const before = run.state()
+    const filesBefore = new Map(run.fake.files)
+
+    expect(await run.save.importSaveText('hello')).toMatchObject({ ok: false, message: expect.stringContaining('not a save text') })
+    expect(await run.save.importSaveText(half)).toMatchObject({ ok: false, message: expect.stringContaining('Copy the whole text again') })
+    expect(await run.save.importSaveText(half.slice(0, -1))).toMatchObject({ ok: false, message: expect.stringContaining('Copy the whole text again') })
+    expect(await run.save.importSaveText(newer)).toMatchObject({ ok: false, message: expect.stringContaining('newer version') })
+    expect(run.state()).toBe(before)
+    expect(run.fake.files).toEqual(filesBefore)
+    expect(run.log.map((line) => line.split(':')[0])).toEqual(['import refused (notASave)', 'import refused (damaged)', 'import refused (damaged)', 'import refused (newerVersion)'])
+  })
+
+  it('an import that cannot be written replaces nothing', async () => {
+    const run = await playing()
+    await run.save.saveNow()
+    const before = run.state()
+    run.fake.setFaults((call) => (call.kind === 'write' ? 'torn' : null))
+    expect(await run.save.importSaveText(serializeSave(createNewGame(9)))).toMatchObject({ ok: false, message: expect.stringContaining('nothing was replaced') })
+    expect(run.state()).toBe(before)
+    run.fake.setFaults(() => null)
+    const restarted = app(run.fake)
+    expect((await restarted.save.loadOnStart())?.state).toEqual(before)
+  })
+
+  it('keeps the game an import replaced, as it was at that moment, and brings it back on undo', async () => {
+    const run = await playing()
+    await run.save.saveNow()
+    run.store.getState().skip(30_000)
+    const replaced = run.state()
+    const imported: GameState = { ...createNewGame(9), clockMs: 777 }
+    expect(run.status.getState().canUndoImport).toBe(false)
+
+    expect(await run.save.importSaveText(serializeSave(imported))).toEqual({ ok: true })
+    expect(run.state()).toEqual(imported)
+    expect(run.status.getState().canUndoImport).toBe(true)
+    // A restart still offers the undo.
+    const restarted = app(run.fake)
+    await restarted.save.loadOnStart()
+    expect(restarted.status.getState().canUndoImport).toBe(true)
+
+    expect(await restarted.save.undoImport()).toEqual({ ok: true })
+    expect(restarted.state()).toEqual(replaced)
+    // Undo can be undone: the imported game took the place of the one brought back.
+    expect(await restarted.save.undoImport()).toEqual({ ok: true })
+    expect(restarted.state()).toEqual(imported)
+  })
+
+  it("imports a version 1 save made by stage 2's code, and the game plays on", async () => {
+    const run = await playing()
+    expect(await run.save.importSaveText(VERSION_1_SAVE)).toEqual({ ok: true })
+    expect(run.state().version).toBe(CURRENT_SAVE_VERSION)
+    expect(Object.keys(run.state().characters)).toEqual(['c1', 'c2'])
+    run.store.getState().skip(600_000)
+    expect(run.state().clockMs).toBe(3_900 + 600_000)
+    // Saved as the current version from now on.
+    const restarted = app(run.fake)
+    expect((await restarted.save.loadOnStart())?.state.version).toBe(CURRENT_SAVE_VERSION)
+  })
+})
+
+describe('size', () => {
+  it('a game with 50,000 pieces of equipment saves to under 2 MB', async () => {
+    const run = await playing()
+    const { dispatch } = run.store.getState()
+    expect(dispatch({ kind: 'setDebug', on: true })).toBeNull()
+    for (const amount of [30_000, 20_000]) expect(dispatch({ kind: 'debugGiveItem', itemId: 1201, amount, refine: 7 })).toBeNull()
+    expect(Object.keys(run.state().account.storage.pieces).length).toBeGreaterThanOrEqual(50_000)
+    expect(await run.save.saveNow()).toMatchObject({ kind: 'saved' })
+    expect((run.fake.files.get('current') ?? '').length).toBeLessThan(2_000_000)
+    const restarted = app(run.fake)
+    expect((await restarted.save.loadOnStart())?.state).toEqual(run.state())
+  })
+})

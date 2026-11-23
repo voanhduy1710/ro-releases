@@ -1,0 +1,294 @@
+import { CURRENT_SAVE_VERSION, createNewGame, serializeSave, type GameState } from '@ro-idle/game-core'
+import { describe, expect, it } from 'vitest'
+import { wrapSave } from './envelope.ts'
+import { createFakeStorage, type FakeStorage, type Fault } from './fake-storage.ts'
+import { SAVE_FILES, SAVES_PER_BACKUP, createSaveFile, type LoadOutcome } from './save-file.ts'
+
+/** A small game that can be told apart by its number. */
+const game = (n: number): GameState => ({ ...createNewGame(1), clockMs: n })
+const numberOf = (outcome: LoadOutcome): number | string => (outcome.kind === 'loaded' ? outcome.state.clockMs : outcome.kind)
+/** What a fresh start of the app would load, with the storage working. */
+const restart = (fake: FakeStorage): Promise<LoadOutcome> => {
+  fake.setFaults(() => null)
+  return createSaveFile(fake.storage, '0.1.0').load()
+}
+const FAULTS: Fault[] = ['refuse', 'torn', 'silent']
+/** A newer game's save file: an envelope this build can read around a save version it cannot. */
+const newerFile = (): string => {
+  const newer = { ...createNewGame(1), version: CURRENT_SAVE_VERSION + 1 } as unknown as GameState
+  return wrapSave(serializeSave(newer), 5_000, '9.0.0')
+}
+
+describe('save and load', () => {
+  it('a first start finds no save', async () => {
+    expect(await restart(createFakeStorage())).toEqual({ kind: 'none' })
+  })
+
+  it('loads the state that was saved, with the time it was saved at', async () => {
+    const fake = createFakeStorage()
+    const state = game(7)
+    const text = await createSaveFile(fake.storage, '0.1.0').write(state, 1_000_000)
+    expect(text).toBe(serializeSave(state))
+    const loaded = await restart(fake)
+    expect(loaded).toMatchObject({ kind: 'loaded', savedAtWallMs: 1_000_000, from: 'current', passedOver: [] })
+    expect(loaded.kind === 'loaded' && loaded.state).toEqual(state)
+    expect(JSON.parse(fake.files.get('current') ?? '')).toMatchObject({ format: 1, appVersion: '0.1.0', saveVersion: CURRENT_SAVE_VERSION, save: text })
+  })
+
+  it('keeps the save before as `previous`', async () => {
+    const fake = createFakeStorage()
+    const file = createSaveFile(fake.storage, '0.1.0')
+    await file.write(game(1), 1)
+    await file.write(game(2), 2)
+    expect(fake.files.get('previous')).toBe(wrapSave(serializeSave(game(1)), 1, '0.1.0'))
+    expect(fake.files.get('current')).toBe(wrapSave(serializeSave(game(2)), 2, '0.1.0'))
+  })
+
+  it('shifts the backups on the first save after a start and then every tenth save', async () => {
+    const fake = createFakeStorage()
+    let file = createSaveFile(fake.storage, '0.1.0')
+    const saved = (name: string): number | undefined => {
+      const text = fake.files.get(name)
+      return text === undefined ? undefined : (JSON.parse(text) as { savedAtWallMs: number }).savedAtWallMs
+    }
+    for (let n = 1; n <= 2 * SAVES_PER_BACKUP + 2; n++) await file.write(game(n), n)
+    // Saves 1 to 22: the shifts came before saves 11 and 21, each moving the save two back into `backup-1`.
+    expect([saved('current'), saved('previous'), saved('backup-1'), saved('backup-2'), saved('backup-3')]).toEqual([22, 21, 19, 9, undefined])
+
+    file = createSaveFile(fake.storage, '0.1.0')
+    await file.load()
+    await file.write(game(23), 23)
+    expect([saved('current'), saved('previous'), saved('backup-1'), saved('backup-2'), saved('backup-3')]).toEqual([23, 22, 21, 19, 9])
+  })
+})
+
+describe('a write that goes wrong (Review Focus 3)', () => {
+  it('a write that fails after the temporary file leaves the old save loading', async () => {
+    const fake = createFakeStorage()
+    const file = createSaveFile(fake.storage, '0.1.0')
+    await file.write(game(1), 1)
+    // The temporary file is written and read back; the move of `current` after it fails.
+    fake.setFaults((call) => (call.kind === 'move' ? 'refuse' : null))
+    await expect(file.write(game(2), 2)).rejects.toThrow('move')
+    expect(numberOf(await restart(fake))).toBe(1)
+  })
+
+  it('whatever single call fails, and however, a restart loads the old save or the new one', async () => {
+    // Enough saves first that the failing one also shifts the backups.
+    const before = SAVES_PER_BACKUP + 1
+    const callsOfOneSave = 12
+    for (const fault of FAULTS) {
+      for (let failing = 0; failing < callsOfOneSave; failing++) {
+        const fake = createFakeStorage()
+        const file = createSaveFile(fake.storage, '0.1.0')
+        for (let n = 1; n < before; n++) await file.write(game(n), n)
+        const first = fake.calls.length
+        fake.setFaults((call) => (call.index === first + failing ? fault : null))
+        const reported = await file.write(game(before), before).then(
+          () => 'saved',
+          () => 'failed'
+        )
+        const loaded = numberOf(await restart(fake))
+        const where = `${fault} at call ${failing} (${fake.calls[first + failing]?.kind} ${fake.calls[first + failing]?.name})`
+        if (reported === 'saved') expect(loaded, where).toBe(before)
+        else expect([before - 1, before], where).toContain(loaded)
+
+        // And the game goes on: the next save works and is the one loaded.
+        await file.write(game(before + 1), before + 1)
+        expect(numberOf(await restart(fake)), where).toBe(before + 1)
+      }
+    }
+  })
+
+  it('through 3,000 saves with random faults and restarts, no save reported as done is ever lost', async () => {
+    // Small fixed random sources, so a failure can be run again.
+    for (const firstSeed of [1, 12345, 987654321]) {
+      let seed = firstSeed
+      const random = (): number => {
+        seed = (Math.imul(seed, 1103515245) + 12345) >>> 0
+        return seed / 0x1_0000_0000
+      }
+      const fake = createFakeStorage()
+      let file = createSaveFile(fake.storage, '0.1.0')
+      let lastSaved = 0
+      for (let n = 1; n <= 1_000; n++) {
+        // Writes and moves fail in every way. A read may fail, but does not hand back wrong text: a storage
+        // that lies when read cannot be told from a broken file.
+        fake.setFaults((call) => {
+          if (random() >= 0.15) return null
+          return call.kind === 'read' ? 'refuse' : (FAULTS[Math.floor(random() * 3)] ?? null)
+        })
+        if (random() < 0.1) {
+          // The app is killed and started again; even reading fails now and then.
+          file = createSaveFile(fake.storage, '0.1.0')
+          await file.load()
+        }
+        await file.write(game(n), n).then(
+          () => (lastSaved = n),
+          () => undefined
+        )
+        if (lastSaved === 0) continue
+        const loaded = numberOf(await restart(fake))
+        expect(typeof loaded, `seed ${firstSeed}, after save ${n}: ${loaded}`).toBe('number')
+        expect(loaded as number, `seed ${firstSeed}, after save ${n}`).toBeGreaterThanOrEqual(lastSaved)
+      }
+      expect(lastSaved).toBeGreaterThan(900)
+    }
+  })
+
+  it('a main file that would not open at the start is not set aside: it may be fine', async () => {
+    const fake = createFakeStorage()
+    let file = createSaveFile(fake.storage, '0.1.0')
+    await file.write(game(1), 1)
+    await file.write(game(2), 2)
+    fake.setFaults((call) => (call.kind === 'read' && call.name !== 'previous' ? 'refuse' : null))
+    file = createSaveFile(fake.storage, '0.1.0')
+    expect(await file.load()).toMatchObject({ kind: 'loaded', from: 'previous' })
+    fake.setFaults(() => null)
+    await file.write(game(3), 3)
+    expect(fake.files.has('set-aside')).toBe(false)
+    expect(fake.files.get('previous')).toBe(wrapSave(serializeSave(game(2)), 2, '0.1.0'))
+  })
+})
+
+describe('a save file that cannot be used', () => {
+  const twoSaves = async (): Promise<FakeStorage> => {
+    const fake = createFakeStorage()
+    const file = createSaveFile(fake.storage, '0.1.0')
+    await file.write(game(1), 1)
+    await file.write(game(2), 2)
+    // What a finished save leaves beside `current`; without it the fallbacks below are what is tested.
+    fake.files.delete('current.tmp')
+    return fake
+  }
+  const cut = (fake: FakeStorage, name: string): void => {
+    const text = fake.files.get(name) ?? ''
+    fake.files.set(name, text.slice(0, text.length / 2))
+  }
+
+  it('a cut-off `current` falls back to `previous` and says so', async () => {
+    const fake = await twoSaves()
+    cut(fake, 'current')
+    const loaded = await restart(fake)
+    expect(loaded).toMatchObject({ kind: 'loaded', from: 'previous', savedAtWallMs: 1, passedOver: [{ file: 'current', why: 'damaged' }] })
+  })
+
+  it('one changed character in `current` is caught by the checksum', async () => {
+    const fake = await twoSaves()
+    const text = fake.files.get('current') ?? ''
+    const at = text.indexOf('H4sI') + 40
+    fake.files.set('current', text.slice(0, at) + (text[at] === 'A' ? 'B' : 'A') + text.slice(at + 1))
+    expect(await restart(fake)).toMatchObject({ from: 'previous', passedOver: [{ file: 'current', why: 'damaged', detail: expect.stringContaining('checksum') }] })
+  })
+
+  it('with `current` and `previous` both broken, the newest backup that works is loaded', async () => {
+    const fake = await twoSaves()
+    fake.files.set('backup-1', 'not a save')
+    fake.files.set('backup-2', wrapSave(serializeSave(game(0)), 0, '0.1.0'))
+    cut(fake, 'current')
+    cut(fake, 'previous')
+    const loaded = await restart(fake)
+    expect(loaded).toMatchObject({ kind: 'loaded', from: 'backup-2' })
+    expect(loaded.kind === 'loaded' && loaded.passedOver.map((passed) => passed.file)).toEqual(['current', 'previous', 'backup-1'])
+  })
+
+  it('a file that cannot even be read is passed over like a broken one', async () => {
+    const fake = await twoSaves()
+    fake.setFaults((call) => (call.kind === 'read' && call.name === 'current' ? 'refuse' : null))
+    const loaded = await createSaveFile(fake.storage, '0.1.0').load()
+    expect(loaded).toMatchObject({ kind: 'loaded', from: 'previous', passedOver: [{ file: 'current', why: 'unreadable' }] })
+  })
+
+  it('a whole envelope around a save the rules refuse is passed over as invalid', async () => {
+    const fake = await twoSaves()
+    const broken = { ...game(3), characters: 'none' } as unknown as GameState
+    fake.files.set('current', wrapSave(serializeSave(broken), 3, '0.1.0'))
+    expect(await restart(fake)).toMatchObject({ from: 'previous', passedOver: [{ file: 'current', why: 'invalid' }] })
+  })
+
+  it('the broken main file is set aside by the next save, not written over', async () => {
+    const fake = await twoSaves()
+    cut(fake, 'current')
+    const broken = fake.files.get('current')
+    const file = createSaveFile(fake.storage, '0.1.0')
+    await file.load()
+    await file.write(game(3), 3)
+    expect(fake.files.get('set-aside')).toBe(broken)
+    // The save that was loaded stays where it is: the broken file did not push it out.
+    expect(fake.files.get('previous')).toBe(wrapSave(serializeSave(game(1)), 1, '0.1.0'))
+    expect(numberOf(await restart(fake))).toBe(3)
+  })
+
+  it('when the app died between the two halves of a save, the temporary file is the save', async () => {
+    const fake = await twoSaves()
+    fake.files.set('current.tmp', wrapSave(serializeSave(game(3)), 3, '0.1.0'))
+    fake.files.delete('current')
+    expect(await restart(fake)).toMatchObject({ kind: 'loaded', from: 'current.tmp', savedAtWallMs: 3, passedOver: [] })
+  })
+
+  it('a save from a newer version of the game blocks the start and is not touched', async () => {
+    for (const newer of [newerFile(), JSON.stringify({ format: 2, anything: true })]) {
+      const fake = await twoSaves()
+      fake.files.set('current', newer)
+      const filesBefore = new Map(fake.files)
+      const callsBefore = fake.calls.length
+      expect(await restart(fake)).toEqual({ kind: 'blocked', reason: 'newerVersion', passedOver: [] })
+      expect(fake.files).toEqual(filesBefore)
+      expect(fake.calls.slice(callsBefore).every((call) => call.kind === 'read')).toBe(true)
+    }
+  })
+
+  it('a newer save behind a broken main file blocks the start too', async () => {
+    const fake = await twoSaves()
+    cut(fake, 'current')
+    fake.files.set('previous', newerFile())
+    expect(await restart(fake)).toMatchObject({ kind: 'blocked', reason: 'newerVersion' })
+  })
+
+  it('when no file can be used the start is blocked, and nothing is changed', async () => {
+    const fake = await twoSaves()
+    cut(fake, 'current')
+    cut(fake, 'previous')
+    const filesBefore = new Map(fake.files)
+    const loaded = await restart(fake)
+    expect(loaded).toMatchObject({ kind: 'blocked', reason: 'unreadable' })
+    expect(loaded.kind === 'blocked' && loaded.passedOver.map((passed) => passed.file)).toEqual(['current', 'previous'])
+    expect(fake.files).toEqual(filesBefore)
+  })
+
+  it('a broken temporary file alone is a first save that never finished: a first start', async () => {
+    const fake = createFakeStorage()
+    fake.files.set('current.tmp', '{"format":1,"savedAtWa')
+    expect(await restart(fake)).toEqual({ kind: 'none' })
+  })
+})
+
+describe('replacing the game (an import)', () => {
+  it('keeps the replaced game as `before-import` and leaves `previous` alone', async () => {
+    const fake = createFakeStorage()
+    const file = createSaveFile(fake.storage, '0.1.0')
+    await file.write(game(1), 1)
+    await file.write(game(2), 2)
+    await file.write(game(99), 3, 'replacing')
+    expect(fake.files.get(SAVE_FILES.beforeImport)).toBe(wrapSave(serializeSave(game(2)), 2, '0.1.0'))
+    expect(fake.files.get('previous')).toBe(wrapSave(serializeSave(game(1)), 1, '0.1.0'))
+    expect((await file.loadBeforeImport())?.clockMs).toBe(2)
+    expect(numberOf(await restart(fake))).toBe(99)
+  })
+
+  it('has nothing to bring back when no import was made', async () => {
+    expect(await createSaveFile(createFakeStorage().storage, '0.1.0').loadBeforeImport()).toBeNull()
+  })
+})
+
+describe('rawText', () => {
+  it('gives the newest file as it lies there, broken or not', async () => {
+    const fake = createFakeStorage()
+    const file = createSaveFile(fake.storage, '0.1.0')
+    expect(await file.rawText()).toBeNull()
+    fake.files.set('previous', 'older')
+    expect(await file.rawText()).toBe('older')
+    fake.files.set('current', 'half a sa')
+    expect(await file.rawText()).toBe('half a sa')
+  })
+})

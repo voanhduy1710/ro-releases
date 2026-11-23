@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { getGameData } from '../../src/data/game-data.ts'
 import { runSelfTest, type SelfTestReport } from '../../src/debug/run-self-test.ts'
+import { SaveProofLines } from '../../src/save/SaveProofLines.tsx'
 
 /**
  * Debug → Self-test: proof that the rules give the same game on this device as on the development PC, and how
@@ -51,6 +52,7 @@ export default function SelfTestScreen() {
           </Text>
         </>
       ) : null}
+      {report !== null ? <SaveProofLines /> : null}
     </ScrollView>
   )
 }

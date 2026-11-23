@@ -17,6 +17,11 @@ export interface GameLoop {
   start(): void
   /** Stops asking for frames (the app went to the background). */
   stop(): void
+  /**
+   * Counts `gapMs` of real time before now as not yet played: the next frame sees it as part of its gap. For a
+   * loaded save, whose game stopped when it was written. Nothing is owed for a gap of 0 or less.
+   */
+  owe(gapMs: number): void
 }
 
 /**
@@ -66,6 +71,9 @@ export function createGameLoop(deps: LoopDeps): GameLoop {
       running = false
       if (handle !== null) deps.cancelFrame(handle)
       handle = null
+    },
+    owe(gapMs) {
+      if (gapMs > 0) lastWallMs = (lastWallMs ?? deps.nowMs()) - gapMs
     }
   }
 }

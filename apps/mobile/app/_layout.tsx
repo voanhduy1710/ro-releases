@@ -1,5 +1,8 @@
 import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
+import { SaveNotices } from '../src/save/SaveNotices.tsx'
+import { useLocalSave, useSaveStatus } from '../src/save/app-save.ts'
+import { View, Text } from 'react-native'
 import { AwayDialog } from '../src/store/AwayDialog.tsx'
 import { useGameLoop } from '../src/store/app-loop.ts'
 
@@ -9,11 +12,15 @@ import { useGameLoop } from '../src/store/app-loop.ts'
  */
 export default function RootLayout() {
   useGameLoop()
+  // After the loop, so that on leaving the app the loop stops first and the game saved is the one it stopped at.
+  useLocalSave()
+  const phase = useSaveStatus((status) => status.phase)
   return (
     <>
       <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false }} />
+      {phase === 'ready' ? <Stack screenOptions={{ headerShown: false }} /> : <View style={{ flex: 1, backgroundColor: '#e9eef8', justifyContent: 'center', alignItems: 'center' }}><Text>{phase === 'loading' ? 'Loading game…' : 'Local save needs attention'}</Text></View>}
       <AwayDialog />
+      <SaveNotices />
     </>
   )
 }

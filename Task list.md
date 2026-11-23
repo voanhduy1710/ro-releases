@@ -43,7 +43,8 @@ tools, phone, GitHub token and PAT) — when the APK step is reached without the
 - ⚠️ Screen defaults: hand-written map-name fallback is used until client map-name extraction; inherited search/filter/sort controls retained; rate steppers replace free text (positive rates only).
 - ✅ Task 9 character creation and stand-in job change — existing creation checked, six first jobs selectable from Character Status; job/gear rules covered; hair colour stays 0. Typecheck and 1,113 tests pass.
 - ⚠️ Starter equipment default: retained inherited Knife (1201) + Cotton Shirt (2301), matching reference/conf/char_athena.conf start_items_pre; each new character wears its own kit. Awaiting owner review; no free zeny.
-- Task 10 local save (Fable)
+- ✅ Task 10 local save — startup load before play, autosave every 60 seconds and on background, backups and write recovery, export/import/undo, migration fixture and large-save proof. Typecheck and 1,114 tests pass; undo during catch-up regression reproduced then fixed.
+- ⚠️ Task 10 Hermes round-trip/performance proof waits for Android tools; Debug → Self-test includes save proof. Node pinned save proof: 36,544 characters, checksum 1465684265; no phone figures claimed.
 - Task 11 updater, release script, key handling (Fable)
 - Task 12 release 0.1.0 and install on the phone (Fable)
 - Stage 4 … 7: lists added when each stage starts

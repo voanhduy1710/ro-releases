@@ -4,6 +4,7 @@ import { makeUpGap } from './away.ts'
 import { createGameLoop } from './game-loop.ts'
 import { createLoopStats } from './loop-stats.ts'
 import { gameStore } from './use-game.ts'
+import { saveStatus } from '../save/save-status.ts'
 
 /** Frames, engine time and events of the running loop, for the debug line. */
 export const loopStats = createLoopStats(performance.now())
@@ -37,6 +38,11 @@ const appLoop = createGameLoop({
     })
 })
 
+/** Hands the loop the time a loaded save has been lying there: it is made up like any other time away. */
+export function oweGameTime(gapMs: number): void {
+  appLoop.owe(gapMs)
+}
+
 /**
  * Runs the game while the app is in front, and stops it in the background (on the web: while the tab is hidden).
  * Coming back, the first frame sees the time away as one gap and makes it up. Used once, by the root layout.
@@ -45,13 +51,15 @@ export function useGameLoop(): void {
   useEffect(() => {
     const follow = (status: string | null | undefined): void => {
       // Android does not always know the state at launch (null or `unknown`): only a clear "not in front" stops the game.
-      if (status === 'background' || status === 'inactive') appLoop.stop()
+      if (saveStatus.getState().phase !== 'ready' || status === 'background' || status === 'inactive') appLoop.stop()
       else appLoop.start()
     }
     follow(AppState.currentState)
     const subscription = AppState.addEventListener('change', follow)
+    const unsubscribe = saveStatus.subscribe(() => follow(AppState.currentState))
     return () => {
       subscription.remove()
+      unsubscribe()
       appLoop.stop()
     }
   }, [])
