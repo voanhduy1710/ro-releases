@@ -114,6 +114,11 @@ describe('the shape check of version 2', () => {
   it('accepts the migrated save', () => {
     expect(shapeProblem(state)).toBeNull()
   })
+  it('rejects unknown travel destinations, hold reasons and non-text route entries', () => {
+    expect(broken((save) => { save.parties.p1.activity = { kind: 'travelling', route: ['prt_fild08'], to: 'other', arriveAtMs: 5 } })).toContain('activity.to:')
+    expect(broken((save) => { save.parties.p1.activity = { kind: 'held', reason: 'other' } })).toContain('activity.reason:')
+    expect(broken((save) => { save.parties.p1.activity = { kind: 'travelling', route: [17], to: 'map', arriveAtMs: 5 } })).toContain('activity.route[0]:')
+  })
 
   it('names a character without ammo, without statuses, or with a broken status or rule', () => {
     expect(broken((save) => delete save.characters.c1.ammo)).toBe('characters.c1.ammo: expected a number or null, found nothing')

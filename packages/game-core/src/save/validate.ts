@@ -140,7 +140,14 @@ function activityProblem(activity: unknown, path: string): string | null {
   const kind = get(activity, 'kind')
   const spec = typeof kind === 'string' && Object.hasOwn(ACTIVITIES, kind) ? ACTIVITIES[kind] : undefined
   if (spec === undefined) return `${path}.kind: expected one of ${Object.keys(ACTIVITIES).join(', ')}, found ${describe(kind)}`
-  return fields(activity, path, spec)
+  const problem = fields(activity, path, spec)
+  if (problem !== null) return problem
+  if (kind === 'travelling') {
+    if (get(activity, 'to') !== 'map' && get(activity, 'to') !== 'town') return `${path}.to: expected map or town`
+    return list(get(activity, 'route'), `${path}.route`, (entry, at) => typeof entry === 'string' ? null : `${at}: expected text`)
+  }
+  if (kind === 'held' && get(activity, 'reason') !== 'wipes' && get(activity, 'reason') !== 'restockFailed') return `${path}.reason: expected wipes or restockFailed`
+  return null
 }
 
 function partyProblem(party: unknown, path: string, id: string): string | null {
