@@ -77,6 +77,8 @@ registerStatus(STATUS.endure, {
  * (status.cpp:11661-11668, 7804-7805, 7891-7892; battle.cpp:4364-4365).
  */
 registerStatus(STATUS.provoke, {
+  // ref: status.cpp:7891-7892; players lose soft DEF, while hard DEF changes only on monsters.
+  defenses(status,values){values.def2-=Math.trunc(values.def2*(5+5*status.level)/100)},
   fighter(status, fighter) {
     const lost = 5 + 5 * status.level
     fighter.def -= Math.trunc((fighter.def * lost) / 100)

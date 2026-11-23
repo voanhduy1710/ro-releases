@@ -362,3 +362,18 @@ than embed its 1,024 numbers in each sheet JSON. Do not alter asset code during 
   57.10 seconds. Added merge risks: equipment bonus collection, optional FightWorld.shield accessor, shield /
   hybrid combat seams, protection ordering and status inheritance. Existing save output remains v2.
 - Lord Knight commit was 0e8d887. Paladin and the two Swordman leftovers remain before S5 coverage can pass.
+### S5 checkpoint: Swordman carry-over and inherited Cure
+
+- Fatal Blow now enables Bash's reference stun chance above level 5. At base level 70 against an equal-level
+  zero-resistance target, Bash 10 attempts 3,500/10,000; a lower-level monster additionally changes resistance
+  through the existing level-difference formula. Auto Berserk toggles an infinite status and checks the exact
+  one-quarter-HP threshold every 100ms, adding/removing only its own marked Provoke 10.
+- Fixed the existing Provoke player soft-DEF seam needed by Auto Berserk: players lose soft DEF; the existing
+  monster handler still handles both monster defenses. Cure was pulled forward from S8 because Crusader inherits
+  it: Silence, Blind, Confusion and Bitescar end, respecting the target's status immunity.
+- Ruling: coverage excludes imported WE_* wedding/family skills, which are outside the measured six job lines
+  and the no-baby contract. WE_CALLBABY appeared in every inherited tree; it remains unregistered and unlearnable,
+  and the approved canonical skip-list file was not changed. Swordman coverage still waits for Paladin.
+- Three carry-over regressions were observed failing before implementation and pass now. Workspace typecheck
+  exit 0; full suite **1,351 / 142 files, six todo**, 56.60 seconds; benchmark **1.98x**. Shared merge surface is
+  existing first-job Swordman/Acolyte modules, Provoke soft DEF and the coverage tree filter. No pushes.

@@ -2,6 +2,9 @@ import { ENDURE_HITS, STATUS } from '../statuses/buffs.ts'
 import { SKILL } from './ids.ts'
 import { enemiesOf, giveStatus, weaponHit } from './pipeline.ts'
 import { registerPassive, registerSkill } from './registry.ts'
+import {applyStatus,hasStatus} from '../statuses/engine.ts'
+import {endStatuses} from '../fight/status-changes.ts'
+import '../statuses/jobs/swordman.ts'
 
 /** Swordman skills (reference/src/map/skills/swordman/). */
 
@@ -10,6 +13,8 @@ registerPassive(SKILL.SM_SWORD)
 registerPassive(SKILL.SM_TWOHAND)
 /** Increase HP Recovery: faster HP regeneration while sitting (rules/rest.ts) and more from potions (items/consumables.ts). */
 registerPassive(SKILL.SM_RECOVERY)
+// ref: swordman/bash.cpp:26-29; passive presence enables Bash's additional stun roll below.
+registerPassive(145)
 
 /**
  * Bash: 100% + 30% per level, and the hit chance gains 5% of itself per level (bash.cpp:12-21). Its stun needs
@@ -17,7 +22,8 @@ registerPassive(SKILL.SM_RECOVERY)
  */
 registerSkill(SKILL.SM_BASH, {
   use(ctx) {
-    if (ctx.target !== null) weaponHit(ctx, ctx.target, { ratioPercent: 100 + 30 * ctx.level, hitPercent: 5 * ctx.level })
+    if (ctx.target !== null && weaponHit(ctx, ctx.target, { ratioPercent: 100 + 30 * ctx.level, hitPercent: 5 * ctx.level })>0 && ctx.level>5 && (ctx.caster.skills?.[145] ?? 0)>0)
+      applyStatus(ctx.step,ctx.target,'Stun',{source:ctx.caster,level:ctx.level,durationMs:ctx.skill.duration2[ctx.level-1] ?? 0,ratePer10000:(ctx.level-5)*ctx.caster.level*10})
   }
 })
 
@@ -59,3 +65,9 @@ registerSkill(SKILL.SM_ENDURE, {
     giveStatus(ctx, ctx.caster, undefined, { hitsLeft: ENDURE_HITS })
   }
 })
+
+// ref: swordman/autoberserk.cpp:20-25; status.cpp:10873-10875 overrides duration to infinite.
+registerSkill(146,{use(ctx){
+  if(hasStatus(ctx.caster,'AutoBerserk'))endStatuses(ctx.step,ctx.caster,['AutoBerserk'])
+  else applyStatus(ctx.step,ctx.caster,'AutoBerserk',{source:ctx.caster,level:ctx.level,durationMs:Number.MAX_SAFE_INTEGER-ctx.nowMs,ratePer10000:10000})
+}})

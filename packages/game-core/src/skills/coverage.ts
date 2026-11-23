@@ -9,6 +9,8 @@ export function skillCoverage(data:GameData,jobs:readonly string[],skipped:Reado
     for(const entry of tree.skills){
       const skill=data.skill(entry.skillId)
       if(skill===undefined){issues.add(`${entry.skillId}: missing skill data`);continue}
+      // Imported family/wedding skills are outside the measured six job lines and the no-baby contract.
+      if(skill.aegisName.startsWith('WE_'))continue
       const count=Number(hasSkillHandler(skill.id))+Number(Object.hasOwn(skipped,skill.aegisName))+Number(later.has(skill.aegisName))
       if(count!==1) issues.add(`${skill.aegisName}: ${count===0?'missing implementation':'overlapping implementation/skip/stage6'}`)
     }

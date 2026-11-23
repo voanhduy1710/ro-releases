@@ -4,6 +4,7 @@ import type { Combatant } from '../state/types.ts'
 import { SKILL } from './ids.ts'
 import { giveStatus, healFighter, magicHit } from './pipeline.ts'
 import { registerPassive, registerSkill } from './registry.ts'
+import {endStatuses} from '../fight/status-changes.ts'
 import type { SkillContext, SkillHandler } from './registry.ts'
 
 /** Acolyte skills (reference/src/map/skills/acolyte/). */
@@ -70,3 +71,8 @@ registerSkill(SKILL.AL_HOLYLIGHT, {
     if (ctx.target !== null) magicHit(ctx, ctx.target, { ratioPercent: 125 })
   }
 })
+// ref: acolyte/cure.cpp:16-27; Crusader inherits this first-job skill too.
+registerSkill(35,{use(ctx){
+  if(ctx.target===null || (ctx.target.mobId!==null&&ctx.data.mob(ctx.target.mobId)?.immunities.statusEffects===true))return
+  endStatuses(ctx.step,ctx.target,['Silence','Blind','Confusion','Bitescar'])
+}})

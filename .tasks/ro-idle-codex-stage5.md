@@ -37,3 +37,5 @@ Executor: Codex
 - S5 checkpoint Lord Knight: 8 skills, 17 reference tests và outside-fight status scheduling; typecheck và 1.334 tests / 140 files đạt. Benchmark cuối 2,00x; Crusader/Paladin và Swordman leftovers còn lại.
 
 - S5 checkpoint Crusader: 12 skills riêng, 14 reference tests; typecheck và 1.348 tests / 141 files đạt. Ally rules cần ghép stage 4; Paladin/Fatal Blow/Auto Berserk còn lại.
+
+- S5 leftovers: Fatal Blow, Auto Berserk và inherited Cure; typecheck và 1.351 tests / 142 files đạt, benchmark 1,98x. Chỉ còn Paladin để bật coverage Swordman.
