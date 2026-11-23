@@ -6,6 +6,7 @@ import { shapeProblem } from './validate.ts'
 import { migrateStatusFields } from './migrate-status-fields.ts'
 import { normalizeCopiedSkills } from './normalize-copied-skill.ts'
 import { normalizeJobChanges } from './normalize-job-change.ts'
+import { detachWaitingCharacters } from '../engine/command-job.ts'
 
 /** Why a save text could not be read. */
 export type SaveError = 'notBase64' | 'notGzip' | 'notJson' | 'newerVersion' | 'invalid'
@@ -44,5 +45,6 @@ export function parseSave(text: string, table: Migrations = migrations): ParseSa
   const normalized = normalizeJobChanges(normalizeCopiedSkills(migrateStatusFields(migrated.value)))
   const problem = shapeProblem(normalized)
   if (problem !== null) return { error: 'invalid', detail: problem }
-  return { state: normalized as GameState }
+  // A waiting character leaves its party (and any fight), as `startJobChange` makes it (plan Task 14).
+  return { state: detachWaitingCharacters(normalized as GameState) }
 }

@@ -4,15 +4,18 @@ import { loadDataFile } from '@ro-idle/game-data/node'
 import { loadTestData } from '../data/test-data.ts'
 import { advance } from '../engine/advance.ts'
 import { applyCommand } from '../engine/commands.ts'
-import { addCharacter, characterIn, debugGame, play, skillId } from '../engine/test-kit.ts'
+import { addCharacter, characterIn, debugGame, farmAt, KNIGHT, play, skillId } from '../engine/test-kit.ts'
+import { detachWaitingCharacters } from '../engine/command-job.ts'
+import type { GameData } from '../data/game-data.ts'
 import { parseSave, serializeSave } from '../save/serialize.ts'
 import { normalizeJobChanges } from '../save/normalize-job-change.ts'
+import { SUPPLY_SHOP } from '../shop/supply-shop.ts'
 import { SKILL } from '../skills/ids.ts'
-import type { Character, GameState } from '../state/types.ts'
+import type { Character, Encounter, GameState } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { shortestRoute } from '../world/map-graph.ts'
 import { jobChangeRow, jobChangeTable } from './job-change-table.ts'
-import { jobChangeOptions } from './job-change.ts'
+import { advancedJobOf, jobChangeOptions, withQuestSkills } from './job-change.ts'
 
 const data = loadTestData()
 const HOUR = 3_600_000
@@ -49,9 +52,8 @@ describe('job change table', () => {
   })
 
   it('asks only for items that exist and can be had: a monster on a reachable map drops it, or a shop sells it', () => {
-    // Task 15 (other branch) adds the supply shop that sells these two; until it lands no imported shop does.
-    const TASK_15_SUPPLY_SHOP = new Set([523 /* Holy Water */, 7134 /* Medicine Bowl */])
-    const sold = new Set(data.shops().flatMap((shop) => shop.items.map((item) => item.itemId)))
+    // The supply shop (Task 15) counts: it sells Holy Water and Medicine Bowl, which no imported shop does.
+    const sold = new Set([...data.shops(), SUPPLY_SHOP].flatMap((shop) => shop.items.map((item) => item.itemId)))
     const dropped = new Set<number>()
     for (const map of data.maps()) {
       if (map.name !== 'prontera' && shortestRoute(data, 'prontera', map.name) === null) continue
@@ -62,7 +64,7 @@ describe('job change table', () => {
       for (const { itemId } of row.items) {
         const item = data.item(itemId)
         if (item === undefined) offenders.push(`${row.toJob}: no item ${itemId}`)
-        else if (!sold.has(itemId) && !dropped.has(itemId) && !TASK_15_SUPPLY_SHOP.has(itemId)) offenders.push(`${row.toJob}: ${item.name} (${itemId})`)
+        else if (!sold.has(itemId) && !dropped.has(itemId)) offenders.push(`${row.toJob}: ${item.name} (${itemId})`)
       }
     }
     expect(offenders).toEqual([])
@@ -167,7 +169,8 @@ describe('rebirth', () => {
     const reborn = characterIn(run(started, 28_800_000), 'c1')
     expect(reborn).toMatchObject({ job: 'Novice_High', baseLevel: 1, jobLevel: 1, statPoints: 100, skillPoints: 0, advancedJob: 'Lord_Knight', equipment: {}, ammo: null })
     expect(reborn.stats).toEqual({ str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1 })
-    expect(reborn.skills).toEqual({ [SKILL.NV_FIRSTAID]: 1 })
+    // pc.cpp:9264-9266: First Aid and Play Dead.
+    expect(reborn.skills).toEqual({ [SKILL.NV_FIRSTAID]: 1, [skillId(data, 'NV_TRICKDEAD')]: 1 })
     expect(reborn.buildPlan).toEqual(characterIn(before, 'c1').buildPlan)
     expect(jobChangeOptions(reborn, data)).toEqual(['Swordman_High'])
 
@@ -199,15 +202,165 @@ describe('Review Focus 3: a waiting job change survives the save and finishes du
   })
 })
 
-describe('normalizeJobChanges', () => {
-  it('takes a waiting character out of a party that is not fighting, rounds the time up, and is idempotent', () => {
+/**
+ * c1, a Swordman 60/40 with every point spent, and c2, a strong Knight, in party p1 on prt_fild08 with a fight under
+ * way; `hpInFight` is c1's HP inside that fight.
+ */
+function pairInFight(): { state: GameState; hpInFight: number } {
+  let state = addCharacter(ready('Swordman', 60, 40), data, KNIGHT).state
+  const { p2: _gone, ...parties } = state.parties
+  state = {
+    ...state,
+    parties: { ...parties, p1: { ...state.parties.p1!, members: ['c1', 'c2'] } },
+    characters: { ...state.characters, c2: { ...characterIn(state, 'c2'), partyId: 'p1' } }
+  }
+  state = farmAt(state, data, 'prt_fild08')
+  for (let n = 0; n < 600 && state.parties.p1!.encounter === null; n++) state = advance(state, data, 1000).state
+  const encounter = state.parties.p1!.encounter
+  if (encounter === null) throw new Error('no fight started')
+  return { state, hpInFight: encounter.players.find((fighter) => fighter.id === 'c1')!.hp }
+}
+
+describe('review additions', () => {
+  it('hands in a piece nobody wears, plain before refined or carded', () => {
+    let state = give(zeny(ready('Archer', 60, 40, 'Female'), 10_000), [938, 20], [909, 3], [501, 5], [2403, 1])
+    const shoes = (s: GameState): string[] => Object.keys(s.account.storage.pieces).filter((id) => s.account.storage.pieces[id]!.itemId === 2403)
+    const [worn] = shoes(state)
+    state = play(state, data,
+      { kind: 'equip', characterId: 'c1', pieceId: worn! },
+      { kind: 'debugGiveItem', itemId: 2403, refine: 4 },
+      { kind: 'debugGiveItem', itemId: 2403, cards: [4001] })
+    const [, refined, carded] = shoes(state)
+    // No plain spare: the worn pair stays, the refined one (lower id) goes, the carded one stays.
+    const noPlain = start(state, 'Dancer')
+    expect(noPlain.error).toBeNull()
+    expect(shoes(noPlain.state)).toEqual([worn, carded])
+    // With a plain spare, it goes and both fancy pairs stay.
+    const withPlain = play(state, data, { kind: 'debugGiveItem', itemId: 2403 })
+    const spare = shoes(withPlain).at(-1)
+    const after = start(withPlain, 'Dancer')
+    expect(after.error).toBeNull()
+    expect(shoes(after.state)).toEqual([worn, refined, carded])
+    expect(after.state.account.storage.pieces[spare!]).toBeUndefined()
+    // With only the worn pair, it is refused and nothing is taken.
+    const onlyWorn = give(zeny(ready('Archer', 60, 40, 'Female'), 10_000), [938, 20], [909, 3], [501, 5], [2403, 1])
+    const wearing = play(onlyWorn, data, { kind: 'equip', characterId: 'c1', pieceId: shoes(onlyWorn)[0]! })
+    expect(start(wearing, 'Dancer')).toMatchObject({ error: { rule: 'missingItems' } })
+    expect(start(wearing, 'Dancer').state).toBe(wearing)
+  })
+
+  it('reborn with gear, carried items and ammunition: stacks back to storage, pieces stay in storage', () => {
+    let state = addCharacter(debugGame(), data, { job: 'Hunter', baseLevel: 99, jobLevel: 50, gear: ['Bow'], carried: { Red_Potion: 5 }, ammo: 'Arrow' }).state
+    state = zeny({ ...state, characters: { c1: { ...characterIn(state, 'c1'), skillPoints: 0 } } }, 1_285_000)
+    const hunter = characterIn(state, 'c1')
+    const bow = hunter.equipment.rightHand!
+    expect([hunter.carried[501], hunter.ammo]).toEqual([5, 1750])
+    const stored = state.account.storage.stacks[501] ?? 0
+    const reborn = run(play(state, data, { kind: 'rebirth', characterId: 'c1' }), tuning.jobChangeWaitMs.rebirth)
+    expect(characterIn(reborn, 'c1')).toMatchObject({ job: 'Novice_High', equipment: {}, carried: {}, ammo: null, advancedJob: 'Sniper' })
+    expect(reborn.account.storage.stacks[501]).toBe(stored + 5)
+    expect(reborn.account.storage.pieces[bow]).toBeDefined()
+  })
+
+  it('leaves a party of two in a fight: the fight is given up, the other member looks for the next one', () => {
+    const { state, hpInFight } = pairInFight()
+    const result = start(give(state, ...KNIGHT_ITEMS), 'Knight')
+    expect(result.error).toBeNull()
+    expect(characterIn(result.state, 'c1')).toMatchObject({ partyId: null, hp: hpInFight })
+    expect(result.state.parties.p1).toMatchObject({ members: ['c2'], encounter: null, activity: { kind: 'fighting', nextEncounterAtMs: state.clockMs } })
+  })
+
+  it('refuses an instant change during a fight (inFight) and takes nothing', () => {
+    const base = ready('Novice_High', 10, 10, 'Male', { advancedJob: 'Lord_Knight', skills: { [SKILL.NV_BASIC]: 9 } })
+    const fighting = { ...base, parties: { p1: { ...base.parties.p1!, encounter: {} as Encounter } } }
+    const result = start(fighting, 'Swordman_High')
+    expect(result.error).toMatchObject({ kind: 'rule', rule: 'inFight' })
+    expect(result.state).toBe(fighting)
+    expect(start(base, 'Swordman_High').error).toBeNull()
+  })
+
+  it('keeps each transcendent path to its own job: Clown or Gypsy, Creator or Whitesmith', () => {
+    expect(jobChangeOptions(characterIn(ready('Archer_High', 80, 40, 'Male', { advancedJob: 'Clown' }), 'c1'), data)).toEqual(['Clown'])
+    expect(jobChangeOptions(characterIn(ready('Archer_High', 80, 40, 'Female', { advancedJob: 'Gypsy' }), 'c1'), data)).toEqual(['Gypsy'])
+    expect(start(ready('Archer_High', 80, 40, 'Male', { advancedJob: 'Clown' }), 'Gypsy').error).toMatchObject({ rule: 'wrongJob' })
+    const creator = ready('Merchant_High', 80, 40, 'Male', { advancedJob: 'Creator' })
+    expect(jobChangeOptions(characterIn(creator, 'c1'), data)).toEqual(['Creator'])
+    expect(start(creator, 'Whitesmith').error).toMatchObject({ rule: 'wrongJob' })
+    expect(jobChangeOptions(characterIn(ready('Novice_High', 1, 10, 'Male', { advancedJob: 'Creator' }), 'c1'), data)).toEqual(['Merchant_High'])
+    expect([advancedJobOf('Alchemist', data), advancedJobOf('Bard', data), advancedJobOf('Dancer', data), advancedJobOf('Blacksmith', data)])
+      .toEqual(['Creator', 'Clown', 'Gypsy', 'Whitesmith'])
+  })
+
+  it('takes nothing when refused for zeny or base level', () => {
+    const novice = ready('Novice', 10, 10, 'Male', { skills: { [SKILL.NV_BASIC]: 9 } })
+    const poor = { ...novice, account: { ...novice.account, zeny: 999 } }
+    expect(start(poor, 'Merchant').state).toBe(poor)
+    const low = zeny(ready('Knight', 98, 50), 1_285_000)
+    expect(applyCommand(low, data, { kind: 'rebirth', characterId: 'c1' }).state).toBe(low)
+  })
+
+  it('ends two changes due in one advance in time order, each with a party of its own', () => {
+    let state = addCharacter(ready('Swordman', 60, 40), data, { job: 'Swordman', baseLevel: 60, jobLevel: 40 }).state
+    state = { ...state, characters: { ...state.characters, c2: { ...characterIn(state, 'c2'), skillPoints: 0 } } }
+    state = give(state, ...KNIGHT_ITEMS.map(([id, amount]): [number, number] => [id, amount * 2]))
+    state = play(state, data, { kind: 'startJobChange', characterId: 'c2', toJob: 'Knight' })
+    state = run(state, 1000)
+    state = play(state, data, { kind: 'startJobChange', characterId: 'c1', toJob: 'Knight' })
+    const done = advance(state, data, 5 * HOUR)
+    expect(done.events.flatMap((event) => (event.kind === 'jobChanged' ? [event.characterId] : []))).toEqual(['c2', 'c1'])
+    expect([characterIn(done.state, 'c2').partyId, characterIn(done.state, 'c1').partyId]).toEqual(['p3', 'p4'])
+    expect([done.state.parties.p3!.members, done.state.parties.p4!.members]).toEqual([['c2'], ['c1']])
+  })
+
+  it('drops a waiting change that is off the path or names no row; the character comes back unchanged', () => {
+    const base = ready('Swordman', 60, 40)
+    const { p1: _gone, ...noParties } = base.parties
+    for (const toJob of ['Wizard', 'Nope']) {
+      const odd = { ...base, parties: noParties, characters: { c1: { ...characterIn(base, 'c1'), partyId: null, jobChange: { toJob, readyAtMs: base.clockMs } } } }
+      const done = advance(odd, data, 1)
+      expect(characterIn(done.state, 'c1')).toMatchObject({ job: 'Swordman', jobChange: null, partyId: 'p2' })
+      expect(done.events.some((event) => event.kind === 'jobChanged')).toBe(false)
+    }
+  })
+
+  it('grants quest skills whatever the tree order, and only at the entry levels', () => {
+    const entry = (skillId: number, requires: { skillId: number; level: number }[], minJobLevel = 0) => ({ skillId, maxLevel: 1, fromJob: 'X', minBaseLevel: 0, minJobLevel, requires })
+    const fake: GameData = { ...data, skillTree: () => ({ job: 'Acolyte', skills: [entry(SKILL.AL_HOLYLIGHT, [{ skillId: 147, level: 1 }]), entry(147, [])] }) }
+    const acolyte = { ...characterIn(ready('Acolyte', 10, 1), 'c1'), skills: {} }
+    expect(withQuestSkills(acolyte, fake).skills).toEqual({ 147: 1, [SKILL.AL_HOLYLIGHT]: 1 })
+    const gated: GameData = { ...data, skillTree: () => ({ job: 'Acolyte', skills: [entry(147, [], 5)] }) }
+    expect(withQuestSkills(acolyte, gated).skills).toEqual({})
+    expect(withQuestSkills({ ...acolyte, jobLevel: 5 }, gated).skills).toEqual({ 147: 1 })
+  })
+})
+
+describe('normalizeJobChanges and detachWaitingCharacters', () => {
+  it('rounds the time up and is idempotent', () => {
     const base = ready('Swordman', 60, 40)
     const raw = JSON.parse(JSON.stringify({ ...base, characters: { c1: { ...characterIn(base, 'c1'), jobChange: { toJob: 'Knight', readyAtMs: 10.5 } } } }))
     const once = normalizeJobChanges(raw) as GameState
-    expect(characterIn(once, 'c1')).toMatchObject({ partyId: null, jobChange: { toJob: 'Knight', readyAtMs: 11 } })
-    expect(once.parties.p1).toBeUndefined()
+    expect(characterIn(once, 'c1').jobChange).toEqual({ toJob: 'Knight', readyAtMs: 11 })
     expect(normalizeJobChanges(once)).toBe(once)
     expect(normalizeJobChanges(base)).toBe(base)
+  })
+
+  it('takes a waiting character out of a solo party when the save is loaded', () => {
+    const base = ready('Swordman', 60, 40)
+    const saved = { ...base, characters: { c1: { ...characterIn(base, 'c1'), jobChange: { toJob: 'Knight', readyAtMs: 10 } } } }
+    const loaded = parseSave(serializeSave(saved))
+    if ('error' in loaded) throw new Error(loaded.detail)
+    expect(characterIn(loaded.state, 'c1').partyId).toBeNull()
+    expect(loaded.state.parties.p1).toBeUndefined()
+    expect(detachWaitingCharacters(loaded.state)).toBe(loaded.state)
+  })
+
+  it('takes a waiting character out of a party in a fight, as leaveParty does', () => {
+    const { state: fighting, hpInFight } = pairInFight()
+    const saved = { ...fighting, characters: { ...fighting.characters, c1: { ...characterIn(fighting, 'c1'), jobChange: { toJob: 'Knight', readyAtMs: fighting.clockMs + 10 } } } }
+    const loaded = parseSave(serializeSave(saved))
+    if ('error' in loaded) throw new Error(loaded.detail)
+    expect(characterIn(loaded.state, 'c1')).toMatchObject({ partyId: null, hp: hpInFight })
+    expect(loaded.state.parties.p1).toMatchObject({ members: ['c2'], encounter: null, activity: { kind: 'fighting', nextEncounterAtMs: fighting.clockMs } })
   })
 
   it('rejects a malformed jobChange in a save', () => {

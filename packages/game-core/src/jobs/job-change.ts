@@ -33,6 +33,15 @@ function genderFits(character: Character, row: JobChangeRow): boolean {
 }
 
 /**
+ * Whether a change to `toJob` is still on this character's path (row, job, gender, ADVJOB); used to drop a waiting
+ * change that a save names but that does not fit (`finishJobChanges`).
+ */
+export function leadsTo(character: Character, toJob: string, data: GameData): boolean {
+  const row = jobChangeRow(toJob)
+  return row !== undefined && onPath(character, row, data) && genderFits(character, row)
+}
+
+/**
  * The jobs this character's path leads to next, in table order: a Novice sees the six 1st jobs, a Swordman Knight
  * and Crusader, a normal 2nd job Rebirth (`Novice_High`), a reborn character only its own transcendent path. Levels,
  * items and zeny are not asked here; `jobChangeRefusal` says what is still missing.
@@ -102,18 +111,26 @@ const GRANTED_WITHOUT_HANDLER: ReadonlySet<number> = new Set([147])
  * The quest skills of the job's tree, learned free on reaching the job (plan default `questSkillsFree`; the
  * reference gives them by quest or by F_GetPlatinumSkills, npc/other/Global_Functions.txt:664-740, and again on
  * the High 1st job change, npc/pre-re/jobs/1-1/swordman.txt:62-65). Only skills this version can use (with a
- * handler, or listed in `GRANTED_WITHOUT_HANDLER`) are given, and only with their prerequisites met.
+ * handler, or listed in `GRANTED_WITHOUT_HANDLER`) are given, and only when the tree entry's prerequisites and
+ * base and job levels are met right now. The tree is walked again after each round that granted something, so
+ * a quest skill that needs another quest skill comes too, whatever the tree order. A quest skill whose entry asks
+ * for a level the character does not yet have is not given later (no quest skill of the data asks for one today).
  */
 export function withQuestSkills(character: Character, data: GameData): Character {
   if (!tuning.questSkillsFree) return character
   let skills: Character['skills'] | undefined
-  for (const entry of data.skillTree(character.job)?.skills ?? []) {
-    if (!(data.skill(entry.skillId)?.flags.includes('IsQuest') ?? false) || !(hasSkillHandler(entry.skillId) || GRANTED_WITHOUT_HANDLER.has(entry.skillId))) continue
-    const known = skills ?? character.skills
-    if ((known[entry.skillId] ?? 0) > 0) continue
-    if (entry.requires.some((need) => (known[need.skillId] ?? 0) < need.level)) continue
-    skills ??= { ...character.skills }
-    skills[entry.skillId] = entry.maxLevel
+  for (let granted = true; granted; ) {
+    granted = false
+    for (const entry of data.skillTree(character.job)?.skills ?? []) {
+      if (!(data.skill(entry.skillId)?.flags.includes('IsQuest') ?? false) || !(hasSkillHandler(entry.skillId) || GRANTED_WITHOUT_HANDLER.has(entry.skillId))) continue
+      const known = skills ?? character.skills
+      if ((known[entry.skillId] ?? 0) > 0) continue
+      if (character.baseLevel < entry.minBaseLevel || character.jobLevel < entry.minJobLevel) continue
+      if (entry.requires.some((need) => (known[need.skillId] ?? 0) < need.level)) continue
+      skills ??= { ...character.skills }
+      skills[entry.skillId] = entry.maxLevel
+      granted = true
+    }
   }
   return skills === undefined ? character : { ...character, skills }
 }
@@ -130,7 +147,7 @@ export function advancedJobOf(job: string, data: GameData): string | undefined {
 }
 
 /**
- * Rebirth as valkyrie.txt:147-152 does it: job High Novice, then pc_resetlvl type 1 (pc.cpp:9244-9267): base and
+ * Rebirth as valkyrie.txt:147-155 does it: job High Novice, then pc_resetlvl type 1 (pc.cpp:9244-9267): base and
  * job level 1, exp 0, every stat 1, 100 stat points, no skill points, every skill bought with points forgotten
  * (quest skills kept, "Now ALL quests skills are saved/restored", valkyrie.txt:24). Gear and carried items go back
  * into the storage (the caller moves the carried items), buffs and a copied skill are gone; the build plan, rules
@@ -139,6 +156,12 @@ export function advancedJobOf(job: string, data: GameData): string | undefined {
 export function reborn(character: Character, data: GameData): Character {
   const skills: Character['skills'] = {}
   for (const [id, level] of Object.entries(character.skills)) if (!countsAsSpent(data.skill(Number(id)))) skills[Number(id)] = level
+  // pc_resetlvl gives both "platinum" skills to a High Novice (pc.cpp:9264-9266; valkyrie.txt:154-155), whether or
+  // not this version has a fight handler for Play Dead.
+  for (const name of ['NV_FIRSTAID', 'NV_TRICKDEAD']) {
+    const skill = data.skillByName(name)
+    if (skill !== undefined) skills[skill.id] = Math.max(skills[skill.id] ?? 0, 1)
+  }
   const next: Character = {
     ...character,
     job: HIGH_NOVICE,

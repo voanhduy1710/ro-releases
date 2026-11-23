@@ -3,7 +3,7 @@ import type { GameData } from '../data/game-data.ts'
 import { withFullHpSp } from '../derive/hp-sp.ts'
 import type { GameEvent } from '../fight/events.ts'
 import { HIGH_NOVICE, jobChangeRow } from '../jobs/job-change-table.ts'
-import { freePieces, jobChangeRefusal, reborn, withQuestSkills } from '../jobs/job-change.ts'
+import { freePieces, jobChangeRefusal, leadsTo, reborn, withQuestSkills } from '../jobs/job-change.ts'
 import type { Character, CharacterId, GameState, Party } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { characterOf, putChangedCharacter, refuse, unknownCharacter } from './command-kit.ts'
@@ -33,6 +33,11 @@ function begin(state: GameState, data: GameData, characterId: CharacterId, toJob
   if (refusal !== null) return refuse(state, refusal)
   const row = jobChangeRow(toJob)
   if (row === undefined) return refuse(state, { kind: 'unknownJob', job: toJob, message: `There is no job ${toJob}.` })
+  // A change with no wait happens at once and fills HP and SP; not in the middle of a fight (builder's call).
+  const party = character.partyId === null ? undefined : state.parties[character.partyId]
+  if (row.waitMs === 0 && party?.encounter != null) {
+    return refuse(state, { kind: 'rule', rule: 'inFight', message: `${character.name} is in a fight; change jobs between fights.` })
+  }
 
   // Items from the shared storage, zeny from the purse, when the change starts (plan Task 14).
   const draft = openDraft(state)
@@ -132,8 +137,33 @@ export function finishJobChanges(state: GameState, data: GameData, untilMs: numb
   due.sort((a, b) => at(a) - at(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   const draft = openDraft(state)
   for (const character of due) {
-    const event = finish(draft, data, character.id, character.jobChange?.toJob ?? character.job, at(character))
-    events?.push(event)
+    const toJob = character.jobChange?.toJob ?? character.job
+    if (leadsTo(character, toJob, data)) {
+      // Not `events?.push(finish(...))`: optional chaining would skip the change itself when no events are kept.
+      const event = finish(draft, data, character.id, toJob, at(character))
+      events?.push(event)
+      continue
+    }
+    // A save named a change that does not fit this character (no such row, another path): it is dropped, and the
+    // character comes back as it was. What it handed in is not returned (the save does not say what that was).
+    const dropped: Character = { ...character, jobChange: null }
+    putChangedCharacter(draft, data, dropped.partyId === null ? ownParty(draft, dropped) : dropped)
   }
   return draft.state
+}
+
+/**
+ * A loaded save in which a waiting character is still in a party (written with `jobChangeAwayDuringWait` off, or
+ * edited by hand): the character leaves it as `startJobChange` makes it leave, a fight in progress included.
+ * Returns the very state given when there is nothing to do, so it is idempotent.
+ */
+export function detachWaitingCharacters(state: GameState): GameState {
+  if (!tuning.jobChangeAwayDuringWait) return state
+  let draft: Draft | undefined
+  for (const character of Object.values(state.characters)) {
+    if ((character.jobChange ?? null) === null || character.partyId === null) continue
+    draft ??= openDraft(state)
+    leaveParty(draft, character.id)
+  }
+  return draft === undefined ? state : draft.state
 }
