@@ -133,6 +133,25 @@ describe('Party tab (stage 4 Task 9)', () => {
   })
 })
 
+describe('Party page restock', () => {
+  it('shows each member restock as a short line and edits it in place with setRestock', () => {
+    runtime.store!.getState().dispatch({ kind: 'setRestock', characterId: 'c1', rules: [{ itemId: 501, amount: 20 }, { itemId: 601, amount: 5 }] })
+    runtime.commands.length = 0
+    render(<PartyTabScreen />)
+    click('party-row-p1')
+    expect(screen.getByTestId('restock-member-c1').textContent).toContain('Red Potion ×20, Fly Wing ×5')
+    expect(screen.queryByTestId('restock-501')).toBeNull()
+    click('restock-member-c1')
+    click('remove-restock-601')
+    expect(runtime.commands).toEqual([{ kind: 'setRestock', characterId: 'c1', rules: [{ itemId: 501, amount: 20 }] }])
+    expect(screen.getByTestId('restock-member-c1').textContent).toContain('Red Potion ×20')
+    expect(screen.getByTestId('restock-member-c1').textContent).not.toContain('Fly Wing')
+    // Collapses again.
+    click('restock-member-c1')
+    expect(screen.queryByTestId('remove-restock-501')).toBeNull()
+  })
+})
+
 describe('Roster (stage 4 Task 9)', () => {
   it('shows the characters, the free and locked slots, buys a slot and opens creation from a free one', () => {
     render(<PartyTabScreen />)

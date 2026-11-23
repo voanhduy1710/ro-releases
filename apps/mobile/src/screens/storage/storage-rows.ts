@@ -1,5 +1,15 @@
-import { priceToBuy, priceToSell, itemsOnSale, type GameData, type GameState } from '@ro-idle/game-core'
-import type { Item, ItemType } from '@ro-idle/game-data'
+import {
+  priceToBuy,
+  priceToSell,
+  itemsOnSale,
+  SKILL,
+  type EquipmentPiece,
+  type GameData,
+  type GameState,
+  type StorageQuery,
+  type StorageRow as CoreStorageRow
+} from '@ro-idle/game-core'
+import { ITEM_TYPES, type Item, type ItemType } from '@ro-idle/game-data'
 
 /** The filter tabs above the list. */
 export type StorageFilter = 'all' | 'usable' | 'equipment' | 'cards' | 'etc'
@@ -87,52 +97,153 @@ export function wornPieceIds(state: GameState): string[] {
   return ids.sort()
 }
 
+/** The row of one stack, or null for an item the data does not know or an empty stack. */
+function stackRow(state: GameState, data: GameData, itemId: number, amount: number): StorageRow | null {
+  const item = data.item(itemId)
+  if (item === undefined || amount <= 0) return null
+  const sellEach = priceToSell(state, data, item.id)
+  return {
+    key: `s:${item.id}`,
+    itemId: item.id,
+    name: item.name,
+    baseName: item.name,
+    amount,
+    refine: 0,
+    cards: [],
+    type: item.type,
+    filter: filterOf(item.type),
+    sellEach,
+    worn: false,
+    subtitle: `${sellEach > 0 ? `${zeny(sellEach)} each` : 'cannot be sold'} · weight ${item.weight / 10}`
+  }
+}
+
+/** The row of one piece, or null for an item the data does not know. */
+function pieceRow(state: GameState, data: GameData, piece: EquipmentPiece, isWorn: boolean): StorageRow | null {
+  const item = data.item(piece.itemId)
+  if (item === undefined) return null
+  const cards = piece.cards.map((cardId) => data.item(cardId)?.name ?? `card ${cardId}`)
+  const sellEach = priceToSell(state, data, item.id)
+  return {
+    key: `p:${piece.id}`,
+    itemId: item.id,
+    pieceId: piece.id,
+    name: `${piece.refine > 0 ? `+${piece.refine} ` : ''}${withSlots(item)}`,
+    baseName: item.name,
+    amount: 1,
+    refine: piece.refine,
+    cards,
+    type: item.type,
+    filter: filterOf(item.type),
+    sellEach,
+    worn: isWorn,
+    subtitle: [isWorn ? 'worn' : null, cards.length > 0 ? cards.join(', ') : null, `${zeny(sellEach)}`].filter((part) => part !== null).join(' · ')
+  }
+}
+
 /** Every stack and every piece in the shared storage, unfiltered, in a fixed order (by id), so keys and rows are stable. */
 export function allRows(state: GameState, data: GameData): StorageRow[] {
   const rows: StorageRow[] = []
   for (const [id, amount] of Object.entries(state.account.storage.stacks)) {
-    const item = data.item(Number(id))
-    if (item === undefined || amount <= 0) continue
-    const sellEach = priceToSell(state, data, item.id)
-    rows.push({
-      key: `s:${item.id}`,
-      itemId: item.id,
-      name: item.name,
-      baseName: item.name,
-      amount,
-      refine: 0,
-      cards: [],
-      type: item.type,
-      filter: filterOf(item.type),
-      sellEach,
-      worn: false,
-      subtitle: `${sellEach > 0 ? `${zeny(sellEach)} each` : 'cannot be sold'} · weight ${item.weight / 10}`
-    })
+    const row = stackRow(state, data, Number(id), amount)
+    if (row !== null) rows.push(row)
   }
   const worn = new Set(wornPieceIds(state))
   for (const piece of Object.values(state.account.storage.pieces)) {
-    const item = data.item(piece.itemId)
-    if (item === undefined) continue
-    const cards = piece.cards.map((cardId) => data.item(cardId)?.name ?? `card ${cardId}`)
-    const sellEach = priceToSell(state, data, item.id)
-    const isWorn = worn.has(piece.id)
-    rows.push({
-      key: `p:${piece.id}`,
-      itemId: item.id,
-      pieceId: piece.id,
-      name: `${piece.refine > 0 ? `+${piece.refine} ` : ''}${withSlots(item)}`,
-      baseName: item.name,
-      amount: 1,
-      refine: piece.refine,
-      cards,
-      type: item.type,
-      filter: filterOf(item.type),
-      sellEach,
-      worn: isWorn,
-      subtitle: [isWorn ? 'worn' : null, cards.length > 0 ? cards.join(', ') : null, `${zeny(sellEach)}`].filter((part) => part !== null).join(' · ')
-    })
+    const row = pieceRow(state, data, piece, worn.has(piece.id))
+    if (row !== null) rows.push(row)
   }
   return rows
+}
+
+/** The item types under each filter tab, for `queryStorage`. */
+const TYPES_OF: Record<Exclude<StorageFilter, 'all'>, ItemType[]> = {
+  usable: ITEM_TYPES.filter((type) => filterOf(type) === 'usable'),
+  equipment: ITEM_TYPES.filter((type) => filterOf(type) === 'equipment'),
+  cards: ITEM_TYPES.filter((type) => filterOf(type) === 'cards'),
+  etc: ITEM_TYPES.filter((type) => filterOf(type) === 'etc')
+}
+
+/** Sorts whose own direction puts the biggest first. */
+const BIGGEST_FIRST: ReadonlySet<StorageSort> = new Set(['amount', 'value'])
+
+/**
+ * The screen's filter tab, sort and search as a game-core `queryStorage` question. In the search, "+4" keeps pieces
+ * refined to +4 and "[3]" pieces with three card slots, as the rows write them; the other words search names.
+ */
+export function queryOf({ filter, sort, query, reversed = false }: StorageView): StorageQuery {
+  let refine: number | null = null
+  let slots: number | null = null
+  const words: string[] = []
+  for (const word of query.trim().split(/\s+/)) {
+    const plus = /^\+(\d+)$/.exec(word)
+    const slotted = /^\[(\d+)\]$/.exec(word)
+    if (plus !== null) refine = Number(plus[1])
+    else if (slotted !== null) slots = Number(slotted[1])
+    else if (word !== '') words.push(word)
+  }
+  return {
+    text: words.join(' '),
+    types: filter === 'all' ? null : TYPES_OF[filter],
+    slot: null,
+    onlyUnique: false,
+    sort,
+    descending: BIGGEST_FIRST.has(sort) !== reversed,
+    refine,
+    slots
+  }
+}
+
+/**
+ * The screen's rows for some `queryStorage` results (usually one page of them), in their order. Prices and the
+ * names with refine and cards are worked out here, so only the rows shown cost anything. Amounts and pieces are read
+ * from `state` as it is now (the results may be up to a second old): a stack sold out or a piece gone has no row.
+ */
+export function rowsOf(results: readonly CoreStorageRow[], state: GameState, data: GameData): StorageRow[] {
+  const { stacks, pieces } = state.account.storage
+  const rows: StorageRow[] = []
+  for (const result of results) {
+    let row: StorageRow | null = null
+    if (result.kind === 'stack') row = stackRow(state, data, result.itemId, stacks[result.itemId] ?? 0)
+    else {
+      const piece = pieces[result.piece.id]
+      if (piece !== undefined) row = pieceRow(state, data, piece, result.wornBy !== null)
+    }
+    if (row !== null) rows.push(row)
+  }
+  return rows
+}
+
+/**
+ * Which of `results` are still there, as one short string ("1" kept, "0" gone, per row). The screen watches it for
+ * the rows on show, so a sold-out stack leaves the list at once while other changes wait for the next refresh.
+ */
+export function presenceOf(results: readonly CoreStorageRow[], storage: GameState['account']['storage']): string {
+  let marks = ''
+  for (const result of results) marks += (result.kind === 'stack' ? (storage.stacks[result.itemId] ?? 0) > 0 : storage.pieces[result.piece.id] !== undefined) ? '1' : '0'
+  return marks
+}
+
+/** The best Discount and Overcharge levels of the account, as one string: the only part of the skills prices read. */
+export function priceLevels(state: GameState): string {
+  let discount = 0
+  let overcharge = 0
+  for (const id in state.characters) {
+    const skills = state.characters[id]?.skills
+    if (skills === undefined) continue
+    discount = Math.max(discount, skills[SKILL.MC_DISCOUNT] ?? 0)
+    overcharge = Math.max(overcharge, skills[SKILL.MC_OVERCHARGE] ?? 0)
+  }
+  return `${discount}/${overcharge}`
+}
+
+/** One row by its key ("s:909", "p:i12"), as the state has it now; null once it is sold or gone. */
+export function rowByKey(state: GameState, data: GameData, key: string): StorageRow | null {
+  const id = key.slice(2)
+  if (key.startsWith('s:')) return stackRow(state, data, Number(id), state.account.storage.stacks[Number(id)] ?? 0)
+  if (!key.startsWith('p:')) return null
+  const piece = state.account.storage.pieces[id]
+  return piece === undefined ? null : pieceRow(state, data, piece, wornPieceIds(state).includes(id))
 }
 
 const byName = (a: StorageRow, b: StorageRow): number => a.baseName.localeCompare(b.baseName) || b.refine - a.refine || a.key.localeCompare(b.key)

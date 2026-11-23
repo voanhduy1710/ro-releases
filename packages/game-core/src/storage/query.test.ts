@@ -42,8 +42,8 @@ describe('queryStorage', () => {
     const lower = queryStorage(storage, data, ask({ text: 'knife' }), characters)
     const upper = queryStorage(storage, data, ask({ text: 'KNIFE' }), characters)
     expect(lower).toEqual(upper)
-    // Two Knives, plus the Poring Card is not a match by name.
-    expect(lower.map((row) => (row.kind === 'piece' ? row.piece.id : 'stack'))).toEqual(['i1', 'i2'])
+    // Two Knives (the +4 one first), plus the Poring Card is not a match by name.
+    expect(lower.map((row) => (row.kind === 'piece' ? row.piece.id : 'stack'))).toEqual(['i2', 'i1'])
   })
 
   it('finds a piece by the name of a card in it', () => {
@@ -117,7 +117,7 @@ describe('queryStorage', () => {
     expect(queryStorage(storage, data, ask({ slot }), characters).some((row) => row.kind === 'stack' && row.itemId === JELLOPY)).toBe(false)
   })
 
-  it('breaks ties the same way ascending and descending (item id, then piece number), and flips them together', () => {
+  it('breaks ties by name, then item id, then piece number, the same way ascending and descending', () => {
     const tied: Storage = {
       stacks: { 910: 5, 909: 5, 501: 5 },
       pieces: {
@@ -125,11 +125,37 @@ describe('queryStorage', () => {
         i4: { id: 'i4', itemId: KNIFE, refine: 0, cards: [] }
       }
     }
-    const up = names(queryStorage(tied, data, ask({ sort: 'amount' })))
-    // everything has amount 1 (pieces) or 5 (stacks): pieces first by id number, stacks after by item id
-    expect(up).toEqual(['i4', 'i7', 's501', 's909', 's910'])
-    const down = names(queryStorage(tied, data, ask({ sort: 'amount', descending: true })))
-    expect(down).toEqual(['s910', 's909', 's501', 'i7', 'i4'])
+    expect([910, 909, 501].map((itemId) => data.item(itemId)?.name)).toEqual(['Garlet', 'Jellopy', 'Red Potion'])
+    // Pieces have amount 1, stacks 5; within one amount: by name, then piece number.
+    expect(names(queryStorage(tied, data, ask({ sort: 'amount' })))).toEqual(['i4', 'i7', 's910', 's909', 's501'])
+    // Descending turns the amount round, not the ties.
+    expect(names(queryStorage(tied, data, ask({ sort: 'amount', descending: true })))).toEqual(['s910', 's909', 's501', 'i4', 'i7'])
+  })
+
+  it('sorts by type with ties by name, item id last', () => {
+    const rows = queryStorage({ stacks: { 910: 1, 909: 1, 501: 1, 502: 1 }, pieces: {} }, data, ask({ sort: 'type' }))
+    // 501/502 are Healing (Red Potion, Orange Potion), 909/910 Etc (Jellopy, Garlet).
+    expect(names(rows)).toEqual(['s910', 's909', 's502', 's501'])
+  })
+
+  it('sorts same-name pieces by refine, highest first, then piece number', () => {
+    const pieces: Storage['pieces'] = {
+      i1: { id: 'i1', itemId: KNIFE, refine: 0, cards: [] },
+      i2: { id: 'i2', itemId: KNIFE, refine: 7, cards: [] },
+      i3: { id: 'i3', itemId: KNIFE, refine: 4, cards: [] },
+      i4: { id: 'i4', itemId: KNIFE, refine: 7, cards: [] }
+    }
+    expect(names(queryStorage({ stacks: {}, pieces }, data, ask({ sort: 'name' })))).toEqual(['i2', 'i4', 'i3', 'i1'])
+  })
+
+  it('keeps only pieces with the asked refine or number of card slots', () => {
+    expect(names(queryStorage(storage, data, ask({ refine: 4 }), characters))).toEqual(['i2'])
+    const knifeSlots = data.item(KNIFE)?.slots ?? -1
+    const slotted = names(queryStorage(storage, data, ask({ slots: knifeSlots }), characters))
+    expect(slotted).toContain('i1')
+    expect(slotted).toContain('i2')
+    expect(slotted.every((name) => name.startsWith('i'))).toBe(true)
+    expect(names(queryStorage(storage, data, ask({ refine: 4, text: 'knife' }), characters))).toEqual(['i2'])
   })
 
   it('knows the Poring Card id used above', () => {

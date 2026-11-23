@@ -1,6 +1,7 @@
 import { tuning } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
-import { addedText, addRules, dropRule, parseKeep, ruleCandidates, setKeep } from './auto-sell-draft.ts'
+import { getGameData } from '../../data/game-data.ts'
+import { addedText, addRules, dropRule, parseKeep, ruleCandidates, setKeep, stackRuleCandidates } from './auto-sell-draft.ts'
 import type { StorageRow } from './storage-rows.ts'
 
 const row = (over: Partial<StorageRow>): StorageRow => ({
@@ -57,5 +58,22 @@ describe('auto-sell draft (stage 4 Task 8)', () => {
     expect(parseKeep('12')).toBe(12)
     expect(parseKeep('-1')).toBeNull()
     expect(parseKeep('x')).toBeNull()
+  })
+})
+
+describe('stackRuleCandidates (from queryStorage results, by item id only)', () => {
+  it('keeps stacks NPCs buy, never a card, a piece or an empty stack, in order', () => {
+    const data = getGameData()
+    const ids = stackRuleCandidates(
+      [
+        { kind: 'stack', itemId: 914, amount: 3 },
+        { kind: 'stack', itemId: 4001, amount: 1 },
+        { kind: 'piece', piece: { id: 'i1', itemId: 1201, refine: 0, cards: [] }, wornBy: null },
+        { kind: 'stack', itemId: 909, amount: 0 },
+        { kind: 'stack', itemId: 909, amount: 7 }
+      ],
+      data
+    )
+    expect(ids).toEqual([914, 909])
   })
 })

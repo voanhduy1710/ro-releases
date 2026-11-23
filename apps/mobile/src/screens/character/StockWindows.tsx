@@ -17,6 +17,18 @@ import { useStateView } from './use-derived.ts'
 
 /** The restock list: what the character carries into the field, topped up in town. Saved through `setRestock`. */
 export function RestockWindow({ character }: { character: Character }) {
+  return (
+    <Window title="Restock in town">
+      <RestockEditor character={character} />
+    </Window>
+  )
+}
+
+/**
+ * The restock list's lines, amounts and "Add item", without a panel round it: the Character tab puts it in its own
+ * window, the party page under each member's row. Needs a `NoticeProvider` above it (refusals show there).
+ */
+export function RestockEditor({ character }: { character: Character }) {
   const data = useGame((store) => store.data)
   const { send, say } = useNotice()
   const [adding, setAdding] = useState(false)
@@ -24,7 +36,7 @@ export function RestockWindow({ character }: { character: Character }) {
   const save = (rules: Character['restock']): boolean => send({ kind: 'setRestock', characterId: character.id, rules })
   const candidates = restockCandidates(character, data)
   return (
-    <Window title="Restock in town">
+    <View>
       {rows.length === 0 ? (
         <Text kind="body" tone="muted">
           Nothing listed. In town the party buys nothing for this character.
@@ -78,7 +90,7 @@ export function RestockWindow({ character }: { character: Character }) {
         </View>
         <NoticeLine />
       </Popup>
-    </Window>
+    </View>
   )
 }
 

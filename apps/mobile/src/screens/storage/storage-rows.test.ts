@@ -2,7 +2,8 @@ import { applyCommand, createNewGame, type GameState } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
 import { buyCommand, effectLine, parseAmount, sellCommand } from './item-facts.ts'
-import { allRows, nextSort, shopRows, storageRows } from './storage-rows.ts'
+import { queryStorage } from '@ro-idle/game-core'
+import { allRows, nextSort, presenceOf, priceLevels, queryOf, rowByKey, rowsOf, shopRows, storageRows } from './storage-rows.ts'
 
 const data = getGameData()
 const JELLOPY = 909
@@ -30,6 +31,73 @@ function stateWithItems(): GameState {
 }
 
 const view = { filter: 'all', sort: 'name', query: '' } as const
+
+describe('queryOf + rowsOf (the screen through queryStorage)', () => {
+  const state = stateWithItems()
+  const run = (over: Partial<Parameters<typeof queryOf>[0]> = {}) =>
+    rowsOf(queryStorage(state.account.storage, data, queryOf({ ...view, ...over }), state.characters), state, data)
+
+  it('builds the same rows as allRows', () => {
+    const byKey = new Map(allRows(state, data).map((row) => [row.key, row]))
+    const rows = run()
+    expect(rows).toHaveLength(5)
+    for (const row of rows) expect(row).toEqual(byKey.get(row.key))
+  })
+
+  it('filters by tab: Etc takes Etc, Ammo and pet eggs; Usable takes potions', () => {
+    expect(queryOf({ ...view, filter: 'etc' }).types?.sort()).toEqual(['Ammo', 'Etc', 'PetEgg'])
+    expect(queryOf({ ...view, filter: 'all' }).types).toBeNull()
+    expect(run({ filter: 'usable' }).map((row) => row.key)).toEqual([`s:${RED_POTION}`])
+    expect(run({ filter: 'cards' }).map((row) => row.key)).toEqual([`s:${PORING_CARD}`])
+  })
+
+  it('amount and sell value put the biggest first; reversed turns any sort round', () => {
+    expect(run({ sort: 'amount' })[0]?.key).toBe(`s:${JELLOPY}`)
+    expect(run({ sort: 'amount', reversed: true }).at(-1)?.key).toBe(`s:${JELLOPY}`)
+    expect(run({ sort: 'name' })[0]?.baseName).toBe('Jellopy')
+    expect(run({ sort: 'name', reversed: true })[0]?.baseName).toBe('Red Potion')
+  })
+
+  it('searches names and the cards in a piece', () => {
+    expect(run({ query: 'poring' }).map((row) => row.key).sort()).toEqual(['p:i1', `s:${PORING_CARD}`])
+  })
+
+  it('reads "+4" as a refine and "[3]" as card slots; the other words search names', () => {
+    expect(queryOf({ ...view, query: ' +4  knife [3] ' })).toMatchObject({ text: 'knife', refine: 4, slots: 3 })
+    expect(queryOf({ ...view, query: 'knife' })).toMatchObject({ text: 'knife', refine: null, slots: null })
+    expect(run({ query: '+4' }).map((row) => row.key)).toEqual(['p:i1'])
+    expect(run({ query: '+4 knife' }).map((row) => row.key)).toEqual(['p:i1'])
+    expect(run({ query: 'knife [3]' }).map((row) => row.key)).toEqual(['p:i1', 'p:i2'])
+    expect(run({ query: '[4]' })).toEqual([])
+  })
+
+  it('sorts same-name pieces with the highest refine first', () => {
+    expect(run({ query: 'knife' }).map((row) => row.key)).toEqual(['p:i1', 'p:i2'])
+  })
+
+  it('builds rows with the amounts as they are now and drops what is gone', () => {
+    const results = queryStorage(state.account.storage, data, queryOf(view), state.characters)
+    const later: GameState = {
+      ...state,
+      account: { ...state.account, storage: { stacks: { ...state.account.storage.stacks, [JELLOPY]: 5, [RED_POTION]: 0 }, pieces: { i1: state.account.storage.pieces.i1! } } }
+    }
+    const rows = rowsOf(results, later, data)
+    expect(rows.find((row) => row.key === `s:${JELLOPY}`)?.amount).toBe(5)
+    expect(rows.some((row) => row.key === `s:${RED_POTION}` || row.key === 'p:i2')).toBe(false)
+    expect(presenceOf(results, later.account.storage).split('').filter((mark) => mark === '0')).toHaveLength(2)
+  })
+
+  it('price levels read only Discount and Overcharge', () => {
+    expect(priceLevels(state)).toBe('0/0')
+  })
+
+  it('finds one row by its key, fresh from the state, or null when it is gone', () => {
+    expect(rowByKey(state, data, `s:${JELLOPY}`)?.amount).toBe(1243)
+    expect(rowByKey(state, data, 'p:i1')?.name).toBe('+4 Knife [3]')
+    expect(rowByKey(state, data, 'p:nope')).toBeNull()
+    expect(rowByKey(state, data, 's:12345678')).toBeNull()
+  })
+})
 
 describe('storageRows', () => {
   const rows = allRows(stateWithItems(), data)

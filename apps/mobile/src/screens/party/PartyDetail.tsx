@@ -13,6 +13,7 @@ import { Window } from '../../ui/Window.tsx'
 import { bannerOf } from '../fight/banner-text.ts'
 import { MemberPicker } from './MemberPicker.tsx'
 import { useMoveConfirm } from './MoveConfirm.tsx'
+import { PartyRestock } from './PartyRestock.tsx'
 import { characterLine, expRateText, holdOf, holdText, partyExpPerHour, partyHasRoom } from './party-rows.ts'
 import { NoteLine, useSend } from './use-send.tsx'
 
@@ -110,6 +111,8 @@ export function PartyDetail({ partyId, onBack, onChooseMap }: Props) {
           Moving a character ends the running fight of both parties with no reward.
         </Text>
       </Window>
+
+      <PartyRestock members={members} />
 
       <Window title="Name">
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>

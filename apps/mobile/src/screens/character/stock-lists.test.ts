@@ -1,7 +1,7 @@
 import { applyCommand, createNewGame, type Character, type GameState } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
-import { carriedRows, clampAmount, restockCandidates, restockRows, withAmount, withoutLine } from './stock-lists.ts'
+import { carriedRows, clampAmount, restockCandidates, restockRows, restockSummary, withAmount, withoutLine } from './stock-lists.ts'
 
 const data = getGameData()
 const made: GameState = applyCommand(createNewGame(1), data, { kind: 'createCharacter', name: 'Aldric', gender: 'Male', hair: { style: 1, color: 0 } }).state
@@ -23,6 +23,13 @@ describe('restock lines', () => {
     const names = restockCandidates(character, data).map((row) => row.name)
     expect(names).toContain('Orange Potion')
     expect(names).not.toContain('Red Potion')
+  })
+})
+
+describe('restockSummary', () => {
+  it('names each line with its amount, and says when nothing is listed', () => {
+    expect(restockSummary({ ...character, restock: [{ itemId: 501, amount: 20 }, { itemId: 601, amount: 5 }] }, data)).toBe('Red Potion ×20, Fly Wing ×5')
+    expect(restockSummary({ ...character, restock: [] }, data)).toBe('Nothing listed')
   })
 })
 

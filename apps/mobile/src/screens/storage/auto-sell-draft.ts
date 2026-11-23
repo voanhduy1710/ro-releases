@@ -1,4 +1,4 @@
-import { canHaveAutoSellRule, tuning, type AutoSellRule, type GameData } from '@ro-idle/game-core'
+import { canHaveAutoSellRule, tuning, type AutoSellRule, type GameData, type StorageRow as CoreStorageRow } from '@ro-idle/game-core'
 import type { StorageRow } from './storage-rows.ts'
 
 /**
@@ -15,6 +15,21 @@ export function ruleCandidates(rows: readonly StorageRow[]): number[] {
     if (row.pieceId !== undefined || row.sellEach <= 0 || !canHaveAutoSellRule(row.type) || seen.has(row.itemId)) continue
     seen.add(row.itemId)
     ids.push(row.itemId)
+  }
+  return ids
+}
+
+/**
+ * `ruleCandidates` straight from `queryStorage` results, by item id only (no row, no price worked out): the stacks
+ * NPCs buy whose type may carry a rule, each once, in the list's order.
+ */
+export function stackRuleCandidates(results: readonly CoreStorageRow[], data: GameData): number[] {
+  const ids: number[] = []
+  for (const result of results) {
+    if (result.kind !== 'stack' || result.amount <= 0) continue
+    const item = data.item(result.itemId)
+    if (item === undefined || !item.trade.canSell || item.sell <= 0 || !canHaveAutoSellRule(item.type)) continue
+    ids.push(result.itemId)
   }
   return ids
 }

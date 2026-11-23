@@ -29,6 +29,12 @@ export function restockRows(character: Character, data: GameData): StockRow[] {
   return character.restock.map((line) => ({ itemId: line.itemId, name: data.item(line.itemId)?.name ?? `Item ${line.itemId}`, amount: line.amount }))
 }
 
+/** The restock list in one short line ("Red Potion ×20, Fly Wing ×5"), for a collapsed row. */
+export function restockSummary(character: Character, data: GameData): string {
+  const rows = restockRows(character, data)
+  return rows.length === 0 ? 'Nothing listed' : rows.map((row) => `${row.name} ×${row.amount}`).join(', ')
+}
+
 /** A carried item and how many more the shared storage holds. */
 export interface CarriedRow extends StockRow {
   inStorage: number
