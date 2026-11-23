@@ -166,7 +166,9 @@ export function skillProblem(
   if (hasStatus(caster,'Silence')) return 'silenced'
   if (statusBlocks(caster,data,'NoCast')) return 'state'
   if (hasStatus(caster,'Hiding') && !skill.flags.includes('AllowWhenHidden')) return 'state'
-  if (hasStatus(caster,'Dancing') && !skill.flags.includes('AllowWhenPerforming') && (!hasStatus(caster,'Longing')||skill.flags.includes('IsSong')||skill.flags.includes('IsEnsemble'))) return 'state'
+  if (hasStatus(caster,'Dancing') && !skill.flags.includes('AllowWhenPerforming') && (!hasStatus(caster,'Longing')||skill.aegisName==='BD_ENCORE'||skill.flags.includes('IsSong')||skill.flags.includes('IsEnsemble'))) return 'state'
+  // status.cpp:2178-2179: a Marionette caster may only cast Marionette again; its target may not cast it.
+  if ((hasStatus(caster,'Marionette') && skill.aegisName!=='CG_MARIONETTE') || (hasStatus(caster,'Marionette2') && skill.aegisName==='CG_MARIONETTE')) return 'state'
   if (skill.flags.includes('IsEnsemble') && ensemblePartner({enc,data},caster,skill.id)===null) return 'state'
 
   const cost = skillCost(skill, level, caster)
