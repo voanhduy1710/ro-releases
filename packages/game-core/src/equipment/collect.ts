@@ -20,7 +20,7 @@ import type { EffectContext, WornPiece } from './worn.ts'
  * combos, then cards.
  *
  * Effects that are not passive bonuses (heals, statuses, timed bonuses) are left out; `grantSkill` is kept in
- * `grantedSkills`. A partly translated item gives what was translated and is named in `untranslated`.
+ * `grantedSkills`. A partly translated item gives what was translated and is named in `untranslated`; gear with a timed bonus is named in `inactive`.
  *
  * Learned passive skills add nothing here: the skill data carries no effects, so what they give is worked out
  * where it applies (`derive/passives.ts` for stats, `combat/physical.ts` for damage).
@@ -33,17 +33,21 @@ export function collectBonuses(character: Character, state: GameState, data: Gam
   const worn = wornPieces(character, state, data)
   const set = emptyBonusSet()
   const untranslated = new Set<number>()
+  // Timed bonuses (autobonus) are skipped by `addEffects` until the status engine (stage 5 Task 1) runs them.
+  const inactive = new Set<number>()
   const pet = bonusPet(character, state, data)
   const petIntimacy = pet?.pet.intimacy ?? 0
   const context = (refine: number): EffectContext => ({ character, data, worn, refine, petIntimacy })
 
   for (const w of worn) {
     if (!w.item.fullyTranslated) untranslated.add(w.item.id)
+    if (w.item.hasInactiveEffects) inactive.add(w.item.id)
     addEffects(set, w.item.effects, w.source, context(w.piece.refine), rngFor(w.piece.id, w.item.id))
   }
 
   for (const { combo, itemIds } of activeCombos(worn, data)) {
     if (!combo.fullyTranslated) for (const id of itemIds) untranslated.add(id)
+    if (combo.hasInactiveEffects) for (const id of itemIds) inactive.add(id)
     addEffects(set, combo.effects, 'main', context(0), rngFor('combo', ...itemIds))
   }
 
@@ -51,6 +55,7 @@ export function collectBonuses(character: Character, state: GameState, data: Gam
     // Ammunition has no card slots the reference would read (status.cpp:4104).
     for (const card of w.source === 'ammo' ? [] : w.cards) {
       if (!card.fullyTranslated) untranslated.add(card.id)
+      if (card.hasInactiveEffects) inactive.add(card.id)
       addEffects(set, card.effects, w.source, context(w.piece.refine), rngFor(w.piece.id, card.id))
     }
   }
@@ -64,6 +69,7 @@ export function collectBonuses(character: Character, state: GameState, data: Gam
   const refine = refineOf(worn, data)
   if (Object.values(refine).some((value) => value !== 0)) set.refine = refine
   set.untranslated = [...untranslated]
+  if (inactive.size > 0) set.inactive = [...inactive]
   return set
 }
 

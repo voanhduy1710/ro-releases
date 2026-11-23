@@ -42,6 +42,11 @@ export type BonusSet = {
   grantedSkills?: Record<number, number>
   /** Ids of worn items whose effects could only be partly translated from the reference. */
   untranslated: number[]
+  /**
+   * Ids of worn items and cards, and of the items of complete combos, whose translated timed bonuses (autobonus) are
+   * skipped until the status engine exists (stage 5 Task 1). Left out when there are none.
+   */
+  inactive?: number[]
 }
 
 /** One group of bonuses; which field a kind lives in is listed in `BONUS_HOMES`. */

@@ -89,6 +89,9 @@ function toItem(row: YamlRow, report: Report, ctx: ScriptContext): Item {
     for (const statement of translation.untranslated) {
       report.warn('item-script-untranslated', rowSource(row), id, `${key}: ${statement}`)
     }
+    for (const { statement, reason } of translation.ignored) {
+      report.warn('item-script-no-effect', rowSource(row), id, `${key}: ${statement} (${reason})`)
+    }
     untranslated += translation.untranslated.length
     return { script: script.trim(), effects: translation.effects }
   }
@@ -138,7 +141,8 @@ function toItem(row: YamlRow, report: Report, ctx: ScriptContext): Item {
     effects: main.effects,
     equipEffects: onEquip.effects,
     unequipEffects: onUnequip.effects,
-    fullyTranslated: untranslated === 0
+    fullyTranslated: untranslated === 0,
+    hasInactiveEffects: [...main.effects, ...onEquip.effects, ...onUnequip.effects].some((e) => e.kind === 'timedBonus')
   }
 }
 

@@ -10,12 +10,15 @@ const ctx: ScriptContext = {
     { id: 501, aegisName: 'Red_Potion' },
     { id: 4138, aegisName: 'Anubis_Card' }
   ]),
-  mobs: buildNameIndex([{ id: 1002, aegisName: 'PORING' }]),
+  mobs: buildNameIndex([
+    { id: 1002, aegisName: 'PORING' },
+    { id: 1899, aegisName: 'SOME_MOB' }
+  ]),
   skills: buildNameIndex([
     { id: 5, aegisName: 'SM_BASH' },
     { id: 28, aegisName: 'AL_HEAL' }
   ]),
-  status: (name) => ({ stun: 'Stun', agifood: 'Agifood', poison: 'Poison' })[name.toLowerCase()] ?? null
+  status: (name) => ({ stun: 'Stun', agifood: 'Agifood', poison: 'Poison', adrenaline: 'Adrenaline', elementalchange: 'Elementalchange' })[name.toLowerCase()] ?? null
 }
 
 const effects = (script: string): unknown => {
@@ -151,22 +154,76 @@ describe('translateScript', () => {
     ])
   })
 
+  // Stage 6 Task 2: kinds that were left over after autobonus and refine/job conditions were already translated.
+  it('ignores bAtkRate, which Pre-Renewal does not support (pet_db.yml:349 Dokebi, item_combos.yml:1105)', () => {
+    expect(effects('bonus bAtkRate,-1;')).toEqual([])
+    expect(effects('bonus bAtkRate,5; bonus bStr,1;')).toEqual([{ kind: 'stat', stat: 'str', value: 1 }])
+  })
+
+  it('drops a bonus against a monster missing from the database (Mi Gao Card 4231, item_db_etc.yml:5537, monster 1900)', () => {
+    expect(effects('bonus2 bAddDefMonster,1899,50; bonus2 bAddDefMonster,1900,50;')).toEqual([
+      { kind: 'damageReductionFromMonster', mobId: 1899, percent: 50 }
+    ])
+    // Elder Card 4251, item_db_etc.yml:5794-: monster 1900 again, on the damage side.
+    expect(effects('bonus2 bAddDamageClass,1900,40;')).toEqual([])
+  })
+
+  it('records what it ignored and why, with the statement text', () => {
+    const atk = translateScript('bonus bStr,1; bonus bAtkRate,5;', ctx)
+    expect(atk.untranslated).toEqual([])
+    expect(atk.ignored).toEqual([
+      { statement: 'bonus bAtkRate,5;', reason: 'bAtkRate does nothing on a Pre-Renewal server, pc.cpp:4037-4044' }
+    ])
+    const mob = translateScript('bonus2 bAddDamageClass,99999,40;', ctx)
+    expect(mob.untranslated).toEqual([])
+    expect(mob.effects).toEqual([])
+    expect(mob.ignored).toEqual([
+      { statement: 'bonus2 bAddDamageClass,99999,40;', reason: 'monster 99999 is not in the Pre-Renewal monster database' }
+    ])
+    expect(translateScript('bonus bStr,1;', ctx).ignored).toEqual([])
+  })
+
+  it('reads a weapon type kept in a variable (LV5 Adrenaline Scroll 12220, item_db_usable.yml:4972)', () => {
+    const script = `set .@type,getiteminfo(getequipid(EQI_HAND_R), ITEMINFO_VIEW);
+      if (.@type == W_1HAXE || .@type == W_2HAXE || .@type == W_MACE) {
+         skilleffect "BS_ADRENALINE",0;
+         sc_start SC_ADRENALINE,150000,5;
+      }`
+    expect(effects(script)).toMatchObject([
+      {
+        kind: 'startStatus',
+        status: 'Adrenaline',
+        durationMs: 150000,
+        values: [5],
+        when: { kind: 'any', of: [{ kind: 'weaponType', types: ['1hAxe'] }, { kind: 'weaponType', types: ['2hAxe'] }, { kind: 'weaponType', types: ['Mace'] }] }
+      }
+    ])
+  })
+
+  it('knows the element constants (Elemental Converter 14539, item_db_usable.yml:21001)', () => {
+    expect(effects('sc_start4 SC_ELEMENTALCHANGE,1800000,1,Ele_Dark,1,0;')).toMatchObject([
+      { kind: 'startStatus', status: 'Elementalchange', durationMs: 1800000, values: [1, 7, 1, 0] }
+    ])
+  })
+
   it('reports only the statements it cannot translate', () => {
     expect(translateScript('bonus bStr,1; bonus bNoSuchThing,2; callfunc "F_Thing"; bonus bAgi,1;', ctx)).toEqual({
       effects: [
         { kind: 'stat', stat: 'str', value: 1 },
         { kind: 'stat', stat: 'agi', value: 1 }
       ],
-      untranslated: ['bonus bNoSuchThing,2;', 'callfunc "F_Thing";']
+      untranslated: ['bonus bNoSuchThing,2;', 'callfunc "F_Thing";'],
+      ignored: []
     })
     // A condition it cannot read takes the whole if statement with it, never just the condition.
     expect(translateScript('if (checkmadogear()) { bonus bStr,1; }', ctx)).toEqual({
       effects: [],
-      untranslated: ['if (checkmadogear()) { bonus bStr,1; }']
+      untranslated: ['if (checkmadogear()) { bonus bStr,1; }'],
+      ignored: []
     })
     // A stored random number cannot be expressed, and neither can anything that reads it.
     expect(translateScript('.@r = rand(1,3); if (.@r == 1) getitem 501,1;', ctx).untranslated).toHaveLength(2)
-    expect(translateScript('bonus bStr,', ctx)).toEqual({ effects: [], untranslated: ['bonus bStr,'] })
+    expect(translateScript('bonus bStr,', ctx)).toEqual({ effects: [], untranslated: ['bonus bStr,'], ignored: [] })
     expect(translateScript('bonus2 bAddRace,RC_Unknown,5; skill "NO_SKILL",1;', ctx).untranslated).toHaveLength(2)
   })
 })

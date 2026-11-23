@@ -27,7 +27,14 @@ export function importCombos(ref: Reference, report: Report, ctx: ScriptContext)
     const script = str(row, 'Script', '').trim()
     const translation = translateScript(script, ctx)
     for (const statement of translation.untranslated) report.warn('combo-script-untranslated', file, label, statement)
-    combos.push({ sets, script, effects: translation.effects, fullyTranslated: translation.untranslated.length === 0 })
+    for (const { statement, reason } of translation.ignored) report.warn('combo-script-no-effect', file, label, `${statement} (${reason})`)
+    combos.push({
+      sets,
+      script,
+      effects: translation.effects,
+      fullyTranslated: translation.untranslated.length === 0,
+      hasInactiveEffects: translation.effects.some((e) => e.kind === 'timedBonus')
+    })
   })
 
   const translated = combos.filter((c) => c.fullyTranslated).length

@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Item, ItemCombo, RefineTable } from '@ro-idle/game-data'
 import { importCombos } from './combos.ts'
+import { importPets } from './companions.ts'
 import { importItems, type ItemImport } from './items.ts'
 import { buildNameIndex } from './names.ts'
 import { openReference } from './reference.ts'
@@ -20,6 +21,7 @@ beforeAll(() => {
   const ctx = scriptContext(ref)
   result = importItems(ref, report, ctx)
   combos = importCombos(ref, report, ctx)
+  importPets(ref, report, ctx)
   refine = importRefine(ref, report, ctx.items)
 }, 120_000)
 
@@ -67,6 +69,13 @@ describe('items', () => {
     expect(guarded.length).toBeGreaterThan(0)
     expect(JSON.stringify(guarded[0]?.when)).toContain('"kind":"skillLevel"')
     expect(conditional?.fullyTranslated).toBe(true)
+  })
+
+  it('marks items whose timed bonus (autobonus) is translated but not active yet', () => {
+    const timed = result.items.filter((i) => [...i.effects, ...i.equipEffects, ...i.unequipEffects].some((e) => e.kind === 'timedBonus'))
+    expect(timed.length).toBeGreaterThan(20)
+    expect(timed.every((i) => i.hasInactiveEffects)).toBe(true)
+    expect(result.items.filter((i) => i.hasInactiveEffects)).toHaveLength(timed.length)
   })
 
   it('turns refine-based values into formulas', () => {
@@ -122,7 +131,52 @@ describe('a script statement the translator does not know (Review Focus 2)', () 
   })
 })
 
+describe('ignored script statements', () => {
+  it('warns once for a fixture script naming monster 99999 and keeps the item fully translated', () => {
+    const fixture = fixtureReference({
+      'db/item_db.yml': [
+        'Header:', '  Type: ITEM_DB', '  Version: 3', 'Body:', '  - Id: 4999', '    AegisName: Typo_Card', '    Name: Typo Card', '    Type: Card',
+        '    Script: |', '      bonus bStr,1;', '      bonus2 bAddDamageClass,99999,40;', ''
+      ].join('\n')
+    })
+    const fixtureReport = new Report()
+    const empty = buildNameIndex([])
+    const imported = importItems(fixture, fixtureReport, { items: empty, mobs: empty, skills: empty, status: () => null })
+    expect(imported.items[0]?.fullyTranslated).toBe(true)
+    expect(fixtureReport.toJson().entries).toEqual([
+      {
+        kind: 'item-script-no-effect',
+        file: 'db/item_db.yml',
+        id: 4999,
+        detail: 'Script: bonus2 bAddDamageClass,99999,40; (monster 99999 is not in the Pre-Renewal monster database)'
+      }
+    ])
+  })
+
+  it('names each bonus on a missing monster or a Renewal-only bonus once (4231, 4251, and 2796/2797 on monsters 2048/2050), and keeps the item fully translated', () => {
+    const noEffect = (kind: string): { id: unknown; detail: string }[] => report.ofKind(kind).map((e) => ({ id: e.id, detail: e.detail }))
+    const items = noEffect('item-script-no-effect')
+    expect(items.map((e) => e.id).sort()).toEqual([2796, 2797, 4231, 4251])
+    expect(items.find((e) => e.id === 4231)?.detail).toContain('monster 1900 is not in the Pre-Renewal monster database')
+    expect(items.find((e) => e.id === 4251)?.detail).toContain('bonus2 bAddDamageClass,1900')
+    expect(item('Increase_Soil_Card')?.fullyTranslated).toBe(true)
+    expect(noEffect('pet-script-no-effect')).toHaveLength(3)
+    expect(noEffect('pet-script-no-effect')[0]?.detail).toContain('bAtkRate does nothing on a Pre-Renewal server, pc.cpp:4037-4044')
+    const comboWarnings = noEffect('combo-script-no-effect')
+    expect(comboWarnings).toHaveLength(1)
+    expect(comboWarnings[0]?.id).toBe('combo 99')
+  })
+})
+
 describe('combos and refine', () => {
+  it('marks combos with a timed bonus as having inactive effects (Safety Ring-style sets, e.g. 2135 + 2426)', () => {
+    const timed = combos.filter((c) => c.effects.some((e) => e.kind === 'timedBonus'))
+    expect(timed).toHaveLength(7)
+    expect(timed.every((c) => c.hasInactiveEffects)).toBe(true)
+    expect(combos.filter((c) => c.hasInactiveEffects)).toHaveLength(7)
+    expect(combos.find((c) => c.sets.some((s) => s.includes(2135) && s.includes(2426)))?.hasInactiveEffects).toBe(true)
+  })
+
   it('imports set bonuses with item ids', () => {
     expect(combos.length).toBeGreaterThan(100)
     const dragon = combos.find((c) => c.script === 'bonus2 bAddRace,RC_Dragon,5;')

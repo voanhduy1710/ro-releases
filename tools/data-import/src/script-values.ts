@@ -69,6 +69,10 @@ const NUMERIC_CONSTANTS: Record<string, number> = {
   ...Object.fromEntries(Object.entries(BF).map(([k, v]) => [`bf_${k.toLowerCase()}`, v])),
   ...Object.fromEntries(Object.entries(ATF).map(([k, v]) => [`atf_${k.toLowerCase()}`, v])),
   infinite_tick: -1,
+  // Element numbers (src/map/map.hpp ELE_*).
+  ...Object.fromEntries(
+    ['neutral', 'water', 'earth', 'fire', 'wind', 'poison', 'holy', 'dark', 'ghost', 'undead'].map((name, i) => [`ele_${name}`, i])
+  ),
   // Pet intimacy thresholds (src/map/pet.hpp).
   pet_intimate_none: 0,
   pet_intimate_awkward: 1,

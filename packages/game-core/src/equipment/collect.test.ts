@@ -143,11 +143,35 @@ describe('collectBonuses: partly translated items (Review Focus 1)', () => {
   })
 
   it('reports a partly translated card once, however many are worn', () => {
-    const card = item('Increase_Soil_Card')
+    const card = item('Incant_Samurai_Card')
     expect(data.item(card)?.fullyTranslated).toBe(false)
     const set = collect('Knight', { leftHand: { item: GUARD_SLOTTED, cards: [card] }, armor: { item: COTTON_SHIRT, cards: [card] } })
     expect(set.untranslated).toEqual([card])
-    expect(modifierFor(set, 'damageReductionFromMonster', 1285)).toBe(100)
+    // Its on-removal heal needs map flags and has no typed form; the passive part is applied (twice, two cards).
+    expect(bonusValue(set, 'hpRegenPercent')).toBe(-200)
+  })
+})
+
+describe('collectBonuses: translated but not yet active effects (Stage 6 Task 2)', () => {
+  it('skips a timed bonus (autobonus) and says the item has one, without calling it untranslated', () => {
+    const card = item('Vanberk_Card')
+    const vanberk = data.item(card)
+    expect(vanberk?.effects.some((e) => e.kind === 'timedBonus')).toBe(true)
+    expect(vanberk).toMatchObject({ fullyTranslated: true, hasInactiveEffects: true })
+    const set = collect('Knight', { leftHand: { item: GUARD_SLOTTED, cards: [card] } })
+    const without = collect('Knight', { leftHand: { item: GUARD_SLOTTED } })
+    // The plain stat bonus of the card applies; the timed one adds nothing yet.
+    expect(statBonus(set, 'agi') + statBonus(set, 'str') + statBonus(set, 'dex')).toBeGreaterThan(
+      statBonus(without, 'agi') + statBonus(without, 'str') + statBonus(without, 'dex')
+    )
+    expect(set.untranslated).toEqual([])
+    expect(set.inactive).toEqual([card])
+    expect(without.inactive).toBeUndefined()
+    expect(data.item(ANUBIS_CARD)?.hasInactiveEffects).toBe(false)
+  })
+
+  it('carries the flag on combos with a timed bonus (items 2135 + 2426)', () => {
+    expect(data.combosFor(2135).some((c) => c.hasInactiveEffects && c.sets.some((s) => s.includes(2426)))).toBe(true)
   })
 })
 
