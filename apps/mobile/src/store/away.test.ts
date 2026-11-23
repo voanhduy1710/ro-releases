@@ -40,6 +40,16 @@ describe('makeUpGap', () => {
     expect(r.reports.at(-1)).toEqual({ awayMs: 120_000, coveredMs: 120_000, done: true })
   })
 
+  it('starts a fresh summary before a long gap (stage 4 Task 7), not before a short one', async () => {
+    const r = rig()
+    const deps = { ...r.deps, beginSummary: () => void r.log.push('beginSummary') }
+    await makeUpGap(AWAY_MIN_MS - 1, deps)
+    expect(r.log).not.toContain('beginSummary')
+    await makeUpGap(60_000, deps)
+    expect(r.log.filter((line) => line === 'beginSummary')).toHaveLength(1)
+    expect(r.log.indexOf('beginSummary')).toBeLessThan(r.log.indexOf('skip 60000'))
+  })
+
   it('reports less than the time away when the budget runs out', async () => {
     const r = rig(1_000)
     await makeUpGap(33_000_000, r.deps)
@@ -59,12 +69,12 @@ describe('the notice', () => {
   it('says what was dropped when not all of the time away was calculated', () => {
     const hours = (h: number, min: number): number => h * 3_600_000 + min * 60_000
     expect(awayText({ awayMs: hours(9, 10), coveredMs: hours(6, 2), done: true })).toBe(
-      'Away 9 h 10 min, calculated 6 h 02 min — full offline progress comes in 0.2.0.'
+      'Away 9 h 10 min: 6 h 02 min of it was worked out before the 8 s time limit for the calculation; the other 3 h 08 min is dropped.'
     )
   })
 
   it('says the party carried on when all of it was', () => {
-    expect(awayText({ awayMs: 120_000.4, coveredMs: 120_000, done: true })).toBe('You were away for 2 min. Your party carried on meanwhile.')
+    expect(awayText({ awayMs: 120_000.4, coveredMs: 120_000, done: true })).toBe('You were away for 2 min. Every party carried on meanwhile.')
   })
 
   it('shows the progress while it is calculating', () => {

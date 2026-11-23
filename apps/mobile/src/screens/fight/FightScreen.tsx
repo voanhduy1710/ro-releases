@@ -6,10 +6,12 @@ import { Scroller } from '../../ui/Scroller.tsx'
 import { Window } from '../../ui/Window.tsx'
 import { colors } from '../../ui/theme.ts'
 import { ActivityBanner } from './ActivityBanner.tsx'
+import { CompactStatusGrid, usesCompactGrid } from './CompactStatusGrid.tsx'
 import { FeedLog } from './FeedLog.tsx'
 import { FightHeader } from './FightHeader.tsx'
 import { FightScene } from './FightScene.tsx'
 import { NoCharacter } from './NoCharacter.tsx'
+import { PartySwitcher } from './PartySwitcher.tsx'
 import { StatusRow } from './StatusRow.tsx'
 import { useScene } from './use-scene.ts'
 
@@ -28,15 +30,18 @@ export function FightScreen() {
         <NoCharacter />
       ) : (
         <>
+          <PartySwitcher />
           <FightHeader party={party} />
           <ActivityBanner partyId={party.id} />
           <View style={{ height: 6 }} />
           {size === null ? null : <FightScene party={party} width={size.width} scene={scene} wakes={wakes} drop={drop} />}
           <Scroller contentStyle={{ padding: 4, gap: 6 }}>
             <Window title="Party">
-              {party.members.map((id) => (
-                <StatusRow key={id} characterId={id} party={party} scene={scene} />
-              ))}
+              {usesCompactGrid(party.members.length) ? (
+                <CompactStatusGrid party={party} scene={scene} />
+              ) : (
+                party.members.map((id) => <StatusRow key={id} characterId={id} party={party} scene={scene} />)
+              )}
             </Window>
             <Window title="Log">
               <FeedLog />

@@ -1,0 +1,82 @@
+import { useMemo } from 'react'
+import { View } from 'react-native'
+import { mapDisplayName } from '../../data/map-names.ts'
+import { awayText } from '../../store/away.ts'
+import { gameStore, useGame } from '../../store/use-game.ts'
+import { Popup } from '../../ui/Popup.tsx'
+import { Scroller } from '../../ui/Scroller.tsx'
+import { Text } from '../../ui/Text.tsx'
+import { colors } from '../../ui/theme.ts'
+import { awaySummaryRows, type AwayPartyRow } from './summary-text.ts'
+
+/** Whether a party's row has anything to say: any exp (base or job, gained or lost), level, kill, drop, trip, death, zeny or alert. */
+export function didSomething(row: AwayPartyRow): boolean {
+  return (
+    row.kills !== 0 ||
+    row.expTotal.base !== 0 ||
+    row.expTotal.job !== 0 ||
+    row.levels.length > 0 ||
+    row.drops.length > 0 ||
+    row.townTrips !== 0 ||
+    row.deaths !== 0 ||
+    row.wipes !== 0 ||
+    row.zenyEarned !== 0 ||
+    row.zenySpent !== 0 ||
+    row.flagged
+  )
+}
+
+/** One party's block: its name, then the summary's lines; a party that was held or could not restock is drawn red. */
+function PartyBlock({ row, first }: { row: AwayPartyRow; first: boolean }) {
+  return (
+    <View
+      testID={`away-${row.partyId}`}
+      style={{ paddingVertical: 6, borderTopWidth: first ? 0 : 1, borderTopColor: colors.line, ...(row.flagged && { borderLeftWidth: 3, borderLeftColor: colors.bad, paddingLeft: 6 }) }}
+    >
+      <Text kind="heading" tone={row.flagged ? 'bad' : 'normal'}>
+        {row.name}
+      </Text>
+      {row.lines.map((line, index) => (
+        <Text key={index} kind="small" tone={row.alerts.some((alert) => alert.text === line) ? 'bad' : 'normal'}>
+          {line}
+        </Text>
+      ))}
+    </View>
+  )
+}
+
+/**
+ * Stage 4 Task 7, "While you were away": shown while time away is being made up (it cannot be closed before that is
+ * done), then the summary per party - exp, levels gained, the ten best drops, trips, deaths - with a hold in red.
+ * Closing it lets the game run on.
+ */
+export function AwaySummary() {
+  const away = useGame((store) => store.away)
+  const summary = useGame((store) => store.awaySummary)
+  const done = away?.done === true
+  const rows = useMemo(
+    () => (done && summary !== null ? awaySummaryRows(summary, gameStore.getState().state, gameStore.getState().data, mapDisplayName) : []),
+    [done, summary]
+  )
+  if (away === null) return null
+  const close = (): void => {
+    if (away.done) gameStore.getState().setAway(null)
+  }
+  const busy = rows.filter(didSomething)
+  return (
+    <Popup visible title="While you were away" onRequestClose={close} buttons={[{ label: 'OK', onPress: close, disabled: !away.done }]}>
+      <Text>{awayText(away)}</Text>
+      {done && summary !== null ? (
+        <Scroller style={{ flexGrow: 0, flexShrink: 1, flexBasis: 'auto', maxHeight: 380, marginTop: 6 }}>
+          {busy.length === 0 ? (
+            <Text kind="small" tone="muted">
+              No party gained anything.
+            </Text>
+          ) : (
+            busy.map((row, index) => <PartyBlock key={row.partyId} row={row} first={index === 0} />)
+          )}
+        </Scroller>
+      ) : null}
+    </Popup>
+  )
+}

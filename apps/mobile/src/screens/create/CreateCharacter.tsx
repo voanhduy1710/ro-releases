@@ -146,7 +146,7 @@ export function CreateCharacter() {
 
               <Window title="Build plan" variant="b">
                 <Text kind="small" tone="muted" style={{ marginBottom: 4 }}>
-                  Spends stat and skill points at each level up. It can be changed later on the Character screen.
+                  Spends stat and skill points at each level up. It can be changed later in the Party tab's roster.
                 </Text>
                 {presetRows().map((row, index, rows) => (
                   <ListRow
@@ -168,7 +168,7 @@ export function CreateCharacter() {
                   />
                 ))}
                 {preset === null ? (
-                  <Text kind="small" tone={touched ? 'bad' : 'muted'} style={{ marginTop: 4 }}>
+                  <Text kind="small" tone="muted" style={{ marginTop: 4 }}>
                     {presetProblem(preset)}
                   </Text>
                 ) : null}

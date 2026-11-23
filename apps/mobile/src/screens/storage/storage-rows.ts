@@ -148,15 +148,18 @@ export interface StorageView {
   filter: StorageFilter
   sort: StorageSort
   query: string
+  /** Turns the sort round (stage 4 Task 8's filter bar); left out: the sort's own direction. */
+  reversed?: boolean
 }
 
 /** The rows of the Items tab: filtered by tab, narrowed by the search text (name or card name), and sorted. */
-export function storageRows(rows: readonly StorageRow[], { filter, sort, query }: StorageView): StorageRow[] {
+export function storageRows(rows: readonly StorageRow[], { filter, sort, query, reversed = false }: StorageView): StorageRow[] {
   const needle = query.trim().toLowerCase()
+  const order = compare[sort]
   return rows
     .filter((row) => filter === 'all' || row.filter === filter)
     .filter((row) => needle === '' || row.name.toLowerCase().includes(needle) || row.cards.some((card) => card.toLowerCase().includes(needle)))
-    .sort(compare[sort])
+    .sort(reversed ? (a, b) => order(b, a) : order)
 }
 
 /** One line of the Shop tab. */

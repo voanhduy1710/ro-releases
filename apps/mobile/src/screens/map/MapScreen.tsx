@@ -20,9 +20,12 @@ const data = getGameData()
  * The Party tab in this stage: where the party is and what it is doing, then the farmable maps (reachable ones
  * first, nearest first) with a search box. A tap on a map opens its details and the Go here button.
  */
-export function MapScreen() {
+export function MapScreen({ partyId: chosenId }: { partyId?: string } = {}) {
   const insets = useSafeAreaInsets()
-  const party = useWatchedParty()
+  // Stage 4 Task 9: a party's page opens this for that party (`partyId`) without changing the watched one.
+  const watched = useWatchedParty()
+  const chosen = useGame((store) => (chosenId === undefined ? undefined : store.state.parties[chosenId]))
+  const party = chosenId === undefined ? watched : chosen
   const partyId = party?.id ?? null
   const members = party?.members
   // Strings and numbers, so the list is worked out again only when the party moves a map or the leader levels.

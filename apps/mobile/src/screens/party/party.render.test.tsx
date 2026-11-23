@@ -1,0 +1,200 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { buildPlanPreset, type Command } from '@ro-idle/game-core'
+import type { StoreApi } from 'zustand/vanilla'
+import type { GameStore } from '../../store/game-store.ts'
+
+const runtime = vi.hoisted(() => ({ store: null as StoreApi<GameStore> | null, commands: [] as Command[], routes: [] as string[] }))
+vi.mock('../../store/use-game.ts', async () => {
+  const { useStore } = await import('zustand')
+  const useGame = <T,>(selector: (store: GameStore) => T): T => useStore(runtime.store!, selector)
+  return {
+    gameStore: { getState: () => runtime.store!.getState() },
+    useGame,
+    useCharacter: (id: string) => useGame((store) => store.state.characters[id]),
+    useParty: (id: string) => useGame((store) => store.state.parties[id]),
+    useWatchedParty: () => useGame((store) => (store.watchPartyId === null ? undefined : store.state.parties[store.watchPartyId])),
+    dispatch: (command: Command) => {
+      runtime.commands.push(command)
+      return runtime.store!.getState().dispatch(command)
+    }
+  }
+})
+vi.mock('expo-router', () => ({
+  useRouter: () => ({ push: (route: string) => runtime.routes.push(route), replace: (route: string) => runtime.routes.push(route), back: () => {}, canGoBack: () => false })
+}))
+vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
+vi.mock('../../data/asset-index.ts', () => ({
+  assetIndex: {
+    bodySheet: () => null,
+    headSheet: () => null,
+    monsterSheet: () => null,
+    itemIcon: () => null,
+    skillIcon: () => null,
+    uiPiece: (name: string) => ({ source: { uri: `https://assets.invalid/${name}.png` }, width: 4, height: 4 }),
+    mapDisplayName: (map: string) => (map === 'prt_fild08' ? 'Prontera Field 08' : map)
+  }
+}))
+vi.mock('../../render/SpriteCanvas.tsx', () => ({ SpriteCanvas: () => null, spriteNowMs: () => 0 }))
+vi.mock('../../ui/art.tsx', async () => ({
+  ...(await vi.importActual('../../ui/art.tsx')),
+  useBoxSize: () => ({ size: { width: 200, height: 20 }, onLayout: () => {} })
+}))
+
+import { getGameData } from '../../data/game-data.ts'
+import { createGameStore } from '../../store/game-store.ts'
+import { PartyTabScreen } from './PartyTabScreen.tsx'
+
+const data = getGameData()
+const make = (name: string): Command => ({ kind: 'createCharacter', name, gender: 'Male', hair: { style: 1, color: 0 } })
+
+beforeEach(() => {
+  runtime.store = createGameStore(data, 7)
+  runtime.commands.length = 0
+  runtime.routes.length = 0
+  for (const name of ['Ann', 'Bob']) runtime.store.getState().dispatch(make(name))
+  runtime.store.getState().dispatch({ kind: 'setPartyMap', partyId: 'p1', map: 'prt_fild08' })
+})
+afterEach(cleanup)
+
+const state = () => runtime.store!.getState().state
+const click = (testId: string) => fireEvent.click(screen.getByTestId(testId))
+
+describe('Party tab (stage 4 Task 9)', () => {
+  it('lists the parties with the map as readable name + code; a held party reads red and can be resumed', () => {
+    const before = state()
+    runtime.store!.getState().replaceState({ ...before, parties: { ...before.parties, p2: { ...before.parties.p2!, activity: { kind: 'held', reason: 'wipes' } } } })
+    render(<PartyTabScreen />)
+    expect(screen.getByTestId('party-row-p1').textContent).toContain('Prontera Field 08 (prt_fild08)')
+    expect(screen.getByTestId('party-row-p2').textContent).toContain('Held: defeated three times in a row')
+    click('party-row-p2')
+    click('resume')
+    expect(runtime.commands).toEqual([{ kind: 'resumeParty', partyId: 'p2' }])
+    expect(state().parties.p2?.activity.kind).not.toBe('held')
+  })
+
+  it('creates a party, renames it, adds and removes a member, switches Kafra and disbands it', () => {
+    render(<PartyTabScreen />)
+    fireEvent.change(screen.getByTestId('new-party-name'), { target: { value: 'Farmers' } })
+    click('create-party')
+    expect(runtime.commands.at(-1)).toEqual({ kind: 'createParty', name: 'Farmers' })
+    click('party-row-p3')
+
+    fireEvent.change(screen.getByTestId('party-name'), { target: { value: 'Hunters' } })
+    click('rename')
+    expect(runtime.commands.at(-1)).toEqual({ kind: 'renameParty', partyId: 'p3', name: 'Hunters' })
+    expect(state().parties.p3?.name).toBe('Hunters')
+
+    click('add-member')
+    click('pick-c2')
+    expect(runtime.commands.at(-1)).toEqual({ kind: 'assignToParty', characterId: 'c2', partyId: 'p3' })
+    expect(state().parties.p3?.members).toEqual(['c2'])
+    click('remove-c2')
+    expect(runtime.commands.at(-1)).toEqual({ kind: 'assignToParty', characterId: 'c2', partyId: null })
+
+    const kafra = state().parties.p3!.useKafra
+    click('kafra')
+    expect(runtime.commands.at(-1)).toEqual({ kind: 'setPartyOptions', partyId: 'p3', useKafra: !kafra })
+
+    click('disband')
+    fireEvent.click(screen.getByRole('button', { name: 'Disband' }))
+    expect(runtime.commands.at(-1)).toEqual({ kind: 'disbandParty', partyId: 'p3' })
+    expect(state().parties.p3).toBeUndefined()
+    // Back on the list.
+    expect(screen.getByTestId('party-row-p1')).toBeTruthy()
+  })
+
+  it('Choose map opens the map picker for that party without changing the watched one; Watch sends no command', () => {
+    render(<PartyTabScreen />)
+    click('party-row-p2')
+    click('choose-map')
+    expect(screen.getByTestId('map-search')).toBeTruthy()
+    expect(runtime.store!.getState().watchPartyId).toBe('p1')
+    expect(screen.getAllByText(/Bob/).length).toBeGreaterThan(0) // p2 is Bob's own party
+    // Back on Parties, the page of p2 is still open.
+    fireEvent.click(screen.getByRole('tab', { name: 'Parties' }))
+    click('watch')
+    expect(runtime.store!.getState().watchPartyId).toBe('p2')
+    expect(runtime.commands).toEqual([])
+  })
+
+  it('asks before moving a member out of a party that is fighting (the fight ends with no reward)', () => {
+    // Play the watched party until a fight is on.
+    for (let n = 0; n < 2_000 && state().parties.p1?.encounter === null; n++) runtime.store!.getState().step(500)
+    expect(state().parties.p1?.encounter).not.toBeNull()
+    render(<PartyTabScreen />)
+    click('party-row-p1')
+    click('remove-c1')
+    expect(runtime.commands).toEqual([])
+    expect(screen.getByText(/^Moving Ann ends the running fight of .* with no reward/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Move' }))
+    expect(runtime.commands).toEqual([{ kind: 'assignToParty', characterId: 'c1', partyId: null }])
+  })
+})
+
+describe('Roster (stage 4 Task 9)', () => {
+  it('shows the characters, the free and locked slots, buys a slot and opens creation from a free one', () => {
+    render(<PartyTabScreen />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Roster' }))
+    expect(screen.getByTestId('roster-c1').textContent).toContain('Ann')
+    expect(screen.getAllByTestId('roster-open')).toHaveLength(10)
+    expect(screen.getAllByTestId('roster-locked')).toHaveLength(17)
+    expect(screen.getByTestId('roster-buyable').textContent).toContain('1,000,000 z')
+
+    click('buy-slot')
+    expect(screen.getByText(/the purse holds only 0 z/)).toBeTruthy()
+    expect(runtime.commands).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Buy for 1,000,000 z' }))
+    expect(runtime.commands).toEqual([{ kind: 'buySlot' }])
+    expect(state().account.slots).toBe(12) // not enough zeny: refused, nothing changed
+
+    runtime.store!.getState().dispatch({ kind: 'setDebug', on: true })
+    runtime.store!.getState().dispatch({ kind: 'debugGiveZeny', amount: 1_000_000 })
+    click('buy-slot')
+    expect(screen.getByText('A slot costs 1,000,000 z. Zeny left after: 0 z.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Buy for 1,000,000 z' }))
+    expect(state().account.slots).toBe(13)
+
+    fireEvent.click(screen.getAllByTestId('roster-open')[0]!)
+    expect(runtime.routes).toEqual(['/create'])
+  })
+
+  it('moves a character to another party and deletes one only after its name is typed', () => {
+    render(<PartyTabScreen />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Roster' }))
+    click('roster-c2')
+    click('move-p1')
+    expect(runtime.commands.at(-1)).toEqual({ kind: 'assignToParty', characterId: 'c2', partyId: 'p1' })
+    click('open-delete')
+    const del = screen.getByRole('button', { name: 'Delete' })
+    fireEvent.click(del)
+    expect(state().characters.c2).toBeDefined()
+    fireEvent.change(screen.getByTestId('delete-name'), { target: { value: 'Bob' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(runtime.commands.at(-1)).toEqual({ kind: 'deleteCharacter', characterId: 'c2' })
+    expect(state().characters.c2).toBeUndefined()
+  })
+
+  it('build plan editor: a preset, a step moved, and a copy from another character', () => {
+    render(<PartyTabScreen />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Roster' }))
+    click('roster-c1')
+    click('open-plan')
+    fireEvent.click(screen.getByRole('tab', { name: 'Presets' }))
+    click('plan-preset-mage')
+    expect(runtime.commands.at(-1)).toEqual({ kind: 'setBuildPlan', characterId: 'c1', plan: buildPlanPreset('mage') })
+    expect(state().characters.c1?.buildPlan).toEqual(buildPlanPreset('mage'))
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Steps' }))
+    click('down-stats-0')
+    const moved = state().characters.c1!.buildPlan.stats
+    expect(moved[0]).toEqual(buildPlanPreset('mage')!.stats[1])
+    expect(moved[1]).toEqual(buildPlanPreset('mage')!.stats[0])
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Copy from' }))
+    click('copy-from-c2')
+    expect(runtime.commands.at(-1)).toEqual({ kind: 'copyBuildPlan', fromCharacterId: 'c2', toCharacterId: 'c1' })
+    expect(state().characters.c1?.buildPlan).toEqual(state().characters.c2?.buildPlan)
+  })
+})

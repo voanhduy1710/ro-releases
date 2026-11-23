@@ -5,7 +5,8 @@ import { DamageNumber } from '../../render/DamageNumber.tsx'
 import { SpriteCanvas, type SpriteSpec, spriteNowMs } from '../../render/SpriteCanvas.tsx'
 import { useGame } from '../../store/use-game.ts'
 import { Gauge } from '../../ui/Gauge.tsx'
-import { MEMBER_HEIGHT, SCENE_HEIGHT, SPRITE_SCALE, backgroundFor, memberSpots, monsterHeight, monsterSpots } from './scene-layout.ts'
+import { fightLayout } from './fight-layout.ts'
+import { MEMBER_HEIGHT, SCENE_HEIGHT, SPRITE_SCALE, backgroundFor, monsterHeight } from './scene-layout.ts'
 import { type Scene, monsterShown, poseAt } from './scene-model.ts'
 import { bodySheetOf, headSheetOf, monsterSheetOf } from './sheets.ts'
 import { useAppearances } from './use-appearances.ts'
@@ -46,8 +47,10 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
 
   const view = useMemo(() => {
     const nowMs = spriteNowMs()
-    const monsterAt = monsterSpots(scene.monsters.length, width)
-    const memberAt = memberSpots(appearances.length, width, SCENE_HEIGHT)
+    // Stage 4 Task 9: up to 12 a side in two rows, drawn smaller as the crowd grows.
+    const layout = fightLayout(appearances.length, scene.monsters.length, width, SCENE_HEIGHT)
+    const monsterAt = layout.monsters
+    const memberAt = layout.players
     const rest = restingGroup(party, scene, nowMs)
     const sprites: SpriteSpec[] = []
     const bars: { key: string; x: number; y: number; hp: number; max: number }[] = []
@@ -65,11 +68,11 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
         facing: MONSTER_FACING,
         x: spot.x,
         y: spot.y,
-        scale: SPRITE_SCALE,
+        scale: SPRITE_SCALE * spot.scale,
         startedAtMs: pose.startedAtMs,
         ...(pose.durationMs === null ? {} : { durationMs: pose.durationMs })
       })
-      if (monster.hp > 0) bars.push({ key: monster.id, x: spot.x, y: Math.max(3, spot.y - monsterHeight(mob.size) - 14), hp: monster.hp, max: monster.maxHp })
+      if (monster.hp > 0) bars.push({ key: monster.id, x: spot.x, y: Math.max(3, spot.y - monsterHeight(mob.size) * spot.scale - 14), hp: monster.hp, max: monster.maxHp })
     })
 
     appearances.forEach((who, at) => {
@@ -84,8 +87,8 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
         group: pose.group,
         facing: MEMBER_FACING,
         x: spot.x,
-        y: pose.group === 'die' ? spot.y - FALLEN_LIFT : spot.y,
-        scale: SPRITE_SCALE,
+        y: pose.group === 'die' ? spot.y - FALLEN_LIFT * spot.scale : spot.y,
+        scale: SPRITE_SCALE * spot.scale,
         startedAtMs: pose.startedAtMs,
         ...(pose.durationMs === null ? {} : { durationMs: pose.durationMs })
       })
@@ -100,11 +103,11 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
     if (at >= 0) {
       const spot = view.monsterAt[at]
       const mob = data.mob(scene.monsters[at]?.mobId ?? 0)
-      return spot === undefined ? null : { x: spot.x + jitter, y: spot.y - monsterHeight(mob?.size ?? 'Medium') - 6 }
+      return spot === undefined ? null : { x: spot.x + jitter, y: spot.y - monsterHeight(mob?.size ?? 'Medium') * spot.scale - 6 }
     }
     const memberAt = appearances.findIndex((one) => one.id === targetId)
     const spot = view.memberAt[memberAt]
-    return spot === undefined ? null : { x: spot.x + jitter, y: spot.y - MEMBER_HEIGHT * 0.7 }
+    return spot === undefined ? null : { x: spot.x + jitter, y: spot.y - MEMBER_HEIGHT * spot.scale * 0.7 }
   }
 
   return (

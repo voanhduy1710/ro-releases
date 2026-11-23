@@ -30,7 +30,9 @@ const appLoop = createGameLoop({
   makeUpGap: (gapMs) =>
     makeUpGap(gapMs, {
       step: timedStep,
-      skip: (gameMs) => gameStore.getState().skip(gameMs),
+      // Stage 4 Task 7: the same state as `skip`, plus the summary the away dialog shows.
+      skip: (gameMs) => gameStore.getState().catchUpSkip(gameMs),
+      beginSummary: () => gameStore.getState().beginAwaySummary(),
       clearFeed: () => gameStore.getState().clearFeed(),
       setAway: (away) => gameStore.getState().setAway(away),
       nowMs: () => performance.now(),

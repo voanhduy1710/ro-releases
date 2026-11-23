@@ -1,4 +1,4 @@
-import { runCatchUp, type CatchUpDeps } from './catch-up.ts'
+import { CATCHUP_REAL_BUDGET_MS, runCatchUp, type CatchUpDeps } from './catch-up.ts'
 import type { AwayReport } from './game-store.ts'
 
 /**
@@ -12,6 +12,8 @@ export interface AwayDeps extends CatchUpDeps {
   step(realDtMs: number): void
   clearFeed(): void
   setAway(away: AwayReport | null): void
+  /** Starts an empty summary of what the parties do in this time away (stage 4 Task 7); left out: none is kept. */
+  beginSummary?(): void
 }
 
 /**
@@ -23,6 +25,7 @@ export async function makeUpGap(gapMs: number, deps: AwayDeps): Promise<void> {
     deps.step(gapMs)
     return
   }
+  deps.beginSummary?.()
   deps.setAway({ awayMs: gapMs, coveredMs: 0, done: false })
   const { coveredMs } = await runCatchUp(gapMs, (doneMs) => deps.setAway({ awayMs: gapMs, coveredMs: doneMs, done: false }), deps)
   // The events in the feed are from before the gap; nothing connects them to what the state shows now.
@@ -42,11 +45,15 @@ export function durationText(ms: number): string {
   return `${Math.floor(hours / 24)} d ${two(hours % 24)} h`
 }
 
-/** The notice's sentence. When the budget ran out it says how much was dropped, and that this is a stand-in. */
+/**
+ * The notice's sentence. When the calculation's real-time budget (`CATCHUP_REAL_BUDGET_MS`) ran out before the whole
+ * gap was worked out, it says so: how much was covered out of how much, and that the rest is dropped.
+ */
 export function awayText(away: AwayReport): string {
   if (!away.done) return `Away ${durationText(away.awayMs)}. Calculating: ${durationText(away.coveredMs)} done…`
-  if (away.coveredMs < Math.floor(away.awayMs)) {
-    return `Away ${durationText(away.awayMs)}, calculated ${durationText(away.coveredMs)} — full offline progress comes in 0.2.0.`
+  const total = Math.floor(away.awayMs)
+  if (away.coveredMs < total) {
+    return `Away ${durationText(away.awayMs)}: ${durationText(away.coveredMs)} of it was worked out before the ${CATCHUP_REAL_BUDGET_MS / 1_000} s time limit for the calculation; the other ${durationText(total - away.coveredMs)} is dropped.`
   }
-  return `You were away for ${durationText(away.awayMs)}. Your party carried on meanwhile.`
+  return `You were away for ${durationText(away.awayMs)}. Every party carried on meanwhile.`
 }

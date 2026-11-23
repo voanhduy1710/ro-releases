@@ -3,18 +3,18 @@ import { FlatList, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { getGameData } from '../../data/game-data.ts'
 import { gameStore, useGame } from '../../store/use-game.ts'
-import { Button } from '../../ui/Button.tsx'
 import { Tabs } from '../../ui/Tabs.tsx'
 import { Text } from '../../ui/Text.tsx'
-import { TextField } from '../../ui/TextField.tsx'
 import { colors } from '../../ui/theme.ts'
+import { ruleCandidates } from './auto-sell-draft.ts'
+import { AutoSellRules } from './AutoSellRules.tsx'
+import { FilterBar } from './FilterBar.tsx'
 import { ItemPopup } from './ItemPopup.tsx'
+import { PieceDetail } from './PieceDetail.tsx'
 import { ROW_HEIGHT, StorageRowItem } from './StorageRowItem.tsx'
 import {
   FILTERS,
-  SORTS,
   allRows,
-  nextSort,
   shopRows,
   storageRows,
   wornPieceIds,
@@ -41,9 +41,11 @@ interface Line {
 
 /**
  * The Storage tab: the purse, then two pages. Items lists the shared storage (search, filter tabs, sort, one row
- * per stack and per piece of equipment); Shop lists everything an NPC sells. A tap opens the item with its actions.
+ * per stack and per piece of equipment); Shop lists everything an NPC sells. A tap opens the item with its actions;
+ * a piece of equipment opens its own page (refine, cards, who wears it). Stage 4 Task 8 adds the filter bar (search
+ * waits 200 ms, sort direction) and the auto-sell rules. `onOpenRoute` opens another screen (Refine, Cards).
  */
-export function StorageScreen() {
+export function StorageScreen({ onOpenRoute }: { onOpenRoute?: (route: string) => void } = {}) {
   const insets = useSafeAreaInsets()
   const zeny = useGame((store) => store.state.account.zeny)
   const storage = useGame((store) => store.state.account.storage)
@@ -53,12 +55,16 @@ export function StorageScreen() {
   const [page, setPage] = useState('items')
   const [filter, setFilter] = useState<StorageFilter>('all')
   const [sort, setSort] = useState<StorageSort>('name')
+  const [reversed, setReversed] = useState(false)
   const [query, setQuery] = useState('')
   const [pickedKey, setPickedKey] = useState<string | null>(null)
+  const [autoSell, setAutoSell] = useState(false)
+  const ruleCount = useGame((store) => store.state.account.autoSellRules.length)
 
   // Worked out again only when the storage or the worn pieces change, not on every frame of the game.
   const everything = useMemo(() => allRows(gameStore.getState().state, data), [storage, worn, pricing])
-  const itemRows = useMemo(() => storageRows(everything, { filter, sort, query }), [everything, filter, sort, query])
+  const itemRows = useMemo(() => storageRows(everything, { filter, sort, query, reversed }), [everything, filter, sort, query, reversed])
+  const candidates = useMemo(() => (autoSell ? ruleCandidates(itemRows) : []), [autoSell, itemRows])
   const buyRows = useMemo(() => (page === 'shop' ? shopRows(gameStore.getState().state, data, { filter, query }) : []), [page, filter, query, zeny, pricing])
   const lines: Line[] = useMemo(
     () =>
@@ -89,15 +95,18 @@ export function StorageScreen() {
       <Text kind="heading" style={{ marginBottom: 6 }}>
         Zeny: {zenyText(zeny)}
       </Text>
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 4 }}>
-        <View style={{ flex: 1 }}>
-          <TextField value={query} onChangeText={setQuery} placeholder={page === 'items' ? 'Search items' : 'Search the shop'} accessibilityLabel="Search items" testID="storage-search" />
-        </View>
-        {page === 'items' ? (
-          <Button label={`Sort: ${SORTS.find((entry) => entry.key === sort)?.label ?? ''}`} onPress={() => setSort(nextSort(sort))} minWidth={110} testID="storage-sort" />
-        ) : null}
-      </View>
-      <Tabs tabs={FILTERS.map(({ key, label }) => ({ key, label }))} activeKey={filter} onSelect={(key) => setFilter(key as StorageFilter)} />
+      <FilterBar
+        page={page === 'shop' ? 'shop' : 'items'}
+        onQuery={setQuery}
+        filter={filter}
+        onFilter={setFilter}
+        sort={sort}
+        onSort={setSort}
+        reversed={reversed}
+        onReversed={setReversed}
+        onAutoSell={() => setAutoSell(true)}
+        autoSellCount={ruleCount}
+      />
       <FlatList
         style={{ flex: 1, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelBorder, borderRadius: 10 }}
         data={lines}
@@ -116,7 +125,12 @@ export function StorageScreen() {
           </View>
         }
       />
-      {pickedLine !== undefined ? <ItemPopup itemId={pickedLine.itemId} row={pickedRow} onClose={() => setPickedKey(null)} /> : null}
+      {pickedLine !== undefined && pickedRow !== null && pickedRow.pieceId !== undefined ? (
+        <PieceDetail row={{ ...pickedRow, pieceId: pickedRow.pieceId }} onClose={() => setPickedKey(null)} {...(onOpenRoute !== undefined && { onOpenRoute })} />
+      ) : pickedLine !== undefined ? (
+        <ItemPopup itemId={pickedLine.itemId} row={pickedRow} onClose={() => setPickedKey(null)} />
+      ) : null}
+      <AutoSellRules visible={autoSell} onClose={() => setAutoSell(false)} candidates={candidates} filterLabel={FILTERS.find((entry) => entry.key === filter)?.label ?? 'All'} />
     </View>
   )
 }

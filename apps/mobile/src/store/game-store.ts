@@ -2,6 +2,9 @@ import {
   advance as coreAdvance,
   applyCommand as coreApplyCommand,
   createNewGame,
+  emptyCatchUpSummary,
+  stepCatchUp,
+  type CatchUpSummary,
   type Command,
   type CommandError,
   type GameData,
@@ -29,12 +32,24 @@ export interface GameStore {
   watchPartyId: PartyId | null
   /** Set while time away is being made up and until the player closes the notice. */
   away: AwayReport | null
+  /**
+   * What every party did in the time away made up so far (stage 4 Task 7), for the away dialog; null when no time
+   * away is being reported. Filled by `catchUpSkip`, emptied when the notice is closed.
+   */
+  awaySummary: CatchUpSummary | null
   /** Applies a player action now. Returns why it was refused, or null; a refused command changes nothing. */
   dispatch(command: Command): CommandError | null
   /** Plays `realDtMs` of real time with events for the watched party. Fractions of a millisecond are carried over. */
   step(realDtMs: number): void
   /** Plays whole milliseconds of game time without events: for making up time away. */
   skip(gameMs: number): void
+  /**
+   * The same as `skip` (the engine's `stepCatchUp` is `advance` with nobody watched: the very same state), and adds
+   * what the parties did to `awaySummary`. Used by the app's away path.
+   */
+  catchUpSkip(gameMs: number): void
+  /** Starts an empty `awaySummary` for a new time away. */
+  beginAwaySummary(): void
   /** Chooses the party to watch and empties the feed, which belonged to the party watched before. */
   watch(partyId: PartyId | null): void
   /** Swaps in another game (a loaded save, a new game) and empties the feed. */
@@ -76,6 +91,7 @@ export function createGameStore(
     eventCount: 0,
     watchPartyId: null,
     away: null,
+    awaySummary: null,
 
     dispatch(command) {
       const before = get()
@@ -107,6 +123,19 @@ export function createGameStore(
       set({ state: engine.advance(get().state, data, whole, [], { collectEvents: false }).state })
     },
 
+    catchUpSkip(gameMs) {
+      const whole = Math.floor(gameMs)
+      if (!(whole > 0)) return
+      const before = get()
+      const summary = before.awaySummary ?? emptyCatchUpSummary(before.state, 0)
+      const run = stepCatchUp({ state: before.state, summary, doneMs: 0, totalMs: whole }, data, whole)
+      set({ state: run.state, awaySummary: { ...run.summary, elapsedMs: summary.elapsedMs + whole } })
+    },
+
+    beginAwaySummary() {
+      set({ awaySummary: emptyCatchUpSummary(get().state, 0) })
+    },
+
     watch(partyId) {
       if (partyId === get().watchPartyId) return
       set({ watchPartyId: partyId, feed: [] })
@@ -122,7 +151,7 @@ export function createGameStore(
     },
 
     setAway(away) {
-      set({ away })
+      set(away === null ? { away, awaySummary: null } : { away })
     }
   }))
 }
