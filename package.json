@@ -15,7 +15,10 @@
     "mobile:start": "pnpm --filter @ro-idle/mobile start",
     "mobile:android": "pnpm --filter @ro-idle/mobile android",
     "mobile:web": "pnpm --filter @ro-idle/mobile web",
-    "mobile:export:web": "pnpm --filter @ro-idle/mobile export:web"
+    "mobile:export:web": "pnpm --filter @ro-idle/mobile export:web",
+    "mobile:check:web": "pnpm --filter @ro-idle/mobile check:web-export",
+    "desktop:dev": "pnpm mobile:export:web && pnpm --filter @ro-idle/desktop start",
+    "desktop:build": "node tools/release/build-desktop.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

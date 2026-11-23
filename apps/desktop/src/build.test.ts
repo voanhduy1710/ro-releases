@@ -16,6 +16,10 @@ describe('scripts/build.mjs', () => {
 
     expect(main).toMatch(/from "electron"/)
     expect(main).not.toMatch(/from "\.\.?\//) // local modules are inlined
+    // electron-updater (CommonJS) is bundled in: its require calls need a real require in the ES module.
+    expect(main).toContain('__roIdleCreateRequire(import.meta.url)')
+    // The update token placeholder is always replaced at build time (by '' when secrets/update-token.txt is missing).
+    expect(main).not.toContain('__RO_IDLE_UPDATE_TOKEN__')
 
     // A sandboxed preload can only require Electron built-ins: no ES imports, no local or Node files.
     expect(preload).not.toMatch(/^\s*import[\s{*]/m)

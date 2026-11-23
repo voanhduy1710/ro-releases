@@ -2,7 +2,7 @@ import * as fsp from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { readSave, removeSave, writeSave } from './save-files.ts'
+import { isSaveName, readSave, removeSave, removeStaleTemps, renameSave, writeSave } from './save-files.ts'
 
 let dir: string
 beforeEach(async () => {
@@ -71,5 +71,47 @@ describe('save files', () => {
   it("never reads a leftover temp file", async () => {
     await fsp.writeFile(path.join(dir, "current.json.123.tmp"), "half", "utf8")
     expect(await readSave(dir, "current")).toBeNull()
+  })
+})
+
+describe('renameSave and stale temp files (stage 7)', () => {
+  it('renames in one step, replacing the target; a missing source does nothing', async () => {
+    await writeSave(dir, 'current', 'old')
+    await writeSave(dir, 'current--2etmp', 'new')
+    await renameSave(dir, 'current--2etmp', 'current')
+    expect(await readSave(dir, 'current')).toBe('new')
+    expect(await readSave(dir, 'current--2etmp')).toBeNull()
+    await renameSave(dir, 'current--2etmp', 'current')
+    expect(await readSave(dir, 'current')).toBe('new')
+    await expect(renameSave(dir, 'current', '../x')).rejects.toThrow()
+  })
+
+  it('a rename waits for a write of the same file still under way', async () => {
+    const writing = writeSave(dir, 'a', 'text of a')
+    const renaming = renameSave(dir, 'a', 'b')
+    await Promise.all([writing, renaming])
+    expect(await readSave(dir, 'b')).toBe('text of a')
+    expect(await readSave(dir, 'a')).toBeNull()
+  })
+
+  it('removes temp files older than a minute, keeps young ones and real saves', async () => {
+    await writeSave(dir, 'current', 'save')
+    const old = 'current.json.123.abcdef.tmp'
+    const young = 'current.json.456.012345.tmp'
+    await fsp.writeFile(path.join(dir, old), '')
+    await fsp.writeFile(path.join(dir, young), '')
+    const past = new Date(Date.now() - 120_000)
+    await fsp.utimes(path.join(dir, old), past, past)
+    expect(await removeStaleTemps(dir, Date.now())).toEqual([old])
+    expect((await fsp.readdir(dir)).sort()).toEqual(['current.json', young].sort())
+    expect(await removeStaleTemps(path.join(dir, 'missing'), Date.now())).toEqual([])
+  })
+
+  it('names: [a-z0-9-], at most 64 characters, no Windows device names', () => {
+    expect(isSaveName('current--2etmp')).toBe(true)
+    expect(isSaveName('a'.repeat(64))).toBe(true)
+    expect(isSaveName('a'.repeat(65))).toBe(false)
+    for (const name of ['con', 'nul', 'aux', 'prn', 'com1', 'lpt9', '', 'A', 'a.b']) expect(isSaveName(name)).toBe(false)
+    expect(isSaveName('console')).toBe(true)
   })
 })

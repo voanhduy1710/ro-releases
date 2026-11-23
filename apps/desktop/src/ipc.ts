@@ -1,16 +1,19 @@
+import { isSaveName } from './save-files.ts'
+
 export const channels = {
   saveRead: 'save:read',
   saveWrite: 'save:write',
   saveRemove: 'save:remove',
+  saveRename: 'save:rename',
   updateCheck: 'update:check',
   updateInstall: 'update:install',
+  updateState: 'update:state',
   notify: 'notify',
   appVersion: 'app:version',
   appFlush: 'app:flush',
   appFlushed: 'app:flushed'
 } as const
 
-const NAME = /^[a-z0-9-]+$/
 // The online save table caps a save at 8,000,000 characters; allow twice that locally.
 export const MAX_SAVE_TEXT = 16_000_000
 
@@ -19,8 +22,13 @@ function fail(what: string): never {
 }
 
 export function validateName(value: unknown): string {
-  if (typeof value !== 'string' || !NAME.test(value)) fail('name')
+  if (!isSaveName(value)) fail('name')
   return value
+}
+
+export function validateSaveRename(args: unknown[]): { from: string; to: string } {
+  if (args.length !== 2) fail('argument count')
+  return { from: validateName(args[0]), to: validateName(args[1]) }
 }
 
 export function validateSaveRead(args: unknown[]): { name: string } {

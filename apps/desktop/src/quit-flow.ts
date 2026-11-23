@@ -9,6 +9,11 @@ export type QuitFlowDeps = {
 export type QuitFlow = {
   onBeforeQuit(): 'prevent' | 'allow'
   onWindowClose(): 'prevent' | 'allow'
+  /**
+   * The page has just been flushed by someone else (the updater, right before quitAndInstall): the next quit or
+   * close goes through at once, with no second flush racing the installer. Ignored while a flush is under way.
+   */
+  markFlushed(): void
 }
 
 /**
@@ -40,5 +45,11 @@ export function createQuitFlow(deps: QuitFlowDeps): QuitFlow {
     return 'prevent'
   }
 
-  return { onBeforeQuit: handle, onWindowClose: handle }
+  return {
+    onBeforeQuit: handle,
+    onWindowClose: handle,
+    markFlushed() {
+      if (state === 'idle') state = 'done'
+    }
+  }
 }

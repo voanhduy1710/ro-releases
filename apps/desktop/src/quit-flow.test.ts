@@ -82,4 +82,20 @@ describe('quit flow', () => {
     expect(s.counts()).toEqual({ quits: 1, flushes: 1 })
     expect(s.flow.onBeforeQuit()).toBe('allow')
   })
+
+  it('markFlushed: the next quit goes through at once, with no second flush and no quit() of its own', () => {
+    const { flow, counts } = setup(() => new Promise<void>(() => undefined))
+    flow.markFlushed()
+    expect(flow.onBeforeQuit()).toBe('allow')
+    expect(flow.onWindowClose()).toBe('allow')
+    expect(counts()).toEqual({ quits: 0, flushes: 0 })
+  })
+
+  it('markFlushed during a flush changes nothing', () => {
+    const { flow, counts } = setup(() => new Promise<void>(() => undefined))
+    expect(flow.onBeforeQuit()).toBe('prevent')
+    flow.markFlushed()
+    expect(flow.onBeforeQuit()).toBe('prevent')
+    expect(counts().flushes).toBe(1)
+  })
 })

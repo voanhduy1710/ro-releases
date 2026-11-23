@@ -24,7 +24,8 @@ const bridge: RoidleBridge = {
   save: {
     read: (name) => ipcRenderer.invoke('save:read', name),
     write: (name, text) => ipcRenderer.invoke('save:write', name, text),
-    remove: (name) => ipcRenderer.invoke('save:remove', name)
+    remove: (name) => ipcRenderer.invoke('save:remove', name),
+    rename: (from, to) => ipcRenderer.invoke('save:rename', from, to)
   },
   update: {
     check: () => ipcRenderer.invoke('update:check'),

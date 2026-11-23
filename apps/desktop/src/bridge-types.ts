@@ -11,6 +11,8 @@ export type RoidleBridge = {
     read(name: string): Promise<string | null>
     write(name: string, text: string): Promise<void>
     remove(name: string): Promise<void>
+    /** Renames `from` to `to` (replacing `to`) in one step; nothing when there is no `from`. */
+    rename(from: string, to: string): Promise<void>
   }
   update: {
     check(): Promise<DesktopUpdateState>

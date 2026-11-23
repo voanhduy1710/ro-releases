@@ -41,13 +41,37 @@ var** (`resolveOptions` returns the defaults without parsing argv or env; `smoke
 | `--smoke-wasm=<path>` | Dev only. `.wasm` file fetched to check its content type (default `canvaskit.wasm`). |
 | `--smoke-hold-ms=<n>` / `--smoke-timeout-ms=<n>` | Dev only. Keep the window open after the checks / give up (exit 2) after this long. |
 
-### For stage 7 Task 3 (packaging)
+### Packaging (stage 7 Task 3): the installer
 
-- Set the Electron fuses `RunAsNode` off and `EnableNodeCliInspectArguments` off: Chromium and Electron read
-  `--inspect`, `--remote-debugging-port` and `--user-data-dir` themselves, before any app code runs, so the
-  `resolveOptions` guard cannot stop them.
-- Exclude `dist/*.map` from the packaged files.
-- The packaged build reads the web export from `resources/dist` (extraResources).
+```sh
+pnpm desktop:build                  # web export + check + shell build + electron-builder (NSIS, x64, publish never)
+node tools/release/build-desktop.mjs --skip-web-export    # same, reusing apps/mobile/dist
+```
+
+Output in `apps/desktop/release/` (git-ignored): `RO-Idle-Setup-<version>.exe`, its `.blockmap`, `latest.yml` and
+`win-unpacked/RO Idle.exe`. Settings in `electron-builder.config.cjs`:
+
+- One-click NSIS installer, per user (no administrator prompt), unsigned (SmartScreen: *More info → Run anyway*).
+  Uninstalling keeps the save in `%APPDATA%\RO Idle\save\`.
+- Electron fuses: `RunAsNode` off and `EnableNodeCliInspectArguments` off (Chromium and Electron read `--inspect`,
+  `--remote-debugging-port` and `--user-data-dir` themselves, before any app code runs, so the `resolveOptions`
+  guard cannot stop them); also `NODE_OPTIONS` ignored, cookie encryption on, app loaded only from `app.asar`,
+  no extra `file://` privileges.
+- Packaged files: `package.json` and `dist/` without `*.map`. electron-updater is bundled into `dist/main.js`
+  (with a `createRequire` banner for its CommonJS `require` calls), so the app needs no `node_modules`.
+- The web export goes in as `resources/dist` (extraResources), which `main.ts` serves when packaged.
+- Icon: `build/icon.ico`, a placeholder made by `node scripts/make-icon.mjs` (no game art).
+
+Self-update (`src/updater.ts`, electron-updater, `autoDownload: false`): the feed is the private GitHub repository
+`voanhduy1710/ro-mobile-game` with a read-only token that `scripts/build.mjs` reads from
+`secrets/update-token.txt` (git-ignored) at build time and writes into `dist/main.js`. A build without that file
+works normally and its updater only says `failed: "no update token in this build"`. A development run (not
+packaged) says "updates are checked only by the installed exe". The page asks for the first check when it has
+loaded, the shell checks again every 6 hours, and More's button checks now. *Update* in the popup downloads, saves
+the game, then quits into the silent installer, which starts the new version.
+
+Not done here (needs the owner): the token file, a code-signing certificate, and the GitHub release round trip
+(`tools/release/release.mjs`, stage 7 Task 3/6).
 
 ### Smoke test (no human needed)
 

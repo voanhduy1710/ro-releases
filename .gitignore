@@ -22,6 +22,9 @@ apps/mobile/ios/
 apps/mobile/assets/game/
 apps/mobile/public/canvaskit.wasm
 
+# The exe's installer, its update files and the unpacked app (electron-builder output)
+apps/desktop/release/
+
 # Tokens, signing keys, service keys - never commit
 secrets/
 
