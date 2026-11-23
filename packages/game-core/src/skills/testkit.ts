@@ -3,17 +3,19 @@ import type {Combatant} from '../state/types.ts'
 import {statusFight} from '../statuses/test-kit.ts'
 import {createRng} from '../rng.ts'
 import type {SkillContext} from './registry.ts'
+import {loadTestData} from '../data/test-data.ts'
 
 /** Tests only: production handlers never import the disk-backed test data. */
 export function skillTest(options:{job:string;baseLevel?:number;stats?:Partial<Stats>;skills?:Record<string,number>;target?:number|Partial<Combatant>;seed?:number}) {
-  const fight=statusFight({job:options.job,baseLevel:options.baseLevel ?? 70,
-    stats:{str:1,agi:1,vit:1,int:1,dex:1,luk:1,...options.stats}},typeof options.target==='number'?options.target:1002)
+  const data=loadTestData()
   const skills:Record<number,number>={}
   for(const [name,level] of Object.entries(options.skills ?? {})){
-    const skill=fight.step.data.skillByName(name)
+    const skill=data.skillByName(name)
     if(skill===undefined) throw new Error(`Unknown fixture skill ${name}`)
     skills[skill.id]=level
   }
+  const fight=statusFight({job:options.job,baseLevel:options.baseLevel ?? 70,skills,
+    stats:{str:1,agi:1,vit:1,int:1,dex:1,luk:1,...options.stats}},typeof options.target==='number'?options.target:1002)
   fight.player.skills=skills
   fight.draft.state.characters.c1={...fight.draft.state.characters.c1!,skills}
   if(typeof options.target==='object') Object.assign(fight.monster,options.target)

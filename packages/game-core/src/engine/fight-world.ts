@@ -10,6 +10,12 @@ import { playerFighter } from './fighter.ts'
  */
 export function worldOver(draft: Draft, data: GameData): FightWorld {
   return {
+    shield(id){
+      const ch=draft.state.characters[id],pieceId=ch?.equipment.leftHand
+      if(pieceId===undefined||pieceId===ch?.equipment.rightHand)return null
+      const piece=draft.state.account.storage.pieces[pieceId],item=piece===undefined?undefined:data.item(piece.itemId)
+      return item?.type==='Armor'&&piece!==undefined?{weight:item.weight,refine:piece.refine}:null
+    },
     weaponWeight(id){
       const pieceId=draft.state.characters[id]?.equipment.rightHand
       const piece=pieceId===undefined?undefined:draft.state.account.storage.pieces[pieceId]

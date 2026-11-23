@@ -11,6 +11,7 @@ import type { GameEvent } from './events.ts'
 export type FightWorld = {
   /** Equipped weapon's reference weight (tenths), zero when unarmed. Pure state lookup. */
   weaponWeight?(characterId:string):number
+  shield?(characterId:string):{weight:number;refine:number}|null
   /** The character behind a player fighter, as it is now. */
   character(id: string): Character | undefined
   /** Zeny in the shared purse. */

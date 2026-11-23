@@ -6,7 +6,8 @@ import {applyStatus} from '../statuses/engine.ts'
 import {alliesInArea} from './area.ts'
 import {knockBack,placeZone,registerZone,removeZone,type ZoneContext} from './zones.ts'
 import {startPerformance} from './performance.ts'
-import {startStatus} from '../fight/status-changes.ts'
+import {startStatus,endStatuses} from '../fight/status-changes.ts'
+import {hasStatus} from '../statuses/engine.ts'
 import {tuning} from '../tuning.ts'
 import {fleeUnderAttack} from '../combat/hit.ts'
 import {elementFix,raceGroups} from '../combat/modifiers.ts'
@@ -39,10 +40,11 @@ export function ratioSkill(skillId:number,options:RatioOptions):void {
   }})
 }
 
-export function statusSkill(skillId:number,options:{status?:string;on?:'self'|'target'|'party';ratePer10000?(level:number):number}={}):void {
+export function statusSkill(skillId:number,options:{status?:string;on?:'self'|'target'|'party';ratePer10000?(level:number):number;toggle?:boolean}={}):void {
   registerSkill(skillId,{use(ctx){
     const name=options.status ?? ctx.skill.status
     if(name===null) return
+    if(options.toggle===true&&hasStatus(ctx.caster,name)){endStatuses(ctx.step,ctx.caster,[name]);return}
     const targets=options.on==='party'?alliesInArea(ctx.enc,ctx.caster,tuning.allyPartyRadius):options.on==='target'?(ctx.target===null?[]:[ctx.target]):[ctx.caster]
     for(const target of targets) applyStatus(ctx.step,target,name,{source:ctx.caster,level:ctx.level,durationMs:ctx.skill.duration1[ctx.level-1] ?? 0,ratePer10000:options.ratePer10000?.(ctx.level) ?? 10000})
   }})

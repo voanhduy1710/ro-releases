@@ -1,6 +1,7 @@
 import type { Stat, Stats } from '@ro-idle/game-data'
 import type { Combatant, CombatantStatus } from '../state/types.ts'
 import type { FightStep } from '../fight/world.ts'
+import type {ResolvedBonusEffect} from '../equipment/bonus-set.ts'
 
 export type StatusEndReason = 'expired' | 'removed' | 'death' | 'replaced'
 export type StatusContext = {
@@ -18,6 +19,7 @@ export type OutgoingHit = { targetId: string; amount: number; kind: 'weapon'|'ma
  * each time the fighter is worked out again. Stage 3 has only timed buffs; stage 5 adds hooks for ailments.
  */
 export type StatusHandler = {
+  bonuses?(status:CombatantStatus):ResolvedBonusEffect[]
   priority?:number
   started?(ctx:StatusContext):void
   poolPercent?(status:CombatantStatus,pool:'hp'|'sp'):number
@@ -121,6 +123,9 @@ export function statusAspdRate(statuses:Statuses):number {
 
 export function statusPoolPercent(statuses:Statuses,pool:'hp'|'sp'):number {
   let total=0;forEachActive(statuses,(handler,status)=>{total+=handler.poolPercent?.(status,pool) ?? 0});return total
+}
+export function statusBonuses(statuses:Statuses):ResolvedBonusEffect[] {
+  const bonuses:ResolvedBonusEffect[]=[];forEachActive(statuses,(handler,status)=>{bonuses.push(...(handler.bonuses?.(status) ?? []))});return bonuses
 }
 export function statusWeaponRatioBonus(statuses:Statuses):number {
   return activeFor(statuses).weaponRatio

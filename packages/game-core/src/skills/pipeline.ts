@@ -181,7 +181,10 @@ export function skillProblem(
     if (ammo === undefined || ammo.ammoType === null || !requires.ammo.includes(ammo.ammoType)) return 'ammo'
   }
 
-  if (aimOf(skill, action) === 'self') return null
+  if (aimOf(skill, action) === 'self') {
+    try{return handler.usableOn?.(caster,caster)===false?'wrongTarget':null}
+    catch{onFailure?.(skill.id);return 'handlerFailed'}
+  }
   const target = castTarget ?? pickTarget(enc, caster, data, isArea(skill,level))
   if (target === null) return 'noTarget'
   if(!canBeTargeted(enc,caster,target,(skill.splashArea[level-1] ?? 0)!==0 || skill.unit!==null,data)) return 'noTarget'
@@ -366,7 +369,7 @@ export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boo
 export function weaponHit(
   ctx: SkillContext,
   target: Combatant,
-  options: { ratioPercent: number; hitPercent?: number; flatBonus?: number;fixedDamage?:number }
+  options: { ratioPercent: number; hitPercent?: number; flatBonus?: number;fixedDamage?:number;defenseBeforeRatio?:boolean }
 ): number {
   const hit = rollToHit(ctx.caster, target, ctx.rng, options.hitPercent === undefined ? undefined : { percent: options.hitPercent })
   const use: SkillUse = {
@@ -376,7 +379,8 @@ export function weaponHit(
     hits: hitCountOf(ctx),
     element: elementOf(ctx),
     ...(options.flatBonus === undefined ? {} : { flatBonus: options.flatBonus }),
-    ...(options.fixedDamage===undefined?{}:{fixedDamage:options.fixedDamage})
+    ...(options.fixedDamage===undefined?{}:{fixedDamage:options.fixedDamage}),
+    ...(options.defenseBeforeRatio===undefined?{}:{defenseBeforeRatio:options.defenseBeforeRatio})
   }
   const dealsOnMiss = options.flatBonus !== undefined
   const damage = hit || dealsOnMiss ? physicalDamage(ctx.caster, target, { critical: false, skill: use, missed: !hit }, ctx.rng, ctx.data) : 0

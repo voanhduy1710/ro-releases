@@ -111,6 +111,9 @@ export function physicalDamageByHand(
   let left = dualLeft ? baseDamage(attacker, defender, 'left', opts.critical, rng, data) : 0
   if (fireBonus && skill === undefined) plain = right
 
+  const earlyDefense=skill?.defenseBeforeRatio===true?rollDefense(attacker,defender,rng):undefined
+  if(earlyDefense!==undefined)right=applyDefense(right,earlyDefense,'reduce')
+
   // 2. Skill ratio (100% for a normal attack), then gear that raises or lowers this one skill (5465-5489).
   const ratio=(skill?.ratioPercent ?? 100)+statusWeaponRatioBonus(attacker.statuses)
   if(ratio!==100) right=Math.trunc(right*ratio/100)
@@ -119,7 +122,8 @@ export function physicalDamageByHand(
     right = addPercent(right, -modifierFor(defender.bonuses, 'damageReductionFromSkill', skill.skillId))
   }
   // Statuses that change attack by a percentage: Provoke on the attacker (`battle_attack_sc_bonus`, 4573-4574).
-  const attackPercent = skill?.skillId===397?100:attackPercentOf(attacker)
+  const shieldSkill=skill?.skillId===251||skill?.skillId===480
+  const attackPercent = skill?.skillId===397||shieldSkill?100:attackPercentOf(attacker)
   if (attackPercent !== 100) {
     right = Math.trunc((right * attackPercent) / 100)
     left = Math.trunc((left * attackPercent) / 100)
@@ -128,20 +132,20 @@ export function physicalDamageByHand(
 
   if (right + left !== 0) {
     // 3. Defence (5625).
-    const defense = rollDefense(attacker, defender, rng)
+    const defense = earlyDefense ?? rollDefense(attacker, defender, rng)
     const modeOf = (hand: Hand) =>
       defenseMode(attacker, defender, hand, {
         critical: opts.critical,
         rightHanded,
         skillIgnoresDefense: flags.includes('IgnoreDefense')
       })
-    right = applyDefense(right, defense, modeOf('right'))
+    if(skill?.defenseBeforeRatio!==true)right = applyDefense(right, defense, modeOf('right'))
     if (dualLeft) left = applyDefense(left, defense, modeOf('left'))
     // The plain attack's number is always reduced the ordinary way (4877, 4882).
     if (fireBonus) plain = applyDefense(plain, defense, 'reduce')
 
     // 4. Refine attack of the weapon, then the floor: 1 for the right hand, 0 for the left (4903-4912).
-    if (isPlayer) {
+    if (isPlayer && !shieldSkill) {
       right += refineBonus(attacker.bonuses).weaponAtk
       if (dualLeft) left += refineBonus(attacker.bonuses).leftWeaponAtk
       plain += refineBonus(attacker.bonuses).weaponAtk
@@ -153,7 +157,7 @@ export function physicalDamageByHand(
     // 5. Mastery damage, to each hand, after the floor of 1 and before the element table
     //    (`battle_calc_attack_masteries`, 3781-3806, called at 4914). The reference floors at 1 once more (4931).
     //    None of the first-job skills is among the few that masteries skip (3393-3418).
-    if (isPlayer && skill?.skillId!==397) {
+    if (isPlayer && skill?.skillId!==397 && !shieldSkill) {
       const mastery = masteryDamage(attacker, defender, attacker.weapon.type)
       right += mastery
       plain += mastery
@@ -346,6 +350,12 @@ function baseDamage(
     if (bonus > 0) damage = addPercent(damage, bonus)
   }
   return damage
+}
+
+/** Grand Cross's physical contribution stops after DEF and weapon refine (battle.cpp:6172-6192). */
+export function hybridPhysicalDamage(attacker:Combatant,defender:Combatant,rng:Rng,data:GameData):number {
+  const base=baseDamage(attacker,defender,'right',false,rng,data)
+  return applyDefense(base,rollDefense(attacker,defender,rng),'reduce')+(attacker.kind==='player'?refineBonus(attacker.bonuses).weaponAtk:0)
 }
 
 /** `min` up to but not including `max` (`rnd() % (max − min) + min`); a critical takes `max` (battle.cpp:2570). */

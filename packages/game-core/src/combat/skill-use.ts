@@ -30,4 +30,6 @@ export type SkillUse = {
   splitAmong?: number
   /** Auto Counter uses BF_NORMAL for card conditions (counterattack.cpp:12). */
   normal?: boolean
+  defenseBeforeRatio?:boolean
+  hybridPhysical?:boolean
 }

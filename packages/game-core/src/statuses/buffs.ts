@@ -1,4 +1,5 @@
 import { registerStatus } from './registry.ts'
+import {protectionStarted,protectionEnded} from './devotion.ts'
 
 /**
  * The timed buffs of the first jobs. Each is registered under its name in `statuses.json` (the `status` field of
@@ -64,6 +65,8 @@ registerStatus(STATUS.angelus, {
  * positions. It ends after 7 hits by monsters, which the fight engine counts in `hitsLeft`.
  */
 registerStatus(STATUS.endure, {
+  started:protectionStarted,
+  end:protectionEnded,
   defenses(status, values) {
     values.mdef += status.level
   }

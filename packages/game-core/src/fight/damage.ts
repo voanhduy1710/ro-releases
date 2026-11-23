@@ -6,6 +6,7 @@ import { countAttackers, isOnPlayerSide } from './targeting.ts'
 import type { FightStep } from './world.ts'
 import { zoneHit } from '../skills/zones.ts'
 import { visitStatusHandlers, type IncomingHit } from '../statuses/registry.ts'
+import {endDevotionsFrom} from '../statuses/devotion.ts'
 
 /**
  * Takes damage off a fighter's HP and returns what it really lost: a blow cannot take more HP than is left
@@ -15,14 +16,21 @@ import { visitStatusHandlers, type IncomingHit } from '../statuses/registry.ts'
 export function hurt(step: FightStep, source: Combatant, target: Combatant, damage: number, hit?:IncomingHit): number {
   if(damage<=0 || target.hp<=0) return 0
   const incoming=hit ?? {sourceId:source.id,amount:damage,kind:'weapon',ranged:source.attackRangeCells>3,skillId:null,blocked:false}
-  let resolved:IncomingHit=incoming
+  let resolved:IncomingHit=zoneHit(step,target,incoming)
   visitStatusHandlers(target,(handler,status,name)=>{
-    if(handler.onDamageTaken!==undefined) resolved=handler.onDamageTaken({step,self:target,name,status},resolved)
+    if(!resolved.blocked&&handler.onDamageTaken!==undefined) resolved=handler.onDamageTaken({step,self:target,name,status},resolved)
   })
-  resolved=zoneHit(step,target,resolved)
   Object.assign(incoming,resolved)
   incoming.amount=Math.max(Math.trunc(resolved.blocked?0:resolved.amount),0)
-  const taken = Math.min(incoming.amount, target.hp)
+  const taken=takeHp(step,source,target,incoming.amount)
+  if(source.hp>0&&taken>0) visitStatusHandlers(source,(handler,status,name)=>{
+    if(handler.onAttackLanded!==undefined) handler.onAttackLanded({step,self:source,name,status},{targetId:target.id,amount:taken,kind:incoming.kind,skillId:incoming.skillId})
+  })
+  return taken
+}
+
+function takeHp(step:FightStep,source:Combatant,target:Combatant,amount:number):number {
+  const taken = Math.min(Math.max(0,Math.trunc(amount)), target.hp)
   if (taken <= 0) return 0
   target.hp -= taken
   recordDamage(step, source, target, taken)
@@ -36,9 +44,15 @@ export function hurt(step: FightStep, source: Combatant, target: Combatant, dama
     if (endure.hitsLeft <= 1) endStatuses(step, target, [STATUS.endure])
     else target.statuses = { ...target.statuses, [STATUS.endure]: { ...endure, hitsLeft: endure.hitsLeft - 1 } }
   }
-  if(source.hp>0) visitStatusHandlers(source,(handler,status,name)=>{
-    if(handler.onAttackLanded!==undefined) handler.onAttackLanded({step,self:source,name,status},{targetId:target.id,amount:taken,kind:incoming.kind,skillId:incoming.skillId})
-  })
+  return taken
+}
+
+/** battle_fix_damage: redirect/reflect already calculated damage, without recursively applying protections. */
+export function fixedHit(step:FightStep,source:Combatant,target:Combatant,amount:number,skillId:number):number {
+  if(target.hp<=0||amount<=0)return 0
+  const taken=takeHp(step,source,target,amount)
+  step.events?.push({kind:'skillDamage',atMs:step.atMs,partyId:step.partyId,sourceId:source.id,targetId:target.id,skillId,outcome:taken>0?'hit':'miss',damage:amount,hits:1,targetHp:target.hp,killed:target.hp<=0})
+  if(target.hp<=0)reportDeath(step,target)
   return taken
 }
 
@@ -48,6 +62,7 @@ export function reportDeath(step: FightStep, fighter: Combatant): void {
   delete step.enc.next[fighter.id]
   delete fighter.casting
   delete fighter.spheres
+  endDevotionsFrom(step,fighter.id)
   endStatuses(step,fighter,Object.keys(fighter.statuses).filter((name)=>!step.data.status(name)?.flags.includes('NoRemoveOnDead')),'death')
   step.events?.push({ kind: 'death', atMs: step.atMs, partyId: step.partyId, id: fighter.id })
   countAttackers(step.enc, step.data)

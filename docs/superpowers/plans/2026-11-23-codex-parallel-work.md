@@ -340,3 +340,25 @@ than embed its 1,024 numbers in each sheet JSON. Do not alter asset code during 
   New merge risks are engine/advance.ts noncombat scheduling, optional FightWorld.weaponWeight, max-pool status
   rate ordering, lifecycle started hooks and registry priority/cache behavior. New job/status/scheduling modules
   are isolated. Knight commit was 243f70e; Crusader/Paladin and first-job leftovers remain in S5.
+### S5 checkpoint: Crusader
+
+- Added the 12 Crusader-specific kept skills (shared Riding/masteries remain in Knight) in second/crusader.ts
+  and statuses/jobs/crusader.ts. Faith adds flat HP before rates and Holy resistance into the same tables as gear;
+  Providence adds Holy/Demon resistance there too. Generic passive/status bonus hooks now support this without
+  multiplying reductions at the wrong damage stage.
+- Shield Boomerang uses base ATK + shield weight/10 + refine*4, applies DEF before ratio and skips weapon refine /
+  mastery. Holy Cross respects the negative two-hit display count. Grand Cross combines defended ATK and MATK,
+  then ratio, magic cards and two Holy element passes against enemies; self damage has one pass and is halved.
+  Its three 300ms ticks, 950ms lifetime and caster damage are pinned against fixed reference numbers.
+- Auto Guard, Defender, Reflect Shield, Spear Quicken, Shrink and Devotion use reference probabilities and
+  reductions. Reflection and Devotion use direct already-calculated damage, preventing recursion and double
+  defenses. Devotion enforces level/job/source/slot restrictions and propagates/ends inherited protections.
+  Safety Wall/Pneuma now precede status defenses, matching reference protection order.
+- Devotion and Providence require valid ally targets. The local stage-3 rule vocabulary still only selects
+  self/enemy; their real handlers are tested with explicit allies, and the pipeline rejects self casts instead
+  of paying for no effect. Claude's stage-4 ally target selection must be composed at integration.
+- Fourteen reference-valued Crusader tests pass; fixed-stat fixtures now learn skills before deriving their
+  fighter, ensuring passive bonuses are tested. Typecheck exit 0; full suite **1,348 / 141 files, six todo**,
+  57.10 seconds. Added merge risks: equipment bonus collection, optional FightWorld.shield accessor, shield /
+  hybrid combat seams, protection ordering and status inheritance. Existing save output remains v2.
+- Lord Knight commit was 0e8d887. Paladin and the two Swordman leftovers remain before S5 coverage can pass.
