@@ -24,3 +24,6 @@ apps/mobile/public/canvaskit.wasm
 
 # Tokens, signing keys, service keys - never commit
 secrets/
+
+# Local execution logs; owner files are kept untouched and excluded from commits explicitly.
+.superpowers-*.log
