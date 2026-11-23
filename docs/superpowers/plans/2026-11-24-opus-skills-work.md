@@ -235,3 +235,16 @@ Codex keeps Professor; ally targeting stays with stage 4 (other branch). Same ru
 
 Not taken: Task 13 screens (need the owner's mockups first), Task 16 (after the merge with codex-parallel),
 ally targeting (stage 4), Professor (Codex). Workers live under `.wt/` in this workspace, never under `C:\rAthena`.
+
+## Tasks 14 and 15 here duplicate the integration branch — what to keep at the merge
+
+The coordinator reported (2026-11-24) that parallel-claude already built Task 14 (job change, Rebirth) and Task 15
+(arrows, supply shop), merged into `integration`. The commits here are duplicates: at the merge, take
+integration's rules and keep only the extras below (compared against `integration` 6e21b22).
+
+| Commit(s) here | Duplicate of integration (drop) | Extra here (keep, port onto integration's code) |
+|---|---|---|
+| 1d397cd, e18b7bd job change | table, `startJobChange`, wait, `rebirth`, refusals, Play Dead on Rebirth, transcendent path, leaving the party, save field, events | **Quest skill grant** on finishing a change (`tuning.questSkillsFree`, `withQuestSkills` in `jobs/job-change.ts`): the new job's quest skills are learned free, repeated until no new grant, honouring base and job level; grants Charge Arrow, Phantasmic Arrow, Holy Light and **Arrow Crafting (147)**, which integration says nobody can learn (Global_Functions.txt:664, archer_skills.txt:54). Smaller, verify against integration first: `inFight` refusal of an instant transcendent change mid-fight (otherwise full HP/SP refill); `detachWaitingCharacters` on save load (a waiting character inside a saved fight); a due change whose row is missing or off-path is dropped. `changeJob` stand-in removal and the mobile popup/StatusTab changes: integration keeps the stand-in for the merge to remove; mine can serve as that removal. |
+| 7ca95a6, 133c618 arrows | importer, `unlockArrow`, `tuning.supplyShop` (integration has 24 items with Embryo; mine 23: drop mine), supply shop as a shop source | **Equipment sources** in `unlockArrow`: 12 of the 136 sources are Armor kept in `storage.pieces`; integration reads `storage.stacks` only, so those unlocks always fail. Mine takes one unworn piece (plain first, lowest id). **Importer parity** with skill.cpp:15979-16036: skip Amount above MAX_AMOUNT 30,000; an unknown product or bad amount stops the row (integration skips the entry). **Restock suggestions** (`ruleSuggestions`, "What this character's rules use" on the restock screen, Task 15 spec); integration has none. |
+
+Not duplicated, keep whole: 78fd78d / da89070 (spirit sphere timers, failed Asura cost), and Task 12 (below).
