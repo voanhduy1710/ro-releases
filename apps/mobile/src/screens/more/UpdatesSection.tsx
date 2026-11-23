@@ -1,14 +1,15 @@
-import Constants from 'expo-constants'
+import { appVersion, updateChecker, useUpdateSnapshot } from '../../app-update/use-app-update.ts'
 import { View } from 'react-native'
 import { Button } from '../../ui/Button.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { Window } from '../../ui/Window.tsx'
 
 /** The app version from the app config, or "unknown" when the build did not carry one. */
-export const appVersion: string = Constants.expoConfig?.version ?? 'unknown'
+export { appVersion }
 
-/** The installed version and the Check for updates row. The updater is a later task, so the row is switched off. */
+/** The installed version, last check status and immediate check button. */
 export function UpdatesSection() {
+  const snapshot = useUpdateSnapshot()
   return (
     <Window title="Updates">
       <View style={{ gap: 8 }}>
@@ -18,9 +19,9 @@ export function UpdatesSection() {
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Text kind="small" tone="muted" style={{ flex: 1 }}>
-            Arrives with the update system.
+            {snapshot.message}
           </Text>
-          <Button label="Check for updates" disabled minWidth={150} />
+          <Button label="Check for updates" disabled={snapshot.outcome === 'checking'} onPress={() => void updateChecker.checkNow()} minWidth={150} />
         </View>
       </View>
     </Window>

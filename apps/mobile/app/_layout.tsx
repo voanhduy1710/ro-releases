@@ -5,6 +5,8 @@ import { useLocalSave, useSaveStatus } from '../src/save/app-save.ts'
 import { View, Text } from 'react-native'
 import { AwayDialog } from '../src/store/AwayDialog.tsx'
 import { useGameLoop } from '../src/store/app-loop.ts'
+import { useAppUpdate } from '../src/app-update/use-app-update.ts'
+import { UpdatePopup } from '../src/app-update/UpdatePopup.tsx'
 
 /**
  * The frame around every screen: no header bar, light status-bar icons on the dark background. The game loop
@@ -14,6 +16,7 @@ export default function RootLayout() {
   useGameLoop()
   // After the loop, so that on leaving the app the loop stops first and the game saved is the one it stopped at.
   useLocalSave()
+  useAppUpdate()
   const phase = useSaveStatus((status) => status.phase)
   return (
     <>
@@ -21,6 +24,7 @@ export default function RootLayout() {
       {phase === 'ready' ? <Stack screenOptions={{ headerShown: false }} /> : <View style={{ flex: 1, backgroundColor: '#e9eef8', justifyContent: 'center', alignItems: 'center' }}><Text>{phase === 'loading' ? 'Loading game…' : 'Local save needs attention'}</Text></View>}
       <AwayDialog />
       <SaveNotices />
+      <UpdatePopup />
     </>
   )
 }

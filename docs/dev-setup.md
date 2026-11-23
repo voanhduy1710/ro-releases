@@ -1,0 +1,63 @@
+# RO Idle development and release
+
+Use Node 22+ and pnpm (`pnpm install`). Generated game data and client art stay outside git. Run
+`pnpm typecheck` and `pnpm test` from the repository root. `pnpm mobile:web --max-workers 2` starts the browser
+app. Windows Metro uses two workers and no disk transform cache: reading over 9,000 cached modules concurrently
+exhausted file handles in the browser check. Cold transforms take longer, but avoid that startup failure.
+`pnpm mobile:export:web --max-workers 2` builds the web app. Both web scripts omit the private updater token.
+
+Android builds, keystore generation, publishing and phone checks were **not run** in this stage 3 worker session.
+The machine has no Android SDK. The following commands are for the owner when those prerequisites are ready.
+
+## Android prerequisites and signing
+
+Install JDK 17 and the Android SDK, set `ANDROID_HOME` (or `ANDROID_SDK_ROOT`), and configure the phone/emulator.
+Create the signing key once with `node tools/release/make-keystore.mjs`. It refuses to replace existing files;
+if key creation fails, keep the saved credentials and inspect/recover the interrupted setup manually.
+Back up `secrets/ro-idle-release.keystore` and `secrets/android-signing.env` securely. Losing the key prevents
+updating an installed app. Never add keys, passwords, tokens, generated native projects or client art to git.
+
+Put a fine-grained read-only GitHub token with access to repository contents/releases into
+`secrets/update-token.txt`. The native build bundles this token in Expo extras as the contract specifies;
+use a token with only read access to this private repository. Defaults target `voanhduy1710/ro-mobile-game`,
+observed from this checkout's Git remote. Override with `ROIDLE_UPDATE_OWNER` / `ROIDLE_UPDATE_REPO` for another
+repository. `ROIDLE_REQUIRE_RELEASE=true` refuses a build without a token. Web export scripts set
+`ROIDLE_WEB_BUILD=true` and strip it; use those wrappers for web builds.
+
+`node tools/release/build-android.mjs` checks signing credentials and SDK configuration, copies art, runs Expo
+prebuild, then Gradle `assembleRelease`. Release signing is mandatory; the public debug key cannot silently
+replace the real key. All three release tools support `--dry-run`, which neither reads credentials nor invokes
+native build tools.
+
+## Release preparation and publication
+
+`node tools/release/release-android.mjs 0.2.0` requires a clean tree, updates `app.json` and increments Android's
+versionCode for a new version, runs typecheck and tests, builds an APK, and stops before publication.
+Review and commit the prepared version yourself. When explicitly authorized, tag and push the commit yourself;
+these scripts never push. Then `node tools/release/release-android.mjs 0.2.0 --publish --notes-file <reviewed-notes>`
+requires that version already committed, an existing local tag pointing to HEAD, a clean tree, and the tag on
+GitHub (`gh release create --verify-tag`). It rebuilds and publishes with `gh`; publishing credentials belong to
+`gh auth`, never the app's read-only token. Owner files and logs are not release inputs and must stay out of commits.
+
+## Update and device proof still required
+
+The app checks at startup and foreground after six hours; More checks immediately. Failed checks show status
+in More and open no popup. Dismissal is persisted. APK downloads verify the byte count and delete failed files.
+The HTTP 400 fallback resolves a signed redirect and retries without an Authorization header; actual GitHub
+download and React Native redirect behavior still need a token and a device check. The game is saved before
+opening Android's installer; if the local save is blocked, its existing bytes are preserved instead.
+
+Run Debug → Self-test on a release build and record Hermes figures before accepting the stage:
+
+| Proof | Node baseline | Hermes |
+|---|---|---|
+| Engine one-hour text | length 872, checksum 2341807877 | Not run |
+| Save proof (30 characters, 5,000 spare pieces, Unicode name, live fight) | length 36,544, checksum 1465684265 | Not run |
+| Save round trip, damaged-text refusal, 5,000-piece save under 500 ms | Automated Node checks; timings vary | Not run |
+| Fight benchmark | Debug → Self-test / Node test | Not run |
+
+Also check unknown-source install permission, the popup/download/installer sequence, save persistence across
+an app upgrade, and the 0.1.0 → 0.1.1 exit test on the owner's phone. These are open checks, not a completed APK release.
+
+References for the native adapter: [Expo IntentLauncher](https://docs.expo.dev/versions/latest/sdk/intent-launcher/)
+and [GitHub release assets (200/302 downloads)](https://docs.github.com/en/rest/releases/assets).
