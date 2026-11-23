@@ -56,7 +56,7 @@ registerStatus('Berserk',{
   },
   end({step,self,status},reason){
     if(reason==='death'||self.hp<=0) return
-    self.hp=Math.min(self.hp,100)
+    if(reason!=='dispelled')self.hp=Math.min(self.hp,100)
     if(statusEntry(self.statuses,'Endure')?.[1].vals?.[0]===1)endStatuses(step,self,['Endure'])
     startStatus(step,self,'Regeneration',{level:10,endsAtMs:step.atMs+(skillLevel(step.data.skill(359)?.duration1,status.level) ?? 300000),vals:[0,0,3]})
   }

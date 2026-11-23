@@ -176,9 +176,9 @@ export function physicalDamageByHand(
   const skipsTable =
     skill === undefined && (attacker.kind === 'monster' || attacker.kind === 'pet' || attacker.kind === 'homunculus')
   if (!attack.ignoreElement && !skipsTable && (right > 0 || left > 0)) {
-    right = elementFix(right, rightElement, defender, data)
-    if(skill?.skillId===365)right=elementFix(right,'Neutral',defender,data) // battle.cpp:3693-3698
-    if (dualLeft) left = elementFix(left, attacker.leftWeapon?.element ?? 'Neutral', defender, data)
+    right = elementFix(right, rightElement, defender, data, attacker)
+    if(skill?.skillId===365)right=elementFix(right,'Neutral',defender,data,attacker) // battle.cpp:3693-3698
+    if (dualLeft) left = elementFix(left, attacker.leftWeapon?.element ?? 'Neutral', defender, data, attacker)
   }
   // The reference leaves the bare right hand of someone with a weapon in the left hand only unfloored, so it can
   // go below 0 there; that hand then simply does nothing here.
@@ -186,12 +186,12 @@ export function physicalDamageByHand(
   left = Math.max(left, 0)
   // The skill's own flat part, dealt even on a miss; the table is then applied to the whole again (3718-3724).
   if (skill?.flatBonus !== undefined) {
-    right = Math.max(elementFix(right + skill.flatBonus, rightElement, defender, data), 0)
+    right = Math.max(elementFix(right + skill.flatBonus, rightElement, defender, data, attacker), 0)
   }
   // Magnum Break's after-effect: the plain attack's number is put through the table as Fire and a fifth of it is
   // added (3750-3765). Not for skills that ignore the element or the attacker's cards, nor on a hit that does nothing.
   if (fireBonus && !attack.ignoreElement && !flags.includes('IgnoreAtkCard') && (right > 0 || left > 0)) {
-    right += Math.trunc((Math.max(elementFix(plain, 'Fire', defender, data), 0) * MAGNUM_BONUS_PERCENT) / 100)
+    right += Math.trunc((Math.max(elementFix(plain, 'Fire', defender, data, attacker), 0) * MAGNUM_BONUS_PERCENT) / 100)
   }
   // EXTENSION POINT (stage 5): Star Crumb and Spirit Sphere damage (3709-3717), then Weaponry Research and Hilt
   // Binding (5723-5728) are added here. They ignore the element table and count even when the attack misses.

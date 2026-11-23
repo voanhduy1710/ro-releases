@@ -3,14 +3,14 @@ import type { Combatant, CombatantStatus } from '../state/types.ts'
 import type { FightStep } from '../fight/world.ts'
 import type {ResolvedBonusEffect} from '../equipment/bonus-set.ts'
 
-export type StatusEndReason = 'expired' | 'removed' | 'death' | 'replaced'
+export type StatusEndReason = 'expired' | 'removed' | 'death' | 'replaced' | 'dispelled'
 export type StatusContext = {
   step: FightStep
   self: Combatant
   name: string
   status: Readonly<CombatantStatus>
 }
-export type IncomingHit = { sourceId: string; amount: number; kind: 'weapon'|'magic'|'misc'; ranged: boolean; skillId: number|null; blocked: boolean }
+export type IncomingHit = { sourceId: string; amount: number; kind: 'weapon'|'magic'|'misc'; ranged: boolean; skillId: number|null;skillLevel?:number; blocked: boolean }
 export type OutgoingHit = { targetId: string; amount: number; kind: 'weapon'|'magic'|'misc'; skillId: number|null }
 
 /**

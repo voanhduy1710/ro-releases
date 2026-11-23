@@ -15,6 +15,14 @@ function savedFight(){
 }
 
 describe('stage 5 encounter fields in the reserved version-4 integration',()=>{
+  it('round trips a Free Cast timer, selected automatic spell and skill-only delay',()=>{
+    const f=savedFight();f.player.casting={...f.player.casting!,endsAtMs:7000,selectedSkillId:19};f.player.skillReadyAtMs=9000
+    const parsed=parseSave(serializeSave(f.state))
+    expect('state' in parsed&&parsed.state.parties.p1!.encounter!.players[0]).toMatchObject({casting:{endsAtMs:7000,selectedSkillId:19},skillReadyAtMs:9000})
+  })
+  it.each([{endsAtMs:-1},{endsAtMs:0.5},{selectedSkillId:0},{selectedSkillId:1.5}])('rejects malformed concurrent cast fields %j',value=>{
+    const f=savedFight();Object.assign(f.player.casting!,value);expect(parseSave(serializeSave(f.state))).toMatchObject({error:'invalid'})
+  })
   it('round trips shared skill-unit windows and Storm Gust hit counters',()=>{
     const f=savedFight()
     f.player.stormGustHits=2;f.player.unitHitAt={89:450,85:1250}

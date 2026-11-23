@@ -170,6 +170,7 @@ export function skillRulesProblem(rules: unknown): string | null {
         break
       case 'skill':
         if (!whole(then?.skillId) || !whole(then?.level)) return `${at} must name a skill and a level.`
+        if(then?.selectedSkillId!==undefined&&!whole(then.selectedSkillId))return `${at} must select a whole skill id.`
         if (then?.target !== undefined && then.target !== 'self' && then.target !== 'enemy') return `${at}: the target is self or enemy.`
         break
       default:

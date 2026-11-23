@@ -166,7 +166,7 @@ export type RuleAction =
    * skills go at the enemy and everything else at the character itself. Naming `enemy` for Heal uses it against
    * Undead.
    */
-  | { kind: 'skill'; skillId: number; level: number; target?: 'self' | 'enemy' }
+  | { kind: 'skill'; skillId: number; level: number; target?: 'self' | 'enemy';selectedSkillId?:number }
   /** Use one carried item. */
   | { kind: 'item'; itemId: number }
   /** Sit down to regenerate. Only between fights. */
@@ -321,6 +321,8 @@ export type Combatant = {
   cooldowns?: Record<number, number>
   /** Game time from which the next normal attack is allowed; a skill may come sooner. Left out before the first action. */
   attackReadyAtMs?: number
+  /** Global skill-only delay from an automatic spell; normal attacks can continue. */
+  skillReadyAtMs?:number
   /** Spirit spheres held for Monk skills. Absent on older saves means zero. */
   spheres?: number
   /**
@@ -339,6 +341,9 @@ export type PendingCast = {
   startedAtMs: number
   /** Hard DEF lost while this cast is in progress (status.cpp:9094). */
   defenseReduction?: number
+  /** Present for Free Cast's independent attack/cast scheduling. */
+  endsAtMs?:number
+  selectedSkillId?:number
 }
 
 export type CombatantWeapon = {

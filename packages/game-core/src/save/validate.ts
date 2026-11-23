@@ -177,6 +177,8 @@ function partyProblem(party: unknown, path: string, id: string): string | null {
 }
 
 function combatSkillProblem(value:unknown,path:string):string|null {
+  const skillReady=get(value,'skillReadyAtMs')
+  if(skillReady!==undefined&&(!Number.isSafeInteger(skillReady)||(skillReady as number)<0))return `${path}.skillReadyAtMs: expected a whole nonnegative time`
   const gust=get(value,'stormGustHits')
   if(gust!==undefined&&(!Number.isSafeInteger(gust)||(gust as number)<0||(gust as number)>250))return `${path}.stormGustHits: expected a counter from 0 to 250`
   const unitHits=get(value,'unitHitAt')
@@ -193,6 +195,9 @@ function combatSkillProblem(value:unknown,path:string):string|null {
     const problem=fields(cast,`${path}.casting`,{skillId:'number',level:'number',targetId:'string',startedAtMs:'number'})
     if(problem!==null) return problem
     const reduction=get(cast,'defenseReduction')
+      const end=get(cast,'endsAtMs'),selected=get(cast,'selectedSkillId')
+      if(end!==undefined&&(!Number.isSafeInteger(end)||(end as number)<(get(cast,'startedAtMs') as number)))return `${path}.casting.endsAtMs: expected a whole time after cast start`
+      if(selected!==undefined&&(!Number.isSafeInteger(selected)||(selected as number)<=0))return `${path}.casting.selectedSkillId: expected a positive skill id`
     if(reduction!==undefined && (!Number.isSafeInteger(reduction) || (reduction as number)<0 || (reduction as number)>100)) return `${path}.casting.defenseReduction: expected a whole percentage`
   }
   return null

@@ -134,7 +134,7 @@ export function miscDamage(ctx:SkillContext,target:Combatant,amount:number,optio
   }
   if(ctx.caster.kind==='player') damage+=Math.trunc(damage*modifierExactly(ctx.caster.bonuses,'skillDamagePercent',ctx.skill.id)/100)
   if(target.kind==='player') damage-=Math.trunc(damage*modifierExactly(target.bonuses,'damageReductionFromSkill',ctx.skill.id)/100)
-  if(!flags.includes('IgnoreElement')) damage=elementFix(damage,element,target,ctx.data)
+  if(!flags.includes('IgnoreElement')) damage=elementFix(damage,element,target,ctx.data,ctx.caster)
   const mob=target.mobId===null?undefined:ctx.data.mob(target.mobId)
   if(mob?.immunities.misc===true && damage>0) damage=1
   const hits=skillLevel(ctx.skill.hitCount,ctx.level) ?? 1

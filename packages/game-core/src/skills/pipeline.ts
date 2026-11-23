@@ -8,10 +8,10 @@ import type { GameData } from '../data/game-data.ts'
 import { bonusValue, grantedSkillLevel, modifierExactly } from '../equipment/bonus-set.ts'
 import { inReach } from '../fight/approach.ts'
 import { hurt, reportDeath } from '../fight/damage.ts'
-import { endStatuses } from '../fight/status-changes.ts'
+import { endStatuses,refit } from '../fight/status-changes.ts'
 import { isOnPlayerSide, pickTarget } from '../fight/targeting.ts'
 import type { FightStep } from '../fight/world.ts'
-import type { Character, Combatant, CombatantStatus, Encounter, RuleAction } from '../state/types.ts'
+import type { Character, Combatant, CombatantStatus, Encounter, RuleAction,PendingCast } from '../state/types.ts'
 import { SKILL } from './ids.ts'
 import { skillHandler } from './registry.ts'
 import type { SkillContext } from './registry.ts'
@@ -157,6 +157,7 @@ export function skillProblem(
   if (!Number.isInteger(level) || level < 1 || level > knownLevel(character, caster, skill.id)) return 'notLearned'
   if (caster.overweight === true) return 'overweight'
   if (caster.hp<=0) return 'state'
+  if(castTarget===undefined&&(caster.skillReadyAtMs ?? 0)>enc.nowMs)return 'delay'
   if (hasStatus(caster,'Silence')) return 'silenced'
   if (statusBlocks(caster,data,'NoCast')) return 'state'
   if (hasStatus(caster,'Hiding') && !skill.flags.includes('AllowWhenHidden')) return 'state'
@@ -188,14 +189,14 @@ export function skillProblem(
   }
 
   if (aimOf(skill, action) === 'self') {
-    try{return handler.usableOn?.(caster,caster)===false?'wrongTarget':null}
+    try{return handler.usableOn?.(caster,caster,level,action.selectedSkillId,data)===false?'wrongTarget':null}
     catch{onFailure?.(skill.id);return 'handlerFailed'}
   }
   const target = castTarget ?? pickTarget(enc, caster, data, isArea(skill,level))
   if (target === null) return 'noTarget'
   if(!canBeTargeted(enc,caster,target,(skillLevel(skill.splashArea,level) ?? 0)!==0 || skill.unit!==null,data)) return 'noTarget'
   if(handler.usableOn!==undefined){
-    try {if(!handler.usableOn(caster,target)) return 'wrongTarget'}
+    try {if(!handler.usableOn(caster,target,level,action.selectedSkillId,data)) return 'wrongTarget'}
     catch {onFailure?.(skill.id);return 'handlerFailed'}
   }
   return inReach(enc, target, skillReachCells(skill, level, caster), enc.nowMs, data) ? null : 'outOfReach'
@@ -213,7 +214,7 @@ export function beginSkill(step: FightStep, caster: Combatant, character: Charac
   }
   const targetId = aimOf(skill, action) === 'self' ? caster.id : (pickTarget(step.enc, caster,step.data,isArea(skill,action.level))?.id ?? caster.id)
   const castMs = castMsOf(caster, skill, action.level)
-  const cast = { skillId: skill.id, level: action.level, targetId, startedAtMs: step.atMs, defenseReduction:skill.castDefenseReduction }
+  const cast:PendingCast = { skillId: skill.id, level: action.level, targetId, startedAtMs: step.atMs, defenseReduction:skill.castDefenseReduction,...(action.selectedSkillId===undefined?{}:{selectedSkillId:action.selectedSkillId}) }
   runSkillHandler(step,skill.id,()=>visitStatusHandlers(caster,(handler,status,name)=>handler.onCastStart?.({step,self:caster,status,name},skill)))
   // The reference consumes these at cast start even if the eventual cast is interrupted.
   endStatuses(step,caster,['Suffragium'])
@@ -229,6 +230,10 @@ export function beginSkill(step: FightStep, caster: Combatant, character: Charac
   }
   caster.casting = cast
   step.enc.next[caster.id] = step.atMs + castMs
+  if((caster.skills?.[278] ?? 0)>0){
+    caster.casting={...cast,endsAtMs:step.atMs+castMs};refit(step,caster)
+    step.enc.next[caster.id]=Math.min(step.atMs+castMs,Math.max(caster.attackReadyAtMs ?? 0,step.atMs+caster.attackMotionMs))
+  }
   step.events?.push({
     kind: 'castStart',
     atMs: step.atMs,
@@ -246,6 +251,7 @@ export function finishCast(step: FightStep, caster: Combatant, character: Charac
   const cast = caster.casting
   if (cast === undefined) return
   delete caster.casting
+  if((caster.skills?.[278] ?? 0)>0)refit(step,caster)
   landSkill(step, caster, character, cast)
 }
 
@@ -261,7 +267,7 @@ function landSkill(
   step: FightStep,
   caster: Combatant,
   character: Character,
-  cast: { skillId: number; level: number; targetId: string; startedAtMs: number }
+  cast: PendingCast
 ): void {
   const { enc, data, atMs } = step
   const skill = data.skill(cast.skillId)
@@ -269,7 +275,7 @@ function landSkill(
   const world = step.world
   const selfAimed = cast.targetId === caster.id
   const target = selfAimed ? caster : (enc.monsters.find((m) => m.id === cast.targetId) ?? enc.players.find((p) => p.id === cast.targetId))
-  const action: SkillAction = { kind: 'skill', skillId: cast.skillId, level: cast.level, target: selfAimed ? 'self' : 'enemy' }
+  const action: SkillAction = { kind: 'skill', skillId: cast.skillId, level: cast.level, target: selfAimed ? 'self' : 'enemy',...(cast.selectedSkillId===undefined?{}:{selectedSkillId:cast.selectedSkillId}) }
 
   const freeAt = Math.max(cast.startedAtMs + caster.attackMotionMs + FASTEST_SWING_MS, cast.startedAtMs + MIN_SKILL_DELAY_MS)
   const failed =
@@ -317,11 +323,12 @@ function landSkill(
     nowMs: atMs,
     emit: (event) => step.events?.push(event),
     refundItem:(itemId,amount)=>world.giveCarried?.(caster.id,itemId,amount),
+    ...(cast.selectedSkillId===undefined?{}:{selectedSkillId:cast.selectedSkillId}),
     step
   }))
 
-  const nextAt = Math.max(atMs + afterCastDelayMs(caster, skill, cast.level), freeAt)
-  caster.attackReadyAtMs = Math.max(cast.startedAtMs + caster.attackDelayMs, nextAt)
+  const nextAt = Math.max(atMs + afterCastDelayMs(caster, skill, cast.level), freeAt,caster.skillReadyAtMs ?? 0)
+  caster.attackReadyAtMs = Math.max(caster.attackReadyAtMs ?? 0,cast.startedAtMs + caster.attackDelayMs, nextAt)
   if (caster.hp > 0) enc.next[caster.id] = nextAt
 }
 
@@ -350,7 +357,7 @@ export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boo
   if(statusEntry(ctx.caster.statuses,'Gravitation')?.[1].vals?.[1]===1&&ctx.skill.id!==484&&ctx.autocast!==true)damage=0
   const area=(skillLevel(ctx.skill.splashArea,ctx.level) ?? 0)!==0 || ctx.skill.unit!==null
   if(area && hit) reveal(ctx.step,target)
-  const incoming:IncomingHit={sourceId:ctx.caster.id,amount:damage,kind:kind ?? (ctx.skill.type==='Magic'?'magic':ctx.skill.type==='Misc'?'misc':'weapon'),ranged:skillReachCells(ctx.skill,ctx.level,ctx.caster)>3,skillId:ctx.skill.id,blocked:false}
+  const incoming:IncomingHit={sourceId:ctx.caster.id,amount:damage,kind:kind ?? (ctx.skill.type==='Magic'?'magic':ctx.skill.type==='Misc'?'misc':'weapon'),ranged:skillReachCells(ctx.skill,ctx.level,ctx.caster)>3,skillId:ctx.skill.id,skillLevel:ctx.level,blocked:false}
   hurt(ctx.step, ctx.caster, target, damage,incoming)
   damage=incoming.amount
   ctx.emit({

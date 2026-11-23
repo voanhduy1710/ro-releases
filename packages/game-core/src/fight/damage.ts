@@ -1,7 +1,7 @@
 import { hasBonus } from '../equipment/bonus-set.ts'
 import type { Combatant } from '../state/types.ts'
 import { STATUS } from '../statuses/buffs.ts'
-import { endStatuses } from './status-changes.ts'
+import { endStatuses,refit } from './status-changes.ts'
 import { countAttackers, isOnPlayerSide } from './targeting.ts'
 import type { FightStep } from './world.ts'
 import { zoneHit } from '../skills/zones.ts'
@@ -80,6 +80,7 @@ function breakCast(step: FightStep, target: Combatant): void {
   if (step.data.skill(cast.skillId)?.castInterruptible === false) return
   if (target.kind === 'player' && hasBonus(target.bonuses, 'uninterruptibleCast')) return
   delete target.casting
+  if((target.skills?.[278] ?? 0)>0)refit(step,target)
   step.enc.next[target.id] = step.atMs
   step.events?.push({ kind: 'castCancel', atMs: step.atMs, partyId: step.partyId, sourceId: target.id, skillId: cast.skillId })
 }

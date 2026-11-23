@@ -3,6 +3,8 @@ import type { FightWorld } from '../fight/world.ts'
 import { putCharacter, takeZeny } from './draft.ts'
 import type { Draft } from './draft.ts'
 import { playerFighter } from './fighter.ts'
+import {computeDerived} from '../derive/derived.ts'
+import {toCombatant} from '../combat/combatant.ts'
 
 /**
  * What a fight may read and change outside its encounter (`FightWorld`), over a game state that is being changed:
@@ -10,6 +12,14 @@ import { playerFighter } from './fighter.ts'
  */
 export function worldOver(draft: Draft, data: GameData): FightWorld {
   return {
+    unequipRightHand(id){
+      const character=draft.state.characters[id]
+      if(character===undefined)return
+      const equipment={...character.equipment},piece=equipment.rightHand
+      delete equipment.rightHand
+      if(piece!==undefined&&equipment.leftHand===piece)delete equipment.leftHand
+      putCharacter(draft,{...character,equipment})
+    },
     shield(id){
       const ch=draft.state.characters[id],pieceId=ch?.equipment.leftHand
       if(pieceId===undefined||pieceId===ch?.equipment.rightHand)return null
@@ -44,6 +54,7 @@ export function worldOver(draft: Draft, data: GameData): FightWorld {
       // The fight's statuses are the true ones; the character follows, so its numbers are worked out from them.
       const current = character.statuses === fighter.statuses ? character : { ...character, statuses: fighter.statuses }
       if (current !== character) putCharacter(draft, current)
+      if(fighter.casting!==undefined&&(fighter.skills?.[278] ?? 0)>0)return toCombatant(current,computeDerived(current,draft.state,data,fighter.skills![278]!))
       return playerFighter(current, draft.state, data)
     }
   }

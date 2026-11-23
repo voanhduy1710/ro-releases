@@ -135,7 +135,7 @@ the asset work. Implementation stays on `codex-parallel`, with no edits in Claud
 | S3 | Task 3: zones, rows, hiding, knockback and performances | `skills/{zones,performance}.ts`, tests, minimal targeting/hook call sites |
 | S4 | Task 4: generic handlers, passive hooks, test kit, coverage and handler failure isolation | `skills/{generic,passives,testkit,coverage.test}.ts`, registry extensions |
 | S5 | Task 6: Swordman line | one job per `skills/second/{knight,lord-knight,crusader,paladin}.ts`, corresponding `statuses/jobs/*`, tests; first-job leftovers in the Swordman files |
-| S6 | Task 7: Mage line | `skills/second/{wizard,high-wizard,sage,professor}.ts`, corresponding statuses/tests; Mage leftovers |
+| S6 | Task 7: Mage line | `skills/second/{wizard,high-wizard,sage,professor}.ts`, corresponding statuses/tests; Mage leftovers; required cast/attack scheduling in `fight/step.ts`, `derive/{attack-speed,derived,passives}.ts`, optional selection/cast/delay fields and validation, `skills/autocast.ts`, world unequip callback and element-table source-status seam |
 | S6a | Above-cap reference metadata, coordinator approved 2026-11-23 | `tools/data-import/src/skills.ts`, adjacent tests, generated `packages/game-data/data` skill output and skill types, `game-core/src/skills/level.ts`, metadata-read call sites and tests; exact parseNode and skill_get_lv parity |
 | S7 | Task 8: Archer line — transferred to Opus 2026-11-24 | Released: `skills/second/{hunter,sniper,bard,clown,dancer,gypsy}.ts`, corresponding statuses/tests; Archer leftovers |
 | S8 | Task 9: Acolyte line | `skills/second/{priest,high-priest,monk,champion}.ts`, corresponding statuses/tests; Acolyte leftovers |
@@ -483,3 +483,29 @@ than embed its 1,024 numbers in each sheet JSON. Do not alter asset code during 
 - Merge risks: cast-start/actual-HP-loss status hooks, passive skill-kill hooks, optional cast flags/context
   autocast marker, MATK-based weapon base, Gravitation bypass/channel restriction, and the released Opus claims.
   Hub imports/coverage changes are one line each; no released job implementation files were changed.
+
+### S6 checkpoint: Sage
+
+- Implemented all nineteen kept Sage skills in second/sage.ts and statuses/jobs/sage.ts: book/Dragonology
+  passives, endows and their failed-weapon unequip, four armor-element changes, three element fields,
+  Land Protector, Magic Rod, Spell Breaker, Auto Spell, Free Cast and Dispell. Imported immunity is checked
+  before paying an element-change cast, including status-immune monsters classified Normal.
+- Free Cast uses independent cast completion and attack events, with the reference absolute ASPD formula
+  before final limits. Uneven chunks replay identically, interruption/completion restores normal speed, and a
+  proc's skill-only delay cannot cancel the pending spell. Optional timer/selection/delay fields round-trip
+  without changing written save v2; malformed timer/selection fields are rejected.
+- Ruling: rules may supply selectedSkillId for Auto Spell. If omitted, use the first learned/unlocked spell in
+  the reference menu order (clif.cpp:8428-8437); no additional UI slice is claimed. Auto Spell uses exact unlocks,
+  spell-level rolls, two-thirds SP cost and proc chance. A failed triggered spell trips the existing breaker
+  once and stops charging subsequent attempts. The optional usableOn arguments carry level/choice/data.
+- Element fields apply reference armor-dependent secondary stats and the separate attacking-element bonus
+  before the element table. One field per party replaces the previous field; same-owner replacement refunds
+  the Yellow Gemstone. Dispell follows NoDispell and song/monster exceptions, including no Berserk HP penalty.
+- Thirty-five Sage tests plus five save cases pass. Full typecheck exit 0; full suite
+  **1,489 / 149 files, five todo**, 233.43 seconds with maxWorkers=2. The first unrestricted run failed only its
+  100,000-attack speed check at 1,022 ms against 1,000; the full retry passed it at 410 ms without changing the
+  threshold. Status benchmark **1.85x**, below 3x. Professor remains before Mage coverage is enabled.
+- Merge risks: Free Cast scheduling/derive and break-cast restoration, optional rule/cast fields, skill-only
+  delay, world unequip callback, source element-table bonuses, triggered-skill helper and extended usability
+  arguments. Opus owns its job files; those are unchanged here. Professor integration must also finish the
+  conditional NoConsumeItem handling for the Gravitation channel (metadata uses NoConsumeItemCond).

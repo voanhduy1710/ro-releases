@@ -123,6 +123,12 @@ function playerTurn(step: FightStep, world: FightWorld, actor: Combatant): void 
     const character = world.character(actor.id)
     if (character === undefined) return
     if (actor.casting !== undefined) {
+      const end=actor.casting.endsAtMs
+      if(end!==undefined&&end>step.atMs&&(actor.skills?.[278] ?? 0)>0){
+        attackTurn(step,actor,character)
+        if(actor.hp>0&&actor.casting!==undefined)step.enc.next[actor.id]=Math.min(end,step.enc.next[actor.id] ?? end)
+        return
+      }
       finishCast(step, actor, character)
       return
     }
@@ -177,6 +183,7 @@ function attackTurn(step: FightStep, actor: Combatant, character: Character): vo
       return
     }
     const walkMs = Math.max(distanceCells(enc, target, atMs, data) - actor.attackRangeCells, 1) * tuning.searchWalkMsPerCell
+    if(actor.casting!==undefined){enc.next[id]=actor.casting.endsAtMs ?? atMs+delay;return}
     closeIn(enc, atMs + walkMs, data)
     enc.next[id] = atMs + walkMs
     return
@@ -185,7 +192,7 @@ function attackTurn(step: FightStep, actor: Combatant, character: Character): vo
   normalAttack(step, actor, target)
   if(actor.hp<=0)return
   actor.attackReadyAtMs = atMs + delay
-  enc.next[id] = usesSkills(character) ? Math.min(atMs + delay, atMs + actor.attackMotionMs + FASTEST_SWING_MS) : atMs + delay
+  enc.next[id] = usesSkills(character) ? Math.min(atMs + delay,Math.max(actor.skillReadyAtMs ?? 0,atMs + actor.attackMotionMs + FASTEST_SWING_MS)) : atMs + delay
 }
 
 /** Uses one carried item: its healing goes to the fighter, the item is gone. An item is no action, so no time passes. */

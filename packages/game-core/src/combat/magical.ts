@@ -41,7 +41,7 @@ export function magicalDamage(
   const target = defender.mobId === null ? undefined : data.mob(defender.mobId)
   let perHit = target?.immunities.magic === true ? 1 : damageOfOneHit(attacker, defender, skill, rng, data)
   // ref: battle.cpp:6245-6257; Grand Cross applies element twice to enemies, once then half to its caster.
-  if(skill.hybridPhysical===true&&target?.immunities.magic!==true)perHit=attacker.id===defender.id?(attacker.kind==='player'?Math.trunc(perHit/2):0):Math.max(0,elementFix(perHit,skill.element,defender,data))
+  if(skill.hybridPhysical===true&&target?.immunities.magic!==true)perHit=attacker.id===defender.id?(attacker.kind==='player'?Math.trunc(perHit/2):0):Math.max(0,elementFix(perHit,skill.element,defender,data,attacker))
   return finalReductions(applyHitCount(perHit, skill.hits), defender, target)
 }
 
@@ -76,8 +76,7 @@ function damageOfOneHit(attacker: Combatant, defender: Combatant, skill: SkillUs
   damage = Math.max(damage, 1)
 
   if (!flags.includes('IgnoreElement')) {
-    const modifier = data.elementModifier(skill.element, defender.element, defender.elementLevel) ?? 100
-    damage = Math.trunc((damage * Math.max(modifier, 0)) / 100)
+    damage=Math.max(0,elementFix(damage,skill.element,defender,data,attacker))
   }
   return magicCardFix(damage, attacker, defender, skill, flags, data)
 }

@@ -25,13 +25,14 @@ export type SkillContext = {
   /** Refund an item cost already paid by this cast; absent in contexts that paid none. */
   refundItem?(itemId:number,amount:number):void
   autocast?:boolean
+  selectedSkillId?:number
 }
 
 /** The behaviour of one active skill, registered under its id (contract A5). */
 export type SkillHandler = {
   use(ctx: SkillContext): void
   /** Left out: the skill can be aimed at anyone it is aimed at. Heal says no to a living enemy that is not Undead. */
-  usableOn?(caster: Combatant, target: Combatant): boolean
+  usableOn?(caster: Combatant, target: Combatant,level?:number,selectedSkillId?:number,data?:GameData): boolean
 }
 
 const active = new Map<number, SkillHandler>()

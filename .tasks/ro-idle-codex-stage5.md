@@ -1,4 +1,4 @@
-Next: Sage/Professor; hoàn tất coverage Mage, rồi bốn jobs Acolyte.
+Next: Professor và conditional item restriction của Gravitation; bật coverage Mage, rồi bốn jobs Acolyte.
 Status: Implementing
 Goal: Xây foundations stage 5 và skill jobs 2/trans theo kế hoạch, loại skip list; giữ game-core pure/deterministic.
 Spec: docs/superpowers/plans/2026-11-23-codex-parallel-work.md
@@ -46,3 +46,4 @@ Executor: Codex
 - S6 Wizard: 12 kept skills, 19 reference cases và 8 save cases; typecheck và 1.422 tests / 145 files đạt (5 todo, 50,59 s). High Wizard tiếp theo; metadata trên maxLevel cần phối hợp importer với Claude.
 - S6a: Regenerate game-data thành công; 9 regressions mới, getter pure theo skill_get_lv và requirement cap 13. Full gates: 1.431 tests / 147 files, 5 todo, 56,28 s; không đổi written save v2.
 - S6 High Wizard: 6 skills, 18 reference regressions; typecheck và 1.449 tests / 148 files đạt (5 todo, 66,46 s). Claim Archer/Merchant/Thief đã chuyển Opus; còn Sage/Professor và bốn jobs Acolyte.
+- S6 Sage: 19 skills, 35 reference cases + 5 save cases; typecheck và full 1.489 tests / 149 files đạt với maxWorkers=2, 233,43 s. Retry do perf gate 1.022 ms; retry 410 ms, status benchmark 1,85x; không đổi threshold. Professor tiếp theo, gồm conditional NoConsumeItem của Gravitation.

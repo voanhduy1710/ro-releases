@@ -101,7 +101,7 @@ function withPercent(value: number, percent: number): number {
  *
  * It never throws: an unknown job, missing gear or an illegal set of gear still gives numbers.
  */
-export function computeDerived(character: Character, state: GameState, data: GameData): Derived {
+export function computeDerived(character: Character, state: GameState, data: GameData,freeCastLevel=0): Derived {
   const job = data.job(character.job)
   const bonuses = collectBonuses(character, state, data)
   const worn = wornPieces(character, state, data)
@@ -120,7 +120,7 @@ export function computeDerived(character: Character, state: GameState, data: Gam
     dex: stats.dex,
     aspdPoints: bonusValue(bonuses, 'aspd'),
     // `aspdPercent` 1 is 1% faster: 10 off a rate of 1000 (pc.cpp:3976-3979).
-    rateChange: -10 * bonusValue(bonuses, 'aspdPercent') + passives.aspdRate + statusAspdRate(character.statuses)
+    rateChange: -10 * bonusValue(bonuses, 'aspdPercent') + passives.aspdRate + statusAspdRate(character.statuses),freeCastLevel
   })
 
   // Magic attack: status.cpp:2511-2516 and 6239-6255.

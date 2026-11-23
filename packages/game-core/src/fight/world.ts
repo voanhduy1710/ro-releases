@@ -21,6 +21,7 @@ export type FightWorld = {
   /** Takes carried items from a character. The caller has checked that it carries them. */
   takeCarried(characterId: string, itemId: number, amount: number): void
   giveCarried?(characterId:string,itemId:number,amount:number):void
+  unequipRightHand?(characterId:string):void
   /**
    * The fighter's numbers worked out again from its character, after its statuses (given here, and stored on the
    * character) or its load changed. HP, SP and everything else of the fight are the caller's to keep. Undefined
