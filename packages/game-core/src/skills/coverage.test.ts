@@ -6,7 +6,7 @@ import './all.ts'
 describe('job skill coverage contract',()=>{
   it('reports missing skills by reference name and rejects overlap',()=>{
     const data=loadTestData()
-    expect(skillCoverage(data,['Professor'],{},[])).toContain('PF_SPIDERWEB: missing implementation')
+    expect(skillCoverage(data,['Champion'],{},[])).toContain('CH_CHAINCRUSH: missing implementation')
     expect(skillCoverage(data,['Novice'],{NV_BASIC:{}},[])).toContain('NV_BASIC: overlapping implementation/skip/stage6')
     expect(skillCoverage(data,['not-a-job'],{},[])).toEqual(['not-a-job: missing skill tree'])
   })
@@ -14,7 +14,9 @@ describe('job skill coverage contract',()=>{
   it('Swordman: all four jobs covered exactly once',()=>{
     expect(skillCoverage(loadTestData(),['Knight','Lord_Knight','Crusader','Paladin'],{KN_ONEHAND:{},SM_MOVINGRECOVERY:{}},[])).toEqual([])
   })
-  it.todo('Mage: all four jobs covered exactly once')
+  it('Mage: all four jobs covered exactly once',()=>{
+    expect(skillCoverage(loadTestData(),['Wizard','High_Wizard','Sage','Professor'],{WZ_ICEWALL:{},WZ_ESTIMATION:{},SA_CASTCANCEL:{},SA_ABRACADABRA:{},SA_CREATECON:{},PF_SOULBURN:{}},[])).toEqual([])
+  })
   it.todo('Archer: all six jobs covered exactly once')
   it.todo('Acolyte: all four jobs covered exactly once')
   it.todo('Merchant: all four jobs covered exactly once')

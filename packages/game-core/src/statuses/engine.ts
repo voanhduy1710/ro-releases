@@ -21,7 +21,7 @@ export type ApplyStatusOptions = ResistanceOptions & {
 
 export const hasStatus = (fighter: Combatant, name: string): boolean => statusEntry(fighter.statuses,name)!==undefined
 export function statusBlocks(fighter: Combatant, data: GameData, state: string): boolean {
-  return Object.keys(fighter.statuses).some((name)=>data.status(name)?.states.includes(state) === true)
+  return Object.keys(fighter.statuses).some((name)=>data.status(name)?.states.includes(state) === true||statusHandler(name)?.blocks?.(fighter.statuses[name]!,state)===true)
 }
 
 /** Reference status_change_start: database immune/fail/cure lists precede allocation and stat rebuilding. */

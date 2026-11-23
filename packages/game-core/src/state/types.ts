@@ -323,6 +323,7 @@ export type Combatant = {
   attackReadyAtMs?: number
   /** Global skill-only delay from an automatic spell; normal attacks can continue. */
   skillReadyAtMs?:number
+  soulChanged?:boolean
   /** Spirit spheres held for Monk skills. Absent on older saves means zero. */
   spheres?: number
   /**

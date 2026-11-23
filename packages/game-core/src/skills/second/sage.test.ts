@@ -120,6 +120,11 @@ describe('Sage reference skills',()=>{
     expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage:300,hits:3})
   })
   it('Sage exclusions remain unregistered',()=>{for(const id of [275,290,1007])expect(hasSkillHandler(id)).toBe(false)})
+  it.each([[3,2,20,2,11],[20,0,15,11,45]])('NPC Auto Spell %i uses its reference automatic choice without learned player skills',(level,roll,id,spellLevel,chance)=>{
+    const f=fixed();f.step.rng={...f.step.rng,int:()=>roll}
+    skillHandler(279)!.use({...f.context('SA_AUTOSPELL',level),caster:f.monster,target:f.monster,rng:f.step.rng})
+    expect(statusEntry(f.monster.statuses,'Autospell')?.[1].vals).toEqual([id,spellLevel,chance])
+  })
   it('a failed automatic spell trips its circuit breaker once and stops consuming SP',()=>{
     const f=fixed();f.step.world=null;f.player.skills={279:10,19:10};f.player.sp=100;f.player.maxSp=1000
     skillHandler(279)!.use({...f.context('SA_AUTOSPELL',10),selectedSkillId:19})

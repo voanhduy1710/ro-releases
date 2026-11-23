@@ -509,3 +509,26 @@ than embed its 1,024 numbers in each sheet JSON. Do not alter asset code during 
   delay, world unequip callback, source element-table bonuses, triggered-skill helper and extended usability
   arguments. Opus owns its job files; those are unchanged here. Professor integration must also finish the
   conditional NoConsumeItem handling for the Gravitation channel (metadata uses NoConsumeItemCond).
+
+### S6 complete: Professor and Mage coverage
+
+- Added all seven kept Professor skills in second/professor.ts and statuses/jobs/professor.ts: Health Conversion,
+  Soul Change, Mind Breaker, Memorize, Fog Wall, Spider Web and Double Casting. Monster Soul Change is a persisted
+  one-use marker; player exchange uses raw SP and pool caps. Memorize holds five charges without expiry.
+- Fog Wall applies its separate skill/ranged-normal reductions, normal hit penalty, targeted cast failure before
+  costs, enemy Blind and reference Deluge lifetime/Blind linger. Spider Web preserves three independent PvM unit
+  timers (8/16/8 seconds), half Flee and Fire consumption. Double Casting uses its source chance, free delayed
+  repeat and recursion marker, including same-time repeats for zero-motion casters.
+- Review reproduced and fixed NPC Auto Spell's distinct reference choices above player caps. It also caught
+  multiple Fire passes (weapon plus Magnum after-effect): damage math now tracks consumed Webs in local shadow
+  state, returning effect metadata without mutating its inputs; the resolved-hit path removes those units.
+  Counterattacks use the same metadata. Filtered pre-hit callbacks preserve the status benchmark budget.
+- Added conditional status restrictions and completed Gravitation's owner-only item block. The Mage coverage
+  assertion now passes for all four jobs against the six approved exclusions; four other line checks remain todo
+  (three belong to Opus and the Acolyte line is next). Written save remains v2 and its separate helper is unchanged.
+- Final gates: typecheck exit 0; **1,513 tests / 150 files, four todo**, 230.81 seconds with maxWorkers=2.
+  Status benchmark **2.00x**, 100,000 normal attacks **513ms**. Twenty Professor tests, two new NPC Auto Spell
+  cases and the save marker regression pass; five review cases were observed red before their corrections.
+- Merge risks vs parallel-claude/Opus: optional soulChanged marker and validation, conditional/pre-hit/resolved
+  status hooks, damage-element/Web effect metadata, Fog hit/cast checks, and one-line hub/coverage changes.
+  Pure numeric damage APIs remain compatible; fields added to result types are optional. Sage commit: b66de77.

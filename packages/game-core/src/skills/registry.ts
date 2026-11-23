@@ -25,6 +25,7 @@ export type SkillContext = {
   /** Refund an item cost already paid by this cast; absent in contexts that paid none. */
   refundItem?(itemId:number,amount:number):void
   autocast?:boolean
+  repeated?:boolean
   selectedSkillId?:number
 }
 

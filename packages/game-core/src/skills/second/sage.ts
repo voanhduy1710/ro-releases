@@ -40,8 +40,10 @@ export function autoSpellChoice(caster:Combatant,level:number,selected?:number):
   const choice=options.find(([id,unlocked])=>(selected===undefined||selected===id)&&level>=unlocked&&(caster.skills?.[id] ?? 0)>0)
   return choice===undefined?null:{id:choice[0],level:Math.min(choice[2],caster.skills![choice[0]]!)}
 }
-registerSkill(279,{usableOn:(caster,_target,level=1,selected)=>autoSpellChoice(caster,level,selected)!==null,use(ctx){
-  const choice=autoSpellChoice(ctx.caster,ctx.level,ctx.selectedSkillId);if(choice===null)return
+registerSkill(279,{usableOn:(caster,_target,level=1,selected)=>caster.kind!=='player'||autoSpellChoice(caster,level,selected)!==null,use(ctx){
+  // mage/hindsight.cpp:25-56: NPCs choose automatically and can exceed player spell caps.
+  const choice=ctx.caster.kind==='player'?autoSpellChoice(ctx.caster,ctx.level,ctx.selectedSkillId):ctx.level>=10?{id:15,level:ctx.level-9}:ctx.level>=8?{id:17,level:ctx.level-7}:ctx.level>=5?{id:13,level:ctx.level-4}:ctx.level>=2?{id:[14,19,20][ctx.rng.int(0,2)]!,level:ctx.level-1}:{id:11,level:3}
+  if(choice===null)return
   applyStatus(ctx.step,ctx.caster,'Autospell',{source:ctx.caster,level:ctx.level,durationMs:skillLevel(ctx.skill.duration1,ctx.level) ?? 0,ratePer10000:10000,vals:[choice.id,choice.level,5+2*ctx.level]})
 }})
 // ref: mage/endow{blaze,tsunami,tornado,quake}.cpp:22-42. Failure unequips, never destroys, a player's weapon.

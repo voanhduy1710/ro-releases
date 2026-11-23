@@ -24,6 +24,7 @@ export function elementFix(damage: number, attackElement: Element, defender: Com
   // reference/src/map/battle.cpp:531-551: element fields add to damage before the pre-renewal table.
   const field=attackElement==='Fire'?'Volcano':attackElement==='Water'?'Deluge':attackElement==='Wind'?'Violentgale':null
   if(field!==null&&attacker!==undefined){const rate=statusEntry(attacker.statuses,field)?.[1].vals?.[1] ?? 0;damage+=Math.trunc(damage*rate/100)}
+  if(attackElement==='Fire'&&statusEntry(defender.statuses,'Spiderweb')!==undefined)damage*=2 // battle.cpp:592-599
   const percent = data.elementModifier(attackElement, defender.element, defender.elementLevel) ?? 100
   return Math.trunc((damage * percent) / 100)
 }

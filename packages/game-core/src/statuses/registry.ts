@@ -1,4 +1,4 @@
-import type { Stat, Stats } from '@ro-idle/game-data'
+import type { Stat, Stats,Skill,Element } from '@ro-idle/game-data'
 import type { Combatant, CombatantStatus } from '../state/types.ts'
 import type { FightStep } from '../fight/world.ts'
 import type {ResolvedBonusEffect} from '../equipment/bonus-set.ts'
@@ -10,7 +10,7 @@ export type StatusContext = {
   name: string
   status: Readonly<CombatantStatus>
 }
-export type IncomingHit = { sourceId: string; amount: number; kind: 'weapon'|'magic'|'misc'; ranged: boolean; skillId: number|null;skillLevel?:number; blocked: boolean }
+export type IncomingHit = { sourceId: string; amount: number; kind: 'weapon'|'magic'|'misc'; ranged: boolean; skillId: number|null;skillLevel?:number;element?:Element;websConsumed?:number; blocked: boolean }
 export type OutgoingHit = { targetId: string; amount: number; kind: 'weapon'|'magic'|'misc'; skillId: number|null }
 
 /**
@@ -19,6 +19,9 @@ export type OutgoingHit = { targetId: string; amount: number; kind: 'weapon'|'ma
  * each time the fighter is worked out again. Stage 3 has only timed buffs; stage 5 adds hooks for ailments.
  */
 export type StatusHandler = {
+  blocks?(status:CombatantStatus,state:string):boolean
+  onBeforeHit?(ctx:StatusContext,hit:IncomingHit):void
+  onSkillResolved?(ctx:StatusContext,skill:Skill,target:Combatant,level:number,repeated:boolean):void
   onCastStart?(ctx:StatusContext,skill:import('@ro-idle/game-data').Skill):void
   onHpTaken?(ctx:StatusContext,source:Combatant,amount:number):void
   bonuses?(status:CombatantStatus):ResolvedBonusEffect[]
@@ -71,7 +74,8 @@ export function statusTickMs(handler:StatusHandler,status:CombatantStatus):numbe
 }
 let revision=0
 type ActiveEntry=[string,StatusHandler,CombatantStatus]
-type ActiveHandlers={revision:number;entries:ActiveEntry[];normal:ActiveEntry[];replacements:ActiveEntry[];hpTaken:ActiveEntry[];attackPercent:number;weaponRatio:number}
+type ActiveHandlers={revision:number;entries:ActiveEntry[];normal:ActiveEntry[];replacements:ActiveEntry[];hpTaken:ActiveEntry[];beforeHit:ActiveEntry[];attackPercent:number;weaponRatio:number}
+const EMPTY_ACTIVE:ActiveEntry[]=[]
 const activeCache=new WeakMap<Statuses,ActiveHandlers>()
 
 /** Adds a status. The order of registration is the order in which statuses change a player's stats. */
@@ -95,7 +99,8 @@ function activeFor(statuses:Statuses):ActiveHandlers {
     entries.sort((a,b)=>(a[1].priority ?? 0)-(b[1].priority ?? 0))
     let attackPercent=100,weaponRatio=0
     for(const [,handler,status] of entries){attackPercent+=handler.attackPercent?.(status) ?? 0;weaponRatio+=handler.weaponRatioBonus?.(status) ?? 0}
-    cached={revision,entries,normal:entries.filter(([,handler])=>handler.onNormalAttack!==undefined),replacements:entries.filter(([,handler])=>handler.replaceNormalAttack!==undefined),hpTaken:entries.filter(([,handler])=>handler.onHpTaken!==undefined),attackPercent,weaponRatio};activeCache.set(statuses,cached)
+    const beforeHit=entries.some(([,handler])=>handler.onBeforeHit!==undefined)?entries.filter(([,handler])=>handler.onBeforeHit!==undefined):EMPTY_ACTIVE
+    cached={revision,entries,normal:entries.filter(([,handler])=>handler.onNormalAttack!==undefined),replacements:entries.filter(([,handler])=>handler.replaceNormalAttack!==undefined),hpTaken:entries.filter(([,handler])=>handler.onHpTaken!==undefined),beforeHit,attackPercent,weaponRatio};activeCache.set(statuses,cached)
   }
   return cached
 }
@@ -114,6 +119,10 @@ export function visitAttackReplacements(fighter:Combatant,use:(handler:StatusHan
 
 export function visitHpTakenHandlers(fighter:Combatant,use:(handler:StatusHandler,status:CombatantStatus,name:string)=>void):void {
   for(const [name,handler,status] of activeFor(fighter.statuses).hpTaken)if(fighter.statuses[name]===status)use(handler,status,name)
+}
+
+export function visitBeforeHitHandlers(fighter:Combatant,use:(handler:StatusHandler,status:CombatantStatus,name:string)=>void):void {
+  for(const [name,handler,status] of activeFor(fighter.statuses).beforeHit)if(fighter.statuses[name]===status)use(handler,status,name)
 }
 
 /** Reuses derived handler lookup instead of allocating status lists on every incoming/outgoing hit. */

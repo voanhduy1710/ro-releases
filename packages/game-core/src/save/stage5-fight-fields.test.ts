@@ -15,6 +15,12 @@ function savedFight(){
 }
 
 describe('stage 5 encounter fields in the reserved version-4 integration',()=>{
+  it('round trips monster Soul Change usage and rejects a non-boolean marker',()=>{
+    const f=savedFight();f.enc.monsters[0]!.soulChanged=true
+    const parsed=parseSave(serializeSave(f.state))
+    expect('state' in parsed&&parsed.state.parties.p1!.encounter!.monsters[0]).toMatchObject({soulChanged:true})
+    Object.assign(f.enc.monsters[0]!,{soulChanged:1});expect(parseSave(serializeSave(f.state))).toMatchObject({error:'invalid'})
+  })
   it('round trips a Free Cast timer, selected automatic spell and skill-only delay',()=>{
     const f=savedFight();f.player.casting={...f.player.casting!,endsAtMs:7000,selectedSkillId:19};f.player.skillReadyAtMs=9000
     const parsed=parseSave(serializeSave(f.state))

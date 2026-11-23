@@ -235,7 +235,9 @@ function normalAttack(step: FightStep, actor: Combatant, target: Combatant): voi
   visitAttackReplacements(actor,(handler,status,name)=>{if(!replaced)replaced=handler.replaceNormalAttack?.({step,self:actor,name,status},target)===true})
   if(replaced)return
   const attack = resolveNormalAttack(actor, target, step.rng, step.data)
-  const incoming:IncomingHit={sourceId:actor.id,amount:attack.damage+attack.leftHandDamage,kind:'weapon',ranged:actor.attackRangeCells>3,skillId:null,blocked:false}
+  const plant=target.mobId===null?undefined:step.data.mob(target.mobId)?.immunities
+  const incoming:IncomingHit={sourceId:actor.id,amount:attack.damage+attack.leftHandDamage,kind:'weapon',ranged:actor.attackRangeCells>3,skillId:null,...(actor.kind==='player'&&(attack.damage>0||attack.connected===true)&&!(actor.attackRangeCells>3?plant?.ranged:plant?.melee)?{element:actor.weapon.element}:{}),blocked:false}
+  if(attack.websConsumed!==undefined){incoming.websConsumed=attack.websConsumed;if(attack.websConsumed>0)incoming.element='Fire'}
   hurt(step, actor, target, incoming.amount,incoming)
   const damage=incoming.amount
 

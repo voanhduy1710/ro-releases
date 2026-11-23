@@ -2,7 +2,7 @@ import {skillLevel} from './level.ts'
 import type { Element, Skill } from '@ro-idle/game-data'
 import { rollToHit } from '../combat/hit.ts'
 import { magicalDamage } from '../combat/magical.ts'
-import { physicalDamage } from '../combat/physical.ts'
+import { physicalDamageByHand } from '../combat/physical.ts'
 import type { SkillUse } from '../combat/skill-use.ts'
 import type { GameData } from '../data/game-data.ts'
 import { bonusValue, grantedSkillLevel, modifierExactly } from '../equipment/bonus-set.ts'
@@ -285,7 +285,8 @@ function landSkill(
     target === undefined ||
     target.hp <= 0 ||
     skillProblem(character, caster, action, enc, data, world.zeny(), target,id=>disableSkill(step,id)) !== null
-  if (failed) {
+  const fogFailed=!failed&&!selfAimed&&skill.targetType==='Attack'&&enc.players.includes(caster)!==enc.players.includes(target)&&hasStatus(target,'Fogwall')&&step.rng.int(0,99)<75
+  if (failed||fogFailed) {
     enc.next[caster.id] = Math.max(freeAt, atMs + MIN_SKILL_DELAY_MS)
     step.events?.push({ kind: 'castCancel', atMs, partyId: step.partyId, sourceId: caster.id, skillId: cast.skillId })
     return
@@ -352,12 +353,13 @@ function hitCountOf(ctx: SkillContext): number {
   return skillLevel(ctx.skill.hitCount,ctx.level) ?? 1
 }
 
-export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boolean, damage: number, kind?:IncomingHit['kind']): number {
+export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boolean, damage: number, kind?:IncomingHit['kind'],websConsumed?:number): number {
   const alive=target.hp>0
   if(statusEntry(ctx.caster.statuses,'Gravitation')?.[1].vals?.[1]===1&&ctx.skill.id!==484&&ctx.autocast!==true)damage=0
   const area=(skillLevel(ctx.skill.splashArea,ctx.level) ?? 0)!==0 || ctx.skill.unit!==null
   if(area && hit) reveal(ctx.step,target)
-  const incoming:IncomingHit={sourceId:ctx.caster.id,amount:damage,kind:kind ?? (ctx.skill.type==='Magic'?'magic':ctx.skill.type==='Misc'?'misc':'weapon'),ranged:skillReachCells(ctx.skill,ctx.level,ctx.caster)>3,skillId:ctx.skill.id,skillLevel:ctx.level,blocked:false}
+  const incoming:IncomingHit={sourceId:ctx.caster.id,amount:damage,kind:kind ?? (ctx.skill.type==='Magic'?'magic':ctx.skill.type==='Misc'?'misc':'weapon'),ranged:skillReachCells(ctx.skill,ctx.level,ctx.caster)>3,skillId:ctx.skill.id,skillLevel:ctx.level,...(!hit||ctx.skill.damageFlags.includes('IgnoreElement')||ctx.skill.type==='Magic'&&target.mobId!==null&&ctx.data.mob(target.mobId)?.immunities.magic?{}:{element:elementOf(ctx)}),blocked:false}
+  if(websConsumed!==undefined){incoming.websConsumed=websConsumed;if(websConsumed>0)incoming.element='Fire'}
   hurt(ctx.step, ctx.caster, target, damage,incoming)
   damage=incoming.amount
   ctx.emit({
@@ -376,6 +378,7 @@ export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boo
   })
   reportDeath(ctx.step, target)
   if(alive&&target.hp<=0&&damage>0)passiveSkillKill(ctx,target)
+  if(ctx.caster.hp>0)runSkillHandler(ctx.step,ctx.skill.id,()=>visitStatusHandlers(ctx.caster,(handler,status,name)=>handler.onSkillResolved?.({step:ctx.step,self:ctx.caster,status,name},ctx.skill,target,ctx.level,ctx.repeated===true)))
   return damage
 }
 
@@ -389,7 +392,7 @@ export function weaponHit(
   target: Combatant,
   options: { ratioPercent: number; hitPercent?: number; flatBonus?: number;fixedDamage?:number;defenseBeforeRatio?:boolean;matkBase?:boolean }
 ): number {
-  const hit = rollToHit(ctx.caster, target, ctx.rng, options.hitPercent === undefined ? undefined : { percent: options.hitPercent })
+  const hit = rollToHit(ctx.caster, target, ctx.rng, {skill:true,...(options.hitPercent===undefined?{}:{percent:options.hitPercent})})
   const use: SkillUse = {
     skillId: ctx.skill.id,
     level: ctx.level,
@@ -402,8 +405,8 @@ export function weaponHit(
     ...(options.matkBase===undefined?{}:{matkBase:options.matkBase})
   }
   const dealsOnMiss = options.flatBonus !== undefined
-  const damage = hit || dealsOnMiss ? physicalDamage(ctx.caster, target, { critical: false, skill: use, missed: !hit }, ctx.rng, ctx.data) : 0
-  return reportSkillDamage(ctx, target, hit, damage)
+  const result = hit || dealsOnMiss ? physicalDamageByHand(ctx.caster, target, { critical: false, skill: use, missed: !hit }, ctx.rng, ctx.data) : undefined
+  return reportSkillDamage(ctx, target, hit, result?.right ?? 0,undefined,result?.websConsumed)
 }
 
 /** One target takes the skill as magic, which always hits: `magicalDamage` with the skill's ratio, hit count and element. */

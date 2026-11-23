@@ -177,6 +177,8 @@ function partyProblem(party: unknown, path: string, id: string): string | null {
 }
 
 function combatSkillProblem(value:unknown,path:string):string|null {
+  const soul=get(value,'soulChanged')
+  if(soul!==undefined&&typeof soul!=='boolean')return `${path}.soulChanged: expected boolean`
   const skillReady=get(value,'skillReadyAtMs')
   if(skillReady!==undefined&&(!Number.isSafeInteger(skillReady)||(skillReady as number)<0))return `${path}.skillReadyAtMs: expected a whole nonnegative time`
   const gust=get(value,'stormGustHits')

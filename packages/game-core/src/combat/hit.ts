@@ -2,6 +2,7 @@ import { shootsAmmo } from '../derive/weapons.ts'
 import { bonusValue } from '../equipment/bonus-set.ts'
 import type { Rng } from '../rng.ts'
 import type { Combatant } from '../state/types.ts'
+import {statusEntry} from '../statuses/registry.ts'
 
 /** `min_hitrate` and `max_hitrate` (conf/battle/battle.conf:78-79). */
 const MIN_HIT_CHANCE = 5
@@ -35,11 +36,12 @@ export function hitChance(attacker: Combatant, defender: Combatant, change: HitC
   if (attacker.kind === 'player' && shootsAmmo(attacker.weapon.type)) chance += bonusValue(attacker.bonuses, 'hit', 'ammo')
   if (change.percent !== undefined) chance += Math.trunc((chance * change.percent) / 100)
   if (change.points !== undefined) chance += change.points
+  if(change.skill!==true&&attacker.attackRangeCells>3&&statusEntry(defender.statuses,'Fogwall')!==undefined)chance-=50
   return Math.min(Math.max(chance, MIN_HIT_CHANCE), MAX_HIT_CHANCE)
 }
 
 /** What a skill or a double attack does to the hit chance; see `hitChance`. */
-export type HitChange = { percent?: number; points?: number }
+export type HitChange = { percent?: number; points?: number;skill?:boolean }
 
 const NO_CHANGE: HitChange = {}
 

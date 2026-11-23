@@ -25,6 +25,8 @@ export type AttackResult = {
   hits: number
   /** Damage of the second weapon of a dual wielder, or of a katar's off-hand; 0 otherwise. */
   leftHandDamage: number
+  connected?:boolean
+  websConsumed?:number
 }
 
 export type PhysicalDamageOptions = {
@@ -77,7 +79,7 @@ export function physicalDamageByHand(
   opts: PhysicalDamageOptions,
   rng: Rng,
   data: GameData
-): { right: number; left: number } {
+): { right: number; left: number;websConsumed?:number } {
   const skill = opts.skill
   const isPlayer = attacker.kind === 'player'
   const katar = isPlayer && attacker.weapon.type === 'Katar'
@@ -91,6 +93,14 @@ export function physicalDamageByHand(
     kind: { range: attackRange(attacker, skill, data), type: 'weapon', skill: skill !== undefined && skill.normal!==true },
     ignoreElement: flags.includes('IgnoreElement')
   }
+  // battle_attr_fix consumes a Web per Fire pass. Keep that sequence local so numeric damage remains pure.
+  const web=statusEntry(defender.statuses,'Spiderweb')
+  let webLeft=web===undefined?0:Math.max(1,web[1].vals?.slice(0,3).filter(id=>id>0).length ?? 1),websConsumed=0,attributeTarget=defender
+  const attribute=(amount:number,element:Combatant['element']):number=>{
+    const value=elementFix(amount,element,attributeTarget,data,attacker)
+    if(element==='Fire'&&webLeft>0){webLeft--;websConsumed++;if(webLeft===0&&web!==undefined){const statuses={...defender.statuses};delete statuses[web[0]];attributeTarget={...defender,statuses}}}
+    return value
+  }
 
   // Plant-type targets take 1 per hit and none of the maths (battle.cpp:5452, 4951-5017); nothing from a miss.
   const immunities = defender.mobId === null ? undefined : data.mob(defender.mobId)?.immunities
@@ -98,7 +108,7 @@ export function physicalDamageByHand(
     if (opts.missed === true) return { right: 0, left: 0 }
     const right = splitHits(1, hits)
     const left = leftHanded && !katar ? 1 : 0
-    return right > 1 && left > 0 ? { right: 1, left: 1 } : { right, left }
+    return {...(right > 1 && left > 0 ? { right: 1, left: 1 } : { right, left }),...(web===undefined?{}:{websConsumed:0})}
   }
 
   // 1. Base damage, with the critical bonus of gear. Under Magnum Break's after-effect the reference also keeps
@@ -176,9 +186,9 @@ export function physicalDamageByHand(
   const skipsTable =
     skill === undefined && (attacker.kind === 'monster' || attacker.kind === 'pet' || attacker.kind === 'homunculus')
   if (!attack.ignoreElement && !skipsTable && (right > 0 || left > 0)) {
-    right = elementFix(right, rightElement, defender, data, attacker)
-    if(skill?.skillId===365)right=elementFix(right,'Neutral',defender,data,attacker) // battle.cpp:3693-3698
-    if (dualLeft) left = elementFix(left, attacker.leftWeapon?.element ?? 'Neutral', defender, data, attacker)
+    right = attribute(right, rightElement)
+    if(skill?.skillId===365)right=attribute(right,'Neutral') // battle.cpp:3693-3698
+    if (dualLeft) left = attribute(left, attacker.leftWeapon?.element ?? 'Neutral')
   }
   // The reference leaves the bare right hand of someone with a weapon in the left hand only unfloored, so it can
   // go below 0 there; that hand then simply does nothing here.
@@ -186,12 +196,12 @@ export function physicalDamageByHand(
   left = Math.max(left, 0)
   // The skill's own flat part, dealt even on a miss; the table is then applied to the whole again (3718-3724).
   if (skill?.flatBonus !== undefined) {
-    right = Math.max(elementFix(right + skill.flatBonus, rightElement, defender, data, attacker), 0)
+    right = Math.max(attribute(right + skill.flatBonus, rightElement), 0)
   }
   // Magnum Break's after-effect: the plain attack's number is put through the table as Fire and a fifth of it is
   // added (3750-3765). Not for skills that ignore the element or the attacker's cards, nor on a hit that does nothing.
   if (fireBonus && !attack.ignoreElement && !flags.includes('IgnoreAtkCard') && (right > 0 || left > 0)) {
-    right += Math.trunc((Math.max(elementFix(plain, 'Fire', defender, data, attacker), 0) * MAGNUM_BONUS_PERCENT) / 100)
+    right += Math.trunc((Math.max(attribute(plain, 'Fire'), 0) * MAGNUM_BONUS_PERCENT) / 100)
   }
   // EXTENSION POINT (stage 5): Star Crumb and Spirit Sphere damage (3709-3717), then Weaponry Research and Hilt
   // Binding (5723-5728) are added here. They ignore the element table and count even when the attack misses.
@@ -228,7 +238,7 @@ export function physicalDamageByHand(
   left = damageTaken(left, defender, data)
   if (bothHit && right > 1 && left < 1) left = 1
 
-  return { right, left }
+  return { right, left,...(web===undefined?{}:{websConsumed}) }
 }
 
 /**
@@ -248,9 +258,10 @@ export function resolveNormalAttack(attacker: Combatant, defender: Combatant, rn
   const critical = doubled && doubleAttack > 0 ? false : rollCritical(attacker, defender, rng)
   const hitChange = doubled && doubleAttack > 0 ? { points: doubleAttack } : undefined
   if (!critical && !rollToHit(attacker, defender, rng, hitChange)) return { outcome: 'miss', damage: 0, hits: 1, leftHandDamage: 0 }
-  const { right, left } = physicalDamageByHand(attacker, defender, { critical, hits }, rng, data)
-  if (right + left < 1) return { outcome: 'miss', damage: 0, hits: 1, leftHandDamage: 0 }
-  return { outcome: critical ? 'critical' : 'hit', damage: right, hits, leftHandDamage: left }
+  const { right, left,websConsumed } = physicalDamageByHand(attacker, defender, { critical, hits }, rng, data)
+  const effects=websConsumed===undefined?{}:{websConsumed,connected:true}
+  if (right + left < 1) return { outcome: 'miss', damage: 0, hits: 1, leftHandDamage: 0,...effects }
+  return { outcome: critical ? 'critical' : 'hit', damage: right, hits, leftHandDamage: left,...effects }
 }
 
 /**
