@@ -1,5 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy'
 import { startActivityAsync } from 'expo-intent-launcher'
+import { fetch as nativeFetch } from 'expo/fetch'
 import { createApkDownloader } from './download-engine.ts'
 import type { AvailableUpdate, ReleaseConfig } from './update-source.ts'
 
@@ -16,7 +17,8 @@ export async function downloadApk(update: AvailableUpdate, config: ReleaseConfig
       return { status: result.status, uri: result.uri }
     },
     async redirect(url, headers) {
-      const response = await fetch(url, { headers, redirect: 'manual' })
+      // Expo SDK 58 NativeRequest.kt disables OkHttp redirects for MANUAL. RN's global fetch does not.
+      const response = await nativeFetch(url, { headers, redirect: 'manual' })
       return response.status === 302 || response.status === 307 ? response.headers.get('Location') : null
     },
     async size(uri) {
