@@ -9,7 +9,8 @@ import {endStatuses} from '../../fight/status-changes.ts'
 import {tuning} from '../../tuning.ts'
 import type {Combatant} from '../../state/types.ts'
 import type {FightStep} from '../../fight/world.ts'
-import '../../statuses/jobs/hunter.ts'
+// Ankle (snare hold) is registered once, in statuses/jobs/lord-knight.ts (delayApproach); Ankle Snare reuses it.
+import '../../statuses/jobs/lord-knight.ts'
 
 const BLITZ=129,STEEL_CROW=128,FALCON=127
 

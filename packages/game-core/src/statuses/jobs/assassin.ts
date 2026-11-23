@@ -84,7 +84,7 @@ registerStatus('Splasher',{
     const ratioPercent=500+50*blast.level+(caster.kind==='player'?20*(caster.skills?.[139] ?? 0):0)
     for(const target of enemiesOf(blast)){
       const outcome={hit:false}
-      weaponHit(blast,target,{ratioPercent,alwaysHits:true,outcome})
+      weaponHit(blast,target,{ratioPercent,ignoreFlee:true,outcome})
       if(outcome.hit&&target.hp>0)applyStatus(ctx.step,target,'Poison',{source:caster,level:blast.level,durationMs:blast.skill.duration2[blast.level-1] ?? 0,ratePer10000:10000})
     }
   }

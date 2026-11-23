@@ -76,6 +76,13 @@ describe('Thief first-job carry-over',()=>{
     expect(rates).toEqual([2000])
     expect(f.monster.statuses.Blind).toMatchObject({endsAtMs:30000})
   })
+  it('Throw Stone from a monster deals 30 (battle.cpp:6343-6347)',()=>{
+    const f=fixed({TF_THROWSTONE:1}),{rng}=scripted([],[false,false])
+    const ctx=f.context('TF_THROWSTONE',1)
+    f.step.rng=rng
+    skillHandler(ctx.skill.id)!.use({...ctx,rng,caster:f.monster,target:f.player})
+    expect(f.step.events!.filter(e=>e.kind==='skillDamage').map(e=>e.damage)).toEqual([30])
+  })
   it('Throw Stone deals 50, tries Stun 3% then Blind 3% (battle.cpp:6343; stonefling.cpp:17-18) and needs no stone',()=>{
     const f=fixed({TF_THROWSTONE:1}),{rng,rates}=scripted([],[false,true])
     expect(use(f,'TF_THROWSTONE',1,rng)).toEqual([50])

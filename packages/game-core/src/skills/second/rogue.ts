@@ -45,7 +45,7 @@ registerSkill(212,{use(ctx){
   if(!hasStatus(ctx.caster,'Hiding')&&pickTarget(ctx.enc,target,ctx.data)?.id===ctx.caster.id) return
   endStatuses(ctx.step,ctx.caster,['Hiding'])
   const bonus=200+40*ctx.level
-  weaponHit(ctx,target,{ratioPercent:100+(ctx.caster.kind==='player'&&ctx.caster.weapon.type==='Bow'?Math.trunc(bonus/2):bonus),alwaysHits:true})
+  weaponHit(ctx,target,{ratioPercent:100+(ctx.caster.kind==='player'&&ctx.caster.weapon.type==='Bow'?Math.trunc(bonus/2):bonus),ignoreFlee:true})
 }})
 
 // ref: thief/sightlessmind.cpp:12-35 (pre-renewal 100 + 40 x level on every enemy around, Stun (10 + 3 x level)% for

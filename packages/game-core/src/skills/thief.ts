@@ -77,11 +77,11 @@ registerSkill(53, {
 // ref: thief/sandattack.cpp:12-19: 130%, Blind 20% from a player (15% otherwise) for the second duration.
 ratioSkill(149, { ratio: () => 130, inflict: { status: 'Blind', ratePer10000: (_level, ctx) => (ctx.caster.kind === 'player' ? 2000 : 1500) } })
 
-// ref: battle.cpp:6343-6345 (50 fixed misc damage from a player); thief/stonefling.cpp:13-23: Stun 3%, else Blind 3%.
+// ref: battle.cpp:6343-6347 (50 fixed misc damage from a player, 30 from anything else); thief/stonefling.cpp:13-23: Stun 3%, else Blind 3%.
 registerSkill(152, {
   use(ctx) {
     const target = ctx.target
-    if (target === null || miscDamage(ctx, target, 50) <= 0 || target.hp <= 0) return
+    if (target === null || miscDamage(ctx, target, ctx.caster.kind === 'player' ? 50 : 30) <= 0 || target.hp <= 0) return
     const options = { source: ctx.caster, level: ctx.level }
     if (ctx.caster.kind === 'player') {
       if (!applyStatus(ctx.step, target, 'Stun', { ...options, durationMs: ctx.skill.duration1[ctx.level - 1] ?? 0, ratePer10000: 300 }))
