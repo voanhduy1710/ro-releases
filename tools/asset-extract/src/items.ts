@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { PNG } from 'pngjs'
 import { coverage, type Gap, type SectionResult } from './manifest.ts'
 import { decodeBmp } from './sprite/bmp.ts'
@@ -10,6 +10,7 @@ interface ItemEntry {
   aegisName: string
   resolvedBy: string
   image: string
+  archive: string
 }
 
 /**
@@ -49,7 +50,7 @@ export function extractItems(context: ExtractContext, names: readonly string[] |
         pngByIcon.set(resolved.path, png)
       }
       writeFileSync(join(context.outDir, 'items', `${key}.png`), png)
-      entries[key] = { aegisName: item.aegisName, resolvedBy: resolved.via, image: `items/${key}.png` }
+      entries[key] = { aegisName: item.aegisName, resolvedBy: resolved.via, image: `items/${key}.png`, archive: basename(context.grf.source(resolved.path)!.path) }
     } catch (error) {
       gap(`icon could not be decoded: ${(error as Error).message}`)
     }

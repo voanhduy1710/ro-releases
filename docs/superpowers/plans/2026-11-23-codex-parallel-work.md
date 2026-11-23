@@ -32,3 +32,18 @@ ignored `assets-out/` and `.superpowers-*.log`.
 ## Results
 
 Claim committed before implementation. Results and observed counts will be appended per task.
+
+### Task 1: archive fallback
+
+- Standard-only extraction: monsters 939/1,004 (65 gaps); items 5,813/6,169 (356 gaps); players 132/132.
+- With optional lowest-priority Trinity: monsters 946/1,004 (58 gaps); items 5,868/6,169 (301 gaps).
+  Seven recovered monster entries alias two guardian sprite pairs. Player discovery grows to 269/291:
+  additional custom head styles expose 22 holes in numbering; no standard sprite is displaced.
+- Added `--fallback none` for repeatable baseline comparisons, and archive provenance to item/monster manifests.
+  Optional absent archives are ignored, required archives remain required, already-opened handles close on failure.
+- Tests prove standard precedence and reading an actual Trinity-only recovered guardian SPR. One unrelated
+  non-art entry in Trinity is corrupt; selecting it as an arbitrary test fixture exposed that fact, so the
+  regression now uses the recovered art fixture. No corrupt file is silently accepted by the decoder.
+- `pnpm typecheck` passed; full tests: **1,180 / 118 files**, 79.95 seconds. The Trinity-only regression was
+  observed failing before implementation and passes after it. Local extraction outputs remain ignored under
+  `tools/asset-extract/assets-out/{standard-audit,fallback-audit}`.

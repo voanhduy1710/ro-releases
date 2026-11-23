@@ -1,4 +1,4 @@
-Next: Bổ sung fallback archive và đo coverage icon/sprite.
+Next: Giữ source indexes để dye không nhầm các màu RGB giống nhau.
 Status: Implementing
 Goal: Hoàn thiện phần asset độc lập của stage 6 Task 8: fallback, palette thật và viewer; không chồng lấn nhánh Claude.
 Spec: docs/superpowers/plans/2026-11-23-codex-parallel-work.md
@@ -6,8 +6,8 @@ Agent: Codex
 Executor: Codex
 
 ## M1: Archive và indexed sprites
-- [doing] Task 1: Fallback Trinity và báo cáo coverage. <!-- Executors: Codex -->
-- [todo] Task 2: Giữ indexes và palette trong sprite sheets. <!-- Executors: Codex -->
+- [done] Task 1: Trinity thấp nhất; +55 icons, +7 monster entries; typecheck và 1.180 tests / 118 files đạt. <!-- Executors: Codex -->
+- [doing] Task 2: Giữ indexes và palette trong sprite sheets. <!-- Executors: Codex -->
 
 ## M2: Dye và viewer
 - [todo] Task 3: Trích palette theo job/style/gender/color. <!-- Executors: Codex -->

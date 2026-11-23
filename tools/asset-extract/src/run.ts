@@ -13,6 +13,7 @@ const USAGE = `Usage: pnpm assets:extract <monsters|items|players|ui|all> [optio
   --names a,b,c      with monsters or items: extract only these (internal names; for items also ids)
   --out <folder>     where to write (default: assets-out in the repo root)
   --directions all   keep all eight facings instead of only the ones the fight screen draws
+  --fallback none    use standard archives only (default: optional Trinity.grf after standard archives)
 
 The client folder is read from RO_CLIENT_DIR (default F:/TrinityRO) and is never written to.`
 
@@ -36,7 +37,7 @@ export function run(args: readonly string[], log: (line: string) => void = conso
     return 1
   }
 
-  const grf = GrfSet.open(clientDir, archiveNames)
+  const grf = GrfSet.open(clientDir, archiveNames, options.fallback ? ['Trinity.grf'] : [])
   try {
     const context: ExtractContext = {
       grf,
@@ -77,10 +78,11 @@ interface Options {
   names?: string[]
   out?: string
   directions: 'needed' | 'all'
+  fallback: boolean
 }
 
 function parseOptions(args: readonly string[]): Options | undefined {
-  const options: Options = { directions: 'needed' }
+  const options: Options = { directions: 'needed', fallback: true }
   for (let index = 0; index < args.length; index += 2) {
     const value = args[index + 1]
     if (value === undefined) return undefined
@@ -94,6 +96,10 @@ function parseOptions(args: readonly string[]): Options | undefined {
       case '--directions':
         if (value !== 'all' && value !== 'needed') return undefined
         options.directions = value
+        break
+      case '--fallback':
+        if (value !== 'none' && value !== 'trinity') return undefined
+        options.fallback = value === 'trinity'
         break
       default:
         return undefined
