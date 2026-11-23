@@ -43,4 +43,37 @@ describe('arrow crafting rows', () => {
     expect(importArrowCrafting(reference, report, items)).toEqual([{ sourceItemId: 1, makes: [{ arrowItemId: 1750, amount: 9 }] }])
     expect(JSON.stringify(report.toJson())).toContain('arrow-unknown-source')
   })
+
+  it('skips an amount above MAX_AMOUNT and drops a new row on an unknown product or a bad amount (skill.cpp:16003-16036)', () => {
+    const reference = fixtureReference({
+      'db/create_arrow_db.yml': `${header}Body:
+  - Source: Stone
+    Make:
+      - Item: Arrow
+        Amount: 30001
+      - Item: Silver_Arrow
+        Amount: 3
+  - Source: Gem
+    Make:
+      - Item: Arrow
+        Amount: 4
+      - Item: Nothing_Arrow
+        Amount: 1
+  - Source: Stone
+    Make:
+      - Item: Arrow
+        Amount: 7
+      - Item: Silver_Arrow
+        Amount: many
+`
+    })
+    const report = new Report()
+    // Gem is dropped whole (new row, unknown product); Stone keeps the Arrow line of its second row read before the
+    // bad amount, as the reference changes an existing entry in place before it gives up.
+    expect(importArrowCrafting(reference, report, items)).toEqual([{ sourceItemId: 1, makes: [{ arrowItemId: 1751, amount: 3 }, { arrowItemId: 1750, amount: 7 }] }])
+    const kinds = report.entries.map((e) => e.kind)
+    expect(kinds).toContain('arrow-amount-too-large')
+    expect(kinds).toContain('arrow-unknown-product')
+    expect(kinds).toContain('arrow-bad-amount')
+  })
 })

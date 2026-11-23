@@ -50,6 +50,12 @@ describe('the supply shop', () => {
       // Every one of them is sold by no imported shop.
       expect(data.shops().some((shop) => shop.items.some((offer) => offer.itemId === line.itemId))).toBe(false)
     }
+    // The plan table's chosen prices for the ten token-priced lines.
+    const tuned = Object.fromEntries(tuning.supplyShop.map((line) => [line.itemId, line.price]))
+    expect(Object.fromEntries(Object.keys(CHOSEN).map((id) => [id, tuned[Number(id)]]))).toEqual({
+      7135: 2_000, 7136: 2_000, 7139: 2_000, 7137: 2_000, 7138: 2_000, 523: 200, 12114: 1_500, 12115: 1_500, 12116: 1_500, 12117: 1_500
+    })
+    for (const id of Object.keys(CHOSEN)) expect(priceToBuy(debugGame(), data, Number(id))).toBe(tuned[Number(id)])
     // Drop-only: Yggdrasil Berry, Yggdrasil Seed, Royal Jelly.
     for (const id of [607, 608, 526]) expect(priceToBuy(debugGame(), data, id)).toBeUndefined()
   })

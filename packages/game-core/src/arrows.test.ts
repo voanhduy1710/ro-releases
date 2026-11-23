@@ -72,6 +72,44 @@ describe('unlockArrow', () => {
   })
 })
 
+describe('unlockArrow with an equipment source', () => {
+  const SNOWY_HORN = 2257
+
+  it('hands in a plain Snowy Horn for Silver Arrow, never a worn one, and the lowest id among equals', () => {
+    let state = hunter(true)
+    // i-ids are made in order: a +4 horn, a worn plain horn, then two plain horns.
+    state = play(state, data, { kind: 'debugGiveItem', itemId: SNOWY_HORN, refine: 4 })
+    state = play(state, data, { kind: 'debugGiveItem', itemId: SNOWY_HORN })
+    const worn = Object.values(state.account.storage.pieces).filter((p) => p.itemId === SNOWY_HORN && p.refine === 0)[0]!
+    state = play(state, data, { kind: 'equip', characterId: 'c1', pieceId: worn.id })
+    state = play(state, data, { kind: 'debugGiveItem', itemId: SNOWY_HORN }, { kind: 'debugGiveItem', itemId: SNOWY_HORN })
+    const horns = (s: GameState): string[] => Object.values(s.account.storage.pieces).filter((p) => p.itemId === SNOWY_HORN).map((p) => p.id)
+    const before = horns(state)
+    expect(before).toHaveLength(4)
+    expect(arrowSources(data, SILVER_ARROW)).toContain(SNOWY_HORN)
+
+    const done = play(state, data, { kind: 'unlockArrow', arrowItemId: SILVER_ARROW, sourceItemId: SNOWY_HORN })
+    expect(done.account.unlockedArrows).toContain(SILVER_ARROW)
+    const plainFree = before.filter((id) => id !== worn.id && state.account.storage.pieces[id]!.refine === 0)
+    expect(horns(done)).toEqual(before.filter((id) => id !== plainFree[0]))
+    expect(Object.values(characterIn(done, 'c1').equipment)).toContain(worn.id)
+  })
+
+  it('refuses with missingItems when the only Snowy Horn is worn, and takes a refined one when no plain one is left', () => {
+    let state = play(hunter(true), data, { kind: 'debugGiveItem', itemId: SNOWY_HORN })
+    const horn = Object.values(state.account.storage.pieces).find((p) => p.itemId === SNOWY_HORN)!
+    state = play(state, data, { kind: 'equip', characterId: 'c1', pieceId: horn.id })
+    expect(applyCommand(state, data, { kind: 'unlockArrow', arrowItemId: SILVER_ARROW, sourceItemId: SNOWY_HORN }).error).toMatchObject({ kind: 'missingItems', itemId: SNOWY_HORN })
+    state = play(state, data, { kind: 'debugGiveItem', itemId: SNOWY_HORN, refine: 2 })
+    const done = play(state, data, { kind: 'unlockArrow', arrowItemId: SILVER_ARROW, sourceItemId: SNOWY_HORN })
+    expect(Object.values(done.account.storage.pieces).filter((p) => p.itemId === SNOWY_HORN).map((p) => p.id)).toEqual([horn.id])
+  })
+
+  it('names a malformed arrow id as invalid input', () => {
+    expect(applyCommand(hunter(true), data, { kind: 'unlockArrow', arrowItemId: 1.5, sourceItemId: FLAME_HEART }).error).toMatchObject({ kind: 'invalidInput', field: 'arrowItemId' })
+  })
+})
+
 describe('arrow types and the Hunter', () => {
   it('a Hunter with only Arrow unlocked cannot equip Silver Arrow; once unlocked it can, and it weighs nothing', () => {
     const state = hunter(true)

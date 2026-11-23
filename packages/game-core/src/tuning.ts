@@ -156,8 +156,9 @@ export const tuning = {
   /**
    * Builder's call (stage 5 Task 15, plan default): the supply shop. Crafting is a non-goal, but most catalysts the
    * kept skills consume are sold by no imported shop, so every town with a Tool Dealer also sells these. Prices are
-   * the reference's own buy price (item_db) where it is a real price; the four lines marked "Builder's call" replace
-   * a token price. Yggdrasil Berry, Yggdrasil Seed and Royal Jelly stay drop-only.
+   * the reference's own buy price (item_db) where it is a real price; the ten lines marked "Builder's call" (five
+   * Alchemist bottles, Holy Water, four Elemental Converters) replace a token price. Yggdrasil Berry, Yggdrasil
+   * Seed and Royal Jelly stay drop-only.
    */
   supplyShop: [
     { itemId: 716, price: 600 }, // Red Gemstone (reference): Stone Curse, Venom Dust
