@@ -1,5 +1,12 @@
 # Task list
 
+## 2026-11-24 — "integration branch, preset picker, stage 4/6 screens" (coordinator dispatch)
+
+- Branch `integration` from stage-3-first-playable, merge parallel-claude; resolve the 8 shared files keeping both sides; save version 3 with Claude's migration; regenerate SELF_TEST_EXPECTED / SAVE_PROOF_EXPECTED only once the change is confirmed intended; setPartyMap Kafra line (routeForParty + chargeRoute); typecheck + full suite green; Opus review of the merge. Not codex-parallel or opus-skills
+- Build-plan preset picker on the character creation screen (pick per character at creation), Look B list style, rendered screen test
+- Stage 4 and stage 6 screens from the plans (roster/parties, storage additions, refine, cards, companions, boss timers, catch-up summary); Look A only for Fight, Look B for the rest; map names as readable name + code; check in the web dev server (screens render, no console errors)
+- Opus for hard, Sonnet for simple and per-task review, no Fable; local commits only; report after step 1 and at the end
+
 ## 2026-11-24 — stage 6 Tasks 4/5/6 companions as fighters (Opus subagent)
 
 - ✅ companionCombatant for homunculus and mercenary, ids `${ownerId}:hom` / `${ownerId}:merc` (companions/combatant.ts, ids.ts)
