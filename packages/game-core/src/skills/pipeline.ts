@@ -205,7 +205,10 @@ export function skillProblem(
   if (requiredItems(skill,level).some(item=>(character.carried[item.itemId] ?? 0)<itemNeed(caster,skill,item.itemId,item.amount))) return 'item'
   const hpLimit=requires.maxHpTrigger[level-1] ?? 0
   if (hpLimit>0 && Math.trunc(caster.hp*100/caster.maxHp)>hpLimit) return 'hp'
-  if (requires.state==='Shield' && (character.equipment.leftHand===undefined || character.equipment.leftHand===character.equipment.rightHand || caster.leftWeapon!==null)) return 'state'
+  // A stripped or broken shield is unequipped in the reference (status.cpp:10396-10410, skill.cpp:2014-2040), so the
+  // ST_SHIELD check (sd.status.shield, skill.cpp:9062-9066) no longer finds it.
+  if (requires.state==='Shield' && (character.equipment.leftHand===undefined || character.equipment.leftHand===character.equipment.rightHand || caster.leftWeapon!==null
+    || hasStatus(caster,'Stripshield') || hasStatus(caster,'BrokenShield'))) return 'state'
   const rental=requires.state==='Cart'?'MC_PUSHCART':requires.state==='Riding'?'KN_RIDING':requires.state==='Falcon'?'HT_FALCON':null
   if (rental!==null && (!tuning.rentalsFree || (character.skills[data.skillByName(rental)?.id ?? -1] ?? 0)<=0)) return 'state'
   if (requires.state==='Water' && tuning.waterBallNeedsWater) return 'state'

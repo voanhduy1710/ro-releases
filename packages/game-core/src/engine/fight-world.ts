@@ -13,7 +13,7 @@ export function worldOver(draft: Draft, data: GameData): FightWorld {
   return {
     shield(id){
       const ch=draft.state.characters[id],pieceId=ch?.equipment.leftHand
-      if(pieceId===undefined||pieceId===ch?.equipment.rightHand||statusEntry(ch?.statuses ?? {},'Stripshield')!==undefined)return null
+      if(pieceId===undefined||pieceId===ch?.equipment.rightHand||statusEntry(ch?.statuses ?? {},'Stripshield')!==undefined||statusEntry(ch?.statuses ?? {},'BrokenShield')!==undefined)return null
       const piece=draft.state.account.storage.pieces[pieceId],item=piece===undefined?undefined:data.item(piece.itemId)
       return item?.type==='Armor'&&piece!==undefined?{weight:item.weight,refine:piece.refine}:null
     },

@@ -167,4 +167,13 @@ describe('stage 5 skill pipeline',()=>{
     expect(held.encounter.nowMs).toBe(600000)
     expect(held.result).toBe('timeout')
   })
+  it('refuses a shield skill once the shield is stripped or broken (skill.cpp:9062-9066)',()=>{
+    const f=fixture('CR_SHIELDCHARGE')
+    f.character.equipment={...f.character.equipment,leftHand:'shield'}
+    expect(f.problem()).not.toBe('state')
+    for(const name of ['Stripshield','BrokenShield']){
+      f.player.statuses={[name]:{endsAtMs:5000,level:1}}
+      expect(f.problem(),name).toBe('state')
+    }
+  })
 })
