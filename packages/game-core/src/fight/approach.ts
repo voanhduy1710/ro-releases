@@ -3,7 +3,7 @@ import type { GameData } from '../data/game-data.ts'
 import type { Combatant, Encounter } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { firstActionAt } from './schedule.ts'
-import { canAttack } from './targeting.ts'
+import { canAttack } from './can-attack.ts'
 
 /**
  * Positions are abstract (design 6.2): a fight has no map, only a distance. It starts with the monster as far

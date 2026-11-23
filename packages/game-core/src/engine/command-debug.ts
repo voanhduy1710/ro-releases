@@ -1,4 +1,4 @@
-import { stillWearable } from '../character/job-change.ts'
+import { stillWearable } from '../character/in-new-job.ts'
 import { pointsSpent } from '../character/stat-points.ts'
 import type { GameData } from '../data/game-data.ts'
 import { withFullHpSp } from '../derive/hp-sp.ts'

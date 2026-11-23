@@ -1,17 +1,10 @@
 import type { GameData } from '../data/game-data.ts'
 import type { Combatant, Encounter } from '../state/types.ts'
 import { distanceCells } from './approach.ts'
+import { canAttack } from './can-attack.ts'
 import { focusFighter, hasArrived } from './focus.ts'
 
-/**
- * Can this fighter make normal attacks at all? Not a monster without the "can attack" behaviour (plants, eggs,
- * treasure boxes), and not a player whose bow or gun has no ammunition.
- */
-export function canAttack(fighter: Combatant, data: GameData): boolean {
-  if (fighter.outOfAmmo === true) return false
-  if (fighter.kind !== 'monster' || fighter.mobId === null) return true
-  return data.mob(fighter.mobId)?.behavior.canAttack !== false
-}
+export { canAttack }
 
 /** True for a fighter on the players' side (the list it is in decides, so pets and mercenaries fit later). */
 export function isOnPlayerSide(enc: Encounter, fighter: Combatant): boolean {

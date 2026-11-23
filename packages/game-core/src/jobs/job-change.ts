@@ -1,7 +1,7 @@
 import type { Job, Stats } from '@ro-idle/game-data'
 import { putPartyWithout } from '../account/party-admin.ts'
 import { spendByPlan } from '../character/build-plan.ts'
-import { inNewJob } from '../character/job-change.ts'
+import { inNewJob } from '../character/in-new-job.ts'
 import { countsAsSpent } from '../character/skill-points.ts'
 import type { GameData } from '../data/game-data.ts'
 import { withFullHpSp } from '../derive/hp-sp.ts'
