@@ -5,11 +5,11 @@
 Plan and results: docs/superpowers/plans/2026-11-23-parallel-claude-work.md. Rules halves only; no screens, no phone.
 
 - ✅ List the independent tasks of stages 4–7, write the plan file, commit
-- Stage 4 Task 1 roster and party admin (Sonnet)
+- ✅ Stage 4 Task 1 roster and party admin (Sonnet)
 - Stage 4 Task 5 build plans (Sonnet)
 - Stage 4 Task 10 Kafra connections (Sonnet)
 - Stage 4 Task 8 storage query and auto-sell rules (Sonnet)
-- Stage 5 Task 5 skip list as data (Sonnet) — ⚠️ owner has not approved the 54 skills; plan's list used
+- ✅ Stage 5 Task 5 skip list as data (Sonnet) — ⚠️ owner has not approved the 54 skills; plan's list used
 - Stage 5 Task 14 job change table, wait timer, Rebirth (Fable) — ⚠️ owner has not edited the table; plan's draft used
 - Stage 5 Task 15 arrow unlock and supply shop (Sonnet)
 - Stage 6 Task 1 refine (Fable) — ⚠️ failure destroys the piece (plan default, owner to confirm)
@@ -17,8 +17,8 @@ Plan and results: docs/superpowers/plans/2026-11-23-parallel-claude-work.md. Rul
 - Stage 6 Task 3 boss timers and MVP reward choice (Fable)
 - Stage 6 Task 7 item groups / boxes (Sonnet)
 - Stage 6 Tasks 4b, 5, 6 companions, upkeep half (Fable) — ⚠️ pets do not fight (plan default, owner to confirm)
-- Stage 7 Task 2 desktop shell, Node half (Sonnet)
-- Stage 7 Task 5 sync decision table and save summary (Sonnet)
+- ⚠️ Stage 7 Task 2 desktop shell, Node half (Sonnet) — tested modules built; main/preload written but not run (needs web export)
+- ⚠️ Stage 7 Task 5 sync decision table and save summary (Sonnet) — pure decision and summary built; upload/download, dialogs and auto-upload wait for the Supabase project (Task 4)
 
 ## 2026-11-21 — "Start implementing according to the plan" (stage 2 onward; relayed by Minh Nguyệt, the Lead Dev bot)
 
