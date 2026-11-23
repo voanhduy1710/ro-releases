@@ -7,6 +7,8 @@ import {reportDeath} from '../../fight/damage.ts'
 import {modifierFor} from '../../equipment/bonus-set.ts'
 import {skillCoverage} from '../coverage.ts'
 import {troupe} from './performer-test-kit.ts'
+import {skillTest} from '../testkit.ts'
+import {startStatus} from '../../fight/status-changes.ts'
 import '../all.ts'
 
 const VIOLIN=1901,ROPE=1950,SWORD=1101,NAGAN=1130
@@ -74,6 +76,18 @@ describe('Bard and Dancer ensembles',()=>{
     expect(itemNeed(f.ally,wall,717,1)).toBe(0)
     expect(itemNeed(f.ally,ganbantein,715,2)).toBe(1)
     expect(itemNeed(f.ally,wall,1001,1)).toBe(1)
+  })
+  it('Into the Abyss: a failed Stone Curse gives back no gemstone it never took (stonecurse.cpp:44)',()=>{
+    const f=skillTest({job:'Mage',target:{race:'Undead'}}),refunded:number[]=[]
+    startStatus(f.step,f.player,'Intoabyss',{level:1,endsAtMs:60000})
+    skillHandler(16)!.use({...f.context('MG_STONECURSE',10),refundItem:(id,amount)=>refunded.push(id,amount)})
+    expect(refunded).toEqual([])
+  })
+  it('Mr. Kim A Rich Man never reaches a boss (status.yml BossResist; status.cpp status_change_start)',()=>{
+    const f=troupe([{job:'Bard',weapon:VIOLIN,skills:{BD_RICHMANKIM:5}},{job:'Dancer',female:true,weapon:ROPE,skills:{BD_RICHMANKIM:5}}],1086)
+    const ctx=f.context(f.players[0]!,'BD_RICHMANKIM',5,f.players[0]!);skillHandler(ctx.skill.id)!.use(ctx)
+    expect(f.players[0]!.statuses.Dancing).toBeDefined()
+    expect(f.monster.statuses.Richmankim).toBeUndefined()
   })
   it('Invulnerable Siegfried 5 gives 80% elemental and 50% status resistance (skill.cpp:5976-5979; status.cpp:9906)',()=>{
     const f=duo()

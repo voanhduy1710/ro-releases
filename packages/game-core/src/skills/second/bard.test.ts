@@ -3,6 +3,7 @@ import {skillTest} from '../testkit.ts'
 import {skillHandler,hasSkillHandler} from '../registry.ts'
 import {stopPerformance} from '../performance.ts'
 import {troupe} from './performer-test-kit.ts'
+import type {Combatant} from '../../state/types.ts'
 import './bard.ts'
 
 const VIOLIN=1901,BOW=1701
@@ -15,6 +16,13 @@ function band(lesson=0,allyWeapon?:number,allyJob='Knight'){
 function cast(f:ReturnType<typeof band>,name:string,level:number){const ctx=f.context(f.bard,name,level,f.bard);skillHandler(ctx.skill.id)!.use(ctx)}
 
 describe('Bard reference skills',()=>{
+  it('a song already on a fighter is kept, whoever played it and at whatever level (skill.cpp:6573 `if (!sce)`)',()=>{
+    const f=troupe([{job:'Bard',stats:BARD,weapon:VIOLIN},{job:'Bard',stats:BARD,weapon:VIOLIN},{job:'Knight'}])
+    const [low,high,ally]=f.players as [Combatant,Combatant,Combatant]
+    const play=(bard:Combatant,level:number)=>{const ctx=f.context(bard,'BA_WHISTLE',level,bard);skillHandler(ctx.skill.id)!.use(ctx)}
+    play(low,1);play(high,10)
+    expect(ally.statuses.Whistle).toMatchObject({level:1,sourceId:low.id})
+  })
   it('the fixture Bard has the stats the expected numbers use',()=>{
     expect(band().bard.stats).toMatchObject({agi:50,vit:40,int:50,dex:55,luk:30})
   })

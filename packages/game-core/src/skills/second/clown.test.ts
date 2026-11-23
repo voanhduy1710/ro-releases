@@ -11,6 +11,7 @@ import {monsterCombatant} from '../../combat/monster.ts'
 import {bonusValue} from '../../equipment/bonus-set.ts'
 import type {Combatant} from '../../state/types.ts'
 import {troupe} from './performer-test-kit.ts'
+import {writeBackPlayers} from '../../engine/write-back.ts'
 import {tarotCard} from './clown.ts'
 import '../all.ts'
 
@@ -47,6 +48,12 @@ describe('Clown and Gypsy reference skills',()=>{
       const g=puppets();control(g)
       g.ally.hp=0;reportDeath(g.step,g.ally)
       expect([g.clown.statuses.Marionette,g.ally.statuses.Marionette2]).toEqual([undefined,undefined])
+    })
+    it('never outlives the fight: both halves are left out when the fighters are written back (status.cpp:14541-14550)',()=>{
+      const f=puppets();control(f)
+      writeBackPlayers(f.draft,f.enc)
+      expect(Object.keys(f.draft.state.characters[f.clown.id]!.statuses)).not.toContain('Marionette')
+      expect(Object.keys(f.draft.state.characters[f.ally.id]!.statuses)).not.toContain('Marionette2')
     })
     it('fails at no cost on a performer of the same sex or a cursed target (marionettecontrol.cpp:20-28)',()=>{
       const f=puppets('Bard'),sp=f.clown.sp;f.clown.sp-=100

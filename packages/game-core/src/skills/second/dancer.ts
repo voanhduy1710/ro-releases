@@ -37,8 +37,9 @@ performSong(330,{side:'party',status:'Service4u',vals(level,ctx){
 
 // ref: archer/winkofcharm.cpp:10-31 (pre-Renewal). On a monster: chance (caster level - target level + 40)%, for
 // duration2; a player target would only be confused, which has no effect without a map, so it is not aimed at one.
-registerSkill(1011,{usableOn:(_caster,target)=>target.kind==='monster',use(ctx){
+// unit.cpp:2248-2253: never on a boss-class target.
+registerSkill(1011,{usableOn:(_caster,target)=>target.kind==='monster'&&target.monsterClass!=='Boss',use(ctx){
   const target=ctx.target
-  if(target===null||target.kind!=='monster') return
+  if(target===null||target.kind!=='monster'||target.monsterClass==='Boss') return
   applyStatus(ctx.step,target,'Winkcharm',{source:ctx.caster,level:ctx.level,ratePer10000:(ctx.caster.level-target.level+40)*100,durationMs:ctx.skill.duration2[ctx.level-1] ?? 0})
 }})

@@ -82,8 +82,15 @@ describe('Dancer reference skills',()=>{
     expect(f.monster.statuses.Winkcharm!.endsAtMs).toBe(10000)
     expect(pickTarget(f.enc,f.monster,f.data)).toBe(f.ally)
     expect(skillHandler(ctx.skill.id)!.usableOn!(f.dancer,f.ally)).toBe(false)
+    expect(pickTarget(f.enc,f.monster,f.data,true)).toBe(f.dancer) // unit_can_attack checks direct attacks only
     hurt(f.step,f.ally,f.monster,10)
     expect(f.monster.statuses.Winkcharm).toBeUndefined()
+  })
+  it('Wink of Charm is never aimed at a boss-class monster (unit.cpp:2248-2253)',()=>{
+    const f=stage(),wink=f.data.skillByName('DC_WINKCHARM')!.id
+    expect(skillHandler(wink)!.usableOn!(f.dancer,f.monster)).toBe(true)
+    f.monster.monsterClass='Boss'
+    expect(skillHandler(wink)!.usableOn!(f.dancer,f.monster)).toBe(false)
   })
   it('leaves Ugly Dance unregistered: it only drains SP, which monsters never use',()=>{
     expect(hasSkillHandler(325)).toBe(false)

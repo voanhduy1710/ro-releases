@@ -44,11 +44,16 @@ export function performSong(skillId:number,options:SongOptions):void {
   const affect=(ctx:ZoneContext,target:Combatant)=>{
     if(name===undefined||target.id===ctx.caster.id||target.hp<=0) return
     const definition=ctx.data.status(name)
-    // status_change_start: the database's fail list stops it, its end-on-start list is cleared first.
+    // status_change_start (statuses/engine.ts applyStatus): boss and MVP resistance from the database flags, then
+    // the fail list stops it and its end-on-start list is cleared first.
+    const mob=target.kind==='monster'&&target.mobId!==null?ctx.data.mob(target.mobId):undefined
+    if(mob?.immunities.statusEffects===true&&definition?.flags.includes('BossResist')) return
+    if(mob?.isMvp===true&&definition?.flags.includes('MvpResist')) return
     if(definition?.fail.some(other=>hasStatus(target,other))) return
     const old=statusEntry(target.statuses,name)?.[1]
-    // One status per song; a stronger copy of the same song is kept (skill.cpp:6555, `if (!sce)`).
-    if(old!==undefined && old.sourceId!==ctx.caster.id && old.level>ctx.level) return
+    // One status per song: whatever copy is already there is kept (skill.cpp:6555, 6573 `if (!sce)`), whoever
+    // played it and at whatever level; only the same performer's own copy is renewed by its new zone.
+    if(old!==undefined && old.sourceId!==ctx.caster.id) return
     if(definition!==undefined) endStatuses(ctx.step,target,definition.endOnStart)
     const endsAtMs=ctx.zone.endsAtMs+(lingers(options,target)?tuning.songLingerMs:0)
     startStatus(ctx.step,target,statusEntry(target.statuses,name)?.[0] ?? name,{level:ctx.level,endsAtMs,sourceId:ctx.caster.id,vals:options.vals?.(ctx.level,ctx,target) ?? []})

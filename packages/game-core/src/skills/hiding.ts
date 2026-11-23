@@ -9,8 +9,9 @@ export function isHidden(fighter:Combatant):boolean {return [...HIDDEN].some(nam
 
 /** Reference status.cpp:2241: detector mode alone bypasses hiding; area hits can reveal it. */
 export function canBeTargeted(_enc:Encounter,attacker:Combatant,target:Combatant,area:boolean,data?:GameData):boolean {
-  // unit.cpp:3394-3395: a charmed non-player does not attack the one who charmed it (DC_WINKCHARM).
-  if(attacker.kind!=='player' && statusEntry(attacker.statuses,'Winkcharm')?.[1].sourceId===target.id) return false
+  // unit.cpp:3394-3395 (unit_can_attack, direct attacks only): a charmed non-player does not attack the one who
+  // charmed it (DC_WINKCHARM); area hits are not checked.
+  if(!area && attacker.kind!=='player' && statusEntry(attacker.statuses,'Winkcharm')?.[1].sourceId===target.id) return false
   return target.hp>0 &&(area || !isHidden(target) || (attacker.mobId!==null && data?.mob(attacker.mobId)?.detector===true))
 }
 
