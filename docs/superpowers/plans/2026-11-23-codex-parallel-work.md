@@ -121,3 +121,45 @@ Claim committed before implementation. Results and observed counts will be appen
 - Workboard executor start was attempted using the installed skill's command and rejected: "The plan file is
   not in the Tasks folder or in a workspace plan folder that Agent Ops reads." The installed protocol defines
   no `task-sync.mjs`; no successful Workboard refresh is claimed.
+
+## Stage 5 continuation claim — 2026-11-23
+
+The coordinator explicitly authorized the remaining foundations and second/transcendent job effects after
+the asset work. Implementation stays on `codex-parallel`, with no edits in Claude's checkout and no merge.
+
+| Order | Stage 5 task | Claimed paths |
+|---|---|---|
+| S0 | Task 0: check actual engine contracts and existing hooks | `skills/contract.test.ts`, this plan's interface findings |
+| S1 | Task 1: status resistance, lifecycle, ailments, hooks and benchmark | `statuses/{engine,resistance,ailments,registry}.ts`, adjacent tests, `fight/{hooks,status-changes,schedule,step,damage}.ts` as required |
+| S2 | Task 2: full skill usability, costs, cast/delay and cancellation | `skills/pipeline.ts`, `skills/registry.ts`, `rules/skill-rules.ts`, `fight/world.ts`, tests |
+| S3 | Task 3: zones, rows, hiding, knockback and performances | `skills/{zones,performance}.ts`, tests, minimal targeting/hook call sites |
+| S4 | Task 4: generic handlers, passive hooks, test kit, coverage and handler failure isolation | `skills/{generic,passives,testkit,coverage.test}.ts`, registry extensions |
+| S5 | Task 6: Swordman line | one job per `skills/second/{knight,lord-knight,crusader,paladin}.ts`, corresponding `statuses/jobs/*`, tests; first-job leftovers in the Swordman files |
+| S6 | Task 7: Mage line | `skills/second/{wizard,high-wizard,sage,professor}.ts`, corresponding statuses/tests; Mage leftovers |
+| S7 | Task 8: Archer line | `skills/second/{hunter,sniper,bard,clown,dancer,gypsy}.ts`, corresponding statuses/tests; Archer leftovers |
+| S8 | Task 9: Acolyte line | `skills/second/{priest,high-priest,monk,champion}.ts`, corresponding statuses/tests; Acolyte leftovers |
+| S9 | Task 10: Merchant line | `skills/second/{blacksmith,whitesmith,alchemist,creator}.ts`, corresponding statuses/tests; Merchant leftovers |
+| S10 | Task 11: Thief line | `skills/second/{assassin,assassin-cross,rogue,stalker}.ts`, corresponding statuses/tests; Thief leftovers |
+
+Contract Part A applies throughout: deterministic RNG, integer reference arithmetic, no script interpretation
+or external I/O in game-core. Every nontrivial skill formula gets a reference-valued regression. A registered
+passive must have its effect implemented; unavailable skills stay unlearnable rather than gaining no-op handlers.
+The approved 54-skill skip list and seven stage-6 skills remain excluded; Claude owns their canonical data files.
+
+⚠️ Plan defaults for abstract rows, area effects, zones, knockback, songs, rentals and free quest skills apply,
+with values centralized in tuning. No owner approval is requested again for those defaults.
+
+### Stage 5 merge risks and prerequisites
+
+- Stage 3 already has `CombatantStatus { endsAtMs, level }`, `FightStep`, `FightWorld`, timed-buff rebuilds,
+  `casting`, `cooldowns`, status hooks and normal-action scheduling. Extend these actual interfaces instead of
+  renaming them to the draft plan's `untilMs` / `pendingCast` shapes.
+- The local branch still lacks stage 4 party support targeting/rows and joiners. Claude is building that branch;
+  stage 5 adapters must expose compatible seams without reproducing Claude's party or roster implementation.
+- Shared edits may be required in `state/types.ts`, `fight/events.ts`, `skills/all.ts`, `tuning.ts`,
+  `derive/*`, `combat/*`, `save/validate.ts`, migrations and public exports. Keep them minimal and list each
+  in results; Claude has independent additions to state, save migrations, events, tuning and fighter rebuilding.
+- No canonical skip-list, job-change, arrow shop, roster, boss or companion implementation is claimed here.
+  Integration across the two branches remains the coordinator's responsibility.
+
+Stage 5 implementation has not started; this claim is committed first.
