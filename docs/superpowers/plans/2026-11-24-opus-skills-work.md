@@ -49,3 +49,27 @@ Kept to a minimum and listed here as they happen.
 ## Results
 
 Appended per job.
+
+### Hunter + Archer leftover (bbb4c85), Sniper (a935a11), review fix (cd1f0fc)
+
+- Hunter: nine traps, Beast Bane, Falcon Mastery, Steel Crow, Blitz Beat (manual: full damage to every enemy;
+  automatic on a connecting bow normal attack: `rnd%1000 <= LUK*10/3+1`, level capped at (job level+9)/10,
+  damage split among enemies), Detecting, Phantasmic Arrow. Charge Arrow in `skills/archer.ts`. Sniper: True
+  Sight, Falcon Assault, Sharp Shooting, Wind Walk. 45 new tests; full suite **1,467 / 5 todo**, benchmark 2.49x
+  (under load from parallel workers).
+- Never registered: HT_REMOVETRAP, HT_SPRINGTRAP, HT_TALKIEBOX, HT_POWER (skip list); AC_MAKINGARROW excluded
+  (Task 15 arrow unlock only).
+- Reference over plan table: Flasher splash 0 (one target); Shockwave/Claymore take 2 trap items; Blast Mine and
+  Claymore halve DEX in double before truncating; Ankle Snare floor 30 x (caster level+100) ms; Freezing Trap is a
+  100% weapon hit that freezes only on hit; monster Sharp Shooting 140% x level, player critical +20% skips hit/DEF;
+  True Sight also +5 all stats and +2% attack per level.
+- ⚠️ Plan defaults (no new tuning keys): unarmed trap waits for the next arrival; splash traps, Blitz Beat and
+  Sharp Shooting hit every enemy; auto Blitz divides by all living enemies (plan "splash that splits damage");
+  Detecting reveals both sides; Ankle Snare delays an approaching melee monster by the hold; Skid Trap unlock,
+  Wind Walk move speed not modelled; Phantasmic/Charge Arrow need the Task 14 free quest-skill grant.
+- Review (Sonnet): attacker dying to reflect before the auto Blitz hook — fixed with `actor.hp > 0`; True Sight
+  test now asserts exact +117 critical (100 + LUK 1->6).
+- Merge risks: `skills/generic.ts` trapSkill `triggers`/`effect` options; `skills/passives.ts`
+  `registerNormalHitEffect`/`runNormalHitEffects`; `fight/step.ts` normal-hit hook call; `combat/critical.ts`
+  per-skill bonus and no arrow critical for skills; `combat/{skill-use,physical}.ts` `plainCriticalRoll`;
+  `skills/all.ts` two import lines.
