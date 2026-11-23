@@ -182,3 +182,18 @@ The coordinator reported the asset batch READY, with these four nits explicitly 
 test bad-size palette extraction as a gap; remove the unused palette switch path and simplify reopening;
 re-dye previously selected heads and avoid true-color unpremultiply drift; share the base palette file rather
 than embed its 1,024 numbers in each sheet JSON. Do not alter asset code during the stage 5 batch.
+
+### S1 checkpoint: reference resistance arithmetic
+
+- Added pure `statuses/resistance.ts:statusResist`, with 14 reference-valued tests covering VIT/LUK ordering,
+  Freeze hard MDEF and caster LUK, zero-LUK Curse immunity, player/monster Poison duration rules, Sleep,
+  StoneWait, Blind, reversed Confusion fixed resistance, Aegis rounding, item rate resistance, Decrease AGI,
+  independent bypass flags and database floors. Values are from `status.cpp:9620–9972` and battle defaults
+  `battle.cpp:8604–8607`.
+- `pnpm typecheck`: exit 0, six projects; full tests **1,205 / 124 files**, 86.23 seconds. The new test was
+  observed failing with the missing module, then all 14 cases passed. This is a foundation checkpoint;
+  lifecycle, ailment ticks/stat effects, immunity/fail lists and the benchmark are still outstanding in S1.
+- Before adding persistent tick/value fields: this branch still writes save version 2; Claude's branch writes
+  version 3 and owns its stage-4 `migrate-v2.ts`. The coordinator must select the shared version/migration
+  composition contract before both branches independently claim version 3. No state/save schema was changed
+  by this checkpoint. S0 commit: `8a12d93`.

@@ -1,4 +1,4 @@
-Next: Triển khai status resistance, lifecycle và ailments theo reference.
+Next: Chốt version/migration chung với điều phối trước khi thêm tick/value fields; tiếp tục lifecycle và ailments.
 Status: Implementing
 Goal: Xây foundations stage 5 và skill jobs 2/trans theo kế hoạch, loại skip list; giữ game-core pure/deterministic.
 Spec: docs/superpowers/plans/2026-11-23-codex-parallel-work.md
@@ -25,3 +25,6 @@ Executor: Codex
 - Gate bắt buộc sau mỗi task: pnpm typecheck và toàn bộ pnpm test, rồi mới local commit; không push.
 - Workboard vẫn từ chối đường dẫn .tasks bắt buộc; skill cài đặt không định nghĩa task-sync.mjs. Không khẳng định đồng bộ thành công.
 - Asset review READY; 4 nits được điều phối yêu cầu sửa sau stage 5 batch, ghi trong claim doc.
+- S1 checkpoint: statusResist pure, 14 reference cases; typecheck exit 0, 1.205 tests / 124 files (86,23 s) đạt. Lifecycle/ailments chưa hoàn tất; không đánh dấu S1 done.
+- Save local vẫn v2, nhánh Claude v3; chưa sửa schema. Cần hợp đồng version chung để không tạo hai schema v3 khác nhau.
+- Báo cáo executor lần này bị Agent Ops từ chối đường dẫn .tasks; không có task-sync.mjs trong skill cài đặt.
