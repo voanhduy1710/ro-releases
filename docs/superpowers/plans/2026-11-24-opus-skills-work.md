@@ -220,3 +220,18 @@ Merge risks vs codex-parallel (shared hub edits):
 - `rules/rest.ts` (Magnificat, Meditatio, Spiritual Cadence, Fury/Asura SP lock), `derive/derived.ts` (Meditatio max SP),
   `fight/world.ts` + `engine/fight-world.ts` (`loseBaseExp`), `skills/acolyte.ts` (exported `healAmount`),
   `statuses/jobs/acolyte.ts`, `tuning.ts`, `skills/all.ts`, `skills/coverage.test.ts`.
+
+## Stage 5 remaining tasks claim — 2026-11-24 (third dispatch)
+
+The coordinator gave this branch the stage 5 plan tasks that are not job skill lines, plus cheap ⚠️ gap closures.
+Codex keeps Professor; ally targeting stays with stage 4 (other branch). Same rules as above.
+
+| Item | Claimed paths |
+|---|---|
+| Task 12 monster skills | `skills/monster.ts`, `statuses/monster.ts`, `skills/monster.test.ts`, `fight/hooks.ts` `chooseMonsterSkill`, slave/summon joins; then BD_ROKISWEIL, DC_UGLYDANCE, BA_PANGVOICE re-checked against the reference and Wink of Charm's monster-cast block |
+| Task 14 job change and Rebirth | `jobs/job-change-table.ts`, `jobs/job-change.ts`, tests, job change screen, `startJobChange`/`rebirth` commands, save normalizer (version stays 2), quest-skill grant (Charge Arrow, Phantasmic Arrow), `tools/data-import/src/warps.ts` one edge |
+| Task 15 arrows and supply shop | `tools/data-import/src/arrows.ts`, `ArrowRecipe` type, `game-core/src/arrows.ts`, `shops/supply-shop.ts`, `unlockArrow` command, restock suggestions; AC_MAKINGARROW comes back as the unlock's requirement |
+| ⚠️ gaps | Lex Aeterna expiry, spirit sphere expiry, Asura Strike SP lock (fail path and regen) |
+
+Not taken: Task 13 screens (need the owner's mockups first), Task 16 (after the merge with codex-parallel),
+ally targeting (stage 4), Professor (Codex). Workers live under `.wt/` in this workspace, never under `C:\rAthena`.

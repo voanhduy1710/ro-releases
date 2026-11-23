@@ -1,5 +1,16 @@
 # Task list
 
+## 2026-11-24 — "remaining stage 5 tasks: monster skills, arrows, job change, cheap ⚠️ gaps" (coordinator)
+
+- ✅ Claim recorded in docs/superpowers/plans/2026-11-24-opus-skills-work.md and committed
+- Task 12 monster skills; bring back Loki's Veil / Ugly Dance / Pang Voice (and Wink of Charm monster-cast block)
+- Task 14 job change quests and Rebirth (incl. quest-skill grant for Charge Arrow / Phantasmic Arrow)
+- Task 15 arrow crafting unlock, supply shop, restock (Arrow Crafting comes back)
+- Whatever else stage 5 lists (Task 13 screens need owner mockups; Task 16 after the merge)
+- ⚠️ gaps: Lex Aeterna expiry, sphere expiry, Asura SP lock
+- Skip ally targeting (stage 4) and Professor (Codex)
+- Report at the end
+
 ## 2026-11-24 — "Acolyte line — Priest, Monk, High Priest, Champion (plus Acolyte first-job leftovers)" (coordinator)
 
 - ✅ Claim recorded in docs/superpowers/plans/2026-11-24-opus-skills-work.md and committed
