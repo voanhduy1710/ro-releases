@@ -18,6 +18,7 @@ import { hasAggressiveJoiners, rollJoiners, startJoiners } from '../fight/joiner
 import type { FightStep } from '../fight/world.ts'
 import { countWipeFreeFight, wipeParty } from '../party/wipe.ts'
 import { writeBackPlayers } from './write-back.ts'
+import { afterBossFight, huntedBoss, markBossFight, waitForBossAt } from '../bosses/hunt.ts'
 
 /**
  * One party's next thing, blow by blow: the part of `advance` (engine/advance.ts) that works out a watched party,
@@ -92,14 +93,24 @@ function beginFight(run: Run, partyRun: PartyRun): void {
     if (map !== null) startsAtMs = recastBuffs(run.draft, run.data, party, atMs, partyRun.events)
   }
   const { players, living } = partyFighters(run, party)
-  const monsters = map === null ? [] : monsterFighters(pickEncounter(map, run.rng, run.data), run.data)
+  // Stage 6 Task 3 (bosses/hunt.ts): a hunting party on its boss's map meets the boss itself while it is alive.
+  const boss = map === null || startsAtMs === null ? null : huntedBoss(run.draft.state, run.data, party, startsAtMs)
+  const mobIds = map === null ? [] : boss !== null ? [boss.mobId] : pickEncounter(map, run.rng, run.data)
+  const monsters = monsterFighters(mobIds, run.data)
   if (map === null || startsAtMs === null || !living || monsters.length === 0) {
+    const waitUntil = living && startsAtMs !== null ? waitForBossAt(run.draft.state, run.data, party) : null
+    if (waitUntil !== null && startsAtMs !== null && waitUntil > startsAtMs) {
+      // A map with nothing but its boss: the hunting party waits there for the respawn.
+      party.activity = { kind: 'fighting', nextEncounterAtMs: waitUntil }
+      return
+    }
     // Nobody to fight or nobody to fight with: the party stops until it is given a new map.
     party.activity = { kind: 'idle' }
     return
   }
 
   const enc = startEncounter(players, monsters, startsAtMs, run.data)
+  if (boss !== null) markBossFight(enc, boss)
   party.encounter = enc
   party.activity = { kind: 'fighting', nextEncounterAtMs: null }
   partyRun.events?.push({
@@ -151,6 +162,8 @@ function endFight(run: Run, partyRun: PartyRun, enc: Encounter, result: Exclude<
   partyRun.events?.push({ kind: 'encounterEnd', atMs, partyId: party.id, result })
 
   party.encounter = null
+  // Stage 6 Task 3: the fight in which a hunt's boss died ends the hunt; a party that won leaves at once.
+  const leftAfterBoss = afterBossFight(run, partyRun, enc, result !== 'playersDead', atMs)
   // A wipe (stage 4 Task 4, party/wipe.ts): the party is in its town at once. Any other end counts as fighting time
   // with no wipe, toward setting a wipe streak back to 0.
   if (result === 'playersDead') {
@@ -158,6 +171,7 @@ function endFight(run: Run, partyRun: PartyRun, enc: Encounter, result: Exclude<
     return
   }
   countWipeFreeFight(party, atMs - enc.startedAtMs)
+  if (leftAfterBoss) return
   if (!beginRest(run, partyRun, atMs)) lookForNextFight(run, partyRun, atMs)
 }
 

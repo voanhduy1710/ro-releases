@@ -315,7 +315,8 @@ export type TravelStartedEvent = {
   route: string[]
   to: 'map' | 'town'
   arriveAtMs: number
-  reason: 'restock' | 'death' | 'toMap'
+  /** `bossDone` (stage 6 Task 3, bosses/hunt.ts): its boss hunt is over, back to the map it came from (or home). */
+  reason: 'restock' | 'death' | 'toMap' | 'bossDone'
   /** Zeny taken for the Kafra teleports on the route (price times members); 0 on foot. */
   zeny: number
 }

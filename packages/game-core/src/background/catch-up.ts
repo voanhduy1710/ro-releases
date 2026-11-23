@@ -61,8 +61,16 @@ export type PartySummary = {
   alerts: { kind: CatchUpAlertKind; atMs: number }[]
 }
 
-/** The time away worked out (`elapsedMs`, whole ms) and, for every party there was at its start, its summary. */
-export type CatchUpSummary = { elapsedMs: number; parties: Record<PartyId, PartySummary> }
+/**
+ * The time away worked out (`elapsedMs`, whole ms) and, for every party there was at its start, its summary.
+ * `bossesUp` (stage 6 Task 3): every boss that came back in the span, by key and exact game time, in time order;
+ * left out when none did.
+ */
+export type CatchUpSummary = {
+  elapsedMs: number
+  parties: Record<PartyId, PartySummary>
+  bossesUp?: { key: string; atMs: number }[]
+}
 
 /** A catch-up under way: `state` is at `doneMs` of `totalMs`; `summary.elapsedMs` is the whole `totalMs`. */
 export type CatchUpRun = { state: GameState; summary: CatchUpSummary; doneMs: number; totalMs: number }
@@ -128,7 +136,9 @@ function copySummary(summary: CatchUpSummary): CatchUpSummary {
       alerts: party.alerts.map((alert) => ({ ...alert }))
     }
   }
-  return { elapsedMs: summary.elapsedMs, parties }
+  const copy: CatchUpSummary = { elapsedMs: summary.elapsedMs, parties }
+  if (summary.bossesUp !== undefined) copy.bossesUp = summary.bossesUp.map((up) => ({ ...up }))
+  return copy
 }
 
 function summaryOf(summary: CatchUpSummary, partyId: PartyId): PartySummary {
@@ -182,6 +192,9 @@ function addEvents(summary: CatchUpSummary, before: GameState, events: readonly 
         break
       case 'restockFailed':
         summaryOf(summary, event.partyId).alerts.push({ kind: 'restockFailed', atMs: event.atMs })
+        break
+      case 'bossRespawned':
+        ;(summary.bossesUp ??= []).push({ key: event.key, atMs: event.atMs })
         break
       case 'jobChanged': {
         const known = levelsOf(event.characterId)

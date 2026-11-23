@@ -183,8 +183,8 @@ export type BossDefeat = {
  * MVP (or null) and the new timer; null, with nothing changed and nothing rolled, when the key is no boss spawn,
  * the boss was not alive at that moment, or the encounter holds no such monster.
  *
- * Nothing calls this yet: boss spawns are left out of ordinary fights (`effectiveCount`, world/crowding.ts), and the
- * boss hunts that will bring a boss into a fight wait for stage 4's party rules.
+ * Boss spawns are left out of ordinary fights (`effectiveCount`, world/crowding.ts); a boss meets a party only in
+ * the fight of a boss hunt, whose kill calls this (`bossKilledInFight`, bosses/hunt.ts, from `FightWorld.killed`).
  */
 export function onBossDefeated(
   draft: Draft,

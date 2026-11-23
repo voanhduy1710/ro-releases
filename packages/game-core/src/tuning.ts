@@ -397,5 +397,11 @@ export const tuning = {
    * Builder's call (stage 4 Task 11, `NOTIFY_REFRESH_MS`): while the app is open the prediction is refreshed this
    * often (and after any command that clears a party's rates), in an idle moment.
    */
-  notifyRefreshMs: 300_000
+  notifyRefreshMs: 300_000,
+  /**
+   * Builder's call (stage 6 Task 3, plan: `bossHealsBetweenFights = true`): a hunted boss is at full HP for every
+   * attempt; a fight that wipes leaves it no weaker for the next. It is the only value built: each boss fight
+   * begins with a fresh boss (bosses/hunt.ts), and no boss HP is kept between fights.
+   */
+  bossHealsBetweenFights: true
 } as const

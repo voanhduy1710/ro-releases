@@ -1,7 +1,7 @@
 import { createNewGame, type GameState, type PredictedAlert } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
 import { readableMapName } from '../data/map-name-table.ts'
-import { alertSentence, notifyNames, planNotifications } from './schedule.ts'
+import { alertSentence, bossUpSentence, notifyNames, planNotifications } from './schedule.ts'
 
 const placeName = (map: string): string => readableMapName(map) ?? map
 
@@ -53,5 +53,18 @@ describe('planNotifications (stage 4 Task 11)', () => {
     expect(names.partyName('p9')).toBe('p9')
     expect(alertSentence('held', 'Party 2', 'Payon')).toBe('Party 2 is held in Payon after 3 wipes.')
     expect(alertSentence('restockFailed', 'Party 1', 'Prontera')).toBe('Party 1 is waiting in its town: a restock item could not be bought.')
+  })
+
+  it('stage 6 Task 3: a watched boss back is a notification of its own, named by its map', () => {
+    const boss: PredictedAlert = { partyId: null, kind: 'bossUp', key: 'prt_maze03:1039', atMs: clockMs + 7_200_000 }
+    const planned = planNotifications([...alerts, boss], clockMs, nowWallMs, names)
+    const last = planned.at(-1)
+    expect(last?.id).toBe(`alert:boss:prt_maze03:1039:${clockMs + 7_200_000}`)
+    expect(last?.atWallMs).toBe(nowWallMs + 7_200_000)
+    expect(last?.body).toBe(bossUpSentence(placeName('prt_maze03')))
+    expect(bossUpSentence('Payon Cave')).toBe('The MVP boss of Payon Cave has respawned.')
+    // Names made by hand without the boss's place show the map code.
+    const bare = { partyName: names.partyName, townName: names.townName }
+    expect(planNotifications([boss], clockMs, nowWallMs, bare)[0]?.body).toBe('The MVP boss of prt_maze03 has respawned.')
   })
 })

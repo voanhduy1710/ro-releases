@@ -83,7 +83,9 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     encounter: null,
     activity: { kind: 'fighting', nextEncounterAtMs: atMs + searchMs(data, map) },
     wipeStreak: 0,
-    wipeFreeFightMs: 0
+    wipeFreeFightMs: 0,
+    // Stage 6 Task 3: the rates are those of the map's ordinary monsters; a boss fight is never fought by rates.
+    bossOrder: null
   }
   const scratch: GameState = {
     ...state,

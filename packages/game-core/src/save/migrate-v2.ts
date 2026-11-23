@@ -15,7 +15,8 @@ const isObject = (value: unknown): value is Json => typeof value === 'object' &&
  *   since the last wipe, toward setting the wipe streak back to 0) and an empty `background` record (stage 4 Task 6:
  *   no measured rates yet; its seed mixed from the save's `rngState` and the party's id).
  * - Every character gains `jobChange: null`, `rebornFrom: null` and `copiedSkill: null` (stage 5 Task 14).
- * - Boss timers get their stage 6 fields (`withBossTimers`, bosses/timer-shape.ts; stage 6 Task 3).
+ * - Boss timers get their stage 6 fields (`withBossTimers`, bosses/timer-shape.ts; stage 6 Task 3), and every party
+ *   gains `bossOrder: null` (no boss hunt; stage 6 Task 3, bosses/hunt.ts).
  * - The account gains `pets: {}` and `tameOrders: []`, every character `petId`, `homunculus`, `mercenary` and
  *   `mercenaryOrder` of null and `mercenaryLoyalty` of 0 with each guild (`withCompanionFields`, companions/shape.ts;
  *   stage 6 Tasks 4b, 5, 6).
@@ -28,7 +29,9 @@ export function fromVersion2(old: unknown): unknown {
   const parties: Json = {}
   const rngState = typeof old.rngState === 'number' ? old.rngState : 0
   for (const [id, party] of Object.entries(old.parties)) {
-    parties[id] = isObject(party) ? { useKafra: true, wipeFreeFightMs: 0, background: emptyBackground(mixSeed(rngState, partyHash(id))), ...party } : party
+    parties[id] = isObject(party)
+      ? { useKafra: true, wipeFreeFightMs: 0, background: emptyBackground(mixSeed(rngState, partyHash(id))), bossOrder: null, ...party }
+      : party
   }
   old = withJobChangeFields(old)
   if (!isObject(old)) return old

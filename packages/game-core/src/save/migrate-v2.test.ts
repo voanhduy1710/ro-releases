@@ -52,17 +52,22 @@ describe('a version 2 save from stage 3', () => {
 })
 
 describe('fromVersion2', () => {
-  it('adds useKafra: true, wipeFreeFightMs: 0 and an empty background record, keeps a party that already has them, and everything else', () => {
+  it('adds useKafra: true, wipeFreeFightMs: 0, an empty background record and bossOrder: null, keeps a party that already has them, and everything else', () => {
     const kept = { ...emptyBackground(99), measures: 2 }
-    const old = { version: 2, clockMs: 7, parties: { p1: { id: 'p1' }, p2: { id: 'p2', useKafra: false, wipeFreeFightMs: 5_000, background: kept } } }
+    const hunt = { key: 'prt_maze03:1039', thenMap: 'prt_fild08', auto: true }
+    const old = {
+      version: 2,
+      clockMs: 7,
+      parties: { p1: { id: 'p1' }, p2: { id: 'p2', useKafra: false, wipeFreeFightMs: 5_000, background: kept, bossOrder: hunt } }
+    }
     const copy = structuredClone(old)
     expect(fromVersion2(old)).toEqual({
       version: 2,
       clockMs: 7,
       parties: {
         // Stage 4 Task 6: no rates yet; the seed comes from the save's random state (none here: 0) and the party id.
-        p1: { id: 'p1', useKafra: true, wipeFreeFightMs: 0, background: emptyBackground(mixSeed(0, partyHash('p1'))) },
-        p2: { id: 'p2', useKafra: false, wipeFreeFightMs: 5_000, background: kept }
+        p1: { id: 'p1', useKafra: true, wipeFreeFightMs: 0, background: emptyBackground(mixSeed(0, partyHash('p1'))), bossOrder: null },
+        p2: { id: 'p2', useKafra: false, wipeFreeFightMs: 5_000, background: kept, bossOrder: hunt }
       }
     })
     expect(old).toEqual(copy)

@@ -264,7 +264,19 @@ export type Party = {
    * version 3 puts the empty record in.
    */
   background?: PartyBackground
+  /**
+   * Stage 6 Task 3 (`bosses/hunt.ts`): the boss this party was sent to hunt, null (or left out, in a party made
+   * before) when none. The save migration of version 3 puts the null in.
+   */
+  bossOrder?: BossOrder | null
 }
+
+/**
+ * A boss hunt (stage 6 Task 3, design 6.8): `key` is the boss spawn's `${map}:${mobId}`, `thenMap` the map the
+ * party farmed when it was sent (null: none) and goes back to after the kill, `auto` (builder's call, off by
+ * default) keeps the party on the boss's map, farming it, to fight the boss again at each respawn.
+ */
+export type BossOrder = { key: string; thenMap: string | null; auto: boolean }
 
 /** Amounts of base and job exp. */
 export type ExpPair = { base: number; job: number }
@@ -596,6 +608,11 @@ export type Encounter = {
    * time is sliced. Left out on maps with no aggressive kind (and in fights saved before stage 4 Task 3).
    */
   joinCheck?: { atMs: number; map: string }
+  /**
+   * Stage 6 Task 3 (`bosses/hunt.ts`): set on the fight of a boss hunt, with the boss spawn's key and the boss's
+   * fighter id. Its kill gives the MVP award and starts the timer. Left out on every other fight.
+   */
+  boss?: { key: string; monsterId: string }
 }
 
 /** Why a rule refused something. Rules return this instead of throwing. */

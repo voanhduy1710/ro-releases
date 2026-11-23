@@ -1,18 +1,30 @@
 import { onOwnerDied } from '../companions/pets.ts'
 import type { GameData } from '../data/game-data.ts'
 import { refit } from '../fight/status-changes.ts'
-import type { FightWorld } from '../fight/world.ts'
-import { payKill } from '../party/pay-kill.ts'
+import type { FightStep, FightWorld } from '../fight/world.ts'
+import { payKill, type LevelledUp } from '../party/pay-kill.ts'
+import { bossKilledInFight } from '../bosses/hunt.ts'
+import type { BossTimer, CharacterId } from '../state/types.ts'
 import { deathPenalty } from '../rewards/exp.ts'
 import { putCharacter, takeZeny } from './draft.ts'
 import type { Draft } from './draft.ts'
 import { playerFighter } from './fighter.ts'
 
+/** What the caller of `worldOver` wants to hear about. */
+export type WorldHooks = {
+  /**
+   * Stage 6 Task 3: the boss of a hunt died in a fight and its timer now runs (`bossKilledInFight`, bosses/hunt.ts).
+   * `advance` ends its main loop at the respawn time, so that the respawn falls at the same moment however time is
+   * cut into steps.
+   */
+  bossKilled?(timer: BossTimer): void
+}
+
 /**
  * What a fight may read and change outside its encounter (`FightWorld`), over a game state that is being changed:
  * characters, what they carry and the purse are read from the draft and written to it.
  */
-export function worldOver(draft: Draft, data: GameData): FightWorld {
+export function worldOver(draft: Draft, data: GameData, hooks: WorldHooks = {}): FightWorld {
   return {
     character: (id) => draft.state.characters[id],
     zeny: () => draft.state.account.zeny,
@@ -56,18 +68,52 @@ export function worldOver(draft: Draft, data: GameData): FightWorld {
         putCharacter(draft, { ...character, statuses: fighter.statuses })
       }
       const levelled = payKill(draft, data, step.rng, party, mob, step.enc.damageBy[monster.id] ?? {}, living, step.atMs, step.events)
-      for (const { id, base } of levelled) {
-        const fighter = step.enc.players.find((player) => player.id === id)
-        if (fighter === undefined || fighter.hp <= 0) continue
-        // New stats and maximums (`status_calc_pc`), and a base level up heals fully (`status_percent_heal(sd,100,100)`,
-        // pc.cpp:8276-8277); a job level up does not heal (pc_checkjoblevelup, 8317-8360).
-        refit(step, fighter)
-        if (base) {
-          fighter.hp = fighter.maxHp
-          fighter.sp = fighter.maxSp
-        }
+      refitLevelled(step, levelled)
+      // Stage 6 Task 3: the boss of a hunt also gives the MVP award and starts its timer, after the ordinary rewards
+      // (mob_dead gives the exp and drops, then the MVP award, then sets the respawn: mob.cpp:2986-3652).
+      if (step.enc.boss?.monsterId === monster.id) {
+        const before = levelsOf(draft, party.members)
+        const timer = bossKilledInFight(draft, data, step, party, monster)
+        refitLevelled(step, levelledSince(draft, before))
+        if (timer !== null) hooks.bossKilled?.(timer)
       }
       return true
     }
   }
+}
+
+/**
+ * Members whose level rose while a kill was paid, worked out again in the fight: new stats and maximums
+ * (`status_calc_pc`), and a base level up heals fully (`status_percent_heal(sd,100,100)`, pc.cpp:8276-8277); a job
+ * level up does not heal (pc_checkjoblevelup, 8317-8360).
+ */
+function refitLevelled(step: FightStep, levelled: readonly LevelledUp[]): void {
+  for (const { id, base } of levelled) {
+    const fighter = step.enc.players.find((player) => player.id === id)
+    if (fighter === undefined || fighter.hp <= 0) continue
+    refit(step, fighter)
+    if (base) {
+      fighter.hp = fighter.maxHp
+      fighter.sp = fighter.maxSp
+    }
+  }
+}
+
+function levelsOf(draft: Draft, ids: readonly CharacterId[]): Map<CharacterId, { base: number; job: number }> {
+  const levels = new Map<CharacterId, { base: number; job: number }>()
+  for (const id of ids) {
+    const character = draft.state.characters[id]
+    if (character !== undefined) levels.set(id, { base: character.baseLevel, job: character.jobLevel })
+  }
+  return levels
+}
+
+function levelledSince(draft: Draft, before: Map<CharacterId, { base: number; job: number }>): LevelledUp[] {
+  const levelled: LevelledUp[] = []
+  for (const [id, was] of before) {
+    const character = draft.state.characters[id]
+    if (character === undefined || (character.baseLevel === was.base && character.jobLevel === was.job)) continue
+    levelled.push({ id, base: character.baseLevel !== was.base })
+  }
+  return levelled
 }

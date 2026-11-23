@@ -218,6 +218,18 @@ export type Command =
    * missing). Refused with `unknownParty`, or `rule: notHeld` for a party that is not held.
    */
   | { kind: 'resumeParty'; partyId: PartyId }
+  /**
+   * Sends a party to hunt an MVP boss (stage 6 Task 3, `bosses/hunt.ts`; `key` = `${map}:${mobId}`): it travels to
+   * the boss's map, fights the boss at a fight start while it is alive and farms the map while it is not, then goes
+   * back to the map it farmed before; `auto` keeps it there to fight the boss at every respawn. Refused with
+   * `unknownParty`, `unknownBoss`, `invalidInput`, `rule: bossHunted` (another party hunts it) or `noRoute`.
+   */
+  | { kind: 'huntBoss'; partyId: PartyId; key: string; auto: boolean }
+  /**
+   * Calls a party's boss hunt off: it goes back to the map it farmed before. Refused with `unknownParty`,
+   * `rule: notHunting` or `noRoute`.
+   */
+  | { kind: 'cancelBossHunt'; partyId: PartyId }
   /** Pets, homunculus and mercenaries (stage 6 Tasks 4b, 5, 6): see `companions/command-types.ts`. */
   | CompanionCommand
 

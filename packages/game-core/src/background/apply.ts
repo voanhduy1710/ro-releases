@@ -21,6 +21,7 @@ import { searchMs } from '../world/crowding.ts'
 import { carryAt, chunkEnd, drawWipe, paidAt, reuseWindowMs } from './chunk.ts'
 import { measureAt } from './measure.ts'
 import { backgroundSeed, emptyBackground, isRateFighting, partyHash, SEED_PURPOSE } from './rates.ts'
+import { huntIsDue } from '../bosses/hunt.ts'
 
 /**
  * Stage 4 Task 6: a party nobody watches, advanced by measured rates (the plan's chunking, builder's call).
@@ -49,6 +50,13 @@ import { backgroundSeed, emptyBackground, isRateFighting, partyHash, SEED_PURPOS
  *    item on its restock list sends the party to town (the stage 3 trip); a drawn wipe is a wipe through the real
  *    code (party/wipe.ts): every member down, in town at once, the streak grows, and the hold after three in a row
  *    and the streak's reset after `wipeStreakResetMs` of fighting time follow from the real spacing of the wipes.
+ *
+ * 6. Stage 6 Task 3, a boss hunt (bosses/hunt.ts): while the boss of the party's hunt is due - alive, with the party
+ *    on its map - the party does not fight by rates. It searches, rests and fights blow by blow as in rule 0 (the
+ *    real step code, the game's random source, summary events only) until the boss fight is over, and only then goes
+ *    over to rates (or travels back). A party fighting by rates when its boss comes back leaves its rates at that
+ *    moment (`leaveBackground`): the respawn is always a call boundary of `advance` (bosses/timers.ts, and the
+ *    stop at a kill's respawn in engine/advance.ts), so this does not depend on how the time is cut either.
  *
  * Slicing. Everything the party does happens at a time kept in the state (chunk ends, drawn wipes, arrivals,
  * services), what is owed inside a chunk is worked out from the chunk's start (chunk.ts), and the reuse window of
@@ -104,7 +112,10 @@ export const BACKGROUND_SUMMARY_KINDS: ReadonlySet<GameEvent['kind']> = new Set<
   'partyHeld',
   'restocked',
   'restockFailed',
-  'drop'
+  'drop',
+  // Stage 6 Task 3: a boss hunt's kill and its MVP award.
+  'bossDefeated',
+  'mvp'
 ])
 
 function backgroundOf(party: Party): PartyBackground {
@@ -152,6 +163,11 @@ export function backgroundRun(
     if (partyRun.dueAt > untilMs) return null
     noteFightStart(run, partyRun)
     return partyRun
+  }
+  if (isRateFighting(party) && huntIsDue(run.draft.state, run.data, party, atMs)) {
+    // Rule 6: the boss of its hunt is back; it leaves its rates now and searches blow by blow.
+    const left = leaveBackground(run, party, atMs, out, progress)
+    return make(left, dueAtOf(left))
   }
   if (isRateFighting(party)) {
     const partyRun = make({ ...party }, 0)
@@ -237,6 +253,8 @@ export function backgroundDueAt(partyRun: PartyRun): number {
   const party = partyRun.party
   if (party.encounter !== null) return dueAtOf(party)
   if (isRateFighting(party)) return party.background?.chunk?.endMs ?? Infinity
+  // Rule 6: searching or resting blow by blow while its boss is due.
+  if (inWatchedFightShape(party)) return dueAtOf(party)
   const kind = party.activity.kind
   return kind === 'travelling' || kind === 'restocking' ? dueAtOf(party) : Infinity
 }
@@ -255,6 +273,12 @@ export function backgroundStep(run: Run, partyRun: PartyRun): void {
   } else if (isRateFighting(party)) {
     if (backgroundOf(party).chunk === null) startChunk(run, partyRun, atMs)
     else finishChunk(run, partyRun)
+  } else if (inWatchedFightShape(party)) {
+    // Rule 6: a search or rest tick of a party whose boss is due, blow by blow; the boss fight it begins is noted
+    // for the tally as a fight in progress is (rule 0).
+    doNext(run, partyRun)
+    if (party.encounter !== null) noteFightStart(run, partyRun)
+    else if (inWatchedFightShape(party)) toRates(run, partyRun, atMs)
   } else if (party.activity.kind === 'travelling') {
     arrive(run, partyRun)
     // On its map it looks for monsters: by rates, it fights from the moment it arrived.
@@ -314,6 +338,8 @@ export function advanceByRates(state: GameState, data: GameData, partyId: PartyI
  */
 function toRates(run: Run, partyRun: PartyRun, atMs: number): void {
   const party = partyRun.party
+  // Rule 6: not while the boss of its hunt is due; it goes on blow by blow.
+  if (huntIsDue(run.draft.state, run.data, party, atMs)) return
   const startMs = party.activity.kind === 'resting' ? finishRest(run, party) : atMs
   party.activity = { kind: 'fighting', nextEncounterAtMs: null }
   party.background ??= emptyBackground(mixSeed(run.rng.state(), partyHash(party.id)))

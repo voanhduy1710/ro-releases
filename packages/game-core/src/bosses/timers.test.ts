@@ -19,6 +19,7 @@ import {
   nextBossRespawnAt,
   rollRespawnMs
 } from './timers.ts'
+import { bossTimersProblem } from './timer-shape.ts'
 
 const data = loadTestData()
 const BAPHOMET = 'prt_maze03:1039'
@@ -123,6 +124,14 @@ describe('respawn roll (mob.cpp:1071-1073)', () => {
     expect(markBossKilled(draft, data, rng, 'prt_fild08:1002', null, 2000)).toBeNull()
     expect(rng.state()).toBe(before)
     expect(draft.state).toEqual(state)
+  })
+
+  it('a kill between whole milliseconds (a fight step) is stored at the next whole one, so the save check passes', () => {
+    const draft = openDraft(createNewGame(7))
+    const timer = markBossKilled(draft, data, createRng(1), BAPHOMET, null, 1000.4)
+    expect(timer?.lastKilledAtMs).toBe(1001)
+    expect(Number.isSafeInteger(timer?.respawnAtMs)).toBe(true)
+    expect(bossTimersProblem(draft.state.bosses)).toBeNull()
   })
 })
 

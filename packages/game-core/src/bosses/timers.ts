@@ -126,7 +126,10 @@ export function markBossKilled(
   if (spawn === undefined) return null
   const timer = draft.state.bosses[key] ?? aliveTimer(spawn)
   if (!bossIsUp(timer, atMs)) return null
-  const killed: BossTimer = { ...timer, respawnAtMs: atMs + rollRespawnMs(spawn, rng), lastKilledAtMs: atMs, lastMvp: mvpId }
+  // Fight steps may fall between whole milliseconds; saved timers are whole ones (bosses/timer-shape.ts), so the kill
+  // is stored at the next whole millisecond.
+  const killedAtMs = Math.ceil(atMs)
+  const killed: BossTimer = { ...timer, respawnAtMs: killedAtMs + rollRespawnMs(spawn, rng), lastKilledAtMs: killedAtMs, lastMvp: mvpId }
   putBoss(draft, key, killed)
   return killed
 }
@@ -178,9 +181,10 @@ export function respawnBosses(state: GameState, data: GameData, events: GameEven
  * `bossRespawned` first, then the job-change event (the same however time is sliced). Null when no boss is due by
  * `untilMs`, and the caller steps as usual.
  *
- * When hunts are built (stage 6 Task 3, second half) a boss can be killed INSIDE a step; this wrapper only looks at
- * timers that exist when the step starts, so the plain step must then stop at the kill (or the kill's respawn time
- * must be fed back here), or one long step and many short ones will disagree about when bossRespawned fires.
+ * A boss hunt (bosses/hunt.ts) can kill a boss INSIDE a step; this wrapper only looks at timers that exist when the
+ * step starts, so the kill's respawn time is fed back: the plain step ends its main loop at that moment and does the
+ * rest as a new call through this wrapper (engine/advance.ts, `stopAtMs`). One long step and many short ones then
+ * agree about when `bossRespawned` fires.
  */
 export function advanceAcrossBossRespawns(
   state: GameState,

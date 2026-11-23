@@ -32,6 +32,7 @@ import { openBoxes } from '../items/boxes.ts'
 import { setPartyOptions } from './command-party-options.ts'
 import { startJobChange, startRebirth } from '../jobs/job-change.ts'
 import { watchBoss } from '../bosses/command-watch.ts'
+import { cancelBossHunt, dropHuntsAfterCommand, huntBoss } from '../bosses/hunt.ts'
 import { unlockArrow } from '../arrows.ts'
 import { applyCompanionCommand } from '../companions/commands.ts'
 import { resetStreakAfterCommand, resumeParty } from '../party/wipe.ts'
@@ -46,7 +47,9 @@ export function applyCommand(state: GameState, data: GameData, command: Command)
   const result = dispatch(state, data, command)
   if (result.error !== null || result.state === state) return result
   // Stage 4 Task 4: the player did something about a party's wipes (party/wipe.ts), checked once for every command.
-  const reset = resetStreakAfterCommand(state, result.state, command)
+  // Stage 6 Task 3: a party sent away from its boss's map has given up its hunt (bosses/hunt.ts).
+  const hunts = dropHuntsAfterCommand(state, result.state, data)
+  const reset = resetStreakAfterCommand(state, hunts, command)
   // Stage 4 Task 6: a command that touched a party, its members, their worn pieces or pets, or the game's rates
   // throws the party's measured rates away at once (background/rates.ts), by the same before/after comparison.
   const after = invalidateRatesAfterCommand(state, reset)
@@ -141,6 +144,10 @@ function dispatch(state: GameState, data: GameData, command: Command): CommandRe
       return setPartyOptions(state, command)
     case 'resumeParty':
       return resumeParty(state, data, command)
+    case 'huntBoss':
+      return huntBoss(state, data, command)
+    case 'cancelBossHunt':
+      return cancelBossHunt(state, data, command)
     case 'orderTame':
     case 'cancelTame':
     case 'assignPet':

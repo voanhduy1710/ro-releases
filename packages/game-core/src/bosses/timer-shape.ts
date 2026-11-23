@@ -52,3 +52,16 @@ export function withBossTimers(old: Json): Json {
   }
   return { ...old, bosses }
 }
+
+/**
+ * The first problem with a party's `bossOrder` (stage 6 Task 3), as `path: what was expected`; null when there is
+ * none. Left out or null is no hunt; otherwise a well-formed boss key, a map name or null, and true or false.
+ */
+export function bossOrderProblem(order: unknown, path: string): string | null {
+  if (order === undefined || order === null) return null
+  if (!isObject(order)) return `${path}: expected an object or null`
+  if (typeof order.key !== 'string' || parseBossKey(order.key) === null) return `${path}.key: expected a key of the form map:mobId`
+  if (order.thenMap !== null && typeof order.thenMap !== 'string') return `${path}.thenMap: expected text or null`
+  if (typeof order.auto !== 'boolean') return `${path}.auto: expected true or false`
+  return null
+}

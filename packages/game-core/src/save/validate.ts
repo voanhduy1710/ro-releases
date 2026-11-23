@@ -8,7 +8,7 @@ import { buildPlanProblem } from '../character/build-plan.ts'
 import { skillRulesProblem } from '../rules/skill-rules.ts'
 import { jobChangeFieldsProblem } from '../jobs/job-change-shape.ts'
 import { autoSellRulesProblem } from '../storage/auto-sell-rules.ts'
-import { bossTimersProblem } from '../bosses/timer-shape.ts'
+import { bossOrderProblem, bossTimersProblem } from '../bosses/timer-shape.ts'
 import { companionsProblem } from '../companions/shape.ts'
 import { backgroundProblem } from '../background/shape.ts'
 
@@ -121,6 +121,8 @@ const COMBATANT: Record<string, Kind> = {
 const OPTIONAL_COMBATANT: Record<string, Kind> = { targetId: 'stringOrNull', provokedBy: 'string', approach: 'object', arrivesAtMs: 'wholeMs' }
 /** The roll for monsters wandering in (`Encounter.joinCheck`, stage 4 Task 3): left out, or a time and a map. */
 const JOIN_CHECK: Record<string, Kind> = { atMs: 'wholeMs', map: 'string' }
+/** The boss of a hunt's fight (`Encounter.boss`, stage 6 Task 3): left out, or the spawn's key and the boss's fighter id. */
+const BOSS_FIGHT: Record<string, Kind> = { key: 'string', monsterId: 'string' }
 /** Party fields added in stage 4 that a party may lack (read as their default): `wipeFreeFightMs` (Task 4). */
 const OPTIONAL_PARTY: Record<string, Kind> = { wipeFreeFightMs: 'wholeMs' }
 /** Where a monster's walk began (`Combatant.approach`): a point in game time and a distance in cells. */
@@ -174,6 +176,7 @@ function partyProblem(party: unknown, path: string, id: string): string | null {
     sameId(party, path, id) ??
     optionalFields(party, path, OPTIONAL_PARTY) ??
     backgroundProblem(get(party, 'background'), `${path}.background`) ??
+    bossOrderProblem(get(party, 'bossOrder'), `${path}.bossOrder`) ??
     activityProblem(get(party, 'activity'), `${path}.activity`) ??
     list(get(party, 'members'), `${path}.members`, (member, at) => (typeof member === 'string' ? null : `${at}: expected text, found ${describe(member)}`))
   const encounter = get(party, 'encounter')
@@ -188,7 +191,8 @@ function partyProblem(party: unknown, path: string, id: string): string | null {
     list(get(encounter, 'players'), `${path}.encounter.players`, fighter) ??
     list(get(encounter, 'monsters'), `${path}.encounter.monsters`, fighter) ??
     livingAtKillProblem(get(encounter, 'livingAtKill'), `${path}.encounter.livingAtKill`) ??
-    (get(encounter, 'joinCheck') === undefined ? null : fields(get(encounter, 'joinCheck'), `${path}.encounter.joinCheck`, JOIN_CHECK))
+    (get(encounter, 'joinCheck') === undefined ? null : fields(get(encounter, 'joinCheck'), `${path}.encounter.joinCheck`, JOIN_CHECK)) ??
+    (get(encounter, 'boss') === undefined ? null : fields(get(encounter, 'boss'), `${path}.encounter.boss`, BOSS_FIGHT))
   )
 }
 

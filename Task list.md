@@ -1,5 +1,15 @@
 # Task list
 
+## 2026-11-24 — stage 6 Task 3 boss hunts, rules half (Opus subagent)
+
+- ⚠️ Party.bossOrder with save migration + shape check — no version bump: added to the 2→3 step as every stage 4/6 field before it (version 3 not released yet); optional field, left out = no hunt
+- ✅ huntBoss / cancelBossHunt commands with refusals (bosses/hunt.ts) — also `rule: bossHunted` (one party per boss), `rule: notHunting`; setPartyMap away drops the hunt
+- ⚠️ Fight rules: boss at fight start, farm until respawn, full HP each attempt, onBossDefeated on kill, respawn fed back, back to thenMap (auto: stays), wipes as any wipe — boss slaves (monster skills) and the 29-file immunity audit left out (stage 5 owners)
+- ✅ Unwatched parties stay correct (advance watch=[] / catchUp), slicing-independent — rates while waiting, blow by blow while the boss is due
+- ✅ predictAlerts: bossUp for watched timers; schedule.ts sentence
+- ✅ Tests: 30 min early arrival, dead members no MVP, catchUp 80 h auto ≤ 40 kills, too strong → held once, slicing, save round trip
+- ✅ Review (Sonnet): 1 high fixed (a kill between whole ms stored a fractional timer the save check rejects); kept as builder's calls: a won hunt leaves without resting, advanceByRates (bench path) ignores respawns
+
 ## 2026-11-24 — "finish the parallel Claude batch 2 (Opus), then stage 4/6 rules leftovers" (coordinator dispatch)
 
 - ✅ Inspect the uncommitted batch 2 work; finish, verify (typecheck + full tests), review, commit in logical pieces — ⚠️ the uncommitted work was stage 4 Tasks 7 and 11 (presets were already committed); review: 2 high fixed (wipe deaths counted twice, level ups credited to the wrong party), Infinity guard, restock text; full suite needs RO_REFERENCE_DIR (no reference/ in this worktree) and the two speed benches fail only under full-suite load

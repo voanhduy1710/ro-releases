@@ -71,6 +71,10 @@ export type AdvanceOptions = {
  *   one resting once its rest is done. A party travelling, being served, held or idle carries on as it was: those
  *   are worked out from their end times either way, and it is the very same object when nothing is due for it.
  * The slicing guarantee for background parties is in background/apply.ts.
+ *
+ * Stage 6 Task 3: a boss killed by a hunt inside the call (bosses/hunt.ts) is due back at a time rolled at the kill;
+ * when that time falls inside the call, the main loop stops there and the rest is worked out as a new call from
+ * that moment, so the respawn is done between steps exactly as when the call had been cut there.
  */
 export function advance(
   state: GameState,
@@ -106,11 +110,21 @@ export function advance(
   }
 
   const collect = options.collectEvents !== false
+  // Stage 6 Task 3: a hunt's boss killed in this call comes back at its respawn time; the main loop stops there and
+  // the rest of the call is a new call from that moment (below), so the respawn is done between steps as if the call
+  // had been cut there (bosses/timers.ts, `advanceAcrossBossRespawns`).
+  let stopAtMs = until
+  const hooks = {
+    bossKilled(timer: { respawnAtMs: number | null }): void {
+      const at = timer.respawnAtMs === null ? Infinity : Math.ceil(timer.respawnAtMs)
+      if (at < stopAtMs) stopAtMs = at
+    }
+  }
   let opened: Run | null = null
   const openRun = (): Run => {
     if (opened === null) {
       const draft = openDraft(state)
-      opened = { draft, data, rng: createRng(state.rngState), world: worldOver(draft, data) }
+      opened = { draft, data, rng: createRng(state.rngState), world: worldOver(draft, data, hooks) }
     }
     return opened
   }
@@ -147,7 +161,7 @@ export function advance(
     // The earliest party; `runs` is in id order, so of several due at the same moment the lowest id goes first.
     let first: PartyRun | undefined
     for (const candidate of runs) {
-      if (candidate.dueAt <= until && (first === undefined || candidate.dueAt < first.dueAt)) first = candidate
+      if (candidate.dueAt <= stopAtMs && (first === undefined || candidate.dueAt < first.dueAt)) first = candidate
     }
     if (first === undefined) break
     if (first.background === undefined) {
@@ -159,11 +173,16 @@ export function advance(
     }
   }
 
+  const endMs = stopAtMs
   for (const done of runs) {
-    if (done.background !== undefined) endBackgroundCall(run, done, until)
+    if (done.background !== undefined) endBackgroundCall(run, done, endMs)
     putParty(run.draft, done.party)
   }
-  run.draft.state.clockMs = until
+  run.draft.state.clockMs = endMs
   run.draft.state.rngState = run.rng.state()
-  return { state: run.draft.state, events }
+  if (endMs >= until) return { state: run.draft.state, events }
+  // A boss killed in this call is due back before its end: the rest goes through the respawn step again.
+  const rest = advance(run.draft.state, data, until - endMs, watch, { ...options, bossRespawnsHandled: false })
+  for (const event of rest.events) events.push(event)
+  return { state: rest.state, events }
 }

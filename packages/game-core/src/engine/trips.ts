@@ -38,7 +38,7 @@ export function lookForNextFight(run: Run, partyRun: PartyRun, atMs: number): vo
 }
 
 /** The party sets out for its town; the trip costs what the trip out from the town costs. */
-export function goToTown(run: Run, partyRun: PartyRun, atMs: number, reason: 'restock' | 'death'): void {
+export function goToTown(run: Run, partyRun: PartyRun, atMs: number, reason: 'restock' | 'death' | 'bossDone'): void {
   const party = partyRun.party
   const activity = travelling(routeToTown(run.data, party.location, party.town), 'town', atMs)
   party.activity = activity

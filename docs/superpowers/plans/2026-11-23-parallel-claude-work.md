@@ -81,7 +81,7 @@ rest on Sonnet, as the hook's own policy says.
 - **Job change:** the instant `changeJob` stand-in still exists (the Character Status screen uses it). It is refused
   while a paid change waits. Removing it, and the screen, are left for the merge.
 - **Cards:** the importer half of stage 6 Task 2 (more item-script statements) is not done.
-- **Bosses:** `huntBoss`, `cancelBossHunt`, `Party.bossOrder`, the `bossUp` alert, the 29-file boss audit.
+- **Bosses:** hunts built (rules half: `huntBoss`, `cancelBossHunt`, `Party.bossOrder`, the `bossUp` alert; `bosses/hunt.ts`). Left: the boss's slaves (its own skills, stage 5 monster skills), the 29-file boss audit, the Bosses screen.
   `onBossDefeated` is tested but nothing calls it yet, because no boss can enter a fight on this branch. When hunts
   arrive, a boss killed inside one step needs its respawn fed back to the respawn step (comment in
   `bosses/timers.ts`).
