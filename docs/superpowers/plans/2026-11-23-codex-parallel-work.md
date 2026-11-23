@@ -162,4 +162,23 @@ with values centralized in tuning. No owner approval is requested again for thos
 - No canonical skip-list, job-change, arrow shop, roster, boss or companion implementation is claimed here.
   Integration across the two branches remains the coordinator's responsibility.
 
-Stage 5 implementation has not started; this claim is committed first.
+Initial stage 5 claim committed first: `37caa68`.
+
+### S0: actual contract check
+
+- Existing call sites already run `tickStatuses(enc, nowMs, FightStep)`, `tickZones(enc, nowMs)` and
+  `chooseMonsterSkill(enc, actor, rng, data)`. A regression proves that empty hooks change neither encounter,
+  events nor RNG state. Damage functions and the actual `SkillContext` types are pinned at compile time.
+- The imported status database already carries `states`, `flags`, `fail`, `endOnStart`, `endReturn`,
+  `endOnEnd`, minimum rate and minimum duration. No importer rewrite is needed for S1.
+- Read-only inspection of Claude's stage 4 interfaces: `fight/line.ts:isFrontLine`,
+  `fight/focus.ts:focusTarget` returns an id (not a fighter), and forced target/on-hit/joiner APIs receive
+  context objects. Those modules remain Claude-owned; stage 5 will use compatible seams, not replace them.
+- `pnpm typecheck` passed; full tests **1,191 / 123 files**, 93.99 seconds. No product behavior changed.
+
+### Asset-review follow-up (after this stage 5 batch)
+
+The coordinator reported the asset batch READY, with these four nits explicitly deferred until stage 5 ends:
+test bad-size palette extraction as a gap; remove the unused palette switch path and simplify reopening;
+re-dye previously selected heads and avoid true-color unpremultiply drift; share the base palette file rather
+than embed its 1,024 numbers in each sheet JSON. Do not alter asset code during the stage 5 batch.
