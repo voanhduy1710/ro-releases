@@ -27,8 +27,12 @@ describe('release tools without an SDK or credentials', () => {
   it('previews build and key creation without starting native tools or exposing passwords', () => {
     const build = execFileSync(process.execPath, [script('build-android'), '--dry-run'], { cwd: root, encoding: 'utf8' })
     expect(build).toContain('assembleRelease')
+    expect(build).toContain('--clean')
+    expect(build).toContain('arm64-v8a')
+    expect(build).toContain('apksigner verify --print-certs')
     const key = execFileSync(process.execPath, [script('make-keystore'), '--dry-run'], { cwd: root, encoding: 'utf8' })
     expect(key).toContain('android-signing.env')
+    expect(key).toContain('android-signing.sha256')
     expect(key).not.toContain('storepass ')
   })
 })

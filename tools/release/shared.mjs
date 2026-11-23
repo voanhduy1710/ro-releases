@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 export const root = fileURLToPath(new URL('../../', import.meta.url))
 export const mobile = path.join(root, 'apps/mobile')
 export const signingFile = path.join(root, 'secrets/android-signing.env')
+export const fingerprintFile = path.join(root, 'secrets/android-signing.sha256')
 export const apk = path.join(mobile, 'android/app/build/outputs/apk/release/app-release.apk')
 export const signingNames = ['ROIDLE_ANDROID_KEYSTORE_PATH', 'ROIDLE_ANDROID_KEYSTORE_PASSWORD', 'ROIDLE_ANDROID_KEY_ALIAS', 'ROIDLE_ANDROID_KEY_PASSWORD']
 

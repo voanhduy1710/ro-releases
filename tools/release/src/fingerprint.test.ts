@@ -1,0 +1,16 @@
+import { execFileSync, spawnSync } from 'node:child_process'
+import { describe, expect, it } from 'vitest'
+const moduleUrl = new URL('../fingerprint.mjs', import.meta.url).href
+const fingerprint = 'AB'.repeat(32)
+describe('APK signing identity', () => {
+  it('accepts keytool and apksigner forms of the same SHA-256 certificate', () => {
+    const code = `import { verifyFingerprint, keyFingerprint } from ${JSON.stringify(moduleUrl)}; const expected = keyFingerprint('SHA256: ${fingerprint.match(/../g)!.join(':')}'); verifyFingerprint(expected, 'Signer #1 certificate SHA-256 digest: ${fingerprint.toLowerCase()}'); console.log(expected)`
+    expect(execFileSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' }).trim()).toBe(fingerprint)
+  })
+  it('rejects a different certificate or an APK with multiple signers', () => {
+    for (const output of [`Signer #1 certificate SHA-256 digest: ${'CD'.repeat(32)}`, `Signer #1 certificate SHA-256 digest: ${fingerprint}\nSigner #2 certificate SHA-256 digest: ${fingerprint}`]) {
+      const code = `import { verifyFingerprint } from ${JSON.stringify(moduleUrl)}; verifyFingerprint(${JSON.stringify(fingerprint)}, ${JSON.stringify(output)})`
+      expect(spawnSync(process.execPath, ['--input-type=module', '-e', code]).status).not.toBe(0)
+    }
+  })
+})
