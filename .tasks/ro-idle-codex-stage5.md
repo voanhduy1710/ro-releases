@@ -1,6 +1,6 @@
-Next: Priest và Acolyte carry-over; sau đó Monk/High Priest/Champion.
-Status: Implementing
-Goal: Xây foundations stage 5 và skill jobs 2/trans theo kế hoạch, loại skip list; giữ game-core pure/deterministic.
+Next: Điều phối ghép Opus khi monster skills xong; Codex dừng sau asset follow-up.
+Status: Done
+Goal: Hoàn tất foundations và phần stage 5 thuộc Codex (Swordman/Mage), giữ game-core pure/deterministic; các line còn lại đã chuyển Opus.
 Spec: docs/superpowers/plans/2026-11-23-codex-parallel-work.md
 Agent: Codex
 Executor: Codex
@@ -17,11 +17,13 @@ Executor: Codex
 - [done] S6: Bốn Mage jobs và carry-over; coverage đạt, full 1.513 tests / 150 files, 4 todo. <!-- Executors: Codex -->
 - [done] S6a: Skill importer/generated data/getter trên cap, điều phối đã cho phép; typecheck và 1.431 tests / 147 files đạt. Merge risk data-import và game-data types. <!-- Executors: Codex -->
 - [partial] S7: Đã chuyển claim Archer jobs/carry-over sang Opus, điều phối ngày 2026-11-24; Codex không triển khai.
-- [doing] S8: Acolyte jobs, mỗi job một file. <!-- Executors: Codex -->
+- [partial] S8: Toàn bộ Acolyte line/carry-over đã do Opus xây; điều phối chuyển claim ngày 2026-11-24, Codex không triển khai.
 - [partial] S9: Đã chuyển claim Merchant jobs/carry-over sang Opus, điều phối ngày 2026-11-24; Codex không triển khai.
 - [partial] S10: Đã chuyển claim Thief jobs/carry-over sang Opus, điều phối ngày 2026-11-24; Codex không triển khai.
 
 ## Evidence
+- Đã xong asset follow-up được giao sau stage 5: typecheck và full 1.518 tests / 152 files, 4 todo, 221,59 s đạt; không triển khai Acolyte, không push/merge. Điều phối xử lý ghép Opus sau monster skills.
+- Điều phối xác nhận claim stage 5 của Codex đã hoàn tất tại d3578f0; chỉ còn bốn asset nits. Không merge Opus trước khi điều phối yêu cầu.
 - Claim trước implementation; nhánh codex-parallel, asset HEAD d78e817. Không sửa workspace Claude.
 - Gate bắt buộc sau mỗi task: pnpm typecheck và toàn bộ pnpm test, rồi mới local commit; không push.
 - Workboard vẫn từ chối đường dẫn .tasks bắt buộc; skill cài đặt không định nghĩa task-sync.mjs. Không khẳng định đồng bộ thành công.

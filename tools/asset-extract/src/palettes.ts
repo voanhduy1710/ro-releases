@@ -3,7 +3,6 @@ import { basename, join } from 'node:path'
 import { normalizeName } from './grf/grf-archive.ts'
 import { coverage, type Gap, type SectionResult } from './manifest.ts'
 import { JOBS, SAME_LOOK } from './players.ts'
-import type { ExtractContext } from './write-sprite.ts'
 
 export type PaletteTarget = { kind: 'body' | 'head'; target: string; color: number }
 export type PaletteEntry = { file: string; source: string; archive: string }
@@ -36,7 +35,7 @@ export function paletteTarget(path: string): PaletteTarget | null {
 }
 
 /** Small raw .pal files plus a provenance manifest; unsupported jobs/costumes are outside this game's roster. */
-export function extractPalettes(context: Pick<ExtractContext, 'grf' | 'outDir'>): SectionResult {
+export function extractPalettes(context: {outDir:string;grf:{list():string[];read(name:string):Buffer;source(name:string):{path:string}|undefined}}): SectionResult {
   const started = Date.now()
   const manifest: PaletteManifest = { bodies: {}, heads: {}, aliases: {} }
   const gaps: Gap[] = []

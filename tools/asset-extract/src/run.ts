@@ -41,36 +41,32 @@ export function run(args: readonly string[], log: (line: string) => void = conso
 
   const grf = GrfSet.open(clientDir, archiveNames, options.fallback ? ['Trinity.grf'] : [])
   try {
-    const context: ExtractContext = {
-      grf,
-      names: new ClientNames(grf),
-      outDir: options.out ?? defaultOutDir,
-      directions: options.directions
-    }
+    const outDir=options.out ?? defaultOutDir
+    let context:ExtractContext|undefined
     for (const section of command === 'all' ? SECTIONS : [command as SectionName]) {
       let result: SectionResult
       if (section === 'palettes') {
-        const palettes = GrfSet.open(clientDir, archiveNames, [
-          ...(options.paletteArchives ? ['pal.grf', 'hair-dyes.grf'] : []), ...(options.fallback ? ['Trinity.grf'] : [])
-        ])
-        try { result = extractPalettes({ ...context, grf: palettes }) }
-        finally { palettes.close() }
-      } else result = extractSection(section, context, options.names)
-      writeSection(context.outDir, section, result)
+        if(options.paletteArchives)grf.includeOptionalArchives(clientDir,['pal.grf','hair-dyes.grf'],archiveNames.length)
+        result=extractPalettes({grf,outDir})
+      } else {
+        context??={grf,names:new ClientNames(grf),outDir,directions:options.directions}
+        result = extractSection(section, context, options.names)
+      }
+      writeSection(outDir, section, result)
       const { found, wanted, coverage, seconds, gaps, warnings } = result.report
       log(
         `${section}: ${found} of ${wanted} (${coverage}) in ${seconds.toFixed(1)} s, ` +
           `${gaps.length} gaps, ${warnings.length} warnings`
       )
     }
-    log(`Written to ${context.outDir} (see manifest.json and gap-report.json)`)
+    log(`Written to ${outDir} (see manifest.json and gap-report.json)`)
     return 0
   } finally {
     grf.close()
   }
 }
 
-function extractSection(section: SectionName, context: ExtractContext, names: string[] | undefined): SectionResult {
+function extractSection(section: Exclude<SectionName,'palettes'>, context: ExtractContext, names: string[] | undefined): SectionResult {
   switch (section) {
     case 'monsters':
       return extractMonsters(context, names)
@@ -80,8 +76,6 @@ function extractSection(section: SectionName, context: ExtractContext, names: st
       return extractPlayers(context)
     case 'ui':
       return extractUi(context)
-    case 'palettes':
-      return extractPalettes(context)
   }
 }
 

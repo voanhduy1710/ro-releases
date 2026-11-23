@@ -138,7 +138,7 @@ the asset work. Implementation stays on `codex-parallel`, with no edits in Claud
 | S6 | Task 7: Mage line | `skills/second/{wizard,high-wizard,sage,professor}.ts`, corresponding statuses/tests; Mage leftovers; required cast/attack scheduling in `fight/step.ts`, `derive/{attack-speed,derived,passives}.ts`, optional selection/cast/delay fields and validation, `skills/autocast.ts`, world unequip callback and element-table source-status seam |
 | S6a | Above-cap reference metadata, coordinator approved 2026-11-23 | `tools/data-import/src/skills.ts`, adjacent tests, generated `packages/game-data/data` skill output and skill types, `game-core/src/skills/level.ts`, metadata-read call sites and tests; exact parseNode and skill_get_lv parity |
 | S7 | Task 8: Archer line — transferred to Opus 2026-11-24 | Released: `skills/second/{hunter,sniper,bard,clown,dancer,gypsy}.ts`, corresponding statuses/tests; Archer leftovers |
-| S8 | Task 9: Acolyte line | `skills/second/{priest,high-priest,monk,champion}.ts`, corresponding statuses/tests; Acolyte leftovers |
+| S8 | Task 9: Acolyte line — transferred to Opus 2026-11-24 | Released: `skills/second/{priest,high-priest,monk,champion}.ts`, corresponding statuses/tests; all Acolyte leftovers |
 | S9 | Task 10: Merchant line — transferred to Opus 2026-11-24 | Released: `skills/second/{blacksmith,whitesmith,alchemist,creator}.ts`, corresponding statuses/tests; Merchant leftovers |
 | S10 | Task 11: Thief line — transferred to Opus 2026-11-24 | Released: `skills/second/{assassin,assassin-cross,rogue,stalker}.ts`, corresponding statuses/tests; Thief leftovers |
 
@@ -532,3 +532,35 @@ than embed its 1,024 numbers in each sheet JSON. Do not alter asset code during 
 - Merge risks vs parallel-claude/Opus: optional soulChanged marker and validation, conditional/pre-hit/resolved
   status hooks, damage-element/Web effect metadata, Fog hit/cast checks, and one-line hub/coverage changes.
   Pure numeric damage APIs remain compatible; fields added to result types are optional. Sage commit: b66de77.
+
+### Final scope ruling and asset follow-up claim
+
+- Coordinator confirmed Opus already built the entire Acolyte line and its carry-over. Codex releases S8 without
+  implementing it; its stage-5 claim is complete at d3578f0 (Swordman/Mage plus foundations). The remaining four
+  coverage assertions belong to Opus. No merge is authorized here; coordinator merges after Opus monster skills.
+- Now claim the four deferred asset nits in one small local commit: `tools/asset-extract/src/{palettes,run,write-sprite}.ts`,
+  `grf/grf-set.ts`, `sprite/sheet.ts`, viewer scripts, README and adjacent regressions. Prove malformed palette gaps,
+  reuse opened archives/remove dead switch path, refresh/cache head dyes without true-color canvas readback drift,
+  and replace embedded palette arrays with shared content-addressed raw palette files. Run full gates, report and stop.
+
+### Asset follow-up complete
+
+- Added the malformed-size extraction regression: a 1,023-byte palette becomes a report gap and is not written;
+  the valid neighboring palette retains its exact bytes. Palette-only extraction skips client name tables.
+- Reused the existing GRF set, inserting optional palette archives ahead of Trinity only for the final palette
+  section. Removed the dead switch arm; tests prove priority, single close ownership and partial-open cleanup.
+- Viewer caches dye results per sprite/selection/palette/mask and reapplies the selected head's dye correctly.
+  Indexed colors render as an overlay; original true-color pixels avoid canvas readback and rewrite.
+- Sheets now reference shared `palettes/base-<sha256>.pal` files relative to the extraction root instead of
+  repeating 1,024 numeric bytes. Two real Novice/head sheets shared the same exact 1,024-byte file. The viewer
+  accepts both old sheet metadata and selected shared base files; regenerate extracted sheets at integration.
+- Gates before commit: `pnpm typecheck` exit 0; `pnpm test --maxWorkers=2` exit 0, **1,518 tests / 152 files,
+  four todo**, **221.59 seconds**. The four coverage todos belong to Opus. No thresholds changed.
+- Orca browser QA with fresh real-client output showed joined Novice/head, clothes dye 12 and hair dye 2;
+  load errors and console entries were empty. Screenshot: `assets-out/stage6/nit-smoke/viewer-qa.png` (ignored).
+- Codex-owned stage 5 and the four requested asset nits are complete. No Acolyte implementation, Opus merge,
+  save-version change or push was performed. Coordinator integrates Opus after its monster skill batch.
+- Merge risks vs parallel-claude/Opus remain the documented shared game-core hubs/status/cast/save surfaces,
+  skill importer and game-data types; this follow-up adds the generated sheet palette-reference format.
+  Workboard plans were updated locally; installed Agent Ops rejects `.tasks` and provides no task-sync.mjs,
+  so no successful Workboard refresh is claimed.

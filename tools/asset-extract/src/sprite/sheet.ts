@@ -1,4 +1,5 @@
 import { packSheet } from './pack.ts'
+import {createHash} from 'node:crypto'
 import type { ActAction, ActData, ActLayer, SprFrames } from './types.ts'
 
 /**
@@ -18,7 +19,7 @@ export interface SheetJson {
   sounds: string[]
   actions: SheetAction[]
   /** Optional palette-index mask, same dimensions/rectangles as the RGBA sheet; alpha 0 marks true-color/padding. */
-  indexed?: { image: string; palette: number[] }
+  indexed?: { image: string; palette: string }
 }
 
 export interface SheetAction {
@@ -69,6 +70,7 @@ export interface BuiltSheet {
   /** Layers dropped because they point at a frame the .spr file does not have. */
   brokenLayers: number
   indexPng?: Buffer
+  basePalette?:Buffer
 }
 
 /** Turns one decoded sprite into a packed PNG and its JSON, keeping only the given directions. */
@@ -145,11 +147,11 @@ export function buildSheet(
       sprites: sheet.rects.map((rect) => [rect.x, rect.y, rect.width, rect.height]),
       sounds: act.events,
       actions,
-      ...(indexed ? { indexed: { image: `${name}.indices.png`, palette: [...spr.palette!] } } : {})
+      ...(indexed ? { indexed: { image: `${name}.indices.png`, palette: `palettes/base-${createHash('sha256').update(spr.palette!).digest('hex')}.pal` } } : {})
     },
     png: sheet.png,
     brokenLayers,
-    ...(indexPng === undefined ? {} : { indexPng })
+    ...(indexPng === undefined ? {} : { indexPng,basePalette:spr.palette! })
   }
 }
 

@@ -62,6 +62,12 @@ Pixels initially use the palette stored in each sprite file. Player/head sheets 
 `indexed: { image, palette }` metadata and an `*.indices.png` mask with the same atlas rectangles: red is the
 original palette slot and alpha 255 marks indexed pixels; alpha zero marks true-color pixels and padding.
 The offline viewer replaces colors by slot, retaining index-zero transparency and true-color pixels.
+`indexed.palette` names a raw 1,024-byte `palettes/base-<sha256>.pal` file relative to the extraction root.
+Sheets with identical base palettes share that file instead of embedding repeated arrays in their JSON.
+Regenerate older sheets to obtain these references; the viewer also accepts older indexed metadata.
+The viewer caches unchanged dyes and composites indexed replacements over the original bitmap, keeping
+true-color pixels out of the canvas readback/unpremultiply path. Shared base files can be selected alongside
+sprite files; defaults already appear in the original PNG.
 Native game appearance commands and palette loading are a separate integration task.
 
 ## What was verified about the archives on 2026-11-20

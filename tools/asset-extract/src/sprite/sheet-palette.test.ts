@@ -18,7 +18,9 @@ it('packs original indexes alongside indexed pixels while leaving true-color fra
   const act: ActData = { version: 0x205, events: [], actions: [{ delayMs: 100, frames: [{ layers: [layer(false), layer(true)], event: -1, anchors: [] }] }] }
   const sheet = buildSheet('test', 'body', spr, act, [0])
   expect(sheet.indexPng).toBeDefined()
-  expect(sheet.json.indexed).toEqual({ image: 'test.indices.png', palette: [...palette] })
+  expect(sheet.json.indexed).toEqual({ image: 'test.indices.png', palette: expect.stringMatching(/^palettes\/base-[a-f0-9]{64}\.pal$/) })
+  expect(sheet.basePalette).toEqual(palette)
+  expect(buildSheet('another','head',spr,act,[0]).json.indexed?.palette).toBe(sheet.json.indexed?.palette)
   const mask = PNG.sync.read(sheet.indexPng!)
   expect([mask.width, mask.height]).toEqual([sheet.json.width, sheet.json.height])
   const [x,y] = sheet.json.sprites[0]!

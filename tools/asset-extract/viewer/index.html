@@ -76,6 +76,7 @@ $('files').addEventListener('change', async (event) => {
     if (/\.pal$/i.test(file.name)) {
       const target = SpritePalettes.file(file.name)
       const bytes = new Uint8Array(await file.arrayBuffer())
+      if(/^base-[a-f0-9]{64}\.pal$/i.test(file.name)&&bytes.length===1024)continue // Shared SPR defaults; the original PNG already uses them.
       if (!target || bytes.length !== 1024) { errors.push(`${file.name}: unsupported palette name or size`); continue }
       const colors = palettes.get(target.target) ?? new Map()
       colors.set(String(target.color), bytes)
@@ -124,17 +125,24 @@ function dyeChoices(select, sprite) {
 
 function applyDye(sprite, color) {
   if (!sprite) return
+  const palette = palettes.get(sprite.json.name)?.get(color)
+  if(sprite.dye?.color===color&&sprite.dye.palette===palette&&sprite.dye.mask===sprite.mask)return
+  sprite.dye={color,palette,mask:sprite.mask}
   sprite.image = sprite.original
   if (color === 'base' || !sprite.mask) return
-  const palette = palettes.get(sprite.json.name)?.get(color)
   if (!palette) return
-  const base = pixels(sprite.original)
   const mask = pixels(sprite.mask)
-  const colored = SpritePalettes.apply(base.data, mask.data, palette)
-  const canvas = new OffscreenCanvas(base.width, base.height)
+  const colored = SpritePalettes.apply(new Uint8ClampedArray(mask.data.length), mask.data, palette)
+  const overlay = new OffscreenCanvas(mask.width, mask.height)
+  const overlayContext=overlay.getContext('2d')
+  const overlayPixels=overlayContext.createImageData(mask.width,mask.height)
+  overlayPixels.data.set(colored)
+  overlayContext.putImageData(overlayPixels,0,0)
+  const canvas = new OffscreenCanvas(sprite.original.width, sprite.original.height)
   const context = canvas.getContext('2d')
-  base.data.set(colored)
-  context.putImageData(base, 0, 0)
+  // Keep true-color pixels on the original bitmap path; no unpremultiply/readback/rewrite round trip.
+  context.drawImage(sprite.original,0,0)
+  context.drawImage(overlay,0,0)
   sprite.image = canvas
 }
 
