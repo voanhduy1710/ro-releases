@@ -2,6 +2,7 @@ import type { EquipSlot, Item } from '@ro-idle/game-data'
 import type { GameData } from '../data/game-data.ts'
 import type { Character, EquipmentPiece, GameState, WornSlot } from '../state/types.ts'
 import type { BonusSource } from './bonus-homes.ts'
+import { statusEntry } from '../statuses/registry.ts'
 
 /**
  * The order in which the reference walks the equipment places (`enum equip_index`, reference/src/map/pc.hpp:75-89).
@@ -62,8 +63,9 @@ export function wornPieces(character: Character, state: GameState, data: GameDat
     if (pieceId === undefined || seen.has(pieceId)) continue
     const piece = state.account.storage.pieces[pieceId]
     const item = piece === undefined ? undefined : data.item(piece.itemId)
-    if (piece === undefined || item === undefined) continue
+    if (piece === undefined || item === undefined || isBroken(character, slot, item)) continue
     seen.add(pieceId)
+    if (stripped(character, slot, item)) continue
     const cards = piece.cards.map((id) => data.item(id)).filter((card) => card !== undefined)
     worn.push({ slot, piece, item, cards, source: sourceOf(slot, item, pieceId, character) })
   }
@@ -72,6 +74,34 @@ export function wornPieces(character: Character, state: GameState, data: GameDat
     worn.push({ slot: 'ammo', piece: { id: AMMO_PIECE_ID, itemId: ammo.id, refine: 0, cards: [] }, item: ammo, cards: [], source: 'ammo' })
   }
   return worn
+}
+
+/**
+ * A piece broken in a fight (statuses/gear-break.ts) is not worn until it is repaired, as the reference unequips
+ * it (skill.cpp:2014-2040); stage 5 plan default `gearRepairsAtRest`.
+ */
+function isBroken(character: Character, slot: WornSlot, item: Item): boolean {
+  const statuses = character.statuses
+  if (slot === 'rightHand' || slot === 'leftHand') return statuses[item.type === 'Weapon' ? 'BrokenWeapon' : 'BrokenShield'] !== undefined
+  if (slot === 'armor') return statuses.BrokenArmor !== undefined
+  return slot === 'headTop' && statuses.BrokenHelm !== undefined
+}
+
+/**
+ * A strip status takes the piece off (status.cpp:10373-10433, `pc_unequipitem`): both weapons, a shield, the armour,
+ * the upper headgear. The piece stays listed in `equipment`, so it is worn again when the status ends (plan default:
+ * an idle party has nobody to put it back on).
+ */
+function stripped(character: Character, slot: WornSlot, item: Item): boolean {
+  const statuses = character.statuses
+  if (Object.keys(statuses).length === 0) return false
+  const has = (name: string) => statusEntry(statuses, name) !== undefined
+  if (slot === 'rightHand' || slot === 'leftHand') {
+    if (item.type === 'Weapon') return has('Stripweapon')
+    return slot === 'leftHand' && item.type === 'Armor' && has('Stripshield')
+  }
+  if (slot === 'armor') return has('Striparmor')
+  return slot === 'headTop' && has('Striphelm')
 }
 
 /** Id of the made-up piece that stands for the ammunition in use; no real piece has it (theirs are `i1`, `i2` …). */

@@ -1,15 +1,16 @@
 import { withFullHpSp } from '../derive/hp-sp.ts'
 import { outOfStock } from '../party/activity.ts'
 import { restockParty } from '../party/restock.ts'
+import { restockShops } from '../shop/supply-shop.ts'
 import { routeToTown, travelling } from '../party/travel.ts'
 import type { Character } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { searchMs } from '../world/crowding.ts'
 import { shortestRoute } from '../world/map-graph.ts'
-import { townShops } from '../world/town.ts'
 import { putCharacter } from './draft.ts'
 import { playerFighter } from './fighter.ts'
 import type { PartyRun, Run } from './party-run.ts'
+import { repairGear } from '../statuses/gear-break.ts'
 
 /**
  * The part of `advance` that moves a party between its farming map and its town (design 6.4 to 6.6): out of a
@@ -67,8 +68,10 @@ export function arrive(run: Run, partyRun: PartyRun): void {
 /** Everyone back at full HP and SP; death removes ordinary buffs, respecting NoRemoveOnDead. */
 function healInTown(run: Run, partyRun: PartyRun, atMs: number): void {
   for (const id of partyRun.party.members) {
-    const known = run.draft.state.characters[id]
-    if (known === undefined) continue
+    const found = run.draft.state.characters[id]
+    if (found === undefined) continue
+    // Town service also repairs broken gear (plan default gearRepairsAtRest): a party that never sits still gets it.
+    const known = repairGear(found)
     const wasDead = known.hp <= 0
     const sober: Character = wasDead && Object.keys(known.statuses).length > 0 ? {
       ...known,
@@ -76,7 +79,7 @@ function healInTown(run: Run, partyRun: PartyRun, atMs: number): void {
         status.endsAtMs > atMs && run.data.status(name)?.flags.includes('NoRemoveOnDead')))
     } : known
     const full = playerFighter(sober, run.draft.state, run.data)
-    if (!wasDead && sober.hp === full.maxHp && sober.sp === full.maxSp) continue
+    if (!wasDead && sober.hp === full.maxHp && sober.sp === full.maxSp) { if (known !== found) putCharacter(run.draft, known); continue }
     putCharacter(run.draft, withFullHpSp(sober, full))
     partyRun.events?.push({
       kind: 'regen',
@@ -101,7 +104,7 @@ export function serveInTown(run: Run, partyRun: PartyRun): void {
   if (party.activity.kind !== 'restocking') return
   const atMs = party.activity.doneAtMs
   healInTown(run, partyRun, atMs)
-  const stock = restockParty(run.draft, run.data, party, townShops(run.data, party.location))
+  const stock = restockParty(run.draft, run.data, party, restockShops(run.data, party.location))
   partyRun.events?.push({ kind: 'restocked', atMs, partyId: party.id, town: party.location, bought: stock.lines, zenySpent: stock.zenySpent })
 
   if (stock.missing.length > 0) {

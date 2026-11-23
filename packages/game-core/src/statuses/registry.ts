@@ -29,6 +29,8 @@ export type StatusHandler = {
   started?(ctx:StatusContext):void
   poolPercent?(status:CombatantStatus,pool:'hp'|'sp'):number
   weaponRatioBonus?(status:CombatantStatus):number
+  /** Skill-ratio points for normal attacks (and Auto Counter) only. */
+  normalRatioBonus?(status:CombatantStatus):number
   /** Additive ASPD rate changes and the mutually exclusive quicken family (status.cpp:8410-8472). */
   aspdRate?(status:CombatantStatus):{add?:number;quicken?:number}
   /** Before a normal attack rolls hit/critical/damage; true means the status handled it. */
@@ -40,6 +42,8 @@ export type StatusHandler = {
   tick?(ctx: StatusContext): void
   end?(ctx: StatusContext, reason: StatusEndReason): void
   onDamageTaken?(ctx: StatusContext, hit: IncomingHit): IncomingHit
+  /** Runs before Safety Wall / Pneuma (battle.cpp:1743,1820 in battle_calc_damage; Kyrie battle.cpp:1291 before 1440/1475). */
+  beforeCellProtection?: boolean
   onAttackLanded?(ctx: StatusContext, hit: OutgoingHit): void
   /**
    * A player's stats: changes `stats` in place. It runs after job bonuses, passive skills and gear are in, in the
@@ -74,7 +78,7 @@ export function statusTickMs(handler:StatusHandler,status:CombatantStatus):numbe
 }
 let revision=0
 type ActiveEntry=[string,StatusHandler,CombatantStatus]
-type ActiveHandlers={revision:number;entries:ActiveEntry[];normal:ActiveEntry[];replacements:ActiveEntry[];hpTaken:ActiveEntry[];beforeHit:ActiveEntry[];attackPercent:number;weaponRatio:number}
+type ActiveHandlers={revision:number;entries:ActiveEntry[];normal:ActiveEntry[];replacements:ActiveEntry[];hpTaken:ActiveEntry[];beforeHit:ActiveEntry[];attackPercent:number;weaponRatio:number;normalRatio:number}
 const EMPTY_ACTIVE:ActiveEntry[]=[]
 const activeCache=new WeakMap<Statuses,ActiveHandlers>()
 
@@ -97,10 +101,10 @@ function activeFor(statuses:Statuses):ActiveHandlers {
     const entries:[string,StatusHandler,CombatantStatus][]=[]
     for(const [name,handler] of handlers){const entry=index.get(name);if(entry!==undefined) entries.push([entry[0],handler,entry[1]])}
     entries.sort((a,b)=>(a[1].priority ?? 0)-(b[1].priority ?? 0))
-    let attackPercent=100,weaponRatio=0
-    for(const [,handler,status] of entries){attackPercent+=handler.attackPercent?.(status) ?? 0;weaponRatio+=handler.weaponRatioBonus?.(status) ?? 0}
+    let attackPercent=100,weaponRatio=0,normalRatio=0
+    for(const [,handler,status] of entries){attackPercent+=handler.attackPercent?.(status) ?? 0;weaponRatio+=handler.weaponRatioBonus?.(status) ?? 0;normalRatio+=handler.normalRatioBonus?.(status) ?? 0}
     const beforeHit=entries.some(([,handler])=>handler.onBeforeHit!==undefined)?entries.filter(([,handler])=>handler.onBeforeHit!==undefined):EMPTY_ACTIVE
-    cached={revision,entries,normal:entries.filter(([,handler])=>handler.onNormalAttack!==undefined),replacements:entries.filter(([,handler])=>handler.replaceNormalAttack!==undefined),hpTaken:entries.filter(([,handler])=>handler.onHpTaken!==undefined),beforeHit,attackPercent,weaponRatio};activeCache.set(statuses,cached)
+    cached={revision,entries,normal:entries.filter(([,handler])=>handler.onNormalAttack!==undefined),replacements:entries.filter(([,handler])=>handler.replaceNormalAttack!==undefined),hpTaken:entries.filter(([,handler])=>handler.onHpTaken!==undefined),beforeHit,attackPercent,weaponRatio,normalRatio};activeCache.set(statuses,cached)
   }
   return cached
 }
@@ -172,4 +176,7 @@ export function applyFinalStatusModifiers(fighter: Combatant): void {
 /** Damage of the fighter's weapon attacks in percent, 100 when no status changes it (battle.cpp:4355-4375). */
 export function attackPercentOf(fighter: Combatant): number {
   return activeFor(fighter.statuses).attackPercent
+}
+export function statusNormalRatioBonus(statuses:Statuses):number {
+  return activeFor(statuses).normalRatio
 }

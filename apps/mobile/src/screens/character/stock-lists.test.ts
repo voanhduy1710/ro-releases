@@ -1,7 +1,7 @@
 import { applyCommand, createNewGame, type Character, type GameState } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
-import { carriedRows, clampAmount, restockCandidates, restockRows, withAmount, withoutLine } from './stock-lists.ts'
+import { carriedRows, clampAmount, restockCandidates, restockRows, ruleSuggestions, withAmount, withoutLine } from './stock-lists.ts'
 
 const data = getGameData()
 const made: GameState = applyCommand(createNewGame(1), data, { kind: 'createCharacter', name: 'Aldric', gender: 'Male', hair: { style: 1, color: 0 } }).state
@@ -30,5 +30,16 @@ describe('carriedRows', () => {
   it('shows healing items carried or in storage, with both amounts, and leaves out what cannot be used', () => {
     const rows = carriedRows(character, state, data)
     expect(rows).toEqual([{ itemId: 501, name: 'Red Potion', amount: 5, inStorage: 20 }])
+  })
+})
+
+describe('ruleSuggestions', () => {
+  it("offers what the character's rules consume and the restock list lacks", () => {
+    const safetyWall = data.skillByName('MG_SAFETYWALL')!.id
+    const rules: Character['skillRules'] = [
+      { id: 'a', when: { kind: 'always' }, then: { kind: 'skill', skillId: safetyWall, level: 1 } },
+      { id: 'b', when: { kind: 'selfHpBelow', percent: 50 }, then: { kind: 'item', itemId: 501 } }
+    ]
+    expect(ruleSuggestions({ ...character, skillRules: rules }, data)).toEqual([{ itemId: 717, name: 'Blue Gemstone', amount: 0 }])
   })
 })

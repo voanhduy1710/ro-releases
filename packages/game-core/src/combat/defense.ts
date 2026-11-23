@@ -2,6 +2,7 @@ import { appliesTo, modifierFor } from '../equipment/bonus-set.ts'
 import type { BonusSource } from '../equipment/bonus-homes.ts'
 import type { Rng } from '../rng.ts'
 import { SKILL } from '../skills/ids.ts'
+import { statusEntry } from '../statuses/registry.ts'
 import type { Combatant } from '../state/types.ts'
 import type { Hand } from './hands.ts'
 
@@ -63,7 +64,8 @@ export function rollDefense(attacker: Combatant, defender: Combatant, rng: Rng):
     const attackers = Math.min(defender.attackersCount, DEF_PENALTY_MAX_ATTACKERS)
     if (attackers >= DEF_PENALTY_FROM) {
       const kept = 100 - (attackers - (DEF_PENALTY_FROM - 1)) * DEF_PENALTY_PERCENT
-      hard = Math.trunc((hard * kept) / 100)
+      // ref: battle.cpp:4786-4787: Steel Body keeps its hard defence whatever the number of attackers.
+      if (statusEntry(defender.statuses, 'Steelbody') === undefined) hard = Math.trunc((hard * kept) / 100)
       soft = Math.trunc((soft * kept) / 100)
     }
     if (soft < 1) soft = 1

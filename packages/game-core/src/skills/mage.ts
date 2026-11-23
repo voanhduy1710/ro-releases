@@ -1,6 +1,6 @@
 import {skillLevel} from './level.ts'
 import { SKILL } from './ids.ts'
-import { enemiesOf, magicHit } from './pipeline.ts'
+import { enemiesOf, itemNeed, magicHit } from './pipeline.ts'
 import { registerPassive, registerSkill } from './registry.ts'
 import type { SkillHandler } from './registry.ts'
 import {ratioSkill,groundDamageSkill,statusSkill} from './generic.ts'
@@ -75,7 +75,11 @@ registerSkill(16,{use(ctx){
   if(ctx.target===null)return
   const wait=skillLevel(ctx.skill.duration1,ctx.level) ?? 0,total=skillLevel(ctx.skill.duration2,ctx.level) ?? 0
   const applied=applyStatus(ctx.step,ctx.target,'StoneWait',{source:ctx.caster,level:ctx.level,durationMs:wait,ratePer10000:(20+4*ctx.level)*100,vals:[Math.max(1,total-wait)]})
-  if(!applied&&ctx.level>5)for(const item of ctx.skill.requires.items)if(item.level===null||item.level===ctx.level)ctx.refundItem?.(item.itemId,item.amount)
+  // stonecurse.cpp:44 (SKILL_NOCONSUME_REQ): give back what was paid, which itemNeed may have waived (Into the Abyss).
+  if(!applied&&ctx.level>5)for(const item of ctx.skill.requires.items)if(item.level===null||item.level===ctx.level){
+    const paid=itemNeed(ctx.caster,ctx.skill,item.itemId,item.amount)
+    if(paid>0)ctx.refundItem?.(item.itemId,paid)
+  }
 }})
 
 function approaching(ctx:ZoneContext,target:Combatant):boolean {

@@ -40,7 +40,7 @@ export function autoSpellChoice(caster:Combatant,level:number,selected?:number):
   const choice=options.find(([id,unlocked])=>(selected===undefined||selected===id)&&level>=unlocked&&(caster.skills?.[id] ?? 0)>0)
   return choice===undefined?null:{id:choice[0],level:Math.min(choice[2],caster.skills![choice[0]]!)}
 }
-registerSkill(279,{usableOn:(caster,_target,level=1,selected)=>caster.kind!=='player'||autoSpellChoice(caster,level,selected)!==null,use(ctx){
+registerSkill(279,{usableOn:(caster,_target,_enc,level=1,selected)=>caster.kind!=='player'||autoSpellChoice(caster,level,selected)!==null,use(ctx){
   // mage/hindsight.cpp:25-56: NPCs choose automatically and can exceed player spell caps.
   const choice=ctx.caster.kind==='player'?autoSpellChoice(ctx.caster,ctx.level,ctx.selectedSkillId):ctx.level>=10?{id:15,level:ctx.level-9}:ctx.level>=8?{id:17,level:ctx.level-7}:ctx.level>=5?{id:13,level:ctx.level-4}:ctx.level>=2?{id:[14,19,20][ctx.rng.int(0,2)]!,level:ctx.level-1}:{id:11,level:3}
   if(choice===null)return
@@ -75,7 +75,7 @@ registerSkill(289,{use(ctx){
   endStatuses(ctx.step,target,Object.keys(target.statuses).filter(name=>!ctx.data.status(name)?.flags.includes('NoDispell')&&!(name.toLowerCase()==='assumptio'&&target.kind==='monster')&&!(songs.has(name.toLowerCase())&&(ctx.enc.zones ?? []).some(zone=>zone.endsAtMs>ctx.nowMs&&ctx.data.skill(zone.skillId)?.status?.toLowerCase()===name.toLowerCase()))),'dispelled')
 }})
 // ref: mage/elementalchange{water,earth,fire,wind}.cpp; status.cpp SC_ELEMENTALCHANGE rolls level 1..4.
-for(const [id,element] of [[1008,1],[1017,2],[1018,3],[1019,4]] as const)registerSkill(id,{usableOn:(caster,target,_level,_selected,data)=>caster.kind!=='player'||target.kind==='monster'&&!(data!==undefined&&target.mobId!==null?data.mob(target.mobId)?.immunities.statusEffects:target.monsterClass==='Boss'),use(ctx){
+for(const [id,element] of [[1008,1],[1017,2],[1018,3],[1019,4]] as const)registerSkill(id,{usableOn:(caster,target,_enc,_level,_selected,data)=>caster.kind!=='player'||target.kind==='monster'&&!(data!==undefined&&target.mobId!==null?data.mob(target.mobId)?.immunities.statusEffects:target.monsterClass==='Boss'),use(ctx){
   const target=ctx.target;if(target===null||ctx.caster.kind==='player'&&(target.kind!=='monster'||target.mobId!==null&&ctx.data.mob(target.mobId)?.immunities.statusEffects))return
   applyStatus(ctx.step,target,'Elementalchange',{source:ctx.caster,level:ctx.level===1?ctx.rng.int(1,4):Math.min(4,ctx.level),durationMs:skillLevel(ctx.skill.duration1,ctx.level) ?? 0,ratePer10000:10000,vals:[element]})
 }})

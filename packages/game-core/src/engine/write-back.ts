@@ -1,7 +1,8 @@
 import type { Encounter } from '../state/types.ts'
 import { putCharacter, type Draft } from './draft.ts'
 
-const FIGHT_ONLY=new Set(['dancing','hiding','cloaking','chasewalk'])
+// Marionette pairs end when the partner is out of range or gone (status.cpp:14541-14550), so never outlive a fight.
+const FIGHT_ONLY=new Set(['dancing','hiding','cloaking','chasewalk','marionette','marionette2'])
 
 /** Preserve live resources whenever a fight ends or is abandoned; leaving combat grants no healing. */
 export function writeBackPlayers(draft: Draft, enc: Encounter): void {

@@ -36,3 +36,8 @@ export function monsterOf(data: GameData, mobId: number, id = 'm1'): Combatant {
   if (mob === undefined) throw new Error(`no monster ${mobId} in the test data`)
   return monsterCombatant(mob, id)
 }
+
+/** For tests only: the same data with no monster skill lines, for tests about plain blows (stage 5 Task 12). */
+export function withoutMobSkills(data: GameData): GameData {
+  return { ...data, mobSkills: () => [] }
+}

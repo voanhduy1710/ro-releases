@@ -21,7 +21,7 @@ registerSkill(374,{usableOn:(caster,target)=>caster.id!==target.id&&(target.kind
   if(!hasStatus(target,'Norecover_state'))target.sp=Math.min(target.maxSp,sp)
 }})
 // ref: mage/mindbreaker.cpp:26-62. Reapplying fails silently; success cancels the target's cast.
-registerSkill(402,{usableOn:(_caster,target,_level,_selected,data)=>target.race!=='Undead'&&target.element!=='Undead'&&!hasStatus(target,'Mindbreaker')&&!(target.mobId!==null&&data?.mob(target.mobId)?.immunities.statusEffects),use(ctx){
+registerSkill(402,{usableOn:(_caster,target,_enc,_level,_selected,data)=>target.race!=='Undead'&&target.element!=='Undead'&&!hasStatus(target,'Mindbreaker')&&!(target.mobId!==null&&data?.mob(target.mobId)?.immunities.statusEffects),use(ctx){
   const target=ctx.target;if(target===null||target.race==='Undead'||target.element==='Undead'||hasStatus(target,'Mindbreaker')||target.mobId!==null&&ctx.data.mob(target.mobId)?.immunities.statusEffects)return
   if(applyStatus(ctx.step,target,'Mindbreaker',{source:ctx.caster,level:ctx.level,durationMs:skillLevel(ctx.skill.duration1,ctx.level) ?? 30000,ratePer10000:(55+5*ctx.level)*100})&&target.casting!==undefined){const id=target.casting.skillId;delete target.casting;if((target.skills?.[278] ?? 0)>0)refit(ctx.step,target);ctx.enc.next[target.id]=ctx.nowMs;ctx.emit({kind:'castCancel',atMs:ctx.nowMs,partyId:ctx.step.partyId,sourceId:target.id,skillId:id})}
 }})

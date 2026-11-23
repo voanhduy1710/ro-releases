@@ -25,7 +25,10 @@ const skill = (id: number) => {
 }
 const always = (skillId: number, level: number, id = 'r1'): SkillRule => ({ id, when: { kind: 'always' }, then: { kind: 'skill', skillId, level } })
 const of = <K extends GameEvent['kind']>(events: GameEvent[], kind: K): Extract<GameEvent, { kind: K }>[] =>
-  events.filter((e): e is Extract<GameEvent, { kind: K }> => e.kind === kind)
+  events.filter((e): e is Extract<GameEvent, { kind: K }> => e.kind === kind && !monsterCast(e))
+/** Monsters cast skills too (stage 5 Task 12); these tests follow the character's own casts. */
+const monsterCast = (e: GameEvent): boolean =>
+  (e.kind === 'skillUsed' || e.kind === 'castStart' || e.kind === 'castCancel') && e.sourceId.startsWith('m')
 
 /** A character built by commands, with a rule list. */
 function made(build: Build, rules: SkillRule[], seed = 1): GameState {
@@ -43,8 +46,8 @@ describe('skills in this version', () => {
     expect(Object.values(SKILL)).toHaveLength(36)
     const handled = [...Array(3000).keys()].filter((id) => hasSkillHandler(id))
     expect(handled).toEqual(expect.arrayContaining(Object.values(SKILL)))
-    // These Thief carry-over skills wait for their stage-5 job line.
-    for (const name of ['TF_STEAL', 'TF_HIDING']) expect(hasSkillHandler(data.skillByName(name)?.id ?? -1)).toBe(false)
+    // Pick Stone and Back Slide are on the approved skip list; Steal and Hiding arrived with the Thief line.
+    for (const name of ['TF_PICKSTONE', 'TF_BACKSLIDING']) expect(hasSkillHandler(data.skillByName(name)?.id ?? -1)).toBe(false)
   })
 })
 
@@ -157,7 +160,8 @@ describe('using skills in a fight', () => {
     const cancels = of(events, 'castCancel')
     expect(cancels.length).toBeGreaterThan(3)
     for (const cancel of cancels) {
-      const blow = events.find((e) => e.kind === 'attack' && e.atMs === cancel.atMs && e.targetId === 'c1')
+      // A blow or one of the Zombie's own skills (stage 5 Task 12).
+      const blow = events.find((e) => (e.kind === 'attack' || e.kind === 'skillDamage') && e.atMs === cancel.atMs && e.targetId === 'c1')
       expect(blow).toMatchObject({ sourceId: 'm1' })
       expect(of(events, 'castStart').some((cast) => cast.atMs === cancel.atMs)).toBe(true)
     }

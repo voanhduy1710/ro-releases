@@ -5,6 +5,7 @@ import { approachMs } from './approach.ts'
 import type { EncounterResult } from './events.ts'
 import { firstActionAt } from './schedule.ts'
 import { canAttack, countAttackers, pickTarget } from './targeting.ts'
+import { firstMonsterTurnAt } from '../skills/monster-ai.ts'
 
 /**
  * Begins a fight at game time `nowMs`. The fighters given are copied, never changed. Monster ids must be unique
@@ -44,7 +45,8 @@ export function startEncounter(players: Combatant[], monsters: Combatant[], nowM
       apart = true
       enc.engageCells = Math.max(enc.engageCells ?? 0, reach)
     }
-    if (canAttack(monster, data) && walk !== Infinity) enc.next[monster.id] = firstActionAt(monster, nowMs + walk)
+    // A monster with chase skills looks at them while it walks up (skills/monster-ai.ts).
+    if (canAttack(monster, data) && walk !== Infinity) enc.next[monster.id] = walk > 0 ? firstMonsterTurnAt(monster, data, nowMs, firstActionAt(monster, nowMs + walk)) : firstActionAt(monster, nowMs + walk)
   }
   if (!apart) delete enc.engageCells
 

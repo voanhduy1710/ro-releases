@@ -1,7 +1,6 @@
 import { STATS } from '@ro-idle/game-data'
 import type { Stat } from '@ro-idle/game-data'
 import { createCharacter as newCharacter } from '../character/create.ts'
-import { changeJob } from '../character/job-change.ts'
 import { isRuleError } from '../character/rule-error.ts'
 import { learnSkill } from '../character/skill-points.ts'
 import { raiseStat } from '../character/stat-points.ts'
@@ -13,6 +12,8 @@ import { debugGiveItem, debugSetLevel } from './command-debug.ts'
 import { carryItem, debugSetSkill, debugUnlockArrow, equipAmmo, resetSkills, resetStats, setSkillRules } from './command-rules.ts'
 import { equip, unequip } from './command-gear.ts'
 import { setPartyMap } from './command-party.ts'
+import { unlockArrow } from '../arrows.ts'
+import { rebirth, startJobChange } from './command-job.ts'
 import { buy, debugGiveZeny, sell, setRestock } from './command-shop.ts'
 import { characterOf, invalid, isWhole, putChangedCharacter, refuse, ruleRefusal, unknownCharacter } from './command-kit.ts'
 import type { Command, CommandResult } from './command-types.ts'
@@ -50,7 +51,11 @@ export function applyCommand(state: GameState, data: GameData, command: Command)
     case 'sell':
       return sell(state, data, command)
     case 'changeJob':
-      return becomeJob(state, data, command)
+      return refuse(state, { kind: 'rule', rule: 'useStartJobChange', message: 'Job changes are quests now: use startJobChange.' })
+    case 'startJobChange':
+      return startJobChange(state, data, command)
+    case 'rebirth':
+      return rebirth(state, data, command)
     case 'setDebug':
       if (typeof command.on !== 'boolean') return invalid(state, 'on', 'Debug is on or off.')
       return { state: { ...state, settings: { ...state.settings, debug: command.on } }, error: null }
@@ -72,6 +77,8 @@ export function applyCommand(state: GameState, data: GameData, command: Command)
       return debugSetLevel(state, data, command)
     case 'debugSetSkill':
       return debugSetSkill(state, data, command)
+    case 'unlockArrow':
+      return unlockArrow(state, data, command)
     case 'debugUnlockArrow':
       return debugUnlockArrow(state, data, command)
     case 'debugGiveZeny':
@@ -147,17 +154,6 @@ function changeCharacter(
   if (isRuleError(changed)) return ruleRefusal(state, changed)
   const draft = openDraft(state)
   putChangedCharacter(draft, data, changed)
-  return { state: draft.state, error: null }
-}
-
-/** The stand-in job change: the character in its new job, at full HP and SP. */
-function becomeJob(state: GameState, data: GameData, command: Extract<Command, { kind: 'changeJob' }>): CommandResult {
-  const character = characterOf(state, command.characterId)
-  if (character === undefined) return unknownCharacter(state, command.characterId)
-  const changed = changeJob(character, command.job, state, data)
-  if (isRuleError(changed)) return ruleRefusal(state, changed)
-  const draft = openDraft(state)
-  putChangedCharacter(draft, data, withFullHpSp(changed, playerFighter(changed, draft.state, data)))
   return { state: draft.state, error: null }
 }
 

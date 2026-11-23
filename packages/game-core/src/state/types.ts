@@ -127,6 +127,21 @@ export type Character = {
   skillRules: SkillRule[]
   restock: RestockRule[]
   partyId: PartyId | null
+  /**
+   * The skill Plagiarism copied last (skill.cpp:2534-2600), usable up to the Plagiarism level. Absent or null:
+   * nothing copied. Optional, so saves written before stage 5 stay valid (`normalizeCopiedSkills` tidies it).
+   */
+  copiedSkill?: { skillId: number; level: number } | null
+  /**
+   * A job change under way (`startJobChange`, `rebirth`): the character becomes `toJob` when the game clock reaches
+   * `readyAtMs`, also during offline catch-up. Absent or null: none. Optional, so older saves stay valid.
+   */
+  jobChange?: { toJob: string; readyAtMs: number } | null
+  /**
+   * After Rebirth, the transcendent job the old 2nd job leads to (RO's ADVJOB, npc/jobs/valkyrie.txt:148-150);
+   * it fixes the High 1st job and the transcendent job on offer. Absent or null: not reborn.
+   */
+  advancedJob?: string | null
 }
 
 /** A place on the character. Unlike `EquipSlot`, the two accessory places are told apart. */
@@ -240,7 +255,13 @@ export type Combatant = {
   /** Reference's shared pre-renewal Storm Gust hit counter and NoOverlap unit tick windows. */
   stormGustHits?:number
   unitHitAt?:Record<number,number>
-  kind: 'player' | 'monster' | 'pet' | 'homunculus' | 'mercenary'
+  /** The performer's last song, dance or ensemble, for Encore (skill.cpp:4347-4348). Absent: none yet. */
+  lastDance?:{skillId:number;level:number}
+  /** A monster killed under Rich Man Kim: its exp is raised by this percent (mob.cpp:3087-3088). */
+  expBonusPercent?:number
+  /** Monsters only: 1 once an item was stolen (or stealing gave up), 2 once zeny was (mob state steal_flag / steal_coin_flag). Absent: neither. */
+  stolen?:number
+  kind:'player' | 'monster' | 'pet' | 'homunculus' | 'mercenary'
   /** Player job for class-dependent combat effects; absent on older encounters and non-players. */
   job?: string
   /** A `CharacterId` for players; `m1`, `m2` … for monsters, unique inside the fight. */
@@ -326,11 +347,21 @@ export type Combatant = {
   soulChanged?:boolean
   /** Spirit spheres held for Monk skills. Absent on older saves means zero. */
   spheres?: number
+  /** End times of the timed spirit spheres, soonest first (`skills/spheres.ts`); left out when none is timed. */
+  sphereEndsAtMs?: number[]
   /**
    * How far away the fighter starts a fight, in cells: the longer of its attack reach and the reach of the attack
    * skills in its rule list. A melee monster needs time to walk up to it. Left out: `attackRangeCells`.
    */
   engageRangeCells?: number
+  /** Monsters only: skill line index to the game time it may be tried again (`skilldelay`). Absent: none waits. */
+  skillDelays?: Record<number, number>
+  /** Monsters only: game time of its last skill check (`last_skillcheck`). Absent: none yet. */
+  skillCheckAtMs?: number
+  /** Monsters only: the fighter id of the monster that summoned it as a slave. Absent: no master. */
+  masterId?: string
+  /** Monsters only: the last skill it used (`ud.skill_id`, for the after-skill lines). Absent: none yet. */
+  lastSkillId?: number
 }
 
 /** A skill between the start of its cast and the moment it takes effect. */
@@ -345,6 +376,10 @@ export type PendingCast = {
   /** Present for Free Cast's independent attack/cast scheduling. */
   endsAtMs?:number
   selectedSkillId?:number
+  /** A monster's cast: whether a hit breaks it, from its skill line. Absent: the skill's own rule. */
+  interruptible?: boolean
+  /** A monster's cast: the index of the skill line it came from, for the line delays. */
+  line?: number
 }
 
 export type CombatantWeapon = {

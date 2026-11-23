@@ -9,7 +9,7 @@ const FILES: Record<GameDataFile, true> = {
   'maps.json': true, 'warps.json': true, 'spawns.json': true, 'shops.json': true, 'jobs.json': true,
   'exp.json': true, 'statpoints.json': true, 'skills.json': true, 'skill-trees.json': true,
   'element-table.json': true, 'size-table.json': true, 'pets.json': true, 'homunculus.json': true,
-  'mercenaries.json': true, 'statuses.json': true
+  'mercenaries.json': true, 'statuses.json': true, 'arrow-crafting.json': true
 }
 
 let cached: GameData | undefined

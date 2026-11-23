@@ -77,3 +77,17 @@ describe('stage 5 encounter fields in the reserved version-4 integration',()=>{
     expect(parseSave(serializeSave(f.state))).toMatchObject({error:'invalid'})
   })
 })
+
+describe('monster skill fields (stage 5 Task 12)',()=>{
+  it('round trips line delays, the skill clock, a master, the last skill and a line cast',()=>{
+    const f=savedFight()
+    const mob=f.enc.monsters[0]!
+    Object.assign(mob,{skillDelays:{0:5000,3:7000},skillCheckAtMs:-1000,masterId:'m9',lastSkillId:28,casting:{skillId:28,level:5,targetId:mob.id,startedAtMs:0,interruptible:true,line:2}})
+    const parsed=parseSave(serializeSave(f.state))
+    expect('state' in parsed&&parsed.state.parties.p1!.encounter!.monsters[0]).toMatchObject({skillDelays:{0:5000,3:7000},masterId:'m9',lastSkillId:28,casting:{line:2,interruptible:true}})
+  })
+  it.each([{skillDelays:{x:5}},{skillDelays:{'01':5}},{skillDelays:{0:0.5}},{skillDelays:[]},{skillCheckAtMs:0.5},{masterId:''},{lastSkillId:0}])('rejects malformed monster field %j',value=>{
+    const f=savedFight();Object.assign(f.enc.monsters[0]!,value)
+    expect(parseSave(serializeSave(f.state))).toMatchObject({error:'invalid'})
+  })
+})

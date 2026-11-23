@@ -7,6 +7,8 @@ import type { FightStep } from './world.ts'
 import { zoneHit } from '../skills/zones.ts'
 import { visitStatusHandlers, visitHpTakenHandlers,visitBeforeHitHandlers, type IncomingHit } from '../statuses/registry.ts'
 import {endDevotionsFrom} from '../statuses/devotion.ts'
+import {passiveAttackLanded} from '../skills/passives.ts'
+import {monsterCastBroken,monsterDied,monsterHit} from '../skills/monster-ai.ts'
 
 /**
  * Takes damage off a fighter's HP and returns what it really lost: a blow cannot take more HP than is left
@@ -19,16 +21,25 @@ export function hurt(step: FightStep, source: Combatant, target: Combatant, dama
   if(incoming.element!==undefined)visitBeforeHitHandlers(target,(handler,status,name)=>handler.onBeforeHit?.({step,self:target,status,name},incoming))
   if(damage<=0)return 0
   const bypass=incoming.skillId===367||incoming.skillId===484 // Pre-renewal Pressure/Gravitation (battle.cpp:1704).
-  let resolved:IncomingHit=bypass?incoming:zoneHit(step,target,incoming)
-  if(!bypass)visitStatusHandlers(target,(handler,status,name)=>{
-    if(!resolved.blocked&&handler.onDamageTaken!==undefined) resolved=handler.onDamageTaken({step,self:target,name,status},resolved)
+  let resolved:IncomingHit=incoming
+  // Reference order: Lex Aeterna / Assumptio (battle_calc_damage), then Kyrie, then Safety Wall / Pneuma, then the
+  // other blocking statuses (battle_status_block_damage, battle.cpp:1291,1440,1475,1521).
+  const statusPass=(early:boolean)=>visitStatusHandlers(target,(handler,status,name)=>{
+    if(!resolved.blocked&&handler.onDamageTaken!==undefined&&(handler.beforeCellProtection===true)===early) resolved=handler.onDamageTaken({step,self:target,name,status},resolved)
   })
+  if(!bypass){statusPass(true);if(!resolved.blocked)resolved=zoneHit(step,target,resolved);statusPass(false)}
   Object.assign(incoming,resolved)
   incoming.amount=Math.max(Math.trunc(resolved.blocked?0:resolved.amount),0)
   const taken=takeHp(step,source,target,incoming.amount)
-  if(source.hp>0&&taken>0) visitStatusHandlers(source,(handler,status,name)=>{
-    if(handler.onAttackLanded!==undefined) handler.onAttackLanded({step,self:source,name,status},{targetId:target.id,amount:taken,kind:incoming.kind,skillId:incoming.skillId})
-  })
+  if(source.hp>0&&taken>0){
+    const out={targetId:target.id,amount:taken,kind:incoming.kind,skillId:incoming.skillId}
+    visitStatusHandlers(source,(handler,status,name)=>{
+      if(handler.onAttackLanded!==undefined) handler.onAttackLanded({step,self:source,name,status},out)
+    })
+    passiveAttackLanded(step,source,target,out)
+  }
+  // battle.cpp:345-354: a monster that was hit looks at the skill lines that wait for it.
+  monsterHit(step,source,target,incoming,taken)
   return taken
 }
 
@@ -66,10 +77,12 @@ export function reportDeath(step: FightStep, fighter: Combatant): void {
   delete step.enc.next[fighter.id]
   delete fighter.casting
   delete fighter.spheres
+  delete fighter.sphereEndsAtMs
   endDevotionsFrom(step,fighter.id)
   endStatuses(step,fighter,Object.keys(fighter.statuses).filter((name)=>!step.data.status(name)?.flags.includes('NoRemoveOnDead')),'death')
   step.events?.push({ kind: 'death', atMs: step.atMs, partyId: step.partyId, id: fighter.id })
   countAttackers(step.enc, step.data)
+  monsterDied(step, fighter)
 }
 
 /**
@@ -79,12 +92,13 @@ export function reportDeath(step: FightStep, fighter: Combatant): void {
 function breakCast(step: FightStep, target: Combatant): void {
   const cast = target.casting
   if (cast === undefined || target.hp <= 0) return
-  if (step.data.skill(cast.skillId)?.castInterruptible === false) return
+  if ((cast.interruptible ?? step.data.skill(cast.skillId)?.castInterruptible) === false) return
   if (target.kind === 'player' && hasBonus(target.bonuses, 'uninterruptibleCast')) return
   delete target.casting
   if((target.skills?.[278] ?? 0)>0)refit(step,target)
   step.enc.next[target.id] = step.atMs
   step.events?.push({ kind: 'castCancel', atMs: step.atMs, partyId: step.partyId, sourceId: target.id, skillId: cast.skillId })
+  if (target.kind === 'monster') monsterCastBroken(step, target, cast)
 }
 
 /** Keeps `damageBy` (players hitting a monster) and `tankedBy` (a monster hitting players). */

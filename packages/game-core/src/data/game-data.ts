@@ -1,4 +1,5 @@
 import type {
+  ArrowRecipe,
   ExpTable,
   GameDataFiles,
   GameMap,
@@ -54,6 +55,10 @@ export type GameData = {
   mobSkills(mobId: number): readonly MobSkill[]
   status(name: string): Status | undefined
   readonly refine: readonly RefineTable[]
+  /** Every Arrow Crafting recipe, in the order of `arrow-crafting.json`. */
+  arrowRecipes(): readonly ArrowRecipe[]
+  /** The Arrow Crafting recipe of a source item, or undefined when Arrow Crafting does not take it. */
+  arrowRecipe(sourceItemId: number): ArrowRecipe | undefined
 }
 
 const NONE: readonly never[] = []
@@ -87,6 +92,7 @@ export function createGameData(files: GameDataFiles): GameData {
   // skills.json uses names such as IncreaseAgi; status.yml spells the same entry Increaseagi.
   const statuses = indexBy(files['statuses.json'], (s) => s.name.toLowerCase())
   const skillSets = indexBy(files['mob-skills.json'], (s) => s.mobId)
+  const arrowRecipes = indexBy(files['arrow-crafting.json'], (r) => r.sourceItemId)
 
   // One table is shared by several jobs, so index it under each job name.
   const expTables = new Map<string, ExpTable>()
@@ -129,6 +135,8 @@ export function createGameData(files: GameDataFiles): GameData {
     combosFor: (itemId) => combosByItem.get(itemId) ?? NONE,
     mobSkills: (mobId) => skillSets.get(mobId)?.skills ?? NONE,
     status: (name) => statuses.get(name.toLowerCase()),
-    refine: files['refine.json']
+    refine: files['refine.json'],
+    arrowRecipes: () => files['arrow-crafting.json'],
+    arrowRecipe: (sourceItemId) => arrowRecipes.get(sourceItemId)
   }
 }

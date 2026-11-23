@@ -1,5 +1,53 @@
 # Task list
 
+## 2026-11-24 — "merge opus-skills into stage5-merged from codex-parallel" (coordinator)
+
+✅ Branch stage5-merged from codex-parallel 5a97945, merge opus-skills
+✅ Resolve hub conflicts keeping both sides' behaviour (pipeline, registry, hooks, step/damage/encounter/events, types, validate, tuning) — 16 files; one Elementalchange status (Sage's), usableOn gets Codex's selectedSkillId/data
+✅ Keep Codex's a5fa8ac metadata getter and its optional fields — monster skillAtLevel now reads through skillLevel; game data regenerated
+✅ Save stays written v2 with both idempotent helpers chained (migrateStatusFields → normalizeCopiedSkills → normalizeJobChanges → detachWaitingCharacters)
+⚠️ Tasks 14/15: kept whole on stage5-merged (extras depend on them, integration's rules are not on this branch); duplicates to drop at the integration merge
+✅ SELF_TEST_EXPECTED not recomputed: merged output equals the pin from the monster-skill commit {972, 3860696695}
+- Typecheck + full suite green, then an Opus review of the merge
+✅ Do not touch codex-parallel
+- Report when done
+
+## 2026-11-24 — "remaining stage 5 tasks: monster skills, arrows, job change, cheap ⚠️ gaps" (coordinator)
+
+- ✅ Claim recorded in docs/superpowers/plans/2026-11-24-opus-skills-work.md and committed
+- ✅ Task 12 monster skills (02f30f5, review fixes e68a434); Loki's Veil back and Wink of Charm fixed (c839401); ⚠️ Ugly Dance and Pang Voice stay excluded (SP drain / Confusion have no effect on monsters without a map, cited); ⚠️ 34 NPC_* left unregistered with reasons
+- ⚠️ Task 14 job change and Rebirth (1d397cd, e18b7bd): duplicate of parallel-claude's version on integration; only the extras listed in the plan file are kept (quest-skill grant incl. Arrow Crafting)
+- ⚠️ Task 15 arrows and supply shop (7ca95a6, 133c618): duplicate of integration; extras kept (Armor sources, importer row rules, restock suggestions); Arrow Crafting stays unregistered as a fight skill, granted by the quest-skill grant
+- ⚠️ Whatever else stage 5 lists: Task 13 screens not done (need the owner's mockups); Task 16 after the merge
+- ✅ gaps: sphere timers and failed Asura cost (78fd78d, da89070); Lex Aeterna needs no expiry (status.cpp:10816 INFINITE_TICK)
+- ✅ Skip ally targeting (stage 4) and Professor (Codex)
+- ✅ Report at the end
+
+## 2026-11-24 — "Acolyte line — Priest, Monk, High Priest, Champion (plus Acolyte first-job leftovers)" (coordinator)
+
+- ✅ Claim recorded in docs/superpowers/plans/2026-11-24-opus-skills-work.md and committed
+- ✅ Acolyte first-job leftovers: Ruwach, Pneuma, Decrease AGI, Signum Crucis (ac69125)
+- ✅ Priest (ac69125, review fixes 716a97f; ⚠️ no ally targeting in rules, revive only this fight's dead, Sanctuary no monster heal, Benedictio by row, Lex Aeterna no expiry)
+- ✅ Monk (df55cb0, review fixes 2c74388; ⚠️ Body Relocation skip list; sphere expiry, Asura fail-path SP lock, Combo Finish splash, Steel Body move speed not modelled)
+- ✅ High Priest (b69a1b6; ⚠️ Basilica skip list; Meditatio rest share tuning 12)
+- ✅ Champion (f532f3d, review fixes 2c74388)
+- ✅ Per job: reference-cited formulas, reference-valued tests, Sonnet review, local commit; workers in .wt/ inside this workspace, removed after (coverage 558e4d6; 1,744 passed / 1 todo)
+- ✅ Report at the end with merge risks (plan file "Acolyte line results")
+
+## 2026-11-24 — "stage 5 skill effects for the Archer, Merchant and Thief job lines (Opus)" (coordinator)
+
+Workspace opus-skills, branch from codex-parallel 8a7955c. Plan/claim: docs/superpowers/plans/2026-11-24-opus-skills-work.md
+
+- ✅ Claim file written and committed first (6100d64)
+- ✅ Archer line (Hunter bbb4c85, Sniper a935a11, Bard 818dbf8, Dancer a3c9b42, Ensembles 8c9d8ec, Clown/Gypsy acb1376; coverage dc08a52; ⚠️ Pang Voice, Ugly Dance, Loki's Veil, Arrow Crafting excluded): Hunter, Bard, Dancer, Sniper, Minstrel/Clown, Gypsy (+ Charge Arrow leftover)
+- ✅ Merchant line (e536ba8, 65586dc, 4311fc6, ffa4920, fix ed96064; ⚠️ walk speed, Maximize rest SP not modelled): Blacksmith, Alchemist, Whitesmith/Mastersmith, Creator/Biochemist (+ Pushcart, Cart Revolution, Crazy Uproar)
+- ✅ Thief line (9bd9412, c6e688a, 580d3fd, 06af538, c072295, 2e5cab9, fix 7273452; ⚠️ Compulsion account-wide, Intimidate no teleport): Assassin, Rogue, Assassin Cross, Stalker (+ Steal, Hiding, Detoxify, Sand Attack, Stone Fling)
+- ✅ Formulas from rAthena reference only, ref line comments, one reference-valued test per skill
+- ✅ Save written version stays 2; new persisted fields via idempotent helper
+- ✅ Per job: typecheck + full tests green, review, local commit; no push/merge
+- ✅ Open owner decisions: plan default, marked ⚠️
+- ✅ Report every ~3 jobs and at the end
+
 ## 2026-11-21 — "Start implementing according to the plan" (stage 2 onward; relayed by Minh Nguyệt, the Lead Dev bot)
 
 Models: Fable for hard tasks, Sonnet for the rest. Branch per stage, local commits, no push. Report to the Lead Dev

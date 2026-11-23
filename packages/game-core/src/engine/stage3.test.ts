@@ -27,7 +27,10 @@ const RED_POTION = 501
 const ARROW = 1750
 
 const of = <K extends GameEvent['kind']>(events: GameEvent[], kind: K): Extract<GameEvent, { kind: K }>[] =>
-  events.filter((e): e is Extract<GameEvent, { kind: K }> => e.kind === kind)
+  events.filter((e): e is Extract<GameEvent, { kind: K }> => e.kind === kind && !monsterCast(e))
+/** Monsters cast skills too (stage 5 Task 12); these tests follow the character's own casts. */
+const monsterCast = (e: GameEvent): boolean =>
+  (e.kind === 'skillUsed' || e.kind === 'castStart' || e.kind === 'castCancel') && e.sourceId.startsWith('m')
 const rule = (id: string, when: SkillRule['when'], then: SkillRule['then']): SkillRule => ({ id, when, then })
 const refusal = (state: GameState, command: Parameters<typeof applyCommand>[2]) => applyCommand(state, data, command).error
 const farm = (state: GameState, map: string): GameState => farmAt(state, data, map)

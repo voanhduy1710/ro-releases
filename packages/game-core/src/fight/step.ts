@@ -21,6 +21,7 @@ import { endStatuses } from './status-changes.ts'
 import type { FightStep, FightWorld } from './world.ts'
 import {disableSkill} from '../skills/failure.ts'
 import {visitNormalAttackHandlers,visitAttackReplacements} from '../statuses/registry.ts'
+import {runAttackReplacements,runNormalHitEffects} from '../skills/passives.ts'
 
 export type StepOptions = {
   /** False to leave `events` empty: for long background runs whose blow-by-blow nobody reads. Default true. */
@@ -98,7 +99,7 @@ export function takeNextAction(
   }
 
   enc.next[id] = followingActionAt(actor, atMs)
-  if (actor.kind === 'monster' && chooseMonsterSkill(enc, actor, rng, data)) return encounterOutcome(enc)
+  if (actor.kind === 'monster' && chooseMonsterSkill(enc, actor, rng, data, step)) return encounterOutcome(enc)
 
   const target = pickTarget(enc, actor, data)
   if (target !== null) normalAttack(step, actor, target)
@@ -191,8 +192,9 @@ function attackTurn(step: FightStep, actor: Combatant, character: Character): vo
 
   normalAttack(step, actor, target)
   if(actor.hp<=0)return
-  actor.attackReadyAtMs = atMs + delay
-  enc.next[id] = usesSkills(character) ? Math.min(atMs + delay,Math.max(actor.skillReadyAtMs ?? 0,atMs + actor.attackMotionMs + FASTEST_SWING_MS)) : atMs + delay
+  // A skill that took the attack's place (Triple Attack) may have set later times: delays only ever grow (unit.cpp:1969-1972).
+  actor.attackReadyAtMs = Math.max(atMs + delay, actor.attackReadyAtMs ?? 0)
+  enc.next[id] = Math.max(usesSkills(character) ? Math.min(atMs + delay, Math.max(actor.skillReadyAtMs ?? 0, atMs + actor.attackMotionMs + FASTEST_SWING_MS)) : atMs + delay, enc.next[id] ?? 0)
 }
 
 /** Uses one carried item: its healing goes to the fighter, the item is gone. An item is no action, so no time passes. */
@@ -231,6 +233,8 @@ function normalAttack(step: FightStep, actor: Combatant, target: Combatant): voi
     step.events?.push({kind:'attack',atMs:step.atMs,partyId:step.partyId,sourceId:actor.id,targetId:target.id,outcome:'miss',damage:0,hits:1,leftHandDamage:0,targetHp:target.hp,killed:target.hp<=0})
     return
   }
+  // ref: battle.cpp:7267-7285: Triple Attack is rolled after the target's interceptions and before Sacrifice.
+  if(runAttackReplacements(step,actor,target)) return
   let replaced=false
   visitAttackReplacements(actor,(handler,status,name)=>{if(!replaced)replaced=handler.replaceNormalAttack?.({step,self:actor,name,status},target)===true})
   if(replaced)return
@@ -255,6 +259,8 @@ function normalAttack(step: FightStep, actor: Combatant, target: Combatant): voi
     targetHp: target.hp,
     killed
   })
+  // skill_additional_effect (skill.cpp:1290-1360): a connecting normal attack on a living target (auto Blitz Beat).
+  if (!killed && actor.hp > 0 && !incoming.blocked && (attack.outcome === 'hit' || attack.outcome === 'critical')) runNormalHitEffects(step, actor, target)
   // Whoever was attacking a dead fighter turns to someone else, and the dead one attacks nobody.
   if (killed) reportDeath(step, target)
 }

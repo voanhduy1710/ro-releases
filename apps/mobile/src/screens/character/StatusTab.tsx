@@ -11,6 +11,7 @@ import { CharacterCard } from './CharacterCard.tsx'
 import { ConfirmPopup } from './ConfirmPopup.tsx'
 import { headerView } from './header-view.ts'
 import { JobChangePopup } from './JobChangePopup.tsx'
+import { waitingLine } from './job-change-view.ts'
 import { useNotice } from './notice.tsx'
 import { affordableRaises, derivedLines, statRows, weightText } from './stat-rows.ts'
 import { useDerived } from './use-derived.ts'
@@ -25,6 +26,9 @@ export function StatusTab({ character }: { character: Character }) {
   const [confirmReset, setConfirmReset] = useState(false)
   const [jobPopup, setJobPopup] = useState(false)
   const jobs = jobChangeOptions(character, data)
+  // Whole minutes are enough for the waiting line, so the tab does not redraw on every frame.
+  const minute = useGame((store) => Math.floor(store.state.clockMs / 60_000))
+  const waiting = waitingLine(character, minute * 60_000, data)
   const lines = derivedLines(derived)
 
   const rows = statRows(character, derived)
@@ -88,9 +92,14 @@ export function StatusTab({ character }: { character: Character }) {
             </View>
           </View>
         </View>
+        {waiting === null ? null : (
+          <Text kind="small" tone="muted" style={{ marginTop: 8 }}>
+            {waiting}
+          </Text>
+        )}
         <View style={styles.buttons}>
           <Button label="Reset stats" onPress={() => setConfirmReset(true)} minWidth={110} testID="reset-stats" />
-          {jobs.length > 0 ? <Button label="Change job" onPress={() => setJobPopup(true)} minWidth={110} testID="change-job" /> : null}
+          {jobs.length > 0 && waiting === null ? <Button label="Change job" onPress={() => setJobPopup(true)} minWidth={110} testID="change-job" /> : null}
         </View>
       </Window>
       <ConfirmPopup

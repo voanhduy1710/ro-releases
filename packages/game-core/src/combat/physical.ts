@@ -1,11 +1,11 @@
 import type { GameData } from '../data/game-data.ts'
-import type { WeaponType } from '@ro-idle/game-data'
+import { ELEMENTS, type WeaponType } from '@ro-idle/game-data'
 import { bonusValue, hasBonus, modifierFor, refineBonus } from '../equipment/bonus-set.ts'
 import type { Rng } from '../rng.ts'
 import { SKILL } from '../skills/ids.ts'
 import type { Combatant, CombatantWeapon } from '../state/types.ts'
 import { STATUS } from '../statuses/buffs.ts'
-import { attackPercentOf,statusWeaponRatioBonus,statusEntry } from '../statuses/registry.ts'
+import { attackPercentOf,statusWeaponRatioBonus,statusNormalRatioBonus,statusEntry } from '../statuses/registry.ts'
 import { rollCritical } from './critical.ts'
 import { applyDefense, defenseMode, rollDefense } from './defense.ts'
 import { attacksLeftHanded, attacksRightHanded, normalAttackRange, shootsArrows } from './hands.ts'
@@ -114,25 +114,32 @@ export function physicalDamageByHand(
   // 1. Base damage, with the critical bonus of gear. Under Magnum Break's after-effect the reference also keeps
   //    the damage a plain attack would do (`basedamage`): for a skill that is a roll of its own, made first
   //    (5456-5461); for a normal attack it is the same roll.
-  const fireBonus = isPlayer && attacker.statuses[STATUS.weaponElement] !== undefined
+  const watk = isPlayer ? attacker.statuses[STATUS.weaponElement] : undefined
+  const fireBonus = watk !== undefined
   const missed = opts.missed === true
   let plain = fireBonus && skill !== undefined && !missed ? baseDamage(attacker, defender, 'right', false, rng, data) : 0
-  let right = missed ? 0 : skill?.fixedDamage ?? (skill?.matkBase===true?magicWeaponBase(attacker,defender,rng,data):baseDamage(attacker, defender, 'right', opts.critical, rng, data))
+  let right = missed ? 0 : skill?.fixedDamage ?? (skill?.matkBase===true?magicWeaponBase(attacker,defender,rng,data):baseDamage(attacker, defender, 'right', opts.critical && skill?.plainCriticalRoll !== true, rng, data, skill?.usesAmmo === true))
   let left = dualLeft ? baseDamage(attacker, defender, 'left', opts.critical, rng, data) : 0
   if (fireBonus && skill === undefined) plain = right
+  // ref: battle.cpp:4228-4231. Pre-renewal Acid Terror ignores DEF but takes the target's VIT defence off its base.
+  if (skill?.skillId === 230 && !missed) right -= defender.def2
 
   const earlyDefense=skill?.defenseBeforeRatio===true?rollDefense(attacker,defender,rng):undefined
   if(earlyDefense!==undefined)right=applyDefense(right,earlyDefense,'reduce')
 
   // 2. Skill ratio (100% for a normal attack), then gear that raises or lowers this one skill (5465-5489).
   const ratio=(skill?.ratioPercent ?? 100)+(skill?.skillId===368?0:statusWeaponRatioBonus(attacker.statuses))
+    // Normal attacks and Auto Counter only (battle.cpp:4435-4440: Poison React's boost).
+    +(skill===undefined||skill.skillId===61?statusNormalRatioBonus(attacker.statuses):0)
   if(ratio!==100) right=Math.trunc(right*ratio/100)
+  if (skill?.constantAddition !== undefined) right += skill.constantAddition
   if (skill !== undefined) {
     right = addPercent(right, modifierFor(attacker.bonuses, 'skillDamagePercent', skill.skillId))
     right = addPercent(right, -modifierFor(defender.bonuses, 'damageReductionFromSkill', skill.skillId))
   }
   // Statuses that change attack by a percentage: Provoke on the attacker (`battle_attack_sc_bonus`, 4573-4574).
-  const noMastery=skill?.skillId===251||skill?.skillId===480||skill?.skillId===368
+  // ref: battle.cpp:3393-3418: these skills take no mastery, refine, sphere or attack-percent bonus (Investigate 266, Asura 271).
+  const noMastery=skill?.skillId===251||skill?.skillId===480||skill?.skillId===368||skill?.skillId===230||skill?.skillId===266||skill?.skillId===271
   const attackPercent = skill?.skillId===397||noMastery?100:attackPercentOf(attacker)
   if (attackPercent !== 100) {
     right = Math.trunc((right * attackPercent) / 100)
@@ -149,7 +156,10 @@ export function physicalDamageByHand(
         rightHanded,
         skillIgnoresDefense: flags.includes('IgnoreDefense')
       })
-    if(skill?.defenseBeforeRatio!==true)right = applyDefense(right, defense, modeOf('right'))
+    const rightMode=modeOf('right')
+    // ref: battle.cpp:4873-4876: a piercing skill turns defence into `factor × (hard + soft)` percent unless ignored.
+    if(skill?.pierceFactor!==undefined && rightMode!=='ignore') right=Math.trunc(right*skill.pierceFactor*(defense.hard+defense.soft)/100)
+    else if(skill?.defenseBeforeRatio!==true)right = applyDefense(right, defense, rightMode)
     if (dualLeft) left = applyDefense(left, defense, modeOf('left'))
     // The plain attack's number is always reduced the ordinary way (4877, 4882).
     if (fireBonus) plain = applyDefense(plain, defense, 'reduce')
@@ -190,6 +200,12 @@ export function physicalDamageByHand(
     if(skill?.skillId===365)right=attribute(right,'Neutral') // battle.cpp:3693-3698
     if (dualLeft) left = attribute(left, attacker.leftWeapon?.element ?? 'Neutral')
   }
+  // ref: battle.cpp:3714-3716 (ATK_ADD): spirit spheres add 3 each to both hands of a player's weapon attack,
+  // after the element table and before the floor at 0.
+  if (isPlayer && !noMastery) {
+    const spheres = skill?.sphereDamage ?? 3 * (attacker.spheres ?? 0)
+    if (spheres !== 0) { right += spheres; if (dualLeft) left += spheres }
+  }
   // The reference leaves the bare right hand of someone with a weapon in the left hand only unfloored, so it can
   // go below 0 there; that hand then simply does nothing here.
   right = Math.max(right, 0)
@@ -198,13 +214,29 @@ export function physicalDamageByHand(
   if (skill?.flatBonus !== undefined) {
     right = Math.max(attribute(right + skill.flatBonus, rightElement), 0)
   }
-  // Magnum Break's after-effect: the plain attack's number is put through the table as Fire and a fifth of it is
-  // added (3750-3765). Not for skills that ignore the element or the attacker's cards, nor on a hit that does nothing.
-  if (fireBonus && !attack.ignoreElement && !flags.includes('IgnoreAtkCard') && (right > 0 || left > 0)) {
-    right += Math.trunc((Math.max(attribute(plain, 'Fire'), 0) * MAGNUM_BONUS_PERCENT) / 100)
+  // Enchant Deadly Poison: + val3 % of the right hand, after masteries and before the element bonus below
+  // (battle.cpp:3746-3752). Not for skills that ignore the element or the attacker's cards.
+  const edp = statusEntry(attacker.statuses, 'Edp')?.[1]
+  if (edp !== undefined && !attack.ignoreElement && !flags.includes('IgnoreAtkCard') && (right > 0 || left > 0)) {
+    right += Math.trunc((right * (edp.vals?.[2] ?? 50 * (edp.level + 1))) / 100)
   }
-  // EXTENSION POINT (stage 5): Star Crumb and Spirit Sphere damage (3709-3717), then Weaponry Research and Hilt
-  // Binding (5723-5728) are added here. They ignore the element table and count even when the attack misses.
+  // Watk_Element: the plain attack's number is put through the table as the status's element and its percentage
+  // is added (3754-3765): Magnum Break's Fire 20% (vals left empty), Enchant Deadly Poison's Poison 25%
+  // (vals [element index in ELEMENTS, percent]). Not for skills that ignore the element or the attacker's cards,
+  // nor on a hit that does nothing.
+  if (watk !== undefined && !attack.ignoreElement && !flags.includes('IgnoreAtkCard') && (right > 0 || left > 0)) {
+    const element = watk.vals !== undefined && watk.vals.length >= 2 ? (ELEMENTS[watk.vals[0]!] ?? 'Fire') : 'Fire'
+    const percent = watk.vals !== undefined && watk.vals.length >= 2 ? watk.vals[1]! : MAGNUM_BONUS_PERCENT
+    right += Math.trunc((Math.max(attribute(plain, element), 0) * percent) / 100)
+  }
+  // EXTENSION POINT (stage 5): Star Crumb damage (3709-3712) is added here.
+  // ref: battle.cpp:5720-5728. Weaponry Research (+2 per level) and Hilt Binding (+4, not for Cart Revolution)
+  // add flat attack after the element table.
+  if (isPlayer && rightHanded) {
+    const flat = 2 * (attacker.skills?.[107] ?? 0) + (skill?.skillId !== 153 && (attacker.skills?.[105] ?? 0) > 0 ? 4 : 0)
+    right += flat
+    if (dualLeft) left += flat
+  }
 
   // 7. The attacker's gear and cards (5741).
   if (isPlayer && !flags.includes('IgnoreAtkCard')) {
@@ -226,10 +258,12 @@ export function physicalDamageByHand(
     const doubleAttack = attacker.skills?.[SKILL.TF_DOUBLE] ?? 0
     left = Math.trunc((right * (KATAR_OFF_HAND_PERCENT + 2 * doubleAttack)) / 100)
   } else if (isPlayer && dualLeft) {
-    // EXTENSION POINT (stage 5): Righthand Mastery adds 10% per level to the first, Lefthand Mastery to the second.
+    // Righthand Mastery adds 10% per level to the first hand, Lefthand Mastery to the second (battle.cpp:5043-5065).
     // The reference asks for a Thief-line job here; only those jobs can hold two weapons.
-    if (rightHanded && right !== 0) right = Math.max(Math.trunc((right * DUAL_RIGHT_PERCENT) / 100), 1)
-    if (left !== 0) left = Math.max(Math.trunc((left * DUAL_LEFT_PERCENT) / 100), 1)
+    const rightPercent = DUAL_RIGHT_PERCENT + 10 * (attacker.skills?.[132] ?? 0) // AS_RIGHT
+    const leftPercent = DUAL_LEFT_PERCENT + 10 * (attacker.skills?.[133] ?? 0) // AS_LEFT
+    if (rightHanded && right !== 0) right = Math.max(Math.trunc((right * rightPercent) / 100), 1)
+    if (left !== 0) left = Math.max(Math.trunc((left * leftPercent) / 100), 1)
   }
 
   // 11. What the target takes (`battle_calc_damage`, 5129-5153 and 1668-2064).
@@ -332,15 +366,19 @@ function baseDamage(
   hand: Hand,
   critical: boolean,
   rng: Rng,
-  data: GameData
+  data: GameData,
+  /** A skill that throws ammunition (`sd->state.arrow_atk = require.ammo`, skill.cpp:8345): Venom Knife. */
+  ammoSkill = false
 ): number {
+  // ref: battle.cpp:2566-2567. Maximize Power raises the minimum to the maximum (no roll), as for a critical.
+  const maximize = statusEntry(attacker.statuses, 'Maximizepower') !== undefined
   if (attacker.kind !== 'player') {
     const min = Math.min(attacker.atkMin, attacker.atkMax)
-    return roll(min, attacker.atkMax, critical, rng) + attacker.baseAtk
+    return roll(min, attacker.atkMax, critical || maximize, rng) + attacker.baseAtk
   }
 
   const weapon = hand === 'right' ? attacker.weapon : (attacker.leftWeapon ?? BARE_FIST)
-  const shooting = shootsArrows(attacker) && (attacker.weapon.type === 'Bow' || !critical)
+  const shooting = (ammoSkill || shootsArrows(attacker)) && (attacker.weapon.type === 'Bow' || !critical)
   let max = weapon.atk
   let min = 0
   if (!critical || shooting) {
@@ -352,7 +390,7 @@ function baseDamage(
       if (min > max) max = min
     }
   }
-  let damage = roll(min, max, critical, rng)
+  let damage = roll(min, max, critical || maximize, rng)
 
   const arrowAtk = attacker.arrowAtk ?? 0
   if (shooting && arrowAtk > 0) damage += critical ? arrowAtk : rng.int(0, arrowAtk - 1)

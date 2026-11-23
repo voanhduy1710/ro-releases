@@ -126,10 +126,36 @@ function characterProblem(character: unknown, path: string, id: string): string 
     fields(character, path, CHARACTER) ??
     sameId(character, path, id) ??
     fields(get(character, 'stats'), `${path}.stats`, STATS) ??
-    statusesProblem(get(character, 'statuses'), `${path}.statuses`)
+    statusesProblem(get(character, 'statuses'), `${path}.statuses`) ??
+    copiedSkillProblem(get(character, 'copiedSkill'), `${path}.copiedSkill`) ??
+    jobChangeProblem(character, path)
   if (problem !== null) return problem
   const rules = skillRulesProblem(get(character, 'skillRules'))
   return rules === null ? null : `${path}.skillRules: ${rules}`
+}
+
+/** `Character.copiedSkill`: absent, null, or a positive skill id at a level from 1 to 10 (Plagiarism's highest). */
+function copiedSkillProblem(copied: unknown, path: string): string | null {
+  if (copied === undefined || copied === null) return null
+  const problem = fields(copied, path, { skillId: 'number', level: 'number' })
+  if (problem !== null) return problem
+  const skillId = get(copied, 'skillId'), level = get(copied, 'level')
+  if (!Number.isSafeInteger(skillId) || (skillId as number) < 1) return `${path}.skillId: expected a positive skill id`
+  if (!Number.isSafeInteger(level) || (level as number) < 1 || (level as number) > 10) return `${path}.level: expected a whole level from 1 to 10`
+  return null
+}
+
+/** `Character.jobChange`: absent, null, or a job name and a whole game time; `advancedJob`: absent, null or text. */
+function jobChangeProblem(character: unknown, path: string): string | null {
+  const advanced = get(character, 'advancedJob')
+  if (advanced !== undefined && advanced !== null && typeof advanced !== 'string') return `${path}.advancedJob: expected text or null`
+  const change = get(character, 'jobChange')
+  if (change === undefined || change === null) return null
+  const problem = fields(change, `${path}.jobChange`, { toJob: 'string', readyAtMs: 'number' })
+  if (problem !== null) return problem
+  const ready = get(change, 'readyAtMs')
+  if (!Number.isSafeInteger(ready) || (ready as number) < 0) return `${path}.jobChange.readyAtMs: expected a nonnegative whole time`
+  return null
 }
 
 function statusesProblem(statuses: unknown, path: string): string | null {
@@ -188,10 +214,22 @@ function combatSkillProblem(value:unknown,path:string):string|null {
     if(!isObject(unitHits))return `${path}.unitHitAt: expected an object`
     for(const [id,time] of Object.entries(unitHits))if(!/^[1-9]\d*$/.test(id)||!Number.isSafeInteger(Number(id))||!Number.isSafeInteger(time)||(time as number)<0)return `${path}.unitHitAt: expected positive skill ids and nonnegative whole times`
   }
+  const dance=get(value,'lastDance')
+  if(dance!==undefined){
+    const problem=fields(dance,`${path}.lastDance`,{skillId:'number',level:'number'})
+    if(problem!==null) return problem
+    if(!Number.isSafeInteger(get(dance,'skillId'))||(get(dance,'skillId') as number)<1||!Number.isSafeInteger(get(dance,'level'))||(get(dance,'level') as number)<1) return `${path}.lastDance: expected a positive skill id and level`
+  }
+  const expBonus=get(value,'expBonusPercent')
+  if(expBonus!==undefined && (!Number.isSafeInteger(expBonus)||(expBonus as number)<0)) return `${path}.expBonusPercent: expected a whole percent from 0`
+  const stolen=get(value,'stolen')
+  if(stolen!==undefined&&(!Number.isSafeInteger(stolen)||(stolen as number)<0||(stolen as number)>3))return `${path}.stolen: expected steal flags from 0 to 3`
   const job=get(value,'job')
   if(job!==undefined && typeof job!=='string') return `${path}.job: expected text`
   const spheres=get(value,'spheres')
   if(spheres!==undefined && (!Number.isSafeInteger(spheres) || (spheres as number)<0 || (spheres as number)>5)) return `${path}.spheres: expected a whole sphere count from 0 to 5`
+  const sphereEnds=get(value,'sphereEndsAtMs')
+  if(sphereEnds!==undefined&&(!Array.isArray(sphereEnds)||sphereEnds.length>((spheres as number|undefined) ?? 0)||sphereEnds.some((end,i)=>!Number.isSafeInteger(end)||(i>0&&end<sphereEnds[i-1]))))return `${path}.sphereEndsAtMs: expected sorted whole end times, one per timed sphere`
   const cast=get(value,'casting')
   if(cast!==undefined){
     const problem=fields(cast,`${path}.casting`,{skillId:'number',level:'number',targetId:'string',startedAtMs:'number'})
@@ -201,7 +239,27 @@ function combatSkillProblem(value:unknown,path:string):string|null {
       if(end!==undefined&&(!Number.isSafeInteger(end)||(end as number)<(get(cast,'startedAtMs') as number)))return `${path}.casting.endsAtMs: expected a whole time after cast start`
       if(selected!==undefined&&(!Number.isSafeInteger(selected)||(selected as number)<=0))return `${path}.casting.selectedSkillId: expected a positive skill id`
     if(reduction!==undefined && (!Number.isSafeInteger(reduction) || (reduction as number)<0 || (reduction as number)>100)) return `${path}.casting.defenseReduction: expected a whole percentage`
+    const breaks=get(cast,'interruptible')
+    if(breaks!==undefined && typeof breaks!=='boolean') return `${path}.casting.interruptible: expected true or false`
+    const line=get(cast,'line')
+    if(line!==undefined && (!Number.isSafeInteger(line) || (line as number)<0)) return `${path}.casting.line: expected a nonnegative whole line index`
   }
+  return monsterSkillProblem(value,path)
+}
+
+/** Task 12's optional monster fields (skills/monster-ai.ts); absent means none, so older saves need no normalizer. */
+function monsterSkillProblem(value:unknown,path:string):string|null {
+  const delays=get(value,'skillDelays')
+  if(delays!==undefined){
+    if(!isObject(delays)) return `${path}.skillDelays: expected an object`
+    for(const [line,time] of Object.entries(delays)) if(!/^(0|[1-9]\d*)$/.test(line)||!Number.isSafeInteger(time)) return `${path}.skillDelays: expected line indexes and whole times`
+  }
+  const checked=get(value,'skillCheckAtMs')
+  if(checked!==undefined && !Number.isSafeInteger(checked)) return `${path}.skillCheckAtMs: expected a whole time`
+  const master=get(value,'masterId')
+  if(master!==undefined && (typeof master!=='string' || master.length===0)) return `${path}.masterId: expected a fighter id`
+  const last=get(value,'lastSkillId')
+  if(last!==undefined && (!Number.isSafeInteger(last) || (last as number)<1)) return `${path}.lastSkillId: expected a positive skill id`
   return null
 }
 

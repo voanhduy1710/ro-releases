@@ -139,10 +139,11 @@ export function summarize(input: ReportInput): ReportNumbers {
         dropped.set(event.itemId, (dropped.get(event.itemId) ?? 0) + event.amount)
         break
       case 'skillUsed':
-        skillUses.set(event.skillId, (skillUses.get(event.skillId) ?? 0) + 1)
+        // Monsters cast too (stage 5 Task 12); the report counts the character's own skills.
+        if (event.sourceId === characterId) skillUses.set(event.skillId, (skillUses.get(event.skillId) ?? 0) + 1)
         break
       case 'castCancel':
-        castsBroken++
+        if (event.sourceId === characterId) castsBroken++
         break
       case 'itemUsed':
         itemUses.set(event.itemId, (itemUses.get(event.itemId) ?? 0) + 1)

@@ -1,10 +1,11 @@
 import type { GameData } from '../data/game-data.ts'
 import type { FightWorld } from '../fight/world.ts'
-import { putCharacter, takeZeny } from './draft.ts'
+import { giveZeny, putCharacter, takeZeny } from './draft.ts'
 import type { Draft } from './draft.ts'
 import { playerFighter } from './fighter.ts'
 import {computeDerived} from '../derive/derived.ts'
 import {toCombatant} from '../combat/combatant.ts'
+import { statusEntry } from '../statuses/registry.ts'
 
 /**
  * What a fight may read and change outside its encounter (`FightWorld`), over a game state that is being changed:
@@ -22,7 +23,7 @@ export function worldOver(draft: Draft, data: GameData): FightWorld {
     },
     shield(id){
       const ch=draft.state.characters[id],pieceId=ch?.equipment.leftHand
-      if(pieceId===undefined||pieceId===ch?.equipment.rightHand)return null
+      if(pieceId===undefined||pieceId===ch?.equipment.rightHand||statusEntry(ch?.statuses ?? {},'Stripshield')!==undefined||statusEntry(ch?.statuses ?? {},'BrokenShield')!==undefined)return null
       const piece=draft.state.account.storage.pieces[pieceId],item=piece===undefined?undefined:data.item(piece.itemId)
       return item?.type==='Armor'&&piece!==undefined?{weight:item.weight,refine:piece.refine}:null
     },
@@ -47,6 +48,15 @@ export function worldOver(draft: Draft, data: GameData): FightWorld {
     giveCarried(characterId,itemId,amount){
       const character=draft.state.characters[characterId]
       if(character!==undefined&&amount>0)putCharacter(draft,{...character,carried:{...character.carried,[itemId]:(character.carried[itemId] ?? 0)+amount}})
+    },
+    giveZeny:(amount)=>{if(amount>0)giveZeny(draft,amount)},
+    copySkill(characterId,copied){
+      const character=draft.state.characters[characterId]
+      if(character!==undefined)putCharacter(draft,{...character,copiedSkill:{skillId:copied.skillId,level:copied.level}})
+    },
+    loseBaseExp(characterId,amount){
+      const character=draft.state.characters[characterId]
+      if(character!==undefined&&amount>0)putCharacter(draft,{...character,baseExp:Math.max(0,character.baseExp-amount)})
     },
     rebuilt(fighter) {
       const character = draft.state.characters[fighter.id]
