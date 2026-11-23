@@ -29,8 +29,11 @@ export type SkillContext = {
 /** The behaviour of one active skill, registered under its id (contract A5). */
 export type SkillHandler = {
   use(ctx: SkillContext): void
-  /** Left out: the skill can be aimed at anyone it is aimed at. Heal says no to a living enemy that is not Undead. */
-  usableOn?(caster: Combatant, target: Combatant): boolean
+  /**
+   * Left out: the skill can be aimed at anyone it is aimed at. Heal says no to a living enemy that is not Undead.
+   * `enc` lets a skill look at the rest of the fight (Resurrection needs a fallen member).
+   */
+  usableOn?(caster: Combatant, target: Combatant, enc?: Encounter): boolean
 }
 
 const active = new Map<number, SkillHandler>()

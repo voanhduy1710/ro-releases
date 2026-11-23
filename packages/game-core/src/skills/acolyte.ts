@@ -2,10 +2,15 @@ import { modifierExactly } from '../equipment/bonus-set.ts'
 import { isOnPlayerSide } from '../fight/targeting.ts'
 import type { Combatant } from '../state/types.ts'
 import { SKILL } from './ids.ts'
-import { giveStatus, healFighter, magicHit } from './pipeline.ts'
+import { enemiesOf, giveStatus, healFighter, magicHit } from './pipeline.ts'
 import { registerPassive, registerSkill } from './registry.ts'
 import {endStatuses} from '../fight/status-changes.ts'
 import type { SkillContext, SkillHandler } from './registry.ts'
+import { statusSkill } from './generic.ts'
+import { placeZone } from './zones.ts'
+import { rowOf } from './area.ts'
+import { applyStatus } from '../statuses/engine.ts'
+import '../statuses/jobs/acolyte.ts'
 
 /** Acolyte skills (reference/src/map/skills/acolyte/). */
 
@@ -22,7 +27,7 @@ const MAX_HEAL = 9999
  * `(base level + INT) / 8 × (4 + 8 × level)`, the division cut off first; used as an attack it is worth half
  * (603); then the gear bonus of the caster for the skill and of the target for being healed by it.
  */
-function healAmount(ctx: SkillContext, target: Combatant, asAttack: boolean): number {
+export function healAmount(ctx: SkillContext, target: Combatant, asAttack: boolean): number {
   if (ctx.level >= MAX_HEAL_LEVEL) return MAX_HEAL
   let hp = Math.trunc((ctx.caster.level + ctx.caster.stats.int) / 8) * (4 + 8 * ctx.level)
   if (asAttack) hp = Math.trunc(hp / 2)
@@ -75,4 +80,28 @@ registerSkill(SKILL.AL_HOLYLIGHT, {
 registerSkill(35,{use(ctx){
   if(ctx.target===null || (ctx.target.mobId!==null&&ctx.data.mob(ctx.target.mobId)?.immunities.statusEffects===true))return
   endStatuses(ctx.step,ctx.target,['Silence','Blind','Confusion','Bitescar'])
+}})
+
+// ref: acolyte/ruwach.cpp:13-16; the detection and its 145% hit are the Ruwach status (statuses/jobs/acolyte.ts).
+statusSkill(24)
+// ref: acolyte/pneuma.cpp:9-14; skill.cpp:7719. Plan: a 3 x 3 ally cell is the row of the member it is cast on;
+// zones.ts keeps it off a Safety Wall (skill.cpp:6103) and blocks ranged non-magic hits (battle.cpp:1475).
+registerSkill(25,{use(ctx){
+  const target=ctx.target ?? ctx.caster
+  placeZone(ctx.step,{skillId:25,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(target)?'party':'monsters',covers:'row',targetId:null,row:rowOf(target),
+    endsAtMs:ctx.nowMs+(ctx.skill.duration1[ctx.level-1] ?? 0),tickMs:null,nextTickAtMs:null,hitsLeft:null})
+}})
+// ref: acolyte/decagi.cpp:17-22: (50 + 3 x level + (base level + INT) / 5)% before the target's resistance.
+registerSkill(30,{use(ctx){
+  if(ctx.target===null)return
+  const rate=50+3*ctx.level+Math.trunc((ctx.caster.level+ctx.caster.stats.int)/5)
+  applyStatus(ctx.step,ctx.target,'DecreaseAgi',{source:ctx.caster,level:ctx.level,durationMs:ctx.skill.duration1[ctx.level-1] ?? 0,ratePer10000:rate*100})
+}})
+// ref: acolyte/crucis.cpp:14-24 ((25 + 4 x level + caster level - target level)% on every enemy in the area);
+// status.cpp:10327-10330 (Undead element or Demon race, never a player), 10877-10880 (no time limit).
+registerSkill(32,{use(ctx){
+  for(const target of enemiesOf(ctx)){
+    if(target.kind==='player'||(target.element!=='Undead'&&target.race!=='Demon'))continue
+    applyStatus(ctx.step,target,'SignumCrucis',{source:ctx.caster,level:ctx.level,durationMs:Number.MAX_SAFE_INTEGER-ctx.nowMs,ratePer10000:(25+4*ctx.level+ctx.caster.level-target.level)*100})
+  }
 }})

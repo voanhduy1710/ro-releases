@@ -189,7 +189,8 @@ export function skillProblem(
   if (hasStatus(caster,'Dancing') && !skill.flags.includes('AllowWhenPerforming') && (!hasStatus(caster,'Longing')||skill.aegisName==='BD_ENCORE'||skill.flags.includes('IsSong')||skill.flags.includes('IsEnsemble'))) return 'state'
   // status.cpp:2178-2179: a Marionette caster may only cast Marionette again; its target may not cast it.
   if ((hasStatus(caster,'Marionette') && skill.aegisName!=='CG_MARIONETTE') || (hasStatus(caster,'Marionette2') && skill.aegisName==='CG_MARIONETTE')) return 'state'
-  if (skill.flags.includes('IsEnsemble') && ensemblePartner({enc,data},caster,skill.id)===null) return 'state'
+  // B.S. Sacramenti is flagged as an ensemble but checks its own partners (skill.cpp:7919-7951; second/priest.ts).
+  if (skill.flags.includes('IsEnsemble') && skill.aegisName!=='PR_BENEDICTIO' && ensemblePartner({enc,data},caster,skill.id)===null) return 'state'
 
   const cost = skillCost(skill, level, caster)
   if (caster.sp < cost.sp) return 'sp'
@@ -219,14 +220,14 @@ export function skillProblem(
   }
 
   if (aimOf(skill, action) === 'self') {
-    try{return handler.usableOn?.(caster,caster)===false?'wrongTarget':null}
+    try{return handler.usableOn?.(caster,caster,enc)===false?'wrongTarget':null}
     catch{onFailure?.(skill.id);return 'handlerFailed'}
   }
   const target = castTarget ?? pickTarget(enc, caster, data, isArea(skill,level))
   if (target === null) return 'noTarget'
   if(!canBeTargeted(enc,caster,target,(skill.splashArea[level-1] ?? 0)!==0 || skill.unit!==null,data)) return 'noTarget'
   if(handler.usableOn!==undefined){
-    try {if(!handler.usableOn(caster,target)) return 'wrongTarget'}
+    try {if(!handler.usableOn(caster,target,enc)) return 'wrongTarget'}
     catch {onFailure?.(skill.id);return 'handlerFailed'}
   }
   return inReach(enc, target, skillReachCells(skill, level, caster), enc.nowMs, data) ? null : 'outOfReach'

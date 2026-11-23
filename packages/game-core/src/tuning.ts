@@ -30,6 +30,8 @@ export const tuning = {
   chargeAttackOpeningCells: 14,
   /** Builder's call: reference Tension Relax +200% recovery translates to +8% max HP per rest tick. */
   tensionRelaxRestBonusBasisPoints: 800,
+  /** Builder's call (plan rest-rate rule): Magnificat's +100% SP regeneration (status.cpp:5439-5440) is +4% max SP per rest tick. */
+  magnificatRestSpBonusBasisPoints: 400,
   /** Builder's call: a fight that lasts this long in game time ends as a retreat with no reward. */
   fightTimeLimitMs: 600_000,
 

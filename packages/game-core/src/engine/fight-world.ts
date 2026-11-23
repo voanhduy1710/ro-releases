@@ -44,6 +44,10 @@ export function worldOver(draft: Draft, data: GameData): FightWorld {
       const character=draft.state.characters[characterId]
       if(character!==undefined)putCharacter(draft,{...character,copiedSkill:{skillId:copied.skillId,level:copied.level}})
     },
+    loseBaseExp(characterId,amount){
+      const character=draft.state.characters[characterId]
+      if(character!==undefined&&amount>0)putCharacter(draft,{...character,baseExp:Math.max(0,character.baseExp-amount)})
+    },
     rebuilt(fighter) {
       const character = draft.state.characters[fighter.id]
       if (character === undefined) return undefined
