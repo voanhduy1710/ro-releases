@@ -252,7 +252,7 @@ describe('after a fight', () => {
     // Several fights have begun since, and the one cast still holds.
     expect(of(first.events, 'encounterStart').filter((e) => e.atMs > castAt).length).toBeGreaterThan(2)
     const blessed = characterIn(first.state, 'c1')
-    expect(blessed.statuses).toEqual({ [STATUS.blessing]: { endsAtMs: castAt + 60_000, level: 1, sourceId: null, vals: [], nextTickAtMs: null } })
+    expect(blessed.statuses).toEqual({ [STATUS.blessing]: { endsAtMs: castAt + 60_000, level: 1, sourceId: 'c1', vals: [], nextTickAtMs: null } })
     expect(computeDerived(blessed, first.state, data).stats.str).toBe(plainStr + 1)
 
     // It runs out 60 seconds after the cast, and the rule casts it again in the fight after that.

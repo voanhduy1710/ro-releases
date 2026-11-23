@@ -33,6 +33,7 @@ export function reportDeath(step: FightStep, fighter: Combatant): void {
   if (fighter.hp > 0) return
   delete step.enc.next[fighter.id]
   delete fighter.casting
+  delete fighter.spheres
   endStatuses(step,fighter,Object.keys(fighter.statuses).filter((name)=>!step.data.status(name)?.flags.includes('NoRemoveOnDead')),'death')
   step.events?.push({ kind: 'death', atMs: step.atMs, partyId: step.partyId, id: fighter.id })
   countAttackers(step.enc, step.data)

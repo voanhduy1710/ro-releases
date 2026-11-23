@@ -3,6 +3,10 @@
  * "builder's call" (the owner can overrule those).
  */
 export const tuning = {
+  /** Plan default: learned cart, Peco and falcon skills always supply their rental. */
+  rentalsFree: true,
+  /** Plan default for fights without coordinates: Water Ball does not require water cells. */
+  waterBallNeedsWater: false,
   /** Builder's call: a fight that lasts this long in game time ends as a retreat with no reward. */
   fightTimeLimitMs: 600_000,
 

@@ -167,12 +167,25 @@ function partyProblem(party: unknown, path: string, id: string): string | null {
   const encounter = get(party, 'encounter')
   if (problem !== null || encounter === null) return problem
   const fighter = (value: unknown, at: string): string | null =>
-    fields(value, at, COMBATANT) ?? statusesProblem(get(value, 'statuses'), `${at}.statuses`)
+    fields(value, at, COMBATANT) ?? statusesProblem(get(value, 'statuses'), `${at}.statuses`) ?? combatSkillProblem(value,at)
   return (
     fields(encounter, `${path}.encounter`, ENCOUNTER) ??
     list(get(encounter, 'players'), `${path}.encounter.players`, fighter) ??
     list(get(encounter, 'monsters'), `${path}.encounter.monsters`, fighter)
   )
+}
+
+function combatSkillProblem(value:unknown,path:string):string|null {
+  const spheres=get(value,'spheres')
+  if(spheres!==undefined && (!Number.isSafeInteger(spheres) || (spheres as number)<0 || (spheres as number)>5)) return `${path}.spheres: expected a whole sphere count from 0 to 5`
+  const cast=get(value,'casting')
+  if(cast!==undefined){
+    const problem=fields(cast,`${path}.casting`,{skillId:'number',level:'number',targetId:'string',startedAtMs:'number'})
+    if(problem!==null) return problem
+    const reduction=get(cast,'defenseReduction')
+    if(reduction!==undefined && (!Number.isSafeInteger(reduction) || (reduction as number)<0 || (reduction as number)>100)) return `${path}.casting.defenseReduction: expected a whole percentage`
+  }
+  return null
 }
 
 /** Checks that `value` is an object and that each field named in `spec` is of its kind. */

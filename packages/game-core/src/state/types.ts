@@ -315,6 +315,8 @@ export type Combatant = {
   cooldowns?: Record<number, number>
   /** Game time from which the next normal attack is allowed; a skill may come sooner. Left out before the first action. */
   attackReadyAtMs?: number
+  /** Spirit spheres held for Monk skills. Absent on older saves means zero. */
+  spheres?: number
   /**
    * How far away the fighter starts a fight, in cells: the longer of its attack reach and the reach of the attack
    * skills in its rule list. A melee monster needs time to walk up to it. Left out: `attackRangeCells`.
@@ -329,6 +331,8 @@ export type PendingCast = {
   /** Combatant id the skill is aimed at (the caster's own id for a skill on itself). */
   targetId: string
   startedAtMs: number
+  /** Hard DEF lost while this cast is in progress (status.cpp:9094). */
+  defenseReduction?: number
 }
 
 export type CombatantWeapon = {

@@ -7,13 +7,15 @@ import type { GameData } from '../data/game-data.ts'
 import { bonusValue, grantedSkillLevel, modifierExactly } from '../equipment/bonus-set.ts'
 import { inReach } from '../fight/approach.ts'
 import { hurt, reportDeath } from '../fight/damage.ts'
-import { startStatus } from '../fight/status-changes.ts'
+import { endStatuses } from '../fight/status-changes.ts'
 import { isOnPlayerSide, pickTarget } from '../fight/targeting.ts'
 import type { FightStep } from '../fight/world.ts'
 import type { Character, Combatant, CombatantStatus, Encounter, RuleAction } from '../state/types.ts'
 import { SKILL } from './ids.ts'
 import { skillHandler } from './registry.ts'
 import type { SkillContext } from './registry.ts'
+import { applyStatus, hasStatus, statusBlocks } from '../statuses/engine.ts'
+import { tuning } from '../tuning.ts'
 
 /**
  * The small skill pipeline: what a skill costs, how long its cast and its delay are, whether it can be used now,
@@ -53,9 +55,14 @@ export function castMsOf(caster: Combatant, skill: Skill, level: number): number
   let time = ((skill.castTime[level - 1] ?? 0) * scale) / CAST_DEX_SCALE
   if (caster.kind === 'player') {
     time += (time * modifierExactly(caster.bonuses, 'castTimePercent', skill.id)) / 100
-    const general = modifierExactly(caster.bonuses, 'castTimePercent', 'All')
+    const general = modifierExactly(caster.bonuses, 'castTimePercent', 'All') - (statusValue(caster,'Poembragi',0) ?? 0)
     if (general !== 0) time *= Math.fround(1 - Math.fround(-general / 100))
   }
+  if (hasStatus(caster,'Memorize')) time -= time * 50 / 100
+  const slow=statusValue(caster,'Slowcast',0)
+  if (slow !== undefined) time += time * slow / 100
+  const suffragium=statusValue(caster,'Suffragium',0)
+  if (suffragium !== undefined) time -= time * suffragium / 100
   return Math.max(Math.trunc(time), 0)
 }
 
@@ -67,16 +74,32 @@ export function castMsOf(caster: Combatant, skill: Skill, level: number): number
 export function afterCastDelayMs(caster: Combatant, skill: Skill, level: number): number {
   let time = skill.afterCastDelay[level - 1] ?? 0
   if (caster.kind === 'player') {
-    const change = bonusValue(caster.bonuses, 'skillDelayPercent')
+    const change = bonusValue(caster.bonuses, 'skillDelayPercent') - (statusValue(caster,'Poembragi',1) ?? 0)
     if (change !== 0) time *= Math.fround(1 - Math.fround(Math.min(-change, 100) / 100))
   }
-  return Math.max(Math.trunc(time), 0)
+  return Math.max(Math.trunc(time), MIN_SKILL_DELAY_MS)
 }
 
 /** What one use costs, straight from `skills.json` (`Skill.requires`). */
-export function skillCost(skill: Skill, level: number): { sp: number; hp: number; zeny: number } {
+export function skillCost(skill: Skill, level: number, caster?: Combatant): { sp: number; hp: number; zeny: number } {
   const at = level - 1
-  return { sp: skill.requires.spCost[at] ?? 0, hp: skill.requires.hpCost[at] ?? 0, zeny: skill.requires.zenyCost[at] ?? 0 }
+  let sp=skill.requires.spCost[at] ?? 0,hp=skill.requires.hpCost[at] ?? 0
+  if (caster !== undefined) {
+    const hpRate=skill.requires.hpRateCost[at] ?? 0,spRate=skill.requires.spRateCost[at] ?? 0
+    hp+=Math.trunc((hpRate>0?caster.hp*hpRate:caster.maxHp*-hpRate)/100)
+    sp+=Math.trunc((spRate>0?caster.sp*spRate:caster.maxSp*-spRate)/100)
+    if(caster.kind==='player'){
+      sp=Math.trunc(sp*(100+bonusValue(caster.bonuses,'spCostPercent'))/100)
+      sp-=modifierExactly(caster.bonuses,'skillSpCostReduction',skill.id)
+      sp=Math.max(0,Math.min(32767,sp))
+    }
+  }
+  return {sp,hp,zeny:skill.requires.zenyCost[at] ?? 0}
+}
+
+/** Handler vals are zero-based reference val2/val3 values; status level remains the separate level field. */
+function statusValue(caster:Combatant,name:string,index:number):number|undefined {
+  return Object.entries(caster.statuses).find(([key])=>key.toLowerCase()===name.toLowerCase())?.[1].vals?.[index]
 }
 
 /**
@@ -84,7 +107,8 @@ export function skillCost(skill: Skill, level: number): { sp: number; hp: number
  * that many cells for a player, never above 14; skills marked for it gain a cell per level of Vulture's Eye.
  */
 export function skillReachCells(skill: Skill, level: number, caster: Combatant): number {
-  let reach = Math.min(Math.abs(skill.range[level - 1] ?? 0), MAX_SKILL_RANGE)
+  const listed=skill.range[level - 1] ?? 0
+  let reach = Math.min(listed<0?caster.attackRangeCells-listed-1:listed, MAX_SKILL_RANGE)
   if (skill.flags.includes('AlterRangeVulture')) reach += caster.skills?.[SKILL.AC_VULTURE] ?? 0
   return reach
 }
@@ -120,8 +144,12 @@ export function skillProblem(
   const level = action.level
   if (!Number.isInteger(level) || level < 1 || level > knownLevel(character, caster, skill.id)) return 'notLearned'
   if (caster.overweight === true) return 'overweight'
+  if (caster.hp<=0) return 'state'
+  if (hasStatus(caster,'Silence')) return 'silenced'
+  if (statusBlocks(caster,data,'NoCast')) return 'state'
+  if (hasStatus(caster,'Dancing') && !skill.flags.includes('AllowWhenPerforming')) return 'state'
 
-  const cost = skillCost(skill, level)
+  const cost = skillCost(skill, level, caster)
   if (caster.sp < cost.sp) return 'sp'
   // The reference refuses a skill whose HP cost would leave nothing (skill.cpp:9496).
   if (cost.hp > 0 && caster.hp <= cost.hp) return 'hp'
@@ -129,6 +157,16 @@ export function skillProblem(
   if ((caster.cooldowns?.[skill.id] ?? 0) > enc.nowMs) return 'cooldown'
 
   const requires = skill.requires
+  const spheres=requires.spiritSphereCost[level-1] ?? 0
+  if ((caster.spheres ?? 0)<(spheres<0?1:spheres)) return 'spheres'
+  if (requires.statuses.some(name=>!hasStatus(caster,name))) return 'status'
+  if (requires.items.some(item=>(item.level===null||item.level===level) && (character.carried[item.itemId] ?? 0)<item.amount)) return 'item'
+  const hpLimit=requires.maxHpTrigger[level-1] ?? 0
+  if (hpLimit>0 && Math.trunc(caster.hp*100/caster.maxHp)>hpLimit) return 'hp'
+  if (requires.state==='Shield' && (character.equipment.leftHand===undefined || character.equipment.leftHand===character.equipment.rightHand || caster.leftWeapon!==null)) return 'state'
+  const rental=requires.state==='Cart'?'MC_PUSHCART':requires.state==='Riding'?'KN_RIDING':requires.state==='Falcon'?'HT_FALCON':null
+  if (rental!==null && (!tuning.rentalsFree || (character.skills[data.skillByName(rental)?.id ?? -1] ?? 0)<=0)) return 'state'
+  if (requires.state==='Water' && tuning.waterBallNeedsWater) return 'state'
   if (requires.weapons !== null && !requires.weapons.includes(caster.weapon.type)) return 'weapon'
   if (requires.ammo !== null) {
     const ammo = character.ammo === null ? undefined : data.item(character.ammo)
@@ -148,10 +186,21 @@ export function skillProblem(
  */
 export function beginSkill(step: FightStep, caster: Combatant, character: Character, action: SkillAction): void {
   const skill = step.data.skill(action.skillId)
-  if (skill === undefined) return
+  if (skill === undefined || skillProblem(character,caster,action,step.enc,step.data,step.world?.zeny() ?? 0)!==null) {
+    step.enc.next[caster.id]=step.atMs+Math.max(caster.attackDelayMs,MIN_SKILL_DELAY_MS)
+    return
+  }
   const targetId = aimOf(skill, action) === 'self' ? caster.id : (pickTarget(step.enc, caster)?.id ?? caster.id)
   const castMs = castMsOf(caster, skill, action.level)
-  const cast = { skillId: skill.id, level: action.level, targetId, startedAtMs: step.atMs }
+  const cast = { skillId: skill.id, level: action.level, targetId, startedAtMs: step.atMs, defenseReduction:skill.castDefenseReduction }
+  // The reference consumes these at cast start even if the eventual cast is interrupted.
+  endStatuses(step,caster,['Suffragium'])
+  const memorize=Object.entries(caster.statuses).find(([name])=>name.toLowerCase()==='memorize')
+  if(memorize!==undefined){
+    const [name,status]=memorize,left=(status.vals?.[0] ?? 0)-1
+    if(left<=0) endStatuses(step,caster,[name])
+    else caster.statuses={...caster.statuses,[name]:{...status,vals:[left,...(status.vals?.slice(1) ?? [])]}}
+  }
   if (castMs <= 0) {
     landSkill(step, caster, character, cast)
     return
@@ -209,15 +258,18 @@ function landSkill(
     target.hp <= 0 ||
     skillProblem(character, caster, action, enc, data, world.zeny(), target) !== null
   if (failed) {
-    enc.next[caster.id] = Math.max(freeAt, atMs)
+    enc.next[caster.id] = Math.max(freeAt, atMs + MIN_SKILL_DELAY_MS)
     step.events?.push({ kind: 'castCancel', atMs, partyId: step.partyId, sourceId: caster.id, skillId: cast.skillId })
     return
   }
 
-  const cost = skillCost(skill, cast.level)
+  const cost = skillCost(skill, cast.level, caster)
   caster.sp -= cost.sp
   caster.hp -= cost.hp
   if (cost.zeny > 0) world.spendZeny(cost.zeny)
+  const spheres=skill.requires.spiritSphereCost[cast.level-1] ?? 0
+  if(spheres!==0) caster.spheres=spheres<0?0:(caster.spheres ?? 0)-spheres
+  for(const item of skill.requires.items) if(item.level===null||item.level===cast.level) world.takeCarried(caster.id,item.itemId,item.amount)
   const cooldown = skill.cooldown[cast.level - 1] ?? 0
   if (cooldown > 0) caster.cooldowns = { ...caster.cooldowns, [skill.id]: atMs + cooldown }
   step.events?.push({
@@ -352,5 +404,9 @@ export function giveStatus(ctx: SkillContext, target: Combatant, durationMs?: nu
   const name = ctx.skill.status
   if (name === null) return
   const lasts = durationMs ?? ctx.skill.duration1[ctx.level - 1] ?? 0
-  startStatus(ctx.step, target, name, { endsAtMs: ctx.nowMs + lasts, level: ctx.level, ...more })
+  const applied=applyStatus(ctx.step,target,name,{source:ctx.caster,level:ctx.level,durationMs:lasts,ratePer10000:10000,noRateDef:true,noTickDef:true,...(more.vals===undefined?{}:{vals:more.vals})})
+  if(applied && more.hitsLeft!==undefined){
+    const status=target.statuses[name]
+    if(status!==undefined) target.statuses={...target.statuses,[name]:{...status,hitsLeft:more.hitsLeft}}
+  }
 }

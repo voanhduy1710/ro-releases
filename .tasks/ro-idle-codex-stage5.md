@@ -1,4 +1,4 @@
-Next: Triển khai pipeline stage 5: requirements, catalysts, spheres, cast/status modifiers.
+Next: Triển khai zones, hiding, knockback và performances (S3).
 Status: Implementing
 Goal: Xây foundations stage 5 và skill jobs 2/trans theo kế hoạch, loại skip list; giữ game-core pure/deterministic.
 Spec: docs/superpowers/plans/2026-11-23-codex-parallel-work.md
@@ -8,8 +8,8 @@ Executor: Codex
 ## M1: Foundations
 - [done] S0: Existing hooks không đổi state/events/RNG; typecheck và 1.191 tests / 123 files đạt. <!-- Executors: Codex -->
 - [done] S1: Status engine, ailments, reference tests và benchmark; 1.240 tests / 128 files đạt. <!-- Executors: Codex -->
-- [doing] S2: Pipeline cast/cost/checks. <!-- Executors: Codex -->
-- [todo] S3: Zones, hiding, knockback, performances. <!-- Executors: Codex -->
+- [done] S2: Pipeline cast/cost/checks; typecheck và 1.251 tests / 129 files đạt. <!-- Executors: Codex -->
+- [doing] S3: Zones, hiding, knockback, performances. <!-- Executors: Codex -->
 - [todo] S4: Generic handlers, passives, coverage và lỗi handler. <!-- Executors: Codex -->
 
 ## M2: Job lines
@@ -30,3 +30,4 @@ Executor: Codex
 - Điều phối chốt stage 5 dùng v4 lúc integration, hiện giữ written v2 và không sửa migration v3. Helper migrate-status-fields pure/idempotent chạy sau load migrations; 12 cases, typecheck và 1.217 tests / 125 files đạt.
 - Báo cáo executor lần này bị Agent Ops từ chối đường dẫn .tasks; không có task-sync.mjs trong skill cài đặt.
 - S1 lifecycle: metadata immunity/fail/cure/end lists, 10 ailments, exact ticks/expiry, death flags, immutable derived caches; typecheck exit 0, 1.240 tests / 128 files (68,60 s). Benchmark 12 members x 10 statuses vs 5 monsters for 1 hour: 708,0 ms -> 1.188,6 ms, 1,68x (gate <=3x).
+- S2: 11 focused pipeline regressions; typecheck exit 0, 1.251 tests / 129 files (69,81 s). Catalysts/spheres paid at cast end, reference percent costs and range correction, state/weapon/shield checks, Bragi/Suffragium/Memorize and cast DEF reduction. Defaults rentalsFree=true, waterBallNeedsWater=false from plan; save version unchanged.

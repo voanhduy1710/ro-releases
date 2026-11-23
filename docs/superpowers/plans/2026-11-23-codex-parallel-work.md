@@ -231,3 +231,29 @@ than embed its 1,024 numbers in each sheet JSON. Do not alter asset code during 
 - Additional merge risks: `combat/{combatant,critical}.ts`, `data/game-data.ts`, `engine/trips.ts`,
   `fight/{damage,events,hooks,schedule,status-changes,step,targeting}.ts`. Claude's stage-4 hook changes must be
   composed with status event scheduling. New status files are isolated; save integration remains the v4 ruling.
+
+### S2: skill pipeline
+
+- Extended the existing pipeline instead of renaming its interfaces: percentage costs use current/maximum
+  HP/SP and then gear in reference order; catalysts and spheres are checked before casting, rechecked at the
+  end, and paid only then. Interruption spends neither. Spirit spheres are optional encounter state, default
+  zero when absent, and removed on death; cast defense reduction travels on the pending cast and affects hard
+  DEF only. No written save version or Claude migration changed.
+- Checks include Silence/NoCast, performing allowances, required statuses, HP triggers, shield versus offhand
+  weapon, free learned rentals and existing weapon/ammo checks. No kept second/trans skill requires specific
+  equipment ids in the imported data (all `requires.equipment` lists are empty). Unlimited equipped ammunition
+  remains the stage-3/Claude supply contract.
+- Bragi stacks additively with general gear cast reduction; Memorize then status cast adjustments use reference
+  order. Suffragium and Memorize uses are consumed at cast start even on interruption. After-cast delay has
+  the 100 ms floor; failed cast-end checks also move time forward. Skill buffs now pass through lifecycle metadata.
+- Fixed existing negative-range interpretation: `-n` means weapon attack range plus n minus one, capped at 14;
+  the stage-3 implementation had used the absolute number. Tests pin Asura with a four-cell weapon to five cells.
+- Reference correction: Endure is not cast-cancel protection in `unit.cpp:3405-3431`; the existing gear protection
+  remains authoritative. The draft's loose "Endure-like" wording did not add a non-reference immunity.
+- ⚠️ Plan defaults centralized in tuning: `rentalsFree=true`, `waterBallNeedsWater=false`.
+- Typecheck passed; full suite **1,251 tests / 129 files**, 69.81 seconds; 11 focused pipeline tests include
+  reference cast values, costs, spheres/Fury, catalyst rechecks/interruption, hard DEF, buff consumption and
+  a ten-minute incapacitated fight. S1 lifecycle commit: `5083825`.
+- Shared merge risks extended to `skills/pipeline.ts`, `combat/defense.ts`, optional `Combatant.spheres` /
+  `PendingCast.defenseReduction`, `save/validate.ts` and the two tuning keys. Stage-4 support targeting must be
+  composed with these requirements and cost paths. Missing optional sphere/cast fields retain zero defaults.

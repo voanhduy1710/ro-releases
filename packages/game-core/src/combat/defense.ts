@@ -46,6 +46,7 @@ export type DefenseMode =
  */
 export function rollDefense(attacker: Combatant, defender: Combatant, rng: Rng): DefenseRoll {
   let hard = defender.def
+  if(defender.casting!==undefined) hard-=Math.trunc(hard*(defender.casting.defenseReduction ?? 0)/100)
   let soft = defender.def2
 
   const ignored = Math.min(
