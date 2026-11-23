@@ -10,6 +10,12 @@ import { playerFighter } from './fighter.ts'
  */
 export function worldOver(draft: Draft, data: GameData): FightWorld {
   return {
+    weaponWeight(id){
+      const pieceId=draft.state.characters[id]?.equipment.rightHand
+      const piece=pieceId===undefined?undefined:draft.state.account.storage.pieces[pieceId]
+      const item=piece===undefined?undefined:data.item(piece.itemId)
+      return item?.type==='Weapon'?item.weight:0
+    },
     character: (id) => draft.state.characters[id],
     zeny: () => draft.state.account.zeny,
     spendZeny: (amount) => takeZeny(draft, amount),

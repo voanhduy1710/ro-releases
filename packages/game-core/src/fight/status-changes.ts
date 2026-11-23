@@ -17,6 +17,7 @@ export function startStatus(step: FightStep, fighter: Combatant, name: string, s
   const active:CombatantStatus={sourceId:null,vals:[],nextTickAtMs:null,...status}
   fighter.statuses = { ...fighter.statuses, [name]: active }
   refit(step, fighter)
+  statusHandler(name)?.started?.({step,self:fighter,name,status:active})
   step.events?.push({
     kind: 'statusStart',
     atMs: step.atMs,

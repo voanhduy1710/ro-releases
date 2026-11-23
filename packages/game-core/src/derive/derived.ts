@@ -11,7 +11,7 @@ import { cardStatBonus } from './card-stats.ts'
 import type { WornPiece } from '../equipment/worn.ts'
 import { maxHp, maxSp } from './hp-sp.ts'
 import '../statuses/buffs.ts'
-import { applyStatusDefenses, applyStatusStats,statusAspdRate } from '../statuses/registry.ts'
+import { applyStatusDefenses, applyStatusStats,statusAspdRate,statusPoolPercent } from '../statuses/registry.ts'
 import { passiveAdjustments } from './passives.ts'
 import type { PassiveAdjustments } from './passives.ts'
 import { readHands, usesDexForBaseAttack } from './weapons.ts'
@@ -145,7 +145,7 @@ export function computeDerived(character: Character, state: GameState, data: Gam
       transcendent,
       statFromEquipment: statBonus(bonuses, 'vit') - cardStatBonus('vit', character, worn, data),
       flat: bonusValue(bonuses, 'maxHp'),
-      percent: bonusValue(bonuses, 'maxHpPercent')
+      percent: bonusValue(bonuses, 'maxHpPercent'),statusPercent:statusPoolPercent(character.statuses,'hp')
     }),
     maxSp: maxSp({
       base: job?.baseSp[levelIndex],
@@ -153,7 +153,7 @@ export function computeDerived(character: Character, state: GameState, data: Gam
       transcendent,
       statFromEquipment: statBonus(bonuses, 'int') - cardStatBonus('int', character, worn, data),
       flat: bonusValue(bonuses, 'maxSp'),
-      percent: bonusValue(bonuses, 'maxSpPercent')
+      percent: bonusValue(bonuses, 'maxSpPercent'),statusPercent:statusPoolPercent(character.statuses,'sp')
     }),
     baseAtk: clamp(bonusValue(bonuses, 'baseAtk') + statusAttack(stats, hands.statusType), 0, USHORT_MAX),
     weaponAtk: hands.right.atk,

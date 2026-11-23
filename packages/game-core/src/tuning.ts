@@ -22,6 +22,8 @@ export const tuning = {
   /** Plan defaults for position-dependent Knight skills in abstract encounters. */
   bowlingBashDoubleHitAt: 2,
   chargeAttackOpeningCells: 14,
+  /** Builder's call: reference Tension Relax +200% recovery translates to +8% max HP per rest tick. */
+  tensionRelaxRestBonusBasisPoints: 800,
   /** Builder's call: a fight that lasts this long in game time ends as a retreat with no reward. */
   fightTimeLimitMs: 600_000,
 

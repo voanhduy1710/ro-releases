@@ -366,7 +366,7 @@ export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boo
 export function weaponHit(
   ctx: SkillContext,
   target: Combatant,
-  options: { ratioPercent: number; hitPercent?: number; flatBonus?: number }
+  options: { ratioPercent: number; hitPercent?: number; flatBonus?: number;fixedDamage?:number }
 ): number {
   const hit = rollToHit(ctx.caster, target, ctx.rng, options.hitPercent === undefined ? undefined : { percent: options.hitPercent })
   const use: SkillUse = {
@@ -375,7 +375,8 @@ export function weaponHit(
     ratioPercent: options.ratioPercent,
     hits: hitCountOf(ctx),
     element: elementOf(ctx),
-    ...(options.flatBonus === undefined ? {} : { flatBonus: options.flatBonus })
+    ...(options.flatBonus === undefined ? {} : { flatBonus: options.flatBonus }),
+    ...(options.fixedDamage===undefined?{}:{fixedDamage:options.fixedDamage})
   }
   const dealsOnMiss = options.flatBonus !== undefined
   const damage = hit || dealsOnMiss ? physicalDamage(ctx.caster, target, { critical: false, skill: use, missed: !hit }, ctx.rng, ctx.data) : 0
@@ -402,6 +403,7 @@ export function magicHit(
 
 /** Gives HP back to a fighter, up to its maximum (`status_heal`, status.cpp:1820-1840). */
 export function healFighter(ctx: SkillContext, target: Combatant, amount: number): void {
+  if(hasStatus(target,'Berserk')) return
   target.hp += Math.min(Math.max(amount, 0), target.maxHp - target.hp)
   ctx.emit({
     kind: 'heal',

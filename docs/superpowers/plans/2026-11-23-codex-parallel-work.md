@@ -316,3 +316,27 @@ than embed its 1,024 numbers in each sheet JSON. Do not alter asset code during 
 - New shared merge surfaces: derive/{derived,passives}.ts, status ASPD/normal-attack hooks, SkillUse.normal,
   physical mounted-size rules and skills/all.ts. Existing first-job handler retention tests now allow later
   registered skills. Lord Knight, Crusader and Paladin remain in S5.
+### S5 checkpoint: Lord Knight
+
+- Implemented all eight Lord Knight skills in skills/second/lord-knight.ts and statuses/jobs/lord-knight.ts.
+  Spiral Pierce reads equipped weight through an optional pure FightWorld accessor, applies weight-only ratio,
+  STR-square and size order, excludes mastery/Aura Blade, and uses imported IgnoreDefense. Head Crush respects
+  boss/Demon/Undead restrictions; Joint Beat uses deterministic six-bit selection, stacking, neck doubling and
+  Bleeding, soft DEF/ATK/ASPD changes, and delayed approach for movement impairments.
+- Aura Blade adds its flat amount after DEF/mastery, Concentration starts/ends Endure, Parrying has reference
+  probability and Cart Termination exception. Berserk applies +200% HP after gear rates with reference integer
+  rounding, fills HP/empties SP, removes defenses, changes flee/ASPD/ratio, drains HP and ends into the reference
+  regeneration lock. Item consumption and ordinary healing obey its state. Tension Relax adds the documented
+  builder rest-rate translation (+800 basis points) while active.
+- Added noncombat party-status scheduling so periodic drains and status end hooks execute while travelling,
+  resting or idle, in the same global event order. Frozen input and uneven-step tests give identical state and
+  events. This also fixes existing ailments/buffs being lazily expired between fights. Unpartied characters
+  retain the existing lazy status treatment; no independent roster scheduler was introduced.
+- 17 Lord Knight regressions plus a noncombat scheduling regression pass. Initial full run exposed a 3.012x
+  status benchmark regression: cached immutable per-status attack/ratio sums and filtered normal-attack hooks
+  removed the extra per-blow traversal. Isolated benchmark 319.1/613.6 ms (1.92x); final full suite benchmark
+  761.6/1520.1 ms (2.00x), below the unchanged 3x gate.
+- Final typecheck exit 0 across six projects; full tests **1,334 passed / 140 files, six todo**, 45.92 seconds.
+  New merge risks are engine/advance.ts noncombat scheduling, optional FightWorld.weaponWeight, max-pool status
+  rate ordering, lifecycle started hooks and registry priority/cache behavior. New job/status/scheduling modules
+  are isolated. Knight commit was 243f70e; Crusader/Paladin and first-job leftovers remain in S5.

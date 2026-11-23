@@ -5,7 +5,7 @@ import type { Rng } from '../rng.ts'
 import { SKILL } from '../skills/ids.ts'
 import type { Combatant, CombatantWeapon } from '../state/types.ts'
 import { STATUS } from '../statuses/buffs.ts'
-import { attackPercentOf } from '../statuses/registry.ts'
+import { attackPercentOf,statusWeaponRatioBonus,statusEntry } from '../statuses/registry.ts'
 import { rollCritical } from './critical.ts'
 import { applyDefense, defenseMode, rollDefense } from './defense.ts'
 import { attacksLeftHanded, attacksRightHanded, normalAttackRange, shootsArrows } from './hands.ts'
@@ -107,18 +107,19 @@ export function physicalDamageByHand(
   const fireBonus = isPlayer && attacker.statuses[STATUS.weaponElement] !== undefined
   const missed = opts.missed === true
   let plain = fireBonus && skill !== undefined && !missed ? baseDamage(attacker, defender, 'right', false, rng, data) : 0
-  let right = missed ? 0 : baseDamage(attacker, defender, 'right', opts.critical, rng, data)
+  let right = missed ? 0 : skill?.fixedDamage ?? baseDamage(attacker, defender, 'right', opts.critical, rng, data)
   let left = dualLeft ? baseDamage(attacker, defender, 'left', opts.critical, rng, data) : 0
   if (fireBonus && skill === undefined) plain = right
 
   // 2. Skill ratio (100% for a normal attack), then gear that raises or lowers this one skill (5465-5489).
+  const ratio=(skill?.ratioPercent ?? 100)+statusWeaponRatioBonus(attacker.statuses)
+  if(ratio!==100) right=Math.trunc(right*ratio/100)
   if (skill !== undefined) {
-    right = Math.trunc((right * skill.ratioPercent) / 100)
     right = addPercent(right, modifierFor(attacker.bonuses, 'skillDamagePercent', skill.skillId))
     right = addPercent(right, -modifierFor(defender.bonuses, 'damageReductionFromSkill', skill.skillId))
   }
   // Statuses that change attack by a percentage: Provoke on the attacker (`battle_attack_sc_bonus`, 4573-4574).
-  const attackPercent = attackPercentOf(attacker)
+  const attackPercent = skill?.skillId===397?100:attackPercentOf(attacker)
   if (attackPercent !== 100) {
     right = Math.trunc((right * attackPercent) / 100)
     left = Math.trunc((left * attackPercent) / 100)
@@ -152,7 +153,7 @@ export function physicalDamageByHand(
     // 5. Mastery damage, to each hand, after the floor of 1 and before the element table
     //    (`battle_calc_attack_masteries`, 3781-3806, called at 4914). The reference floors at 1 once more (4931).
     //    None of the first-job skills is among the few that masteries skip (3393-3418).
-    if (isPlayer) {
+    if (isPlayer && skill?.skillId!==397) {
       const mastery = masteryDamage(attacker, defender, attacker.weapon.type)
       right += mastery
       plain += mastery
@@ -160,6 +161,10 @@ export function physicalDamageByHand(
       if (rightHanded) right = Math.max(right, 1)
     }
   }
+
+  // ref: battle.cpp:4917-4927; Aura Blade follows defense/mastery and excludes pre-renewal Spiral Pierce.
+  const aura=statusEntry(attacker.statuses,'AuraBlade')?.[1]
+  if(aura!==undefined && skill?.skillId!==397 && !missed){right+=20*aura.level;if(dualLeft)left+=20*aura.level}
 
   // 6. Element table (5643, 3645-3703). Normal attacks of monsters, pets and homunculi skip it
   //    (`attack_attr_none: 14`, battle.conf:134). A negative result is cut to 0: `attribute_recover: no`.

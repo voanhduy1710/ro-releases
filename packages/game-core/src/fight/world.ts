@@ -9,6 +9,8 @@ import type { GameEvent } from './events.ts'
  * (`stepEncounter` without a world) has no characters, so its players only make normal attacks.
  */
 export type FightWorld = {
+  /** Equipped weapon's reference weight (tenths), zero when unarmed. Pure state lookup. */
+  weaponWeight?(characterId:string):number
   /** The character behind a player fighter, as it is now. */
   character(id: string): Character | undefined
   /** Zeny in the shared purse. */

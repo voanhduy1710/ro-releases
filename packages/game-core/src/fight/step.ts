@@ -20,7 +20,7 @@ import type { IncomingHit } from '../statuses/registry.ts'
 import { endStatuses } from './status-changes.ts'
 import type { FightStep, FightWorld } from './world.ts'
 import {disableSkill} from '../skills/failure.ts'
-import {visitStatusHandlers} from '../statuses/registry.ts'
+import {visitNormalAttackHandlers} from '../statuses/registry.ts'
 
 export type StepOptions = {
   /** False to leave `events` empty: for long background runs whose blow-by-blow nobody reads. Default true. */
@@ -216,7 +216,7 @@ function useItem(step: FightStep, world: FightWorld, actor: Combatant, character
 function normalAttack(step: FightStep, actor: Combatant, target: Combatant): void {
   endStatuses(step,actor,['Cloaking','Chasewalk'])
   let intercepted=false
-  visitStatusHandlers(target,(handler,status,name)=>{
+  visitNormalAttackHandlers(target,(handler,status,name)=>{
     if(!intercepted) intercepted=handler.onNormalAttack?.({step,self:target,name,status},actor)===true
   })
   if(intercepted){

@@ -13,7 +13,7 @@ import {elementFix,raceGroups} from '../combat/modifiers.ts'
 import {bonusValue,modifierExactly,modifierFor} from '../equipment/bonus-set.ts'
 
 type Infliction={status:string;ratePer10000(level:number,ctx:SkillContext):number;durationMs?(level:number,ctx:SkillContext):number}
-type RatioOptions={ratio(level:number,ctx:SkillContext,target:Combatant):number;hitBonus?(level:number):number;inflict?:Infliction;after?(ctx:SkillContext,target:Combatant,dealt:number):void}
+type RatioOptions={ratio(level:number,ctx:SkillContext,target:Combatant):number;hitBonus?(level:number):number;inflict?:Infliction;after?(ctx:SkillContext,target:Combatant,dealt:number):void;usableOn?(caster:Combatant,target:Combatant):boolean}
 function inflict(ctx:SkillContext,target:Combatant,options:Infliction):void {
   if(target.hp<=0) return
   applyStatus(ctx.step,target,options.status,{source:ctx.caster,level:ctx.level,
@@ -33,9 +33,9 @@ function ratioHit(ctx:SkillContext,target:Combatant,options:RatioOptions):number
 
 /** Ids are the reference ids already used by registry.ts; metadata is read from the supplied context. */
 export function ratioSkill(skillId:number,options:RatioOptions):void {
-  registerSkill(skillId,{use(ctx){
+  registerSkill(skillId,{...(options.usableOn===undefined?{}:{usableOn:options.usableOn}),use(ctx){
     const area=(ctx.skill.splashArea[ctx.level-1] ?? 0)!==0
-    for(const target of area?enemiesOf(ctx):ctx.target===null?[]:[ctx.target]) ratioHit(ctx,target,options)
+    for(const target of area?enemiesOf(ctx):ctx.target===null?[]:[ctx.target]) if(options.usableOn?.(ctx.caster,target)!==false)ratioHit(ctx,target,options)
   }})
 }
 

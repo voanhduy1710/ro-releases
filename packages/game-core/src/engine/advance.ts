@@ -18,6 +18,7 @@ import type { PartyRun, Run } from './party-run.ts'
 import { monsterFighters, pickEncounter } from './spawn.ts'
 import { arrive, goToTown, lookForNextFight, serveInTown } from './trips.ts'
 import { writeBackPlayers } from './write-back.ts'
+import {nextPartyStatusAt,tickPartyStatuses} from './party-statuses.ts'
 
 export type AdvanceOptions = {
   /**
@@ -60,7 +61,7 @@ export function advance(
   const runs: PartyRun[] = []
   for (const id of Object.keys(state.parties).sort()) {
     const party = state.parties[id] as Party
-    const dueAt = dueAtOf(party)
+    const dueAt = dueAtOf(party,state)
     if (dueAt > until) continue
     const listened = options.collectEvents !== false && (watch === undefined || watch.includes(id))
     const encounter = party.encounter === null ? null : openEncounter(party.encounter)
@@ -78,7 +79,7 @@ export function advance(
     }
     if (first === undefined) break
     doNext(run, first)
-    first.dueAt = dueAtOf(first.party)
+    first.dueAt = dueAtOf(first.party,run.draft.state)
   }
 
   for (const done of runs) putParty(run.draft, done.party)
@@ -91,8 +92,12 @@ export function advance(
  * Game time of the next thing a party does; never, for a party that is idle or held. Every activity that ends by
  * itself carries its time in the state and has its line here.
  */
-function dueAtOf(party: Party): number {
+function dueAtOf(party: Party,state:GameState): number {
   if (party.encounter !== null) return nextActionAt(party.encounter)
+  return Math.min(activityDueAt(party),nextPartyStatusAt(party,state))
+}
+
+function activityDueAt(party:Party):number {
   const activity = party.activity
   switch (activity.kind) {
     case 'fighting':
@@ -111,6 +116,10 @@ function dueAtOf(party: Party): number {
 function doNext(run: Run, partyRun: PartyRun): void {
   const enc = partyRun.party.encounter
   if (enc === null) {
+    if(nextPartyStatusAt(partyRun.party,run.draft.state)<=partyRun.dueAt){
+      tickPartyStatuses(run,partyRun,partyRun.dueAt)
+      return
+    }
     const kind = partyRun.party.activity.kind
     if (kind === 'resting') restTick(run, partyRun)
     else if (kind === 'travelling') arrive(run, partyRun)

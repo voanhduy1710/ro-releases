@@ -33,3 +33,5 @@ Executor: Codex
 - S2: 11 focused pipeline regressions; typecheck exit 0, 1.251 tests / 129 files (69,81 s). Catalysts/spheres paid at cast end, reference percent costs and range correction, state/weapon/shield checks, Bragi/Suffragium/Memorize and cast DEF reduction. Defaults rentalsFree=true, waterBallNeedsWater=false from plan; save version unchanged.
 
 - S5 checkpoint Knight: 11 kept skills, 21 reference tests; typecheck và 1.316 tests / 138 files đạt (6 todo). Lord Knight/Crusader/Paladin còn lại.
+
+- S5 checkpoint Lord Knight: 8 skills, 17 reference tests và outside-fight status scheduling; typecheck và 1.334 tests / 140 files đạt. Benchmark cuối 2,00x; Crusader/Paladin và Swordman leftovers còn lại.

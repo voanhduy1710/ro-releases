@@ -1,6 +1,7 @@
 import { SKILL } from '../skills/ids.ts'
 import type { Character } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
+import {statusEntry} from '../statuses/registry.ts'
 
 /**
  * The owner's rest rule (design 6.3), which replaces Ragnarok's regeneration: nothing comes back while standing
@@ -11,10 +12,12 @@ import { tuning } from '../tuning.ts'
 
 /** Share of the maximum one tick gives this character, in hundredths of a percent. */
 export function regenBasisPoints(character: Character): { hp: number; sp: number } {
+  if(statusEntry(character.statuses,'Berserk')!==undefined) return {hp:0,sp:0}
+  const lock=statusEntry(character.statuses,'Regeneration')?.[1].vals?.[2] ?? 0
   const perLevel = tuning.recoverySkillBonusBasisPointsPerLevel
   return {
-    hp: tuning.sitRegenBasisPoints + perLevel * (character.skills[SKILL.SM_RECOVERY] ?? 0),
-    sp: tuning.sitRegenBasisPoints + perLevel * (character.skills[SKILL.MG_SRECOVERY] ?? 0)
+    hp: lock&1?0:tuning.sitRegenBasisPoints + perLevel * (character.skills[SKILL.SM_RECOVERY] ?? 0)+(statusEntry(character.statuses,'TensionRelax')===undefined?0:tuning.tensionRelaxRestBonusBasisPoints),
+    sp: lock&2?0:tuning.sitRegenBasisPoints + perLevel * (character.skills[SKILL.MG_SRECOVERY] ?? 0)
   }
 }
 

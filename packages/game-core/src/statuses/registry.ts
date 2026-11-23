@@ -18,6 +18,10 @@ export type OutgoingHit = { targetId: string; amount: number; kind: 'weapon'|'ma
  * each time the fighter is worked out again. Stage 3 has only timed buffs; stage 5 adds hooks for ailments.
  */
 export type StatusHandler = {
+  priority?:number
+  started?(ctx:StatusContext):void
+  poolPercent?(status:CombatantStatus,pool:'hp'|'sp'):number
+  weaponRatioBonus?(status:CombatantStatus):number
   /** Additive ASPD rate changes and the mutually exclusive quicken family (status.cpp:8410-8472). */
   aspdRate?(status:CombatantStatus):{add?:number;quicken?:number}
   /** Before a normal attack rolls hit/critical/damage; true means the status handled it. */
@@ -61,7 +65,9 @@ export function statusTickMs(handler:StatusHandler,status:CombatantStatus):numbe
   return interval!==undefined && interval>0?interval:null
 }
 let revision=0
-const activeCache=new WeakMap<Statuses,{revision:number;entries:[string,StatusHandler,CombatantStatus][]}>()
+type ActiveEntry=[string,StatusHandler,CombatantStatus]
+type ActiveHandlers={revision:number;entries:ActiveEntry[];normal:ActiveEntry[];attackPercent:number;weaponRatio:number}
+const activeCache=new WeakMap<Statuses,ActiveHandlers>()
 
 /** Adds a status. The order of registration is the order in which statuses change a player's stats. */
 export function registerStatus(name: string, handler: StatusHandler): void {
@@ -75,23 +81,27 @@ export function hasStatusHandler(name: string): boolean {
 
 export function statusHandler(name: string): StatusHandler | undefined { return handlers.get(name.toLowerCase()) }
 
-/** Nearly every fighter has no status at all, and this is asked at every blow: it must cost nothing then. */
-function isEmpty(statuses: Statuses): boolean {
-  for (const _name in statuses) return false
-  return true
-}
-
-/** Runs `use` for each active status that has a handler, in registration order. */
-function forEachActive(statuses: Statuses, use: (handler: StatusHandler, status: CombatantStatus, name:string) => void): void {
-  if (isEmpty(statuses)) return
+function activeFor(statuses:Statuses):ActiveHandlers {
   let cached=activeCache.get(statuses)
   if(cached?.revision!==revision){
     const index=indexed(statuses)
     const entries:[string,StatusHandler,CombatantStatus][]=[]
     for(const [name,handler] of handlers){const entry=index.get(name);if(entry!==undefined) entries.push([entry[0],handler,entry[1]])}
-    cached={revision,entries};activeCache.set(statuses,cached)
+    entries.sort((a,b)=>(a[1].priority ?? 0)-(b[1].priority ?? 0))
+    let attackPercent=100,weaponRatio=0
+    for(const [,handler,status] of entries){attackPercent+=handler.attackPercent?.(status) ?? 0;weaponRatio+=handler.weaponRatioBonus?.(status) ?? 0}
+    cached={revision,entries,normal:entries.filter(([,handler])=>handler.onNormalAttack!==undefined),attackPercent,weaponRatio};activeCache.set(statuses,cached)
   }
-  for(const [name,handler,status] of cached.entries) use(handler,status,name)
+  return cached
+}
+
+/** Runs `use` for each active status that has a handler, in reference calculation order. */
+function forEachActive(statuses: Statuses, use: (handler: StatusHandler, status: CombatantStatus, name:string) => void): void {
+  for(const [name,handler,status] of activeFor(statuses).entries) use(handler,status,name)
+}
+
+export function visitNormalAttackHandlers(fighter:Combatant,use:(handler:StatusHandler,status:CombatantStatus,name:string)=>void):void {
+  for(const [name,handler,status] of activeFor(fighter.statuses).normal) if(fighter.statuses[name]===status)use(handler,status,name)
 }
 
 /** Reuses derived handler lookup instead of allocating status lists on every incoming/outgoing hit. */
@@ -107,6 +117,13 @@ export function statusAspdRate(statuses:Statuses):number {
   let add=0,quicken=0
   forEachActive(statuses,(handler,status)=>{const rate=handler.aspdRate?.(status);add+=rate?.add ?? 0;quicken=Math.max(quicken,rate?.quicken ?? 0)})
   return add-quicken
+}
+
+export function statusPoolPercent(statuses:Statuses,pool:'hp'|'sp'):number {
+  let total=0;forEachActive(statuses,(handler,status)=>{total+=handler.poolPercent?.(status,pool) ?? 0});return total
+}
+export function statusWeaponRatioBonus(statuses:Statuses):number {
+  return activeFor(statuses).weaponRatio
 }
 
 export function applyStatusDefenses(statuses: Statuses, values: StatusDefenses): void {
@@ -130,9 +147,5 @@ export function applyFinalStatusModifiers(fighter: Combatant): void {
 
 /** Damage of the fighter's weapon attacks in percent, 100 when no status changes it (battle.cpp:4355-4375). */
 export function attackPercentOf(fighter: Combatant): number {
-  let percent = 100
-  forEachActive(fighter.statuses, (handler, status) => {
-    percent += handler.attackPercent?.(status) ?? 0
-  })
-  return percent
+  return activeFor(fighter.statuses).attackPercent
 }

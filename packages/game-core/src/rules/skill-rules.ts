@@ -6,6 +6,7 @@ import { aimOf, skillProblem, skillReachCells } from '../skills/pipeline.ts'
 import { skillHandler } from '../skills/registry.ts'
 import type { Character, Combatant, Encounter, RuleAction, RuleCondition, SkillRule } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
+import {statusBlocks} from '../statuses/engine.ts'
 
 /**
  * The character's "when to do what" list (design 6.2). Stage 3 has the small form: own HP and SP, the number of
@@ -89,6 +90,7 @@ function possible(
     case 'sit':
       return encounter === null && (actor.hp < actor.maxHp || actor.sp < actor.maxSp)
     case 'item': {
+      if(statusBlocks(actor,data,'NoConsumeItem')) return false
       if (encounter === null || !means.items || (character.carried[action.itemId] ?? 0) <= 0) return false
       const item = data.item(action.itemId)
       if (item === undefined || !isUsableItem(item)) return false
