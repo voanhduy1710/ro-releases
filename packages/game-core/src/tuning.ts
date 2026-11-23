@@ -47,6 +47,12 @@ export const tuning = {
   itemUsesPerTurn: 3,
   /** Builder's call: longest skill-rule list a character can have. */
   maxSkillRules: 30,
+  /** Builder's default for owner review: rest before another fight unless HP is near full; fresh Novices have little margin. */
+  startingRestHpPercent: 90,
+  /** Builder's default for owner review: also rest between fights when SP is low. */
+  startingRestSpPercent: 20,
+  /** Builder's default for owner review: use a carried Red Potion (reference item 501) below 30% HP. No potions are granted. */
+  startingPotion: { itemId: 501, hpPercent: 30 },
 
   /** Owner's rule (design 6.5, `TRAVEL_MS_PER_MAP`): travel takes 2 minutes for every map on the shortest route. */
   travelMsPerMap: 120_000,

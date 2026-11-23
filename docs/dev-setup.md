@@ -51,8 +51,8 @@ Run Debug → Self-test on a release build and record Hermes figures before acce
 
 | Proof | Node baseline | Hermes |
 |---|---|---|
-| Engine one-hour text | length 872, checksum 2341807877 | Not run |
-| Save proof (30 characters, 5,000 spare pieces, Unicode name, live fight) | length 36,544, checksum 1465684265 | Not run |
+| Engine one-hour text | length 952, checksum 4069389294 (default rest rules added in review fix H1) | Not run |
+| Save proof (30 characters, 5,000 spare pieces, Unicode name, live fight) | length 36,672, checksum 783319142 | Not run |
 | Save round trip, damaged-text refusal, 5,000-piece save under 500 ms | Automated Node checks; timings vary | Not run |
 | Fight benchmark | Debug → Self-test / Node test | Not run |
 

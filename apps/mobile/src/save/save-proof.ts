@@ -8,7 +8,7 @@ import type { SaveStorage } from './save-storage.ts'
  * must give the very same text. Like the engine's self-test, any change to the rules or to the shape of the
  * state changes it: the Node test prints the new values to put here.
  */
-export const SAVE_PROOF_EXPECTED = { length: 36544, checksum: 1465684265 }
+export const SAVE_PROOF_EXPECTED = { length: 36672, checksum: 783319142 }
 
 /** The largest game the design allows for: every character slot filled (design: up to 30). */
 const PROOF_CHARACTERS = 30

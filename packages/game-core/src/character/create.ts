@@ -1,4 +1,5 @@
 import { SKILL } from '../skills/ids.ts'
+import { tuning } from '../tuning.ts'
 import type { Character, CharacterId } from '../state/types.ts'
 
 /** The stat points of a level 1 character: the first entry of `statpoints.json` (reference db/pre-re/statpoint.yml). */
@@ -40,7 +41,11 @@ export function createCharacter(input: NewCharacterInput): Character {
     sp: 1,
     statuses: {},
     buildPlan: { stats: [], skills: [] },
-    skillRules: [],
+    skillRules: [
+      { id: 'r1', when: { kind: 'selfHpBelow', percent: tuning.startingPotion.hpPercent }, then: { kind: 'item', itemId: tuning.startingPotion.itemId } },
+      { id: 'r2', when: { kind: 'selfHpBelow', percent: tuning.startingRestHpPercent }, then: { kind: 'sit' } },
+      { id: 'r3', when: { kind: 'selfSpBelow', percent: tuning.startingRestSpPercent }, then: { kind: 'sit' } }
+    ],
     restock: [],
     partyId: null
   }

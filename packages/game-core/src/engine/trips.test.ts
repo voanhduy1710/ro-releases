@@ -74,7 +74,8 @@ describe('out of a restock item: to town and back', () => {
 
   it('heals in town: the Knight comes back at full HP', () => {
     const hurt = stocked(10_000)
-    const wounded = { ...hurt, characters: { c1: { ...characterIn(hurt, 'c1'), hp: 10 } } }
+    // Isolate healing in town: this character deliberately has no between-fight rest rule.
+    const wounded = { ...hurt, characters: { c1: { ...characterIn(hurt, 'c1'), hp: 10, skillRules: [] } } }
     const served = until(until(wounded, 'restocking').state, 'travelling')
     expect(characterIn(served.state, 'c1').hp).toBe(playerFighter(characterIn(served.state, 'c1'), served.state, data).maxHp)
     expect(of(served.events, 'regen')[0]).toMatchObject({ characterId: 'c1', hp: characterIn(served.state, 'c1').hp })

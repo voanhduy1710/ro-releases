@@ -1,5 +1,5 @@
-Next: Điều phối viên Claude review các commits; kiểm chứng tiếp web export, rồi chủ dự án xử lý các gates SDK/token/điện thoại.
-Status: Reviewing - phần mềm đã commit, còn kiểm chứng web và thiết bị
+Next: Sửa H1/H2, các mục medium và low có thể xử lý; chạy component tests và web export.
+Status: Fixing review
 Goal: Hoàn thiện phần stage 3 có thể chạy và kiểm chứng tại máy này, không build Android hoặc xuất bản.
 Spec: docs/superpowers/plans/2026-11-20-stage-3-first-playable.md
 Agent: Codex
@@ -19,6 +19,13 @@ Summary: 68f6842, 9c28121, a54ce5e; màn hình và đổi nghề đã xây, các
 - [done] Task 10: Lưu cục bộ, tự lưu, xuất/nhập/hoàn tác; typecheck và 1.114 tests đạt. <!-- Executors: Codex -->
 - [partial] Task 11: Updater và scripts đã xây, typecheck và 1.149 tests đạt; kiểm chứng thật cần token/SDK/điện thoại. <!-- Executors: Codex -->
 - [partial] Task 12: Android, phát hành và cài trên điện thoại bị bỏ qua theo yêu cầu.
+
+## M3: Sửa review 2210f5e
+- [doing] H1: Quy tắc mặc định cho nhân vật mới và sustained-run regression. <!-- Executors: Codex -->
+- [todo] H2: Bảo toàn HP/SP/status khi rời combat. <!-- Executors: Codex -->
+- [todo] M1–M5: Release, logs, rendered tests, redirect và Look B. <!-- Executors: Codex -->
+- [todo] L1–L10: Sửa mục phù hợp và ghi lý do các mục hoãn. <!-- Executors: Codex -->
+- [todo] Typecheck, toàn bộ tests và static web export. <!-- Executors: Codex -->
 
 ## Evidence
 - Báo cáo bàn giao: docs/superpowers/plans/2026-11-23-stage-3-continuation-results.md; source HEAD a130082. Web export minified khoảng 7 phút và unminified khoảng 5 phút không tạo được bundle nên đã dừng, không khẳng định browser smoke cuối đạt.
