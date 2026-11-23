@@ -350,6 +350,12 @@ export type CombatantStatus = {
   level: number
   /** For a status that ends after a number of hits taken (Endure): hits left. Left out for the others. */
   hitsLeft?: number
+  /** Source combatant, if the status has one. Legacy buffs omit the new stage-5 fields. */
+  sourceId?: string | null
+  /** Reference val1..val4 and any explicitly documented handler state; plain integer JSON only. */
+  vals?: number[]
+  /** Next periodic status event, or null for a status with no ticks. */
+  nextTickAtMs?: number | null
 }
 
 /** A fight in progress, as plain data. Stage 2 Task 9 owns the rules that move it forward. */

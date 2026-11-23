@@ -133,7 +133,15 @@ function characterProblem(character: unknown, path: string, id: string): string 
 }
 
 function statusesProblem(statuses: unknown, path: string): string | null {
-  return each(statuses, path, (status, at) => fields(status, at, STATUS))
+  return each(statuses, path, (status, at) => {
+    const problem = fields(status,at,STATUS)
+    if (problem !== null || !isObject(status)) return problem
+    if (status.sourceId !== undefined && status.sourceId !== null && typeof status.sourceId !== 'string') return `${at}.sourceId: expected text or null`
+    if (status.nextTickAtMs !== undefined && status.nextTickAtMs !== null &&
+      (!Number.isSafeInteger(status.nextTickAtMs) || (status.nextTickAtMs as number) < 0)) return `${at}.nextTickAtMs: expected a nonnegative whole time or null`
+    if (status.vals !== undefined && (!Array.isArray(status.vals) || status.vals.some((value) => !Number.isSafeInteger(value)))) return `${at}.vals: expected a list of whole numbers`
+    return null
+  })
 }
 
 function activityProblem(activity: unknown, path: string): string | null {

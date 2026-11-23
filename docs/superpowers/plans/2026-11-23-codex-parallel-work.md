@@ -197,3 +197,16 @@ than embed its 1,024 numbers in each sheet JSON. Do not alter asset code during 
   version 3 and owns its stage-4 `migrate-v2.ts`. The coordinator must select the shared version/migration
   composition contract before both branches independently claim version 3. No state/save schema was changed
   by this checkpoint. S0 commit: `8a12d93`.
+
+### S1 checkpoint: status-field normalization
+
+- Coordinator ruling: reserve version **4** for stage 5; leave Claude's version 3 and `migrate-v2.ts` alone.
+  This branch continues writing version 2. `save/migrate-status-fields.ts` is a separate pure, idempotent helper,
+  called after the existing load migrations for now; integration moves it into v3 -> v4 and bumps the version.
+- Missing `sourceId`, `vals`, `nextTickAtMs` become null, an empty integer list, and null on characters and both
+  encounter sides. Present fields stay intact. Malformed containers/values stay available for validation,
+  which rejects unsafe fractional/negative tick times and non-integer values. No input mutation or version change.
+- 12 normalizer/load/validation tests plus existing save regressions pass. `pnpm typecheck` passed; full tests
+  **1,217 / 125 files**, 113.56 seconds. Resistance checkpoint commit: `b996af1`.
+- Merge risks now realized: optional additions in `state/types.ts`, status validation in `save/validate.ts`, and
+  the temporary post-migration call in `save/serialize.ts`. The new helper file does not collide with Claude's.
