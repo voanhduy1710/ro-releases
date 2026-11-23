@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { GrfSet } from './grf/grf-set.ts'
 import { ClientNames } from './names.ts'
@@ -42,4 +44,14 @@ describe.skipIf(!clientAvailable)('ClientNames', () => {
     })
     expect(names!.itemIcon({ aegisName: 'No_Such_Item' })).toMatchObject({ reason: /not in the client/ })
   })
+})
+
+it.skipIf(!clientAvailable || !existsSync(join(clientDir, 'Trinity.grf')))('does not mistake a Trinity Poring proxy for a guardian whose client resource is a 3D model', () => {
+  const grf = GrfSet.open(clientDir, archiveNames, ['Trinity.grf'])
+  try {
+    const names = new ClientNames(grf)
+    expect(grf.has('data\\sprite\\몬스터\\aguardian90_8.gr2.spr')).toBe(true)
+    expect(names.monster({ id: 1285, aegisName: 'ARCHER_GUARDIAN' })).toMatchObject({ reason: /3D model/ })
+    expect(names.monster({ id: 1286, aegisName: 'KNIGHT_GUARDIAN' })).toMatchObject({ reason: /3D model/ })
+  } finally { grf.close() }
 })

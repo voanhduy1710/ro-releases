@@ -36,12 +36,14 @@ Claim committed before implementation. Results and observed counts will be appen
 ### Task 1: archive fallback
 
 - Standard-only extraction: monsters 939/1,004 (65 gaps); items 5,813/6,169 (356 gaps); players 132/132.
-- With optional lowest-priority Trinity: monsters 946/1,004 (58 gaps); items 5,868/6,169 (301 gaps).
-  Seven recovered monster entries alias two guardian sprite pairs. Player discovery grows to 269/291:
+- Initial raw Trinity lookup: monsters 946/1,004 (58 gaps); items 5,868/6,169 (301 gaps).
+  Task 4 visual QA found that the seven apparent monster recoveries were Poring proxies; final usable monster
+  coverage is **939/1,004 (65 gaps)** after correcting the lookup. Player discovery grows to 269/291:
   additional custom head styles expose 22 holes in numbering; no standard sprite is displaced.
 - Added `--fallback none` for repeatable baseline comparisons, and archive provenance to item/monster manifests.
   Optional absent archives are ignored, required archives remain required, already-opened handles close on failure.
-- Tests prove standard precedence and reading an actual Trinity-only recovered guardian SPR. One unrelated
+- Tests prove standard precedence and reading an actual Trinity-only SPR (the proxy is readable but is not
+  accepted as guardian art). One unrelated
   non-art entry in Trinity is corrupt; selecting it as an arbitrary test fixture exposed that fact, so the
   regression now uses the recovered art fixture. No corrupt file is silently accepted by the decoder.
 - `pnpm typecheck` passed; full tests: **1,180 / 118 files**, 79.95 seconds. The Trinity-only regression was
@@ -73,3 +75,49 @@ Claim committed before implementation. Results and observed counts will be appen
   93.9 seconds, no warnings. Player extraction also produced the new indexed masks.
 - `pnpm typecheck` passed; full tests: **1,185 / 120 files**, 160.50 seconds. Tests cover malformed sizes,
   exact bytes, mapping/unsupported inputs, provenance and aliases. Task 2 commit: `3486fbc`.
+
+### Task 4: viewer, visual QA and final corrections
+
+- Added clothes/hair selectors to the existing offline file-picker viewer, using the original index mask at
+  load/selection time. True-color pixels, layer tint, head anchors, facings and animation metadata are preserved.
+  Missing palettes/masks disable the corresponding selector and explain why; viewing a monster disables hair
+  dyes even if a head was previously selected. A rendered DOM wiring test reproduces that transition.
+- Pixel tests cover two identical RGB colors at different slots, true-color alpha and transparent index zero.
+  The controls and pixel regressions were observed failing before their changes, then passing.
+- Visual QA caught Trinity's guardian `*.gr2.spr` files drawing Porings. Lookup now honors the client table's
+  `.gr2` model marker before considering a same-named sprite proxy. The regression failed before that correction.
+  Final monster extraction is **939/1,004; 65 gaps**, with the 55 recovered item icons unchanged.
+- **Plan discrepancy:** two of those model gaps can actually be encountered: Sword Guardian 1829 and Bow
+  Guardian 1830 spawn on `thor_v01`, `thor_v02`, `thor_v03`. The other 63 missing monster records have no
+  imported spawns. They keep the existing visible placeholder; the plan's expectation that none could be met
+  was incorrect. Poring proxy art is not presented as a genuine guardian recovery.
+- Only icons were genuinely recovered, so the plan's "ten recovered sprites" check became ten recovered
+  icons: 5054, 5308, 5310, 5311, 5316, 5321, 5322, 5335, 5358, 5385. All were visually inspected in the local
+  Orca browser. Screenshots (ignored): `assets-out/stage6/recovered-icons-qa.png`,
+  `assets-out/stage6/dye-viewer-qa.png`. The latter shows clothes dye 12 plus hair dye 2 on a joined Novice/head.
+  The viewer reported no load errors or console errors during the dye check.
+- Coverage checking also found High Priest and Assassin Cross use palette stems different from their SPR
+  stems (`하이프리스트` vs `하이프리`, `어세신크로스` vs `어쌔신크로스`). Explicit mappings and regressions fix both.
+  Final palette extraction: **62,185 / 62,524; 339 malformed-size gaps**, 116.8 seconds. Raw 1,028-/1,048-byte
+  custom palettes remain rejected rather than truncated. Final targets: 66 body/gender, 106 head-style/gender,
+  plus 14 transcendent first-job aliases.
+- ⚠️ Four mounted targets (`Lord_Knight2_m/f`, `Paladin2_m/f`) retain their base SPR colors. Candidate palette
+  names exist, but their color-zero bytes differ from the mounted SPR palette; no mapping was guessed.
+  Custom head styles outside the 106 mapped style/gender targets likewise keep their base colors.
+- Remaining icons (301) are still explicit gaps. Trying Trinity's own lookup tables recovered none of them;
+  those tables are missing/corrupt there. Standard lookup tables remain authoritative.
+- Task 3 commit: `ac259a5`. Game commands/state/save fields, native palette loading and the `setLook` app UI
+  remain outside this asset/viewer claim; second-job skills and baby jobs were not added.
+- Final `pnpm typecheck`: exit 0, all six workspace projects passed. Final `pnpm test`: exit 0,
+  **1,190 tests / 122 files**, 81.32 seconds. Both ran after the model-marker, palette-stem and selector fixes.
+  `git diff --check` passed. Final evidence logs: `.superpowers-parallel-final-{tests,typecheck}.log`.
+
+## Handoff and merge surface
+
+- Implementation changes are confined to `tools/asset-extract/**`; reporting adds this file and
+  `.tasks/ro-idle-codex-parallel-assets.md`. No claimed Claude implementation path was changed.
+- No `game-core` changes, save-version bump, package/dependency/lockfile changes, push, merge or force push.
+  Owner files remain untouched and untracked; all art, audit HTML/scripts, screenshots and logs are ignored.
+- Workboard executor start was attempted using the installed skill's command and rejected: "The plan file is
+  not in the Tasks folder or in a workspace plan folder that Agent Ops reads." The installed protocol defines
+  no `task-sync.mjs`; no successful Workboard refresh is claimed.

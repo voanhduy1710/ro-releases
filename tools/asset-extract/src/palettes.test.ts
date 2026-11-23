@@ -9,6 +9,8 @@ import { decodePalette, extractPalettes, paletteTarget } from './palettes.ts'
 describe('client palette mapping', () => {
   it('maps supported jobs, style, gender and color without mixing costume or expanded jobs', () => {
     expect(paletteTarget('data/palette/몸/초보자_남_12.pal')).toEqual({ kind: 'body', target: 'Novice_m', color: 12 })
+    expect(paletteTarget('data/palette/몸/하이프리스트_여_12.pal')).toEqual({ kind: 'body', target: 'High_Priest_f', color: 12 })
+    expect(paletteTarget('data/palette/몸/어세신크로스_남_12.pal')).toEqual({ kind: 'body', target: 'Assassin_Cross_m', color: 12 })
     expect(paletteTarget('data\\palette\\머리\\머리3_여_8.pal')).toEqual({ kind: 'head', target: 'head_3_f', color: 8 })
     expect(paletteTarget('data/palette/몸/바드_여_1.pal')).toBeNull()
     expect(paletteTarget('data/palette/몸/costume_1/초보자_남_1_1.pal')).toBeNull()

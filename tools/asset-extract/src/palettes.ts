@@ -31,7 +31,7 @@ export function paletteTarget(path: string): PaletteTarget | null {
     if (!style || !Number.isSafeInteger(Number(style[1]))) return null
     return { kind: 'head', target: `head_${Number(style[1])}_${gender}`, color }
   }
-  const job = JOBS.find((job) => job.sprite === match[2] && (job.only === undefined || job.only === gender))
+  const job = JOBS.find((job) => (job.palette ?? job.sprite) === match[2] && (job.only === undefined || job.only === gender))
   return job ? { kind: 'body', target: `${job.name}_${gender}`, color } : null
 }
 

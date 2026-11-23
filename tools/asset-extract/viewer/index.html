@@ -21,10 +21,17 @@
 <main>
   <h1>Sprite sheet viewer</h1>
   <p>Pick the <code>.json</code> and <code>.png</code> files of one or more extracted sprites (for example everything
-    in <code>assets-out/monsters</code>). Nothing is uploaded; the files are read in this page.</p>
+    in <code>assets-out/monsters</code>). For dyes also pick the player's <code>.indices.png</code> and matching
+    <code>.pal</code> files from <code>assets-out/palettes</code>. Nothing is uploaded.</p>
   <div class="row">
-    <input id="files" type="file" multiple accept=".json,.png">
+    <input id="files" type="file" multiple accept=".json,.png,.pal">
   </div>
+  <div class="row">
+    <label>Clothes dye <select id="bodyDye" disabled><option value="base">Default (SPR)</option></select></label>
+    <label>Hair dye <select id="hairDye" disabled><option value="base">Default (SPR)</option></select></label>
+  </div>
+  <p id="dyeInfo">Dyes need a matching palette and index mask; unsupported dyes stay unavailable.</p>
+  <p id="loadErrors" role="status"></p>
   <div class="row">
     <label>Sprite <select id="sprite"></select></label>
     <label>Action <select id="group"></select></label>
@@ -43,6 +50,7 @@
   <canvas id="stage" width="320" height="320"></canvas>
   <div id="info"></div>
 </main>
+<script src="palette.js"></script>
 <script>
 'use strict'
 // Drawing rules, the same ones the game's renderer has to follow:
@@ -53,6 +61,7 @@
 const DIRECTION_NAMES = ['0 south (front)', '1 south-west', '2 west', '3 north-west', '4 north (back)', '5 north-east',
   '6 east', '7 south-east']
 const sprites = new Map() // name -> { json, image }
+const palettes = new Map() // sheet name -> Map(color, original 1024 palette bytes)
 const $ = (id) => document.getElementById(id)
 const stage = $('stage')
 const ctx = stage.getContext('2d')
@@ -62,23 +71,84 @@ let frameStarted = 0
 
 $('files').addEventListener('change', async (event) => {
   const byBase = new Map()
+  const errors = []
   for (const file of event.target.files) {
-    const base = file.name.replace(/\.(json|png)$/i, '')
+    if (/\.pal$/i.test(file.name)) {
+      const target = SpritePalettes.file(file.name)
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      if (!target || bytes.length !== 1024) { errors.push(`${file.name}: unsupported palette name or size`); continue }
+      const colors = palettes.get(target.target) ?? new Map()
+      colors.set(String(target.color), bytes)
+      palettes.set(target.target, colors)
+      continue
+    }
+    const isMask = /\.indices\.png$/i.test(file.name)
+    const base = file.name.replace(/(\.indices)?\.(json|png)$/i, '')
     const pair = byBase.get(base) ?? {}
-    pair[file.name.toLowerCase().endsWith('.json') ? 'json' : 'png'] = file
+    pair[isMask ? 'mask' : file.name.toLowerCase().endsWith('.json') ? 'json' : 'png'] = file
     byBase.set(base, pair)
   }
   for (const [base, pair] of byBase) {
+    if (pair.mask && !pair.json && sprites.has(base)) {
+      sprites.get(base).mask = await createImageBitmap(pair.mask)
+    }
     if (!pair.json || !pair.png) continue
-    const json = JSON.parse(await pair.json.text())
-    if (!Array.isArray(json.sprites) || !Array.isArray(json.actions)) continue
-    sprites.set(base, { json, image: await createImageBitmap(pair.png) })
+    try {
+      const json = JSON.parse(await pair.json.text())
+      if (!Array.isArray(json.sprites) || !Array.isArray(json.actions)) continue
+      const image = await createImageBitmap(pair.png)
+      sprites.set(base, { json, image, original: image, mask: pair.mask ? await createImageBitmap(pair.mask) : null })
+    } catch (error) { errors.push(`${base}: ${error.message}`) }
   }
   fill($('sprite'), [...sprites.keys()].sort())
   const heads = [...sprites].filter(([, sprite]) => sprite.json.kind === 'head').map(([name]) => name).sort()
   fill($('head'), ['(none)', ...heads])
+  $('loadErrors').textContent = errors.join('; ')
   spriteChanged()
 })
+
+function pixels(image) {
+  const canvas = new OffscreenCanvas(image.width, image.height)
+  const context = canvas.getContext('2d', { willReadFrequently: true })
+  context.drawImage(image, 0, 0)
+  return context.getImageData(0, 0, image.width, image.height)
+}
+
+function dyeChoices(select, sprite) {
+  const colors = sprite ? palettes.get(sprite.json.name) : null
+  const compatible = sprite?.json.indexed && sprite.mask && sprite.mask.width === sprite.original.width && sprite.mask.height === sprite.original.height
+  const values = compatible && colors ? [...colors.keys()].sort((a,b) => Number(a)-Number(b)) : []
+  fill(select, ['base', ...values], ['Default (SPR)', ...values.map((color) => `Dye ${color}`)])
+  select.disabled = values.length === 0
+}
+
+function applyDye(sprite, color) {
+  if (!sprite) return
+  sprite.image = sprite.original
+  if (color === 'base' || !sprite.mask) return
+  const palette = palettes.get(sprite.json.name)?.get(color)
+  if (!palette) return
+  const base = pixels(sprite.original)
+  const mask = pixels(sprite.mask)
+  const colored = SpritePalettes.apply(base.data, mask.data, palette)
+  const canvas = new OffscreenCanvas(base.width, base.height)
+  const context = canvas.getContext('2d')
+  base.data.set(colored)
+  context.putImageData(base, 0, 0)
+  sprite.image = canvas
+}
+
+function refreshDyes() {
+  const sprite = current()
+  const body = sprite?.json.kind === 'body' ? sprite : null
+  const head = sprite?.json.kind === 'head' ? sprite : sprite?.json.kind === 'body' ? sprites.get($('head').value) : null
+  dyeChoices($('bodyDye'), body)
+  dyeChoices($('hairDye'), head)
+  applyDye(body, $('bodyDye').value)
+  applyDye(head, $('hairDye').value)
+  $('dyeInfo').textContent = `Clothes: ${$('bodyDye').disabled ? 'no compatible palette/index mask loaded' : $('bodyDye').selectedOptions[0].text}. ` +
+    `Hair: ${$('hairDye').disabled ? 'no compatible palette/index mask loaded' : $('hairDye').selectedOptions[0].text}.`
+}
 
 function fill(select, values, labels = values) {
   const before = select.value
@@ -91,6 +161,7 @@ function current() { return sprites.get($('sprite').value) }
 function spriteChanged() {
   const sprite = current()
   if (!sprite) return
+  refreshDyes()
   fill($('group'), [...new Set(sprite.json.actions.map((action) => action.group))])
   groupChanged()
 }
@@ -195,6 +266,9 @@ function draw(now) {
 }
 
 $('sprite').addEventListener('change', spriteChanged)
+$('head').addEventListener('change', refreshDyes)
+$('bodyDye').addEventListener('change', refreshDyes)
+$('hairDye').addEventListener('change', refreshDyes)
 $('group').addEventListener('change', groupChanged)
 $('direction').addEventListener('change', restart)
 $('play').addEventListener('click', () => {

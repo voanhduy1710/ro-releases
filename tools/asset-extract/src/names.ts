@@ -55,14 +55,15 @@ export class ClientNames {
   monster(wanted: Wanted): Resolved | Unresolved {
     const id = wanted.id ?? this.monsterIdByConstant.get(`JT_${wanted.aegisName.toUpperCase()}`)
     const fromTable = id === undefined ? undefined : this.monsterSpriteById.get(id)
+    // A .gr2 table entry is a model, even if a custom archive includes a dummy .gr2.spr Poring copy.
+    if (fromTable && /\.gr2$/i.test(fromTable)) {
+      return { reason: `the client draws it as a 3D model (${fromTable}); it has no sprite` }
+    }
     const hasSprite = (name: string): boolean =>
       this.grf.has(`${MONSTER_DIR}${name}.spr`) && this.grf.has(`${MONSTER_DIR}${name}.act`)
     if (fromTable && hasSprite(fromTable)) return { path: MONSTER_DIR + fromTable.toLowerCase(), via: 'client table' }
     const internal = wanted.aegisName.toLowerCase()
     if (hasSprite(internal)) return { path: MONSTER_DIR + internal, via: 'internal name' }
-    if (fromTable && /\.gr2$/i.test(fromTable)) {
-      return { reason: `the client draws it as a 3D model (${fromTable}); it has no sprite` }
-    }
     return {
       reason: fromTable
         ? `the client's table names sprite "${fromTable}" but the archives have no such sprite`
