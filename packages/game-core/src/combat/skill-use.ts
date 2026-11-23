@@ -31,6 +31,8 @@ export type SkillUse = {
   /** Auto Counter uses BF_NORMAL for card conditions (counterattack.cpp:12). */
   normal?: boolean
   defenseBeforeRatio?:boolean
+  /** A critical that still rolls its damage like a normal hit (Sharp Shooting drops BDMG_CRIT, battle.cpp:4173). */
+  plainCriticalRoll?:boolean
   hybridPhysical?:boolean
   /** Added after the MATK ratio and before gear/MDEF (Fire Pillar, battle.cpp:5999-6000). */
   magicFlatBonus?:number

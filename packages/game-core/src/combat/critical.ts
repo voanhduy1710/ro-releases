@@ -19,13 +19,14 @@ import type { Combatant } from '../state/types.ts'
  *
  * EXTENSION POINT (stage 5): doubled against a sleeping target (3063).
  */
-export function criticalChance(attacker: Combatant, defender: Combatant): number {
+export function criticalChance(attacker: Combatant, defender: Combatant, skill?: { bonus: number }): number {
   if (attacker.critical === 0) return 0
   let chance = attacker.critical
   if (attacker.kind === 'player') {
     const gear = attacker.bonuses
     chance += modifierFor(gear, 'critVsRace', defender.race) * 10
-    if (shootsAmmo(attacker.weapon.type)) {
+    // battle.cpp:3047: ammunition critical counts for normal attacks only (`!skill_id`).
+    if (skill === undefined && shootsAmmo(attacker.weapon.type)) {
       chance +=
         (bonusValue(gear, 'crit', 'ammo') + bonusValue(gear, 'critRanged', 'ammo') + bonusValue(gear, 'critRanged')) * 10
     }
@@ -33,6 +34,7 @@ export function criticalChance(attacker: Combatant, defender: Combatant): number
   const defenderIsPlayer = defender.kind === 'player'
   chance -= defender.stats.luk * (attacker.kind !== 'player' && defenderIsPlayer ? 3 : 2)
   if (defender.statuses.Sleep !== undefined) chance *= 2 // ref: battle.cpp:3063, before crit-defense gear.
+  if (skill !== undefined) chance += skill.bonus // ref: battle.cpp:3065-3147, the per-skill switch (Sharp Shooting +200).
   if (defenderIsPlayer) {
     const resisted = bonusValue(defender.bonuses, 'critDefense')
     if (resisted !== 0) chance = Math.trunc((chance * (100 - resisted)) / 100)

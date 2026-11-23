@@ -107,7 +107,7 @@ export function physicalDamageByHand(
   const fireBonus = isPlayer && attacker.statuses[STATUS.weaponElement] !== undefined
   const missed = opts.missed === true
   let plain = fireBonus && skill !== undefined && !missed ? baseDamage(attacker, defender, 'right', false, rng, data) : 0
-  let right = missed ? 0 : skill?.fixedDamage ?? baseDamage(attacker, defender, 'right', opts.critical, rng, data)
+  let right = missed ? 0 : skill?.fixedDamage ?? baseDamage(attacker, defender, 'right', opts.critical && skill?.plainCriticalRoll !== true, rng, data)
   let left = dualLeft ? baseDamage(attacker, defender, 'left', opts.critical, rng, data) : 0
   if (fireBonus && skill === undefined) plain = right
 
