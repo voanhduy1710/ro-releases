@@ -162,9 +162,14 @@ export function afterBossFight(run: Run, partyRun: PartyRun, enc: Encounter, won
  * `map` first. `map` null sends it home. Null when no route leads there.
  */
 function sendParty(draft: Draft, data: GameData, party: Party, map: string | null): Party | null {
-  const state = draft.state
-  const atMs = state.clockMs
+  const atMs = draft.state.clockMs
   const here = placeOf(party, atMs)
+  // A route must exist from wherever the party is, as setPartyMap checks before anything else.
+  const plan = map === null ? null : routeForParty(draft.state, data, party, here, map)
+  if (map !== null && plan === null) return null
+  // The fight is written back first, so that members who died in it count as down (stage 3 H2 order).
+  if (party.encounter !== null) writeBackPlayers(draft, party.encounter)
+  const state = draft.state
   const inTown = party.activity.kind !== 'travelling' && isTown(data, party.location)
   const town = map === null ? party.town : (townOf(data, map) ?? party.town)
   const someoneDown = party.members.some((id) => (state.characters[id]?.hp ?? 1) <= 0)
@@ -178,13 +183,10 @@ function sendParty(draft: Draft, data: GameData, party: Party, map: string | nul
           : { kind: 'restocking', doneAtMs: atMs + tuning.townServiceMs }
   } else if (map === null || someoneDown) {
     activity = travelling(routeToTown(data, here, town), 'town', atMs)
-  } else {
-    const plan = routeForParty(state, data, party, here, map)
-    if (plan === null) return null
+  } else if (plan !== null) {
     chargeRoute(draft, plan)
     activity = travelling(plan.route, 'map', atMs)
-  }
-  if (party.encounter !== null) writeBackPlayers(draft, party.encounter)
+  } else return null
   return { ...party, targetMap: map, town, location: here, activity, encounter: null }
 }
 

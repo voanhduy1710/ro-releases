@@ -93,6 +93,21 @@ describe('huntBoss and cancelBossHunt (stage 6 Task 3)', () => {
     expect(hunting.activity.arriveAtMs - start.clockMs).toBeLessThanOrEqual(travelMs(hunting.activity.route))
   })
 
+  it('a member who died in the running fight counts as down: the party goes to town first, no Kafra fee (merge review)', () => {
+    let state = knights(2)
+    for (let n = 0; n < 600 && party(state).encounter === null; n++) state = advance(state, data, 1_000).state
+    const enc = party(state).encounter
+    expect(enc).not.toBeNull()
+    if (enc === null) return
+    const fallen = { ...enc, players: enc.players.map((player) => (player.id === 'c2' ? { ...player, hp: 0 } : player)) }
+    state = { ...state, parties: { ...state.parties, p1: { ...party(state), encounter: fallen } } }
+    const sent = applyCommand(state, data, { kind: 'huntBoss', partyId: 'p1', key: PHREEONI_KEY, auto: false })
+    expect(sent.error).toBeNull()
+    expect(party(sent.state).activity).toMatchObject({ kind: 'travelling', to: 'town' })
+    expect(sent.state.characters.c2?.hp).toBe(0)
+    expect(sent.state.account.zeny).toBe(state.account.zeny)
+  })
+
   it('refuses an unknown party or boss, a bad auto flag, and a boss another party hunts', () => {
     const kinds = (state: GameState, command: Parameters<typeof applyCommand>[2]): string | undefined => applyCommand(state, data, command).error?.kind
     expect(kinds(start, { kind: 'huntBoss', partyId: 'p9', key: PHREEONI_KEY, auto: false })).toBe('unknownParty')
