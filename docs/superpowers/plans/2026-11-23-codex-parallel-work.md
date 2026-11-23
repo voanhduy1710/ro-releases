@@ -1,0 +1,34 @@
+# Parallel asset work — 2026-11-23
+
+Branch `codex-parallel`, created in `C:\rAthena` from `stage-3-first-playable` at `c9c0a12`.
+Claude's claim document was read without changing its checkout. This claims the asset slice of stage 6 Task 8,
+including the remaining-icon carry-over from stage 1, in the following implementation order.
+
+| # | Task | Files claimed | Acceptance |
+|---|---|---|---|
+| 1 | Stage 1 remaining icons / stage 6 Task 8 archive fallback | `tools/asset-extract/src/{paths,run,names,items,monsters,manifest}.ts`, `grf/grf-set.ts`, adjacent tests as needed | Standard archives retain priority; optional Trinity supplies only missing names; before/after coverage and residual gaps reported |
+| 2 | Stage 6 Task 8 indexed palette fidelity | `tools/asset-extract/src/sprite/{spr,types,sheet}.ts`, `write-sprite.ts`, adjacent tests | Retain source indexes separately from RGBA frames; alternate palettes change only indexed colors, preserve transparent index zero and true-color pixels |
+| 3 | Stage 6 Task 8 palette extraction | new `tools/asset-extract/src/palettes.ts` and tests; `players.ts`, `run.ts`, `manifest.ts`, `paths.ts` | Extract actual client palette files with explicit job/style/gender/color mapping; missing/corrupt entries reported; no guessed RGB replacement |
+| 4 | Stage 6 Task 8 viewer and art verification | `tools/asset-extract/viewer/index.html`, new viewer palette helper/tests if needed; results section here | Select hair/clothes dyes in viewer; unsupported dye stays visibly unavailable; verify local extraction and visual samples |
+
+Each task runs `pnpm typecheck` and full `pnpm test` before a local commit. No push, merge, Android build,
+asset commits or edits in Claude's folder. Source client files remain read-only. Generated work stays under
+ignored `assets-out/` and `.superpowers-*.log`.
+
+## Boundaries and merge risks
+
+- No `commands.ts`, `state/types.ts`, `tuning.ts`, save-version or companion edits. The game command/UI half of
+  `setLook` and `Character.clothesColor` remains for integration; this claim is extraction plus the existing viewer.
+- No baby jobs: roadmap A7 and stage 5 Global Constraints explicitly exclude them.
+- No second-job skill handlers claimed: stage 5 Tasks 6–11 require its unbuilt Tasks 1–4 and stage 4 party
+  targeting/support hooks. Registering partial/no-op handlers would incorrectly make those skills learnable.
+- Claude owns the listed roster, plans/presets, Kafra, storage/auto-sell, skip list, job changes, arrows/shop,
+  refine/cards/importer, bosses, boxes, companions, desktop shell and sync work; all are excluded here.
+- Expected merge risk: none of the implementation paths appear in Claude's claim list; only shared reporting
+  documents could conflict. This plan is independent of Claude's document and the stage 3 ledger.
+- ⚠️ Optional `Trinity.grf` stays below `rdata.grf` and `data.grf`, as the plan specifies. Auxiliary client dye
+  archives are used only as palette sources, with explicit provenance; absent palettes retain placeholders.
+
+## Results
+
+Claim committed before implementation. Results and observed counts will be appended per task.
