@@ -1,4 +1,4 @@
-Next: Hoàn thiện màn hình Character theo kế hoạch 8b.
+Next: Hoàn thiện tạo nhân vật và đổi nghề theo Task 9.
 Status: Implementing
 Goal: Hoàn thiện phần stage 3 có thể chạy và kiểm chứng tại máy này, không build Android hoặc xuất bản.
 Spec: docs/superpowers/plans/2026-11-20-stage-3-first-playable.md
@@ -11,7 +11,7 @@ Executor: Codex
 
 ## M1: Màn hình và tạo nhân vật
 - [done] Task 8b: Character, trang bị, kỹ năng và quy tắc; typecheck và 1.113 tests đạt. <!-- Executors: Codex -->
-- [todo] Task 8c: Storage, Map picker và More. <!-- Executors: Codex -->
+- [done] Task 8c: Storage, Map picker và More; typecheck và 1.113 tests đạt. <!-- Executors: Codex -->
 - [todo] Task 9: Kiểm chứng tạo nhân vật đã commit và nối đổi nghề. <!-- Executors: Codex -->
 
 ## M2: Lưu và cập nhật
@@ -20,6 +20,7 @@ Executor: Codex
 - [partial] Task 12: Android, phát hành và cài trên điện thoại bị bỏ qua theo yêu cầu.
 
 ## Evidence
+- Task 8c: 324 map; tên dễ đọc kèm mã trên toàn bộ UI; Look B cho danh sách. Dùng bảng tên dự phòng cho tới khi có client table; giữ bộ lọc đã bàn giao.
 - 2026-11-23: Nhận bàn giao toàn bộ thay đổi stage 3 chưa commit; giữ nguyên Z_prompt_typer.md, example save file.txt, assets-out và logs của chủ dự án.
 - 2026-11-23: Task 8b đã đối chiếu model với engine; pnpm typecheck và pnpm test đạt (104 files, 1.113 tests). Không có task-sync.mjs trong protocol đang cài; không khẳng định đồng bộ Workboard thành công.
 - Điểm bắt đầu: 81fcc5d; git sạch; Character vẫn là placeholder; tạo nhân vật đã có commit.

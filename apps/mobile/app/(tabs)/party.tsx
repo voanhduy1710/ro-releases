@@ -1,6 +1,11 @@
-import { PlaceholderScreen } from '../../src/screens/PlaceholderScreen.tsx'
+import { MapScreen } from '../../src/screens/map/MapScreen.tsx'
+import { LookScope } from '../../src/ui/look.tsx'
 
-/** Tab 2. Task 8c replaces this file's body with the map picker (`src/screens/map/…`). */
+/** Tab 2: the map picker, in the flat look chosen for lists. */
 export default function PartyTab() {
-  return <PlaceholderScreen title="Party" lines={['The map picker will be here: choose where the party farms, see the trip time, start the trip.']} />
+  return (
+    <LookScope surface="lists">
+      <MapScreen />
+    </LookScope>
+  )
 }

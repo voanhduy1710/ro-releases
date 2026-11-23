@@ -1,4 +1,7 @@
 import { assetIndex } from './asset-index.ts'
 
-/** The client's display name for a map (`prt_fild08` → its name), or the internal name when there is none. */
-export const mapDisplayName = assetIndex.mapDisplayName
+/** A map's readable name: the client's own table when extracted, else the hand-written table, else the internal name. */
+export function mapDisplayName(code: string): string {
+  const name = assetIndex.mapDisplayName(code)
+  return name === code ? code : `${name} (${code})`
+}

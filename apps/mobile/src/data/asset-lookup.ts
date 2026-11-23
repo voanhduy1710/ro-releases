@@ -1,4 +1,5 @@
 import type { SheetJson } from '@ro-idle/game-data'
+import { readableMapName } from './map-name-table.ts'
 
 /** What the generated index holds for one sprite sheet: the PNG's Metro asset id, and the JSON loaded on demand. */
 export interface GeneratedSheet {
@@ -78,6 +79,6 @@ export function createAssetIndex(assets: GeneratedAssets): AssetIndex {
     itemIcon: (itemId) => find(assets.items, String(itemId)),
     uiPiece: (name) => find(assets.ui, name),
     skillIcon: (aegisName) => find(assets.skillIcons, aegisName),
-    mapDisplayName: (map) => find(assets.mapNames, map) ?? map
+    mapDisplayName: (map) => find(assets.mapNames, map) ?? readableMapName(map) ?? map
   }
 }

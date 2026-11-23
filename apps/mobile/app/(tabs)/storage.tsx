@@ -1,6 +1,11 @@
-import { PlaceholderScreen } from '../../src/screens/PlaceholderScreen.tsx'
+import { StorageScreen } from '../../src/screens/storage/StorageScreen.tsx'
+import { LookScope } from '../../src/ui/look.tsx'
 
-/** Tab 4. Task 8c replaces this file's body with the Storage screen (`src/screens/storage/…`). */
+/** Tab 4: the shared storage and the shop, in the flat look chosen for lists. */
 export default function StorageTab() {
-  return <PlaceholderScreen title="Storage" lines={['The shared storage will be here: items and pieces, selling, and a shop to buy from.']} />
+  return (
+    <LookScope surface="lists">
+      <StorageScreen />
+    </LookScope>
+  )
 }

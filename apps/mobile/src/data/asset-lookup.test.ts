@@ -69,8 +69,7 @@ describe('asset index', () => {
     expect(index.mapDisplayName('no_such_map')).toBe('no_such_map')
   })
 
-  // The names come from `pnpm assets:extract tables`, which has not been run (or does not exist) yet.
-  it.skipIf(!existsSync(mapNamesPath))('shows a display name for a map', () => {
+  it('shows a display name for a map', () => {
     expect(index.mapDisplayName('prt_fild08')).not.toBe('prt_fild08')
   })
 
