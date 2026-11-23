@@ -5,6 +5,7 @@ import { bonusValue, modifierExactly } from '../equipment/bonus-set.ts'
 import { applyStatus } from './engine.ts'
 import { registerStatus, statusEntry } from './registry.ts'
 import { tuning } from '../tuning.ts'
+import './jobs/rogue.ts'
 
 /**
  * Breaking gear (`skill_break_equip`, reference/src/map/skill.cpp:1944-2050), shared by Over Thrust, Meltdown,
@@ -84,21 +85,5 @@ for (const name of Object.values(BROKEN)) registerStatus(name, {})
 // Chemical Protection: its effect is the skipped roll in breakEquip above (skill.cpp:1987-1989).
 for (const name of Object.values(PROTECTION)) registerStatus(name, {})
 
-// ref: status.cpp:10968-10979; battle.cpp:4366-4367. A stripped monster weapon lowers its attack by 25%.
-registerStatus('Stripweapon', {
-  start({ self }) { return [self.kind === 'player' ? 0 : 25] },
-  attackPercent(status) { return -(status.vals?.[0] ?? 0) }
-})
-// ref: status.cpp:10976-10979,6933-6934. A stripped monster armour lowers VIT by 40%; a monster's VIT defence
-// is its VIT and its magic defence INT + VIT / 2 (combat/monster.ts).
-registerStatus('Striparmor', {
-  start({ self }) { return [self.kind === 'player' ? 0 : 40] },
-  fighter(status, self) {
-    const percent = status.vals?.[0] ?? 0
-    if (percent === 0) return
-    const vit = self.stats.vit - Math.trunc((self.stats.vit * percent) / 100)
-    self.def2 = Math.max(0, self.def2 - (self.stats.vit - vit))
-    self.mdef2 = Math.max(0, self.mdef2 - (Math.trunc(self.stats.vit / 2) - Math.trunc(vit / 2)))
-    self.stats = { ...self.stats, vit }
-  }
-})
+// The strip statuses a Meltdown break puts on a monster (Stripweapon, Striparmor, Stripshield, Striphelm) are
+// registered once, with the Rogue strips, in statuses/jobs/rogue.ts.

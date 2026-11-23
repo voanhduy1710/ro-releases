@@ -20,6 +20,7 @@ import { statusEntry, type IncomingHit } from '../statuses/registry.ts'
 import { canBeTargeted, reveal } from './hiding.ts'
 import { ensemblePartner } from './performance.ts'
 import {disableSkill,runSkillHandler,skillDisabled} from './failure.ts'
+import {copiedLevel,plagiarize} from './plagiarism.ts'
 
 /**
  * The small skill pipeline: what a skill costs, how long its cast and its delay are, whether it can be used now,
@@ -152,9 +153,9 @@ export function aimOf(skill: Skill, action: SkillAction): 'self' | 'enemy' {
   return skill.targetType === 'Attack' || skill.targetType === 'Ground' ? 'enemy' : 'self'
 }
 
-/** The level at which the fighter knows a skill: learned, or lent by gear, whichever is higher. */
+/** The level at which the fighter knows a skill: learned, lent by gear or copied by Plagiarism, whichever is highest. */
 function knownLevel(character: Character, caster: Combatant, skillId: number): number {
-  return Math.max(character.skills[skillId] ?? 0, grantedSkillLevel(caster.bonuses, skillId))
+  return Math.max(character.skills[skillId] ?? 0, grantedSkillLevel(caster.bonuses, skillId), copiedLevel(character, skillId))
 }
 
 /**
@@ -379,6 +380,7 @@ export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boo
   const incoming:IncomingHit={sourceId:ctx.caster.id,amount:damage,kind:kind ?? (ctx.skill.type==='Magic'?'magic':ctx.skill.type==='Misc'?'misc':'weapon'),ranged:skillReachCells(ctx.skill,ctx.level,ctx.caster)>3,skillId:ctx.skill.id,blocked:false}
   hurt(ctx.step, ctx.caster, target, damage,incoming)
   damage=incoming.amount
+  plagiarize(ctx.step,target,ctx.skill.id,ctx.level,damage)
   ctx.emit({
     kind: 'skillDamage',
     atMs: ctx.nowMs,

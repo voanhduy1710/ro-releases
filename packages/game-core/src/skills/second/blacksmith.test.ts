@@ -123,8 +123,8 @@ describe('Blacksmith reference skills',()=>{
     expect(breakEquip(f.step,f.player,f.monster,['weapon','armor'],10000)).toEqual([])
     f.player.statuses={Meltdown:{level:1,endsAtMs:9999,vals:[100,70],sourceId:null,nextTickAtMs:null}}
     expect(breakEquip(f.step,f.player,f.monster,['weapon','armor'],10000)).toEqual(['weapon','armor'])
-    expect(f.monster.statuses.Stripweapon?.vals).toEqual([25])
-    expect(f.monster.statuses.Striparmor?.vals).toEqual([40])
+    expect(f.monster.statuses.Stripweapon?.vals).toEqual([0,25])
+    expect(f.monster.statuses.Striparmor?.vals).toEqual([0,40])
     // status.cpp:6933: VIT - 40%, and the VIT share of DEF2 / MDEF2 with it.
     const body={...f.monster,stats:{...f.monster.stats,vit:50},def2:50,mdef2:25}
     statusHandler('Striparmor')!.fighter!(f.monster.statuses.Striparmor!,body)

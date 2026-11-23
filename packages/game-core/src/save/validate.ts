@@ -126,10 +126,22 @@ function characterProblem(character: unknown, path: string, id: string): string 
     fields(character, path, CHARACTER) ??
     sameId(character, path, id) ??
     fields(get(character, 'stats'), `${path}.stats`, STATS) ??
-    statusesProblem(get(character, 'statuses'), `${path}.statuses`)
+    statusesProblem(get(character, 'statuses'), `${path}.statuses`) ??
+    copiedSkillProblem(get(character, 'copiedSkill'), `${path}.copiedSkill`)
   if (problem !== null) return problem
   const rules = skillRulesProblem(get(character, 'skillRules'))
   return rules === null ? null : `${path}.skillRules: ${rules}`
+}
+
+/** `Character.copiedSkill`: absent, null, or a positive skill id at a level from 1 to 10 (Plagiarism's highest). */
+function copiedSkillProblem(copied: unknown, path: string): string | null {
+  if (copied === undefined || copied === null) return null
+  const problem = fields(copied, path, { skillId: 'number', level: 'number' })
+  if (problem !== null) return problem
+  const skillId = get(copied, 'skillId'), level = get(copied, 'level')
+  if (!Number.isSafeInteger(skillId) || (skillId as number) < 1) return `${path}.skillId: expected a positive skill id`
+  if (!Number.isSafeInteger(level) || (level as number) < 1 || (level as number) > 10) return `${path}.level: expected a whole level from 1 to 10`
+  return null
 }
 
 function statusesProblem(statuses: unknown, path: string): string | null {

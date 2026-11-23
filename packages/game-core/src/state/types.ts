@@ -127,6 +127,11 @@ export type Character = {
   skillRules: SkillRule[]
   restock: RestockRule[]
   partyId: PartyId | null
+  /**
+   * The skill Plagiarism copied last (skill.cpp:2534-2600), usable up to the Plagiarism level. Absent or null:
+   * nothing copied. Optional, so saves written before stage 5 stay valid (`normalizeCopiedSkills` tidies it).
+   */
+  copiedSkill?: { skillId: number; level: number } | null
 }
 
 /** A place on the character. Unlike `EquipSlot`, the two accessory places are told apart. */

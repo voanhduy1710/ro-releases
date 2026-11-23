@@ -4,6 +4,7 @@ import type { Rng } from '../rng.ts'
 import '../skills/all.ts'
 import { aimOf, skillProblem, skillReachCells } from '../skills/pipeline.ts'
 import { skillHandler } from '../skills/registry.ts'
+import { copiedLevel } from '../skills/plagiarism.ts'
 import type { Character, Combatant, Encounter, RuleAction, RuleCondition, SkillRule } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import {statusBlocks} from '../statuses/engine.ts'
@@ -113,7 +114,7 @@ export function engageRangeCells(character: Character, actor: Combatant, data: G
     const action = rule.then
     if (action.kind !== 'skill' || skillHandler(action.skillId) === undefined) continue
     const skill = data.skill(action.skillId)
-    if (skill === undefined || aimOf(skill, action) !== 'enemy' || (character.skills[skill.id] ?? 0) < action.level) continue
+    if (skill === undefined || aimOf(skill, action) !== 'enemy' || Math.max(character.skills[skill.id] ?? 0, copiedLevel(character, skill.id)) < action.level) continue
     cells = Math.max(cells, skillReachCells(skill, action.level, actor))
   }
   return Math.min(cells, tuning.engageMaxCells)

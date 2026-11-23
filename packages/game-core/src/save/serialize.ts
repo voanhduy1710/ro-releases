@@ -4,6 +4,7 @@ import type { Migrations } from './migrate.ts'
 import { packText, unpackText } from './pack.ts'
 import { shapeProblem } from './validate.ts'
 import { migrateStatusFields } from './migrate-status-fields.ts'
+import { normalizeCopiedSkills } from './normalize-copied-skill.ts'
 
 /** Why a save text could not be read. */
 export type SaveError = 'notBase64' | 'notGzip' | 'notJson' | 'newerVersion' | 'invalid'
@@ -39,7 +40,7 @@ export function parseSave(text: string, table: Migrations = migrations): ParseSa
   const migrated = migrate(raw, table)
   if ('error' in migrated) return migrated
   // Temporary parallel-branch seam: integration will move this into the reserved v3 -> v4 migration.
-  const normalized = migrateStatusFields(migrated.value)
+  const normalized = normalizeCopiedSkills(migrateStatusFields(migrated.value))
   const problem = shapeProblem(normalized)
   if (problem !== null) return { error: 'invalid', detail: problem }
   return { state: normalized as GameState }
