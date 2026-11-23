@@ -35,6 +35,9 @@ export function hitChance(attacker: Combatant, defender: Combatant, change: HitC
   if (attacker.kind === 'player' && shootsAmmo(attacker.weapon.type)) chance += bonusValue(attacker.bonuses, 'hit', 'ammo')
   if (change.percent !== undefined) chance += Math.trunc((chance * change.percent) / 100)
   if (change.points !== undefined) chance += change.points
+  // ref: battle.cpp:3301-3305. Weaponry Research's hidden bonus: + 2% of the chance per level.
+  const research = attacker.kind === 'player' ? (attacker.skills?.[107] ?? 0) : 0
+  if (research > 0) chance += Math.trunc((chance * 2 * research) / 100)
   return Math.min(Math.max(chance, MIN_HIT_CHANCE), MAX_HIT_CHANCE)
 }
 

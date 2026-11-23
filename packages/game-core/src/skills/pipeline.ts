@@ -98,7 +98,22 @@ export function skillCost(skill: Skill, level: number, caster?: Combatant): { sp
       sp=Math.max(0,Math.min(32767,sp))
     }
   }
-  return {sp,hp,zeny:skill.requires.zenyCost[at] ?? 0}
+  let zeny=skill.requires.zenyCost[at] ?? 0
+  // ref: skill.cpp:9960-9967. Pre-renewal Unfair Trick (Dubious Salesmanship) takes 10% off Mammonite's zeny.
+  if(skill.id===SKILL.MC_MAMMONITE && caster?.kind==='player' && (caster.skills?.[1012] ?? 0)>0) zeny-=Math.trunc(zeny*10/100)
+  return {sp,hp,zeny}
+}
+
+/**
+ * The items one use needs. Potion Pitcher, Slim Potion Pitcher and Plant Cultivation take only the item at index
+ * `level % 11 - 1` of their list (skill.cpp:9871-9879); others take every item listed for the level.
+ */
+export function requiredItems(skill: Skill, level: number): Skill['requires']['items'] {
+  if (skill.aegisName==='AM_POTIONPITCHER'||skill.aegisName==='CR_SLIMPITCHER'||skill.aegisName==='CR_CULTIVATION') {
+    const item=skill.requires.items[level%11-1]
+    return item===undefined?[]:[item]
+  }
+  return skill.requires.items.filter(item=>item.level===null||item.level===level)
 }
 
 /** db/pre-re/item_group_db.yml:4963-4976 (IG_GEMSTONE): Yellow, Red and Blue Gemstone. */
@@ -182,7 +197,7 @@ export function skillProblem(
   const spheres=requires.spiritSphereCost[level-1] ?? 0
   if ((caster.spheres ?? 0)<(spheres<0?1:spheres)) return 'spheres'
   if (requires.statuses.some(name=>!hasStatus(caster,name))) return 'status'
-  if (requires.items.some(item=>(item.level===null||item.level===level) && (character.carried[item.itemId] ?? 0)<itemNeed(caster,skill,item.itemId,item.amount))) return 'item'
+  if (requiredItems(skill,level).some(item=>(character.carried[item.itemId] ?? 0)<itemNeed(caster,skill,item.itemId,item.amount))) return 'item'
   const hpLimit=requires.maxHpTrigger[level-1] ?? 0
   if (hpLimit>0 && Math.trunc(caster.hp*100/caster.maxHp)>hpLimit) return 'hp'
   if (requires.state==='Shield' && (character.equipment.leftHand===undefined || character.equipment.leftHand===character.equipment.rightHand || caster.leftWeapon!==null)) return 'state'
@@ -298,7 +313,7 @@ function landSkill(
   if (cost.zeny > 0) world.spendZeny(cost.zeny)
   const spheres=skill.requires.spiritSphereCost[cast.level-1] ?? 0
   if(spheres!==0) caster.spheres=spheres<0?0:(caster.spheres ?? 0)-spheres
-  for(const item of skill.requires.items) if(item.level===null||item.level===cast.level){const amount=itemNeed(caster,skill,item.itemId,item.amount);if(amount>0)world.takeCarried(caster.id,item.itemId,amount)}
+  for(const item of requiredItems(skill,cast.level)){const amount=itemNeed(caster,skill,item.itemId,item.amount);if(amount>0)world.takeCarried(caster.id,item.itemId,amount)}
   const cooldown = skill.cooldown[cast.level - 1] ?? 0
   if (cooldown > 0) caster.cooldowns = { ...caster.cooldowns, [skill.id]: atMs + cooldown }
   step.events?.push({

@@ -7,6 +7,10 @@ export const tuning = {
   rentalsFree: true,
   /** Plan default for fights without coordinates: Water Ball does not require water cells. */
   waterBallNeedsWater: false,
+  /** Plan default: the cart counts as full (max_cart_weight, player.conf:140) for Cart Revolution / Termination. */
+  cartAlwaysFull: true,
+  /** Plan default: broken player gear (Over Thrust, Meltdown-like breaks) repairs itself when the party next rests. */
+  gearRepairsAtRest: true,
   /** Plan default, same split as pre-renewal battle_range_type and stage-4 rows. */
   frontLineMaxCells: 3,
   /** Plan defaults: radius 0 covers one ally, 1 one row, 2 or more the party. */

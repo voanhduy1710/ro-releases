@@ -110,6 +110,8 @@ export function physicalDamageByHand(
   let right = missed ? 0 : skill?.fixedDamage ?? baseDamage(attacker, defender, 'right', opts.critical && skill?.plainCriticalRoll !== true, rng, data)
   let left = dualLeft ? baseDamage(attacker, defender, 'left', opts.critical, rng, data) : 0
   if (fireBonus && skill === undefined) plain = right
+  // ref: battle.cpp:4228-4231. Pre-renewal Acid Terror ignores DEF but takes the target's VIT defence off its base.
+  if (skill?.skillId === 230 && !missed) right -= defender.def2
 
   const earlyDefense=skill?.defenseBeforeRatio===true?rollDefense(attacker,defender,rng):undefined
   if(earlyDefense!==undefined)right=applyDefense(right,earlyDefense,'reduce')
@@ -122,7 +124,7 @@ export function physicalDamageByHand(
     right = addPercent(right, -modifierFor(defender.bonuses, 'damageReductionFromSkill', skill.skillId))
   }
   // Statuses that change attack by a percentage: Provoke on the attacker (`battle_attack_sc_bonus`, 4573-4574).
-  const noMastery=skill?.skillId===251||skill?.skillId===480||skill?.skillId===368
+  const noMastery=skill?.skillId===251||skill?.skillId===480||skill?.skillId===368||skill?.skillId===230
   const attackPercent = skill?.skillId===397||noMastery?100:attackPercentOf(attacker)
   if (attackPercent !== 100) {
     right = Math.trunc((right * attackPercent) / 100)
@@ -192,8 +194,14 @@ export function physicalDamageByHand(
   if (fireBonus && !attack.ignoreElement && !flags.includes('IgnoreAtkCard') && (right > 0 || left > 0)) {
     right += Math.trunc((Math.max(elementFix(plain, 'Fire', defender, data), 0) * MAGNUM_BONUS_PERCENT) / 100)
   }
-  // EXTENSION POINT (stage 5): Star Crumb and Spirit Sphere damage (3709-3717), then Weaponry Research and Hilt
-  // Binding (5723-5728) are added here. They ignore the element table and count even when the attack misses.
+  // EXTENSION POINT (stage 5): Star Crumb and Spirit Sphere damage (3709-3717) are added here.
+  // ref: battle.cpp:5720-5728. Weaponry Research (+2 per level) and Hilt Binding (+4, not for Cart Revolution)
+  // add flat attack after the element table.
+  if (isPlayer && rightHanded) {
+    const flat = 2 * (attacker.skills?.[107] ?? 0) + (skill?.skillId !== 153 && (attacker.skills?.[105] ?? 0) > 0 ? 4 : 0)
+    right += flat
+    if (dualLeft) left += flat
+  }
 
   // 7. The attacker's gear and cards (5741).
   if (isPlayer && !flags.includes('IgnoreAtkCard')) {
@@ -310,9 +318,11 @@ function baseDamage(
   rng: Rng,
   data: GameData
 ): number {
+  // ref: battle.cpp:2566-2567. Maximize Power raises the minimum to the maximum (no roll), as for a critical.
+  const maximize = statusEntry(attacker.statuses, 'Maximizepower') !== undefined
   if (attacker.kind !== 'player') {
     const min = Math.min(attacker.atkMin, attacker.atkMax)
-    return roll(min, attacker.atkMax, critical, rng) + attacker.baseAtk
+    return roll(min, attacker.atkMax, critical || maximize, rng) + attacker.baseAtk
   }
 
   const weapon = hand === 'right' ? attacker.weapon : (attacker.leftWeapon ?? BARE_FIST)
@@ -328,7 +338,7 @@ function baseDamage(
       if (min > max) max = min
     }
   }
-  let damage = roll(min, max, critical, rng)
+  let damage = roll(min, max, critical || maximize, rng)
 
   const arrowAtk = attacker.arrowAtk ?? 0
   if (shooting && arrowAtk > 0) damage += critical ? arrowAtk : rng.int(0, arrowAtk - 1)

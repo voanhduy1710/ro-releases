@@ -62,7 +62,7 @@ export function wornPieces(character: Character, state: GameState, data: GameDat
     if (pieceId === undefined || seen.has(pieceId)) continue
     const piece = state.account.storage.pieces[pieceId]
     const item = piece === undefined ? undefined : data.item(piece.itemId)
-    if (piece === undefined || item === undefined) continue
+    if (piece === undefined || item === undefined || isBroken(character, slot, item)) continue
     seen.add(pieceId)
     const cards = piece.cards.map((id) => data.item(id)).filter((card) => card !== undefined)
     worn.push({ slot, piece, item, cards, source: sourceOf(slot, item, pieceId, character) })
@@ -72,6 +72,17 @@ export function wornPieces(character: Character, state: GameState, data: GameDat
     worn.push({ slot: 'ammo', piece: { id: AMMO_PIECE_ID, itemId: ammo.id, refine: 0, cards: [] }, item: ammo, cards: [], source: 'ammo' })
   }
   return worn
+}
+
+/**
+ * A piece broken in a fight (statuses/gear-break.ts) is not worn until it is repaired, as the reference unequips
+ * it (skill.cpp:2014-2040); stage 5 plan default `gearRepairsAtRest`.
+ */
+function isBroken(character: Character, slot: WornSlot, item: Item): boolean {
+  const statuses = character.statuses
+  if (slot === 'rightHand' || slot === 'leftHand') return statuses[item.type === 'Weapon' ? 'BrokenWeapon' : 'BrokenShield'] !== undefined
+  if (slot === 'armor') return statuses.BrokenArmor !== undefined
+  return slot === 'headTop' && statuses.BrokenHelm !== undefined
 }
 
 /** Id of the made-up piece that stands for the ammunition in use; no real piece has it (theirs are `i1`, `i2` …). */

@@ -19,6 +19,7 @@ import { monsterFighters, pickEncounter } from './spawn.ts'
 import { arrive, goToTown, lookForNextFight, serveInTown } from './trips.ts'
 import { writeBackPlayers } from './write-back.ts'
 import {nextPartyStatusAt,tickPartyStatuses} from './party-statuses.ts'
+import {repairGear} from '../statuses/gear-break.ts'
 
 export type AdvanceOptions = {
   /**
@@ -267,6 +268,8 @@ function beginRest(run: Run, partyRun: PartyRun, atMs: number): boolean {
 
   party.activity = { kind: 'resting', sinceMs: atMs, nextTickAtMs: firstRestTickAt(atMs) }
   for (const character of sitters) {
+    const repaired = repairGear(character)
+    if (repaired !== character) putCharacter(run.draft, repaired)
     partyRun.events?.push({ kind: 'sat', atMs, partyId: party.id, characterId: character.id, hp: character.hp, sp: character.sp })
   }
   return true
