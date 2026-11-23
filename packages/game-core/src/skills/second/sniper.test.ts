@@ -79,7 +79,8 @@ describe('Sniper reference skills',()=>{
     expect(attackPercentOf(f.player)).toBe(120)
     expect(f.player.stats.str).toBe(before.str+5)
     expect(f.player.hit-before.hit).toBe(30+5)
-    expect(f.player.critical-before.critical).toBeGreaterThanOrEqual(100)
+    // +100 (status.cpp:11631) plus LUK 1 -> 6: trunc(60/3)-trunc(10/3)=17 (status.cpp critical from LUK).
+    expect(f.player.critical-before.critical).toBe(117)
     f.player.baseAtk=0;f.player.weapon={atk:100,level:1,type:'Bow',element:'Neutral',refine:0}
     f.player.stats={...f.player.stats,dex:150}
     skillHandler(1009)!.use(f.context('HT_PHANTASMIC',1))

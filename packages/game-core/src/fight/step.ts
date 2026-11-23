@@ -248,7 +248,7 @@ function normalAttack(step: FightStep, actor: Combatant, target: Combatant): voi
     killed
   })
   // skill_additional_effect (skill.cpp:1290-1360): a connecting normal attack on a living target (auto Blitz Beat).
-  if (!killed && !incoming.blocked && (attack.outcome === 'hit' || attack.outcome === 'critical')) runNormalHitEffects(step, actor, target)
+  if (!killed && actor.hp > 0 && !incoming.blocked && (attack.outcome === 'hit' || attack.outcome === 'critical')) runNormalHitEffects(step, actor, target)
   // Whoever was attacking a dead fighter turns to someone else, and the dead one attacks nobody.
   if (killed) reportDeath(step, target)
 }
