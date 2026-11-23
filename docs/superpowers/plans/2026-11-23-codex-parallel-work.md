@@ -47,3 +47,15 @@ Claim committed before implementation. Results and observed counts will be appen
 - `pnpm typecheck` passed; full tests: **1,180 / 118 files**, 79.95 seconds. The Trinity-only regression was
   observed failing before implementation and passes after it. Local extraction outputs remain ignored under
   `tools/asset-extract/assets-out/{standard-audit,fallback-audit}`.
+
+### Task 2: indexed palette fidelity
+
+- Player/head extraction retains the original SPR palette slots and emits a same-size `*.indices.png` mask
+  alongside the existing RGBA sheet. Its red channel is the original slot, alpha 255 means indexed, and alpha
+  zero means true-color/padding. Sheet rectangles and animation metadata are unchanged.
+- SPR decoding accepts an alternate 1,024-byte palette. Index zero always remains transparent, even if the
+  replacement palette gives it a color; true-color frames retain their pixels and alpha.
+- Duplicate RGB colors at different indexes remain distinct. This prevents the irreversible color-matching
+  error a recolor of the old RGBA-only sheet would introduce. Monster output does not gain unused mask files.
+- Both decoder and packed-sheet regressions failed before implementation, then passed. `pnpm typecheck`
+  passed; full tests: **1,182 / 119 files**, 102.83 seconds. Task 1 commit: `03392ae`.

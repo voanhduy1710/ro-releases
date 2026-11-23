@@ -33,6 +33,8 @@ describe('decodeSpr', () => {
     const spr = decodeSpr(file)
     expect(spr.version).toBe(0x201)
     expect(spr.frames).toHaveLength(1)
+    expect([...spr.frames[0]!.indices!]).toEqual([5, 0, 0, 0, 7, 0])
+    expect(spr.palette).toEqual(testPalette())
     const pixels = [...spr.frames[0]!.rgba]
     expect(pixels).toEqual([
       ...[5, 10, 250, 255], ...[0, 0, 0, 0], ...[0, 0, 0, 0],
@@ -50,6 +52,21 @@ describe('decodeSpr', () => {
       testPalette()
     ])
     expect([...decodeSpr(file).frames[0]!.rgba]).toEqual([0, 0, 0, 0, 9, 18, 246, 255])
+  })
+
+  it('recolors indexed pixels only and keeps transparent index zero with an alternate palette', () => {
+    const file = Buffer.concat([
+      Buffer.from('SP'), Buffer.from([0, 2]), uint16(1, 1),
+      uint16(2, 1), Buffer.from([0, 9]),
+      uint16(1, 1), Buffer.from([128, 30, 20, 10]), testPalette()
+    ])
+    const alternate = Buffer.alloc(1024, 123)
+    const base = decodeSpr(file)
+    const dyed = decodeSpr(file, alternate)
+    expect([...dyed.frames[0]!.rgba]).toEqual([0, 0, 0, 0, 123, 123, 123, 255])
+    expect(dyed.frames[0]!.indices).toEqual(base.frames[0]!.indices)
+    expect(dyed.frames[1]!.rgba).toEqual(base.frames[1]!.rgba)
+    expect(() => decodeSpr(file, Buffer.alloc(1000))).toThrow(/1024/)
   })
 
   it('turns true-colour frames the right way up and into R, G, B, A order', () => {

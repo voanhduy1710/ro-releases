@@ -8,7 +8,7 @@ const PALETTE_BYTES = 1024
  * Layout: `SP`, version (minor byte, major byte), uint16 indexed frame count, from version 2.0 a uint16 true-colour
  * frame count, the frames, and from version 1.1 a 256-colour palette in the last 1024 bytes of the file.
  */
-export function decodeSpr(file: Buffer): SprFrames {
+export function decodeSpr(file: Buffer, alternatePalette?: Buffer): SprFrames {
   if (file.toString('latin1', 0, 2) !== 'SP') throw new Error('not a SPR file')
   const version = file.readUInt8(3) * 256 + file.readUInt8(2)
   if (version < 0x100 || version > 0x201) throw new Error(`SPR version 0x${version.toString(16)} is not supported`)
@@ -19,7 +19,8 @@ export function decodeSpr(file: Buffer): SprFrames {
 
   const hasPalette = version >= 0x101
   if (hasPalette && file.length < position + PALETTE_BYTES) throw new Error('SPR file is too short for its palette')
-  const palette = hasPalette ? file.subarray(file.length - PALETTE_BYTES) : grayPalette()
+  if (alternatePalette !== undefined && alternatePalette.length !== PALETTE_BYTES) throw new Error('SPR palette must contain exactly 1024 bytes')
+  const palette = alternatePalette ?? (hasPalette ? file.subarray(file.length - PALETTE_BYTES) : grayPalette())
 
   const frames: RgbaImage[] = []
   for (let index = 0; index < indexedCount; index++) {
@@ -37,7 +38,7 @@ export function decodeSpr(file: Buffer): SprFrames {
       if (indexes.length !== width * height) throw new Error(`SPR frame ${index} is cut short`)
       position += width * height
     }
-    frames.push({ width, height, rgba: applyPalette(indexes, palette) })
+    frames.push({ width, height, rgba: applyPalette(indexes, palette), indices: Buffer.from(indexes) })
   }
 
   for (let index = 0; index < rgbaCount; index++) {
@@ -51,7 +52,7 @@ export function decodeSpr(file: Buffer): SprFrames {
     frames.push({ width, height, rgba: flipAbgr(stored, width, height) })
   }
 
-  return { version, indexedCount, rgbaCount, frames }
+  return { version, indexedCount, rgbaCount, frames, palette: Buffer.from(palette) }
 }
 
 /** Version 2.1 packs runs of palette index 0: a zero byte is followed by the length of the run. */
