@@ -7,7 +7,9 @@ import type { GameData } from '../data/game-data.ts'
 import { bonusValue, grantedSkillLevel, modifierExactly } from '../equipment/bonus-set.ts'
 import { inReach } from '../fight/approach.ts'
 import { hurt, reportDeath } from '../fight/damage.ts'
+import { onCastStart, onMonsterHit } from '../fight/monster-target.ts'
 import { startStatus } from '../fight/status-changes.ts'
+import { hasArrived } from '../fight/focus.ts'
 import { isOnPlayerSide, pickTarget } from '../fight/targeting.ts'
 import type { FightStep } from '../fight/world.ts'
 import type { Character, Combatant, CombatantStatus, Encounter, RuleAction } from '../state/types.ts'
@@ -89,8 +91,12 @@ export function skillReachCells(skill: Skill, level: number, caster: Combatant):
   return reach
 }
 
-/** Whom a rule's skill goes at: what the rule says, else the enemy for attack and ground skills and oneself for the rest. */
-export function aimOf(skill: Skill, action: SkillAction): 'self' | 'enemy' {
+/**
+ * Whom a rule's skill goes at: what the rule says, else the enemy for attack and ground skills and oneself for the
+ * rest. A skill used on oneself only (Angelus, whose effect covers the party) aimed at an ally goes at oneself.
+ */
+export function aimOf(skill: Skill, action: SkillAction): 'self' | 'enemy' | 'ally' {
+  if (action.target === 'ally' && skill.targetType === 'Self') return 'self'
   if (action.target !== undefined) return action.target
   return skill.targetType === 'Attack' || skill.targetType === 'Ground' ? 'enemy' : 'self'
 }
@@ -103,7 +109,8 @@ function knownLevel(character: Character, caster: Combatant, skillId: number): n
 /**
  * Why the fighter cannot start this skill now, as one word; null when it can. These are the checks of
  * `skill_check_condition_castbegin` (skill.cpp:9300-9520) that have a meaning here: known, in this version, SP,
- * HP, zeny, weapon and ammunition, weight, cooldown, and a target in reach.
+ * HP, zeny, weapon and ammunition, weight, cooldown, and a target in reach. A skill aimed at an ally goes at the
+ * living player fighter `allyId`; allies are always within reach (positions are abstract).
  */
 export function skillProblem(
   character: Character,
@@ -112,6 +119,7 @@ export function skillProblem(
   enc: Encounter,
   data: GameData,
   zeny: number,
+  allyId: string | null = null,
   castTarget?: Combatant
 ): string | null {
   const skill = data.skill(action.skillId)
@@ -135,7 +143,13 @@ export function skillProblem(
     if (ammo === undefined || ammo.ammoType === null || !requires.ammo.includes(ammo.ammoType)) return 'ammo'
   }
 
-  if (aimOf(skill, action) === 'self') return null
+  const aim = aimOf(skill, action)
+  if (aim === 'self') return null
+  if (aim === 'ally') {
+    const ally = allyId === null ? undefined : enc.players.find((player) => player.id === allyId)
+    if (ally === undefined || ally.hp <= 0) return 'noTarget'
+    return handler.usableOn !== undefined && !handler.usableOn(caster, ally) ? 'wrongTarget' : null
+  }
   const target = castTarget ?? pickTarget(enc, caster)
   if (target === null) return 'noTarget'
   if (handler.usableOn !== undefined && !handler.usableOn(caster, target)) return 'wrongTarget'
@@ -144,12 +158,14 @@ export function skillProblem(
 
 /**
  * The fighter starts a skill at `step.atMs`: a skill with a cast time lands when the cast ends (the fighter's
- * entry in `Encounter.next`), one without lands at once. The caller has checked `skillProblem`.
+ * entry in `Encounter.next`), one without lands at once. The caller has checked `skillProblem` (with the same
+ * `allyId` for a skill aimed at an ally). A monster a cast is aimed at may turn to the caster (`onCastStart`).
  */
-export function beginSkill(step: FightStep, caster: Combatant, character: Character, action: SkillAction): void {
+export function beginSkill(step: FightStep, caster: Combatant, character: Character, action: SkillAction, allyId: string | null = null): void {
   const skill = step.data.skill(action.skillId)
   if (skill === undefined) return
-  const targetId = aimOf(skill, action) === 'self' ? caster.id : (pickTarget(step.enc, caster)?.id ?? caster.id)
+  const aim = aimOf(skill, action)
+  const targetId = aim === 'self' ? caster.id : aim === 'ally' ? (allyId ?? caster.id) : (pickTarget(step.enc, caster)?.id ?? caster.id)
   const castMs = castMsOf(caster, skill, action.level)
   const cast = { skillId: skill.id, level: action.level, targetId, startedAtMs: step.atMs }
   if (castMs <= 0) {
@@ -158,6 +174,8 @@ export function beginSkill(step: FightStep, caster: Combatant, character: Charac
   }
   caster.casting = cast
   step.enc.next[caster.id] = step.atMs + castMs
+  const aimedAt = step.enc.monsters.find((monster) => monster.id === targetId)
+  if (aimedAt !== undefined && isOnPlayerSide(step.enc, caster)) onCastStart(step, aimedAt, caster.id)
   step.events?.push({
     kind: 'castStart',
     atMs: step.atMs,
@@ -198,7 +216,8 @@ function landSkill(
   const world = step.world
   const selfAimed = cast.targetId === caster.id
   const target = selfAimed ? caster : (enc.monsters.find((m) => m.id === cast.targetId) ?? enc.players.find((p) => p.id === cast.targetId))
-  const action: SkillAction = { kind: 'skill', skillId: cast.skillId, level: cast.level, target: selfAimed ? 'self' : 'enemy' }
+  const onAlly = !selfAimed && target !== undefined && isOnPlayerSide(enc, target) === isOnPlayerSide(enc, caster)
+  const action: SkillAction = { kind: 'skill', skillId: cast.skillId, level: cast.level, target: selfAimed ? 'self' : onAlly ? 'ally' : 'enemy' }
 
   const freeAt = Math.max(cast.startedAtMs + caster.attackMotionMs + FASTEST_SWING_MS, cast.startedAtMs + MIN_SKILL_DELAY_MS)
   const failed =
@@ -207,7 +226,7 @@ function landSkill(
     world === null ||
     target === undefined ||
     target.hp <= 0 ||
-    skillProblem(character, caster, action, enc, data, world.zeny(), target) !== null
+    skillProblem(character, caster, action, enc, data, world.zeny(), onAlly ? target.id : null, onAlly ? undefined : target) !== null
   if (failed) {
     enc.next[caster.id] = Math.max(freeAt, atMs)
     step.events?.push({ kind: 'castCancel', atMs, partyId: step.partyId, sourceId: caster.id, skillId: cast.skillId })
@@ -255,7 +274,7 @@ function landSkill(
 /** The living fighters on the other side from the caster: whom an area skill hits (design 6.2: every monster in the fight). */
 export function enemiesOf(ctx: SkillContext): Combatant[] {
   const side = isOnPlayerSide(ctx.enc, ctx.caster) ? ctx.enc.monsters : ctx.enc.players
-  return side.filter((fighter) => fighter.hp > 0)
+  return side.filter((fighter) => fighter.hp > 0 && hasArrived(fighter, ctx.nowMs))
 }
 
 /** The skill's attacking element at the level used; `Weapon` is the element of what the caster holds or shoots. */
@@ -285,6 +304,10 @@ function reportDamage(ctx: SkillContext, target: Combatant, hit: boolean, damage
     killed: target.hp <= 0
   })
   reportDeath(ctx.step, target)
+  // A monster that lives through a skill that connected may turn to the member who used it (stage 4 Task 2); a miss
+  // or a hit of no damage raises no attacked event (battle.cpp:345-362, 6763-6767).
+  const connected = hit && damage > 0
+  if (connected && target.hp > 0 && target.kind === 'monster' && isOnPlayerSide(ctx.enc, ctx.caster)) onMonsterHit(ctx.step, target, ctx.caster.id, 'other')
 }
 
 /**

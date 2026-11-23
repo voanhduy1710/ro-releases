@@ -32,13 +32,50 @@ export type SimOptions = {
   seed: number
   expRate: number
   dropRate: number
+  /**
+   * Path of a party file (`--party`): a JSON object `{ "members": [ {...}, ... ] }` whose members each hold the
+   * character options of the command line without their dashes (`{ "job": "Knight", "level": 60, "weapon":
+   * "Claymore", "rules": "..." }`). The map, hours, seed, rates and zeny come from the command line. Undefined
+   * for a run of one character.
+   */
+  party: string | undefined
 }
 
 export const USAGE =
   'Usage: pnpm sim --job Knight --level 70 --stats str=80,agi=60,dex=40 --weapon Blade_ --refine 7 --map in_sphinx4 ' +
   '--hours 8 [--seed 1] [--joblevel N] [--armor Name,Name] [--exp-rate 100] [--drop-rate 100] ' +
   '[--skills SM_BASH=10,SM_RECOVERY=5] [--carry Red_Potion=50] [--restock Red_Potion=50] [--zeny 10000] ' +
-  '[--rules "hp<40:item=Red_Potion;sp<15:sit;always:skill=SM_BASH"]. The party starts in Prontera and walks to the map.'
+  '[--rules "hp<40:item=Red_Potion;sp<15:sit;always:skill=SM_BASH"]. The party starts in Prontera and walks to the map. ' +
+  'A party: pnpm sim --party party.json --map pay_dun00 --hours 8, the file holding {"members": [{"job": "Knight", "level": 60, ...}, ...]}. ' +
+  'Speed of the offline catch-up: pnpm sim bench-catchup.'
+
+/** The character options a party file's member may hold (the command line's, without dashes). */
+export const MEMBER_OPTIONS = ['job', 'level', 'stats', 'weapon', 'refine', 'joblevel', 'armor', 'skills', 'rules', 'carry', 'restock'] as const
+
+/**
+ * Reads the members of a party file (its text) into options, one per member. Each member's fields become command
+ * line options and go through `parseOptions` with the shared ones (`--map`, `--hours` …) of `shared`.
+ */
+export function parsePartyFile(text: string, shared: SimOptions): SimOptions[] {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch (error) {
+    throw new SimError(`The party file is not JSON: ${(error as Error).message}`)
+  }
+  const members = (parsed as { members?: unknown } | null)?.members
+  if (!Array.isArray(members) || members.length === 0) throw new SimError('The party file needs "members": a list of 1 to 12 characters.')
+  return members.map((member, index) => {
+    if (typeof member !== 'object' || member === null) throw new SimError(`Member ${index + 1} of the party file is not an object.`)
+    const argv: string[] = []
+    for (const [name, value] of Object.entries(member as Record<string, unknown>)) {
+      if (!(MEMBER_OPTIONS as readonly string[]).includes(name)) throw new SimError(`Member ${index + 1}: unknown field "${name}"; use ${MEMBER_OPTIONS.join(', ')}.`)
+      argv.push(`--${name}`, String(value))
+    }
+    const own = parseOptions([...argv, '--map', shared.map])
+    return { ...own, hours: shared.hours, seed: shared.seed, expRate: shared.expRate, dropRate: shared.dropRate, zeny: shared.zeny, party: shared.party }
+  })
+}
 
 function whole(name: string, text: string | undefined, fallback?: number): number {
   if (text === undefined) {
@@ -82,7 +119,7 @@ export function parseOptions(argv: string[]): SimOptions {
       args: argv,
       strict: true,
       options: Object.fromEntries(
-        ['job', 'level', 'stats', 'weapon', 'refine', 'map', 'hours', 'seed', 'joblevel', 'armor', 'exp-rate', 'drop-rate', 'skills', 'rules', 'carry', 'restock', 'zeny'].map(
+        ['job', 'level', 'stats', 'weapon', 'refine', 'map', 'hours', 'seed', 'joblevel', 'armor', 'exp-rate', 'drop-rate', 'skills', 'rules', 'carry', 'restock', 'zeny', 'party'].map(
           (name) => [name, { type: 'string' as const }]
         )
       )
@@ -90,14 +127,17 @@ export function parseOptions(argv: string[]): SimOptions {
   } catch (error) {
     throw new SimError(`${(error as Error).message}. ${USAGE}`)
   }
-  const job = values.job
+  const party = values.party
+  // With a party file the characters come from the file; the command line only needs the map.
+  const job = values.job ?? (party === undefined ? undefined : '')
   const map = values.map
   if (job === undefined || map === undefined) throw new SimError(`--job and --map are required. ${USAGE}`)
   const hours = whole('hours', values.hours, 8)
   if (hours < 1) throw new SimError('--hours must be at least 1.')
   return {
+    party,
     job,
-    baseLevel: whole('level', values.level),
+    baseLevel: party !== undefined && values.level === undefined ? 1 : whole('level', values.level),
     jobLevel: values.joblevel === undefined ? undefined : whole('joblevel', values.joblevel),
     stats: parseStats(values.stats),
     weapon: values.weapon,

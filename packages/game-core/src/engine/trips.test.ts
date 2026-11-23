@@ -3,6 +3,7 @@ import { loadTestData } from '../data/test-data.ts'
 import type { GameEvent } from '../fight/events.ts'
 import { deepFreeze } from '../fight/test-kit.ts'
 import { placeOf } from '../party/activity.ts'
+import { routeForParty } from '../party/travel.ts'
 import type { GameState, Party, RestockRule } from '../state/types.ts'
 import { advance } from './advance.ts'
 import { applyCommand } from './commands.ts'
@@ -96,6 +97,18 @@ describe('out of a restock item: to town and back', () => {
     expect(state.account.storage.stacks[RED_POTION]).toBeUndefined()
   })
 
+  it('the third wipe and a failed restock together: restockFailed is reported with what is missing, then the party is held for wipes', () => {
+    const served = until(stocked(0), 'restocking').state
+    const third = { ...served, parties: { ...served.parties, p1: { ...party(served), wipeStreak: 3 } } }
+    const { state, events } = until(third, 'held')
+    expect(party(state).activity).toEqual({ kind: 'held', reason: 'wipes' })
+    expect(of(events, 'restockFailed')).toEqual([
+      { kind: 'restockFailed', atMs: expect.any(Number), partyId: 'p1', missing: [{ characterId: 'c1', itemId: RED_POTION }] }
+    ])
+    const kinds = events.map((e) => e.kind)
+    expect(kinds.indexOf('restockFailed')).toBeLessThan(kinds.indexOf('partyHeld'))
+  })
+
   it('never loads a character past 49% of its weight limit', () => {
     // A level 1 Novice carries 2,030; 49% is 994.7, its starter kit weighs 50 and a Red Potion 7: 134 of the 500 asked for.
     const novice: Build = { job: 'Novice', baseLevel: 1, jobLevel: 1 }
@@ -136,21 +149,21 @@ describe('out of a restock item: to town and back', () => {
 describe('death: to town and back', () => {
   const weak: Build = { job: 'Swordman', baseLevel: 20, jobLevel: 10 }
 
-  it('carries the dead to town, raises them there and walks back to the map', () => {
+  it('a wipe puts the dead in their town at once (stage 4 Task 4), raises them there and walks back to the map', () => {
     const start = farmAt(addCharacter(debugGame(), data, weak).state, data, 'in_sphinx4')
-    const dead = until(start, 'travelling')
-    expect(of(dead.events, 'encounterEnd').at(-1)?.result).toBe('playersDead')
-    expect(of(dead.events, 'travelStarted')[0]).toMatchObject({ reason: 'death', to: 'town', from: 'in_sphinx4' })
+    const dead = until(start, 'restocking')
+    const end = of(dead.events, 'encounterEnd').at(-1)
+    expect(end?.result).toBe('playersDead')
+    // No trip: the party is in its town the moment the last member falls.
+    expect(of(dead.events, 'travelStarted')).toEqual([])
+    expect(of(dead.events, 'partyWiped')).toEqual([{ kind: 'partyWiped', atMs: end?.atMs, partyId: 'p1', town: 'moc_ruins', wipeStreak: 1 }])
+    expect(party(dead.state)).toMatchObject({ town: 'moc_ruins', location: 'moc_ruins', wipeStreak: 1 })
+    expect(party(dead.state).activity).toEqual({ kind: 'restocking', doneAtMs: (end?.atMs ?? 0) + 10_000 })
     expect(characterIn(dead.state, 'c1').hp).toBe(0)
-    // The trip to town costs what the trip out costs.
-    const town = party(dead.state).town
-    expect(town).toBe('moc_ruins')
-    const home = of(dead.events, 'travelStarted')[0]
-    const back = until(until(dead.state, 'restocking').state, 'travelling')
+    const back = until(dead.state, 'travelling')
     const out = of(back.events, 'travelStarted')[0]
-    expect(out).toMatchObject({ reason: 'toMap', from: 'moc_ruins' })
+    expect(out).toMatchObject({ reason: 'toMap', from: 'moc_ruins', atMs: (end?.atMs ?? 0) + 10_000 })
     expect(out?.route.at(-1)).toBe('in_sphinx4')
-    expect(home?.route).toHaveLength(out?.route.length ?? 0)
     const swordman = characterIn(back.state, 'c1')
     expect(swordman.hp).toBe(playerFighter(swordman, back.state, data).maxHp)
     expect(party(until(back.state, 'fighting').state).location).toBe('in_sphinx4')
@@ -258,13 +271,78 @@ describe('setPartyMap', () => {
     expect(party(play(home.state, data, { kind: 'setPartyMap', partyId: 'p1', map: null })).activity).toEqual({ kind: 'idle' })
   })
 
-  it('takes a dead party to town first when it is given a new map on its way there', () => {
+  it('lets a wiped party being served in town finish its service, then walk to the new map it was given', () => {
     const start = farmAt(addCharacter(debugGame(), data, { job: 'Swordman', baseLevel: 20, jobLevel: 10 }).state, data, 'in_sphinx4')
-    const dead = until(start, 'travelling').state
+    const dead = until(start, 'restocking').state
     const sent = play(dead, data, { kind: 'setPartyMap', partyId: 'p1', map: 'in_sphinx3' })
-    expect(party(sent)).toMatchObject({ targetMap: 'in_sphinx3', activity: { kind: 'travelling', to: 'town' } })
-    const walking = until(until(sent, 'restocking').state, 'travelling')
+    expect(party(sent)).toMatchObject({ targetMap: 'in_sphinx3', activity: party(dead).activity, wipeStreak: 0 })
+    const walking = until(sent, 'travelling')
     expect(party(walking.state).activity).toMatchObject({ to: 'map' })
+    expect((party(walking.state).activity as { route: string[] }).route.at(-1)).toBe('in_sphinx3')
     expect(characterIn(walking.state, 'c1').hp).toBeGreaterThan(0)
+  })
+})
+
+describe('Kafra on the way out of town (stage 4 Task 10)', () => {
+  /** The Knight's party in Prontera, being served, about to set out for gef_fild10 (1 map by Kafra for 1,700 zeny, 5 on foot). */
+  function servedInProntera(zeny: number): GameState {
+    const added = addCharacter(debugGame(), data, KNIGHT).state
+    const state = zeny > 0 ? play(added, data, { kind: 'debugGiveZeny', amount: zeny }) : added
+    const waiting: Party = { ...party(state), town: 'prontera', location: 'prontera', targetMap: 'gef_fild10', activity: { kind: 'restocking', doneAtMs: state.clockMs + 1_000 } }
+    return { ...state, parties: { ...state.parties, p1: waiting } }
+  }
+  const trip = (state: GameState) => of(advance(state, data, 5_000).events, 'travelStarted')[0]
+
+  it('is on by default and takes the price when the trip starts: 1 map, 1,700 zeny, in the event', () => {
+    const start = servedInProntera(5_000)
+    expect(party(start).useKafra).toBe(true)
+    const after = advance(start, data, 5_000)
+    const left = of(after.events, 'travelStarted')[0]
+    expect(left).toMatchObject({ from: 'prontera', route: ['gef_fild10'], to: 'map', reason: 'toMap', zeny: 1_700 })
+    expect(after.state.account.zeny).toBe(3_300)
+  })
+
+  it('takes the shorter paid route it can afford: 1,699 zeny reach Geffen by Kafra (1,200) and walk on, 3 maps', () => {
+    const after = advance(servedInProntera(1_699), data, 5_000)
+    expect(of(after.events, 'travelStarted')[0]).toMatchObject({ route: ['geffen', 'gef_fild09', 'gef_fild10'], zeny: 1_200 })
+    expect(after.state.account.zeny).toBe(499)
+  })
+
+  it('walks, 5 maps for nothing, when not even the cheapest Kafra is affordable', () => {
+    const after = advance(servedInProntera(500), data, 5_000)
+    expect(of(after.events, 'travelStarted')[0]).toMatchObject({ zeny: 0 })
+    expect(of(after.events, 'travelStarted')[0]?.route).toHaveLength(5)
+    expect(after.state.account.zeny).toBe(500)
+  })
+
+  it('walks when the party has Kafra switched off by setPartyOptions', () => {
+    const off = applyCommand(servedInProntera(5_000), data, { kind: 'setPartyOptions', partyId: 'p1', useKafra: false })
+    expect(off.error).toBeNull()
+    expect(party(off.state).useKafra).toBe(false)
+    expect(trip(off.state)).toMatchObject({ zeny: 0 })
+    expect(trip(off.state)?.route).toHaveLength(5)
+  })
+
+  it('setPartyMap away from a town takes the Kafra route the purse pays for, and walks with Kafra off', () => {
+    const start = play(farmAt(addCharacter(debugGame(), data, KNIGHT).state, data, 'prt_fild08'), data, { kind: 'debugGiveZeny', amount: 100_000 })
+    const here = placeOf(party(start), start.clockMs)
+    const kafra = routeForParty(start, data, party(start), here, 'gef_fild10')
+    const walk = routeForParty(start, data, { ...party(start), useKafra: false }, here, 'gef_fild10')
+    expect(kafra?.cost).toBeGreaterThan(0)
+    expect(kafra?.route.length).toBeLessThan(walk?.route.length ?? 0)
+    const sent = play(start, data, { kind: 'setPartyMap', partyId: 'p1', map: 'gef_fild10' })
+    expect(party(sent).activity).toMatchObject({ kind: 'travelling', to: 'map', route: kafra?.route })
+    expect(sent.account.zeny).toBe(start.account.zeny - (kafra?.cost ?? 0))
+    const off = play(start, data, { kind: 'setPartyOptions', partyId: 'p1', useKafra: false })
+    const walked = play(off, data, { kind: 'setPartyMap', partyId: 'p1', map: 'gef_fild10' })
+    expect(party(walked).activity).toMatchObject({ route: walk?.route })
+    expect(walked.account.zeny).toBe(start.account.zeny)
+  })
+
+  it('refuses setPartyOptions for an unknown party or a non-boolean, and changes nothing when it is already so', () => {
+    const state = servedInProntera(0)
+    expect(applyCommand(state, data, { kind: 'setPartyOptions', partyId: 'p9', useKafra: false }).error).toMatchObject({ kind: 'unknownParty' })
+    expect(applyCommand(state, data, { kind: 'setPartyOptions', partyId: 'p1', useKafra: 'no' as unknown as boolean }).error).not.toBeNull()
+    expect(applyCommand(state, data, { kind: 'setPartyOptions', partyId: 'p1', useKafra: true }).state).toBe(state)
   })
 })

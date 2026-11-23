@@ -1,3 +1,5 @@
+import { forceTarget } from '../fight/monster-target.ts'
+import { isOnPlayerSide } from '../fight/targeting.ts'
 import { ENDURE_HITS, STATUS } from '../statuses/buffs.ts'
 import { SKILL } from './ids.ts'
 import { enemiesOf, giveStatus, weaponHit } from './pipeline.ts'
@@ -24,8 +26,8 @@ registerSkill(SKILL.SM_BASH, {
 /**
  * Provoke: the monster's attack goes up and its defences down for 30 seconds (the numbers are in
  * statuses/buffs.ts). It cannot be used on bosses or on the Undead element, and otherwise works with a chance of
- * 70% + 3% per level + the user's base level − the target's level (provoke.cpp:23-28). Its pull on the monster's
- * choice of target has nothing to choose from with one character.
+ * 70% + 3% per level + the user's base level − the target's level (provoke.cpp:23-28). When it works the monster
+ * goes for the user (provoke.cpp:38-42; `forceTarget`, fight/monster-target.ts).
  */
 registerSkill(SKILL.SM_PROVOKE, {
   usableOn(_caster, target) {
@@ -36,7 +38,9 @@ registerSkill(SKILL.SM_PROVOKE, {
     const target = ctx.target
     if (target === null) return
     const chance = 70 + 3 * ctx.level + ctx.caster.level - target.level
-    if (ctx.rng.int(0, 99) < chance) giveStatus(ctx, target)
+    if (ctx.rng.int(0, 99) >= chance) return
+    giveStatus(ctx, target)
+    if (target.kind === 'monster' && isOnPlayerSide(ctx.enc, ctx.caster)) forceTarget(ctx.step, target, ctx.caster.id)
   }
 })
 

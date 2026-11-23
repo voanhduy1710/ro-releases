@@ -30,7 +30,11 @@ export type Translation = {
   effects: Effect[]
   /** Statements that have no typed equivalent, as written in the script. */
   untranslated: string[]
+  /** Statements that were understood but do nothing in this game, with the reason. The item stays fully translated. */
+  ignored: IgnoredStatement[]
 }
+
+export type IgnoredStatement = { statement: string; reason: string }
 
 type EffectBody = BonusEffect | ActionEffect
 
@@ -39,6 +43,9 @@ type Variables = Map<string, Amount | null>
 
 /** Statements that only play an animation or sound; they translate to nothing. */
 const COSMETIC = new Set(['specialeffect', 'specialeffect2', 'skilleffect', 'showscript', 'setfont', 'soundeffect'])
+
+/** Bonuses whose script command exists but is ignored by the Pre-Renewal rules this game follows. */
+const NO_EFFECT_PRE_RENEWAL = new Set(['batkrate'])
 
 const COMPARISONS: Record<string, Comparison> = { '==': 'eq', '!=': 'ne', '<': 'lt', '<=': 'le', '>': 'gt', '>=': 'ge' }
 const ARITHMETIC = { '+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '%': 'mod' } as const
@@ -56,15 +63,20 @@ export function translateScript(script: string, ctx: ScriptContext): Translation
   try {
     statements = parseScript(script)
   } catch (error) {
-    if (error instanceof ScriptSyntaxError) return { effects: [], untranslated: [script.trim().replace(/\s+/g, ' ')] }
+    if (error instanceof ScriptSyntaxError) return { effects: [], untranslated: [script.trim().replace(/\s+/g, ' ')], ignored: [] }
     throw error
   }
-  const result: Translation = { effects: [], untranslated: [] }
+  const result: Translation = { effects: [], untranslated: [], ignored: [] }
   new Translator(ctx, result).run(statements, [], new Map())
   return result
 }
 
 class Translator {
+  /** Script variables that hold the weapon type worn in the right hand. */
+  private readonly weaponVars = new Set<string>()
+  /** Text of the statement being translated, for the notes about what was ignored. */
+  private current = ''
+
   constructor(
     private readonly ctx: ScriptContext,
     private readonly result: Translation
@@ -72,6 +84,7 @@ class Translator {
 
   run(statements: Statement[], conditions: Condition[], vars: Variables): void {
     for (const statement of statements) {
+      this.current = statement.text
       try {
         this.statement(statement, conditions, vars)
       } catch (error) {
@@ -98,6 +111,13 @@ class Translator {
 
   private assign(name: string, value: Expr, conditions: Condition[], vars: Variables): void {
     const key = name.toLowerCase()
+    if (isRightHandWeaponView(value)) {
+      // `.@type = getiteminfo(getequipid(EQI_HAND_R), ITEMINFO_VIEW)` is only ever compared with weapon types.
+      this.weaponVars.add(key)
+      vars.set(key, null)
+      return
+    }
+    this.weaponVars.delete(key)
     let amount: Amount | null
     try {
       amount = this.amount(value, vars)
@@ -221,12 +241,8 @@ class Translator {
 
   /** `getiteminfo(getequipid(EQI_HAND_R), ITEMINFO_VIEW) == W_BOW`. */
   private weaponTest(left: Expr, right: Expr): Condition | null {
-    if (left.type !== 'call' || left.name !== 'getiteminfo') return null
-    const [item, info] = left.args
-    const isRightHand =
-      item?.type === 'call' && item.name === 'getequipid' && item.args[0] !== undefined && equipSlotOf(item.args[0]) === 'rightHand'
-    const isView = info?.type === 'name' && info.name.toLowerCase() === 'iteminfo_view'
-    if (!isRightHand || !isView) return null
+    const isVariable = left.type === 'name' && this.weaponVars.has(left.name.toLowerCase())
+    if (!isVariable && !isRightHandWeaponView(left)) return null
     return { kind: 'weaponType', types: [weaponTypeOf(right)] }
   }
 
@@ -253,7 +269,7 @@ class Translator {
       case 'bonus3':
       case 'bonus4':
       case 'bonus5':
-        return [this.bonus(args, vars)]
+        return this.bonus(args, vars)
       case 'skill':
         return [{ kind: 'grantSkill', skillId: skillIdOf(arg(0), this.ctx), level: amount(1) }]
       case 'autobonus':
@@ -285,7 +301,8 @@ class Translator {
       case 'rentitem':
         return [{ kind: 'giveItem', itemId: itemIdOf(arg(0), this.ctx), amount: 1, rentalSeconds: amount(1) }]
       case 'getgroupitem':
-        return [{ kind: 'giveGroupItem', itemGroup: itemGroupOf(arg(0)), amount: amount(1, 1) }]
+        // The optional second argument only says whether the items arrive identified; it does not change the roll.
+        return [{ kind: 'openGroup', group: itemGroupOf(arg(0)) }]
       case 'pet':
         // Newer scripts leave the monster out; the pet database says which monster the item catches.
         return [args.length === 0 ? { kind: 'tamePet' } : { kind: 'tamePet', mobId: mobIdOf(arg(0), this.ctx) }]
@@ -296,15 +313,28 @@ class Translator {
     }
   }
 
-  private bonus(args: Expr[], vars: Variables): BonusEffect {
+  /** One bonus record; an empty list for a bonus that does nothing in this version of the game. */
+  private bonus(args: Expr[], vars: Variables): BonusEffect[] {
     const [head, ...rest] = args
     if (head?.type !== 'name') return fail('bonus without a name')
     const name = head.name.toLowerCase()
+    // Pre-Renewal ignores these (pc.cpp:4037-4044 compiles the bonus only under RENEWAL).
+    if (NO_EFFECT_PRE_RENEWAL.has(name)) {
+      this.ignore(`${head.name} does nothing on a Pre-Renewal server, pc.cpp:4037-4044`)
+      return []
+    }
     // Bonuses that take no value are sometimes written with a dummy one: bonus bUnbreakableHelm,0;
     const rule = BONUS_RULES[`${name}/${rest.length}`] ?? (rest.length === 1 ? BONUS_RULES[`${name}/0`] : undefined)
     if (rule === undefined) return fail(`bonus ${head.name} with ${rest.length} arguments`)
 
     const shape: Record<string, string> = BONUS_SHAPES[rule.kind]
+    // A bonus against a monster that is not in the database (a Renewal-only monster) can never apply.
+    const mobArg = rule.args.findIndex((spec) => shape[spec.split('*')[0] ?? '']?.replace('?', '') === 'mobId')
+    const mob = mobArg < 0 ? undefined : rest[mobArg]
+    if (mob?.type === 'number' && this.ctx.mobs.id(mob.value) === null) {
+      this.ignore(`monster ${mob.value} is not in the Pre-Renewal monster database`)
+      return []
+    }
     const record: Record<string, unknown> = { kind: rule.kind, ...rule.fixed }
     rule.args.forEach((spec, i) => {
       const [field = '', scale] = spec.split('*')
@@ -312,7 +342,11 @@ class Translator {
       const value = fieldValue(kind, rest[i]!, this.ctx, (e) => this.amount(e, vars))
       record[field] = scale === undefined ? value : calc('mul', value as Amount, Number(scale))
     })
-    return record as BonusEffect
+    return [record as BonusEffect]
+  }
+
+  private ignore(reason: string): void {
+    this.result.ignored.push({ statement: this.current, reason })
   }
 
   /** autobonus "<script>",rate,duration[,flags[,"<other script>"]] and its when-hit / on-skill variants. */
@@ -321,6 +355,7 @@ class Translator {
     if (script?.type !== 'string' || rate === undefined || duration === undefined) return fail(`${name}: bad arguments`)
     const inner = translateScript(script.value, this.ctx)
     if (inner.untranslated.length > 0) return fail(`${name}: inner script not translated`)
+    for (const note of inner.ignored) this.ignore(note.reason)
 
     const base = {
       kind: 'timedBonus' as const,
@@ -336,6 +371,15 @@ class Translator {
     const trigger = attackTrigger(extra === undefined ? 0 : constantInt(extra))
     return { ...base, on: name === 'autobonus' ? 'attack' : 'hit', trigger }
   }
+}
+
+/** `getiteminfo(getequipid(EQI_HAND_R), ITEMINFO_VIEW)`: the weapon type in the right hand. */
+function isRightHandWeaponView(e: Expr): boolean {
+  if (e.type !== 'call' || e.name !== 'getiteminfo') return false
+  const [item, info] = e.args
+  const isRightHand =
+    item?.type === 'call' && item.name === 'getequipid' && item.args[0] !== undefined && equipSlotOf(item.args[0]) === 'rightHand'
+  return isRightHand && info?.type === 'name' && info.name.toLowerCase() === 'iteminfo_view'
 }
 
 /** Arithmetic on two amounts, worked out now when both are plain numbers. */

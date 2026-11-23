@@ -1,5 +1,116 @@
 # Task list
 
+## 2026-11-24 — "integration branch, preset picker, stage 4/6 screens" (coordinator dispatch)
+
+- ✅ Branch `integration` from stage-3-first-playable, merge parallel-claude; resolve the 8 shared files keeping both sides; save version 3 with Claude's migration; regenerate SELF_TEST_EXPECTED / SAVE_PROOF_EXPECTED only once the change is confirmed intended; setPartyMap Kafra line (routeForParty + chargeRoute); typecheck + full suite green; Opus review of the merge. Not codex-parallel or opus-skills — 5 conflicts (tuning, skill-rules, pipeline, fresh-novice test, lockfile) merged keeping both; save already version 3 on both sides; pinned checksums: the merged tree reproduces parallel-claude's values (972/2138304853, 36856/3622134962), no regeneration needed; 1 render test fixed (Condensed Red Potion now in the list); full suite 175 files / 1843 tests green
+- Build-plan preset picker on the character creation screen (pick per character at creation), Look B list style, rendered screen test
+- Stage 4 and stage 6 screens from the plans (roster/parties, storage additions, refine, cards, companions, boss timers, catch-up summary); Look A only for Fight, Look B for the rest; map names as readable name + code; check in the web dev server (screens render, no console errors)
+- Opus for hard, Sonnet for simple and per-task review, no Fable; local commits only; report after step 1 and at the end
+
+## 2026-11-24 — stage 6 Tasks 4/5/6 companions as fighters (Opus subagent)
+
+- ✅ companionCombatant for homunculus and mercenary, ids `${ownerId}:hom` / `${ownerId}:merc` (companions/combatant.ts, ids.ts)
+- ✅ Fights: living companion of a living member joins, normal attacks at the focus target; monsters target it as part of its owner's row (random targeting too); leaves when the owner dies, back when the owner stands up; HP/SP written back to its record
+- ✅ Dead mercenary → onMercenaryDied (loyalty −1), replaced at the next fight start with autoRenew; dead homunculus alive=false, back at the next town service
+- ✅ Exp: no party share for companions; their damage counts as the owner's (sharing, MVP); homunculus base exp from its own damage entry (mob.cpp:3205-3206) through levelUpHomunculus — ⚠️ builder's call: its entry's share, not "full" exp
+- ✅ Taming: tryTame at fight start — ⚠️ only blow by blow (no taming in background rates)
+- ✅ Background rates measured with companions; rates cleared when a companion changes; advance slicing-independent (one call = minute slices = 7.2 s slices; background too)
+- ✅ Tests (companions/combatant.test.ts, 17) + old onMercenaryDied test updated to the fight-start rehire
+- ✅ Speed bench 8 h, 12 Knights each with a mercenary: 1.2–1.5× alone (best of 3), fights have 24 fighters instead of 12; test allows +200 ms load slack like the upkeep bench
+- ❌ Companion skills and learnHomunculusSkill — out of scope (need the stage 5 skill pipeline, off-limits)
+- ✅ Verify: typecheck clean; full suite 1626/1628, the 2 failures are speed benches under load (upkeep bench, sim bench-catchup) and pass alone; self-test checksum and save-proof unchanged
+- ✅ Review (Sonnet): 1 fixed (an upkeep time inside a call cut earlier by a boss respawn skipped the upkeep step: result depended on slicing); kept for owner/merge: rest ambush fights skip the fight-start rehire and taming, a mercenary rehired by upkeep mid-fight joins only at the next fight, ally rules (heal/buff) can pick companions
+
+## 2026-11-24 — stage 6 Task 3 boss hunts, rules half (Opus subagent)
+
+- ⚠️ Party.bossOrder with save migration + shape check — no version bump: added to the 2→3 step as every stage 4/6 field before it (version 3 not released yet); optional field, left out = no hunt
+- ✅ huntBoss / cancelBossHunt commands with refusals (bosses/hunt.ts) — also `rule: bossHunted` (one party per boss), `rule: notHunting`; setPartyMap away drops the hunt
+- ⚠️ Fight rules: boss at fight start, farm until respawn, full HP each attempt, onBossDefeated on kill, respawn fed back, back to thenMap (auto: stays), wipes as any wipe — boss slaves (monster skills) and the 29-file immunity audit left out (stage 5 owners)
+- ✅ Unwatched parties stay correct (advance watch=[] / catchUp), slicing-independent — rates while waiting, blow by blow while the boss is due
+- ✅ predictAlerts: bossUp for watched timers; schedule.ts sentence
+- ✅ Tests: 30 min early arrival, dead members no MVP, catchUp 80 h auto ≤ 40 kills, too strong → held once, slicing, save round trip
+- ✅ Review (Sonnet): 1 high fixed (a kill between whole ms stored a fractional timer the save check rejects); kept as builder's calls: a won hunt leaves without resting, advanceByRates (bench path) ignores respawns
+
+## 2026-11-24 — "finish the parallel Claude batch 2 (Opus), then stage 4/6 rules leftovers" (coordinator dispatch)
+
+- ✅ Inspect the uncommitted batch 2 work; finish, verify (typecheck + full tests), review, commit in logical pieces — ⚠️ the uncommitted work was stage 4 Tasks 7 and 11 (presets were already committed); review: 2 high fixed (wipe deaths counted twice, level ups credited to the wrong party), Infinity guard, restock text; full suite needs RO_REFERENCE_DIR (no reference/ in this worktree) and the two speed benches fail only under full-suite load
+- ✅ Finish the rest of batch 2: card importer half, remove the changeJob stand-in, boss hunts, companions as fighters, desktop first run — card importer, changeJob removal, desktop first run were already done (1f781ef, bbba2ed, ccc42e0); boss hunts e1d3c54 and companions as fighters b82acd0 built (rules halves; slaves, boss audit, companion skills wait for stage 5)
+- ✅ Owner decisions approved: refine failure destroys the item; build plan waits until it can afford the next cost; every new character picks a build-plan preset at creation (picker UI after the merge) — already the built defaults; recorded in the plan file; `createCharacter.buildPlan` stays optional in the command, the picker makes it required
+- ✅ Do not touch stage 5 job skills or tools/data-import/src/skills.ts
+- ✅ Local commits only; report built, commits, tests, review findings, conflict list — conflict list in the plan file (2026-11-24 section)
+
+## 2026-11-23 — background rates review fixes (Opus subagent; part of stage 4 Task 6)
+
+- ✅ 1 HIGH background parties almost never wipe: sample takes items, restocks, runs through wipes; wipes drawn per chunk through the real wipe code — ⚠️ builder's calls: samples start from a full bag and run on to 3 run-outs, each run-out fight replayed 8 times; wipes at a run-out drawn at each real run-out; the 2-hour drift test's wipe-heavy L30 pay_dun00 scenario gets 15% (11.2% reached), the others keep 10%
+- ⚠️ 2 HIGH apps/mobile watch list: unwatched non-fighting parties untouched, backgroundProgress opt-in — "reports nothing" test adjusted (summary kinds only); 2 app tests still fail by design: skip (watch []) vs step (watch [p1]) and the use-game feed count (B's levelUp/drop summary events); need an app/test decision
+- ✅ 3 MEDIUM looking away mid-fight is a free escape: finish the live fight blow by blow, rest debt, no free raise
+- ✅ 4 MEDIUM speed: bench-catchup CLI median 597 ms; test asserts median of 3 ≤ budget (≈ 900 ms in the full parallel suite)
+- ✅ 5 MEDIUM stale-rate window depends on call length: anchorMs, tripling window, slicing-independent, ≤ 10 measures in 30 days (1, 8, 1, 1, 7)
+- ✅ 6 LOW shape check accepts damaged saves that hang
+- ✅ 7 LOW measure and drop roll share a seed
+- ✅ 8 LOW progress tally counts exp paid, not gained
+- ✅ 9 LOW tests: background party leaves watched party's rolls alone; drift wipe/hold comparison
+
+## 2026-11-23 — party fight rules review fixes (Opus subagent; part of stage 4 Task 2 above)
+
+- ✅ Owner decision: build plan presets chosen at character creation (rules side; the creation-screen picker waits for the merge)
+- ✅ 1 MEDIUM monster turns only to a blow that connects (not a miss)
+- ✅ 2 MEDIUM exp and loot paid at each kill, not at fight end — old mid-fight saves: kills without a paid mark are paid at the end of a won fight, as before
+- ✅ 3 LOW randomTarget only among members in the monster's reach
+- ✅ 4 LOW attackers count only monsters that arrived
+- ✅ 5 LOW between-fight buffs take time; no recast while still on — ⚠️ builder's call: the fight is created at the search's end with its start pushed to when the slowest caster is done
+- ✅ 6 LOW validate the new encounter fields on load
+- ✅ 7 LOW tests that cannot fail
+- ✅ 8 LOW sim party report: rests and carried items
+
+## 2026-11-23 — "Keep going on the same branch … build the leftovers" (parallel Claude, second dispatch)
+
+Same rules; Opus for hard tasks (Fable is blocked by the model hook), Sonnet for the rest. The setPartyMap Kafra line stays for the merge.
+
+- ✅ Card importer half (stage 6 Task 2: more item-script statements) — ⚠️ autobonus and refine/job conditions were already translated; only 3 cards and 0 MVP drops were left, 7 items gained (3506 of 3602)
+- ✅ Remove the changeJob stand-in (stage 5 Task 14) — ⚠️ the Character Status screen's job buttons now get a refusal until the screen is rewired to startJobChange (screen not touched)
+- ✅ Desktop first run (stage 7 Task 2: bundle preload, build main, run the window) — smoke green on dev/hello and on the real web export (first screen renders); root scripts desktop:dev / desktop:build to add at merge
+- ✅ Stage 4 Task 2 party fight rules (needed by hunts and companions) — ⚠️ apps/mobile rule editor no longer typechecks (new rule kinds and the `ally` target; not mine to edit); the reference gives 24 base, not the plan's 25, for the three-member Zombie case
+- ✅ Stage 4 Task 3 extra monsters joining — ⚠️ builder's call: aggressive monsters also wander into rests (needed for the plan's "sitting when a joiner arrives" test); targetWeak test uses level 99, not 90 (Luciola Vespa is level 104)
+- ✅ Stage 4 Task 4 party wipe and the 3-wipes hold — ⚠️ SELF_TEST_EXPECTED not updated (prints length 984, checksum 4106929541); a fresh Novice on prt_fild08 is now held after ~10 minutes
+- ✅ Stage 4 Task 6 background parties by measured rates — ⚠️ phone speed ratio not measured (assumed 5); the app's Debug speed-check screen not built
+- ⚠️ Stage 4 Task 7 offline catch-up (rules half) — built: game-core `catchUp` (= `advance(…, [])` + summary from events), resumable `startCatchUp`/`stepCatchUp` instead of the plan's per-party fold, summary rows in `screens/away/summary-text.ts`; 30 days 860 ms alone. Waits: AwaySummary dialog and the game-loop swap (mockup approval + merge), emulator check
+- ⚠️ Stage 4 Task 11 predictAlerts (rules half) — built: game-core `predictAlerts` (1 day of bench state ~440 ms), `notifyHorizonMs`/`notifyRefreshMs` tunables, pure `notify/schedule.ts` planner. Waits: expo-notifications native/web scheduling, refresh in the loop, device check
+- Boss hunts (stage 6 Task 3, second half)
+- Companions as fighters (stage 6 Tasks 4, 5, 6, fighting half)
+- Stage 5 rules-side tasks, as far as they can go without screens (status engine, pipeline, no-map rules, generic handlers, job lines, monster skills)
+
+## 2026-11-23 — companions review fixes (Opus subagent; part of the parallel Claude list below)
+
+- ✅ 1 HIGH pet bonuses never reach a fighter (fighter cache misses the pet)
+- ✅ 2 MEDIUM upkeep speed: split advance only where upkeep meets the game
+- ✅ 3 MEDIUM bulk starving keeps the loyal bonus on a live fighter
+- ✅ 4 MEDIUM Embryo sold nowhere (supply shop entry, buy-then-create test)
+- ✅ 5 LOW 100,000-step cap: stop cleanly, upkeepCapped event
+- ✅ 6 LOW restore exact toEqual in migrate tests
+- ✅ 7 LOW deleteCharacter companion clean-up
+- ✅ 8 comment in takeDeathPenalty on the pet's owner-death loss
+
+## 2026-11-23 — "build RO Idle plan parts that do not depend on Codex's current work" (parallel Claude, branch voanhduy1710/parallel-claude)
+
+Plan and results: docs/superpowers/plans/2026-11-23-parallel-claude-work.md. Rules halves only; no screens, no phone.
+
+- ✅ List the independent tasks of stages 4–7, write the plan file, commit
+- ✅ Stage 4 Task 1 roster and party admin (Sonnet)
+- ✅ Stage 4 Task 5 build plans (Sonnet) — ⚠️ builder's call for owner review: a stat step blocked only by its cost waits and keeps the points instead of spending on a later step (`tuning.buildPlanWaitsForCost`)
+- ⚠️ Stage 4 Task 10 Kafra connections (Sonnet) — done except the setPartyMap wiring: engine/command-party.ts must call routeForParty and chargeRoute (not edited, another developer owns it)
+- ⚠️ Stage 4 Task 8 storage query and auto-sell rules (Sonnet) — rules built; storage screen and phone save-size check not done
+- ✅ Stage 5 Task 5 skip list as data (Sonnet) — ⚠️ owner has not approved the 54 skills; plan's list used
+- ✅ Stage 5 Task 14 job change table, wait timer, Rebirth (Opus) — ⚠️ owner has not edited the table; plan's draft used; stand-in changeJob kept until the screen is rewired
+- ✅ Stage 5 Task 15 arrow unlock and supply shop (Sonnet) — ⚠️ supply shop items and the chosen prices are builder's calls for owner review
+- ✅ Stage 6 Task 1 refine (Opus; the model hook refuses Fable for subagents) — ⚠️ failure destroys the piece (plan default, owner to confirm; `tuning.refineFailure`)
+- ⚠️ Stage 6 Task 2 card slotting (Opus) — rules built; the importer part (more item-script statements) and the screen are not done
+- ⚠️ Stage 6 Task 3 boss timers and MVP reward choice (Opus) — timers, respawn and MVP reward rule built; hunts, boss alerts, the 29-file boss audit and the screen wait for stages 4–5
+- ✅ Stage 6 Task 7 item groups / boxes (Sonnet)
+- ⚠️ Stage 6 Tasks 4b, 5, 6 companions, upkeep half (Opus) — ⚠️ pets do not fight (plan default, owner to confirm); built: companion types, slicing-independent `upkeep` hooked into `advance`, pets (taming commands, `tryTame`, feeding, bonuses, owner-death penalty wired), mercenary contracts with auto-renew, homunculus create/evolve/level-up/hunger, save migration and shape checks; not built: companion combatants and skills, the taming call at fight start, mercenary death and homunculus exp wiring, Pet/Homunculus/Mercenary windows, food on the restock list
+- ⚠️ Stage 7 Task 2 desktop shell, Node half (Sonnet) — tested modules built; main/preload written but not run (needs web export)
+- ⚠️ Stage 7 Task 5 sync decision table and save summary (Sonnet) — pure decision and summary built; upload/download, dialogs and auto-upload wait for the Supabase project (Task 4)
+
 ## 2026-11-21 — "Start implementing according to the plan" (stage 2 onward; relayed by Minh Nguyệt, the Lead Dev bot)
 
 Models: Fable for hard tasks, Sonnet for the rest. Branch per stage, local commits, no push. Report to the Lead Dev

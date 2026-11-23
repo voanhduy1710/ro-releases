@@ -49,6 +49,13 @@ export function removePiece(draft: Draft, pieceId: ItemInstanceId): void {
   delete storage.pieces[pieceId]
 }
 
+/** Puts a changed piece of equipment (a new object, same id) into the shared storage in place of the old one. */
+export function putPiece(draft: Draft, piece: EquipmentPiece): void {
+  const storage = ownStorage(draft)
+  if (storage.pieces === draft.base.account.storage.pieces) storage.pieces = { ...storage.pieces }
+  storage.pieces[piece.id] = piece
+}
+
 /**
  * Changes how many of a plain item sit in the shared storage by `change` (negative to take some out). An item
  * that reaches 0 leaves the list. The caller has checked that enough are there.

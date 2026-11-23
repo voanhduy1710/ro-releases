@@ -178,6 +178,12 @@ export type Item = {
   unequipEffects: Effect[]
   /** False when at least one statement of its scripts is missing from the effect lists (see import-report.json). */
   fullyTranslated: boolean
+  /**
+   * True when a translated effect is in the lists but nothing runs it yet: a `timedBonus` (autobonus) needs the
+   * status engine. `collectBonuses` skips such effects, so the item shows "effect not active in this version".
+   * Independent of `fullyTranslated`.
+   */
+  hasInactiveEffects: boolean
 }
 
 /** A set bonus: wearing every item of any one of `sets` gives `effects`. */
@@ -187,6 +193,8 @@ export type ItemCombo = {
   script: string
   effects: Effect[]
   fullyTranslated: boolean
+  /** True when `effects` holds a timed bonus (autobonus) that the game does not apply yet; same meaning as on `Item`. */
+  hasInactiveEffects: boolean
 }
 
 export type RefineCost = {

@@ -1,5 +1,7 @@
+import type { Stat } from '@ro-idle/game-data'
 import type { CharacterId, ItemInstanceId, PartyId } from '../state/types.ts'
 import type { AttackResult } from '../combat/physical.ts'
+import type { CompanionEvent } from '../companions/events.ts'
 
 /** How a fight ended, or `ongoing` while it has not. */
 export type EncounterResult = 'ongoing' | 'playersWon' | 'playersDead' | 'timeout'
@@ -33,6 +35,89 @@ export type GameEvent =
   | ArrivedEvent
   | RestockedEvent
   | RestockFailedEvent
+  | PointsSpentEvent
+  | RefinedEvent
+  | RefineFailedEvent
+  | AutoSoldEvent
+  | CardSlottedEvent
+  | BoxesOpenedEvent
+  | JobChangeStartedEvent
+  | JobChangedEvent
+  | JobChangeDroppedEvent
+  | BossRespawnedEvent
+  | BossDefeatedEvent
+  | MvpEvent
+  | CompanionEvent
+  | RevivedEvent
+  | MonsterJoinedEvent
+  | PartyWipedEvent
+  | PartyHeldEvent
+  | BackgroundProgressEvent
+
+/**
+ * Stage 4 Task 6 (background/apply.ts): what a party advanced by measured rates was paid from `fromMs` to `atMs` -
+ * one at the end of each chunk and one at the end of each call for a chunk still open. Kills, exp, items used and
+ * deaths are whole amounts; `zeny` is what the fights themselves cost (0 or below); `drops` and `pieces` are
+ * everything rolled from the kills (rare ones also get a `drop` event), and `autoSoldZeny` what auto-sell rules
+ * made of them. `travelZeny` is the Kafra fees of the trips it set out on and `townTrips` its trips to town because a
+ * restock item ran out (stage 4 Task 7; the trips themselves are not summary events). Adding these up over a time
+ * away gives its summary (stage 4 Task 7, background/catch-up.ts).
+ */
+export type BackgroundProgressEvent = {
+  kind: 'backgroundProgress'
+  atMs: number
+  partyId: PartyId
+  fromMs: number
+  kills: Record<number, number>
+  exp: Record<CharacterId, { base: number; job: number }>
+  used: Record<CharacterId, Record<number, number>>
+  deaths: number
+  zeny: number
+  drops: Record<number, number>
+  pieces: ItemInstanceId[]
+  autoSoldZeny: number
+  travelZeny: number
+  townTrips: number
+}
+
+/**
+ * Stage 4 Task 3 (`fight/joiners.ts`): a monster came into the fight by itself - an aggressive one that noticed it,
+ * or one of the caller's own kind answering a call for help. It is there, and may act, from `arrivesAtMs` on.
+ * `masterId` (contract A9) is the monster that summoned it, for summons; left out otherwise.
+ */
+export type MonsterJoinedEvent = {
+  kind: 'monsterJoined'
+  atMs: number
+  partyId: PartyId | null
+  combatantId: string
+  mobId: number
+  arrivesAtMs: number
+  why: 'aggressive' | 'assist'
+  masterId?: string
+}
+
+/**
+ * Stage 4 Task 4 (`party/wipe.ts`): every member of the party died. It is in its town at once, being served;
+ * `wipeStreak` is the number of wipes in a row, this one included.
+ */
+export type PartyWipedEvent = { kind: 'partyWiped'; atMs: number; partyId: PartyId; town: string; wipeStreak: number }
+
+/** Stage 4 Task 4: the party stopped in its town and waits for the player (`resumeParty`). */
+export type PartyHeldEvent = { kind: 'partyHeld'; atMs: number; partyId: PartyId; reason: 'wipes' }
+
+/**
+ * A dead character stood up again (stage 4 Task 2): revived in a fight by `sourceId` (a Yggdrasil Leaf), or at the
+ * party's next rest (`sourceId` is its own id there). `hp` and `sp` are what it has now.
+ */
+export type RevivedEvent = {
+  kind: 'revived'
+  atMs: number
+  partyId: PartyId | null
+  sourceId: string
+  characterId: CharacterId
+  hp: number
+  sp: number
+}
 
 /**
  * One normal attack, at the moment the blow lands. Ids are combatant ids: a character id or `m1`, `m2` …
@@ -84,7 +169,12 @@ export type ExpEvent = { kind: 'exp'; atMs: number; characterId: CharacterId; ba
 export type ExpLossEvent = { kind: 'expLoss'; atMs: number; characterId: CharacterId; base: number; job: number }
 
 /** A character's base level, job level or both went up; the levels are the new ones. */
-export type LevelUpEvent = { kind: 'levelUp'; atMs: number; characterId: CharacterId; baseLevel: number; jobLevel: number }
+/**
+ * `partyId`: the character's party at the moment of the level up (null: in none). Optional only so that events built
+ * by hand elsewhere need not name it; `giveExp` always sets it (stage 4 Task 7: the away summary credits the party
+ * the character was in when it levelled, however the time away is cut).
+ */
+export type LevelUpEvent = { kind: 'levelUp'; atMs: number; characterId: CharacterId; baseLevel: number; jobLevel: number; partyId?: PartyId | null }
 
 /**
  * The events below are stage 3's. Screens may not read an `Encounter`, so each carries the HP and SP its fighter
@@ -225,7 +315,10 @@ export type TravelStartedEvent = {
   route: string[]
   to: 'map' | 'town'
   arriveAtMs: number
-  reason: 'restock' | 'death' | 'toMap'
+  /** `bossDone` (stage 6 Task 3, bosses/hunt.ts): its boss hunt is over, back to the map it came from (or home). */
+  reason: 'restock' | 'death' | 'toMap' | 'bossDone'
+  /** Zeny taken for the Kafra teleports on the route (price times members); 0 on foot. */
+  zeny: number
 }
 
 /** A party reached the end of its route: its farming map or its town. */
@@ -251,3 +344,77 @@ export type RestockFailedEvent = {
   partyId: PartyId
   missing: { characterId: CharacterId; itemId: number }[]
 }
+
+/** A build plan spent waiting points on a character: points per stat raised and levels per skill learned. */
+export type PointsSpentEvent = {
+  kind: 'pointsSpent'
+  atMs: number
+  characterId: CharacterId
+  stats: Partial<Record<Stat, number>>
+  skills: Record<number, number>
+}
+
+/**
+ * The events below are the refine command's (stage 6 Task 1); `applyCommand` hands them back in
+ * `CommandResult.events`, one per try, in order. A refine try succeeded: the piece is now at `level`.
+ */
+export type RefinedEvent = { kind: 'refined'; atMs: number; pieceId: ItemInstanceId; itemId: number; level: number }
+
+/**
+ * A refine try failed. What it cost depends on `tuning.refineFailure`: `destroyed` (the piece and the cards in it,
+ * `lostCards`, are gone; it also came off whoever wore it), `downgraded` (one level lost) or `kept` (nothing lost but
+ * the fee and the ore). `level` is the piece's refine level after the try (its old level when destroyed).
+ */
+export type RefineFailedEvent = {
+  kind: 'refineFailed'
+  atMs: number
+  pieceId: ItemInstanceId
+  itemId: number
+  lostCards: number[]
+  result: 'destroyed' | 'downgraded' | 'kept'
+  level: number
+}
+
+/** An auto-sell rule sold `amount` of an item the moment it entered the storage, for `zeny` in all. */
+export type AutoSoldEvent = { kind: 'autoSold'; atMs: number; itemId: number; amount: number; zeny: number }
+
+/** The `slotCard` command (stage 6 Task 2) put card `cardItemId` into piece `pieceId` (an `itemId`), for good. */
+export type CardSlottedEvent = { kind: 'cardSlotted'; atMs: number; pieceId: ItemInstanceId; itemId: number; cardItemId: number }
+
+/**
+ * The `openBoxes` command (stage 6 Task 7) opened `opened` boxes of item `itemId`; `items` is everything they gave,
+ * by item id (a piece of equipment counts as 1), before any auto-sell rule sold some of it.
+ */
+export type BoxesOpenedEvent = { kind: 'boxesOpened'; atMs: number; itemId: number; opened: number; items: Record<number, number> }
+
+/**
+ * A job change was started by `startJobChange` or `rebirth` (stage 5 Task 14): its items and zeny are paid and the
+ * character becomes `toJob` at `readyAtMs` (the same moment for a change with no wait). Handed back in
+ * `CommandResult.events`.
+ */
+export type JobChangeStartedEvent = { kind: 'jobChangeStarted'; atMs: number; characterId: CharacterId; toJob: string; readyAtMs: number }
+
+/** A character's job change is done: it is now `job`, at job level 1 (base level 1 too after Rebirth). */
+export type JobChangedEvent = { kind: 'jobChanged'; atMs: number; characterId: CharacterId; job: string }
+
+/**
+ * A waiting job change was dropped when it fell due, because no row of the job change table leads from the
+ * character's job to `toJob` (only a hand-edited save can hold one). The job is unchanged; nothing is paid back.
+ */
+export type JobChangeDroppedEvent = { kind: 'jobChangeDropped'; atMs: number; characterId: CharacterId; toJob: string }
+
+/**
+ * The events below are the MVP bosses' (stage 6 Task 3). A boss's respawn time came: it is alive again on its map.
+ * `key` is its `GameState.bosses` key, `${map}:${mobId}`. Reported by `advance` at that exact moment, whatever the
+ * watched parties.
+ */
+export type BossRespawnedEvent = { kind: 'bossRespawned'; atMs: number; key: string }
+
+/** A party killed an MVP boss of a fixed spawn; its timer now runs. */
+export type BossDefeatedEvent = { kind: 'bossDefeated'; atMs: number; key: string; partyId: PartyId }
+
+/**
+ * The MVP award of a boss kill: `exp` base exp (after the rates) and at most one MVP item, `itemId`, which went into
+ * the shared storage (null when none of the MVP drops was rolled).
+ */
+export type MvpEvent = { kind: 'mvp'; atMs: number; characterId: CharacterId; mobId: number; exp: number; itemId: number | null }

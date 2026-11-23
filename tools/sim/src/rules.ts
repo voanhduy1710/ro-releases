@@ -3,7 +3,8 @@ import { SimError } from './options.ts'
 
 export const RULES_HELP =
   'Rules are "when:then" pairs separated by ";", first match wins. When: always, hp<40, sp<15, sp>=50, mobs>=2, ' +
-  'no=Blessing. Then: attack, sit, item=Red_Potion, skill=SM_BASH@10 (add >enemy or >self to aim it).'
+  'no=Blessing, ally<50 (an ally under 50% HP), allyno=Blessing, allydead. Then: attack, sit, item=Red_Potion ' +
+  '(add >ally to use it on a dead ally: item=Leaf_Of_Yggdrasil>ally), skill=SM_BASH@10 (add >enemy, >self or >ally to aim it).'
 
 function percent(text: string, what: string): number {
   const value = Number(text)
@@ -18,22 +19,27 @@ function condition(text: string): RuleCondition {
   if (text.startsWith('sp>=')) return { kind: 'selfSpAtLeast', percent: percent(text.slice(4), text) }
   if (text.startsWith('mobs>=')) return { kind: 'monstersAtLeast', count: percent(text.slice(6), text) }
   if (text.startsWith('no=')) return { kind: 'selfLacksStatus', status: text.slice(3) }
+  if (text.startsWith('ally<')) return { kind: 'allyHpBelow', percent: percent(text.slice(5), text) }
+  if (text.startsWith('allyno=')) return { kind: 'allyLacksStatus', status: text.slice(7) }
+  if (text === 'allydead') return { kind: 'allyDead' }
   throw new SimError(`There is no rule condition "${text}". ${RULES_HELP}`)
 }
 
 function action(text: string, data: GameData, skills: Record<string, number>): RuleAction {
   if (text === 'attack' || text === 'sit') return { kind: text }
   if (text.startsWith('item=')) {
-    const item = data.itemByName(text.slice(5))
-    if (item === undefined) throw new SimError(`There is no item "${text.slice(5)}" (use the internal name, for example Red_Potion).`)
-    return { kind: 'item', itemId: item.id }
+    const [name = '', aim] = text.slice(5).split('>')
+    const item = data.itemByName(name)
+    if (item === undefined) throw new SimError(`There is no item "${name}" (use the internal name, for example Red_Potion).`)
+    if (aim !== undefined && aim !== 'self' && aim !== 'ally') throw new SimError(`An item is used on self or ally, not "${aim}".`)
+    return { kind: 'item', itemId: item.id, ...(aim === undefined ? {} : { target: aim }) }
   }
   if (text.startsWith('skill=')) {
     const [use = '', aim] = text.slice(6).split('>')
     const [name = '', level] = use.split('@')
     const skill = data.skillByName(name)
     if (skill === undefined) throw new SimError(`There is no skill "${name}" (use the internal name, for example SM_BASH).`)
-    if (aim !== undefined && aim !== 'enemy' && aim !== 'self') throw new SimError(`A skill is aimed at enemy or self, not "${aim}".`)
+    if (aim !== undefined && aim !== 'enemy' && aim !== 'self' && aim !== 'ally') throw new SimError(`A skill is aimed at enemy, self or ally, not "${aim}".`)
     const usedLevel = level === undefined ? (skills[name] ?? skill.maxLevel) : percent(level, text)
     return { kind: 'skill', skillId: skill.id, level: usedLevel, ...(aim === undefined ? {} : { target: aim }) }
   }

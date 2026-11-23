@@ -58,17 +58,106 @@ function reachFrom(data: GameData, from: string): Reach {
   return reach
 }
 
+/** What a route may use besides walking: Kafra teleports, paid for by every member of the party. */
+export type RouteOptions = { kafra: boolean; zeny: number; members: number }
+
+/** A route and the zeny it costs the whole party (0 on foot). The cost is a plain number: copying the route loses nothing. */
+export type RoutePlan = { route: string[]; cost: number }
+
+/**
+ * Zeny a route costs when walked from `from` by `members` travellers: for each step, free where a walking edge
+ * exists, otherwise the cheapest Kafra edge's price times `members`. A step with no edge at all costs nothing here.
+ * (The route leaves out its start, so the start has to be given.)
+ */
+export function routeCost(data: GameData, from: string, route: readonly string[], members: number): number {
+  const graph = graphOf(data)
+  let total = 0
+  let at = from
+  for (const next of route) {
+    if (!(graph.neighbours.get(at) ?? []).includes(next)) {
+      const edge = kafraEdges(data, at).find(([map]) => map === next)
+      if (edge !== undefined) total += edge[1] * members
+    }
+    at = next
+  }
+  return total
+}
+
+/** One Kafra edge from `from`: where it goes and the price per traveller; the cheapest price for a pair of maps. */
+function kafraEdges(data: GameData, from: string): [string, number][] {
+  const cheapest = new Map<string, number>()
+  for (const warp of data.warpsFrom(from)) {
+    if (warp.via !== 'kafra' || warp.toMap === from) continue
+    cheapest.set(warp.toMap, Math.min(cheapest.get(warp.toMap) ?? Infinity, warp.price ?? 0))
+  }
+  return [...cheapest].sort((a, b) => (a[0] < b[0] ? -1 : 1))
+}
+
+/**
+ * The shortest route that the party can pay for, using Kafra edges as well as walking: layer by layer (one map
+ * a layer), keeping for each map the cheapest way found so far; a way that is no cheaper than one with fewer maps
+ * is dropped. The first layer that reaches `to` holds the answer, and its cheapest way wins.
+ */
+function routeWithKafra(data: GameData, from: string, to: string, options: RouteOptions): { route: string[]; cost: number } | null {
+  const graph = graphOf(data)
+  type Label = { cost: number; previous: Label | null; map: string }
+  const best = new Map<string, number>([[from, 0]])
+  let layer: Label[] = [{ cost: 0, previous: null, map: from }]
+  while (layer.length > 0) {
+    const next = new Map<string, Label>()
+    for (const label of layer) {
+      const steps: [string, number][] = [
+        ...(graph.neighbours.get(label.map) ?? []).map((map): [string, number] => [map, 0]),
+        ...kafraEdges(data, label.map).map(([map, price]): [string, number] => [map, price * options.members])
+      ]
+      for (const [map, price] of steps) {
+        const cost = label.cost + price
+        if (cost > options.zeny) continue
+        const known = Math.min(best.get(map) ?? Infinity, next.get(map)?.cost ?? Infinity)
+        if (cost >= known) continue
+        next.set(map, { cost, previous: label, map })
+      }
+    }
+    const reached = next.get(to)
+    if (reached !== undefined) {
+      const route: string[] = []
+      for (let at: Label | null = reached; at !== null && at.previous !== null; at = at.previous) route.unshift(at.map)
+      return { route, cost: reached.cost }
+    }
+    for (const [map, label] of next) best.set(map, Math.min(best.get(map) ?? Infinity, label.cost))
+    layer = [...next.values()]
+  }
+  return null
+}
+
 /**
  * The shortest way from one map to another: the maps passed in order, without `from` and ending with `to`.
  * An empty list when both are the same map; null when no route exists or a map is unknown.
+ *
+ * Without `options` (or with `kafra` off) only walking counts. With `kafra` on, Kafra teleports join in: every
+ * edge still costs one map, a Kafra edge costs its price times `members`, a route is used only when `zeny` pays
+ * for all of it, and of routes with the same number of maps the cheapest wins. Walking wins a tie, being free.
+ * `planRoute` also tells what the route costs.
  */
-export function shortestRoute(data: GameData, from: string, to: string): string[] | null {
+export function shortestRoute(data: GameData, from: string, to: string, options?: RouteOptions): string[] | null {
+  return planRoute(data, from, to, options)?.route ?? null
+}
+
+/** `shortestRoute` with the zeny the route costs the party (0 on foot), the same route for the same arguments. */
+export function planRoute(data: GameData, from: string, to: string, options?: RouteOptions): RoutePlan | null {
   if (data.map(from) === undefined || data.map(to) === undefined) return null
   const reach = reachFrom(data, from)
-  if (!reach.has(to)) return null
-  const route: string[] = []
-  for (let at: string | null = to; at !== null && at !== from; at = reach.get(at) ?? null) route.unshift(at)
-  return route
+  let route: string[] | null = null
+  if (reach.has(to)) {
+    route = []
+    for (let at: string | null = to; at !== null && at !== from; at = reach.get(at) ?? null) route.unshift(at)
+  }
+  const onFoot = route === null ? null : { route, cost: 0 }
+  if (options === undefined || !options.kafra || from === to) return onFoot
+  if (!(options.members >= 1) || !Number.isFinite(options.zeny) || options.zeny < 0) return onFoot
+  const paid = routeWithKafra(data, from, to, options)
+  if (paid === null || (route !== null && route.length <= paid.route.length)) return onFoot
+  return paid
 }
 
 /** How many maps away `to` is from `from` (0 for the same map); null when there is no route. */

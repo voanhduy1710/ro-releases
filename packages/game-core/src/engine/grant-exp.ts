@@ -1,3 +1,4 @@
+import { spendByPlan, spentNothing } from '../character/build-plan.ts'
 import { gainExp } from '../character/exp.ts'
 import type { GameData } from '../data/game-data.ts'
 import { withFullHpSp } from '../derive/hp-sp.ts'
@@ -26,12 +27,19 @@ export function giveExp(
 
   const gained = gainExp(character, base, job, data)
   let after = gained.character
+  const levelled = gained.levelsGained.base > 0 || gained.levelsGained.job > 0
+  // The build plan spends the new points right away (design 6.1), here so that watched fights and background code share it.
+  const planned = levelled ? spendByPlan(after, data) : null
+  if (planned !== null) after = planned.character
   if (gained.restoreHpSp) after = withFullHpSp(after, playerFighter(after, draft.state, data))
   putCharacter(draft, after)
 
   events?.push({ kind: 'exp', atMs, characterId, base, job })
-  if (gained.levelsGained.base > 0 || gained.levelsGained.job > 0) {
-    events?.push({ kind: 'levelUp', atMs, characterId, baseLevel: after.baseLevel, jobLevel: after.jobLevel })
+  if (levelled) {
+    events?.push({ kind: 'levelUp', atMs, characterId, baseLevel: after.baseLevel, jobLevel: after.jobLevel, partyId: after.partyId })
+    if (planned !== null && !spentNothing(planned.spent)) {
+      events?.push({ kind: 'pointsSpent', atMs, characterId, stats: planned.spent.stats, skills: planned.spent.skills })
+    }
   }
 }
 

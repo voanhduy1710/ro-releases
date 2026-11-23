@@ -4,15 +4,24 @@
  * the fighters in a fight in progress. It is not a full schema; it is what stops a damaged or hand-edited save
  * from reaching the rules as a half-built state.
  */
+import { buildPlanProblem } from '../character/build-plan.ts'
 import { skillRulesProblem } from '../rules/skill-rules.ts'
+import { jobChangeFieldsProblem } from '../jobs/job-change-shape.ts'
+import { autoSellRulesProblem } from '../storage/auto-sell-rules.ts'
+import { bossOrderProblem, bossTimersProblem } from '../bosses/timer-shape.ts'
+import { companionsProblem } from '../companions/shape.ts'
+import { backgroundProblem } from '../background/shape.ts'
 
-type Kind = 'number' | 'string' | 'boolean' | 'object' | 'array' | 'stringOrNull' | 'objectOrNull' | 'numberOrNull'
+type Kind = 'number' | 'nonNegative' | 'wholeMs' | 'string' | 'boolean' | 'object' | 'array' | 'stringOrNull' | 'objectOrNull' | 'numberOrNull'
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const CHECKS: Record<Kind, { label: string; test: (value: unknown) => boolean }> = {
   number: { label: 'a number', test: (value) => typeof value === 'number' && Number.isFinite(value) },
+  nonNegative: { label: 'a number of 0 or more', test: (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0 },
+  // The game clock: `advance` moves it in whole milliseconds, so a fraction or a negative time is refused.
+  wholeMs: { label: 'a whole number of 0 or more', test: (value) => Number.isSafeInteger(value) && (value as number) >= 0 },
   string: { label: 'text', test: (value) => typeof value === 'string' },
   boolean: { label: 'true or false', test: (value) => typeof value === 'boolean' },
   object: { label: 'an object', test: isObject },
@@ -24,7 +33,7 @@ const CHECKS: Record<Kind, { label: string; test: (value: unknown) => boolean }>
 
 const TOP: Record<string, Kind> = {
   version: 'number',
-  clockMs: 'number',
+  clockMs: 'wholeMs',
   rngState: 'number',
   nextIds: 'object',
   settings: 'object',
@@ -72,7 +81,8 @@ const PARTY: Record<string, Kind> = {
   location: 'string',
   activity: 'object',
   encounter: 'objectOrNull',
-  wipeStreak: 'number'
+  wipeStreak: 'wholeMs',
+  useKafra: 'boolean'
 }
 /** What a party can be doing, and the fields each kind must carry. */
 const ACTIVITIES: Record<string, Record<string, Kind>> = {
@@ -107,6 +117,16 @@ const COMBATANT: Record<string, Kind> = {
   statuses: 'object',
   attackersCount: 'number'
 }
+/** Fields a fighter of a fight begun in stage 4 may carry (`Combatant`); a fight saved before has none. */
+const OPTIONAL_COMBATANT: Record<string, Kind> = { targetId: 'stringOrNull', provokedBy: 'string', approach: 'object', arrivesAtMs: 'wholeMs' }
+/** The roll for monsters wandering in (`Encounter.joinCheck`, stage 4 Task 3): left out, or a time and a map. */
+const JOIN_CHECK: Record<string, Kind> = { atMs: 'wholeMs', map: 'string' }
+/** The boss of a hunt's fight (`Encounter.boss`, stage 6 Task 3): left out, or the spawn's key and the boss's fighter id. */
+const BOSS_FIGHT: Record<string, Kind> = { key: 'string', monsterId: 'string' }
+/** Party fields added in stage 4 that a party may lack (read as their default): `wipeFreeFightMs` (Task 4). */
+const OPTIONAL_PARTY: Record<string, Kind> = { wipeFreeFightMs: 'wholeMs' }
+/** Where a monster's walk began (`Combatant.approach`): a point in game time and a distance in cells. */
+const APPROACH: Record<string, Kind> = { fromMs: 'wholeMs', cells: 'nonNegative' }
 
 /** The first thing wrong with the shape of a save, as `path: what was expected`; null when nothing is. */
 export function shapeProblem(save: unknown): string | null {
@@ -116,8 +136,11 @@ export function shapeProblem(save: unknown): string | null {
     fields(get(save, 'settings'), 'settings', SETTINGS) ??
     fields(get(save, 'account'), 'account', ACCOUNT) ??
     fields(get(get(save, 'account'), 'storage'), 'account.storage', STORAGE) ??
+    autoSellRulesProblem(get(get(save, 'account'), 'autoSellRules'), 'account.autoSellRules') ??
     each(get(save, 'characters'), 'characters', characterProblem) ??
-    each(get(save, 'parties'), 'parties', partyProblem)
+    each(get(save, 'parties'), 'parties', partyProblem) ??
+    companionsProblem(save) ??
+    bossTimersProblem(get(save, 'bosses'), 'bosses')
   )
 }
 
@@ -128,6 +151,10 @@ function characterProblem(character: unknown, path: string, id: string): string 
     fields(get(character, 'stats'), `${path}.stats`, STATS) ??
     statusesProblem(get(character, 'statuses'), `${path}.statuses`)
   if (problem !== null) return problem
+  const plan = buildPlanProblem(get(character, 'buildPlan'))
+  if (plan !== null) return `${path}.buildPlan: ${plan}`
+  const jobChange = jobChangeFieldsProblem(character as Record<string, unknown>, path)
+  if (jobChange !== null) return jobChange
   const rules = skillRulesProblem(get(character, 'skillRules'))
   return rules === null ? null : `${path}.skillRules: ${rules}`
 }
@@ -154,17 +181,39 @@ function partyProblem(party: unknown, path: string, id: string): string | null {
   const problem =
     fields(party, path, PARTY) ??
     sameId(party, path, id) ??
+    optionalFields(party, path, OPTIONAL_PARTY) ??
+    backgroundProblem(get(party, 'background'), `${path}.background`) ??
+    bossOrderProblem(get(party, 'bossOrder'), `${path}.bossOrder`) ??
     activityProblem(get(party, 'activity'), `${path}.activity`) ??
     list(get(party, 'members'), `${path}.members`, (member, at) => (typeof member === 'string' ? null : `${at}: expected text, found ${describe(member)}`))
   const encounter = get(party, 'encounter')
   if (problem !== null || encounter === null) return problem
   const fighter = (value: unknown, at: string): string | null =>
-    fields(value, at, COMBATANT) ?? statusesProblem(get(value, 'statuses'), `${at}.statuses`)
+    fields(value, at, COMBATANT) ??
+    statusesProblem(get(value, 'statuses'), `${at}.statuses`) ??
+    optionalFields(value, at, OPTIONAL_COMBATANT) ??
+    (get(value, 'approach') === undefined ? null : fields(get(value, 'approach'), `${at}.approach`, APPROACH))
   return (
     fields(encounter, `${path}.encounter`, ENCOUNTER) ??
     list(get(encounter, 'players'), `${path}.encounter.players`, fighter) ??
-    list(get(encounter, 'monsters'), `${path}.encounter.monsters`, fighter)
+    list(get(encounter, 'monsters'), `${path}.encounter.monsters`, fighter) ??
+    livingAtKillProblem(get(encounter, 'livingAtKill'), `${path}.encounter.livingAtKill`) ??
+    (get(encounter, 'joinCheck') === undefined ? null : fields(get(encounter, 'joinCheck'), `${path}.encounter.joinCheck`, JOIN_CHECK)) ??
+    (get(encounter, 'boss') === undefined ? null : fields(get(encounter, 'boss'), `${path}.encounter.boss`, BOSS_FIGHT))
   )
+}
+
+/**
+ * `Encounter.livingAtKill` (stage 4 Task 2): left out, or monster ids to lists of the character ids alive at that
+ * kill. An entry marks the kill as paid (fight/damage.ts), so a damaged one could pay a kill twice or never.
+ */
+function livingAtKillProblem(record: unknown, path: string): string | null {
+  if (record === undefined) return null
+  if (!isObject(record)) return `${path}: expected an object, found ${describe(record)}`
+  return each(record, path, (ids, at) => {
+    if (!Array.isArray(ids)) return `${at}: expected a list, found ${describe(ids)}`
+    return list(ids, at, (id, idAt) => (typeof id === 'string' ? null : `${idAt}: expected text, found ${describe(id)}`))
+  })
 }
 
 /** Checks that `value` is an object and that each field named in `spec` is of its kind. */
@@ -173,6 +222,17 @@ function fields(value: unknown, path: string, spec: Record<string, Kind>): strin
   for (const [name, kind] of Object.entries(spec)) {
     const check = CHECKS[kind]
     if (!check.test(value[name])) return `${path === '' ? name : `${path}.${name}`}: expected ${check.label}, found ${describe(value[name])}`
+  }
+  return null
+}
+
+/** Like `fields`, for fields that may be left out: each one present must be of its kind. */
+function optionalFields(value: unknown, path: string, spec: Record<string, Kind>): string | null {
+  for (const [name, kind] of Object.entries(spec)) {
+    const found = get(value, name)
+    if (found === undefined) continue
+    const check = CHECKS[kind]
+    if (!check.test(found)) return `${path}.${name}: expected ${check.label}, found ${describe(found)}`
   }
   return null
 }

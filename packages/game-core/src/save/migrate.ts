@@ -1,10 +1,11 @@
 import { fromVersion1 } from './migrate-v1.ts'
+import { fromVersion2 } from './migrate-v2.ts'
 
 /**
  * Save format version written by this build. Raise it by one whenever the shape of `GameState` changes, and add
  * the step from the old version to `migrations` in the same change.
  */
-export const CURRENT_SAVE_VERSION = 2
+export const CURRENT_SAVE_VERSION = 3
 
 /** Turns a save of one version into a save of the next. It gets and returns plain parsed JSON. */
 export type Migration = (old: unknown) => unknown
@@ -14,9 +15,10 @@ export type Migrations = Readonly<Record<number, Migration>>
 
 /**
  * Version 1 was stage 2's format. Version 2 is stage 3's: until the first release every change of stage 3 to the
- * shape of the state goes into the one step from 1 to 2 (`migrate-v1.ts`).
+ * shape of the state goes into the one step from 1 to 2 (`migrate-v1.ts`). Version 3 is stage 4's: until its first
+ * release every change of stage 4 goes into the one step from 2 to 3 (`migrate-v2.ts`).
  */
-export const migrations: Migrations = { 1: fromVersion1 }
+export const migrations: Migrations = { 1: fromVersion1, 2: fromVersion2 }
 
 export type MigrateResult = { value: unknown } | { error: 'newerVersion' | 'invalid'; detail: string }
 

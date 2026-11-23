@@ -40,10 +40,24 @@ export function nextActorId(enc: Encounter): string | null {
   return bestId
 }
 
-/** The time of the next thing that happens in the fight: its next action, or its time limit if that comes first. */
+/**
+ * The time of the next thing that happens in the fight: its next action, its next roll for monsters wandering in
+ * (`joinCheckDue`), or its time limit if that comes first.
+ */
 export function nextActionAt(enc: Encounter): number {
   const id = nextActorId(enc)
   const limit = fightEndsAt(enc)
-  if (id === null) return limit
-  return Math.min(enc.next[id] as number, limit)
+  const actorAt = id === null ? limit : Math.min(enc.next[id] as number, limit)
+  return Math.min(actorAt, enc.joinCheck?.atMs ?? Infinity)
+}
+
+/**
+ * True when the fight's next thing is its roll for monsters wandering in (stage 4 Task 3, `Encounter.joinCheck`):
+ * it is due before the time limit and no later than the next action. At the same moment the roll comes first.
+ */
+export function joinCheckDue(enc: Encounter): boolean {
+  const check = enc.joinCheck
+  if (check === undefined || check.atMs >= fightEndsAt(enc)) return false
+  const id = nextActorId(enc)
+  return id === null || check.atMs <= (enc.next[id] as number)
 }

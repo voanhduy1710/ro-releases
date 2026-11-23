@@ -1,0 +1,313 @@
+import type { GameData } from '../data/game-data.ts'
+import { withFullCompanions } from '../companions/combatant.ts'
+import { withFullHpSp } from '../derive/hp-sp.ts'
+import { openDraft } from '../engine/draft.ts'
+import { worldOver } from '../engine/fight-world.ts'
+import { playerFighter } from '../engine/fighter.ts'
+import type { PartyRun, Run } from '../engine/party-run.ts'
+import { doNext, dueAtOf } from '../engine/party-step.ts'
+import type { FightWorld } from '../fight/world.ts'
+import { outOfStock } from '../party/activity.ts'
+import { restockParty } from '../party/restock.ts'
+import { createRng, mixSeed } from '../rng.ts'
+import type { Character, CharacterId, ExpPair, GameState, Party, PartyId, PartyRates } from '../state/types.ts'
+import { tuning } from '../tuning.ts'
+import { searchMs } from '../world/crowding.ts'
+import { HOUR_MS } from './chunk.ts'
+import { backgroundSeed, SEED_PURPOSE, zeroRates } from './rates.ts'
+
+/**
+ * Stage 4 Task 6: a background party's rates, measured from a hidden run of its REAL fights (the very step
+ * functions `advance` uses for a watched party, engine/party-step.ts), never from formulas of their own.
+ *
+ * The party and its members are copied into a scratch state at the party's map, looking for their first monster:
+ * the living at full HP and SP with no statuses, a member who is down stays down (it stands up at the sample's first
+ * rest, or in town, by the normal rules: `standsAfterMs`). The scratch purse is the account's, its auto-sell rules
+ * are off. Rest, monsters joining, deaths (with their exp cost) and revives are simply part of the sample.
+ *
+ * Review fix (stage 4 Task 6): the sample is a stretch of the party's real life, not of its best part.
+ * - Items are TAKEN out of what the members carry, as in a watched fight, so the last fights with a nearly empty bag
+ *   (where parties wipe) are in it. When the real rules send the party to town (a member out of an item of its
+ *   restock list), the real trip code runs inside the scratch state: the walk, the town's service (full HP and SP,
+ *   the restock) and the walk back; the storage of the scratch state holds plenty of every item of a restock list,
+ *   so the restock never fails (the real one may: that is worked out in the background by the real code). The trip
+ *   is counted (`tripsPerHour`).
+ * - It runs THROUGH wipes: the real wipe code (party/wipe.ts) sends the scratch party to town, it is served and
+ *   walks back, and the sample goes on; the scratch party's streak is set back to 0 at each wipe, so it is never
+ *   held. The wipes and the time inside fights are kept (`wipes`, `fightMs`).
+ * - It runs until `tuning.measureMinKills` kills or `tuning.measureMaxSimMs` of time on the map. Every per-hour
+ *   number is per hour ON THE MAP (`sampleMs`): the time of trips and returns is left out, because in the
+ *   background the party makes those trips by the real code, in real time. Exp and kills are therefore net of the
+ *   wipes' death penalties but not diluted by their walks.
+ *
+ * The scratch random source is seeded from `(seed, partyId, clockMs, 'measure')`, where the seed is the party's own
+ * (`background.seed`) or, for a party never in the background, the state's `rngState`. The state given is not
+ * changed (the same object, the same `rngState`), and the same state gives the same rates.
+ */
+export function measureRates(state: GameState, data: GameData, partyId: PartyId): PartyRates {
+  const party = state.parties[partyId]
+  if (party === undefined) return zeroRates(state.clockMs, tuning.measureMaxSimMs)
+  return measureAt(state, data, party, state.clockMs)
+}
+
+/** The seed of a measurement of `party` at `atMs` (its own seed, else the state's). */
+export function measureSeed(state: GameState, party: Party, atMs: number): number {
+  return backgroundSeed(party.background?.seed ?? state.rngState, party.id, atMs, SEED_PURPOSE.measure)
+}
+
+/** Restock items the scratch storage holds: always enough for every restock of the sample. */
+const PLENTY = 1_000_000_000
+
+/** `measureRates` for `party` as given (it may be a working copy), at game time `atMs`. */
+export function measureAt(state: GameState, data: GameData, party: Party, atMs: number): PartyRates {
+  const map = party.targetMap
+  if (map === null) return zeroRates(atMs, tuning.measureMaxSimMs)
+
+  const start: Record<CharacterId, Character> = {}
+  const down = new Set<CharacterId>()
+  const stacks = { ...state.account.storage.stacks }
+  for (const id of party.members) {
+    const known = state.characters[id]
+    if (known === undefined) continue
+    if (known.hp <= 0) {
+      down.add(id)
+      start[id] = known
+    } else {
+      const calm: Character = { ...known, statuses: {} }
+      // Stage 6 Task 4: its companions fight in the sample, at full HP and SP as it is.
+      start[id] = withFullCompanions(withFullHpSp(calm, playerFighter(calm, state, data)), data)
+    }
+    for (const rule of known.restock) stacks[rule.itemId] = PLENTY
+  }
+  const scratchParty: Party = {
+    ...party,
+    location: map,
+    encounter: null,
+    activity: { kind: 'fighting', nextEncounterAtMs: atMs + searchMs(data, map) },
+    wipeStreak: 0,
+    wipeFreeFightMs: 0,
+    // Stage 6 Task 3: the rates are those of the map's ordinary monsters; a boss fight is never fought by rates.
+    bossOrder: null
+  }
+  const scratch: GameState = {
+    ...state,
+    clockMs: atMs,
+    characters: { ...start },
+    parties: { [party.id]: scratchParty },
+    account: { ...state.account, autoSellRules: [], storage: { ...state.account.storage, stacks } }
+  }
+
+  const draft = openDraft(scratch)
+  // Every sample begins where a cycle of the bag begins: topped up by the real restock (out of the scratch storage).
+  restockParty(draft, data, scratchParty, [])
+  const inner = worldOver(draft, data)
+  const kills: Record<number, number> = {}
+  const used: Record<CharacterId, Record<number, number>> = {}
+  let killCount = 0
+  let deaths = 0
+  /** A member ran out of a restock item in the action just taken; `replayed`: this bag's run-out was replayed already. */
+  let ranOutNow = false
+  let replayed = false
+  let zenySpent = 0
+  const world: FightWorld = {
+    ...inner,
+    spendZeny(amount) {
+      zenySpent += amount
+      inner.spendZeny(amount)
+    },
+    takeCarried(characterId, itemId, amount) {
+      // Taken, as in a watched fight, and counted.
+      const own = (used[characterId] ??= {})
+      own[itemId] = (own[itemId] ?? 0) + amount
+      inner.takeCarried(characterId, itemId, amount)
+      const member = draft.state.characters[characterId]
+      if (member !== undefined && (member.carried[itemId] ?? 0) <= 0 && member.restock.some((rule) => rule.itemId === itemId && rule.amount > 0)) ranOutNow = true
+    },
+    died(characterId) {
+      deaths++
+      return inner.died?.(characterId) ?? null
+    },
+    killed(step, monster, living) {
+      const paid = inner.killed?.(step, monster, living) ?? false
+      if (paid && monster.mobId !== null) {
+        kills[monster.mobId] = (kills[monster.mobId] ?? 0) + 1
+        killCount++
+      }
+      return paid
+    }
+  }
+  const run: Run = { draft, data, rng: createRng(measureSeed(state, party, atMs)), world }
+  const partyRun: PartyRun = { party: { ...scratchParty }, dueAt: 0, events: null }
+
+  // The whole scratch run may not go on forever, trips included (a party that only walks).
+  const hardEndMs = atMs + 4 * tuning.measureMaxSimMs
+  let onMapMs = 0
+  let lastMs = atMs
+  let fightMs = 0
+  let wipes = 0
+  /** Members killed by the sample's wipes: left out of `deathsPerHour`, as background parties count a wipe's deaths at the wipe. */
+  let wipeDeaths = 0
+  let runOuts = 0
+  let runOutWipes = 0
+  /** Run-outs the sample itself went through (not counting replays). */
+  let bagsEmptied = 0
+  let trips = 0
+  let standsAfterMs: number | null = null
+  let stopAt = atMs
+  for (;;) {
+    const party = partyRun.party
+    const due = dueAtOf(party)
+    const kind = party.activity.kind
+    const onMap = kind === 'fighting' || kind === 'resting'
+    if (due === Infinity || due > hardEndMs || (kind !== 'fighting' && kind !== 'resting' && kind !== 'travelling' && kind !== 'restocking')) {
+      // Idle (nothing to fight), held (a restock that failed): the sample ends here.
+      stopAt = lastMs
+      break
+    }
+    if (onMap && onMapMs + (due - lastMs) >= tuning.measureMaxSimMs) {
+      stopAt = lastMs + (tuning.measureMaxSimMs - onMapMs)
+      onMapMs = tuning.measureMaxSimMs
+      break
+    }
+    if (onMap) onMapMs += due - lastMs
+    lastMs = due
+    const enc = party.encounter
+    const streak = party.wipeStreak
+    ranOutNow = false
+    doNext(run, partyRun)
+    const after = partyRun.party
+    if (ranOutNow && !replayed && after.encounter !== null) {
+      // The first run-out of this bag, in the middle of a fight: the rest of that fight is played again
+      // `runOutReplays` times from this very moment with other random seeds, so that the chance of a wipe at a
+      // run-out rests on several outcomes, not one. The sample itself goes on with its own outcome.
+      replayed = true
+      const outcomes = replayRunOut(draft.state, data, after, measureSeed(state, party, due))
+      runOuts += outcomes.runs
+      runOutWipes += outcomes.wipes
+    }
+    if (enc !== null && after.encounter === null) fightMs += enc.nowMs - enc.startedAtMs
+    if (after.wipeStreak > streak) {
+      wipeDeaths += after.members.length
+      // A wipe: the real code sent the party to town; it is served and walks back, never held. A wipe in the fight
+      // in which a member ran out of a restock item counts as that run-out's outcome.
+      if (someoneRanOut(draft.state, after)) {
+        runOuts++
+        runOutWipes++
+        bagsEmptied++
+      } else wipes++
+      after.wipeStreak = 0
+      replayed = false
+    } else if (onMap && after.activity.kind === 'travelling' && after.activity.to === 'town') {
+      trips++
+      runOuts++
+      bagsEmptied++
+      replayed = false
+    }
+    if (standsAfterMs === null && down.size > 0) {
+      for (const id of down) {
+        if ((draft.state.characters[id]?.hp ?? 0) > 0) {
+          standsAfterMs = onMapMs
+          break
+        }
+      }
+    }
+    // A party that drinks from its restock list goes on past its kills until it has emptied its bag
+    // `measureRunOuts` times (whole cycles from a full bag), so that the sample holds several fights with an empty
+    // bag, where parties wipe.
+    if (killCount >= tuning.measureMinKills && (bagsEmptied >= tuning.measureRunOuts || !usesRestockItems(used, draft.state, after))) {
+      stopAt = due
+      break
+    }
+  }
+  const open = partyRun.party.encounter
+  if (open !== null) fightMs += Math.max(0, Math.min(stopAt, open.nowMs) - open.startedAtMs)
+
+  const sampleMs = Math.max(1, onMapMs)
+  const perHour = (amount: number): number => (amount === 0 ? 0 : (amount * HOUR_MS) / sampleMs)
+  const killsPerHour: Record<number, number> = {}
+  for (const [mobId, count] of Object.entries(kills)) killsPerHour[Number(mobId)] = perHour(count)
+  const expPerHour: Record<CharacterId, ExpPair> = {}
+  for (const [id, before] of Object.entries(start)) {
+    const after = draft.state.characters[id] ?? before
+    expPerHour[id] = {
+      base: perHour(totalExp(after, 'base', data) - totalExp(before, 'base', data)),
+      job: perHour(totalExp(after, 'job', data) - totalExp(before, 'job', data))
+    }
+  }
+  const usedPerHour: Record<CharacterId, Record<number, number>> = {}
+  for (const [id, items] of Object.entries(used)) {
+    const own: Record<number, number> = {}
+    for (const [itemId, amount] of Object.entries(items)) own[Number(itemId)] = perHour(amount)
+    usedPerHour[id] = own
+  }
+  const wholeFightMs = Math.min(sampleMs, Math.max(0, Math.round(fightMs)))
+  return {
+    measuredAtMs: atMs,
+    sampleMs,
+    killsPerHour,
+    expPerHour,
+    usedPerHour,
+    zenyPerHour: -perHour(zenySpent) + 0,
+    deathsPerHour: perHour(Math.max(0, deaths - wipeDeaths)),
+    fightShare: wholeFightMs / sampleMs,
+    wipes,
+    runOuts,
+    runOutWipes,
+    fightMs: wholeFightMs,
+    tripsPerHour: perHour(trips),
+    standsAfterMs
+  }
+}
+
+/**
+ * The rest of the fight in which a member has just run out of a restock item, played again `tuning.runOutReplays`
+ * times from this moment (a copy of the scratch state; the real fight code; seeds mixed from `seed` and the replay
+ * number). Returns how many replays ran and how many ended in a wipe.
+ */
+function replayRunOut(state: GameState, data: GameData, party: Party, seed: number): { runs: number; wipes: number } {
+  const enc = party.encounter
+  if (enc === null) return { runs: 0, wipes: 0 }
+  const frozen = structuredClone(enc)
+  const storage = state.account.storage
+  const snapshot: GameState = {
+    ...state,
+    characters: { ...state.characters },
+    account: { ...state.account, storage: { ...storage, stacks: { ...storage.stacks }, pieces: { ...storage.pieces } } }
+  }
+  let wipes = 0
+  for (let replay = 1; replay <= tuning.runOutReplays; replay++) {
+    const copy: Party = { ...party, encounter: structuredClone(frozen) }
+    const draft = openDraft({ ...snapshot, parties: { ...snapshot.parties, [party.id]: copy } })
+    const run: Run = { draft, data, rng: createRng(mixSeed(seed, replay)), world: worldOver(draft, data) }
+    const partyRun: PartyRun = { party: copy, dueAt: 0, events: null }
+    for (let step = 0; step < 100_000 && partyRun.party.encounter !== null; step++) doNext(run, partyRun)
+    if (partyRun.party.wipeStreak > party.wipeStreak) wipes++
+  }
+  return { runs: tuning.runOutReplays, wipes }
+}
+
+/** A member of the party is out of an item of its restock list. */
+function someoneRanOut(state: GameState, party: Party): boolean {
+  return party.members.some((id) => {
+    const member = state.characters[id]
+    return member !== undefined && outOfStock(member).length > 0
+  })
+}
+
+/** A member used an item of its restock list in the sample: the party can run out of it. */
+function usesRestockItems(used: Record<CharacterId, Record<number, number>>, state: GameState, party: Party): boolean {
+  return party.members.some((id) => {
+    const member = state.characters[id]
+    const own = used[id]
+    return member !== undefined && own !== undefined && member.restock.some((rule) => rule.amount > 0 && (own[rule.itemId] ?? 0) > 0)
+  })
+}
+
+/** All the exp of one track a character has gathered: the exp of every level below its own plus its bar. */
+export function totalExp(character: Character, kind: 'base' | 'job', data: GameData): number {
+  const table = data.expTable(character.job, kind)?.exp ?? []
+  const level = kind === 'base' ? character.baseLevel : character.jobLevel
+  let sum = kind === 'base' ? character.baseExp : character.jobExp
+  for (let below = 1; below < level; below++) sum += table[below - 1] ?? 0
+  return sum
+}

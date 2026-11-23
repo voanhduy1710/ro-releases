@@ -1,5 +1,8 @@
 import type { Stat } from '@ro-idle/game-data'
-import type { Character, CharacterId, GameState, ItemInstanceId, PartyId, RestockRule, SkillRule, WornSlot } from '../state/types.ts'
+import type { BuildPlanPresetId } from '../character/build-plan-presets.ts'
+import type { GameEvent } from '../fight/events.ts'
+import type { CompanionCommand } from '../companions/command-types.ts'
+import type { AutoSellRule, BuildPlan, Character, CharacterId, GameState, ItemInstanceId, PartyId, RestockRule, SkillRule, WornSlot } from '../state/types.ts'
 
 /**
  * Everything the player can do, as plain records handed to `applyCommand`. The app is written against this list.
@@ -10,7 +13,20 @@ export type Command =
    * Makes a level 1 Novice with full HP and SP, and a party of its own that belongs to Prontera and has no map
    * to farm yet. Refused when every character slot is used.
    */
-  | { kind: 'createCharacter'; name: string; gender: Character['gender']; hair: Character['hair'] }
+  | {
+      kind: 'createCharacter'
+      name: string
+      gender: Character['gender']
+      hair: Character['hair']
+      /**
+       * The build plan the character starts with: a preset's id (`build-plan-presets.ts`) or a plan of its own.
+       * Per owner decision of 2026-11-23 the creation screen will always send one; when left out the character starts
+       * with an empty plan as before, so existing saves, tests and the current creation screen keep working. An
+       * unknown preset or a malformed plan refuses the whole command (`invalidInput`, field `buildPlan`). The 48
+       * starting points are spent by the plan at once.
+       */
+      buildPlan?: BuildPlanPresetId | BuildPlan
+    }
   /** Raises one stat by one, paying with stat points. */
   | { kind: 'raiseStat'; characterId: CharacterId; stat: Stat }
   /** Spends one skill point on one level of a skill. */
@@ -53,9 +69,8 @@ export type Command =
   | { kind: 'sell'; itemId: number; amount: number }
   | { kind: 'sell'; pieceId: ItemInstanceId }
   /**
-   * Stand-in until stage 5's job quests: changes a Novice at job level 10 with Basic Skill 9 into a 1st job at
-   * once (one of `jobChangeOptions`). Job level 1, job exp 0, skill points kept, HP and SP filled; worn pieces
-   * the new job may not wear come off. Anything else is refused with `rule: notYet`.
+   * Retired stage 3 stand-in, kept so old senders still type-check: always refused with `rule: useStartJobChange`
+   * (use `startJobChange`). The state is unchanged.
    */
   | { kind: 'changeJob'; characterId: CharacterId; job: string }
   /** Switches the debug commands on or off. */
@@ -104,6 +119,119 @@ export type Command =
   | { kind: 'debugUnlockArrow'; itemId: number }
   /** Debug only: puts zeny into the purse. */
   | { kind: 'debugGiveZeny'; amount: number }
+  /** Buys one more character slot for `tuning.slotPriceZeny`. Refused with `slotLimit` or `notEnoughZeny`. */
+  | { kind: 'buySlot' }
+  /**
+   * Deletes a character for good. Worn pieces stay in the shared storage (they were never anywhere else) and the
+   * carried items go into it. The party loses the member; a fight it was in ends with no reward (HP and SP of its
+   * fighters are kept); a party left with no member becomes idle. Ids are not reused.
+   */
+  | { kind: 'deleteCharacter'; characterId: CharacterId }
+  /** Makes an empty idle party in Prontera. Any number of parties may exist. */
+  | { kind: 'createParty'; name: string }
+  | { kind: 'renameParty'; partyId: PartyId; name: string }
+  /** Removes a party; its members are left without a party. Its fight ends with no reward. */
+  | { kind: 'disbandParty'; partyId: PartyId }
+  /**
+   * Moves a character to a party (`null`: to none, where it does nothing). Works at any time; the fights of both
+   * parties end with no reward. Refused with `partyFull` at 12 members.
+   * Refused with `rule: changingJob` for a character waiting for its job change (stage 5 Task 14).
+   */
+  | { kind: 'assignToParty'; characterId: CharacterId; partyId: PartyId | null }
+  /**
+   * Replaces a character's build plan (stat and skill steps spent on in order at every level up) and spends the
+   * points already waiting. A skill the job lacks stays in the plan and is skipped. Gear is never touched.
+   */
+  | { kind: 'setBuildPlan'; characterId: CharacterId; plan: BuildPlan }
+  /**
+   * Replaces the auto-sell rule list: what the storage keeps of a plain item, the rest being sold the moment it
+   * arrives. Refused with `rule: notSellableByRule` (a card, equipment, a pet egg), `rule: cannotSell` (NPCs do not
+   * buy it), `unknownItem` or `invalidInput` (not whole numbers, `keep` below 0, an item twice, too many rules).
+   */
+  | { kind: 'setAutoSellRules'; rules: AutoSellRule[] }
+  /** Copies both lists of one character's build plan onto another's, then spends the points waiting there. */
+  | { kind: 'copyBuildPlan'; fromCharacterId: CharacterId; toCharacterId: CharacterId }
+  /**
+   * Refines one piece of equipment, worn or not, from anywhere: up to `times` tries, each paying the fee and one
+   * ore (Phracon and Emveretarcon are bought on the spot when the storage has none). Stops early when the piece
+   * reaches +10, is destroyed, or the ore or zeny runs out; with `stopAtSafeLimit` it never tries a step that can
+   * fail. A Whitesmith in the roster with Weapon Refine does weapons for free when that is at least as likely to
+   * succeed. What each try did comes back in `CommandResult.events` (`refined`, `refineFailed`). Refused with
+   * `notInStorage`, `notRefinable`, `maxRefine`, `noOre` or `notEnoughZeny` when not even the first try can be made.
+   */
+  | { kind: 'refine'; pieceId: ItemInstanceId; times: number; stopAtSafeLimit: boolean }
+  /**
+   * Makes up to `amount` Oridecon (984) or Elunium (985) from 5 rough ores each (npc/merchants/refine.txt:251-271),
+   * as many as the storage's rough ores allow. Refused with `notEnoughInStorage` when not even one can be made.
+   */
+  | { kind: 'combineOre'; oreItemId: 984 | 985; amount: number }
+  /**
+   * Sets how a party travels. `useKafra`: trips may take Kafra teleports (each member pays the price) when the
+   * account can pay the whole route; off, every trip is on foot. Refused with `unknownParty`.
+   */
+  | { kind: 'setPartyOptions'; partyId: PartyId; useKafra: boolean }
+  /**
+   * Puts one card from the shared storage into the first free slot of a piece of equipment, worn or not, for good
+   * (there is no removal, `tuning.cardRemoval`). Never fails by chance. The `cardSlotted` event comes back in
+   * `CommandResult.events`. Refused with `notInStorage` (no such piece), `notEquipment`, `noSuchCard` (not a card),
+   * `notEnoughInStorage` (the storage has none of the card), `wrongSlot` or `noFreeCardSlot`.
+   */
+  | { kind: 'slotCard'; pieceId: ItemInstanceId; cardItemId: number }
+  /**
+   * Opens up to `amount` boxes (items with an `openGroup` effect, stage 6 Task 7) from the shared storage in one go;
+   * what they give goes into the shared storage (equipment as pieces), summarised in ONE `boxesOpened` event in
+   * `CommandResult.events` (plus the `autoSold` events of items an auto-sell rule sells). A box that comes out of a
+   * box stays closed. Refused with `unknownItem`, `notABox`, `invalidInput` (`amount` not 1 to `tuning.maxBoxesPerCommand`)
+   * or `notEnoughInStorage` (fewer boxes than `amount`).
+   */
+  | { kind: 'openBoxes'; itemId: number; amount: number }
+  /**
+   * Starts a job change by the table of `jobs/job-change-table.ts` (stage 5 Task 14): the items are taken from the
+   * shared storage and the zeny from the purse at once, the character leaves its party, and after the row's wait
+   * (game time) it is `toJob` at job level 1; `advance` finishes it. A row with no wait (the transcendent path) is
+   * finished at once. The `jobChangeStarted` (and then `jobChanged`) events come back in `CommandResult.events`.
+   * Refused with `unknownJob`, `alreadyChanging`, `jobLevelTooLow`, `unspentSkillPoints`, `notEnoughZeny`,
+   * `missingItems`, or `rule`: `noJobChange` (no row leads there), `wrongJob` (not from this job), `wrongGender`,
+   * `wrongRebirthPath`, `baseLevelTooLow`, `basicSkillTooLow`.
+   */
+  | { kind: 'startJobChange'; characterId: CharacterId; toJob: string }
+  /**
+   * Rebirth (npc/jobs/valkyrie.txt): a normal 2nd job at base level 99 and job level 50 pays 1,285,000 zeny and
+   * after 8 hours is a Novice High at base and job level 1 with 100 stat points. The same as `startJobChange` to
+   * `Novice_High`, with the same refusals.
+   */
+  | { kind: 'rebirth'; characterId: CharacterId }
+  /**
+   * Marks an MVP boss timer (`key` = `${map}:${mobId}`, stage 6 Task 3) as watched or not; a watched boss will raise
+   * an alert when it respawns. Refused with `unknownBoss` or `invalidInput`.
+   */
+  | { kind: 'watchBoss'; key: string; watched: boolean }
+  /**
+   * Unlocks an arrow type for the account (stage 5 Task 15) by handing in one `sourceItemId` from the storage (the
+   * arrow itself for the one arrow no recipe makes). Refused with `rule: noArrowCrafter` (nobody knows Arrow
+   * Crafting), `rule: alreadyUnlocked`, `rule: wrongSource`, `missingItems` or `unknownItem`.
+   */
+  | { kind: 'unlockArrow'; arrowItemId: number; sourceItemId: number }
+  /**
+   * Releases a party waiting in town (stage 4 Task 4, `party/wipe.ts`), held after three wipes in a row or because a
+   * restock failed: its wipe streak is 0 and it sets out for its map (served again first when a restock is
+   * missing). Refused with `unknownParty`, or `rule: notHeld` for a party that is not held.
+   */
+  | { kind: 'resumeParty'; partyId: PartyId }
+  /**
+   * Sends a party to hunt an MVP boss (stage 6 Task 3, `bosses/hunt.ts`; `key` = `${map}:${mobId}`): it travels to
+   * the boss's map, fights the boss at a fight start while it is alive and farms the map while it is not, then goes
+   * back to the map it farmed before; `auto` keeps it there to fight the boss at every respawn. Refused with
+   * `unknownParty`, `unknownBoss`, `invalidInput`, `rule: bossHunted` (another party hunts it) or `noRoute`.
+   */
+  | { kind: 'huntBoss'; partyId: PartyId; key: string; auto: boolean }
+  /**
+   * Calls a party's boss hunt off: it goes back to the map it farmed before. Refused with `unknownParty`,
+   * `rule: notHunting` or `noRoute`.
+   */
+  | { kind: 'cancelBossHunt'; partyId: PartyId }
+  /** Pets, homunculus and mercenaries (stage 6 Tasks 4b, 5, 6): see `companions/command-types.ts`. */
+  | CompanionCommand
 
 /**
  * Why a command was refused. `applyCommand` returns one of these instead of throwing, and leaves the state as
@@ -117,6 +245,10 @@ export type CommandError =
   | { kind: 'unknownCharacter'; characterId: string; message: string }
   /** Every character slot the account owns is used. */
   | { kind: 'noFreeSlot'; slots: number; message: string }
+  /** The account already owns the most slots there are. */
+  | { kind: 'slotLimit'; slots: number; max: number; message: string }
+  /** The party already has the most members it can have. */
+  | { kind: 'partyFull'; partyId: PartyId; max: number; message: string }
   | { kind: 'unknownParty'; partyId: string; message: string }
   | { kind: 'unknownMap'; map: string; message: string }
   /** The map is a town: parties are served there, they do not farm it. */
@@ -149,6 +281,41 @@ export type CommandError =
    * `overweight`, `cannotSell`, `notYet` …).
    */
   | { kind: 'rule'; rule: string; message: string }
+  /** The item cannot be refined at all (not equipment, or flagged so in the data). */
+  | { kind: 'notRefinable'; itemId: number; message: string }
+  /** The piece is already at the highest refine level. */
+  | { kind: 'maxRefine'; pieceId: ItemInstanceId; message: string }
+  /** The storage has none of the ore the next refine step needs, and no shop sells it. */
+  | { kind: 'noOre'; oreItemId: number; message: string }
+  /** The piece has as many cards as it has slots (`slots`; 0 for a piece without slots). From `slotCard`. */
+  | { kind: 'noFreeCardSlot'; pieceId: ItemInstanceId; slots: number; message: string }
+  /** The card goes into another kind of equipment than this piece (a weapon card into a shield). */
+  | { kind: 'wrongSlot'; pieceId: ItemInstanceId; cardItemId: number; message: string }
+  /** The item named as a card is not a card, or does not exist. */
+  | { kind: 'noSuchCard'; cardItemId: number; message: string }
+  /** The piece's item is not a weapon or armour, so it takes no cards. */
+  | { kind: 'notEquipment'; itemId: number; message: string }
+  /** The item has no `openGroup` effect, so `openBoxes` cannot open it. */
+  | { kind: 'notABox'; itemId: number; message: string }
+  /** The character's job level is below what the job change asks (`need`). */
+  | { kind: 'jobLevelTooLow'; need: number; have: number; message: string }
+  /** The shared storage lacks hand-in items of a job change: each line is one item it has too few of. Nothing was taken. */
+  | { kind: 'missingItems'; missing: { itemId: number; need: number; have: number }[]; message: string }
+  /** The character still has skill points to spend; a job change waits for them (npc/jobs/2-1/knight.txt:132). */
+  | { kind: 'unspentSkillPoints'; skillPoints: number; message: string }
+  /** The character is already waiting for a job change. */
+  | { kind: 'alreadyChanging'; toJob: string; readyAtMs: number; message: string }
+  /** The key names no fixed MVP boss spawn of the data. */
+  | { kind: 'unknownBoss'; key: string; message: string }
+  /** The character's base level is below what the mercenary grade needs (`need`). From `hireMercenary`. */
+  | { kind: 'baseLevelTooLow'; need: number; have: number; message: string }
+  /** The character's loyalty with the mercenary guild is below what the grade needs (`need`). From `hireMercenary`. */
+  | { kind: 'loyaltyTooLow'; need: number; have: number; message: string }
 
 /** The state after the command, or the very state given when it was refused. */
-export type CommandResult = { state: GameState; error: CommandError | null }
+export type CommandResult = {
+  state: GameState
+  error: CommandError | null
+  /** What the command made happen, for the commands that roll dice (refine); left out by the others. */
+  events?: GameEvent[]
+}

@@ -1,6 +1,6 @@
 import type { GameData } from '../data/game-data.ts'
-import type { PartyActivity } from '../state/types.ts'
-import { shortestRoute, travelMs } from '../world/map-graph.ts'
+import type { GameState, Party, PartyActivity } from '../state/types.ts'
+import { planRoute, shortestRoute, travelMs, type RoutePlan } from '../world/map-graph.ts'
 
 /** A party setting out along `route` at `atMs`. */
 export function travelling(route: string[], to: 'map' | 'town', atMs: number): Extract<PartyActivity, { kind: 'travelling' }> {
@@ -19,4 +19,16 @@ export function routeToTown(data: GameData, from: string, town: string): string[
   const out = shortestRoute(data, town, from)
   if (out !== null) return [...out.slice(0, -1).reverse(), town]
   return shortestRoute(data, from, town) ?? [town]
+}
+
+/**
+ * The route a party takes from `from` to `to` when it sets out now, with what it costs: with Kafra teleports when
+ * the party uses them and the account's zeny pays for the whole route (each member pays), on foot (cost 0)
+ * otherwise. The cost is part of the plan, so the route may be copied freely; pass the plan to `chargeRoute`.
+ *
+ * setPartyMap's direct start (engine/command-party.ts) uses it too, with chargeRoute.
+ */
+export function routeForParty(state: GameState, data: GameData, party: Party, from: string, to: string): RoutePlan | null {
+  const options = party.useKafra ? { kafra: true, zeny: state.account.zeny, members: party.members.length } : undefined
+  return planRoute(data, from, to, options)
 }

@@ -9,6 +9,7 @@ import type {
   WeaponType
 } from '@ro-idle/game-data'
 import type { BonusSet } from '../equipment/bonus-set.ts'
+import type { Homunculus, Mercenary, MercenaryLoyalty, MercenaryOrder, Pet, TameOrder } from '../companions/types.ts'
 
 /**
  * The whole game as plain data. The save is exactly this object, so nothing in here may be a class, a Map, a Date
@@ -38,7 +39,10 @@ export type GameState = {
   account: Account
   characters: Record<CharacterId, Character>
   parties: Record<PartyId, Party>
-  /** Key: `${map}:${mobId}`. Empty until stage 6 defines boss timers. */
+  /**
+   * Key: `${map}:${mobId}`, one per fixed MVP spawn (stage 6 Task 3, `bosses/timers.ts`). Timers are written lazily:
+   * a boss spawn with no entry here is alive and was never killed, so a new game starts with `{}`.
+   */
   bosses: Record<string, BossTimer>
 }
 
@@ -60,6 +64,13 @@ export type Account = {
   /** Item ids of arrow types that were crafted once and are now unlimited. */
   unlockedArrows: number[]
   autoSellRules: AutoSellRule[]
+  /**
+   * Pets the account owns (stage 6 Task 4b), by `Pet.id`; one is out with a character through `Character.petId`.
+   * Left out (read as none) in a state made before stage 6; `createNewGame` and the save migration put it in.
+   */
+  pets?: Record<string, Pet>
+  /** Taming items reserved for a monster (stage 6 Task 4b). Left out: none. */
+  tameOrders?: TameOrder[]
 }
 
 /** The one storage shared by all characters. It has no size limit. */
@@ -82,6 +93,8 @@ export type EquipmentPiece = {
 /** Sell every drop of this item to an NPC as it arrives. Fields are fixed in stage 4. */
 export type AutoSellRule = {
   itemId: number
+  /** Everything above this amount is sold; 0 sells it all. */
+  keep: number
 }
 
 export type Character = {
@@ -126,7 +139,37 @@ export type Character = {
   skillRules: SkillRule[]
   restock: RestockRule[]
   partyId: PartyId | null
+  /**
+   * The job change being waited for (stage 5 Task 14): items and zeny are paid, the character is out of every
+   * party, and at `readyAtMs` (game time) it becomes `toJob`. Null, or left out (a character made before stage 5),
+   * when none is under way.
+   */
+  jobChange?: JobChange | null
+  /**
+   * For a character that went through Rebirth: the normal 2nd job it had (`Knight`), which fixes its transcendent
+   * 2nd job (`Lord_Knight`), as `ADVJOB` does in the reference (npc/jobs/valkyrie.txt:148). Null or left out
+   * otherwise.
+   */
+  rebornFrom?: string | null
+  /**
+   * Plagiarism (stage 5 Task 11): the last player skill a monster hit the Rogue with, usable in its rule list.
+   * Null or left out when there is none.
+   */
+  copiedSkill?: { skillId: number; level: number } | null
+  /** Stage 6 Task 4b: id of the account's pet out with this character. Null or left out: none. */
+  petId?: string | null
+  /** Stage 6 Task 5: the character's homunculus (Alchemist, Creator). Null or left out: none. */
+  homunculus?: Homunculus | null
+  /** Stage 6 Task 6: the mercenary under contract. Null or left out: none. */
+  mercenary?: Mercenary | null
+  /** Stage 6 Task 6: the mercenary to hire (again). Null or left out: none. */
+  mercenaryOrder?: MercenaryOrder | null
+  /** Stage 6 Task 6: loyalty with each mercenary guild. Left out: 0 with each. */
+  mercenaryLoyalty?: MercenaryLoyalty
 }
+
+/** A job change under way: the job the character becomes, and the game time at which it does. */
+export type JobChange = { toJob: string; readyAtMs: number }
 
 /** A place on the character. Unlike `EquipSlot`, the two accessory places are told apart. */
 export type WornSlot = Exclude<EquipSlot, 'accessory'> | 'accessoryLeft' | 'accessoryRight'
@@ -158,16 +201,29 @@ export type RuleCondition =
   | { kind: 'monstersAtLeast'; count: number }
   /** The character is not under this status (a name from `statuses.json`, such as `Blessing`). */
   | { kind: 'selfLacksStatus'; status: string }
+  /**
+   * Stage 4 Task 2, conditions about the party (the character itself counts as one of its allies). A living ally
+   * is below `percent` of its maximum HP; the ally aimed at is the one with the lowest share.
+   */
+  | { kind: 'allyHpBelow'; percent: number }
+  /** A living ally is not under this status; the ally aimed at is the first such in the party's order. */
+  | { kind: 'allyLacksStatus'; status: string }
+  /** An ally in the fight is dead; the ally aimed at is the first such in the party's order. */
+  | { kind: 'allyDead' }
 
 export type RuleAction =
   /**
    * Use a learned skill at `level` (its learned level or lower). `target` is whom to aim it at; left out, attack
-   * skills go at the enemy and everything else at the character itself. Naming `enemy` for Heal uses it against
-   * Undead.
+   * skills go at the enemy, others at the ally an ally condition found, and everything else at the character
+   * itself. Naming `enemy` for Heal uses it against Undead; `ally` (stage 4) aims it at the ally the rule's
+   * condition found, else at the living ally with the lowest HP share.
    */
-  | { kind: 'skill'; skillId: number; level: number; target?: 'self' | 'enemy' }
-  /** Use one carried item. */
-  | { kind: 'item'; itemId: number }
+  | { kind: 'skill'; skillId: number; level: number; target?: 'self' | 'enemy' | 'ally' }
+  /**
+   * Use one carried item. `target` (stage 4): left out, a reviving item (Yggdrasil Leaf) goes at a dead ally and
+   * everything else at the character itself.
+   */
+  | { kind: 'item'; itemId: number; target?: 'self' | 'ally' }
   /** Sit down to regenerate. Only between fights. */
   | { kind: 'sit' }
   /** A normal attack: ends the list early. */
@@ -193,8 +249,143 @@ export type Party = {
   activity: PartyActivity
   /** The fight in progress; null between fights. */
   encounter: Encounter | null
-  /** Wipes in a row; 3 puts the party on hold (stage 4 counts them). */
+  /** Wipes in a row; 3 puts the party on hold (stage 4 Task 4, party/wipe.ts). */
   wipeStreak: number
+  /**
+   * Stage 4 Task 4: time spent inside fights since the last wipe (or since the streak was last set back), in game
+   * ms; at `tuning.wipeStreakResetMs` the streak returns to 0. Left out (read as 0) in a party made before.
+   */
+  wipeFreeFightMs?: number
+  /** Whether trips may use Kafra teleports, paid for by every member (default true). */
+  useKafra: boolean
+  /**
+   * Stage 4 Task 6 (background/): what the party needs to be advanced by measured rates while nobody watches it.
+   * Left out (read as `emptyBackground`) in a party that was never in the background; the save migration of
+   * version 3 puts the empty record in.
+   */
+  background?: PartyBackground
+  /**
+   * Stage 6 Task 3 (`bosses/hunt.ts`): the boss this party was sent to hunt, null (or left out, in a party made
+   * before) when none. The save migration of version 3 puts the null in.
+   */
+  bossOrder?: BossOrder | null
+}
+
+/**
+ * A boss hunt (stage 6 Task 3, design 6.8): `key` is the boss spawn's `${map}:${mobId}`, `thenMap` the map the
+ * party farmed when it was sent (null: none) and goes back to after the kill, `auto` (builder's call, off by
+ * default) keeps the party on the boss's map, farming it, to fight the boss again at each respawn.
+ */
+export type BossOrder = { key: string; thenMap: string | null; auto: boolean }
+
+/** Amounts of base and job exp. */
+export type ExpPair = { base: number; job: number }
+
+/**
+ * What a party gets per hour of game time on its map, measured from a hidden run of its real fights
+ * (`measureRates`, background/measure.ts). Every number is per hour of the sample's game time.
+ */
+export type PartyRates = {
+  /** Game time of the measurement. */
+  measuredAtMs: number
+  /**
+   * Game time the sample spent on the party's map (fighting, searching, resting): up to the 60th kill or 30 minutes.
+   * The time of its town trips and of its returns after a wipe is not in it: in the background those trips are made
+   * by the real trip code, so every per-hour number below is per hour on the map.
+   */
+  sampleMs: number
+  /** Monster id to kills. */
+  killsPerHour: Record<number, number>
+  /** Exp each member gained, net of what its deaths cost (the deaths of the sample's wipes included; it may be below 0). */
+  expPerHour: Record<CharacterId, ExpPair>
+  /** Carried items each member used (really taken out of what it carried in the sample): item id to amount. */
+  usedPerHour: Record<CharacterId, Record<number, number>>
+  /**
+   * Zeny the fights themselves moved (skills that cost zeny, such as Mammonite): 0 or below. Zeny from loot comes
+   * from the drops, which are rolled from the kills, through the auto-sell rules.
+   */
+  zenyPerHour: number
+  /** Member deaths (wipes included), for the summary; their exp cost is already in `expPerHour`. */
+  deathsPerHour: number
+  /** Share of the sample's time on the map spent inside fights, 0 to 1. */
+  fightShare: number
+  /** Wipes in the sample (it runs through them, background/measure.ts) with no member out of a restock item. */
+  wipes: number
+  /**
+   * Times in the sample a living member ran out of an item of its restock list (the fight it ran out in ended in a
+   * town trip, or in a wipe), and how many of those ended in a wipe.
+   */
+  runOuts: number
+  runOutWipes: number
+  /** Game time the sample spent inside fights (`sampleMs × fightShare`, whole): the time its `wipes` are counted over. */
+  fightMs: number
+  /** Town trips to restock the sample made (not those after a wipe), per hour on the map; for the summary. */
+  tripsPerHour: number
+  /**
+   * Set when a member was down as the sample began and stood up in it (at the sample's first rest, or in town): the
+   * sample's time on the map until then. A member still down in the background stands up that long after the
+   * measurement (background/apply.ts); null when nobody was down or nobody stood.
+   */
+  standsAfterMs: number | null
+}
+
+/**
+ * One stretch of time paid out by rates. Everything owed is worked out from the start: by game time `t` the party
+ * has been paid `trunc(carry + rate × (t − startMs) ÷ 1 h)` of each amount, so the result does not depend on how
+ * often it was paid in between.
+ */
+export type RateChunk = {
+  startMs: number
+  /** When it ends: a level up, an item running out, a wipe, a re-measurement falling due, a member standing up, or one hour. */
+  endMs: number
+  /** Game time up to which it has been paid. */
+  paidToMs: number
+  /**
+   * The wipe drawn for this chunk when it began (background/chunk.ts `drawWipe`), which is then its `endMs`; null
+   * when none was drawn. Kept in the state, so the draw does not depend on how the time is cut into calls.
+   */
+  wipeAtMs: number | null
+}
+
+/** The wipes of a party's samples since its rates were last thrown away by a command, pooled. */
+export type WipeEvidence = {
+  /** Game time its samples spent inside fights, added up. */
+  sampledFightMs: number
+  /** Wipes in them with nobody out of a restock item, added up (drawn per chunk, chunk.ts `drawWipe`). */
+  wipes: number
+  /** Run-outs of a restock item in them, and those that ended in a wipe (drawn at each run-out, apply.ts). */
+  runOuts: number
+  runOutWipes: number
+}
+
+/** The fractions not yet paid out (at the start of the open chunk, or now when none is open). */
+export type RateCarry = {
+  exp: Record<CharacterId, ExpPair>
+  kills: Record<number, number>
+  used: Record<CharacterId, Record<number, number>>
+  zeny: number
+  deaths: number
+}
+
+export type PartyBackground = {
+  rates: PartyRates | null
+  /** A level up (or an item without a restock rule running out, or a member standing up) happened since the rates were measured. */
+  stale: boolean
+  carry: RateCarry
+  chunk: RateChunk | null
+  /** Whole kills paid whose drops are not rolled yet (they are rolled when the chunk ends): monster id to kills. */
+  unrolledKills: Record<number, number>
+  /**
+   * Game time of the first measurement since the party went into the background or its rates were thrown away
+   * (null until then): the reuse window of stale rates grows with the time since (background/apply.ts).
+   */
+  anchorMs: number | null
+  /** The wipes of its samples, from which its chance of a wipe in the background is drawn (background/chunk.ts). */
+  wipeEvidence: WipeEvidence
+  /** The party's own random seed for its samples, wipe draws and drop rolls, fixed when the record is made. */
+  seed: number
+  /** How many times its rates were measured (for tests and the time-away budget). */
+  measures: number
 }
 
 /**
@@ -224,9 +415,18 @@ export type PartyActivity =
    */
   | { kind: 'held'; reason: 'wipes' | 'restockFailed' }
 
-/** Fields are fixed in stage 6. */
+/** The timer of one fixed MVP spawn (stage 6 Task 3). All times are game time. */
 export type BossTimer = {
-  respawnAtMs: number
+  map: string
+  mobId: number
+  /** When the boss comes back; null while it is alive. */
+  respawnAtMs: number | null
+  /** When it was last killed; null when never. */
+  lastKilledAtMs: number | null
+  /** Who got the MVP award at the last kill; null when never killed or nobody got it. */
+  lastMvp: CharacterId | null
+  /** The player asked to be told when it comes back. */
+  watched: boolean
 }
 
 /**
@@ -320,6 +520,26 @@ export type Combatant = {
    * skills in its rule list. A melee monster needs time to walk up to it. Left out: `attackRangeCells`.
    */
   engageRangeCells?: number
+  /**
+   * Monsters only (stage 4 Task 2, `fight/monster-target.ts`): the player fighter it goes for; null when it has
+   * none (it lost its target and waits to be attacked). Left out in a fight begun before stage 4: then it goes for
+   * the first living player, the old rule.
+   */
+  targetId?: string | null
+  /** Monsters only: the character that provoked it (`forceTarget`); it keeps that target until it dies. */
+  provokedBy?: string
+  /**
+   * Monsters only: where its walk to its target began, when that is not the fight's `engageCells` from the start of
+   * the fight - it goes for a member with another reach, or it turned to a new target. It started `cells` away at
+   * game time `fromMs`.
+   */
+  approach?: { fromMs: number; cells: number }
+  /**
+   * Monsters only (stage 4 Task 3, `fight/joiners.ts`): a monster that joined a fight under way is still on its way
+   * until this game time. Before it, it takes no action, is not attacked and counts for nobody. Left out for
+   * monsters that are there.
+   */
+  arrivesAtMs?: number
 }
 
 /** A skill between the start of its cast and the moment it takes effect. */
@@ -376,6 +596,23 @@ export type Encounter = {
   damageBy: Record<string, Record<CharacterId, number>>
   /** `tankedBy[monsterId][characterId]`: damage that monster dealt to that character. */
   tankedBy: Record<string, Record<CharacterId, number>>
+  /**
+   * `livingAtKill[monsterId]`: the player fighters alive at the moment that monster died, who share its exp
+   * (stage 4 Task 2). An entry also means that kill has been paid (exp and loot are given at the kill). Left out for
+   * monsters still alive; a dead monster without an entry is a kill from an older save, paid when the fight is won.
+   */
+  livingAtKill?: Record<string, CharacterId[]>
+  /**
+   * Stage 4 Task 3 (`fight/joiners.ts`): the next roll for aggressive monsters wandering in, at game time `atMs`,
+   * with the map they come from. It is part of the fight's own schedule, so it falls at the same moment however
+   * time is sliced. Left out on maps with no aggressive kind (and in fights saved before stage 4 Task 3).
+   */
+  joinCheck?: { atMs: number; map: string }
+  /**
+   * Stage 6 Task 3 (`bosses/hunt.ts`): set on the fight of a boss hunt, with the boss spawn's key and the boss's
+   * fighter id. Its kill gives the MVP award and starts the timer. Left out on every other fight.
+   */
+  boss?: { key: string; monsterId: string }
 }
 
 /** Why a rule refused something. Rules return this instead of throwing. */

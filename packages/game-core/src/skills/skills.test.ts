@@ -38,9 +38,9 @@ describe('skills in this version', () => {
     for (const [name, id] of Object.entries(SKILL)) expect(data.skillByName(name)?.id, name).toBe(id)
   })
 
-  it('has a handler for 36 skills and for no other', () => {
+  it('has a handler for 37 skills and for no other', () => {
     for (const id of Object.values(SKILL)) expect(hasSkillHandler(id), String(id)).toBe(true)
-    expect(Object.values(SKILL)).toHaveLength(36)
+    expect(Object.values(SKILL)).toHaveLength(37) // 36 + Weapon Refine (stage 6 Task 1)
     const handled = [...Array(3000).keys()].filter((id) => hasSkillHandler(id))
     expect(handled).toEqual(Object.values(SKILL).sort((a, b) => a - b))
     // Frost Diver, Steal and Hiding are ailment or position skills: not before stage 5.

@@ -2,7 +2,8 @@ import { resolveNormalAttack } from '../combat/physical.ts'
 import type { GameData } from '../data/game-data.ts'
 import { itemHealing } from '../items/consumables.ts'
 import type { Rng } from '../rng.ts'
-import { chooseAction, usesSkills } from '../rules/skill-rules.ts'
+import { revivePercent } from '../items/revive.ts'
+import { chooseTurn, usesSkills } from '../rules/skill-rules.ts'
 import { beginSkill, FASTEST_SWING_MS, finishCast } from '../skills/pipeline.ts'
 import type { Character, Combatant, Encounter, PartyId } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
@@ -11,9 +12,12 @@ import { hurt, reportDeath } from './damage.ts'
 import { encounterOutcome, openEncounter } from './encounter.ts'
 import type { EncounterResult, GameEvent } from './events.ts'
 import { chooseMonsterSkill, tickStatuses, tickZones } from './hooks.ts'
-import { fightEndsAt, followingActionAt, nextActionAt, nextActorId } from './schedule.ts'
+import { hitKindOf, onMonsterHit, rollRandomTarget } from './monster-target.ts'
+import { reviveFighter } from './revive.ts'
+import { fightEndsAt, followingActionAt, joinCheckDue, nextActionAt, nextActorId } from './schedule.ts'
+import { recheckJoiners } from './joiners.ts'
 import { refit } from './status-changes.ts'
-import { canAttack, pickTarget } from './targeting.ts'
+import { canAttack, countAttackers, isOnPlayerSide, pickTarget } from './targeting.ts'
 import type { FightStep, FightWorld } from './world.ts'
 
 export type StepOptions = {
@@ -47,7 +51,8 @@ export function stepEncounter(enc: Encounter, untilMs: number, rng: Rng, data: G
 }
 
 /**
- * Does the one next thing of the fight - the earliest fighter's action, or the time limit - and moves `nowMs`
+ * Does the one next thing of the fight - the earliest fighter's action, a roll for monsters wandering in
+ * (stage 4 Task 3), or the time limit - and moves `nowMs`
  * to it. CHANGES the encounter given: only call it on a copy made by `openEncounter` or on a fresh
  * `startEncounter`. `events` null means nobody is listening; `partyId` is written on the events. With a `world`
  * the players follow their characters' rule lists (skills, items); without one they only attack.
@@ -63,6 +68,14 @@ export function takeNextAction(
   const decided = encounterOutcome(enc)
   if (decided !== 'ongoing') return decided
 
+  // Stage 4 Task 3: the roll for monsters wandering in is part of the fight's schedule; at a tie it comes first.
+  if (joinCheckDue(enc) && enc.joinCheck !== undefined) {
+    const atMs = enc.joinCheck.atMs
+    enc.nowMs = atMs
+    recheckJoiners({ enc, rng, data, atMs, partyId, events, world })
+    return encounterOutcome(enc)
+  }
+
   const id = nextActorId(enc)
   const limit = fightEndsAt(enc)
   const atMs = id === null ? limit : (enc.next[id] as number)
@@ -72,6 +85,8 @@ export function takeNextAction(
   }
   enc.nowMs = atMs
   const step: FightStep = { enc, rng, data, atMs, partyId, events, world }
+  // A monster whose walk has ended by now attacks, and so counts for the Flee and defence penalties (unit.cpp:2944).
+  countAttackers(enc, data, atMs)
 
   // The hooks of contract A9, in the agreed order.
   tickStatuses(enc, atMs, step)
@@ -80,21 +95,39 @@ export function takeNextAction(
   const actor = fighterById(enc, id)
   if (actor === undefined || actor.hp <= 0) {
     delete enc.next[id]
-    return encounterOutcome(enc)
+    return settle(step)
   }
 
   const character = actor.kind === 'player' ? world?.character(actor.id) : undefined
   if (world !== null && character !== undefined) {
     playerTurn(step, world, actor)
-    return encounterOutcome(enc)
+    return settle(step)
+  }
+  // Stage 6 Task 4: a homunculus or mercenary fights like a member with no rule list: normal attacks at the focus.
+  if (world !== null && (actor.kind === 'homunculus' || actor.kind === 'mercenary')) {
+    attackTurn(step, actor, false)
+    return settle(step)
   }
 
   enc.next[id] = followingActionAt(actor, atMs)
-  if (actor.kind === 'monster' && chooseMonsterSkill(enc, actor, rng, data)) return encounterOutcome(enc)
+  if (actor.kind === 'monster' && chooseMonsterSkill(enc, actor, rng, data)) return settle(step)
+  if (actor.kind === 'monster') rollRandomTarget(step, actor)
 
   const target = pickTarget(enc, actor)
   if (target !== null) normalAttack(step, actor, target)
-  return encounterOutcome(enc)
+  return settle(step)
+}
+
+/**
+ * The end of an action: when a player-side fighter died or stood up in it, the companions leave or come back
+ * (stage 6 Task 4, `FightWorld.companions`); then who has won, if anyone.
+ */
+function settle(step: FightStep): EncounterResult {
+  if (step.companionsChanged === true) {
+    step.companionsChanged = false
+    step.world?.companions?.(step)
+  }
+  return encounterOutcome(step.enc)
 }
 
 function fighterById(enc: Encounter, id: string): Combatant | undefined {
@@ -119,22 +152,49 @@ function playerTurn(step: FightStep, world: FightWorld, actor: Combatant): void 
       return
     }
     if (character.skillRules.length === 0) {
-      attackTurn(step, actor, character)
+      attackTurn(step, actor, usesSkills(character))
       return
     }
-    const action = chooseAction(character, actor, step.enc, step.data, {
+    const { action, allyId } = chooseTurn(character, actor, step.enc, step.data, {
       zeny: world.zeny(),
       items: itemsUsed < tuning.itemUsesPerTurn
     })
     if (action.kind === 'item') {
-      useItem(step, world, actor, character, action.itemId)
+      const ally = allyId === null ? undefined : step.enc.players.find((player) => player.id === allyId)
+      if (ally !== undefined && ally.hp <= 0) reviveWithItem(step, world, actor, character, action.itemId, ally)
+      else useItem(step, world, actor, character, action.itemId)
       itemsUsed++
       continue
     }
-    if (action.kind === 'skill') beginSkill(step, actor, character, action)
-    else attackTurn(step, actor, character)
+    if (action.kind === 'skill') beginSkill(step, actor, character, action, allyId)
+    else attackTurn(step, actor, usesSkills(character))
     return
   }
+}
+
+/**
+ * A reviving item (Yggdrasil Leaf: `itemskill ALL_RESURRECTION,1`) used on a dead ally: it stands up with the
+ * share of its maximum HP the item's Resurrection level gives (resurrection.cpp:47-55, `status_revive`), its
+ * statuses gone as death ends them. Like every item, no time passes.
+ */
+function reviveWithItem(step: FightStep, world: FightWorld, actor: Combatant, character: Character, itemId: number, ally: Combatant): void {
+  const item = step.data.item(itemId)
+  const percent = item === undefined ? 0 : revivePercent(item)
+  if (percent <= 0) return
+  world.takeCarried(actor.id, itemId, 1)
+  step.events?.push({
+    kind: 'itemUsed',
+    atMs: step.atMs,
+    partyId: step.partyId,
+    characterId: actor.id,
+    itemId,
+    hpGained: 0,
+    spGained: 0,
+    hp: actor.hp,
+    sp: actor.sp,
+    left: (character.carried[itemId] ?? 1) - 1
+  })
+  reviveFighter(step, ally, percent, actor.id)
 }
 
 /**
@@ -144,10 +204,10 @@ function playerTurn(step: FightStep, world: FightWorld, actor: Combatant): void 
  * - After a skill, the next attack has its own earliest time (`attackReadyAtMs`): the turn moves there.
  * - A target that is still walking up is waited for; one that will not come closer is walked up to, at the
  *   walking pace of a player, and the fight is at close quarters from then on.
- * - A character with skills in its list gets its next turn as soon as a skill could follow the attack (one swing
+ * - A character with skills in its list (`skills`) gets its next turn as soon as a skill could follow the attack (one swing
  *   plus 100 ms, unit.cpp:1893-1897); that turn moves on to the next attack when no skill is used.
  */
-function attackTurn(step: FightStep, actor: Combatant, character: Character): void {
+function attackTurn(step: FightStep, actor: Combatant, skills: boolean): void {
   const { enc, atMs, data } = step
   const id = actor.id
   const delay = Math.max(actor.attackDelayMs, 1)
@@ -175,7 +235,7 @@ function attackTurn(step: FightStep, actor: Combatant, character: Character): vo
 
   normalAttack(step, actor, target)
   actor.attackReadyAtMs = atMs + delay
-  enc.next[id] = usesSkills(character) ? Math.min(atMs + delay, atMs + actor.attackMotionMs + FASTEST_SWING_MS) : atMs + delay
+  enc.next[id] = skills ? Math.min(atMs + delay, atMs + actor.attackMotionMs + FASTEST_SWING_MS) : atMs + delay
 }
 
 /** Uses one carried item: its healing goes to the fighter, the item is gone. An item is no action, so no time passes. */
@@ -208,6 +268,13 @@ function normalAttack(step: FightStep, actor: Combatant, target: Combatant): voi
   const attack = resolveNormalAttack(actor, target, step.rng, step.data)
   const damage = attack.damage + attack.leftHandDamage
   hurt(step, actor, target, damage)
+  // A monster that lives through a blow that connected may turn to its attacker (stage 4 Task 2). A miss, a perfect
+  // dodge or a blow that did nothing raises no attacked event (battle.cpp:345-362 needs `dmg_lv > ATK_BLOCK`; a
+  // blow of no damage is turned into ATK_MISS at 6763-6767).
+  const connected = attack.outcome === 'hit' || attack.outcome === 'critical'
+  if (connected && target.hp > 0 && target.kind === 'monster' && isOnPlayerSide(step.enc, actor)) {
+    onMonsterHit(step, target, actor.id, hitKindOf(actor, target, step.data))
+  }
 
   const killed = target.hp <= 0
   step.events?.push({

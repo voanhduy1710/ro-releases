@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import type { GameDataFiles, Meta } from '@ro-idle/game-data'
 import { importCombos } from './combos.ts'
 import { importHomunculus, importMercenaries, importPets } from './companions.ts'
+import { importArrowCrafting } from './arrows.ts'
+import { checkGroupScripts, importItemGroups } from './item-groups.ts'
 import { importItems } from './items.ts'
 import { importJobs, importSkillTrees, importStatPoints } from './jobs.ts'
 import { importMobSkills } from './mob-skills.ts'
@@ -35,6 +37,8 @@ export function runImport(ref: Reference, now: Date = new Date()): ImportResult 
 
   const skills = importSkills(ref, report, ctx.items)
   const items = importItems(ref, report, ctx).items
+  const itemGroups = importItemGroups(ref, report, ctx.items)
+  checkGroupScripts(items, itemGroups, report)
   const mobs = importMobs(ref, report, ctx.items)
   const mobSkills = importMobSkills(ref, report, ctx.mobs, ctx.skills)
   const world = importWorld(ref, report, ctx.mobs, items)
@@ -50,6 +54,8 @@ export function runImport(ref: Reference, now: Date = new Date()): ImportResult 
     'items.json': items,
     'item-combos.json': importCombos(ref, report, ctx),
     'refine.json': importRefine(ref, report, ctx.items),
+    'item-groups.json': itemGroups,
+    'arrow-crafting.json': importArrowCrafting(ref, report, ctx.items),
     'maps.json': world.maps,
     'warps.json': world.warps,
     'spawns.json': world.spawns,

@@ -6,11 +6,14 @@ import type { Derived } from '../derive/derived.ts'
 import { weightState } from '../derive/weight.ts'
 import type { WeightState } from '../derive/weight.ts'
 import type { Character, Combatant, EquipmentPiece, GameState } from '../state/types.ts'
+import { petBonusKey } from '../companions/pet-bonus.ts'
 
 /**
  * What a remembered fighter was worked out from. Everything a character's fighting numbers depend on is here:
  * job, levels, raised stats, skills, what is worn and the pieces themselves (refine, cards), the ammunition in
- * use and the timed buffs. Exp, HP, SP and everything else about the character may change without the numbers
+ * use, the timed buffs, and the pet whose script bonuses it gets with the band of that pet's intimacy (stage 6
+ * Task 4b: which pet is out, its monster, its accessory with `tuning.petBonusNeedsAccessory`, and whether its
+ * intimacy is past a value its script tests). Exp, HP, SP and everything else about the character may change without the numbers
  * changing. What is carried only changes the weight, which is kept apart so that drinking a potion does not
  * make everything be worked out again.
  */
@@ -25,6 +28,9 @@ type Remembered = {
   ammo: Character['ammo']
   statuses: Character['statuses']
   pieces: (EquipmentPiece | undefined)[]
+  /** The pet whose script bonuses the character gets (-1: none) and the band of its intimacy (`petBonusKey`). */
+  petMobId: number
+  petBand: number
   derived: Derived
   carried: Character['carried']
   weight: WeightState
@@ -59,7 +65,8 @@ function stillTrue(entry: Remembered, character: Character, state: GameState, da
     const pieceId = character.equipment[slot as keyof Character['equipment']]
     if (entry.pieces[i++] !== (pieceId === undefined ? undefined : state.account.storage.pieces[pieceId])) return false
   }
-  return true
+  const pet = petBonusKey(character, state, data)
+  return entry.petMobId === pet.mobId && entry.petBand === pet.band
 }
 
 function wornPieceObjects(character: Character, state: GameState): (EquipmentPiece | undefined)[] {
@@ -84,6 +91,7 @@ function entryFor(character: Character, state: GameState, data: GameData): Remem
   let entry = remembered.get(character.stats)
   if (entry === undefined || !stillTrue(entry, character, state, data)) {
     const derived = computeDerived(character, state, data)
+    const pet = petBonusKey(character, state, data)
     entry = {
       data,
       id: character.id,
@@ -95,6 +103,8 @@ function entryFor(character: Character, state: GameState, data: GameData): Remem
       ammo: character.ammo,
       statuses: character.statuses,
       pieces: wornPieceObjects(character, state),
+      petMobId: pet.mobId,
+      petBand: pet.band,
       derived,
       carried: character.carried,
       weight: weightState(derived),

@@ -1,5 +1,6 @@
 import type { GameMap, Item, Shop, Spawn, Warp } from '@ro-idle/game-data'
 import { openMapCache } from './map-cache.ts'
+import { importKafraWarps } from './kafra.ts'
 import { importMaps, listServerMaps } from './maps.ts'
 import type { NameIndex } from './names.ts'
 import { readAllNpcEntries } from './npc-script.ts'
@@ -19,7 +20,9 @@ export type World = {
 /** Reads every NPC script file the Pre-Renewal server loads and turns it into maps, warps, spawns and shops. */
 export function importWorld(ref: Reference, report: Report, mobs: NameIndex, items: Item[]): World {
   const entries = readAllNpcEntries(ref)
-  const warps = importWarps(entries, report)
+  const kafra = importKafraWarps(ref, entries, report)
+  report.figure('kafraEdges', kafra.length)
+  const warps = [...importWarps(entries, report), ...kafra]
   const spawns = importSpawns(entries, report, mobs)
   const shops = importShops(entries, report, items)
   const referenced = [

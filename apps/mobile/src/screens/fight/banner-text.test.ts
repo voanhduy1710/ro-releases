@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { bannerOf, restLeftMs } from './banner-text.ts'
 
 const party = (activity: PartyActivity, over: Partial<Party> = {}): Party => ({
-  id: 'p1', name: 'Party 1', members: ['c1'], targetMap: 'prt_fild08', town: 'prontera', location: 'prontera', activity, encounter: null, wipeStreak: 0, ...over
+  id: 'p1', name: 'Party 1', members: ['c1'], targetMap: 'prt_fild08', town: 'prontera', location: 'prontera', activity, encounter: null, wipeStreak: 0, useKafra: true, ...over
 })
 const mapName = (map: string): string => (map === 'prt_fild08' ? 'Prontera Field 08' : map)
 const banner = (activity: PartyActivity, clockMs = 0, over: Partial<Party> = {}, missingShare = 0) => bannerOf({ party: party(activity, over), clockMs, mapName, missingShare })

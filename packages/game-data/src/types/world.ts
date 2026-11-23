@@ -22,8 +22,11 @@ export type Warp = {
   /**
    * `portal`: a warp point anyone can walk into.
    * `npc`: an NPC on `fromMap` whose script warps the player; it may ask for zeny, items or quest progress first.
+   * `kafra`: a Kafra teleport from a town to another map; it costs `price` zeny for each traveller.
    */
-  via: 'portal' | 'npc'
+  via: 'portal' | 'npc' | 'kafra'
+  /** Zeny per traveller; set on `kafra` connections only. */
+  price?: number
 }
 
 /** A group of monsters that lives on a map and comes back after being killed. */

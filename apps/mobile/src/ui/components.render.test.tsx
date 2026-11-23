@@ -128,7 +128,7 @@ describe('rendered screens dispatch to the real store', () => {
   it('restock Add item sends one setRestock', () => {
     render(<NoticeProvider><RestockWindow character={runtime.store!.getState().state.characters.c1!} /></NoticeProvider>)
     fireEvent.click(screen.getByTestId('add-restock'))
-    const potion = screen.getAllByRole('button').find((button) => button.textContent?.includes('Red Potion'))!
+    const potion = screen.getAllByRole('button').find((button) => button.textContent?.includes('Red Potion') && !button.textContent.includes('Condensed'))!
     fireEvent.click(potion)
     expect(runtime.commands).toEqual([{ kind: 'setRestock', characterId: 'c1', rules: [{ itemId: 501, amount: 10 }] }])
     expect(runtime.store!.getState().state.characters.c1!.restock).toEqual([{ itemId: 501, amount: 10 }])

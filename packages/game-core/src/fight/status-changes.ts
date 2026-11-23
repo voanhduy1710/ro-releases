@@ -65,7 +65,7 @@ export function refit(step: FightStep, fighter: Combatant): void {
     if (!canAttack(fighter, step.data)) delete step.enc.next[fighter.id]
     else step.enc.next[fighter.id] ??= firstActionAt(fighter, step.atMs)
   }
-  countAttackers(step.enc, step.data)
+  countAttackers(step.enc, step.data, step.atMs)
 }
 
 /**

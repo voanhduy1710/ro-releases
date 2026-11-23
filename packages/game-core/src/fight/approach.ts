@@ -23,13 +23,27 @@ export function approachMs(mob: Mob, targetRangeCells: number): number {
   return mob.behavior.canMove ? cells * mob.walkSpeed : Infinity
 }
 
-/** Cells between the players and a monster at `nowMs`. 0 once the fight is at close quarters. */
+/**
+ * Where the monster's walk began: its own `approach` (stage 4: it goes for a member with another reach than the
+ * fight's longest, or it turned to a new target), else the fight's `engageCells` at the start of the fight.
+ * Undefined once the fight is at close quarters.
+ */
+function walkStart(enc: Encounter, monster: Combatant): { fromMs: number; cells: number } | undefined {
+  if (enc.engageCells === undefined) return undefined
+  return monster.approach ?? { fromMs: enc.startedAtMs, cells: enc.engageCells }
+}
+
+/**
+ * Cells between the players and a monster at `nowMs`: the distance to the member it goes for, which the whole
+ * party works with. 0 once the fight is at close quarters.
+ */
 export function distanceCells(enc: Encounter, monster: Combatant, nowMs: number, data: GameData): number {
-  const start = enc.engageCells
-  if (start === undefined) return 0
+  const walk = walkStart(enc, monster)
+  if (walk === undefined) return 0
+  const start = walk.cells
   const mob = monster.mobId === null ? undefined : data.mob(monster.mobId)
   if (mob === undefined || !mob.behavior.canMove || mob.walkSpeed <= 0) return start
-  const walked = Math.floor((nowMs - enc.startedAtMs) / mob.walkSpeed)
+  const walked = Math.floor((nowMs - walk.fromMs) / mob.walkSpeed)
   return Math.max(Math.min(mob.attackRange, start), start - walked)
 }
 
@@ -43,11 +57,11 @@ export function inReach(enc: Encounter, monster: Combatant, reachCells: number, 
  * move, or it stops farther away because its own attack reaches from there).
  */
 export function inReachAt(enc: Encounter, monster: Combatant, reachCells: number, data: GameData): number | null {
-  const start = enc.engageCells
-  if (start === undefined || reachCells >= start) return enc.startedAtMs
+  const walk = walkStart(enc, monster)
+  if (walk === undefined || reachCells >= walk.cells) return walk?.fromMs ?? enc.startedAtMs
   const mob = monster.mobId === null ? undefined : data.mob(monster.mobId)
   if (mob === undefined || !mob.behavior.canMove || mob.walkSpeed <= 0 || reachCells < mob.attackRange) return null
-  return enc.startedAtMs + (start - reachCells) * mob.walkSpeed
+  return walk.fromMs + (walk.cells - reachCells) * mob.walkSpeed
 }
 
 /**
@@ -56,6 +70,7 @@ export function inReachAt(enc: Encounter, monster: Combatant, reachCells: number
  */
 export function closeIn(enc: Encounter, arriveAtMs: number, data: GameData): void {
   delete enc.engageCells
+  for (const monster of enc.monsters) delete monster.approach
   for (const monster of enc.monsters) {
     if (monster.hp > 0 && enc.next[monster.id] === undefined && canAttack(monster, data)) {
       enc.next[monster.id] = firstActionAt(monster, arriveAtMs)

@@ -49,8 +49,8 @@ describe('buy', () => {
     expect(play(merchant, data, { kind: 'buy', itemId: RED_POTION, amount: 10 }).account.zeny).toBe(620)
   })
 
-  it('lists the 270 items on sale', () => {
-    expect(itemsOnSale(data)).toHaveLength(270)
+  it('lists the 270 items of the shops and the 24 of the supply shop on sale', () => {
+    expect(itemsOnSale(data)).toHaveLength(294)
     expect(itemsOnSale(data)).toContain(RED_POTION)
     expect(priceToBuy(rich(), data, JELLOPY)).toBeUndefined()
   })

@@ -18,6 +18,7 @@ import { createNewGame } from './new-game.ts'
 import { parseSave, serializeSave } from '../save/serialize.ts'
 import { addCharacter, characterIn, debugGame, duel, farmAt, play, withCharacter } from './test-kit.ts'
 import type { Build } from './test-kit.ts'
+import { townOf } from '../world/town.ts'
 
 const data = loadTestData()
 const HOUR = 3_600_000
@@ -331,14 +332,22 @@ describe('sitting (the owner rule: 10 seconds, then 4% of the maximum every seco
     const stood = of(events, 'stood')
     expect(sat.length).toBeGreaterThan(1)
     expect(stood.length).toBeGreaterThanOrEqual(sat.length - 1)
-    // It sat with too little SP for the rule, and stood up at most 35 seconds later with all of it.
+    // Stage 4 Task 3: on pay_dun00 aggressive monsters may wander into a rest; the party stands up at once to fight
+    // them (a fight starts at the very moment it stands). Every other rest ends full.
+    const starts = of(events, 'encounterStart')
+    const ambushed = (atMs: number): boolean => starts.some((e) => e.atMs === atMs)
     const max = playerFighter(characterIn(start, 'c1'), start, data)
+    // It sat with too little SP for the rule, and stood up at most 35 seconds later with all of it.
     expect((sat[0]?.sp ?? 99) * 100).toBeLessThan(20 * max.maxSp)
-    expect(stood[0]).toMatchObject({ hp: max.maxHp, sp: max.maxSp })
-    expect((stood[0]?.atMs ?? 0) - (sat[0]?.atMs ?? 0)).toBeLessThanOrEqual(35_000)
-    // No fight begins while the party sits.
-    const during = of(events, 'encounterStart').filter((e) => e.atMs > (sat[0]?.atMs ?? 0) && e.atMs < (stood[0]?.atMs ?? 0))
-    expect(during).toEqual([])
+    const full = stood.filter((e) => !ambushed(e.atMs))
+    expect(full.length).toBeGreaterThan(0)
+    for (const e of full) expect(e).toMatchObject({ hp: max.maxHp, sp: max.maxSp })
+    for (const [n, e] of stood.entries()) expect(e.atMs - (sat[n]?.atMs ?? 0)).toBeLessThanOrEqual(35_000)
+    // No fight begins while the party sits, except one that interrupts the rest.
+    for (const [n, e] of sat.entries()) {
+      const until = stood[n]?.atMs ?? Infinity
+      expect(starts.filter((f) => f.atMs > e.atMs && f.atMs < until)).toEqual([])
+    }
   })
 })
 
@@ -423,7 +432,7 @@ describe('death (the penalty of stage 2, through advance)', () => {
     expect(characterIn(after, 'c1')).toMatchObject({ baseExp: 0, jobExp: 0 })
   })
 
-  it('takes nothing from a Novice; the dead walk to town, and stand up there with full HP and without their buffs', () => {
+  it('takes nothing from a Novice; the dead are in town at once (a wipe), and stand up there with full HP and without their buffs', () => {
     const { state } = addCharacter(debugGame(), data, { job: 'Novice', baseLevel: 9, jobLevel: 9 })
     const buffed = withCharacter(state, { baseExp: 50, jobExp: 5, statuses: { [STATUS.blessing]: { endsAtMs: HOUR, level: 10 } } })
     let after = farm(buffed, 'in_sphinx4')
@@ -435,9 +444,11 @@ describe('death (the penalty of stage 2, through advance)', () => {
     }
     expect(of(events, 'expLoss')).toEqual([])
     expect(characterIn(after, 'c1')).toMatchObject({ baseExp: 50, jobExp: 5, hp: 0 })
-    expect(after.parties.p1?.activity).toMatchObject({ kind: 'travelling', to: 'town' })
-    // Nothing heals on the way; the town does (design 6.4).
-    while (after.parties.p1?.activity.kind === 'travelling') after = advance(after, data, 1_000).state
+    // Stage 4 Task 4: a wipe puts the party in its town at once, being served; the town heals (design 6.4).
+    const wiped = of(events, 'partyWiped')
+    expect(wiped).toHaveLength(1)
+    expect(after.parties.p1).toMatchObject({ location: townOf(data, 'in_sphinx4'), wipeStreak: 1 })
+    expect(after.parties.p1?.activity).toEqual({ kind: 'restocking', doneAtMs: (wiped[0]?.atMs ?? 0) + tuning.townServiceMs })
     expect(characterIn(after, 'c1').hp).toBe(0)
     after = advance(after, data, tuning.townServiceMs).state
     const novice = characterIn(after, 'c1')

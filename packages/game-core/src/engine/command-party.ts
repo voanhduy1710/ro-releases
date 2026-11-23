@@ -1,15 +1,16 @@
 import type { GameData } from '../data/game-data.ts'
 import { placeOf } from '../party/activity.ts'
-import { routeToTown, travelling } from '../party/travel.ts'
+import { routeForParty, routeToTown, travelling } from '../party/travel.ts'
 import type { GameState, Party, PartyActivity } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { hasMonsters } from '../world/crowding.ts'
-import { shortestRoute } from '../world/map-graph.ts'
+import type { RoutePlan } from '../world/map-graph.ts'
 import { isTown, townOf } from '../world/town.ts'
 import { refuse } from './command-kit.ts'
 import type { Command, CommandResult } from './command-types.ts'
 import { openDraft, putParty } from './draft.ts'
 import type { Draft } from './draft.ts'
+import { chargeRoute } from './trips.ts'
 import { writeBackPlayers } from './write-back.ts'
 
 /** The commands that send a party somewhere. */
@@ -39,15 +40,16 @@ export function setPartyMap(state: GameState, data: GameData, command: Extract<C
   }
   const map = command.map
   const here = placeOf(party, state.clockMs)
-  let route: string[] | null = null
+  let plan: RoutePlan | null = null
   if (map !== null) {
     if (typeof map !== 'string' || data.map(map) === undefined) {
       return refuse(state, { kind: 'unknownMap', map: String(map), message: `There is no map ${String(map)}.` })
     }
     if (isTown(data, map)) return refuse(state, { kind: 'isTown', map, message: `${map} is a town: parties do not farm there.` })
     if (!hasMonsters(data, map)) return refuse(state, { kind: 'noMonsters', map, message: `There is nothing to fight on ${map}.` })
-    route = shortestRoute(data, here, map)
-    if (route === null) return refuse(state, { kind: 'noRoute', from: here, map, message: `No route leads from ${here} to ${map}.` })
+    // Stage 4 Task 10: with Kafra teleports when the party uses them and the purse pays for the whole route.
+    plan = routeForParty(state, data, party, here, map)
+    if (plan === null) return refuse(state, { kind: 'noRoute', from: here, map, message: `No route leads from ${here} to ${map}.` })
   }
   // Already farming it, or on a trip that ends with it: nothing to change.
   const waiting = party.activity.kind === 'idle' || party.activity.kind === 'held'
@@ -65,11 +67,12 @@ export function setPartyMap(state: GameState, data: GameData, command: Extract<C
   if (inTown) {
     // Served before it leaves; a service already under way just goes on. With nowhere to go it stays.
     activity = party.activity.kind === 'restocking' ? party.activity : map === null ? { kind: 'idle' } : served(state)
-  } else if (route === null || someoneDead) {
+  } else if (plan === null || someoneDead) {
     // Home, or to the town first because the dead cannot fight: they are raised there and walk on by themselves.
     activity = travelling(routeToTown(data, here, town), 'town', state.clockMs)
   } else {
-    activity = travelling(route, 'map', state.clockMs)
+    chargeRoute(draft, plan)
+    activity = travelling(plan.route, 'map', state.clockMs)
   }
 
   const sent: Party = { ...party, targetMap: map, town, location: here, activity, encounter: null }

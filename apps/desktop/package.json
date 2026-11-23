@@ -1,0 +1,17 @@
+{
+  "name": "@ro-idle/desktop",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/build.mjs && electron .",
+    "smoke": "node scripts/build.mjs && node scripts/smoke.mjs",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "electron": "^45.4.1",
+    "esbuild": "^0.28.2"
+  }
+}

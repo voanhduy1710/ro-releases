@@ -1,6 +1,6 @@
 import { advance, applyCommand, computeDerived } from '@ro-idle/game-core'
 import type { GameData, GameState } from '@ro-idle/game-core'
-import { buildCharacter, CHARACTER_ID, PARTY_ID } from './build-character.ts'
+import { buildCharacter, buildParty, CHARACTER_ID, PARTY_ID } from './build-character.ts'
 import type { SimOptions } from './options.ts'
 import { summarize } from './report.ts'
 import type { ReportNumbers } from './report.ts'
@@ -24,12 +24,29 @@ function sellLoot(state: GameState, data: GameData, keep: ReadonlySet<number>): 
   return state.account.zeny - before
 }
 
+/** What these characters carry, added together: item id to amount. */
+function carriedByAll(state: GameState, ids: readonly string[]): Record<number, number> {
+  const total: Record<number, number> = {}
+  for (const id of ids) {
+    for (const [itemId, amount] of Object.entries(state.characters[id]?.carried ?? {})) {
+      total[Number(itemId)] = (total[Number(itemId)] ?? 0) + amount
+    }
+  }
+  return total
+}
+
 /**
  * Builds the character, plays the hours with `advance`, and reads the result from the events and from the state
  * before and after. `nowMs` is the caller's clock; only the calculation itself is timed, not the building.
  */
-export function simulate(data: GameData, options: SimOptions, nowMs: () => number): { numbers: ReportNumbers; calcMs: number } {
-  const before = buildCharacter(data, options)
+export function simulate(
+  data: GameData,
+  options: SimOptions,
+  nowMs: () => number,
+  /** A party run (`--party`): one options per member, `c1` first. Left out: one character from `options`. */
+  members?: readonly SimOptions[]
+): { numbers: ReportNumbers; calcMs: number } {
+  const before = members === undefined ? buildCharacter(data, options) : buildParty(data, members)
   const start = before.characters[CHARACTER_ID]
   if (start === undefined) throw new Error('the built game has no character')
 
@@ -58,7 +75,16 @@ export function simulate(data: GameData, options: SimOptions, nowMs: () => numbe
     baseLevelsGained: end.baseLevel - start.baseLevel,
     jobLevelsGained: end.jobLevel - start.jobLevel,
     baseExpMissing: needed === undefined ? null : Math.max(0, needed - end.baseExp),
-    carried: end.carried
+    carried: carriedByAll(after, party?.members ?? [CHARACTER_ID]),
+    ...(members === undefined
+      ? {}
+      : {
+          members: (party?.members ?? []).map((id) => {
+            const was = before.characters[id]
+            const is = after.characters[id]
+            return { id, job: is?.job ?? '', levelAtStart: was?.baseLevel ?? 0, levelAtEnd: is?.baseLevel ?? 0 }
+          })
+        })
   })
   return { numbers, calcMs }
 }

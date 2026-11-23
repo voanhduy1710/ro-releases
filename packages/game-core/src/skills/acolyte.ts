@@ -56,10 +56,22 @@ const buff: SkillHandler = {
     if (ctx.target !== null) giveStatus(ctx, ctx.target)
   }
 }
-/** Increase AGI also costs 15 HP, which the data says (incagi.cpp:12-29). */
+/**
+ * Increase AGI also costs 15 HP, which the data says (incagi.cpp:12-29). Blessing and Increase AGI go on the one
+ * they are aimed at, the user or an ally (stage 4 Task 2).
+ */
 registerSkill(SKILL.AL_INCAGI, buff)
 registerSkill(SKILL.AL_BLESSING, buff)
-registerSkill(SKILL.AL_ANGELUS, buff)
+/**
+ * Angelus is cast on oneself and, for a character in a party, gives its status to every member on the same map
+ * (angelus.cpp:18-32, `party_foreachsamemap`): here every living player fighter. Anyone else gets it alone.
+ */
+registerSkill(SKILL.AL_ANGELUS, {
+  use(ctx) {
+    const allies = ctx.caster.kind === 'player' ? ctx.enc.players : [ctx.caster]
+    for (const ally of allies) if (ally === ctx.caster || ally.hp > 0) giveStatus(ctx, ally)
+  }
+})
 
 /**
  * Holy Light: 125% Holy magic (holylight.cpp:18-21). It is a quest skill, so skill points cannot buy it; until

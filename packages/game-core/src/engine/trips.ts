@@ -1,13 +1,16 @@
+import { withoutRates } from '../background/rates.ts'
+import { healCompanionsInTown } from '../companions/combatant.ts'
 import { withFullHpSp } from '../derive/hp-sp.ts'
 import { outOfStock } from '../party/activity.ts'
 import { restockParty } from '../party/restock.ts'
-import { routeToTown, travelling } from '../party/travel.ts'
+import { holdAfterWipes } from '../party/wipe.ts'
+import { routeForParty, routeToTown, travelling } from '../party/travel.ts'
 import type { Character } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { searchMs } from '../world/crowding.ts'
-import { shortestRoute } from '../world/map-graph.ts'
+import type { RoutePlan } from '../world/map-graph.ts'
 import { townShops } from '../world/town.ts'
-import { putCharacter } from './draft.ts'
+import { putCharacter, takeZeny, type Draft } from './draft.ts'
 import { playerFighter } from './fighter.ts'
 import type { PartyRun, Run } from './party-run.ts'
 
@@ -37,7 +40,7 @@ export function lookForNextFight(run: Run, partyRun: PartyRun, atMs: number): vo
 }
 
 /** The party sets out for its town; the trip costs what the trip out from the town costs. */
-export function goToTown(run: Run, partyRun: PartyRun, atMs: number, reason: 'restock' | 'death'): void {
+export function goToTown(run: Run, partyRun: PartyRun, atMs: number, reason: 'restock' | 'death' | 'bossDone'): void {
   const party = partyRun.party
   const activity = travelling(routeToTown(run.data, party.location, party.town), 'town', atMs)
   party.activity = activity
@@ -49,8 +52,19 @@ export function goToTown(run: Run, partyRun: PartyRun, atMs: number, reason: 're
     route: activity.route,
     to: 'town',
     arriveAtMs: activity.arriveAtMs,
-    reason
+    reason,
+    zeny: 0
   })
+}
+
+/**
+ * Takes the zeny a route from `routeForParty` costs out of the purse, at the moment the trip starts, and returns
+ * it (0 for a route on foot). The route was only chosen when the purse could pay for all of it.
+ */
+export function chargeRoute(draft: Draft, plan: RoutePlan): number {
+  const cost = plan.cost
+  if (cost > 0) takeZeny(draft, cost)
+  return cost
 }
 
 /** The end of a route: on its map the party starts looking for monsters, in town it is served. */
@@ -66,6 +80,21 @@ export function arrive(run: Run, partyRun: PartyRun): void {
 
 /** Everyone back at full HP and SP; the dead stand up without the buffs they had (death ends them). */
 function healInTown(run: Run, partyRun: PartyRun, atMs: number): void {
+  let revived = false
+  for (const id of partyRun.party.members) {
+    const owner = run.draft.state.characters[id]
+    // Stage 6 Task 4: the companions are healed too, and a homunculus that died stands up here (builder's call).
+    if (owner !== undefined && (owner.homunculus != null || owner.mercenary != null)) {
+      if (healCompanionsInTown(run.draft, run.data, owner, atMs)) revived = true
+    }
+  }
+  if (revived) {
+    // Its hunger ticks run again: `advance` works the next one out at its moment, and rates measured without it are stale.
+    run.world.upkeepChanged?.()
+    const party = partyRun.party
+    const cleared = withoutRates(party).background
+    if (cleared !== undefined) party.background = cleared
+  }
   for (const id of partyRun.party.members) {
     const known = run.draft.state.characters[id]
     if (known === undefined) continue
@@ -89,8 +118,8 @@ function healInTown(run: Run, partyRun: PartyRun, atMs: number): void {
 
 /**
  * The town's service is done: the party is healed and restocked. A party that still has none of an item on a
- * restock list stays in town until the player does something about it; one with a map to farm walks there; one
- * without stays, idle.
+ * restock list stays in town until the player does something about it, as does one that has just wiped for the
+ * `wipesBeforeHold`th time in a row (held for `wipes`); one with a map to farm walks there; one without stays, idle.
  */
 export function serveInTown(run: Run, partyRun: PartyRun): void {
   const party = partyRun.party
@@ -100,16 +129,21 @@ export function serveInTown(run: Run, partyRun: PartyRun): void {
   const stock = restockParty(run.draft, run.data, party, townShops(run.data, party.location))
   partyRun.events?.push({ kind: 'restocked', atMs, partyId: party.id, town: party.location, bought: stock.lines, zenySpent: stock.zenySpent })
 
+  // A failed restock is always reported, with what is missing, even when the wipes hold wins below.
+  if (stock.missing.length > 0) partyRun.events?.push({ kind: 'restockFailed', atMs, partyId: party.id, missing: stock.missing })
+  // Stage 4 Task 4: after `wipesBeforeHold` wipes in a row it does not set out again (party/wipe.ts).
+  if (holdAfterWipes(partyRun, atMs)) return
   if (stock.missing.length > 0) {
     party.activity = { kind: 'held', reason: 'restockFailed' }
-    partyRun.events?.push({ kind: 'restockFailed', atMs, partyId: party.id, missing: stock.missing })
     return
   }
-  const route = party.targetMap === null ? null : shortestRoute(run.data, party.location, party.targetMap)
-  if (route === null) {
+  const plan = party.targetMap === null ? null : routeForParty(run.draft.state, run.data, party, party.location, party.targetMap)
+  if (plan === null) {
     party.activity = { kind: 'idle' }
     return
   }
+  const route = plan.route
+  const zeny = chargeRoute(run.draft, plan)
   const activity = travelling(route, 'map', atMs)
   party.activity = activity
   partyRun.events?.push({
@@ -120,6 +154,7 @@ export function serveInTown(run: Run, partyRun: PartyRun): void {
     route,
     to: 'map',
     arriveAtMs: activity.arriveAtMs,
-    reason: 'toMap'
+    reason: 'toMap',
+    zeny
   })
 }

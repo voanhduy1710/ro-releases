@@ -171,6 +171,9 @@ describe('save: text that cannot be read (Review Focus 5)', () => {
     for (const value of [null, 5, 'text', [], {}]) expect(parseSave(saveTextOf(value))).toMatchObject({ error: 'invalid' })
     expect(broken(edit((s) => delete s.version))).toEqual(invalid('version'))
     expect(broken(edit((s) => (s.clockMs = '5')))).toEqual(invalid('clockMs'))
+    // A fraction or a negative clock would stall `advance` (it steps whole milliseconds).
+    expect(broken(edit((s) => (s.clockMs = 1000.5)))).toEqual(invalid('clockMs'))
+    expect(broken(edit((s) => (s.clockMs = -1)))).toEqual(invalid('clockMs'))
     expect(broken(edit((s) => (s.rngState = null)))).toEqual(invalid('rngState'))
     expect(broken(edit((s) => delete s.nextIds.piece))).toEqual(invalid('nextIds.piece'))
     expect(broken(edit((s) => (s.settings.debug = 1)))).toEqual(invalid('settings.debug'))
@@ -185,6 +188,10 @@ describe('save: text that cannot be read (Review Focus 5)', () => {
     expect(broken(edit((s) => delete s.parties.p1.members))).toEqual(invalid('parties.p1.members'))
     expect(broken(edit((s) => (s.parties.p1.members = [1])))).toEqual(invalid('parties.p1.members[0]'))
     expect(broken(edit((s) => (s.parties.p1.wipeStreak = null)))).toEqual(invalid('parties.p1.wipeStreak'))
+    expect(broken(edit((s) => (s.parties.p1.wipeStreak = 1.5)))).toEqual(invalid('parties.p1.wipeStreak'))
+    expect(broken(edit((s) => (s.parties.p1.wipeStreak = -1)))).toEqual(invalid('parties.p1.wipeStreak'))
+    expect(broken(edit((s) => (s.parties.p1.wipeFreeFightMs = 1.5)))).toEqual(invalid('parties.p1.wipeFreeFightMs'))
+    expect(broken(edit((s) => (s.parties.p1.wipeFreeFightMs = -5)))).toEqual(invalid('parties.p1.wipeFreeFightMs'))
     expect(broken(edit((s) => (s.parties.p1.activity = {})))).toEqual(invalid('parties.p1.activity.kind'))
     expect(broken(edit((s) => (s.parties.p1.encounter = { players: [] })))).toEqual(invalid('parties.p1.encounter.startedAtMs'))
     expect(broken(edit((s) => delete s.bosses))).toEqual(invalid('bosses'))
@@ -216,14 +223,15 @@ describe('save: text that cannot be read (Review Focus 5)', () => {
 describe('save: migration of an old save', () => {
   /**
    * Test-only: pretend version 0 kept zeny at the top level and had no boss timers, and that nothing changed
-   * from version 1 to 2 (the real step has its own test, migrate-v1.test.ts).
+   * from version 1 to 3 (the real steps have their own tests, migrate-v1.test.ts and migrate-v2.test.ts).
    */
   const fromVersion0: Migrations = {
     0: (old) => {
       const { zeny, ...rest } = old as { zeny: number; account: object }
       return { ...rest, account: { ...rest.account, zeny }, bosses: {} }
     },
-    1: (old) => old
+    1: (old) => old,
+    2: (old) => old
   }
   const current = play(smallState(), data, { kind: 'setRates', expRate: 300, dropRate: 200 })
   const { bosses: _bosses, ...withoutBosses } = current
@@ -239,7 +247,7 @@ describe('save: migration of an old save', () => {
   })
 
   it('checks the shape after migrating, so a bad migration cannot hand out a broken state', () => {
-    const forgetful: Migrations = { 0: (old) => old, 1: (old) => old }
+    const forgetful: Migrations = { 0: (old) => old, 1: (old) => old, 2: (old) => old }
     expect(parseSave(saveTextOf(version0), forgetful)).toEqual({ error: 'invalid', detail: expect.stringContaining('bosses') })
   })
 })

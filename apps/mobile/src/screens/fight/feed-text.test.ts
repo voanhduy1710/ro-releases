@@ -34,10 +34,10 @@ describe('feedText', () => {
   })
 
   it('writes a trip with its time and a restock with its price', () => {
-    expect(text({ kind: 'travelStarted', atMs: 1000, partyId: 'p1', from: 'prontera', route: ['prt_fild08'], to: 'map', arriveAtMs: 119_000, reason: 'toMap' })?.text).toBe(
+    expect(text({ kind: 'travelStarted', atMs: 1000, partyId: 'p1', from: 'prontera', route: ['prt_fild08'], to: 'map', arriveAtMs: 119_000, reason: 'toMap', zeny: 0 })?.text).toBe(
       'Travelling to Prontera Field 08 (1:58)'
     )
-    expect(text({ kind: 'travelStarted', atMs: 0, partyId: 'p1', from: 'prt_fild08', route: ['prontera'], to: 'town', arriveAtMs: 120_000, reason: 'restock' })?.text).toBe(
+    expect(text({ kind: 'travelStarted', atMs: 0, partyId: 'p1', from: 'prt_fild08', route: ['prontera'], to: 'town', arriveAtMs: 120_000, reason: 'restock', zeny: 0 })?.text).toBe(
       'Travelling to town to restock (2:00)'
     )
     expect(text({ kind: 'restocked', atMs: 0, partyId: 'p1', town: 'prontera', bought: [{ characterId: 'c1', itemId: 501, fromStorage: 0, fromShop: 5 }], zenySpent: 250 })?.text).toBe(

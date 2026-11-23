@@ -9,6 +9,8 @@ registerPassive(SKILL.MC_INCCARRY)
 /** Discount and Overcharge change shop prices: `buyPrice` and `sellPrice` below, for the shop rules to call. */
 registerPassive(SKILL.MC_DISCOUNT)
 registerPassive(SKILL.MC_OVERCHARGE)
+/** Weapon Refine (`WS_WEAPONREFINE`, 477): read by the refine command, `refineQuote` in gear/refine.ts. */
+registerPassive(SKILL.WS_WEAPONREFINE)
 
 /** Mammonite: 100% + 50% per level; the zeny it throws is its cost in the data (mammonite.cpp:9-11). */
 registerSkill(SKILL.MC_MAMMONITE, {

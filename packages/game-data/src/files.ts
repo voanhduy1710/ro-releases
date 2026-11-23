@@ -1,9 +1,10 @@
 import type { Item, ItemCombo, RefineTable } from './types/item.ts'
+import type { ItemGroup } from './types/item-group.ts'
 import type { ExpTable, Job, SkillTree, StatPointTable } from './types/job.ts'
 import type { Mob, MobSkillSet } from './types/mob.ts'
 import type { Skill } from './types/skill.ts'
 import type { Status } from './types/status.ts'
-import type { ElementTable, HomunculusData, Mercenary, Pet, SizeTable } from './types/tables.ts'
+import type { ArrowRecipe, ElementTable, HomunculusData, Mercenary, Pet, SizeTable } from './types/tables.ts'
 import type { GameMap, Shop, Spawn, Warp } from './types/world.ts'
 
 /** Facts about one import run. */
@@ -23,6 +24,8 @@ export type GameDataFiles = {
   'items.json': Item[]
   'item-combos.json': ItemCombo[]
   'refine.json': RefineTable[]
+  'item-groups.json': ItemGroup[]
+  'arrow-crafting.json': ArrowRecipe[]
   'maps.json': GameMap[]
   'warps.json': Warp[]
   'spawns.json': Spawn[]

@@ -86,8 +86,14 @@ export const tuning = {
   maxItemAmount: 30_000,
   /** Builder's call: most zeny a single debug grant can add. */
   maxDebugZenyGrant: 1_000_000_000,
+  /** Builder's call: most boxes one `openBoxes` command opens (the plan's "open 100 boxes" check, with room to spare). */
+  maxBoxesPerCommand: 1_000,
   /** Builder's call: most pieces of equipment one `buy` command makes (each becomes a piece of its own). */
   maxPiecesBought: 100,
+  /** Builder's call: most rules an auto-sell list can have. */
+  maxAutoSellRules: 200,
+  /** Builder's call: highest `keep` of an auto-sell rule. */
+  maxAutoSellKeep: 1_000_000_000,
 
   /** Owner's rule: character slots of a new account (design: 12, later up to 30). */
   startingSlots: 12,
@@ -96,6 +102,44 @@ export const tuning = {
    * archer can shoot at all. Item 1750 is the plain Arrow.
    */
   startingArrow: 1750,
+  /**
+   * Builder's call, for the owner's review (stage 5 Task 15; crafting is a non-goal and these items are sold by no
+   * imported shop): what every town's tool dealer sells besides its own stock, `itemId` (aegis name in the comment)
+   * at `price`. `priceSource: 'reference'` is the item's own `buy` price in items.json; `'chosen'` is a price picked
+   * here because the reference's is a token price for an item the player would have crafted. Yggdrasil Berry,
+   * Yggdrasil Seed and Royal Jelly are deliberately not sold.
+   */
+  supplyShop: [
+    { itemId: 716, price: 600, priceSource: 'reference' }, // Red_Gemstone
+    { itemId: 715, price: 600, priceSource: 'reference' }, // Yellow_Gemstone
+    // Bottle Grenade, Acid Bottle, Glistening Coat, Plant Bottle, Marine Sphere Bottle: the reference asks 200 for what
+    // a Creator makes by hand from cheap parts; 10 times that keeps a Creator's restock a real cost without ruining it.
+    { itemId: 7135, price: 2_000, priceSource: 'chosen' }, // Fire_Bottle (Bottle Grenade)
+    { itemId: 7136, price: 2_000, priceSource: 'chosen' }, // Acid_Bottle
+    { itemId: 7139, price: 2_000, priceSource: 'chosen' }, // Coating_Bottle (Glistening Coat)
+    { itemId: 7137, price: 2_000, priceSource: 'chosen' }, // MenEater_Plant_Bottle (Plant Bottle)
+    { itemId: 7138, price: 2_000, priceSource: 'chosen' }, // Mini_Bottle (Marine Sphere Bottle)
+    { itemId: 678, price: 5_000, priceSource: 'reference' }, // Poison_Bottle
+    // Holy Water: the reference's 20 is a token price; 200 makes Aspersio and the Crusader's quest cost something.
+    { itemId: 523, price: 200, priceSource: 'chosen' }, // Holy_Water
+    { itemId: 7134, price: 8, priceSource: 'reference' }, // Medicine_Bowl
+    { itemId: 545, price: 150, priceSource: 'reference' }, // Red_Slim_Potion
+    { itemId: 546, price: 600, priceSource: 'reference' }, // Yellow_Slim_Potion
+    { itemId: 547, price: 1_650, priceSource: 'reference' }, // White_Slim_Potion
+    { itemId: 505, price: 5_000, priceSource: 'reference' }, // Blue_Potion
+    { itemId: 990, price: 1_000, priceSource: 'reference' }, // Boody_Red (Red Blood)
+    { itemId: 991, price: 1_000, priceSource: 'reference' }, // Crystal_Blue
+    { itemId: 992, price: 1_000, priceSource: 'reference' }, // Wind_Of_Verdure
+    { itemId: 993, price: 1_000, priceSource: 'reference' }, // Yellow_Live (Green Live)
+    { itemId: 1025, price: 184, priceSource: 'reference' }, // Spiderweb (Cobweb)
+    // Elemental Converters: the reference's 2 is a token price; 1,500 each (Elemental Change uses one per cast).
+    { itemId: 12114, price: 1_500, priceSource: 'chosen' }, // Elemental_Fire
+    { itemId: 12115, price: 1_500, priceSource: 'chosen' }, // Elemental_Water
+    { itemId: 12116, price: 1_500, priceSource: 'chosen' }, // Elemental_Earth
+    { itemId: 12117, price: 1_500, priceSource: 'chosen' }, // Elemental_Wind
+    // Embryo, for Call Homunculus (design 6.10, builder's price): the same number as `embryoPrice` below (a test checks).
+    { itemId: 7142, price: 50_000, priceSource: 'chosen' } // Germination_Breed (Embryo)
+  ] as readonly { itemId: number; price: number; priceSource: 'reference' | 'chosen' }[],
   /**
    * Builder's default: what every new character owns and wears from the start, so that a level 1 Novice survives its
    * first fights. The reference's own starter kit (`start_items_pre`): Knife (1201) and Cotton Shirt (2301).
@@ -106,5 +150,260 @@ export const tuning = {
   /** Builder's call: longest character name, in characters (the reference's NAME_LENGTH leaves room for 23). */
   maxNameLength: 23,
   /** Builder's call: highest value the exp and drop rate settings accept, in percent (1,000×). */
-  maxRatePercent: 100_000
+  maxRatePercent: 100_000,
+
+  /** Owner's rule (design: up to 30 slots): most character slots an account can own. */
+  maxSlots: 30,
+  /** Owner's rule: zeny paid for each further character slot. */
+  slotPriceZeny: 1_000_000,
+  /** Reference (`MAX_PARTY`): most characters in one party. */
+  maxPartyMembers: 12,
+
+  /**
+   * Builder's call following the reference, OWNER DECISION OPEN (stage 6 "Needs the owner" 1): what a failed refine
+   * try past the safe limit does. `destroy`: the piece and its cards are gone, as in the reference (`breakRate`
+   * 10,000 in db/pre-re/refine.yml; `failedrefitem`, script.cpp:9817-9820). `downgrade`: the piece loses one refine
+   * level. `keep`: nothing is lost but the fee and the ore.
+   */
+  refineFailure: 'destroy' as 'destroy' | 'downgrade' | 'keep',
+  /**
+   * Reference price (npc/merchants/refine.txt:163, 186, 224): ores the refine command buys on the spot, one per try,
+   * when the storage has none. Oridecon and Elunium are not sold; they come from drops and `combineOre`.
+   */
+  refineOreShopPrice: { 1010: 200, 1011: 1000 } as Readonly<Record<number, number>>,
+  /**
+   * Builder's call, as in the reference (`pc_insert_card` has no way back): a slotted card stays in its piece for
+   * good. False = there is no command to take a card out (stage 6 Task 2).
+   */
+  cardRemoval: false,
+  /**
+   * Reference (`mvp_exp_rate: 100`, conf/battle/exp.conf:54, applied to MvpExp at load, mob.cpp:5095): percent of an
+   * MVP boss's MVP exp the MVP gets, on top of `settings.expRate` (stage 6 Task 3).
+   */
+  mvpExpRatePercent: 100,
+  /**
+   * Reference (`item_rate_mvp: 100`, conf/battle/drops.conf:93, applied to each MVP drop at load, mob.cpp:6790-6802):
+   * percent of an MVP drop's chance. The reference has this separate rate for MVP items, so `settings.dropRate`
+   * (the ordinary drop rate) does not change them (stage 6 Task 3, builder's call to follow the reference).
+   */
+  mvpItemRatePercent: 100,
+
+  /**
+   * Owner's rule (design 6.9, `JOB_CHANGE_WAIT_MS`): game time a job change waits after its items and zeny are
+   * handed in: 1 hour to a 1st job, 4 hours to a 2nd job, 8 hours for Rebirth. Changes on the transcendent path
+   * after Rebirth wait 0 (builder's call: the 8 hours of Rebirth cover them).
+   */
+  jobChangeWaitMs: { firstJob: 3_600_000, secondJob: 14_400_000, rebirth: 28_800_000 },
+  /**
+   * Builder's call (`jobChangeAwayDuringWait`): a character waiting for its job change leaves its party when the
+   * change starts and cannot be put into one until it is done; the player puts it back by hand afterwards.
+   */
+  jobChangeAwayDuringWait: true as boolean,
+  /**
+   * Reference (`transcendent_status_points: 52`, conf/battle/player.conf:125): stat points a character of the
+   * transcendent tier earns on top of statpoints.json at every base level (pc.cpp:9361-9363, `pc_resetstate`).
+   * Rebirth's 100 points are the level 1 entry (48) plus these (pc.cpp:9270).
+   */
+  transcendentStatPoints: 52,
+
+  /** Builder's call: most stat steps a build plan may hold (there are 6 stats; room for "STR to 30, DEX to 60, ..." chains). */
+  maxBuildPlanStatSteps: 32,
+  /** Builder's call: most skill steps a build plan may hold (a job tree has well under 100 skills). */
+  maxBuildPlanSkillSteps: 128,
+  /**
+   * Builder's call, deviates from the plan's literal wording: true = a stat step whose only obstacle is cost (next
+   * point costs more stat points than the character has) WAITS: stat spending stops there and the points are kept
+   * for it. Reason: skipping to a later step leaks points into it every time the earlier stat is not yet affordable,
+   * which breaks "STR until 99, then DEX". false = the old rule, the next affordable step gets the points.
+   */
+  buildPlanWaitsForCost: true,
+
+  /**
+   * Builder's call following the reference, OWNER DECISION OPEN (stage 6 "Needs the owner" 2): pets do not fight;
+   * they give the bonuses of their script. Reference default `pet_attack_support: no` and `pet_damage_support: no`
+   * (conf/battle/pet.conf). Nothing reads true yet (pets as fighters are not built).
+   */
+  petsFight: false,
+  /**
+   * Builder's call (stage 6 Task 4): a starved or neglected companion never runs away; pet intimacy stops at 1 and
+   * homunculus intimacy at 1.00 (100), where the reference deletes them at 0 (pet.cpp:649-650, homunculus.cpp:961-962).
+   * Only false is built.
+   */
+  companionsCanLeave: false,
+  /**
+   * Builder's call (stage 6 Task 4b): the engine feeds a pet when its hunger falls to this or lower
+   * (`PET_HUNGRY_HUNGRY`, pet.hpp:88): the cheapest point, as any feeding at 75 or less gives the full intimacy
+   * (pet.cpp:1652-1671). The reference's own autofeed waits for `feature.pet_autofeed_rate: 89` (conf/battle/feature.conf:101).
+   */
+  petFeedAtHunger: 25,
+  /**
+   * Builder's call (stage 6 Task 5): the engine feeds a homunculus when its hunger falls to this or lower, the top of
+   * the 11-25 band that gives the most intimacy, +1.00 (homunculus.cpp:899-901). The reference's autofeed uses
+   * `feature.homunculus_autofeed_rate: 30` (conf/battle/feature.conf:114).
+   */
+  homunculusFeedAtHunger: 25,
+  /**
+   * Builder's call, OWNER DECISION OPEN: whether a pet's script bonuses need its accessory. False follows the
+   * reference, which runs the pet's script with no accessory check (status.cpp:4205-4210); `pet_equip_required: yes`
+   * (conf/battle/pet.conf) only holds back the old support bonus and the support skills (status.cpp:4211, pet.cpp:711,
+   * 812). The stage 6 plan assumed the accessory was needed; true does that.
+   */
+  petBonusNeedsAccessory: false as boolean,
+  /**
+   * Builder's call (stage 6 Task 4b): the HP percent of the monster when the reserved taming item is used, at the
+   * start of the fight. Read by the fight-start call site of `tryTame`, which is not wired yet.
+   */
+  tameAtHpPercent: 100,
+  /**
+   * Builder's call (stage 6 Task 6): with `autoRenew` a mercenary is hired again the moment its contract ends,
+   * wherever the party is, the fee from the purse (the reference sells the scroll in town). Only true is built.
+   */
+  mercenaryRenewAnywhere: true,
+  /** Builder's price (design 6.10, stage 6 Task 5): what the supply shop asks for an Embryo (item 7142). */
+  embryoPrice: 50_000,
+  /** Builder's call: most upkeep events (feedings, contract ends, tries) one `upkeep` call works out per companion. */
+  maxUpkeepEventsPerCall: 100_000,
+
+  /**
+   * Builder's call (stage 4 plan, Task 2): a party member whose reach (`engageRangeCells`, else its attack range) is
+   * this many cells or less stands in the front line, where monsters that join by themselves go first.
+   */
+  frontLineMaxCells: 3,
+  /**
+   * Reference (`exp_bonus_attacker: 25`, `exp_bonus_max_attacker: 12`, conf/battle/exp.conf:42-46; mob.cpp:3126-3131):
+   * each attacker's share of a kill's exp is raised by 25% of itself for every further attacker, counting at most 12.
+   */
+  expBonusAttackerPercent: 25,
+  expBonusMaxAttackers: 12,
+  /**
+   * Reference (`party_share_level: 15`, conf/inter_athena.conf:13; int_party.cpp:341) and owner's rule (design: exp
+   * is shared only between members within 15 levels): the highest and lowest base level of a party may differ by
+   * this much for the exp of its kills to be pooled and split evenly.
+   */
+  partyShareLevel: 15,
+  /** Reference (`party_even_share_bonus: 0`, conf/battle/party.conf:54; party.cpp:1264-1273): extra exp per further member of an even share, in percent. */
+  partyEvenShareBonusPercent: 0,
+  /**
+   * Plan's rule (stage 4 Task 2: "Provoke turns anything"), which the reference only does with `monster_ai` 0x800
+   * (conf/battle/monster.conf:52-62, default off; mob.cpp:1232): a provoked monster goes for the provoker until it
+   * dies, whatever its target-change flags. False = the reference default: Provoke turns it only where
+   * `mob_can_changetarget` would (provoke.cpp:38-42 calls `mob_target`, mob.cpp:1296).
+   */
+  provokeForcesTarget: true as boolean,
+  /**
+   * Builder's call (stage 4 Task 2 review; the reference has no "between fights"): a buff of a rule list is recast
+   * between fights (`recastBuffs`, party/buffs.ts) only on a target that lacks its status or has less than this left
+   * of it. Each recast takes the caster's cast time and after-cast delay, and the fight starts when the slowest
+   * caster is done.
+   */
+  buffRecastBelowMs: 30_000,
+
+  /**
+   * Builder's call (stage 4 Task 3, `AGGRO_JOIN_PERCENT`): of the aggressive monsters within view range
+   * (`range2`, mob.cpp:1314 `mob_ai_sub_hard_activesearch`) of a fight, this share notices it and joins.
+   */
+  aggroJoinPercent: 50,
+  /**
+   * Builder's call (stage 4 Task 3, `ASSIST_JOIN_PERCENT`): of the monsters of the caller's own kind within
+   * `assistRangeCells` of a monster that calls for help (unit.cpp:3293-3298, `mob_linksearch` mob.cpp:1013), this
+   * share answers.
+   */
+  assistJoinPercent: 100,
+  /** Reference (`assist_range: 11`, conf/battle/monster.conf:111-114): range in which assist monsters hear a call. */
+  assistRangeCells: 11,
+  /** Builder's call (`JOIN_TRIALS`): independent rolls per spawn, each with chance λ ÷ this. */
+  joinTrials: 8,
+  /** Builder's call (`JOIN_RECHECK_MS`): during a fight (and a rest) aggressive kinds are rolled again this often. */
+  joinRecheckMs: 10_000,
+  /** Builder's call (`JOIN_RECHECK_PERCENT`): a recheck rolls this share of the start's chance. */
+  joinRecheckPercent: 25,
+  /**
+   * Builder's addition, not in the stage 4 plan; OWNER DECISION: percent of the aggressive join chance rolled every
+   * `joinRecheckMs` while a party rests; 25 would match the in-fight recheck. Measured at 25 on pay_dun00 (level 30-40
+   * Swordman): about 42% of rests interrupted, about 5% fewer kills per hour, no change in wipes. 0 = off: a rest
+   * uses no roll.
+   */
+  restJoinPercent: 0 as number,
+  /** Builder's call (`MAX_MONSTERS_IN_FIGHT`): no fight holds more living monsters than this; no joiner beyond it. */
+  maxMonstersInFight: 12,
+
+  /** Owner's rule (design 6.4, `WIPES_BEFORE_HOLD`): after this many wipes in a row the party stays in town, held. */
+  wipesBeforeHold: 3,
+  /**
+   * Builder's call (stage 4 Task 4, `WIPE_STREAK_RESET_MS`): this much fighting time (time inside fights) with no
+   * wipe sets the wipe streak back to 0.
+   */
+  wipeStreakResetMs: 600_000,
+
+  /**
+   * Builder's call (stage 4 Task 6, `MEASURE_MIN_KILLS`): a measurement of a background party's rates (a hidden run
+   * of its real fights, background/measure.ts) stops at this many kills. It runs through town trips and wipes.
+   */
+  measureMinKills: 60,
+  /**
+   * Builder's call (`MEASURE_MAX_SIM_MS`): ... or after this much game time on the map, whichever comes first. Raised
+   * from 30 minutes in the review fixes, so that a sample can empty its bag `measureRunOuts` times.
+   */
+  measureMaxSimMs: 3_600_000,
+  /**
+   * Builder's call (review fix of stage 4 Task 6): a party that uses items of its restock list goes on past its
+   * `measureMinKills` kills until it has emptied its bags this many times (each a whole cycle from a full bag).
+   */
+  measureRunOuts: 3,
+  /**
+   * Builder's call (review fix of stage 4 Task 6): the fight in which a member of a measured party first runs out of
+   * an item of its restock list is played again this many times from that moment (background/measure.ts), so that
+   * the chance of a wipe at a run-out - where parties wipe - rests on several outcomes, not one.
+   */
+  runOutReplays: 8,
+  /** Builder's call (`RATE_CHUNK_MAX_MS`): no stretch of time paid out by rates (a chunk) is longer than this. */
+  rateChunkMaxMs: 3_600_000,
+  /**
+   * Builder's call (`RATE_MIN_REUSE_MS`, review fix of stage 4 Task 6): stale rates (a level up since they were
+   * measured) measured at `m` are measured again at the first chunk from `m + max(rateMinReuseMs, (m − anchor) ×
+   * rateReuseGrowth)` on, where the anchor is the party's first measurement since it went into the background or a
+   * command threw its rates away (`PartyBackground.anchorMs`). The window grows with the time away, so a party that
+   * keeps levelling is measured at anchor + 10, 30, 90, 270 minutes, … (each window three times the one before):
+   * 9 measurements in 30 days, within the 10 that stage 4 Task 7 allows, and 5 in 8 hours. Both numbers are in the
+   * state, so the result does not depend on how the time is cut into calls.
+   */
+  rateMinReuseMs: 600_000,
+  rateReuseGrowth: 2,
+  /**
+   * Builder's call (review fix of stage 4 Task 6): the highest numbers a saved `PartyRates` may hold - kills, items
+   * used, deaths and trips per hour; exp and zeny per hour (either sign) - and the most kills of one monster a save
+   * may hold not yet rolled. Far above any real party (a 12-member party kills a few thousand monsters an hour); a
+   * damaged save above them is refused, so no amount paid from them leaves the safe integers.
+   */
+  maxCountPerHour: 1_000_000,
+  maxExpPerHour: 1_000_000_000_000,
+  maxUnrolledKills: 1_000_000,
+  /**
+   * Builder's call (stage 4 Task 6): a background party reports a `drop` event only for an item whose chance per kill
+   * is at most this, out of 10,000 (100 = 1%: cards, most equipment); the rest go into the storage silently and are
+   * counted in its `backgroundProgress` events.
+   */
+  backgroundRareDropChance: 100,
+  /**
+   * Stage 4 Task 6 (risk 1): `pnpm sim bench-catchup` (8 hours, 5 parties of 12, through `advanceByRates`) must
+   * finish under this many milliseconds on the development PC, so that the phone stays under 5,000 ms.
+   * Ratio phone ÷ PC not measured yet; assumed 5 → floor(5000 ÷ 5); stage 4 Task 6 first step is still open (owner's phone).
+   */
+  catchupPcBudgetMs: 1000,
+  /**
+   * Builder's call (stage 4 Task 11, `NOTIFY_HORIZON_MS`): `predictAlerts` looks this far ahead in game time (one
+   * day); alerts further away are found the next time the app is opened.
+   */
+  notifyHorizonMs: 86_400_000,
+  /**
+   * Builder's call (stage 4 Task 11, `NOTIFY_REFRESH_MS`): while the app is open the prediction is refreshed this
+   * often (and after any command that clears a party's rates), in an idle moment.
+   */
+  notifyRefreshMs: 300_000,
+  /**
+   * Builder's call (stage 6 Task 3, plan: `bossHealsBetweenFights = true`): a hunted boss is at full HP for every
+   * attempt; a fight that wipes leaves it no weaker for the next. It is the only value built: each boss fight
+   * begins with a fresh boss (bosses/hunt.ts), and no boss HP is kept between fights.
+   */
+  bossHealsBetweenFights: true
 } as const

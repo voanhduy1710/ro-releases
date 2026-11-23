@@ -12,6 +12,7 @@ import { grantExp } from './grant-exp.ts'
 import { pickEncounter } from './spawn.ts'
 import { createRng } from '../rng.ts'
 import { addCharacter, characterIn, debugGame, farmAt, KNIGHT, play } from './test-kit.ts'
+import { potionSwordman } from '../background/test-kit.ts'
 
 const data = loadTestData()
 const HOUR = 3_600_000
@@ -181,31 +182,81 @@ describe('advance: sharing and edges', () => {
     expect(advance(start, data, 16.7).state.clockMs).toBe(16)
   })
 
-  it('reports only the watched parties when a watch list is given', () => {
+  it('works out the watched parties blow by blow and the others by rates, with only summary events, when a watch list is given', () => {
+    // Stage 4 Task 6 (contract A4): before it, every party was worked out blow by blow and the list only filtered
+    // the events. Now `p1`, not watched, is advanced by measured rates.
     let start = addCharacter(farming(), data, { ...KNIGHT, name: 'Second' }).state
     start = farmAt(start, data, 'prt_fild08', 'p2')
     const all = advance(start, data, 600_000)
-    const watched = advance(start, data, 600_000, ['p2'])
-    expect(watched.state).toEqual(all.state)
-    expect(watched.events.length).toBeGreaterThan(0)
-    expect(watched.events).toEqual(all.events.filter((e) => ('partyId' in e ? e.partyId === 'p2' : e.characterId === 'c2')))
-    expect(new Set(all.events.map((e) => ('partyId' in e ? e.partyId : 'p' + e.characterId.slice(1))))).toEqual(new Set(['p1', 'p2']))
+    const watched = advance(start, data, 600_000, ['p2'], { backgroundProgress: true })
+    expect(new Set(all.events.map((e) => ('partyId' in e ? e.partyId : 'characterId' in e ? 'p' + e.characterId.slice(1) : null)))).toEqual(new Set(['p1', 'p2']))
+    const ofP1 = watched.events.filter((e) => ('partyId' in e ? e.partyId === 'p1' : 'characterId' in e && e.characterId === 'c1'))
+    const ofP2 = watched.events.filter((e) => ('partyId' in e ? e.partyId === 'p2' : 'characterId' in e && e.characterId === 'c2'))
+    expect(ofP1.length + ofP2.length).toBe(watched.events.length)
+    expect(ofP2.some((e) => e.kind === 'attack')).toBe(true)
+    expect(ofP1.length).toBeGreaterThan(0)
+    expect(ofP1.every((e) => ['levelUp', 'pointsSpent', 'partyWiped', 'partyHeld', 'restocked', 'restockFailed', 'drop', 'backgroundProgress'].includes(e.kind))).toBe(true)
+    expect(watched.state.parties.p1?.encounter).toBeNull()
+    expect(watched.state.parties.p1?.activity).toEqual({ kind: 'fighting', nextEncounterAtMs: null })
+    expect(watched.state.parties.p1?.background?.measures).toBe(1)
+    expect(watched.state.parties.p2?.background).toBeUndefined()
+    expect(watched.state.clockMs).toBe(all.state.clockMs)
   })
 
-  it('takes the death penalty, goes to town to be healed and comes back, each time the character dies', () => {
+  it('a background party leaves a watched party\'s rolls alone (review fix 9)', () => {
+    // p1 a potion Swordman on pay_dun00 (it measures, wipes, walks to town by rates); p2 a Knight, watched.
+    let start = potionSwordman(data, 'pay_dun00', 30, 30, 5)
+    start = addCharacter(start, data, { ...KNIGHT, name: 'Watched' }).state
+    start = farmAt(start, data, 'prt_fild08', 'p2')
+    const idle: GameState = { ...start, parties: { ...start.parties, p1: { ...start.parties.p1!, targetMap: null, activity: { kind: 'idle' } } } }
+    let busy = start
+    let still = idle
+    for (let n = 0; n < 240; n++) {
+      busy = advance(busy, data, 30_000, ['p2']).state
+      still = advance(still, data, 30_000, ['p2']).state
+    }
+    expect(busy.rngState).toBe(still.rngState)
+    expect(busy.characters.c2).toEqual(still.characters.c2)
+    expect(busy.parties.p2).toEqual(still.parties.p2)
+    // The test means something: p1 really fought by rates (measured, and earned exp) while p2 fought blow by blow.
+    expect(busy.parties.p1?.background?.measures).toBeGreaterThan(0)
+    expect(busy.characters.c1?.baseExp).not.toBe(start.characters.c1?.baseExp)
+    expect(busy.characters.c2?.baseExp).not.toBe(start.characters.c2?.baseExp)
+  })
+
+  it('a frame in which nothing is due returns the very same objects for parties nobody watches (review fix 2)', () => {
+    let state = addCharacter(debugGame(1), data, KNIGHT).state
+    state = addCharacter(state, data, { ...KNIGHT, name: 'B' }).state
+    state = play(state, data, { kind: 'setPartyMap', partyId: 'p2', map: 'prt_fild08' })
+    const a = advance(state, data, 16, ['p1']).state
+    const b = advance(a, data, 16, ['p1'])
+    // p1 idle and watched, p2 in town being served or walking, not watched: nothing is due for either.
+    expect(['restocking', 'travelling']).toContain(a.parties.p2?.activity.kind)
+    expect(b.state.parties.p2).toBe(a.parties.p2)
+    expect(b.state.parties.p1).toBe(a.parties.p1)
+    expect(b.state.characters).toBe(a.characters)
+    expect(a.parties.p2?.background).toBeUndefined()
+    expect(b.events).toEqual([])
+  })
+
+  it('takes the death penalty at each wipe, is healed in town and comes back, and after three wipes in a row is held', () => {
     const { state: made } = addCharacter(debugGame(), data, { job: 'Swordman', baseLevel: 20, jobLevel: 10 })
     const start = farmAt(grantExp(made, data, 'c1', 1_000, 500).state, data, 'in_sphinx4')
     const { state, events } = advance(start, data, 8 * HOUR)
     const deaths = events.filter((e) => e.kind === 'encounterEnd' && e.result === 'playersDead').length
-    expect(deaths).toBeGreaterThan(3)
+    // Stage 4 Task 4: each death of the one member is a wipe; the third in a row holds the party in its town.
+    expect(deaths).toBe(3)
+    expect(events.filter((e) => e.kind === 'partyWiped')).toHaveLength(3)
+    expect(events.filter((e) => e.kind === 'partyHeld')).toEqual([{ kind: 'partyHeld', atMs: expect.any(Number), partyId: 'p1', reason: 'wipes' }])
+    expect(state.parties.p1).toMatchObject({ activity: { kind: 'held', reason: 'wipes' }, location: 'moc_ruins', wipeStreak: 3 })
     const lost = events.find((e) => e.kind === 'expLoss')
     const needed = data.expTable('Swordman', 'base')?.exp[19] as number
     expect(lost).toMatchObject({ characterId: 'c1', base: Math.trunc(needed / 100) })
     expect(characterIn(state, 'c1').baseExp).toBeLessThan(1_000)
-    // Every death is one trip to town and one trip back; the last may still be under way.
+    // No trip to town after a wipe (the party is there at once); a trip back after each of the first two.
     const trips = events.filter((e) => e.kind === 'travelStarted')
-    expect(trips.filter((e) => e.kind === 'travelStarted' && e.reason === 'death')).toHaveLength(deaths)
-    expect(trips.length).toBeGreaterThanOrEqual(2 * deaths - 1)
+    expect(trips.filter((e) => e.kind === 'travelStarted' && e.reason === 'death')).toEqual([])
+    expect(trips.filter((e) => e.kind === 'travelStarted' && e.reason === 'toMap' && e.from === 'moc_ruins')).toHaveLength(2)
   })
 
   it('levels a new Novice with a Knife up while it farms', () => {
@@ -231,7 +282,7 @@ describe('grantExp, pickEncounter, mixSeed, playerFighter', () => {
     expect(after.hp).toBe(computeDerived(after, state, data).maxHp)
     expect(events).toEqual([
       { kind: 'exp', atMs: 777, characterId: 'c1', base: 100, job: 20 },
-      { kind: 'levelUp', atMs: 777, characterId: 'c1', baseLevel: after.baseLevel, jobLevel: after.jobLevel }
+      { kind: 'levelUp', atMs: 777, characterId: 'c1', baseLevel: after.baseLevel, jobLevel: after.jobLevel, partyId: after.partyId }
     ])
     expect(grantExp(hurt, data, 'nobody', 100, 20)).toEqual({ state: hurt, events: [] })
     expect(grantExp(hurt, data, 'c1', 1, 0).events).toEqual([{ kind: 'exp', atMs: 0, characterId: 'c1', base: 1, job: 0 }])

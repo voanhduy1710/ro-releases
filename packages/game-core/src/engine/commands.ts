@@ -1,13 +1,15 @@
 import { STATS } from '@ro-idle/game-data'
 import type { Stat } from '@ro-idle/game-data'
 import { createCharacter as newCharacter } from '../character/create.ts'
+import { checkBuildPlan } from '../character/build-plan.ts'
+import { buildPlanPreset } from '../character/build-plan-presets.ts'
 import { changeJob } from '../character/job-change.ts'
 import { isRuleError } from '../character/rule-error.ts'
 import { learnSkill } from '../character/skill-points.ts'
 import { raiseStat } from '../character/stat-points.ts'
 import type { GameData } from '../data/game-data.ts'
 import { withFullHpSp } from '../derive/hp-sp.ts'
-import type { Character, GameState, Party, RuleError } from '../state/types.ts'
+import type { BuildPlan, Character, GameState, Party, RuleError } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { debugGiveItem, debugSetLevel } from './command-debug.ts'
 import { carryItem, debugSetSkill, debugUnlockArrow, equipAmmo, resetSkills, resetStats, setSkillRules } from './command-rules.ts'
@@ -20,6 +22,21 @@ import '../skills/all.ts'
 import { openDraft, putCharacter, putParty, storeItem } from './draft.ts'
 import type { Draft } from './draft.ts'
 import { playerFighter } from './fighter.ts'
+import { assignToParty, createParty, disbandParty, renameParty } from '../account/party-admin.ts'
+import { buySlot, deleteCharacter } from '../account/roster.ts'
+import { copyBuildPlan, setBuildPlan } from './command-build-plan.ts'
+import { setAutoSellRules } from '../storage/command-auto-sell.ts'
+import { combineOre, refine } from '../gear/refine.ts'
+import { slotCard } from '../gear/cards.ts'
+import { openBoxes } from '../items/boxes.ts'
+import { setPartyOptions } from './command-party-options.ts'
+import { startJobChange, startRebirth } from '../jobs/job-change.ts'
+import { watchBoss } from '../bosses/command-watch.ts'
+import { cancelBossHunt, dropHuntsAfterCommand, huntBoss } from '../bosses/hunt.ts'
+import { unlockArrow } from '../arrows.ts'
+import { applyCompanionCommand } from '../companions/commands.ts'
+import { resetStreakAfterCommand, resumeParty } from '../party/wipe.ts'
+import { invalidateRatesAfterCommand } from '../background/rates.ts'
 
 /**
  * A player action. Never throws for something the player (or a faulty caller) asked for: a refused command gives
@@ -27,6 +44,19 @@ import { playerFighter } from './fighter.ts'
  * part the command did not touch.
  */
 export function applyCommand(state: GameState, data: GameData, command: Command): CommandResult {
+  const result = dispatch(state, data, command)
+  if (result.error !== null || result.state === state) return result
+  // Stage 4 Task 4: the player did something about a party's wipes (party/wipe.ts), checked once for every command.
+  // Stage 6 Task 3: a party sent away from its boss's map has given up its hunt (bosses/hunt.ts).
+  const hunts = dropHuntsAfterCommand(state, result.state, data)
+  const reset = resetStreakAfterCommand(state, hunts, command)
+  // Stage 4 Task 6: a command that touched a party, its members, their worn pieces or pets, or the game's rates
+  // throws the party's measured rates away at once (background/rates.ts), by the same before/after comparison.
+  const after = invalidateRatesAfterCommand(state, reset)
+  return after === result.state ? result : { ...result, state: after }
+}
+
+function dispatch(state: GameState, data: GameData, command: Command): CommandResult {
   // Commands may come from saved input or from outside TypeScript, so the shape is checked, not trusted.
   const kind: unknown = typeof command === 'object' && command !== null ? command.kind : undefined
   switch (command?.kind) {
@@ -76,6 +106,57 @@ export function applyCommand(state: GameState, data: GameData, command: Command)
       return debugUnlockArrow(state, data, command)
     case 'debugGiveZeny':
       return debugGiveZeny(state, command)
+    case 'buySlot':
+      return buySlot(state)
+    case 'deleteCharacter':
+      return deleteCharacter(state, data, command)
+    case 'createParty':
+      return createParty(state, command)
+    case 'renameParty':
+      return renameParty(state, command)
+    case 'disbandParty':
+      return disbandParty(state, command)
+    case 'assignToParty':
+      return assignToParty(state, data, command)
+    case 'setAutoSellRules':
+      return setAutoSellRules(state, data, command)
+    case 'setBuildPlan':
+      return setBuildPlan(state, data, command)
+    case 'copyBuildPlan':
+      return copyBuildPlan(state, data, command)
+    case 'refine':
+      return refine(state, data, command)
+    case 'combineOre':
+      return combineOre(state, data, command)
+    case 'slotCard':
+      return slotCard(state, data, command)
+    case 'openBoxes':
+      return openBoxes(state, data, command)
+    case 'startJobChange':
+      return startJobChange(state, data, command)
+    case 'rebirth':
+      return startRebirth(state, data, command)
+    case 'watchBoss':
+      return watchBoss(state, data, command)
+    case 'unlockArrow':
+      return unlockArrow(state, data, command)
+    case 'setPartyOptions':
+      return setPartyOptions(state, command)
+    case 'resumeParty':
+      return resumeParty(state, data, command)
+    case 'huntBoss':
+      return huntBoss(state, data, command)
+    case 'cancelBossHunt':
+      return cancelBossHunt(state, data, command)
+    case 'orderTame':
+    case 'cancelTame':
+    case 'assignPet':
+    case 'equipPetAccessory':
+    case 'hireMercenary':
+    case 'dismissMercenary':
+    case 'createHomunculus':
+    case 'evolveHomunculus':
+      return applyCompanionCommand(state, data, command)
     default:
       return refuse(state, { kind: 'unknownCommand', message: `There is no command "${String(kind)}".` })
   }
@@ -95,6 +176,14 @@ function createCharacter(state: GameState, data: GameData, command: Extract<Comm
   if (typeof hair !== 'object' || hair === null || !isWhole(hair.style, 0, 999) || !isWhole(hair.color, 0, 999)) {
     return invalid(state, 'hair', 'Hair style and colour are whole numbers.')
   }
+  // Owner decision of 2026-11-23: a chosen build plan (preset id or own plan) is checked before anything is created.
+  let chosenPlan: BuildPlan | undefined
+  if (command.buildPlan !== undefined) {
+    const given = typeof command.buildPlan === 'string' ? buildPlanPreset(command.buildPlan) : command.buildPlan
+    const checked = checkBuildPlan(given)
+    if ('problem' in checked) return invalid(state, 'buildPlan', given === undefined ? 'There is no such build plan preset.' : checked.problem)
+    chosenPlan = checked.plan
+  }
 
   const draft = openDraft(state)
   const partyId = `p${state.nextIds.party}`
@@ -112,12 +201,20 @@ function createCharacter(state: GameState, data: GameData, command: Extract<Comm
     location: tuning.startingTown,
     activity: { kind: 'idle' },
     encounter: null,
-    wipeStreak: 0
+    wipeStreak: 0,
+    useKafra: true
   }
   draft.state.nextIds = { ...draft.state.nextIds, character: state.nextIds.character + 1, party: state.nextIds.party + 1 }
   putCharacter(draft, withFullHpSp(created, playerFighter(created, draft.state, data)))
   putParty(draft, party)
-  return { state: draft.state, error: null }
+  if (chosenPlan === undefined) return { state: draft.state, error: null }
+  // Same path as `setBuildPlan`: the plan is set and the waiting points are spent; then the new maximums are filled.
+  const planned = setBuildPlan(draft.state, data, { kind: 'setBuildPlan', characterId: created.id, plan: chosenPlan })
+  if (planned.error !== null) return planned
+  const filled = openDraft(planned.state)
+  const spent = filled.state.characters[created.id] as Character
+  putCharacter(filled, withFullHpSp(spent, playerFighter(spent, filled.state, data)))
+  return { ...planned, state: filled.state }
 }
 
 /**
@@ -150,15 +247,11 @@ function changeCharacter(
   return { state: draft.state, error: null }
 }
 
-/** The stand-in job change: the character in its new job, at full HP and SP. */
+/** The retired stand-in job change: always refused with `useStartJobChange`; the state is untouched. */
 function becomeJob(state: GameState, data: GameData, command: Extract<Command, { kind: 'changeJob' }>): CommandResult {
   const character = characterOf(state, command.characterId)
   if (character === undefined) return unknownCharacter(state, command.characterId)
-  const changed = changeJob(character, command.job, state, data)
-  if (isRuleError(changed)) return ruleRefusal(state, changed)
-  const draft = openDraft(state)
-  putChangedCharacter(draft, data, withFullHpSp(changed, playerFighter(changed, draft.state, data)))
-  return { state: draft.state, error: null }
+  return ruleRefusal(state, changeJob(character, command.job, state, data))
 }
 
 function setRates(state: GameState, command: Extract<Command, { kind: 'setRates' }>): CommandResult {

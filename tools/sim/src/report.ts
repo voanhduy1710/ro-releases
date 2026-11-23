@@ -32,9 +32,14 @@ export type ReportNumbers = {
   travellingMs: number
   /** Time in town: being served, or waiting there because a restock failed. */
   inTownMs: number
-  /** Trips to town because a restock item ran out, and because the character died. */
+  /** Trips to town because a restock item ran out, and wipes (the whole party died; it is in town at once). */
   tripsToRestock: number
   tripsAfterDeath: number
+  /** Monsters that joined fights under way (stage 4 Task 3), and the mean number of monsters per fight started. */
+  joined: number
+  monstersPerFight: number
+  /** Times the party was held in town after three wipes in a row. */
+  holds: number
   /** Times a restock left the party waiting in town. */
   restocksFailed: number
   /** What the party is doing when the run ends. */
@@ -43,6 +48,8 @@ export type ReportNumbers = {
   zenyAtEnd: number
   /** Zeny paid to shops by restocking. */
   zenySpent: number
+  /** Zeny paid for Kafra teleports on the trips. */
+  zenyOnKafra: number
   /** Items restocking bought from shops, and took out of the storage. */
   boughtFromShops: number
   takenFromStorage: number
@@ -56,6 +63,18 @@ export type ReportNumbers = {
   items: { name: string; used: number; left: number }[]
   /** Times the party sat down. */
   rests: number
+  /** A party run (`--party`): each member's exp (gained, before deaths took some away), deaths and levels. */
+  members?: MemberNumbers[]
+}
+
+export type MemberNumbers = {
+  id: string
+  job: string
+  levelAtStart: number
+  levelAtEnd: number
+  baseExp: number
+  jobExp: number
+  deaths: number
 }
 
 export type ReportInput = {
@@ -69,7 +88,7 @@ export type ReportInput = {
   jobLevelsGained: number
   /** Exp still missing for the next base level at the end; null at the highest level. */
   baseExpMissing: number | null
-  /** What the character carries at the end: item id to amount. */
+  /** What the character carries at the end - in a party run, every member together: item id to amount. */
   carried: Record<number, number>
   /** True when the run begins with the party being served in town. */
   startsInTown: boolean
@@ -77,6 +96,8 @@ export type ReportInput = {
   zenyAtStart: number
   zenyAtEnd: number
   lootZeny: number
+  /** A party run: its members in order. Their deaths count as deaths, not kills. */
+  members?: { id: string; job: string; levelAtStart: number; levelAtEnd: number }[]
 }
 
 const HOUR_MS = 3_600_000
@@ -101,19 +122,34 @@ export function summarize(input: ReportInput): ReportNumbers {
   let tripsToRestock = 0
   let tripsAfterDeath = 0
   let restocksFailed = 0
+  let joined = 0
+  let fightMonsters = 0
+  const inFight = new Map<string, Set<string>>()
+  let holds = 0
   let zenySpent = 0
+  let zenyOnKafra = 0
   let boughtFromShops = 0
   let takenFromStorage = 0
   const skillUses = new Map<number, number>()
   const itemUses = new Map<number, number>()
   const monsterFights = new Map<number, number>()
   const dropped = new Map<number, number>()
+  const memberIds = new Set((input.members ?? []).map((member) => member.id))
+  memberIds.add(characterId)
+  const perMember = new Map<string, { baseExp: number; jobExp: number; deaths: number }>()
+  const tallyOf = (id: string) => {
+    let tally = perMember.get(id)
+    if (tally === undefined) perMember.set(id, (tally = { baseExp: 0, jobExp: 0, deaths: 0 }))
+    return tally
+  }
 
   for (const event of events) {
     switch (event.kind) {
       case 'encounterStart':
         startedAt = event.atMs
         started++
+        fightMonsters += event.monsters.length
+        inFight.set(event.partyId, new Set(event.monsters.map((m) => m.id)))
         for (const mobId of new Set(event.monsters.map((m) => m.mobId))) monsterFights.set(mobId, (monsterFights.get(mobId) ?? 0) + 1)
         break
       case 'encounterEnd':
@@ -124,12 +160,16 @@ export function summarize(input: ReportInput): ReportNumbers {
         else timedOut++
         break
       case 'death':
-        if (event.id === characterId) deaths++
-        else kills++
+        if (memberIds.has(event.id)) {
+          deaths++
+          tallyOf(event.id).deaths++
+        } else kills++
         break
       case 'exp':
         baseExp += event.base
         jobExp += event.job
+        tallyOf(event.characterId).baseExp += event.base
+        tallyOf(event.characterId).jobExp += event.job
         break
       case 'expLoss':
         baseExpLost += event.base
@@ -148,8 +188,9 @@ export function summarize(input: ReportInput): ReportNumbers {
         itemUses.set(event.itemId, (itemUses.get(event.itemId) ?? 0) + 1)
         break
       case 'sat':
+        // Every member who sits reports it; the party sits down once.
+        if (satAt === null) rests++
         satAt = event.atMs
-        rests++
         break
       case 'stood':
         if (satAt !== null) restingMs += event.atMs - satAt
@@ -160,6 +201,7 @@ export function summarize(input: ReportInput): ReportNumbers {
         inTownSince = null
         // A trip still under way at the end of the run counts up to the end.
         travellingMs += Math.min(event.arriveAtMs, totalMs) - event.atMs
+        zenyOnKafra += event.zeny
         if (event.reason === 'restock') tripsToRestock++
         if (event.reason === 'death') tripsAfterDeath++
         break
@@ -175,6 +217,20 @@ export function summarize(input: ReportInput): ReportNumbers {
         break
       case 'restockFailed':
         restocksFailed++
+        break
+      case 'monsterJoined':
+        joined++
+        // A fight begun by a rest ambush lists its joiners in `encounterStart` already: each monster counts once.
+        if (!(inFight.get(event.partyId ?? '')?.has(event.combatantId) ?? false)) fightMonsters++
+        inFight.get(event.partyId ?? '')?.add(event.combatantId)
+        break
+      case 'partyWiped':
+        // The party is in its town at once (stage 4 Task 4): no trip, the time in town starts now.
+        tripsAfterDeath++
+        inTownSince = event.atMs
+        break
+      case 'partyHeld':
+        holds++
         break
       default:
         break
@@ -213,11 +269,15 @@ export function summarize(input: ReportInput): ReportNumbers {
     inTownMs,
     tripsToRestock,
     tripsAfterDeath,
+    joined,
+    monstersPerFight: started === 0 ? 0 : fightMonsters / started,
+    holds,
     restocksFailed,
     endsAs: input.endsAs,
     zenyAtStart: input.zenyAtStart,
     zenyAtEnd: input.zenyAtEnd,
     zenySpent,
+    zenyOnKafra,
     boughtFromShops,
     takenFromStorage,
     lootZeny: input.lootZeny,
@@ -228,7 +288,10 @@ export function summarize(input: ReportInput): ReportNumbers {
     items: [...new Set([...itemUses.keys(), ...Object.keys(input.carried).map(Number)])]
       .map((itemId) => ({ name: data.item(itemId)?.name ?? `item ${itemId}`, used: itemUses.get(itemId) ?? 0, left: input.carried[itemId] ?? 0 }))
       .sort((a, b) => b.used - a.used || a.name.localeCompare(b.name)),
-    rests
+    rests,
+    ...(input.members === undefined
+      ? {}
+      : { members: input.members.map((member) => ({ ...member, ...(perMember.get(member.id) ?? { baseExp: 0, jobExp: 0, deaths: 0 }) })) })
   }
 }
 
@@ -253,12 +316,25 @@ export function formatReport(r: ReportNumbers, calcMs: number): string {
     `Hours to the next base level at the end: ${r.hoursToNextBaseLevel === null ? 'never at this rate' : r.hoursToNextBaseLevel.toFixed(1)}`,
     `Time fighting ${pct(r.fightingMs)}, resting ${pct(r.restingMs)} (sat down ${n(r.rests)} times), searching ${pct(r.searchingMs)}, ` +
       `travelling ${pct(r.travellingMs)}, in town ${pct(r.inTownMs)}`,
-    `Trips to town: ${n(r.tripsToRestock)} to restock, ${n(r.tripsAfterDeath)} after a death` +
+    `Monsters per fight ${r.monstersPerFight.toFixed(2)}   (${n(r.joined)} joined fights under way)`,
+    `Trips to town: ${n(r.tripsToRestock)} to restock, ${n(r.tripsAfterDeath)} after a wipe` +
+      (r.holds > 0 ? `; held ${n(r.holds)} times after three wipes in a row` : '') +
       (r.restocksFailed > 0 ? `; ${n(r.restocksFailed)} restocks failed` : '') +
       `. At the end the party is ${r.endsAs}.`,
-    `Zeny: ${n(r.zenyAtStart)} at the start, ${n(r.zenySpent)} spent restocking (${n(r.boughtFromShops)} items bought, ${n(r.takenFromStorage)} taken from storage), ` +
+    `Zeny: ${n(r.zenyAtStart)} at the start, ${n(r.zenySpent)} spent restocking (${n(r.boughtFromShops)} items bought, ${n(r.takenFromStorage)} taken from storage) and ${n(r.zenyOnKafra)} on Kafra teleports, ` +
       `${n(r.zenyAtEnd)} left; the loot sells for ${n(r.lootZeny)}`,
     `Average fight ${r.fights === 0 ? 0 : (r.fightingMs / r.fights / 1000).toFixed(1)} s`,
+    ...(r.members === undefined
+      ? []
+      : [
+          '',
+          'Members (exp per hour, before deaths):',
+          ...r.members.map(
+            (m) =>
+              `  ${m.id.padEnd(4)} ${m.job.padEnd(14)} level ${m.levelAtStart} -> ${m.levelAtEnd}   base ${perHour(m.baseExp, r.hours).padStart(9)}/h   ` +
+              `job ${perHour(m.jobExp, r.hours).padStart(9)}/h   deaths ${n(m.deaths)}`
+          )
+        ]),
     ...(r.skills.length === 0
       ? []
       : ['', 'Skills used:', ...r.skills.map((s) => `  ${s.name.padEnd(28)} ${n(s.uses).padStart(8)}`), `  casts broken by a hit       ${n(r.castsBroken).padStart(8)}`]),

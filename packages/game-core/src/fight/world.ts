@@ -23,6 +23,29 @@ export type FightWorld = {
    * for a fighter with no character.
    */
   rebuilt(fighter: Combatant): Combatant | undefined
+  /**
+   * The character behind a player fighter has just died in the fight: it pays the death penalty now (and whatever
+   * else a death costs outside the fight). Returns the exp it lost, or null when it lost none. Left out: nothing
+   * happens outside the fight.
+   */
+  died?(characterId: string): { base: number; job: number } | null
+  /**
+   * A monster has just died in the fight of party `step.partyId`: its exp and drops are paid now (`mob_dead`,
+   * mob.cpp:2986-3229) to `living`, the player fighters alive at this moment. A member whose level rose is worked
+   * out again in the fight (and fully healed on a base level up, pc.cpp:8277). Returns false when nothing could be
+   * paid (no party, or no monster data). Left out: nothing is paid during the fight.
+   */
+  killed?(step: FightStep, monster: Combatant, living: readonly string[]): boolean
+  /**
+   * Stage 6 Task 4 (companions/combatant.ts `syncCompanions`): after an action in which a member or a companion
+   * died or a member stood up again, companions leave or come back. Left out: nothing happens.
+   */
+  companions?(step: FightStep): void
+  /**
+   * Stage 6 Task 4: a party's step gave a companion a new upkeep time (a mercenary hired at a fight start, a
+   * homunculus back in town, a pet tamed), so `advance` stops there to work it out at its moment. Left out: nothing.
+   */
+  upkeepChanged?(): void
 }
 
 /** Everything one action of a fight works with. `enc` is the engine's own copy and is changed in place. */
@@ -37,4 +60,9 @@ export type FightStep = {
   /** Where events go; null when nobody is listening. */
   events: GameEvent[] | null
   world: FightWorld | null
+  /**
+   * Stage 6 Task 4: set during an action in which a player-side fighter died or stood up again; the companions are
+   * brought in line at the end of that action (`FightWorld.companions`). Left out otherwise.
+   */
+  companionsChanged?: boolean
 }

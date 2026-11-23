@@ -40,8 +40,11 @@ export function importPets(ref: Reference, report: Report, ctx: ScriptContext): 
       continue
     }
     const script = typeof row.Script === 'string' ? row.Script.trim() : null
-    const translation = script === null ? { effects: [], untranslated: [] } : translateScript(script, ctx)
+    const translation = script === null ? { effects: [], untranslated: [], ignored: [] } : translateScript(script, ctx)
     for (const statement of translation.untranslated) report.warn('pet-script-untranslated', rowSource(row), mobName, statement)
+    for (const { statement, reason } of translation.ignored) {
+      report.warn('pet-script-no-effect', rowSource(row), mobName, `${statement} (${reason})`)
+    }
     pets.push({
       mobId,
       tameItemId: optionalItem(row, 'TameItem', report, ctx.items),

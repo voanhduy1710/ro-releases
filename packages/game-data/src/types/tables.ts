@@ -116,3 +116,12 @@ export type Mercenary = {
   damageMotion: number
   skills: { skillId: number; maxLevel: number }[]
 }
+
+/**
+ * Arrow crafting (`arrow-crafting.json`, from `db/create_arrow_db.yml`): what one source item turns into when a
+ * character with Arrow Crafting uses it. The game uses it only to unlock an arrow type (design 6.6).
+ */
+export type ArrowRecipe = {
+  sourceItemId: number
+  makes: { arrowItemId: number; amount: number }[]
+}

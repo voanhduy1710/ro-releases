@@ -51,8 +51,8 @@ export function evalAmount(amount: Amount, ctx: EffectContext, rng: Rng): number
     case 'skillLevel':
       return ctx.character.skills[amount.skillId] ?? 0
     case 'petIntimacy':
-      // No pets before stage 6; the contract (A9) says 0 while the character has no pet out.
-      return 0
+      // Contract A9: the intimacy of the character's pet (`collectBonuses` puts it in); 0 with no pet out.
+      return ctx.petIntimacy ?? 0
     case 'random': {
       const min = evalAmount(amount.min, ctx, rng)
       const max = evalAmount(amount.max, ctx, rng)
