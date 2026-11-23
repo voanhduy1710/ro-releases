@@ -111,7 +111,8 @@ export function skillProblem(
   action: SkillAction,
   enc: Encounter,
   data: GameData,
-  zeny: number
+  zeny: number,
+  castTarget?: Combatant
 ): string | null {
   const skill = data.skill(action.skillId)
   const handler = skillHandler(action.skillId)
@@ -135,7 +136,7 @@ export function skillProblem(
   }
 
   if (aimOf(skill, action) === 'self') return null
-  const target = pickTarget(enc, caster)
+  const target = castTarget ?? pickTarget(enc, caster)
   if (target === null) return 'noTarget'
   if (handler.usableOn !== undefined && !handler.usableOn(caster, target)) return 'wrongTarget'
   return inReach(enc, target, skillReachCells(skill, level, caster), enc.nowMs, data) ? null : 'outOfReach'
@@ -206,7 +207,7 @@ function landSkill(
     world === null ||
     target === undefined ||
     target.hp <= 0 ||
-    skillProblem(character, caster, action, enc, data, world.zeny()) !== null
+    skillProblem(character, caster, action, enc, data, world.zeny(), target) !== null
   if (failed) {
     enc.next[caster.id] = Math.max(freeAt, atMs)
     step.events?.push({ kind: 'castCancel', atMs, partyId: step.partyId, sourceId: caster.id, skillId: cast.skillId })
