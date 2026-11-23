@@ -41,11 +41,17 @@ export function startCombo(step:FightStep,caster:Combatant,skillId:number,level:
 export function endCombo(ctx:SkillContext):void {endStatuses(ctx.step,ctx.caster,['Combo'])}
 
 /**
- * A combo skill: aimed at the caster's current enemy (target_id 0 = the auto-target, skill.cpp:2398-2525), ending the
- * window it was used in after the hit. Returns the enemy hit, or null when there is none.
+ * The enemy a combo skill strikes: the one it was aimed at while that one lives (the locked monster under Blade Stop,
+ * skill.cpp:8423-8428), else the caster's current enemy (target_id 0 = the auto-target, skill.cpp:2398-2525).
  */
+export function comboTarget(ctx:SkillContext):Combatant|null {
+  const aimed=ctx.target
+  return aimed!==null&&aimed!==undefined&&aimed!==ctx.caster&&aimed.hp>0?aimed:pickTarget(ctx.enc,ctx.caster,ctx.data)
+}
+
+/** A combo skill: strikes `comboTarget`, ending the window it was used in after the hit. Returns the enemy hit, or null. */
 export function comboHit(ctx:SkillContext,ratioPercent:number):Combatant|null {
-  const target=pickTarget(ctx.enc,ctx.caster,ctx.data)
+  const target=comboTarget(ctx)
   if(target!==null) weaponHit(ctx,target,{ratioPercent})
   endCombo(ctx)
   return target
@@ -190,7 +196,7 @@ registerSkill(COMBO_FINISH,{
 registerSkill(1015,{use(ctx){
   const ally=ctx.enc.players.find(fighter=>fighter!==ctx.caster&&fighter.hp>0&&spheres(fighter)<MAX_SPHERES)
   if(ally!==undefined){ally.spheres=spheres(ally)+(ctx.spheresPaid ?? 1);return}
-  ctx.caster.sp=Math.min(ctx.caster.maxSp,ctx.caster.sp+skillCost(ctx.skill,ctx.level).sp)
+  ctx.caster.sp=Math.min(ctx.caster.maxSp,ctx.caster.sp+skillCost(ctx.skill,ctx.level,ctx.caster).sp)
   ctx.caster.spheres=spheres(ctx.caster)+(ctx.spheresPaid ?? 0)
 }})
 

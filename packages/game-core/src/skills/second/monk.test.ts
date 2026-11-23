@@ -234,6 +234,28 @@ describe('Monk reference skills',()=>{
     expect(hasStatus(m2,'Stun')).toBe(true)
     expect(hasStatus(f.monster,'Stun')).toBe(false)
   })
+  it('review fixes: Ki Translation refunds the SP it really cost; Finger Offensive shows the spheres paid as hits (kitranslation.cpp:16-27; skill.cpp:9986)',()=>{
+    const f=monk();f.player.sp=100;f.player.spheres=0
+    f.player.bonuses={untranslated:[],main:{totals:{spCostPercent:-25},keyed:{}}} as never
+    use(f,'MO_KITRANSLATION',1,{spheresPaid:1})
+    expect(f.player.sp).toBe(100+Math.trunc(40*75/100))
+    const g=monk()
+    use(g,'MO_FINGEROFFENSIVE',5,{spheresPaid:2})
+    expect(g.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({hits:2})
+  })
+  it('a combo skill strikes the monster it was aimed at (Blade Stop lock, skill.cpp:8423-8428)',()=>{
+    const f=monk({MO_CHAINCOMBO:5}),m2=second(f)
+    f.player.statuses={Combo:{level:1,endsAtMs:1000,vals:[263]}}
+    const ctx=f.context('MO_CHAINCOMBO',1)
+    skillHandler(ctx.skill.id)!.use({...ctx,target:m2,rng:f.step.rng})
+    expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({targetId:'m2',damage:200})
+  })
+  it('any other skill attack of the caster ends the combo window (skill_combo, skill.cpp:2410-2430)',()=>{
+    const f=monk()
+    f.player.statuses={Combo:{level:1,endsAtMs:1000,vals:[263]}}
+    use(f,'SM_BASH',1)
+    expect(hasStatus(f.player,'Combo')).toBe(false)
+  })
   it('a rule list chains Triple Attack, Chain Combo and Combo Finish inside their windows',()=>{
     const f=monk({MO_TRIPLEATTACK:10,MO_CHAINCOMBO:5,MO_COMBOFINISH:5})
     const character=f.draft.state.characters.c1!

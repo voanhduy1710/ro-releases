@@ -395,7 +395,7 @@ function hitCountOf(ctx: SkillContext): number {
   return ctx.skill.hitCount[ctx.level - 1] ?? 1
 }
 
-export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boolean, damage: number, kind?:IncomingHit['kind']): number {
+export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boolean, damage: number, kind?:IncomingHit['kind'], hits?:number): number {
   const area=(ctx.skill.splashArea[ctx.level-1] ?? 0)!==0 || ctx.skill.unit!==null
   if(area && hit) reveal(ctx.step,target)
   const incoming:IncomingHit={sourceId:ctx.caster.id,amount:damage,kind:kind ?? (ctx.skill.type==='Magic'?'magic':ctx.skill.type==='Misc'?'misc':'weapon'),ranged:skillReachCells(ctx.skill,ctx.level,ctx.caster)>3,skillId:ctx.skill.id,blocked:false}
@@ -412,11 +412,14 @@ export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boo
     // A hit that does nothing is shown as a miss, as for normal attacks (battle.cpp:6766).
     outcome: hit && damage > 0 ? 'hit' : 'miss',
     damage,
-    hits: Math.abs(hitCountOf(ctx)),
+    hits: Math.abs(hits ?? hitCountOf(ctx)),
     targetHp: target.hp,
     killed: target.hp <= 0
   })
   reportDeath(ctx.step, target)
+  // ref: skill.cpp:2410-2430 (skill_combo from skill_attack): any skill attack of the caster, ground units aside, ends
+  // the combo window it was used in; a combo skill opens its next window after this.
+  if(ctx.skill.unit===null && hasStatus(ctx.caster,'Combo')) endStatuses(ctx.step,ctx.caster,['Combo'])
   return damage
 }
 
@@ -451,7 +454,7 @@ export function weaponHit(
   }
   const dealsOnMiss = options.flatBonus !== undefined
   const damage = hit || dealsOnMiss ? physicalDamage(ctx.caster, target, { critical: false, skill: use, missed: !hit }, ctx.rng, ctx.data) : 0
-  return reportSkillDamage(ctx, target, hit, damage)
+  return reportSkillDamage(ctx, target, hit, damage, undefined, use.hits)
 }
 
 /** One target takes the skill as magic, which always hits: `magicalDamage` with the skill's ratio, hit count and element. */

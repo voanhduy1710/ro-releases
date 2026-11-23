@@ -3,8 +3,7 @@ import {weaponHit} from '../pipeline.ts'
 import {knockBack,placeZone,registerZone} from '../zones.ts'
 import {applyStatus,hasStatus} from '../../statuses/engine.ts'
 import type {Combatant} from '../../state/types.ts'
-import {pickTarget} from '../../fight/targeting.ts'
-import {comboDelay,comboHit,comboOf,comboSkillDelay,endCombo,MAX_SPHERES,startCombo} from './monk.ts'
+import {comboDelay,comboHit,comboOf,comboSkillDelay,comboTarget,endCombo,MAX_SPHERES,startCombo} from './monk.ts'
 
 const ASURA=271,COMBO_FINISH=273,TIGER_FIST=371,CHAIN_CRUSH=372
 const learned=(fighter:Combatant,skillId:number)=>(fighter.skills?.[skillId] ?? 0)>0
@@ -33,7 +32,7 @@ registerSkill(TIGER_FIST,{
   usableOn:caster=>comboOf(caster)===COMBO_FINISH||comboOf(caster)===CHAIN_CRUSH,
   delayMs:(caster,_level,listed)=>comboDelay(caster,listed),
   use(ctx){
-    const caster=ctx.caster,target=pickTarget(ctx.enc,caster,ctx.data)
+    const caster=ctx.caster,target=comboTarget(ctx)
     const dealt=target===null?0:weaponHit(ctx,target,{ratioPercent:100-60+100*ctx.level})
     endCombo(ctx)
     if(target===null) return
