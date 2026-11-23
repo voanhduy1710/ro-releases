@@ -5,7 +5,7 @@ import type { Rng } from '../rng.ts'
 import { SKILL } from '../skills/ids.ts'
 import type { Combatant, CombatantWeapon } from '../state/types.ts'
 import { STATUS } from '../statuses/buffs.ts'
-import { attackPercentOf,statusWeaponRatioBonus,statusEntry } from '../statuses/registry.ts'
+import { attackPercentOf,statusWeaponRatioBonus,statusNormalRatioBonus,statusEntry } from '../statuses/registry.ts'
 import { rollCritical } from './critical.ts'
 import { applyDefense, defenseMode, rollDefense } from './defense.ts'
 import { attacksLeftHanded, attacksRightHanded, normalAttackRange, shootsArrows } from './hands.ts'
@@ -107,7 +107,7 @@ export function physicalDamageByHand(
   const fireBonus = isPlayer && attacker.statuses[STATUS.weaponElement] !== undefined
   const missed = opts.missed === true
   let plain = fireBonus && skill !== undefined && !missed ? baseDamage(attacker, defender, 'right', false, rng, data) : 0
-  let right = missed ? 0 : skill?.fixedDamage ?? baseDamage(attacker, defender, 'right', opts.critical && skill?.plainCriticalRoll !== true, rng, data)
+  let right = missed ? 0 : skill?.fixedDamage ?? baseDamage(attacker, defender, 'right', opts.critical && skill?.plainCriticalRoll !== true, rng, data, skill?.usesAmmo === true)
   let left = dualLeft ? baseDamage(attacker, defender, 'left', opts.critical, rng, data) : 0
   if (fireBonus && skill === undefined) plain = right
   // ref: battle.cpp:4228-4231. Pre-renewal Acid Terror ignores DEF but takes the target's VIT defence off its base.
@@ -118,6 +118,8 @@ export function physicalDamageByHand(
 
   // 2. Skill ratio (100% for a normal attack), then gear that raises or lowers this one skill (5465-5489).
   const ratio=(skill?.ratioPercent ?? 100)+(skill?.skillId===368?0:statusWeaponRatioBonus(attacker.statuses))
+    // Normal attacks and Auto Counter only (battle.cpp:4435-4440: Poison React's boost).
+    +(skill===undefined||skill.skillId===61?statusNormalRatioBonus(attacker.statuses):0)
   if(ratio!==100) right=Math.trunc(right*ratio/100)
   if (skill !== undefined) {
     right = addPercent(right, modifierFor(attacker.bonuses, 'skillDamagePercent', skill.skillId))
@@ -223,10 +225,12 @@ export function physicalDamageByHand(
     const doubleAttack = attacker.skills?.[SKILL.TF_DOUBLE] ?? 0
     left = Math.trunc((right * (KATAR_OFF_HAND_PERCENT + 2 * doubleAttack)) / 100)
   } else if (isPlayer && dualLeft) {
-    // EXTENSION POINT (stage 5): Righthand Mastery adds 10% per level to the first, Lefthand Mastery to the second.
+    // Righthand Mastery adds 10% per level to the first hand, Lefthand Mastery to the second (battle.cpp:5043-5065).
     // The reference asks for a Thief-line job here; only those jobs can hold two weapons.
-    if (rightHanded && right !== 0) right = Math.max(Math.trunc((right * DUAL_RIGHT_PERCENT) / 100), 1)
-    if (left !== 0) left = Math.max(Math.trunc((left * DUAL_LEFT_PERCENT) / 100), 1)
+    const rightPercent = DUAL_RIGHT_PERCENT + 10 * (attacker.skills?.[132] ?? 0) // AS_RIGHT
+    const leftPercent = DUAL_LEFT_PERCENT + 10 * (attacker.skills?.[133] ?? 0) // AS_LEFT
+    if (rightHanded && right !== 0) right = Math.max(Math.trunc((right * rightPercent) / 100), 1)
+    if (left !== 0) left = Math.max(Math.trunc((left * leftPercent) / 100), 1)
   }
 
   // 11. What the target takes (`battle_calc_damage`, 5129-5153 and 1668-2064).
@@ -316,7 +320,9 @@ function baseDamage(
   hand: Hand,
   critical: boolean,
   rng: Rng,
-  data: GameData
+  data: GameData,
+  /** A skill that throws ammunition (`sd->state.arrow_atk = require.ammo`, skill.cpp:8345): Venom Knife. */
+  ammoSkill = false
 ): number {
   // ref: battle.cpp:2566-2567. Maximize Power raises the minimum to the maximum (no roll), as for a critical.
   const maximize = statusEntry(attacker.statuses, 'Maximizepower') !== undefined
@@ -326,7 +332,7 @@ function baseDamage(
   }
 
   const weapon = hand === 'right' ? attacker.weapon : (attacker.leftWeapon ?? BARE_FIST)
-  const shooting = shootsArrows(attacker) && (attacker.weapon.type === 'Bow' || !critical)
+  const shooting = (ammoSkill || shootsArrows(attacker)) && (attacker.weapon.type === 'Bow' || !critical)
   let max = weapon.atk
   let min = 0
   if (!critical || shooting) {

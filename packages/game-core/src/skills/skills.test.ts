@@ -43,8 +43,8 @@ describe('skills in this version', () => {
     expect(Object.values(SKILL)).toHaveLength(36)
     const handled = [...Array(3000).keys()].filter((id) => hasSkillHandler(id))
     expect(handled).toEqual(expect.arrayContaining(Object.values(SKILL)))
-    // These Thief carry-over skills wait for their stage-5 job line.
-    for (const name of ['TF_STEAL', 'TF_HIDING']) expect(hasSkillHandler(data.skillByName(name)?.id ?? -1)).toBe(false)
+    // Pick Stone and Back Slide are on the approved skip list; Steal and Hiding arrived with the Thief line.
+    for (const name of ['TF_PICKSTONE', 'TF_BACKSLIDING']) expect(hasSkillHandler(data.skillByName(name)?.id ?? -1)).toBe(false)
   })
 })
 

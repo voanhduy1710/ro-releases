@@ -33,6 +33,8 @@ export type SkillUse = {
   defenseBeforeRatio?:boolean
   /** A critical that still rolls its damage like a normal hit (Sharp Shooting drops BDMG_CRIT, battle.cpp:4173). */
   plainCriticalRoll?:boolean
+  /** The skill throws ammunition, so its base damage is worked out as a shot (Venom Knife, skill.cpp:8345). */
+  usesAmmo?:boolean
   hybridPhysical?:boolean
   /** Added after the MATK ratio and before gear/MDEF (Fire Pillar, battle.cpp:5999-6000). */
   magicFlatBonus?:number

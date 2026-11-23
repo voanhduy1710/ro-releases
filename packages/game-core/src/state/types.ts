@@ -244,6 +244,8 @@ export type Combatant = {
   lastDance?:{skillId:number;level:number}
   /** A monster killed under Rich Man Kim: its exp is raised by this percent (mob.cpp:3087-3088). */
   expBonusPercent?:number
+  /** Monsters only: 1 once an item was stolen (or stealing gave up), 2 once zeny was (mob state steal_flag / steal_coin_flag). Absent: neither. */
+  stolen?:number
   kind:'player' | 'monster' | 'pet' | 'homunculus' | 'mercenary'
   /** Player job for class-dependent combat effects; absent on older encounters and non-players. */
   job?: string

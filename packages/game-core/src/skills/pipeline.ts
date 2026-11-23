@@ -113,6 +113,8 @@ export function requiredItems(skill: Skill, level: number): Skill['requires']['i
     const item=skill.requires.items[level%11-1]
     return item===undefined?[]:[item]
   }
+  // Plan default: Throw Stone may be thrown without a stone (tuning.throwStoneNeedsStone).
+  if (skill.aegisName==='TF_THROWSTONE'&&!tuning.throwStoneNeedsStone) return []
   return skill.requires.items.filter(item=>item.level===null||item.level===level)
 }
 
@@ -181,6 +183,8 @@ export function skillProblem(
   if (hasStatus(caster,'Silence')) return 'silenced'
   if (statusBlocks(caster,data,'NoCast')) return 'state'
   if (hasStatus(caster,'Hiding') && !skill.flags.includes('AllowWhenHidden')) return 'state'
+  // ref: status.cpp:2210: nothing but Chase Walk itself while chase walking.
+  if (hasStatus(caster,'Chasewalk') && skill.aegisName!=='ST_CHASEWALK') return 'state'
   if (hasStatus(caster,'Dancing') && !skill.flags.includes('AllowWhenPerforming') && (!hasStatus(caster,'Longing')||skill.aegisName==='BD_ENCORE'||skill.flags.includes('IsSong')||skill.flags.includes('IsEnsemble'))) return 'state'
   // status.cpp:2178-2179: a Marionette caster may only cast Marionette again; its target may not cast it.
   if ((hasStatus(caster,'Marionette') && skill.aegisName!=='CG_MARIONETTE') || (hasStatus(caster,'Marionette2') && skill.aegisName==='CG_MARIONETTE')) return 'state'
@@ -239,6 +243,8 @@ export function beginSkill(step: FightStep, caster: Combatant, character: Charac
   const cast = { skillId: skill.id, level: action.level, targetId, startedAtMs: step.atMs, defenseReduction:skill.castDefenseReduction }
   // The reference consumes these at cast start even if the eventual cast is interrupted.
   endStatuses(step,caster,['Suffragium'])
+  // ref: unit.cpp:2544-2546: starting any other skill ends Cloaking.
+  if(skill.aegisName!=='AS_CLOAKING') endStatuses(step,caster,['Cloaking'])
   const memorize=Object.entries(caster.statuses).find(([name])=>name.toLowerCase()==='memorize')
   if(memorize!==undefined){
     const [name,status]=memorize,left=(status.vals?.[0] ?? 0)-1
@@ -399,10 +405,11 @@ export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boo
 export function weaponHit(
   ctx: SkillContext,
   target: Combatant,
-  options: { ratioPercent: number; hitPercent?: number; flatBonus?: number;fixedDamage?:number;defenseBeforeRatio?:boolean;ignoreFlee?:boolean }
+  options: { ratioPercent: number; hitPercent?: number; flatBonus?: number;fixedDamage?:number;defenseBeforeRatio?:boolean;ignoreFlee?:boolean;alwaysHits?:boolean;outcome?:{hit:boolean};usesAmmo?:boolean }
 ): number {
   // An `ignoreFlee` skill lands after the perfect-hit roll (battle.cpp:3242-3253, NK_IGNOREFLEE).
-  const hit = rollToHit(ctx.caster, target, ctx.rng, { ...(options.hitPercent === undefined ? {} : { percent: options.hitPercent }), ...(options.ignoreFlee === true ? { always: true } : {}) })
+  const hit = options.alwaysHits===true || rollToHit(ctx.caster, target, ctx.rng, { ...(options.hitPercent === undefined ? {} : { percent: options.hitPercent }), ...(options.ignoreFlee === true ? { always: true } : {}) })
+  if(options.outcome!==undefined) options.outcome.hit=hit
   const use: SkillUse = {
     skillId: ctx.skill.id,
     level: ctx.level,
@@ -411,7 +418,8 @@ export function weaponHit(
     element: elementOf(ctx),
     ...(options.flatBonus === undefined ? {} : { flatBonus: options.flatBonus }),
     ...(options.fixedDamage===undefined?{}:{fixedDamage:options.fixedDamage}),
-    ...(options.defenseBeforeRatio===undefined?{}:{defenseBeforeRatio:options.defenseBeforeRatio})
+    ...(options.defenseBeforeRatio===undefined?{}:{defenseBeforeRatio:options.defenseBeforeRatio}),
+    ...(options.usesAmmo===true?{usesAmmo:true}:{})
   }
   const dealsOnMiss = options.flatBonus !== undefined
   const damage = hit || dealsOnMiss ? physicalDamage(ctx.caster, target, { critical: false, skill: use, missed: !hit }, ctx.rng, ctx.data) : 0

@@ -192,6 +192,8 @@ function combatSkillProblem(value:unknown,path:string):string|null {
   }
   const expBonus=get(value,'expBonusPercent')
   if(expBonus!==undefined && (!Number.isSafeInteger(expBonus)||(expBonus as number)<0)) return `${path}.expBonusPercent: expected a whole percent from 0`
+  const stolen=get(value,'stolen')
+  if(stolen!==undefined&&(!Number.isSafeInteger(stolen)||(stolen as number)<0||(stolen as number)>3))return `${path}.stolen: expected steal flags from 0 to 3`
   const job=get(value,'job')
   if(job!==undefined && typeof job!=='string') return `${path}.job: expected text`
   const spheres=get(value,'spheres')

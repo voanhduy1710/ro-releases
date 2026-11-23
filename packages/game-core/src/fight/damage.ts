@@ -7,6 +7,7 @@ import type { FightStep } from './world.ts'
 import { zoneHit } from '../skills/zones.ts'
 import { visitStatusHandlers, type IncomingHit } from '../statuses/registry.ts'
 import {endDevotionsFrom} from '../statuses/devotion.ts'
+import {passiveAttackLanded} from '../skills/passives.ts'
 
 /**
  * Takes damage off a fighter's HP and returns what it really lost: a blow cannot take more HP than is left
@@ -24,9 +25,13 @@ export function hurt(step: FightStep, source: Combatant, target: Combatant, dama
   Object.assign(incoming,resolved)
   incoming.amount=Math.max(Math.trunc(resolved.blocked?0:resolved.amount),0)
   const taken=takeHp(step,source,target,incoming.amount)
-  if(source.hp>0&&taken>0) visitStatusHandlers(source,(handler,status,name)=>{
-    if(handler.onAttackLanded!==undefined) handler.onAttackLanded({step,self:source,name,status},{targetId:target.id,amount:taken,kind:incoming.kind,skillId:incoming.skillId})
-  })
+  if(source.hp>0&&taken>0){
+    const out={targetId:target.id,amount:taken,kind:incoming.kind,skillId:incoming.skillId}
+    visitStatusHandlers(source,(handler,status,name)=>{
+      if(handler.onAttackLanded!==undefined) handler.onAttackLanded({step,self:source,name,status},out)
+    })
+    passiveAttackLanded(step,source,target,out)
+  }
   return taken
 }
 

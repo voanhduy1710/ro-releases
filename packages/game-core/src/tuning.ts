@@ -11,6 +11,8 @@ export const tuning = {
   cartAlwaysFull: true,
   /** Plan default: broken player gear (Over Thrust, Meltdown-like breaks) repairs itself when the party next rests. */
   gearRepairsAtRest: true,
+  /** Plan default: Throw Stone needs no stone (fetching stones is a chore). */
+  throwStoneNeedsStone: false,
   /** Plan default, same split as pre-renewal battle_range_type and stage-4 rows. */
   frontLineMaxCells: 3,
   /** Plan defaults: radius 0 covers one ally, 1 one row, 2 or more the party. */
