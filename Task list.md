@@ -8,7 +8,8 @@
 - Monk
 - High Priest
 - Champion
-- Per job: reference-cited formulas, reference-valued tests, Sonnet review, local commit; no worktrees under C:Athena
+- Per job: reference-cited formulas, reference-valued tests, Sonnet review, local commit; no worktrees under C:\rAthena
+Athena
 - Report at the end with merge risks
 
 ## 2026-11-24 — "stage 5 skill effects for the Archer, Merchant and Thief job lines (Opus)" (coordinator)
