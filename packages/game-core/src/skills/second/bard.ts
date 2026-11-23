@@ -1,10 +1,8 @@
-import {registerSkill} from '../registry.ts'
 import {registerPassive} from '../passives.ts'
 import {ratioSkill,miscDamage} from '../generic.ts'
 import {enemiesOf,healFighter} from '../pipeline.ts'
-import {allowUnitHit,placeZone,registerZone,removeZone} from '../zones.ts'
-import {applyStatus} from '../../statuses/engine.ts'
-import {performSong,learned,songTargets} from './songs.ts'
+import {allowUnitHit} from '../zones.ts'
+import {performSong,learned,songTargets,jokeSkill} from './songs.ts'
 import '../../statuses/jobs/bard.ts'
 
 const LESSON=315
@@ -23,23 +21,8 @@ performSong(317,{side:'monsters',tick(ctx){
   for(const target of enemiesOf(ctx)) if(allowUnitHit(ctx,target))miscDamage(ctx,target,30+10*ctx.level+ctx.level*learned(ctx.caster,LESSON))
 }})
 
-// ref: archer/unbarringoctave.cpp:10-20,22-26; skill.cpp:3738-3742,10871-10898. Three seconds after the cast every
-// fighter but the caster is tried: enemies at (150 + 50 x level)/1000 for duration2, the caster's own side at a
-// quarter of that rate for duration1. Area = everyone in the fight (plan rule; the reference uses the screen).
-registerZone(318,{tick(ctx){
-  if(ctx.caster.hp>0){
-    const base=150+50*ctx.level,allies=ctx.enc.players.includes(ctx.caster)?ctx.enc.players:ctx.enc.monsters
-    for(const target of [...ctx.enc.players,...ctx.enc.monsters]){
-      if(target===ctx.caster||target.hp<=0) continue
-      const party=allies.includes(target)
-      applyStatus(ctx.step,target,'Freeze',{source:ctx.caster,level:ctx.level,ratePer10000:(party?Math.trunc(base/4):base)*10,
-        durationMs:(party?ctx.skill.duration1:ctx.skill.duration2)[ctx.level-1] ?? 0})
-    }
-  }
-  removeZone(ctx.step,ctx.zone.id,'used')
-}})
-registerSkill(318,{use(ctx){placeZone(ctx.step,{skillId:318,level:ctx.level,ownerId:ctx.caster.id,side:'both',covers:'all',targetId:null,row:null,
-  endsAtMs:ctx.nowMs+3000,tickMs:3000,nextTickAtMs:ctx.nowMs+3000,hitsLeft:1})}})
+// ref: archer/unbarringoctave.cpp:10-20,22-26; skill.cpp:3738-3742,10871-10898.
+jokeSkill(318,'Freeze',0)
 
 // ref: skill.cpp:5906-5912; status.cpp:7633-7634,7729-7730.
 performSong(319,{side:'party',status:'Whistle',vals(level,ctx){
@@ -47,7 +30,7 @@ performSong(319,{side:'party',status:'Whistle',vals(level,ctx){
   return [level+Math.trunc(stats.agi/10)+Math.trunc(lesson/2),Math.trunc((level+1)/2)+Math.trunc(stats.luk/30)+Math.trunc(lesson/5)]
 }})
 
-// ref: skill.cpp:5953-5958; status.cpp:8453-8467 (players holding a bow or gun gain nothing).
+// ref: skill.cpp:5954-5959; status.cpp:8453-8467 (players holding a bow or gun gain nothing).
 performSong(320,{side:'party',status:'Assncros',vals(level,ctx,target){
   const rate=(Math.trunc(learned(ctx.caster,LESSON)/2)+5+level+Math.trunc(ctx.caster.stats.agi/20))*10
   return [target.kind==='player'&&SHOOTERS.has(target.weapon.type)?0:rate]

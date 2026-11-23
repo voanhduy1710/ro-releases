@@ -1,10 +1,10 @@
 import type {Combatant} from '../../state/types.ts'
 import {registerSkill,type SkillContext} from '../registry.ts'
-import {placeZone,registerZone,type ZoneContext} from '../zones.ts'
+import {placeZone,registerZone,removeZone,type ZoneContext} from '../zones.ts'
 import {startPerformance} from '../performance.ts'
 import {startStatus,endStatuses} from '../../fight/status-changes.ts'
 import {statusEntry} from '../../statuses/registry.ts'
-import {hasStatus} from '../../statuses/engine.ts'
+import {applyStatus,hasStatus} from '../../statuses/engine.ts'
 import {tuning} from '../../tuning.ts'
 
 /**
@@ -65,6 +65,29 @@ export function performSong(skillId:number,options:SongOptions):void {
       }
     }})
   registerSkill(skillId,{use(ctx){startSong(ctx,skillId,options)}})
+}
+
+/**
+ * Frost Joker and Scream. ref: archer/unbarringoctave.cpp:10-20,22-26; archer/dazzler.cpp:10-21,23-27;
+ * skill.cpp:3738-3742,10871-10898. Three seconds after the cast every living fighter but the caster is tried:
+ * enemies at (150 + 50 x level + extra)/1000 for duration2, the caster's own side at a quarter of that rate for
+ * duration1. Area = everyone in the fight (plan rule; the reference uses the caster's screen).
+ */
+export function jokeSkill(skillId:number,status:string,extra:number):void {
+  registerZone(skillId,{tick(ctx){
+    if(ctx.caster.hp>0){
+      const base=150+50*ctx.level+extra,allies=ctx.enc.players.includes(ctx.caster)?ctx.enc.players:ctx.enc.monsters
+      for(const target of [...ctx.enc.players,...ctx.enc.monsters]){
+        if(target===ctx.caster||target.hp<=0) continue
+        const party=allies.includes(target)
+        applyStatus(ctx.step,target,status,{source:ctx.caster,level:ctx.level,ratePer10000:(party?Math.trunc(base/4):base)*10,
+          durationMs:(party?ctx.skill.duration1:ctx.skill.duration2)[ctx.level-1] ?? 0})
+      }
+    }
+    removeZone(ctx.step,ctx.zone.id,'used')
+  }})
+  registerSkill(skillId,{use(ctx){placeZone(ctx.step,{skillId,level:ctx.level,ownerId:ctx.caster.id,side:'both',covers:'all',targetId:null,row:null,
+    endsAtMs:ctx.nowMs+3000,tickMs:3000,nextTickAtMs:ctx.nowMs+3000,hitsLeft:1})}})
 }
 
 function startSong(ctx:SkillContext,skillId:number,options:SongOptions):void {
