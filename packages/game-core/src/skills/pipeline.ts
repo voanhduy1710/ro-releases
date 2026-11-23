@@ -4,7 +4,7 @@ import { magicalDamage } from '../combat/magical.ts'
 import { physicalDamage } from '../combat/physical.ts'
 import type { SkillUse } from '../combat/skill-use.ts'
 import type { GameData } from '../data/game-data.ts'
-import { bonusValue, grantedSkillLevel, modifierExactly } from '../equipment/bonus-set.ts'
+import { bonusValue, grantedSkillLevel, hasBonus, modifierExactly } from '../equipment/bonus-set.ts'
 import { inReach } from '../fight/approach.ts'
 import { hurt, reportDeath } from '../fight/damage.ts'
 import { endStatuses } from '../fight/status-changes.ts'
@@ -101,6 +101,17 @@ export function skillCost(skill: Skill, level: number, caster?: Combatant): { sp
   return {sp,hp,zeny:skill.requires.zenyCost[at] ?? 0}
 }
 
+/** db/pre-re/item_group_db.yml:4963-4976 (IG_GEMSTONE): Yellow, Red and Blue Gemstone. */
+const GEMSTONES = new Set([715, 716, 717])
+/**
+ * How many of a required item a player really needs (skill.cpp:9936-9949): gemstones are free under Into the Abyss
+ * or a no-gemstone card, except that Abracadabra and Ganbantein still need one less, at least one.
+ */
+export function itemNeed(caster: Combatant, skill: Skill, itemId: number, amount: number): number {
+  if (!GEMSTONES.has(itemId) || caster.kind !== 'player' || !(hasStatus(caster, 'Intoabyss') || hasBonus(caster.bonuses, 'noGemstones'))) return amount
+  return skill.aegisName === 'SA_ABRACADABRA' || skill.aegisName === 'HW_GANBANTEIN' ? Math.max(1, amount - 1) : 0
+}
+
 /** Handler vals are zero-based reference val2/val3 values; status level remains the separate level field. */
 function statusValue(caster:Combatant,name:string,index:number):number|undefined {
   return statusEntry(caster.statuses,name)?.[1].vals?.[index]
@@ -169,7 +180,7 @@ export function skillProblem(
   const spheres=requires.spiritSphereCost[level-1] ?? 0
   if ((caster.spheres ?? 0)<(spheres<0?1:spheres)) return 'spheres'
   if (requires.statuses.some(name=>!hasStatus(caster,name))) return 'status'
-  if (requires.items.some(item=>(item.level===null||item.level===level) && (character.carried[item.itemId] ?? 0)<item.amount)) return 'item'
+  if (requires.items.some(item=>(item.level===null||item.level===level) && (character.carried[item.itemId] ?? 0)<itemNeed(caster,skill,item.itemId,item.amount))) return 'item'
   const hpLimit=requires.maxHpTrigger[level-1] ?? 0
   if (hpLimit>0 && Math.trunc(caster.hp*100/caster.maxHp)>hpLimit) return 'hp'
   if (requires.state==='Shield' && (character.equipment.leftHand===undefined || character.equipment.leftHand===character.equipment.rightHand || caster.leftWeapon!==null)) return 'state'
@@ -285,7 +296,7 @@ function landSkill(
   if (cost.zeny > 0) world.spendZeny(cost.zeny)
   const spheres=skill.requires.spiritSphereCost[cast.level-1] ?? 0
   if(spheres!==0) caster.spheres=spheres<0?0:(caster.spheres ?? 0)-spheres
-  for(const item of skill.requires.items) if(item.level===null||item.level===cast.level) world.takeCarried(caster.id,item.itemId,item.amount)
+  for(const item of skill.requires.items) if(item.level===null||item.level===cast.level){const amount=itemNeed(caster,skill,item.itemId,item.amount);if(amount>0)world.takeCarried(caster.id,item.itemId,amount)}
   const cooldown = skill.cooldown[cast.level - 1] ?? 0
   if (cooldown > 0) caster.cooldowns = { ...caster.cooldowns, [skill.id]: atMs + cooldown }
   step.events?.push({

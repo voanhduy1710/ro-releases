@@ -240,7 +240,11 @@ export type Combatant = {
   /** Reference's shared pre-renewal Storm Gust hit counter and NoOverlap unit tick windows. */
   stormGustHits?:number
   unitHitAt?:Record<number,number>
-  kind: 'player' | 'monster' | 'pet' | 'homunculus' | 'mercenary'
+  /** The performer's last song, dance or ensemble, for Encore (skill.cpp:4347-4348). Absent: none yet. */
+  lastDance?:{skillId:number;level:number}
+  /** A monster killed under Rich Man Kim: its exp is raised by this percent (mob.cpp:3087-3088). */
+  expBonusPercent?:number
+  kind:'player' | 'monster' | 'pet' | 'homunculus' | 'mercenary'
   /** Player job for class-dependent combat effects; absent on older encounters and non-players. */
   job?: string
   /** A `CharacterId` for players; `m1`, `m2` … for monsters, unique inside the fight. */

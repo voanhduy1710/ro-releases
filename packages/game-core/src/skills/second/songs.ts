@@ -94,6 +94,10 @@ function startSong(ctx:SkillContext,skillId:number,options:SongOptions):void {
   if(!startPerformance(ctx.step,ctx.caster,skillId,ctx.level)) return
   const dancing=statusEntry(ctx.caster.statuses,'Dancing')?.[1]
   if(dancing===undefined) return
+  // skill.cpp:6191-6194, 8047-8048: both performers remember the dance at the level performed, for Encore.
+  ctx.caster.lastDance={skillId,level:dancing.level}
+  const partner=dancing.sourceId===ctx.caster.id?undefined:ctx.enc.players.concat(ctx.enc.monsters).find(f=>f.id===dancing.sourceId)
+  if(partner!==undefined) partner.lastDance={skillId,level:dancing.level}
   const onPlayers=ctx.enc.players.includes(ctx.caster)
   const side=(options.side==='party')===onPlayers?'party':'monsters'
   const interval=options.tick===undefined?null:(ctx.skill.unit?.intervalMs ?? 0)>0?ctx.skill.unit!.intervalMs:null

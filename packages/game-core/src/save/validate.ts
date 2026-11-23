@@ -184,6 +184,14 @@ function combatSkillProblem(value:unknown,path:string):string|null {
     if(!isObject(unitHits))return `${path}.unitHitAt: expected an object`
     for(const [id,time] of Object.entries(unitHits))if(!/^[1-9]\d*$/.test(id)||!Number.isSafeInteger(Number(id))||!Number.isSafeInteger(time)||(time as number)<0)return `${path}.unitHitAt: expected positive skill ids and nonnegative whole times`
   }
+  const dance=get(value,'lastDance')
+  if(dance!==undefined){
+    const problem=fields(dance,`${path}.lastDance`,{skillId:'number',level:'number'})
+    if(problem!==null) return problem
+    if(!Number.isSafeInteger(get(dance,'skillId'))||(get(dance,'skillId') as number)<1||!Number.isSafeInteger(get(dance,'level'))||(get(dance,'level') as number)<1) return `${path}.lastDance: expected a positive skill id and level`
+  }
+  const expBonus=get(value,'expBonusPercent')
+  if(expBonus!==undefined && (!Number.isSafeInteger(expBonus)||(expBonus as number)<0)) return `${path}.expBonusPercent: expected a whole percent from 0`
   const job=get(value,'job')
   if(job!==undefined && typeof job!=='string') return `${path}.job: expected text`
   const spheres=get(value,'spheres')

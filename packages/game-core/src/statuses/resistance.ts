@@ -83,6 +83,8 @@ export function statusResist(
   fixedDef = Math.min(fixedDef, 10000)
   // ref: status.cpp:9900-9901; Gospel immunity is added after the cap on natural resistance.
   percentDef+=(statusEntry(target.statuses,'Scresist')?.[1].level ?? 0)*100
+  // ref: status.cpp:9906-9907 (pre-Renewal): otherwise Siegfried's val3 (skill.cpp:5976-5979), every listed status.
+  if(statusEntry(target.statuses,'Scresist')===undefined) percentDef+=(statusEntry(target.statuses,'Siegfried')?.[1].vals?.[1] ?? 0)*100
   tickDef ??= percentDef
   if (reduced && !options.noRateDef) {
     ratePer10000 -= Math.trunc(ratePer10000 * percentDef / 10000)

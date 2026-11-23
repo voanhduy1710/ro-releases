@@ -209,7 +209,9 @@ function giveRewards(run: Run, partyRun: PartyRun, enc: Encounter, atMs: number)
     if (mob === undefined) continue
     const settings = run.draft.state.settings
     const exp = killExp(mob, settings)
-    if (winner !== undefined) giveExp(run.draft, run.data, winner.id, exp.base, exp.job, atMs, partyRun.events)
+    // Rich Man Kim (mob.cpp:3086-3088, 3157-3170): both exps x (100 + bonus) / 100.
+    const bonus = 100 + (monster.expBonusPercent ?? 0)
+    if (winner !== undefined) giveExp(run.draft, run.data, winner.id, Math.trunc(exp.base * bonus / 100), Math.trunc(exp.job * bonus / 100), atMs, partyRun.events)
     for (const drop of rollDrops(mob, settings, run.rng)) {
       const pieces = storeItem(run.draft, run.data, drop.itemId, drop.amount)
       partyRun.events?.push({
