@@ -192,3 +192,50 @@ patterns). All 19 commit messages are plain, by the owner's git user, with no AI
 `apps/mobile/src/render/` (sprite drawing), the inside of the UI kit, the TSX of the Storage and Map screens,
 `tools/asset-extract` UI extraction, the simulator changes. The earlier Claude commits were read for their rules
 (Tasks 6 and 7) and otherwise only through the test run and the smoke.
+
+## Round 1 re-review (fix commits `5306bcb`..`f0d98ce`, after `2210f5e`)
+
+Reviewer changed no code. Read the full game-core diff, the tool and app diffs, and each new test.
+
+### Verdict: ready (no round 2 needed for the findings; small nits and owner decisions listed below)
+
+### Per finding
+
+| Finding | State | Evidence |
+|---|---|---|
+| H1 | **fixed**, with the accepted caveat | `character/create.ts:44-48`: three default rules (Red Potion below 30% HP, sit below 90% HP, sit below 20% SP), values in `tuning.ts:50-55` marked builder's default. `engine/fresh-novice.test.ts` checks a default Novice sits, gains a level in an hour and never starts a fight while sitting. It does not check survival of the all-ones Novice (accepted, owner decision). Existing saves with `skillRules: []` get no defaults (new characters only; fine for a first playable). The potion rule does nothing until a potion is carried (no free potions, as chosen). |
+| H2 | **fixed** | `engine/write-back.ts` is shared by `endFight` (`advance.ts:178`) and `setPartyMap` (`command-party.ts:56-57`); `someoneDead` now reads the written-back draft. `engine/retreat.test.ts` checks HP 17, SP 1 and statuses survive for a map and for `null`, and that the input state is not mutated (deepFreeze). Note: leaving a fight is still free of a death penalty if the character is alive; HP is no longer restored, which was the finding. |
+| M1 | **fixed in code, never run** | `build-android.mjs:19-28`: `--clean`, `-PreactNativeArchitectures=arm64-v8a`, apksigner `verify --print-certs` checked against `secrets/android-signing.sha256`, size printed. `make-keystore.mjs` writes the fingerprint. `fingerprint.mjs` accepts only a full 64-digit digest and exactly one signer; tested. Only dry runs are tested (no SDK), so the apksigner output format and `run(..., {stdio:'pipe'})` return value are unproven until a real build. |
+| M2 | **fixed** | `.gitignore` has `.superpowers-*.log`. The two owner files are still untracked and so still block `release-android.mjs` (`tools/release/release-android.mjs:18`); owner must decide ignore or move. Not a code defect. |
+| M3 | **fixed** | `ui/components.render.test.tsx`: 11 tests under happy-dom with react-native-web, real zustand store. They assert on the real outcome (command list and resulting state), not on a mock: button once / disabled, 25% gauge geometry, placeholders, 50,000 pieces mount under 40 rows, disabled "+" then one `raiseStat`, rules add/up/delete, restock, one `sell`, rate stepper, Look B. Only the store hooks, safe area, asset index, canvas and box size are mocked. The Gauge got `aria-value*` props so the test can read it; harmless. |
+| M4 | **fixed in code, unverified on a device** | `apk-download.android.ts:20` uses `expo/fetch`; `NativeRequest.kt:44-45` in the installed Expo does turn off OkHttp redirects for non-follow modes (read myself). The test mocks `expo/fetch`, so it proves the adapter's flow (400, redirect lookup, retry without bearer), not that the phone returns the 302. Real check stays with the owner. |
+| M5 | **fixed** | `CharacterScreen.tsx:47-49` always uses `lists`; a render test asserts no Look A art. |
+| L1 | **fixed** | `command-rules.ts:93` uses `tuning.maxItemAmount`; `command-shop.ts:110` uses new `tuning.maxDebugZenyGrant`. |
+| L2 | **fixed** | `rules/skill-rules.ts:93-96`: an item rule is possible only if a deficient pool exists and the item restores it. `rules/item-choice.test.ts` covers it. Preview RNG (`HEAL_PREVIEW`, `skill-rules.ts:18`) is a fixed stub, so no fight RNG is consumed; contract holds. Side effect: a usable non-healing item is never chosen by a rule (fine today). |
+| L3 | **fixed** | `save/validate.ts:143-150`: `to` is `map`/`town`, route entries are text, `held.reason` is `wipes`/`restockFailed`. Test added in `migrate-v1.test.ts`. `Party.location` was already checked as text. |
+| L4 | **fixed** | `save/migrate-v1.ts:77` uses `TOWNS_WITHOUT_FLAG`; test for `morocc` and `moscovia`. |
+| L5 | **fixed** | `skills/pipeline.ts:114,139,210`: `skillProblem` takes the cast's own target; `skills/cast-target.test.ts` uses a two-monster fight and checks both alive and dead original targets. |
+| L6 | **deferred** | Stage 7 storage work; reason given is fair. |
+| L7 | **deferred** | Kept because the shared task rules require it; coordinator/owner call. |
+| L8 | **fixed** | `evalCondition` now lives in `equipment/amounts.ts`; `conditions.ts` re-exports it. No cycle remains in the two files. |
+| L9 | **deferred** | Needs the owner's NPC-warp policy. |
+| L10 | **deferred** | Documented tie rule; owner decision. |
+
+### Contract check
+
+- Pure, deterministic, integer maths: holds. No clock, timer, `Math.random`, file access or React added to `packages/game-core/src`. The new `write-back.ts` only edits the draft. `SELF_TEST_EXPECTED` was changed (`engine/self-test.ts:18`, new length and checksum) because new characters now carry rules; that is the intended reason, and the Hermes self-test still has to be rerun on a device with these new values.
+- Tunables in `tuning.ts`: holds (L1 closed).
+- Not committed: nothing that must stay out; no attribution in the fix commit messages.
+
+### Remaining nits (none block)
+
+- `engine/advance.ts:188-191`: the doc comment "The HP, SP and statuses the fighters have…" is left orphaned above the next function's comment after `writeBack` moved out. Move it onto `write-back.ts` or delete it.
+- `equipment/conditions.ts:1`: file now starts with a UTF-8 BOM.
+- `package.json` (root): `engines` reformatted for no reason; `happy-dom` is listed in both the root and `apps/mobile` `package.json`.
+- Still unverified and not code-fixable here: Android build and signing run, APK download on a phone, Hermes determinism with the new self-test numbers.
+- Still open for the owner: a fresh Novice with all stats at 1 and 48 unspent points dies often (starting-build question, accepted); the two owner files; L9, L10.
+
+### Tests
+
+- `pnpm typecheck`: exit 0, all six workspace projects.
+- `pnpm test`: 118 files, 1,178 tests passed, 34.16 s (was 111 files, 1,152 tests at `2210f5e`; includes the 11 render tests). No `skip`, `only` or assertion-free tests found in the new files.
