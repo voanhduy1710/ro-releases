@@ -46,7 +46,7 @@ All paths are under `packages/game-core/src/` unless they start with another fol
 
 - ⚠️ Stage 5 skip list (54 skills): built as written in the plan.
 - ⚠️ Stage 5 job change table: the plan's draft, unedited.
-- ⚠️ Stage 6 refine failure: destroys the piece and its cards (`tuning.refineFailure = 'destroy'`).
+- ✅ Stage 6 refine failure: destroys the piece and its cards (`tuning.refineFailure = 'destroy'`); approved by the owner 2026-11-24.
 - ⚠️ Stage 6 pets do not fight (`tuning.petsFight = false`).
 
 ## Results
@@ -96,13 +96,18 @@ rest on Sonnet, as the hook's own policy says.
 
 ### Decisions for the owner (⚠️)
 
+Approved 2026-11-24: refine failure destroys the item; the build plan waits until it can afford the next cost;
+every new character picks a build-plan preset at creation (the rules take `createCharacter.buildPlan`, a preset id
+or a plan; it stays optional in the command so old callers keep working, and the creation screen's picker, built
+after the merge, makes the choice required).
+
 | Topic | What was built | Where to change it |
 |---|---|---|
 | Skip list (54 skills) | the plan's list, unapproved | `skills/skip-list.ts` |
 | Job change table | the plan's draft, checked against the scripts | `jobs/job-change-table.ts` |
-| Refine failure | destroys the piece and its cards | `tuning.refineFailure` |
+| Refine failure | destroys the piece and its cards — **approved 2026-11-24** | `tuning.refineFailure` |
 | Pets do not fight | as the reference's default | `tuning.petsFight` |
-| Build plan and cost | a stat step blocked only by its cost waits and keeps the points (the plan's wording would spend them on a later step) | `tuning.buildPlanWaitsForCost` |
+| Build plan and cost | a stat step blocked only by its cost waits and keeps the points (the plan's wording would spend them on a later step) — **approved 2026-11-24** | `tuning.buildPlanWaitsForCost` |
 | Supply shop | 24 items; 11 prices chosen here (Embryo 50,000) | `tuning.supplyShop` |
 | Pet bonus without accessory | given, as the reference does (`status.cpp:4205`); the plan asked for the accessory | `tuning.petBonusNeedsAccessory` |
 | Owner dead | upkeep goes on (feeding, renewals); the plan said it stops | `companions/upkeep.ts` |

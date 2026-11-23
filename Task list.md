@@ -1,5 +1,13 @@
 # Task list
 
+## 2026-11-24 — "finish the parallel Claude batch 2 (Opus), then stage 4/6 rules leftovers" (coordinator dispatch)
+
+- ✅ Inspect the uncommitted batch 2 work; finish, verify (typecheck + full tests), review, commit in logical pieces — ⚠️ the uncommitted work was stage 4 Tasks 7 and 11 (presets were already committed); review: 2 high fixed (wipe deaths counted twice, level ups credited to the wrong party), Infinity guard, restock text; full suite needs RO_REFERENCE_DIR (no reference/ in this worktree) and the two speed benches fail only under full-suite load
+- Finish the rest of batch 2: card importer half, remove the changeJob stand-in, boss hunts, companions as fighters, desktop first run — card importer, changeJob removal, desktop first run were already done (1f781ef, bbba2ed, ccc42e0)
+- ✅ Owner decisions approved: refine failure destroys the item; build plan waits until it can afford the next cost; every new character picks a build-plan preset at creation (picker UI after the merge) — already the built defaults; recorded in the plan file; `createCharacter.buildPlan` stays optional in the command, the picker makes it required
+- Do not touch stage 5 job skills or tools/data-import/src/skills.ts
+- Local commits only; report built, commits, tests, review findings, conflict list
+
 ## 2026-11-23 — background rates review fixes (Opus subagent; part of stage 4 Task 6)
 
 - ✅ 1 HIGH background parties almost never wipe: sample takes items, restocks, runs through wipes; wipes drawn per chunk through the real wipe code — ⚠️ builder's calls: samples start from a full bag and run on to 3 run-outs, each run-out fight replayed 8 times; wipes at a run-out drawn at each real run-out; the 2-hour drift test's wipe-heavy L30 pay_dun00 scenario gets 15% (11.2% reached), the others keep 10%
@@ -35,8 +43,8 @@ Same rules; Opus for hard tasks (Fable is blocked by the model hook), Sonnet for
 - ✅ Stage 4 Task 3 extra monsters joining — ⚠️ builder's call: aggressive monsters also wander into rests (needed for the plan's "sitting when a joiner arrives" test); targetWeak test uses level 99, not 90 (Luciola Vespa is level 104)
 - ✅ Stage 4 Task 4 party wipe and the 3-wipes hold — ⚠️ SELF_TEST_EXPECTED not updated (prints length 984, checksum 4106929541); a fresh Novice on prt_fild08 is now held after ~10 minutes
 - ✅ Stage 4 Task 6 background parties by measured rates — ⚠️ phone speed ratio not measured (assumed 5); the app's Debug speed-check screen not built
-- Stage 4 Task 7 offline catch-up (rules half)
-- Stage 4 Task 11 predictAlerts (rules half)
+- ⚠️ Stage 4 Task 7 offline catch-up (rules half) — built: game-core `catchUp` (= `advance(…, [])` + summary from events), resumable `startCatchUp`/`stepCatchUp` instead of the plan's per-party fold, summary rows in `screens/away/summary-text.ts`; 30 days 860 ms alone. Waits: AwaySummary dialog and the game-loop swap (mockup approval + merge), emulator check
+- ⚠️ Stage 4 Task 11 predictAlerts (rules half) — built: game-core `predictAlerts` (1 day of bench state ~440 ms), `notifyHorizonMs`/`notifyRefreshMs` tunables, pure `notify/schedule.ts` planner. Waits: expo-notifications native/web scheduling, refresh in the loop, device check
 - Boss hunts (stage 6 Task 3, second half)
 - Companions as fighters (stage 6 Tasks 4, 5, 6, fighting half)
 - Stage 5 rules-side tasks, as far as they can go without screens (status engine, pipeline, no-map rules, generic handlers, job lines, monster skills)
