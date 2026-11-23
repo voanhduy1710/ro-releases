@@ -84,15 +84,20 @@ describe('Priest reference skills',()=>{
     expect(use(g,'PR_ASPERSIO',1)).toEqual([40])
     expect(skillHandler(68)!.usableOn!(g.player,{...g.monster,element:'Neutral'},g.enc)).toBe(false)
   })
-  it('B.S. Sacramenti needs two living Acolyte-class members with 10 SP, charges them 10 SP and blesses the row (skill.cpp:7919-7951,8021-8026; bssacramenti.cpp)',()=>{
+  it('B.S. Sacramenti needs two living Acolyte-class members and a caster with 10 SP, charges them 10 SP and blesses the row (skill.cpp:7919-7951,8021-8026; bssacramenti.cpp)',()=>{
     const f=fixed({race:'Demon'}),handler=skillHandler(69)!
     const monk=ally(f,{job:'Monk'})
     expect(handler.usableOn!(f.player,f.monster,f.enc)).toBe(false)
     const acolyte=ally(f,{job:'Acolyte'})
     ally(f,{job:'Knight',id:'k1'})
     expect(handler.usableOn!(f.player,f.monster,f.enc)).toBe(true)
+    // The caster's SP gates it (skill.cpp:7951); a partner with 9 SP still counts but pays nothing (status.cpp:1538-1540).
     acolyte.sp=9
+    expect(handler.usableOn!(f.player,f.monster,f.enc)).toBe(true)
+    const casterSp=f.player.sp
+    f.player.sp=9
     expect(handler.usableOn!(f.player,f.monster,f.enc)).toBe(false)
+    f.player.sp=casterSp
     acolyte.sp=100
     // Demon: (70 + 1) / 8 x (4 + 8 x 5) = 352, halved as an attack = 176 (skill.cpp:603; battle.cpp:5892-5895).
     expect(use(f,'PR_BENEDICTIO',5)).toEqual([176])
@@ -197,6 +202,13 @@ describe('Priest reference skills',()=>{
     f.monster.statuses={Freeze:{level:1,endsAtMs:5000}}
     use(f,'PR_LEXAETERNA',1)
     expect(hasStatus(f.monster,'Aeterna')).toBe(false)
+  })
+  it('Lex Aeterna and Kyrie are used up before Safety Wall blocks a melee hit (battle.cpp:1743,1291 before 1440)',()=>{
+    const f=fixed()
+    skillHandler(12)!.use({...f.context('MG_SAFETYWALL',10),target:f.player})
+    f.player.statuses={...f.player.statuses,Aeterna:{level:1,endsAtMs:Number.MAX_SAFE_INTEGER}}
+    expect(hurt(f.step,f.monster,f.player,10)).toBe(0)
+    expect(hasStatus(f.player,'Aeterna')).toBe(false)
   })
   it.each([[1,130,2],[10,1300,5]])('Magnus Exorcismus %i hits Demon and Undead monsters for 130%% per hit, every 3 s (magnusexorcismus.cpp:22-26; skill.cpp:6963-6969)',(level,damage,waves)=>{
     const f=fixed({race:'Demon'}),poring=fixed().monster

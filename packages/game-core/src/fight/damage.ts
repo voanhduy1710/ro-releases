@@ -18,10 +18,13 @@ export function hurt(step: FightStep, source: Combatant, target: Combatant, dama
   if(damage<=0 || target.hp<=0) return 0
   const incoming=hit ?? {sourceId:source.id,amount:damage,kind:'weapon',ranged:source.attackRangeCells>3,skillId:null,blocked:false}
   const bypass=incoming.skillId===367 // Pre-renewal Pressure bypasses cell/status protection (battle.cpp).
-  let resolved:IncomingHit=bypass?incoming:zoneHit(step,target,incoming)
-  if(!bypass)visitStatusHandlers(target,(handler,status,name)=>{
-    if(!resolved.blocked&&handler.onDamageTaken!==undefined) resolved=handler.onDamageTaken({step,self:target,name,status},resolved)
+  let resolved:IncomingHit=incoming
+  // Reference order: Lex Aeterna / Assumptio (battle_calc_damage), then Kyrie, then Safety Wall / Pneuma, then the
+  // other blocking statuses (battle_status_block_damage, battle.cpp:1291,1440,1475,1521).
+  const statusPass=(early:boolean)=>visitStatusHandlers(target,(handler,status,name)=>{
+    if(!resolved.blocked&&handler.onDamageTaken!==undefined&&(handler.beforeCellProtection===true)===early) resolved=handler.onDamageTaken({step,self:target,name,status},resolved)
   })
+  if(!bypass){statusPass(true);if(!resolved.blocked)resolved=zoneHit(step,target,resolved);statusPass(false)}
   Object.assign(incoming,resolved)
   incoming.amount=Math.max(Math.trunc(resolved.blocked?0:resolved.amount),0)
   const taken=takeHp(step,source,target,incoming.amount)

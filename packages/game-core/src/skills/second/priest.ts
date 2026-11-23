@@ -92,7 +92,9 @@ const ACOLYTE_CLASS=new Set(['Acolyte','Priest','Monk','Acolyte_High','High_Prie
  * hold 10 SP. Standing left and right of the Priest is dropped (plan: ensembleNeedsAdjacent = false).
  */
 function benedictioPartners(enc:Encounter,caster:Combatant):Combatant[] {
-  return enc.players.filter(f=>f!==caster&&f.hp>0&&f.sp>=10&&ACOLYTE_CLASS.has(f.job ?? '')&&!hasStatus(f,'Silence')).slice(0,2)
+  // skill.cpp:7947-7951: the CASTER needs 10 SP; a partner only must be able to cast (tsd->sc.cant.cast).
+  if(caster.sp<10)return []
+  return enc.players.filter(f=>f!==caster&&f.hp>0&&ACOLYTE_CLASS.has(f.job ?? '')&&!hasStatus(f,'Silence')).slice(0,2)
 }
 // ref: bssacramenti.cpp:13-42; skill.cpp:8021-8026 (each partner pays 10 SP), 9381-9382; battle.cpp:5892-5895 (an
 // Undead or Demon target takes the Heal formula at this level, halved). Plan: the 3 x 3 area is the caster's row on
@@ -102,7 +104,8 @@ registerSkill(69,{
   use(ctx){
     const partners=benedictioPartners(ctx.enc,ctx.caster)
     if(partners.length<2)return
-    for(const partner of partners)partner.sp-=10
+    // skill.cpp:8021-8026: status_charge takes 10 SP, or nothing from a partner with less (status.cpp:1538-1540, flag&2).
+    for(const partner of partners)if(partner.sp>=10)partner.sp-=10
     for(const member of alliesInArea(ctx.enc,ctx.caster,tuning.allyRowRadius))if(!undeadOrDemon(member))giveStatus(ctx,member)
     for(const target of enemiesOf(ctx))if(undeadOrDemon(target))magicHit(ctx,target,{ratioPercent:100,fixedDamage:healAmount(ctx,target,true)})
   }

@@ -5,6 +5,7 @@ import {registerStatus} from '../registry.ts'
 // Kyrie and Assumptio end each other on start (status.yml EndOnStart). The renewal DEF and heal bonuses are left out.
 registerStatus('Assumptio',{
   priority:-30,
+  beforeCellProtection:true,
   onDamageTaken(_ctx,hit){
     if(hit.amount<=0)return hit
     return {...hit,amount:Math.trunc(hit.amount/2)}

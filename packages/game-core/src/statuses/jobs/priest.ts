@@ -30,6 +30,7 @@ const THROW_STONE=152,HOLY_LIGHT=156,PRESSURE=367
 // Assumptio, which change the damage earlier in battle_calc_damage).
 registerStatus('Kyrie',{
   priority:-6,
+  beforeCellProtection:true,
   start({self,status}){return [Math.trunc(self.maxHp*(status.level*2+10)/100),Math.trunc(status.level/2)+5]},
   onDamageTaken({step,self,name,status},hit){
     if(hit.amount<=0)return hit
@@ -44,6 +45,7 @@ registerStatus('Kyrie',{
 // gives it no time limit; Freeze and Stone keep it off (status.yml Fail, status.cpp:2224).
 registerStatus('Aeterna',{
   priority:-40,
+  beforeCellProtection:true,
   onDamageTaken({step,self,name},hit){
     if(hit.amount<=0)return hit
     endStatuses(step,self,[name])

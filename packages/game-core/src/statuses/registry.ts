@@ -37,6 +37,8 @@ export type StatusHandler = {
   tick?(ctx: StatusContext): void
   end?(ctx: StatusContext, reason: StatusEndReason): void
   onDamageTaken?(ctx: StatusContext, hit: IncomingHit): IncomingHit
+  /** Runs before Safety Wall / Pneuma (battle.cpp:1743,1820 in battle_calc_damage; Kyrie battle.cpp:1291 before 1440/1475). */
+  beforeCellProtection?: boolean
   onAttackLanded?(ctx: StatusContext, hit: OutgoingHit): void
   /**
    * A player's stats: changes `stats` in place. It runs after job bonuses, passive skills and gear are in, in the
