@@ -84,6 +84,8 @@ export const tuning = {
   maxRestockRules: 20,
   /** Builder's call: most of one plain item a command carries, buys or sells at once. */
   maxItemAmount: 30_000,
+  /** Builder's call: most zeny a single debug grant can add. */
+  maxDebugZenyGrant: 1_000_000_000,
   /** Builder's call: most pieces of equipment one `buy` command makes (each becomes a piece of its own). */
   maxPiecesBought: 100,
 

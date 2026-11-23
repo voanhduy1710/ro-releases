@@ -10,6 +10,7 @@ import type { Command, CommandResult } from './command-types.ts'
 import { characterOf, invalid, isWhole, putChangedCharacter, refuse, ruleRefusal, unknownCharacter } from './command-kit.ts'
 import { computeDerived } from '../derive/derived.ts'
 import { changeStack, openDraft } from './draft.ts'
+import { tuning } from '../tuning.ts'
 
 /** Stage 3's commands about one character: its rule list, its points, its arrows and what it carries. */
 
@@ -77,9 +78,6 @@ export function equipAmmo(state: GameState, data: GameData, command: Of<'equipAm
   return change(state, data, { ...character, ammo: item.id })
 }
 
-/** Most of one item a character can be told to carry. */
-const MAX_CARRIED = 30_000
-
 /**
  * Sets how many of a plain item a character carries into the field; the difference comes out of the shared
  * storage or goes back into it. Refused when the storage does not hold enough (`notEnoughInStorage`) and when the
@@ -92,7 +90,7 @@ export function carryItem(state: GameState, data: GameData, command: Of<'carryIt
   if (item === undefined || item.type === 'Weapon' || item.type === 'Armor' || item.type === 'Ammo') {
     return refuse(state, { kind: 'unknownItem', itemId: Number(command.itemId), message: `Item ${String(command.itemId)} cannot be carried.` })
   }
-  if (!isWhole(command.amount, 0, MAX_CARRIED)) return invalid(state, 'amount', `The amount must be 0 to ${MAX_CARRIED}.`)
+  if (!isWhole(command.amount, 0, tuning.maxItemAmount)) return invalid(state, 'amount', `The amount must be 0 to ${tuning.maxItemAmount}.`)
 
   const more = command.amount - (character.carried[item.id] ?? 0)
   const stored = state.account.storage.stacks[item.id] ?? 0

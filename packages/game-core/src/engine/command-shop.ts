@@ -107,7 +107,7 @@ export function sell(state: GameState, data: GameData, command: Of<'sell'>): Com
 /** Debug only: zeny into the purse. */
 export function debugGiveZeny(state: GameState, command: Of<'debugGiveZeny'>): CommandResult {
   if (!state.settings.debug) return refuse(state, { kind: 'debugOff', message: 'Debug commands are switched off.' })
-  if (!isWhole(command.amount, 1, 1_000_000_000)) return invalid(state, 'amount', 'The amount must be 1 to 1,000,000,000.')
+  if (!isWhole(command.amount, 1, tuning.maxDebugZenyGrant)) return invalid(state, 'amount', `The amount must be 1 to ${tuning.maxDebugZenyGrant}.`)
   const draft = openDraft(state)
   giveZeny(draft, command.amount)
   return { state: draft.state, error: null }
