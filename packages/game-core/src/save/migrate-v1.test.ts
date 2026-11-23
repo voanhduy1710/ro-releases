@@ -43,6 +43,11 @@ function load(text: string): GameState {
 }
 
 describe('a version 1 save from stage 2', () => {
+  it.each(['morocc', 'moscovia'])('sends a party farming corrected town %s home', (targetMap) => {
+    const party = { id: 'p1', town: 'prontera', targetMap, encounter: null, activity: { kind: 'fighting', nextEncounterAtMs: 5 } }
+    const old = { version: 1, account: { unlockedArrows: [], storage: { stacks: {}, pieces: {} } }, characters: {}, parties: { p1: party } }
+    expect((fromVersion1(old) as any).parties.p1).toMatchObject({ targetMap: null, location: 'prontera', encounter: null, activity: { kind: 'idle' } })
+  })
   const state = load(VERSION_1_SAVE)
 
   it('loads as the current version', () => {

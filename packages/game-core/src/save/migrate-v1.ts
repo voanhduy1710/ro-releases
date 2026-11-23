@@ -1,6 +1,7 @@
 import { tuning } from '../tuning.ts'
 import { skillRulesProblem } from '../rules/skill-rules.ts'
 import { SKILL } from '../skills/ids.ts'
+import { TOWNS_WITHOUT_FLAG } from '../world/town.ts'
 
 type Json = Record<string, unknown>
 
@@ -73,7 +74,7 @@ function mapValues(record: Json, change: (value: unknown) => unknown): Json {
 
 function partyFromVersion1(party: unknown): unknown {
   if (!isObject(party)) return party
-  if (typeof party.targetMap === 'string' && party.targetMap === party.town) {
+  if (typeof party.targetMap === 'string' && (party.targetMap === party.town || TOWNS_WITHOUT_FLAG.includes(party.targetMap))) {
     return { ...party, targetMap: null, location: party.town, activity: { kind: 'idle' }, encounter: null }
   }
   const placed = { ...party, location: typeof party.targetMap === 'string' ? party.targetMap : party.town }
