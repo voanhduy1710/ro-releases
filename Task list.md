@@ -7,7 +7,7 @@
 - M: update token scoped to releases only, documented
 - M: verify update signature/hash before install
 - M: quit/5xx must not raise a false save conflict
-- M: MVP bonus constants from tuning.ts only
+- ✅ M: MVP bonus constants from tuning.ts only — mvpExp reads tuning.expBonusAttackerPercent / expBonusMaxAttackers; test changes tuning and sees it
 - M: notifications show map code
 - M: creation screen to Look B
 - M: tests for the conflict dialogs

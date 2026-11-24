@@ -71,10 +71,6 @@ export function pickMvp(records: BossRecords, livingMemberIds: readonly Characte
   return mvp
 }
 
-/** `exp_bonus_attacker: 25` and `exp_bonus_max_attacker: 12` (conf/battle/exp.conf:42, 46). */
-const EXP_BONUS_PER_ATTACKER = 25
-const EXP_BONUS_MAX_ATTACKERS = 12
-
 /**
  * How many characters count as attackers of the boss: everyone in its records, alive or dead (mob.cpp:2988-3005
  * counts every log entry of a player on the map before it skips the dead). Tanking makes an entry too
@@ -98,9 +94,10 @@ export function mvpExp(mob: Mob, settings: Settings, attackers = 1): number {
   let exp = Math.floor((loaded * settings.expRate) / 100)
   if (!(exp > 0)) return 0
   let count = Math.floor(attackers)
-  if (EXP_BONUS_PER_ATTACKER > 0 && count > 1) {
-    if (count > EXP_BONUS_MAX_ATTACKERS) count = EXP_BONUS_MAX_ATTACKERS
-    exp += Math.floor((exp * (EXP_BONUS_PER_ATTACKER * (count - 1))) / 100)
+  // `exp_bonus_attacker` / `exp_bonus_max_attacker` (conf/battle/exp.conf:42, 46), the same tuning as party exp.
+  if (tuning.expBonusAttackerPercent > 0 && count > 1) {
+    if (count > tuning.expBonusMaxAttackers) count = tuning.expBonusMaxAttackers
+    exp += Math.floor((exp * (tuning.expBonusAttackerPercent * (count - 1))) / 100)
   }
   return Math.max(exp, 1)
 }
