@@ -127,6 +127,26 @@ describe('support skills on allies', () => {
     expect(characterIn(after, 'c1').sp).toBeLessThan(spBefore)
   })
 
+  it('an "all" rule no single ally meets casts nothing between fights (review N1)', () => {
+    let state = partyOf(ACOLYTE, KNIGHT, SWORDMAN)
+    const when: SkillRule['when'] = { kind: 'all', conditions: [{ kind: 'allyLacksStatus', status: STATUS.blessing }, { kind: 'allyLacksStatus', status: STATUS.increaseAgi }] }
+    state = play(state, data, { kind: 'setSkillRules', characterId: 'c1', rules: [rule('bless', when, { kind: 'skill', skillId: SKILL.AL_BLESSING, level: 10 })] })
+    const held = (status: string) => ({ [status]: { endsAtMs: 600_000, level: 10 } })
+    // The acolyte has both; the knight lacks only Blessing, the swordman only Increase AGI: each condition holds for
+    // someone, but no ally meets the whole rule.
+    state = withChanges(state, 'c1', { statuses: { ...held(STATUS.blessing), ...held(STATUS.increaseAgi) } })
+    // The knight is the lowest HP share, so the old lowest-HP fallback would bless it.
+    state = withChanges(state, 'c2', { hp: 50, statuses: held(STATUS.increaseAgi) })
+    state = withChanges(state, 'c3', { statuses: held(STATUS.blessing) })
+    state = farmAt(state, data, 'prt_fild08')
+    const searchEnd = (state.parties.p1?.activity as { nextEncounterAtMs: number }).nextEncounterAtMs
+    const spBefore = characterIn(state, 'c1').sp
+    const { state: after, events } = advance(state, data, searchEnd - state.clockMs)
+    expect(of(events, 'encounterStart')[0]?.atMs).toBe(searchEnd)
+    expect(of(events, 'skillUsed')).toEqual([])
+    expect(characterIn(after, 'c1').sp).toBe(spBefore)
+  })
+
   it('Review fix 5: a Blessing with 100 s still to run is not recast between fights, and costs no SP', () => {
     let state = partyOf(ACOLYTE, KNIGHT)
     const bless = rule('bless', { kind: 'always' }, { kind: 'skill', skillId: SKILL.AL_BLESSING, level: 10 })
