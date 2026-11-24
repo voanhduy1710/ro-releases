@@ -395,7 +395,7 @@ export type PartyBackground = {
   measures: number
   /**
    * The length of the bag being used now over the mean bag of the rates' sample (`PartyRates.bagMs`): the items are
-   * used at `usedPerHour ÷ bagScale` until the bag is filled again. Drawn when the first chunk of a bag begins; null
+   * used at `usedPerHour Ã· bagScale` until the bag is filled again. Drawn when the first chunk of a bag begins; null
    * (or absent, in saves from before it) when no bag is drawn, which counts as 1.
    */
   bagScale?: number | null

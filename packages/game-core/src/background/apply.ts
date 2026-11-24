@@ -196,7 +196,7 @@ function repairChunk(run: Run, partyRun: PartyRun, atMs: number): void {
   // further ahead than a chunk can reach is damage.
   const ahead = atMs + tuning.rateChunkMaxMs
   if (bg.rates !== null && bg.rates.measuredAtMs > ahead) {
-    party.background = bg = { ...bg, rates: null, chunk: null, stale: false }
+    party.background = bg = { ...bg, rates: null, chunk: null, stale: false, bagScale: null }
   }
   if (bg.anchorMs !== null && bg.anchorMs > ahead) party.background = bg = { ...bg, anchorMs: null }
   const chunk = bg.chunk
@@ -470,6 +470,9 @@ function startChunk(run: Run, partyRun: PartyRun, startMs: number): void {
   }
   const rates = bg.rates
   if (rates === null) return
+  // The bag's scale is drawn once per bag. A trip or a wipe clears it, and so does dropping the rates (`withoutRates`,
+  // after a command that changes the party, its gear or its restock list): the next chunk then draws a new one. A
+  // stale re-measure in the middle of a bag keeps it, as the bag the party carries has not changed.
   if ((bg.bagScale ?? null) === null) {
     const scale = drawBagScale(rates, createRng(backgroundSeed(bg.seed, party.id, startMs, SEED_PURPOSE.bag)).next())
     if (scale !== null) bg = { ...bg, bagScale: scale }

@@ -88,9 +88,9 @@ export function withoutRates(party: Party): Party {
   if (bg === undefined) return party
   const evidence = bg.wipeEvidence
   const noEvidenceYet = evidence.wipes === 0 && evidence.sampledFightMs === 0 && evidence.runOuts === 0 && evidence.runOutWipes === 0
-  if (bg.rates === null && bg.chunk === null && bg.anchorMs === null && noEvidenceYet) return party
+  if (bg.rates === null && bg.chunk === null && bg.anchorMs === null && (bg.bagScale ?? null) === null && noEvidenceYet) return party
   const carry = bg.chunk !== null && bg.rates !== null ? carryAt(bg.carry, bg.rates, bg.chunk, bg.chunk.paidToMs, bagScaleOf(bg)) : bg.carry
-  return { ...party, background: { ...bg, rates: null, stale: false, chunk: null, carry, anchorMs: null, wipeEvidence: noEvidence() } }
+  return { ...party, background: { ...bg, rates: null, stale: false, chunk: null, carry, anchorMs: null, wipeEvidence: noEvidence(), bagScale: null } }
 }
 
 /**
