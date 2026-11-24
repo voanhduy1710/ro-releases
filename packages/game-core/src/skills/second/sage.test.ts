@@ -101,6 +101,12 @@ describe('Sage reference skills',()=>{
     skillHandler(289)!.use({...g.context('SA_DISPELL',5),target:g.player,rng:g.step.rng})
     expect(Object.keys(g.player.statuses)).toEqual(['Blessing'])
   })
+  it('Dispell never removes the eight songs, even outside their area (dispel_song: no, review M7)',()=>{
+    const f=fixed();f.step.world=null;f.step.rng={...f.step.rng,int:()=>0};f.enc.zones=[]
+    f.player.statuses={Whistle:{level:10,endsAtMs:10000},Appleidun:{level:10,endsAtMs:10000},Blessing:{level:10,endsAtMs:10000}}
+    skillHandler(289)!.use({...f.context('SA_DISPELL',5),target:f.player,rng:f.step.rng})
+    expect(Object.keys(f.player.statuses)).toEqual(['Whistle','Appleidun'])
+  })
   it('Dispell removes Berserk without the usual 100 HP penalty',()=>{
     const f=fixed();f.step.world=null;f.player.statuses={Berserk:{level:1,endsAtMs:10000,vals:[100]}};f.player.hp=500
     skillHandler(289)!.use({...f.context('SA_DISPELL',5),target:f.player});expect(f.player.hp).toBe(500)
