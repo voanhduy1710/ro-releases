@@ -27,6 +27,16 @@ export function hasAllyCondition(when: RuleCondition): boolean {
 }
 
 /**
+ * True when the rule holds only through an ally: a plain ally condition, an "All of these" group with one inside,
+ * or an "Any of these" group whose every branch is. A rule that may also hold through the caster's own state
+ * ("own HP under 30% or an ally's under 50%") is not aimed at an ally unless it says so.
+ */
+export function needsAlly(when: RuleCondition): boolean {
+  if (!isGroup(when)) return ALLY_KINDS.has(when.kind)
+  return when.kind === 'all' ? when.conditions.some(needsAlly) : when.conditions.every(needsAlly)
+}
+
+/**
  * The stage 5 conditions that need neither allies nor groups; undefined for any other kind. The target is the
  * party's focus monster (`focusFighter`), the one an attack without a target goes at. Between fights (no
  * encounter) none of them holds.
@@ -110,7 +120,7 @@ export function conditionProblem(value: unknown, depth = 0): string | null {
   if (PERCENT.has(kind)) return whole(when.percent) && when.percent >= 0 ? null : 'has a percent that is not a whole number.'
   if (COUNT.has(kind)) return whole(when.count) && when.count >= 0 ? null : 'has a count that is not a whole number.'
   if (SKILL.has(kind)) return whole(when.skillId) && when.skillId > 0 ? null : 'must name a skill.'
-  const choice = CHOICES[kind]
+  const choice = Object.hasOwn(CHOICES, kind) ? CHOICES[kind] : undefined
   if (choice !== undefined) return choice.values.includes(when[choice.field] as string) ? null : `names a ${choice.field} this version does not know.`
   return 'has no condition this version knows.'
 }

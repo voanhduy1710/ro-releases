@@ -11,7 +11,7 @@ import { copiedLevel } from '../skills/plagiarism.ts'
 import type { Character, Combatant, Encounter, RuleAction, RuleCondition, SkillRule } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import {statusBlocks} from '../statuses/engine.ts'
-import { conditionProblem, hasAllyCondition, isGroup, stageFiveCondition } from './conditions.ts'
+import { conditionProblem, hasAllyCondition, isGroup, needsAlly, stageFiveCondition } from './conditions.ts'
 
 /**
  * The character's "when to do what" list (design 6.2). Stage 3 has the small form: own HP and SP, the number of
@@ -169,7 +169,7 @@ export function aimedAction(rule: SkillRule, data: GameData): RuleAction {
   const type = skill?.targetType
   if (type === undefined || type === 'Attack' || type === 'Ground') return action
   // A support skill that cannot target its user (Devotion, Providence) goes at an ally under any condition.
-  if (!hasAllyCondition(rule.when) && !(type === 'Support' && skill?.flags.includes('NoTargetSelf'))) return action
+  if (!needsAlly(rule.when) && !(type === 'Support' && skill?.flags.includes('NoTargetSelf'))) return action
   return { ...action, target: 'ally' }
 }
 

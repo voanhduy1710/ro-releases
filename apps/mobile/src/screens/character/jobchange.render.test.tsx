@@ -87,6 +87,23 @@ describe('Status: job change card', () => {
     expect(screen.queryByText('Job change: Knight')).toBeNull()
   })
 
+  it('closes the question when its offer can no longer be paid, and does not bring it back later', () => {
+    swordman()
+    giveAll('Crusader')
+    render(<CharacterScreen />)
+    fireEvent.click(screen.getByTestId('start-Crusader'))
+    expect(screen.getByText(/Taken now from the storage/)).toBeTruthy()
+    const setJobLevel = (jobLevel: number) => {
+      const state = store().state
+      act(() => runtime.store!.setState({ state: { ...state, characters: { ...state.characters, c1: { ...state.characters.c1!, jobLevel } } } }))
+    }
+    setJobLevel(30)
+    expect(screen.queryByText(/Taken now from the storage/)).toBeNull()
+    setJobLevel(42)
+    expect(screen.queryByText(/Taken now from the storage/)).toBeNull()
+    expect(runtime.commands.some((c) => c.kind === 'startJobChange')).toBe(false)
+  })
+
   it('shows the Rebirth card to a Knight at 99 / 50', () => {
     give({ kind: 'debugSetLevel', characterId: 'c1', baseLevel: 99, jobLevel: 50, job: 'Knight' })
     render(<CharacterScreen />)

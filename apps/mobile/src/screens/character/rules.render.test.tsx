@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SKILL, type Character, type Command, type SkillRule } from '@ro-idle/game-core'
 import type { StoreApi } from 'zustand/vanilla'
@@ -152,5 +152,19 @@ describe('Character screen: skill rules (stage 5)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
     expect(rules('c2').map((rule) => [rule.id, rule.enabled])).toEqual([['r1', undefined], ['r2', false], ['r3', false]])
     expect(rules('c3')).toEqual(aldricBefore)
+  })
+
+  it('drops a chosen character that left the job line before Copy is pressed', () => {
+    give({ kind: 'createCharacter', name: 'Tobin', gender: 'Male', hair: { style: 1, color: 0 } })
+    give({ kind: 'debugSetLevel', characterId: 'c2', baseLevel: 50, jobLevel: 30, job: 'Priest' })
+    openRules()
+    fireEvent.click(screen.getByTestId('copy-rules'))
+    fireEvent.click(screen.getByLabelText('Copy to Tobin'))
+    const tobinBefore = rules('c2')
+    act(() => patch('c2', { job: 'Knight' }))
+    expect((screen.getByRole('button', { name: 'Copy' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+    expect(rules('c2')).toEqual(tobinBefore)
+    expect(runtime.commands.some((c) => c.kind === 'setSkillRules' && c.characterId === 'c2')).toBe(false)
   })
 })

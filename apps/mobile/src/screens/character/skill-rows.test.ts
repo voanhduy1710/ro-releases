@@ -2,6 +2,7 @@ import { applyCommand, createNewGame, SKILL, type Character, type GameState } fr
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
 import { skillRows } from './skill-rows.ts'
+import { weaponText } from './skill-tiers.ts'
 
 const data = getGameData()
 
@@ -38,5 +39,14 @@ describe('skillRows', () => {
     const missing = rows.filter((row) => row.notInVersion)
     expect(missing.length).toBeGreaterThan(0)
     for (const row of missing) expect(row).toMatchObject({ canLearn: false, why: 'Not in this version', dimmed: true })
+  })
+})
+
+describe('weaponText', () => {
+  it('reads the data weapon types as words, a one- and two-handed pair as the family', () => {
+    expect(weaponText(['1hSpear', '2hSpear'])).toBe('a spear')
+    expect(weaponText(['2hSword'])).toBe('a two-handed sword')
+    expect(weaponText(['Musical', 'Whip'])).toBe('an instrument or a whip')
+    expect(weaponText(['Dagger', '1hSword', '2hSword'])).toBe('a sword or a dagger')
   })
 })

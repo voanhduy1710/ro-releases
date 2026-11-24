@@ -43,8 +43,35 @@ export function detailSubtitle(skill: Skill, fromJobName: string): string {
   const aim = [TARGETS[skill.targetType], cells].filter(Boolean).join(', ')
   if (aim) parts.push(aim)
   const weapons = skill.requires.weapons
-  if (weapons !== null && weapons.length > 0) parts.push(`needs a ${weapons.map(weapon => weapon.toLowerCase()).join(' or ')}`)
+  if (weapons !== null && weapons.length > 0) parts.push(`needs ${weaponText(weapons)}`)
   return parts.join(' · ')
+}
+
+/** Readable weapon names for the data's weapon types; a pair of one- and two-handed kinds reads as the family ("spear"). */
+const WEAPON_NAMES: Readonly<Record<string, string>> = {
+  Fist: 'bare fist', Dagger: 'dagger', '1hSword': 'one-handed sword', '2hSword': 'two-handed sword',
+  '1hSpear': 'one-handed spear', '2hSpear': 'two-handed spear', '1hAxe': 'one-handed axe', '2hAxe': 'two-handed axe',
+  Mace: 'mace', '2hMace': 'two-handed mace', Staff: 'staff', '2hStaff': 'two-handed staff', Bow: 'bow', Knuckle: 'knuckle',
+  Musical: 'instrument', Whip: 'whip', Book: 'book', Katar: 'katar', Revolver: 'revolver', Rifle: 'rifle',
+  Gatling: 'gatling gun', Shotgun: 'shotgun', Grenade: 'grenade launcher', Huuma: 'huuma shuriken'
+}
+const FAMILIES: readonly [string, string, string][] = [
+  ['1hSword', '2hSword', 'sword'], ['1hSpear', '2hSpear', 'spear'], ['1hAxe', '2hAxe', 'axe'], ['Mace', '2hMace', 'mace'], ['Staff', '2hStaff', 'staff']
+]
+
+/** "a spear", "a dagger or a katar", "an instrument or a whip". */
+export function weaponText(weapons: readonly string[]): string {
+  const left = new Set(weapons)
+  const names: string[] = []
+  for (const [one, two, family] of FAMILIES) {
+    if (left.has(one) && left.has(two)) {
+      left.delete(one)
+      left.delete(two)
+      names.push(family)
+    }
+  }
+  for (const weapon of left) names.push(Object.hasOwn(WEAPON_NAMES, weapon) ? WEAPON_NAMES[weapon]! : weapon.toLowerCase())
+  return names.map((name) => `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`).join(' or ')
 }
 
 /** The character's rules that use the skill, as "Rule N: text". */

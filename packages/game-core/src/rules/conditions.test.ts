@@ -9,7 +9,8 @@ import { parseSave, serializeSave } from '../save/serialize.ts'
 import type { Combatant, Encounter, GameState, RuleCondition, SkillRule } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { conditionProblem, GROUP_DEPTH, GROUP_SIZE } from './conditions.ts'
-import { chooseTurn, engageRangeCells, ruleHolds, skillRulesProblem, usesSkills } from './skill-rules.ts'
+import { ruleSupplies } from './rule-supplies.ts'
+import { aimedAction, chooseTurn, engageRangeCells, ruleHolds, skillRulesProblem, usesSkills } from './skill-rules.ts'
 
 const data = loadTestData()
 const PORING = 1002 // Plant, Water, Medium, Normal
@@ -201,6 +202,25 @@ describe('a switched-off rule', () => {
     const on = { ...knight, skillRules: [{ ...rules[0]!, enabled: true }] }
     expect(chooseTurn(on, enc.players[0]!, enc, data).action).toMatchObject({ kind: 'skill', skillId: BASH })
   })
+
+  it('uses up nothing: its items are not in the restock list', () => {
+    const knight = characterIn(partyOf(KNIGHT), 'c1')
+    const potion = rule('p', { kind: 'selfHpBelow', percent: 30 }, { kind: 'item', itemId: 501 })
+    expect(ruleSupplies({ ...knight, skillRules: [potion] }, data)).toEqual([501])
+    expect(ruleSupplies({ ...knight, skillRules: [{ ...potion, enabled: false }] }, data)).toEqual([])
+  })
+})
+
+describe('whom a rule without a set target aims a support skill at', () => {
+  const heal = (when: RuleCondition) => aimedAction(rule('h', when, { kind: 'skill', skillId: HEAL, level: 10 }), data)
+  it('an ally when the rule holds only through an ally, else the skill own default', () => {
+    expect(heal({ kind: 'allyHpBelow', percent: 50 })).toMatchObject({ target: 'ally' })
+    expect(heal({ kind: 'all', conditions: [{ kind: 'targetIsBoss' }, { kind: 'allyHpBelow', percent: 50 }] })).toMatchObject({ target: 'ally' })
+    expect(heal({ kind: 'any', conditions: [{ kind: 'allyDead' }, { kind: 'allyHpBelow', percent: 50 }] })).toMatchObject({ target: 'ally' })
+    // "Own HP under 30% or an ally's under 50%" may hold through the caster alone: not forced at an ally.
+    expect(heal({ kind: 'any', conditions: [{ kind: 'selfHpBelow', percent: 30 }, { kind: 'allyHpBelow', percent: 50 }] })).not.toHaveProperty('target')
+    expect(heal({ kind: 'selfHpBelow', percent: 30 })).not.toHaveProperty('target')
+  })
 })
 
 describe('checking rule lists from outside', () => {
@@ -228,6 +248,7 @@ describe('checking rule lists from outside', () => {
     expect(at(deep)).toBe(`Rule 1 nests groups more than ${GROUP_DEPTH} deep.`)
     expect(at({ kind: 'always' }, { enabled: 'yes' })).toBe('Rule 1: enabled must be a boolean.')
     expect(at({ kind: 'wish' })).toBe('Rule 1 has no condition this version knows.')
+    for (const kind of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) expect(at({ kind })).toBe('Rule 1 has no condition this version knows.')
     expect(conditionProblem({ kind: 'selfHpBelow', percent: 30 })).toBeNull()
   })
 

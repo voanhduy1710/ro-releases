@@ -1,5 +1,17 @@
 # Task list
 
+## 2026-11-25 — "build the stage 5 screens (Task 13) on integration-s5" (coordinator)
+
+- ✅ Continue from the stopped Codex worker's 19 uncommitted files (conditions rewritten: wrong field names, import cycle, "any" + ally bug)
+- ✅ Skill tree: list per job tier with tabs, skill detail pop-up — ⚠️ no skill description text (not in the data)
+- ✅ Skill rules: drag to reorder, switch to turn off, "All of these" groups, plus "Any of these" (game-core, tested, save stays v4) — ⚠️ Tank / Front row / Back row aims not built (need new game-core targets; asked as open question); drag covered by unit test only (dropIndex)
+- ✅ Job change and Rebirth as a card on the Status tab (no Job tab) — ⚠️ no "Done while you were away" card (no state records a finished change); no place name in "from Swordman · place"
+- ✅ Copy rules only within the same job line; rules with skills the target lacks copied switched off
+- ✅ Look B for list screens; map names readable + code (no new map names on these screens)
+- ✅ Rendered tests per screen; typecheck + pnpm test green; pnpm bench once at the end — ⚠️ tools/data-import fails here only for want of reference/ (passes with RO_REFERENCE_DIR)
+- ✅ Web dev server: open each screen with a real Knight or Priest, screenshots to assets-out/mockups/stage5/built/, 0 console errors (12 shots; 2 known require-cycle warnings)
+- Local commits only; report built, commits, tests, screenshots, game-core edits, open questions
+
 ## 2026-11-24 — "merge stage5-merged into integration-s5 from integration" (coordinator)
 
 - ✅ Branch integration-s5 from integration tip (bd03eae), merge stage5-merged; do not check out integration

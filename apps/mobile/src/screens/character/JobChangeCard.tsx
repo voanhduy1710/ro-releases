@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { jobChangeRows, jobChangeTable, REBIRTH_JOB, type Character, type GameState } from '@ro-idle/game-core'
 import { useGame } from '../../store/use-game.ts'
@@ -28,6 +28,8 @@ export function JobChangeCard({ character }: { character: Character }) {
   const minute = useGame((store) => Math.floor(store.state.clockMs / 60_000))
   const { send, say } = useNotice()
   const [asking, setAsking] = useState<string | null>(null)
+  // Another character on the same tab starts with no question open.
+  useEffect(() => setAsking(null), [character.id])
   const state = { account, characters } as GameState
   const job = data.job(character.job)
   const jobLine = `${character.name} · ${job?.displayName ?? character.job} · base level ${character.baseLevel} · job level ${character.jobLevel} / ${job?.maxJobLevel ?? '?'}`
@@ -67,7 +69,9 @@ export function JobChangeCard({ character }: { character: Character }) {
 
   const offers = jobChangeRows(character, data, state)
   if (offers.length === 0) return lineText
-  const asked = offers.find((offer) => offer.row.toJob === asking)
+  // The question goes away with its offer: one that is no longer offered or can no longer be paid is not asked.
+  const asked = offers.find((offer) => offer.row.toJob === asking && offer.missing.length === 0)
+  if (asking !== null && asked === undefined) setAsking(null)
   const close = (): void => {
     setAsking(null)
     say(null)
@@ -95,7 +99,7 @@ export function JobChangeCard({ character }: { character: Character }) {
               {checklist(character, offer, data, state).map((row) => (
                 <View key={row.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 34, borderBottomWidth: 1, borderBottomColor: colors.line }}>
                   <View style={{ width: 28, alignItems: 'center' }}>
-                    {row.itemId !== undefined ? <ItemIcon itemId={row.itemId} name={row.label} /> : <Text kind="heading" tone={row.ok ? 'good' : 'bad'}>{row.ok ? '✓' : '✗'}</Text>}
+                    {row.itemId !== undefined ? <ItemIcon itemId={row.itemId} name={row.label} scale={1} /> : <Text kind="heading" tone={row.ok ? 'good' : 'bad'}>{row.ok ? '✓' : '✗'}</Text>}
                   </View>
                   <Text kind="body" style={{ flex: 1 }}>{row.label}</Text>
                   <Text kind="number" tone={row.ok ? 'good' : 'bad'}>{`${row.have} / ${row.need}`}</Text>

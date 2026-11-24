@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Pressable, StyleSheet, Switch, View } from 'react-native'
-import { tuning, type Character, type SkillRule } from '@ro-idle/game-core'
+import { skillRulesProblem, tuning, type Character, type SkillRule } from '@ro-idle/game-core'
 import { useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { ItemIcon } from '../../ui/ItemIcon.tsx'
@@ -171,6 +171,7 @@ function RuleRow({ rule, index, character, last, offset, onLayout, onEdit, onTog
         onValueChange={onToggle}
         trackColor={{ false: colors.line, true: colors.accent }}
         thumbColor="#ffffff"
+        {...WEB_THUMB}
         testID={`rule-switch-${index + 1}`}
       />
     </View>
@@ -194,18 +195,22 @@ function Chip({ text, bad = false }: { text: string; bad?: boolean }) {
 function CopyPopup({ visible, character, onClose }: { visible: boolean; character: Character; onClose: () => void }) {
   const data = useGame((store) => store.data)
   const characters = useGame((store) => store.state.characters)
-  const { send } = useNotice()
+  const { send, say } = useNotice()
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set())
   const lines = copyTargets(character, Object.values(characters), data)
+  // Only characters still offered count: one deleted or changed to another job line meanwhile is dropped.
+  const targets = lines.filter((line) => line.offered && chosen.has(line.character.id)).map((line) => line.character)
   const close = (): void => {
     setChosen(new Set())
+    say(null)
     onClose()
   }
   const copy = (): void => {
-    for (const id of chosen) {
-      const target = characters[id]
-      if (target === undefined || !send({ kind: 'setSkillRules', characterId: id, rules: copiedRules(character, target) })) return
-    }
+    // Every list is checked before any is sent, so a refused one does not leave the copy half done.
+    const lists = targets.map((target) => ({ target, rules: copiedRules(character, target) }))
+    const refused = lists.find((list) => skillRulesProblem(list.rules) !== null)
+    if (refused !== undefined) return say(`${refused.target.name}: ${skillRulesProblem(refused.rules)}`)
+    for (const list of lists) if (!send({ kind: 'setSkillRules', characterId: list.target.id, rules: list.rules })) return
     close()
   }
   const count = character.skillRules.length
@@ -216,7 +221,7 @@ function CopyPopup({ visible, character, onClose }: { visible: boolean; characte
       onRequestClose={close}
       buttons={[
         { label: 'Cancel', onPress: close },
-        { label: 'Copy', onPress: copy, disabled: chosen.size === 0 }
+        { label: 'Copy', onPress: copy, disabled: targets.length === 0 }
       ]}
     >
       <Text kind="body" style={{ marginBottom: 4 }}>{`Copy ${character.name}'s ${count} ${count === 1 ? 'rule' : 'rules'} to:`}</Text>
@@ -235,6 +240,7 @@ function CopyPopup({ visible, character, onClose }: { visible: boolean; characte
             }}
             trackColor={{ false: colors.line, true: colors.accent }}
             thumbColor="#ffffff"
+            {...WEB_THUMB}
           />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text kind="body" tone={line.offered ? 'normal' : 'muted'}>{`${line.character.name} · ${data.job(line.character.job)?.displayName ?? line.character.job}`}</Text>
@@ -259,3 +265,6 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', gap: 8, marginTop: 10 },
   copyLine: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }
 })
+
+/** react-native-web paints the "on" thumb with its own prop; white as on the phone. */
+const WEB_THUMB = { activeThumbColor: '#ffffff' } as object

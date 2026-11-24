@@ -74,7 +74,7 @@ export function refit(step: FightStep, fighter: Combatant): void {
 
   // A fighter that lost or regained the means to attack leaves or rejoins the schedule.
   if (fighter.hp > 0) {
-    const mayCast=fighter.kind==='player' && step.world?.character(fighter.id)?.skillRules.some(r=>r.then.kind==='skill')===true &&
+    const mayCast=fighter.kind==='player' && step.world?.character(fighter.id)?.skillRules.some(r=>r.enabled!==false && r.then.kind==='skill')===true &&
       !Object.keys(fighter.statuses).some(name=>step.data.status(name)?.states.includes('NoCast'))
     if (!canAttack(fighter, step.data) && !mayCast) delete step.enc.next[fighter.id]
     else step.enc.next[fighter.id] ??= firstActionAt(fighter, step.atMs)
