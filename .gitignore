@@ -30,3 +30,8 @@ secrets/
 
 # Local execution logs; owner files are kept untouched and excluded from commits explicitly.
 .superpowers-*.log
+
+# Environment files (Expo reads apps/mobile/.env); never commit them.
+.env
+.env.*
+!.env.example
