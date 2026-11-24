@@ -44,12 +44,14 @@ describe('Wizard reference skills',()=>{
     at(f,150)
     expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage:1200,hits:12,atMs:150})
   })
-  it('Vermilion 10 retains ten displayed hits per 1250ms wave with a 280-percent total',()=>{
+  it('Vermilion 10 lands four 1250ms waves from the first unit-timer pass, ten displayed hits and 280 percent each (skill.cpp:6766-6771, review H4)',()=>{
     const f=fixed();f.player.matkMin=f.player.matkMax=101;f.step.rng={...f.step.rng,chance:()=>false}
     skillHandler(85)!.use({...f.context('WZ_VERMILION',10),rng:f.step.rng})
-    for(const ms of [1250,2500,3750])at(f,ms)
-    expect(f.step.events!.filter(e=>e.kind==='skillDamage').map(e=>e.damage)).toEqual([280,280,280])
-    expect(f.step.events!.filter(e=>e.kind==='skillDamage').map(e=>e.hits)).toEqual([10,10,10])
+    for(const ms of [100,1350,2600,3850,4000])at(f,ms)
+    const waves=f.step.events!.filter(e=>e.kind==='skillDamage')
+    expect(waves.map(e=>e.atMs)).toEqual([100,1350,2600,3850])
+    expect(waves.map(e=>e.damage)).toEqual([280,280,280,280])
+    expect(waves.map(e=>e.hits)).toEqual([10,10,10,10])
   })
   it.each([[1,1,130],[5,25,250]])('Water Ball %i uses its layout count and 150ms projectile spacing',(level,count,damage)=>{
     const f=fixed();skillHandler(86)!.use(f.context('WZ_WATERBALL',level))

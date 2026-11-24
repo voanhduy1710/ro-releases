@@ -43,8 +43,9 @@ describe('generic skill families',()=>{
     const ctx=f.context('WZ_STORMGUST',1)
     groundDamageSkill(ctx.skill.id,{ratio:()=>140})
     skillHandler(ctx.skill.id)!.use(ctx)
-    expect(f.enc.zones![0]).toMatchObject({nextTickAtMs:450,endsAtMs:4600})
-    for(let at=450;at<=4500;at+=450){f.step.atMs=at;f.enc.nowMs=at;tickZonesAt(f.step)}
+    // First pass of the 100 ms unit timer, then every 450 ms (skill.cpp:55, 6766-6771): 100 .. 4150, ten pulses.
+    expect(f.enc.zones![0]).toMatchObject({nextTickAtMs:100,endsAtMs:4600})
+    for(let at=100;at<=4150;at+=450){f.step.atMs=at;f.enc.nowMs=at;tickZonesAt(f.step)}
     const hits=f.step.events!.filter(e=>e.kind==='skillDamage')
     expect(hits).toHaveLength(10)
     expect(hits.map(e=>e.damage)).toEqual(Array(10).fill(140))

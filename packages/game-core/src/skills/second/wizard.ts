@@ -32,7 +32,8 @@ registerSkill(81,{usableOn:caster=>hasStatus(caster,'Sight'),use(ctx){
   for(const target of enemiesOf(ctx))if(magicHit(ctx,target,{ratioPercent:100+20*ctx.level})>0)knockBack(ctx.step,target,skillLevel(ctx.skill.knockback,ctx.level) ?? 0)
 }})
 // ref: meteorstorm.cpp:16-23,25-34. Abstract meteors cover all enemies, at the imported interval/count.
-groundDamageSkill(83,{ratio:()=>100,inflict:{status:'Stun',ratePer10000:level=>3*level*100}})
+// Meteors land at the end of their unit, not on its first pass (skill.cpp:12419-12437): kept after the interval.
+groundDamageSkill(83,{ratio:()=>100,inflict:{status:'Stun',ratePer10000:level=>3*level*100},firstPulseAfterInterval:true})
 // ref: jupitelthunder.cpp:10-13; skill.cpp:3775-3780. Direct delayed hits are not terrain zones for LP.
 registerZone(84,{tick(ctx){
   if(ctx.target!==null&&ctx.target.hp>0&&ctx.caster.hp>0){delayActor(ctx);if(magicHit(ctx,ctx.target,{ratioPercent:100})>0)knockBack(ctx.step,ctx.target,skillLevel(ctx.skill.knockback,ctx.level) ?? 0)}

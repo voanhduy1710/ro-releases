@@ -5,7 +5,7 @@
 - ✅ H1 negative skill range -> abs (pipeline.ts:120; skill.cpp:330-334) — Asura 2 cells, Double Strafe 9; evidence doc corrected
 - ✅ H2 Shield Chain max(100, rnd(100, 7*weight/100 + (lv+refine)^2)) bonus; fix the test expecting 700 — Buckler +7 lv5: 1200..1630; with M6 +20 hit after the cap (same commit, same code path)
 - ✅ H3 after-cast delay: players max(time,0), monsters fixed 100 — also negative delay + amotion (:10397)
-- H4 Lord of Vermilion 4 waves (generic.ts:64)
+- ✅ H4 Lord of Vermilion 4 waves (generic.ts:64) — first pulse on the 100 ms unit-timer pass (100/1350/2600/3850); Thunderstorm, Heaven's Drive still 1 pulse, Storm Gust (own placement) still 10; Meteor kept after the interval (lands at unit end)
 - H5 Auto Spell rolls on every attack (sage.ts:40; battle.cpp:7489)
 - H6 Dispell on bosses per reference (sage.ts:73)
 - H7 Mistress / Into the Abyss gemstone rule (pipeline.ts:178,301)
