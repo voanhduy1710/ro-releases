@@ -75,17 +75,22 @@ export function castMsOf(caster: Combatant, skill: Skill, level: number): number
 }
 
 /**
- * After-cast delay of this caster (`skill_delayfix`, skill.cpp:10385-10486): the skill's own, straight from the
- * data - DEX and AGI do not shorten it (`delay_dependon_dex: no`, skill.conf:20-21) - scaled by the gear's delay
- * bonus, which can take off 100% at most.
+ * After-cast delay of this caster (`skill_delayfix`, skill.cpp:10385-10493). A monster's is always
+ * `min_skill_delay_limit` (100 ms), whatever the data says (`no_skill_delay: 2`, conf/battle/skill.conf:48,
+ * skill.cpp:10392-10393). A player's is the skill's own, straight from the data - DEX and AGI do not shorten it
+ * (`delay_dependon_dex: no`, skill.conf:20-21); a negative value is added to the attack motion (:10397) - scaled by
+ * the gear's delay bonus, which can take off 100% at most, and never below 0 (:10493). The 100 ms floor belongs to
+ * the next cast's start (`freeAt`, unit.cpp:1983), not here.
  */
 export function afterCastDelayMs(caster: Combatant, skill: Skill, level: number): number {
+  if (caster.kind === 'monster') return MIN_SKILL_DELAY_MS
   let time = skillLevel(skill.afterCastDelay,level) ?? 0
+  if (time < 0) time = -time + caster.attackMotionMs
   if (caster.kind === 'player') {
     const change = bonusValue(caster.bonuses, 'skillDelayPercent') - (statusValue(caster,'Poembragi',1) ?? 0)
     if (change !== 0) time *= Math.fround(1 - Math.fround(Math.min(-change, 100) / 100))
   }
-  return Math.max(Math.trunc(time), MIN_SKILL_DELAY_MS)
+  return Math.max(Math.trunc(time), 0)
 }
 
 /** What one use costs, straight from `skills.json` (`Skill.requires`). */

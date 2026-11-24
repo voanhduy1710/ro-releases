@@ -137,7 +137,15 @@ describe('stage 5 skill pipeline',()=>{
     expect(castMsOf(player,gust,10)).toBe(4462)
     expect(afterCastDelayMs(player,gust,10)).toBe(3000)
     player.statuses={...player.statuses,Poembragi:{endsAtMs:10000,level:1,vals:[100,100]}}
-    expect(afterCastDelayMs(player,gust,10)).toBe(100)
+    // max((int32)time, 0) (skill.cpp:10493): a full reduction leaves no delay; 100 ms is the cast-start floor.
+    expect(afterCastDelayMs(player,gust,10)).toBe(0)
+  })
+  it('gives monsters a fixed 100 ms delay and adds a negative delay to the attack motion (skill.cpp:10392-10397, review H3)',()=>{
+    const {player,step}=statusFight()
+    const gust=step.data.skillByName('WZ_STORMGUST')!
+    expect(afterCastDelayMs({...player,kind:'monster'},gust,10)).toBe(100)
+    player.attackMotionMs=432
+    expect(afterCastDelayMs(player,{...gust,afterCastDelay:[-300]},1)).toBe(732)
   })
   it('blocks casts under NoCast states even if a skill rule is always true',()=>{
     const f=fixture('MG_FIREBOLT')
