@@ -115,3 +115,16 @@ describe('dyes (stage 6 Task 8)', () => {
     expect([...dyePixels(base, mask, new Uint8Array(256 * 4))]).toEqual([...base])
   })
 })
+
+describe('fight backdrops (stage 6 Task 9)', () => {
+  it('asks for a backdrop only when a scene wants it, and answers null for a map without one', () => {
+    let asked = 0
+    const index = createAssetIndex({ ...assets, backgrounds: { prt_fild08: () => (asked++, 4242) } })
+    expect(asked).toBe(0)
+    expect(index.background('prt_fild08')).toBe(4242)
+    expect(asked).toBe(1)
+    expect(index.background('prontera')).toBeNull()
+    expect(index.background('constructor')).toBeNull()
+    expect(createAssetIndex(assets).background('prt_fild08')).toBeNull()
+  })
+})

@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "iconv-lite": "^0.7.3",
+    "jpeg-js": "0.4.4",
     "pngjs": "^7.0.0"
   },
   "devDependencies": {

@@ -461,17 +461,34 @@ by this task's commit, is the game and app half.
 
 ### Task 9: Fight backgrounds
 
-**Files:** `tools/asset-extract/src/backgrounds/`, `apps/mobile/src/fight/Background.tsx`.
+**Checked against the repo on 2026-11-25 (plan corrected in place).** Nothing existed: the scene drew
+`backgroundFor(map, inTown)`'s plain colour. Paths corrected: the app has no `src/fight/`; the component is
+`apps/mobile/src/screens/fight/Background.tsx`.
 
-**Produces:** `assets-out/backgrounds/<map>.jpg` for every map a party can fight on, through `manifest.json`; the
-fight scene draws it behind the monsters and falls back to stage 3's plain colour when a map has none.
+**Files:** `tools/asset-extract/src/backgrounds/{gnd.ts,gat.ts,ground.ts,extract.ts}` (+ test), `jpeg-js` in the
+extractor; `apps/mobile/scripts/copy-game-assets.mjs`, `src/data/asset-lookup.ts`,
+`src/screens/fight/{Background.tsx,FightScene.tsx}`.
 
-- [ ] Spike (one day, contract A7): for `prt_fild08`, `pay_dun00` and `gl_knt02`, produce (a) a still rendered
-  from the map's ground and texture files, top-down at a fixed angle, (b) the client's loading-screen art, (c) the
-  minimap picture enlarged. Show the nine pictures to the owner (Needs the owner 3).
-- [ ] Build the chosen method for all maps with spawns; report maps without a picture.
-- [ ] Test: every map in `spawns.json` has a manifest entry or is in the gap report; a missing file draws the
-  plain colour.
+**Produces:** `assets-out/backgrounds/<map>.jpg` (480 × 336, quality 80, about 24 MB for all) for every map with
+spawns, listed in `manifest.json` under `backgrounds`; maps without a ground file go to `gap-report.json`. The
+client's `data\resnametable.txt` aliases are followed (`pvp_n_8-1` draws `prt_maze02`, `new_1-3` draws
+`new_zone03`). Coverage: **343 of 343**. The scene draws the picture behind the sprites (`resizeMode="cover"`) and
+keeps stage 3's plain colour underneath for a map without one or a picture that fails to load. Towns with spawns
+(Prontera) get one too, shown while a party travels from there.
+
+- [x] Spike (contract A7) on `prt_fild08`, `pay_dun00`, `gl_knt02`; pictures in `assets-out/backgrounds-spike/`
+  (not committed):
+  (a) the ground drawn straight from above from the `.gnd` (textures + lightmaps; no models, water or heights);
+  (b) loading screens: **correction**, the client has 12 generic `loading00-11.jpg` (character art with the
+  Gravity logo), none per map, so (b) cannot give a map its own backdrop;
+  (c) the minimap: a flat grey walk/wall schematic, not usable as a backdrop.
+  Builder's pick: (a). The owner still confirms (Needs the owner 3); switching later only changes the extractor.
+- [x] Built (a) for all maps with spawns: the 20 × 14 ground-cell window with the most walkable `.gat` cells (rAthena
+  `map.cpp:3285-3292`), so dungeons show floor, not the void around them.
+- [x] Tests: GND / GAT parsing, drawing and window choice on made-up files; aliases; every wanted map is drawn or a
+  gap (made-up archive, and the real `assets-out` manifest when present); the three spike maps plus an alias from
+  the real client (skipped without it); the lookup asks for a picture only when drawn; a map without one draws
+  nothing over the plain colour.
 
 ### Task 10: Integration and release 0.4.0
 
@@ -508,6 +525,7 @@ Names are the ones the stage 2–5 plans use as written on 2026-11-20. The last 
 3. **Mercenary contracts are 30 minutes**, which is exactly the kind of chore the design forbids; solved by
    automatic renewal anywhere, which departs from RO (the scroll is bought in town).
 4. **Contract A7** on backgrounds ("one still per map, if practical") cannot be judged before the spike; Task 9
-   is written so the fallback is the plan and the render is the bonus.
+   is written so the fallback is the plan and the render is the bonus. **Result (2026-11-25):** the render won;
+   the loading-screen fallback turned out not to be per map at all (see Task 9).
 5. **Part B** lists "Pets" as one task; it is split into the companion base and pets, and the seven skills stage 5
    held back are spread over Tasks 1, 5 and 7.

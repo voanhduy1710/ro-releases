@@ -150,6 +150,14 @@ const skillIcons = Object.entries(manifest.ui.skillIcons).map(([aegisName, e]) =
   return [aegisName, req(e.file)]
 })
 
+// Fight backdrops (stage 6 Task 9), one JPEG per map with spawns; absent until `pnpm assets:extract backgrounds`.
+// Each is a function, so the asset is only registered when a scene asks for it (and Node-run tests, which cannot
+// load a .jpg, never touch it).
+const backgrounds = Object.entries(manifest.backgrounds ?? {}).map(([map, e]) => {
+  copy(e.file)
+  return [map, `() => ${req(e.file)}`]
+})
+
 // The map-name table comes from `pnpm assets:extract tables`; until it has been run the app shows internal names.
 const tablePath = join(sourceDir, 'tables/map-names.json')
 mkdirSync(join(targetDir, 'tables'), { recursive: true })
@@ -169,6 +177,7 @@ section('headDyes', headDyes)
 section('items', items)
 section('ui', ui)
 section('skillIcons', skillIcons)
+section('backgrounds', backgrounds)
 lines.push(`  mapNames: ${req('tables/map-names.json')}`)
 lines.push('}')
 writeFileSync(join(targetDir, 'asset-index.generated.ts'), lines.join('\n') + '\n')
@@ -184,5 +193,5 @@ function sizeOf(dir) {
 const mb = (bytes) => (bytes / 1024 / 1024).toFixed(1)
 console.log(
   `Copied ${copied.size} files to ${targetDir}: ${monsters.length} monster names, ${bodies.length} bodies, ` +
-    `${heads.length} heads (${bodyDyes.length} bodies and ${headDyes.length} heads with dyes), ${items.length} item icons, ${ui.length} UI pieces, ${skillIcons.length} skill icons, ${mb(sizeOf(targetDir))} MB`
+    `${heads.length} heads (${bodyDyes.length} bodies and ${headDyes.length} heads with dyes), ${items.length} item icons, ${ui.length} UI pieces, ${skillIcons.length} skill icons, ${backgrounds.length} backgrounds, ${mb(sizeOf(targetDir))} MB`
 )

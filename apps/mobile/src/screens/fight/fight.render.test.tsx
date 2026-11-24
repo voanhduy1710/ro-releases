@@ -29,6 +29,7 @@ vi.mock('../../data/asset-index.ts', () => ({
     itemIcon: () => null,
     skillIcon: () => null,
     uiPiece: (name: string) => ({ source: { uri: `https://assets.invalid/${name}.png` }, width: 4, height: 4 }),
+    background: () => null,
     mapDisplayName: (map: string) => map
   }
 }))

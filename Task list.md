@@ -6,9 +6,9 @@
 - ✅ L3 rule edit keeps target / selectedSkillId — e4867a1
 - ✅ R4 held-out drift seeds: confirm drift fix, report numbers, no tuning — 8 h L30 seeds 101-200: exp +2.3%, kills +4.7%, wipes 4.76/4.75, held 0.86/0.84; 2 h seeds 21-40: pay_dun00 L30 exp 2.8% kills 1.5%, L40 3.1%/1.1%, prt_fild08 0.1%/1.0%; 8 h L40 seeds 21-40 exp -5.6% kills -3.7%; all pass unchanged limits
 - ✅ Stage 6 Task 8: fallback art from Trinity.grf + hair/clothes dyes (reuse tools/asset-extract; no client files committed) — extractor side was Codex's (03392ae, 3486fbc, ac259a5); setLook + clothesColor + Look card + dyed sprites in this commit; standard dyes only; app copies head styles 1-31 only (web EMFILE otherwise)
-- Stage 6 Task 9: fight backgrounds
-- Check each plan task against what exists; correct plan in place; skip release tasks
-- Typecheck + pnpm test after each, Sonnet review per task, web screenshots for 4-5 into assets-out, report after 3 and 5
+- ✅ Stage 6 Task 9: fight backgrounds — ground drawn top-down from .gnd/.gat for 343/343 spawn maps (24 MB JPEG), Background.tsx with plain-colour fallback; ⚠️ owner still confirms method (a) over (b)/(c) (Needs the owner 3; loading art is not per map, minimap is a schematic)
+- ✅ Check each plan task against what exists; correct plan in place; skip release tasks — Tasks 8 and 9 corrected; stage 4 T12, stage 6 T10, stage 7 T6 skipped (owner's Android setup)
+- ✅ Typecheck + pnpm test after each, Sonnet review per task, web screenshots for 4-5 into assets-out, report after 3 and 5 — 278 files green; screenshots assets-out/stage6-task8-*.png, stage6-task9-*.png; spike pictures assets-out/backgrounds-spike/
 
 ## 2026-11-25 — "fix R1-R3 and cheap lows from the s5-fixes-merge review" (coordinator)
 

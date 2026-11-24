@@ -22,7 +22,7 @@ vi.mock('../../data/asset-index.ts', () => ({
     itemIcon: () => null,
     skillIcon: () => null,
     uiPiece: (name: string) => ({ source: { uri: `https://assets.invalid/${name}.png` }, width: 4, height: 4 }),
-    mapDisplayName: (map: string) => (map === 'prontera' ? 'Prontera' : map)
+    background: () => null, mapDisplayName: (map: string) => (map === 'prontera' ? 'Prontera' : map)
   }
 }))
 vi.mock('../../ui/art.tsx', async () => ({
