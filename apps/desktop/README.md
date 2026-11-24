@@ -96,3 +96,20 @@ and prints PASS/FAIL per check (exit code 1 on any FAIL):
 
 `dev/hello` is a throw-away page (an `index.html` and an 8-byte `tiny.wasm`) to prove the protocol and window
 without the web export.
+
+### Devtools in the packaged exe
+
+A packaged exe refuses to start (exit code 3, before any window or save is touched) when it is given
+`--remote-debugging-port`, `--remote-debugging-pipe`, `--inspect`, `--auto-open-devtools-for-tabs` or another switch
+in `src/devtools-guard.ts`, and its window has devtools off. Chromium may open the debugging port before app code
+runs, which is why it exits instead of only removing the switch. To make a build that keeps them (for a play-test
+driven over the debugging port), build with the env var set; never ship that build:
+
+```sh
+RO_IDLE_ALLOW_DEVTOOLS=1 pnpm desktop:build            # devtools build
+pnpm desktop:build                                      # normal build (devtools off)
+pnpm --filter @ro-idle/desktop check:devtools           # proves it on release/win-unpacked: every switch refused, port never answers
+pnpm --filter @ro-idle/desktop check:devtools -- --expect=allowed   # for a devtools build: the port answers
+```
+
+An unpackaged run (`pnpm --filter @ro-idle/desktop start`, the smoke script) is development and keeps devtools.

@@ -1,0 +1,54 @@
+/**
+ * Devtools switches in the packaged exe. Chromium and Node read these from the command line on their own; anyone who
+ * can start the exe could otherwise attach a debugger to the game (and read the update token in main.js, or change
+ * the save). The fuses turn Node's --inspect off; this covers Chromium's remote debugging and devtools switches.
+ *
+ * A packaged build honours none of them unless it was built with RO_IDLE_ALLOW_DEVTOOLS=1 (scripts/build.mjs puts
+ * that into main.js as __RO_IDLE_ALLOW_DEVTOOLS__). An unpackaged run (`pnpm --filter @ro-idle/desktop start`) is
+ * development and keeps them.
+ */
+
+/** Command-line switches that open the app to a debugger or to devtools. Lower case, without the leading dashes. */
+export const DEVTOOLS_SWITCHES: readonly string[] = [
+  'remote-debugging-port',
+  'remote-debugging-pipe',
+  'remote-debugging-address',
+  'remote-debugging-io-pipes',
+  'remote-allow-origins',
+  'auto-open-devtools-for-tabs',
+  'inspect',
+  'inspect-brk',
+  'inspect-port',
+  'inspect-publish-uid',
+  'debug',
+  'debug-brk',
+  'js-flags'
+]
+
+/** The devtools switches present in `argv` (names only, each once, in DEVTOOLS_SWITCHES order). */
+export function devtoolsSwitchesIn(argv: readonly string[]): string[] {
+  const present = new Set<string>()
+  for (const arg of argv) {
+    const match = /^--?([A-Za-z0-9-]+)(=.*)?$/.exec(arg)
+    if (match?.[1] !== undefined) present.add(match[1].toLowerCase())
+  }
+  return DEVTOOLS_SWITCHES.filter((name) => present.has(name))
+}
+
+/** Whether this run may use devtools: always in development, in a packaged build only when built to allow it. */
+export function devtoolsAllowed(input: { isPackaged: boolean; builtWithDevtools: boolean }): boolean {
+  return !input.isPackaged || input.builtWithDevtools
+}
+
+export type DevtoolsDecision = { kind: 'allow' } | { kind: 'refuse'; switches: string[] }
+
+/**
+ * What to do with this start. A packaged build without the build flag refuses to run when a devtools switch was
+ * passed: Chromium may already have opened the debugging port by the time app code runs, so removing the switch is
+ * not enough; exiting at once closes it. Without such a switch, or when devtools are allowed, it runs.
+ */
+export function devtoolsDecision(input: { isPackaged: boolean; builtWithDevtools: boolean; argv: readonly string[] }): DevtoolsDecision {
+  if (devtoolsAllowed(input)) return { kind: 'allow' }
+  const switches = devtoolsSwitchesIn(input.argv)
+  return switches.length === 0 ? { kind: 'allow' } : { kind: 'refuse', switches }
+}

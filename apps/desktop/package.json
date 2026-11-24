@@ -8,6 +8,7 @@
     "build": "node scripts/build.mjs",
     "start": "node scripts/build.mjs && electron .",
     "smoke": "node scripts/build.mjs && node scripts/smoke.mjs",
+    "check:devtools": "node scripts/check-packaged-devtools.mjs",
     "package": "electron-builder --config electron-builder.config.cjs --win nsis --x64 --publish never",
     "typecheck": "tsc -p tsconfig.json"
   },
