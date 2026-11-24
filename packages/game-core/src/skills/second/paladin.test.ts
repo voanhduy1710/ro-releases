@@ -8,6 +8,7 @@ import {placeZone,tickZonesAt} from '../zones.ts'
 import {tickStatusesAt,hasStatus,applyStatus} from '../../statuses/engine.ts'
 import {playerFighter} from '../../engine/fighter.ts'
 import './paladin.ts'
+import {beginSkill} from '../pipeline.ts'
 
 function fixed(){
   const f=skillTest({job:'Paladin',stats:{dex:150},target:{mobId:null,hp:100000,maxHp:100000,def:0,def2:0,mdef:0,mdef2:0,flee:0,element:'Neutral',size:'Medium'}})
@@ -29,6 +30,23 @@ function gospel(positive:number,negative=0){
 function pulse(f:ReturnType<typeof gospel>){f.step.atMs=10000;f.enc.nowMs=10000;tickStatusesAt(f.step);tickZonesAt(f.step)}
 
 describe('Paladin reference skills',()=>{
+  it('cancels the caster Gospel for no SP, even below its casting cost (battlechant.cpp:17-22)',()=>{
+    const f=skillTest({job:'Paladin',stats:{dex:150},skills:{PA_GOSPEL:10}})
+    const ch=f.draft.state.characters.c1!
+    f.player.statuses={Gospel:{level:10,endsAtMs:100000,vals:[1]}}
+    f.player.sp=0
+    beginSkill(f.step,f.player,ch,{kind:'skill',skillId:369,level:10,target:'self'})
+    expect(hasStatus(f.player,'Gospel')).toBe(false)
+    expect(f.player.sp).toBe(0)
+    expect(f.step.events!.find(e=>e.kind==='skillUsed')).toMatchObject({skillId:369,sp:0})
+  })
+  it('replaces enemy Gospel with the caster Gospel instead of toggling off (battlechant.cpp:28-30)',()=>{
+    const f=fixed()
+    f.player.statuses={Gospel:{level:1,endsAtMs:100000,vals:[0]}}
+    skillHandler(369)!.use(f.context('PA_GOSPEL',10))
+    expect(f.player.statuses.Gospel?.vals).toEqual([1])
+    expect(f.enc.zones!.map(z=>z.skillId)).toEqual([369])
+  })
   it.each([[1,800,81],[5,2000,61]])('Pressure %i ignores cell/status protection and drains current SP',(level,expected,sp)=>{
     const f=fixed(),ctx=f.context('PA_PRESSURE',level)
     f.monster.sp=101;f.monster.def=100;f.monster.mdef=100

@@ -8,6 +8,7 @@ import {registerZone,placeZone,allowUnitHit} from '../zones.ts'
 import type {Combatant} from '../../state/types.ts'
 import type {Rng} from '../../rng.ts'
 import '../../statuses/jobs/paladin.ts'
+import {statusEntry} from '../../statuses/registry.ts'
 
 // ref: battle.cpp:6428-6429; gloriadomini.cpp:29-34; status.cpp:1896-1933 (current SP, at least one).
 registerSkill(367,{use(ctx){
@@ -76,7 +77,7 @@ registerZone(369,{tick(ctx){
 },end(ctx){if(hasStatus(ctx.caster,'Gospel'))endStatuses(ctx.step,ctx.caster,['Gospel'])}})
 // ref: battlechant.cpp:17-30; status.cpp:11369-11375 clears the caster's ordinary buffs/debuffs.
 registerSkill(369,{use(ctx){
-  if(hasStatus(ctx.caster,'Gospel')){endStatuses(ctx.step,ctx.caster,['Gospel']);return}
+  if(statusEntry(ctx.caster.statuses,'Gospel')?.[1].vals?.[0]===1){endStatuses(ctx.step,ctx.caster,['Gospel']);return}
   const zone=placeZone(ctx.step,{skillId:369,level:ctx.level,ownerId:ctx.caster.id,side:'both',covers:'all',targetId:null,row:null,
     endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 60000),tickMs:ctx.skill.unit?.intervalMs ?? 10000,nextTickAtMs:ctx.nowMs+(ctx.skill.unit?.intervalMs ?? 10000),hitsLeft:null})
   if(zone===null)return

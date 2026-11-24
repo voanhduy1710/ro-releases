@@ -95,6 +95,8 @@ export function afterCastDelayMs(caster: Combatant, skill: Skill, level: number)
 
 /** What one use costs, straight from `skills.json` (`Skill.requires`). */
 export function skillCost(skill: Skill, level: number, caster?: Combatant): { sp: number; hp: number; zeny: number } {
+  // battlechant.cpp:17-22: cancelling one's own Gospel sets SKILL_NOCONSUME_REQ.
+  if(skill.id===369&&caster!==undefined&&statusValue(caster,'Gospel',0)===1)return {sp:0,hp:0,zeny:0}
   // skill_get_requirement caps actual costs, unlike the extrapolating metadata getters (skill.cpp:9757).
   const at = Math.min(level,13) - 1
   let sp=skill.requires.spCost[at] ?? 0,hp=skill.requires.hpCost[at] ?? 0
