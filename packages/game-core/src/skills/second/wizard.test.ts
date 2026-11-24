@@ -29,11 +29,13 @@ describe('Wizard reference skills',()=>{
     expect(hasStatus(f.player,'Sight')).toBe(false)
     expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage})
   })
-  it('Meteor Storm 10 schedules seven meteors with five hits each',()=>{
+  it('Meteor Storm 10 drops seven meteors at 700 + 1000(i-1) ms with five hits each (skill.cpp:12436-12437)',()=>{
     const f=fixed();f.step.rng={...f.step.rng,chance:()=>false}
     skillHandler(83)!.use({...f.context('WZ_METEOR',10),rng:f.step.rng})
-    for(let ms=1000;ms<=7000;ms+=1000)at(f,ms)
-    expect(f.step.events!.filter(e=>e.kind==='skillDamage').map(e=>e.damage)).toEqual(Array(7).fill(500))
+    for(let ms=700;ms<=7000;ms+=100)at(f,ms)
+    const meteors=f.step.events!.filter(e=>e.kind==='skillDamage')
+    expect(meteors.map(e=>e.damage)).toEqual(Array(7).fill(500))
+    expect(meteors.map(e=>e.atMs)).toEqual([700,1700,2700,3700,4700,5700,6700])
     expect(f.enc.zones).toEqual([])
   })
   it('Jupitel Thunder 10 hits twelve times after 150ms, and Land Protector does not cancel that direct hit',()=>{

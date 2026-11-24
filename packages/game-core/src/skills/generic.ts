@@ -60,7 +60,7 @@ export function statusSkill(skillId:number,options:{status?:string;on?:'self'|'t
  */
 const SKILL_UNIT_TIMER_MS=100
 
-export function groundDamageSkill(skillId:number,options:RatioOptions & {side?:'monsters'|'both';firstPulseAfterInterval?:boolean}):void {
+export function groundDamageSkill(skillId:number,options:RatioOptions & {side?:'monsters'|'both';firstPulseMs?:number}):void {
   registerZone(skillId,{tick(ctx){
     // A pulse retains its database hit count (Meteor, Vermilion and short Thunderstorm bursts differ).
     for(const target of enemiesOf(ctx)) if(allowUnitHit(ctx,target))ratioHit(ctx,target,options)
@@ -70,7 +70,7 @@ export function groundDamageSkill(skillId:number,options:RatioOptions & {side?:'
     if(interval===undefined||interval<=0) return
     const side=options.side==='both'?'both':ctx.enc.players.includes(ctx.caster)?'monsters':'party'
     placeZone(ctx.step,{skillId,level:ctx.level,ownerId:ctx.caster.id,side,covers:'all',targetId:ctx.target?.id ?? null,row:null,
-      endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 0),tickMs:interval,nextTickAtMs:ctx.nowMs+Math.min(options.firstPulseAfterInterval===true?interval:SKILL_UNIT_TIMER_MS,skillLevel(ctx.skill.duration1,ctx.level) ?? interval),hitsLeft:null})
+      endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 0),tickMs:interval,nextTickAtMs:ctx.nowMs+Math.min(options.firstPulseMs ?? SKILL_UNIT_TIMER_MS,skillLevel(ctx.skill.duration1,ctx.level) ?? interval),hitsLeft:null})
   }})
 }
 
