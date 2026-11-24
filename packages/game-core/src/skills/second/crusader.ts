@@ -28,8 +28,9 @@ statusSkill(258)
 registerSkill(251,{use(ctx){
   if(ctx.target===null)return
   const shield=ctx.step.world?.shield?.(ctx.caster.id)
-  const base=ctx.caster.baseAtk+(shield===null||shield===undefined?0:Math.trunc(shield.weight/10)+4*shield.refine)
-  weaponHit(ctx,ctx.target,{ratioPercent:100+30*ctx.level,fixedDamage:base,defenseBeforeRatio:true})
+  const player=ctx.caster.kind==='player'
+  const base=ctx.caster.baseAtk+(!player?ctx.caster.atkMax:shield===null||shield===undefined?0:Math.trunc(shield.weight/10)+4*shield.refine)
+  weaponHit(ctx,ctx.target,{ratioPercent:100+30*ctx.level,fixedDamage:base,defenseBeforeRatio:player})
 }})
 
 const crusader=(fighter:Combatant)=>fighter.job==='Crusader'||fighter.job==='Paladin'

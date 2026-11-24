@@ -23,13 +23,14 @@ registerSkill(368,{use(ctx){applyStatus(ctx.step,ctx.caster,'Sacrifice',{source:
 registerSkill(480,{use(ctx){
   if(ctx.target===null)return
   const shield=ctx.step.world?.shield?.(ctx.caster.id)
-  const base=ctx.caster.baseAtk+(shield===null||shield===undefined?0:Math.trunc(shield.weight/10)+4*shield.refine)
+  const player=ctx.caster.kind==='player'
+  const base=ctx.caster.baseAtk+(!player?ctx.caster.atkMax:shield===null||shield===undefined?0:Math.trunc(shield.weight/10)+4*shield.refine)
   const level=ctx.level
   const constantAddition=ctx.caster.kind!=='player'||shield===null||shield===undefined?undefined:(rng:Rng)=>{
     const bonus=Math.trunc(7*shield.weight/100)+(level+shield.refine)**2
     return Math.max(100,rng.int(Math.min(100,bonus),Math.max(100,bonus)))
   }
-  weaponHit(ctx,ctx.target,{ratioPercent:100+30*ctx.level,fixedDamage:base,defenseBeforeRatio:true,hitAfterCap:20,...(constantAddition===undefined?{}:{constantAddition})})
+  weaponHit(ctx,ctx.target,{ratioPercent:100+30*ctx.level,fixedDamage:base,defenseBeforeRatio:player,hitAfterCap:20,...(constantAddition===undefined?{}:{constantAddition})})
 }})
 
 function status(ctx:SkillContext,target:Combatant,name:string,level:number,durationMs:number,vals?:number[]):void {

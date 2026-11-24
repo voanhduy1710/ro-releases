@@ -16,6 +16,15 @@ function fixed(){
   return f
 }
 describe('Crusader reference skills',()=>{
+  it('monster Shield Boomerang uses base ATK + ATK2 and applies DEF after the ratio (battle.cpp:4075-4076)',()=>{
+    const f=fixed()
+    f.monster.baseAtk=30;f.monster.atkMax=200
+    f.player.def=50;f.player.def2=3;f.player.flee=0
+    const ctx={...f.context('CR_SHIELDBOOMERANG',5),caster:f.monster,target:f.player}
+    skillHandler(251)!.use(ctx)
+    // (30+200)*250/100 = 575; 50% DEF -> 287; player VIT DEF 3 -> 3*3/10 + rnd(0,max(0,9/150-0-1)) + 3/2 = 1 (battle.cpp:4808-4811) -> 286.
+    expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage:286})
+  })
   it('Faith 10 adds 2000 flat HP before percentages and 50 percent Holy resistance',()=>{
     const f=skillTest({job:'Crusader',skills:{CR_TRUST:10}}),ch=f.draft.state.characters.c1!,data=f.step.data,state=f.draft.state
     const plain=computeDerived({...ch,skills:{}},state,data),faith=computeDerived(ch,state,data)

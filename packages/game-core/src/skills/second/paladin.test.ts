@@ -30,6 +30,14 @@ function gospel(positive:number,negative=0){
 function pulse(f:ReturnType<typeof gospel>){f.step.atMs=10000;f.enc.nowMs=10000;tickStatusesAt(f.step);tickZonesAt(f.step)}
 
 describe('Paladin reference skills',()=>{
+  it('monster Shield Chain uses ATK2, without a player shield bonus (battle.cpp:4075-4076)',()=>{
+    const f=fixed()
+    f.monster.baseAtk=30;f.monster.atkMax=200
+    f.player.def=50;f.player.def2=3;f.player.flee=0
+    skillHandler(480)!.use({...f.context('PA_SHIELDCHAIN',5),caster:f.monster,target:f.player})
+    // As Shield Boomerang: (30+200)*250/100 = 575, 50% DEF -> 287, player VIT DEF 3 removes 1 -> 286 per hit, 5 hits.
+    expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage:286*5})
+  })
   it('cancels the caster Gospel for no SP, even below its casting cost (battlechant.cpp:17-22)',()=>{
     const f=skillTest({job:'Paladin',stats:{dex:150},skills:{PA_GOSPEL:10}})
     const ch=f.draft.state.characters.c1!
