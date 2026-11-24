@@ -11,8 +11,8 @@
 - ✅ M: notifications show map code — notify.web uses mapDisplayName ("Payon (payon)"); notify.web.test
 - ✅ M: creation screen to Look B — LookScope lists, screen B background, refusal text tone bad; render test checks the surface; tab bar left as documented
 - ✅ M: tests for the conflict dialogs — conflict-dialog.render.test: Replace dialog (Cancel uploads nothing, Replace uploads over rev 5), offer dialog (Keep uploads nothing, Load replaces with rev 5) — ⚠️ update popup / updates section still without rendered tests
-- Lows where cheap
-- Typecheck + full suite green; one commit each with tests; list fix commits for integration-s5
+- ✅ Lows where cheap — L1 (in H1), L2 tanking only from normal attacks ca33567, L3 noted as builder's call, L4 (in H2), L6 (in M3), L8 .env ignored dca663e — ⚠️ skipped: L5 CSP / redirects, L7, L9 constants, L10 id/code leaks in text, L11 boss level hint, L12 toStrictEqual, L13 key order (insertion order is stable; sorting would change pinned runs); M5 dist outside asar integrity and update UI render tests not done
+- ✅ Typecheck + full suite green; one commit each with tests; list fix commits for integration-s5 — typecheck clean; full suite 206 files / 2042 passed / 3 skipped, 1 wall-clock bench failed only under full load and passes alone; M1+M2 share one commit (same files)
 
 ## 2026-11-24 — "devtools off in exe, stage 5 mockups, owner checklist" (coordinator dispatch)
 
