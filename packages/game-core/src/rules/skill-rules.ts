@@ -75,7 +75,7 @@ export function chooseTurn(
 ): RuleChoice {
   for (const rule of character.skillRules) {
     const action = aimedAction(rule, data)
-    const fits = allyFits(action, actor, data)
+    const fits = allyFits(action, actor, data, encounter)
     const ally = allyFound(rule.when, encounter, fits)
     if (ally === null || !holds(rule.when, actor, encounter)) continue
     const allyId = allyFor(action, ally, encounter, data, fits)
@@ -95,18 +95,19 @@ const ANY_ALLY: AllyFilter = () => true
  * oneself) never goes at its user, and an ally the handler's `usableOn` refuses is passed over, so the rule finds
  * the next ally instead of failing on the first.
  */
-export function allyFits(action: RuleAction, caster: Combatant, data: GameData): AllyFilter {
+export function allyFits(action: RuleAction, caster: Combatant, data: GameData, encounter: Encounter | null = null): AllyFilter {
   if (action.kind !== 'skill' || action.target !== 'ally') return ANY_ALLY
   const noSelf = data.skill(action.skillId)?.flags.includes('NoTargetSelf') ?? false
   const usableOn = skillHandler(action.skillId)?.usableOn
   if (!noSelf && usableOn === undefined) return ANY_ALLY
-  return (ally) => !(noSelf && ally.id === caster.id) && (usableOn === undefined || handlerAllows(usableOn, caster, ally))
+  const enc = encounter ?? undefined
+  return (ally) => !(noSelf && ally.id === caster.id) && (usableOn === undefined || handlerAllows(() => usableOn(caster, ally, enc, action.level, action.selectedSkillId, data)))
 }
 
 /** A throwing `usableOn` lets the ally through: `skillProblem` then meets the throw and disables the skill once. */
-function handlerAllows(usableOn: NonNullable<ReturnType<typeof skillHandler>>['usableOn'] & {}, caster: Combatant, ally: Combatant): boolean {
+function handlerAllows(ask: () => boolean): boolean {
   try {
-    return usableOn(caster, ally)
+    return ask()
   } catch {
     return true
   }
@@ -170,6 +171,8 @@ export function allyFor(action: RuleAction, found: Combatant | undefined, encoun
   }
   if (action.kind !== 'skill' || action.target !== 'ally') return null
   if (found !== undefined) return found.id
+  // A skill for fallen allies (Resurrection) goes at the first dead one it may raise.
+  if (skillHandler(action.skillId)?.fallenAllies === true) return players.find((ally) => ally.hp <= 0)?.id ?? null
   let lowest: Combatant | null = null
   for (const ally of players) {
     if (ally.hp > 0 && (lowest === null || ally.hp * lowest.maxHp < lowest.hp * ally.maxHp)) lowest = ally

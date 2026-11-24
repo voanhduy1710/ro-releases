@@ -8,7 +8,7 @@ import {statusEntry} from '../../statuses/registry.ts'
 import {inheritAll} from '../../statuses/devotion.ts'
 import {placeZone,registerZone} from '../zones.ts'
 import {magicalDamage} from '../../combat/magical.ts'
-import type {Combatant} from '../../state/types.ts'
+import type {Combatant,Encounter} from '../../state/types.ts'
 import '../../statuses/jobs/crusader.ts'
 import './knight.ts'
 
@@ -38,7 +38,9 @@ registerSkill(256,{usableOn:(_caster,target)=>target.kind==='player'&&!crusader(
   if(ctx.target!==null&&ctx.target.kind==='player'&&!crusader(ctx.target))applyStatus(ctx.step,ctx.target,'Providence',{source:ctx.caster,level:ctx.level,durationMs:skillLevel(ctx.skill.duration1,ctx.level) ?? 0,ratePer10000:10000})
 }})
 // ref: swordman/sacrifice.cpp:24-72; devotion_level_difference=15 (battle.cpp defaults).
-registerSkill(255,{usableOn:(caster,target)=>target.kind==='player'&&target.id!==caster.id&&!crusader(target)&&Math.abs(caster.level-target.level)<=15,use(ctx){
+// usableOn also refuses an ally devoted by another Crusader, and a new ally once min(level, 5) are devoted, so a rule
+// does not spend SP on a cast that does nothing (sacrifice.cpp:30-53).
+registerSkill(255,{usableOn:(caster,target,enc,level)=>target.kind==='player'&&target.id!==caster.id&&!crusader(target)&&Math.abs(caster.level-target.level)<=15&&devotionSlotFor(caster,target,enc,level),use(ctx){
   const target=ctx.target
   if(target===null||target.kind!=='player'||target.id===ctx.caster.id||crusader(target)||Math.abs(target.level-ctx.caster.level)>15)return
   const old=statusEntry(target.statuses,'Devotion')?.[1]
@@ -62,3 +64,11 @@ registerSkill(254,{use(ctx){
   placeZone(ctx.step,{skillId:254,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'monsters':'party',covers:'all',targetId:null,row:null,
     endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 950),tickMs:interval,nextTickAtMs:ctx.nowMs+interval,hitsLeft:null})
 }})
+
+/** Room for this ally under the caster's Devotion: not someone else's, and a free slot unless already the caster's. */
+function devotionSlotFor(caster:Combatant,target:Combatant,enc:Encounter|undefined,level:number|undefined):boolean {
+  const old=statusEntry(target.statuses,'Devotion')?.[1]
+  if(old!==undefined)return old.sourceId===caster.id
+  if(enc===undefined||level===undefined)return true
+  return enc.players.filter(f=>statusEntry(f.statuses,'Devotion')?.[1].sourceId===caster.id).length<Math.min(level,5)
+}

@@ -94,4 +94,32 @@ describe('Devotion and Providence go at an ally (stage 4 ally targeting)', () =>
     // A living ally is no target for it.
     expect(skillProblem(characterIn(state, 'c1'), priest, { ...action, target: 'ally' }, enc, data, 0, 'c2')).toBe('wrongTarget')
   })
+
+  it('Devotion passes over an ally devoted by someone else, and new allies once its slots are full (sacrifice.cpp:30-53)', () => {
+    let state = partyOf(CRUSADER, WIZARD, WIZARD)
+    state = play(state, data, { kind: 'setSkillRules', characterId: 'c1', rules: [rule('d', { kind: 'always' }, { kind: 'skill', skillId: DEVOTION, level: 1 })] })
+    const enc = fightOf(state)
+    enc.players[1]!.hp = 1
+    const devoted = { endsAtMs: 99_999, level: 1, sourceId: 'someone', vals: [], nextTickAtMs: null }
+    // c2 is someone else's: the rule goes at c3.
+    enc.players[1]!.statuses = { Devotion: devoted }
+    expect(chooseTurn(characterIn(state, 'c1'), enc.players[0]!, enc, data).allyId).toBe('c3')
+    // c2 is the Crusader's own, filling its one slot at level 1: c2 may be cast again, c3 may not.
+    enc.players[1]!.statuses = { Devotion: { ...devoted, sourceId: 'c1' } }
+    expect(chooseTurn(characterIn(state, 'c1'), enc.players[0]!, enc, data).allyId).toBe('c2')
+    const action = { kind: 'skill' as const, skillId: DEVOTION, level: 1, target: 'ally' as const }
+    expect(skillProblem(characterIn(state, 'c1'), enc.players[0]!, action, enc, data, 0, 'c3')).toBe('wrongTarget')
+  })
+
+  it('a Resurrection rule with no ally condition goes at the dead ally', () => {
+    const RESURRECTION = 54
+    const PRIEST: Build = { job: 'Priest', baseLevel: 70, jobLevel: 40, stats: { int: 60, dex: 40 } }
+    let state = partyOf(PRIEST, WIZARD, CRUSADER)
+    const c1 = characterIn(state, 'c1')
+    state = { ...state, characters: { ...state.characters, c1: { ...c1, carried: { 717: 5 }, skills: { ...c1.skills, [RESURRECTION]: 4 } } } }
+    state = play(state, data, { kind: 'setSkillRules', characterId: 'c1', rules: [rule('r', { kind: 'always' }, { kind: 'skill', skillId: RESURRECTION, level: 4, target: 'ally' })] })
+    const enc = fightOf(state)
+    enc.players[2]!.hp = 0
+    expect(chooseTurn(characterIn(state, 'c1'), enc.players[0]!, enc, data)).toEqual({ action: { kind: 'skill', skillId: RESURRECTION, level: 4, target: 'ally' }, allyId: 'c3' })
+  })
 })

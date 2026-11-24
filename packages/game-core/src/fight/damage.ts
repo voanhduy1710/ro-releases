@@ -71,10 +71,13 @@ function takeHp(step:FightStep,source:Combatant,target:Combatant,amount:number,b
   return taken
 }
 
-/** battle_fix_damage: redirect/reflect already calculated damage, without recursively applying protections. */
-export function fixedHit(step:FightStep,source:Combatant,target:Combatant,amount:number,skillId:number):number {
+/**
+ * battle_fix_damage: redirect/reflect already calculated damage, without recursively applying protections.
+ * `bySkill`: whether the reference passes a skill id to the damage log (default: any `skillId` but 0).
+ */
+export function fixedHit(step:FightStep,source:Combatant,target:Combatant,amount:number,skillId:number,bySkill=skillId!==0):number {
   if(target.hp<=0||amount<=0)return 0
-  const taken=takeHp(step,source,target,amount,skillId!==0)
+  const taken=takeHp(step,source,target,amount,bySkill)
   step.events?.push({kind:'skillDamage',atMs:step.atMs,partyId:step.partyId,sourceId:source.id,targetId:target.id,skillId,outcome:taken>0?'hit':'miss',damage:amount,hits:1,targetHp:target.hp,killed:target.hp<=0})
   if(target.hp<=0)reportDeath(step,target)
   return taken

@@ -49,7 +49,9 @@ registerStatus('Devotion',{
     const protector=ctx.step.enc.players.find(f=>f.id===ctx.status.sourceId&&f.hp>0)
     if(protector===undefined){endStatuses(ctx.step,ctx.self,[ctx.name]);return hit}
     const source=ctx.step.enc.players.concat(ctx.step.enc.monsters).find(f=>f.id===hit.sourceId)
-    if(source!==undefined)fixedHit(ctx.step,source,protector,hit.amount,255)
+    // A redirected normal attack goes to the log as CR_DEVOTION's (battle.cpp:7466), a redirected skill's as id 0
+    // (skill.cpp:3214), which a monster's damage log keeps as tanking (status.cpp:1671).
+    if(source!==undefined)fixedHit(ctx.step,source,protector,hit.amount,255,hit.skillId===null)
     return source===undefined?hit:{...hit,amount:0,blocked:true}
   }
 })
