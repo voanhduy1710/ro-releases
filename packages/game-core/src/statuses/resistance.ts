@@ -93,8 +93,11 @@ export function statusResist(
   // battle.cpp:8604-8607: both default defense rates and maximum natural resistance are 100%.
   percentDef = Math.min(percentDef, 10000)
   fixedDef = Math.min(fixedDef, 10000)
-  // ref: status.cpp:9900-9901; Gospel immunity is added after the cap on natural resistance.
-  percentDef+=(statusEntry(target.statuses,'Scresist')?.[1].level ?? 0)*100
+  // ref: status.cpp:9900-9907; Gospel immunity, else pre-re Siegfried val3, is added after the cap on natural
+  // resistance. Pre-re Siegfried val3 is the unit's val2 = 10 * skill level (skill.cpp:5978,6556; the status.cpp:11093
+  // override is renewal only).
+  const gospel=statusEntry(target.statuses,'Scresist')?.[1],siegfried=statusEntry(target.statuses,'Siegfried')?.[1]
+  percentDef+=(gospel!==undefined?gospel.level:siegfried===undefined?0:siegfried.vals?.[1] ?? 10*siegfried.level)*100
   tickDef ??= percentDef
   if (reduced && !options.noRateDef) {
     ratePer10000 -= Math.trunc(ratePer10000 * percentDef / 10000)

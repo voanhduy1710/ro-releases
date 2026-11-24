@@ -10,6 +10,16 @@ const source: Combatant = {...playerOf(data,'Knight',{}, {baseLevel:50}),stats:{
 const target = (stats: Partial<Stats> = {}, kind: Combatant['kind'] = 'player'): Combatant => ({...source,kind,stats:{...source.stats,...stats},mdef:0,statuses:{}})
 
 describe('pre-renewal status_get_sc_def, status.cpp:9660-9972', () => {
+  it('Siegfried adds val3 resistance after natural caps, unless Gospel resistance is present (:9900-9907)',()=>{
+    const actor=target({vit:20})
+    actor.statuses={Siegfried:{level:5,endsAtMs:10000,vals:[80,50]}}
+    expect(statusResist(source,actor,'Stun',10000,5000)).toEqual({ratePer10000:3000,durationMs:1500})
+    actor.statuses={...actor.statuses,Scresist:{level:10,endsAtMs:10000}}
+    expect(statusResist(source,actor,'Stun',10000,5000)).toEqual({ratePer10000:7000,durationMs:3500})
+    // Without stored vals the pre-re val3 is 10 * level (skill.cpp:5978): level 5 gives the same 50.
+    actor.statuses={Siegfried:{level:5,endsAtMs:10000}}
+    expect(statusResist(source,actor,'Stun',10000,5000)).toEqual({ratePer10000:3000,durationMs:1500})
+  })
   it.each(['Stun','Silence','Bleeding'])('%s uses VIT and fixed LUK after percent reduction (:9681-9710)', (name) => {
     expect(statusResist(source,target({vit:50}),name,10000,5000)).toEqual({ratePer10000:5000,durationMs:2500})
     expect(statusResist(source,target({vit:50,luk:30}),name,10000,5000)).toEqual({ratePer10000:4700,durationMs:2200})
