@@ -1,5 +1,23 @@
 # Task list
 
+## 2026-11-25 — "fix R1-R3 and cheap lows from the s5-fixes-merge review" (coordinator)
+
+- Commit the reviewer's ticked Task list
+- R1 All group aims at an ally meeting every ally condition (skill-rules.ts:120-136); two-ally test
+- R2 setSkillRules copies only validated per-kind condition/action fields; test old/odd data
+- R3 first pulse at the 100 ms pass for Storm Gust, Gravitation, Grand Cross, Gospel, Venom Dust and other ground zones; zone end per reference timers (zones.ts:140)
+- Cheap lows fixed; the rest listed with reasons
+- Typecheck + pnpm test green, per-fix Sonnet review, local commits; report finding -> commit
+
+## 2026-11-25 — "whole-branch Opus review of s5-fixes-merge" (coordinator)
+
+- ✅ Stage 5 findings H1-H7, M1-M9 really fixed + tested vs reference; a1287db conflict resolutions right — all fixed once, merge clean; ⚠️ H4 first pulse only in groundDamageSkill (R3)
+- ✅ Drift fix 608a5f1: sound reason, determinism, catch-up == step-by-step — ⚠️ 8h margin narrow (-12.4% vs 15%), held-out seeds wanted (R4)
+- ✅ Screens: owner decisions, pure game-core edits, save v4, old/unknown rule data loads safely — ⚠️ R1 all-group ally aim, R2 setSkillRules copies unvalidated fields
+- ✅ Contract Part A — pass; minor A2.7 literals (L9)
+- ✅ Typecheck, pnpm test, pnpm bench once; web dev server check (skill tree, skill rules, job change), 0 console errors — 2857 passed / 0 failed, bench 155 passed; ⚠️ both exit 1 from one vitest onTaskUpdate load timeout each
+- ✅ Review to docs/superpowers/plans/2026-11-25-s5-fixes-merge-review.md, commit only that file, report verdict — NEEDS FIXES (R1-R3)
+
 ## 2026-11-25 — "merge codex-fixes into s5-fixes-merge from integration-s5" (coordinator)
 
 - ✅ apps/desktop/ leftover: only ignored build output (dist, release, node_modules), no source → moved to rAthena-leftovers/parallel-claude-desktop
