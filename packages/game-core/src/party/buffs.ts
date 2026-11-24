@@ -101,7 +101,8 @@ function castOnce(
   clock.atMs = landsAtMs + afterCastDelayMs(caster, skill, action.level)
   events?.push({ kind: 'skillUsed', atMs: landsAtMs, partyId: party.id, sourceId: casterId, targetId: target.id, skillId: skill.id, level: action.level, hp: paid.hp, sp: paid.sp })
 
-  const status = { endsAtMs: landsAtMs + (skill.duration1[action.level - 1] ?? 0), level: action.level }
+  // The shape `applyStatus` (statuses/engine.ts) gives these buffs: none has a start hook, a tick or values.
+  const status = { endsAtMs: landsAtMs + (skill.duration1[action.level - 1] ?? 0), level: action.level, sourceId: casterId, vals: [], nextTickAtMs: null }
   const recipients = PARTY_WIDE.has(skill.id) ? fighters.map((fighter) => fighter.id) : [target.id]
   for (const id of recipients) {
     const member = draft.state.characters[id]

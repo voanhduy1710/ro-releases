@@ -12,7 +12,7 @@ import { Window } from '../../ui/Window.tsx'
 import { colors } from '../../ui/theme.ts'
 import { NoticeLine, useNotice } from './notice.tsx'
 import { Stepper } from './Stepper.tsx'
-import { AMOUNT_STEP, carriedRows, MAX_AMOUNT, restockCandidates, restockRows, withAmount, withoutLine } from './stock-lists.ts'
+import { AMOUNT_STEP, carriedRows, MAX_AMOUNT, restockCandidates, restockRows, ruleSuggestions, withAmount, withoutLine } from './stock-lists.ts'
 import { useStateView } from './use-derived.ts'
 
 /** The restock list: what the character carries into the field, topped up in town. Saved through `setRestock`. */
@@ -35,6 +35,7 @@ export function RestockEditor({ character }: { character: Character }) {
   const rows = restockRows(character, data)
   const save = (rules: Character['restock']): boolean => send({ kind: 'setRestock', characterId: character.id, rules })
   const candidates = restockCandidates(character, data)
+  const suggestions = ruleSuggestions(character, data)
   return (
     <View>
       {rows.length === 0 ? (
@@ -61,6 +62,22 @@ export function RestockEditor({ character }: { character: Character }) {
           </View>
         </View>
       ))}
+      {suggestions.length > 0 ? (
+        <View style={{ marginTop: 8 }}>
+          <Text kind="small" tone="muted">
+            What this character's rules use
+          </Text>
+          {suggestions.map((row, index) => (
+            <ListRow
+              key={row.itemId}
+              title={row.name}
+              left={<ItemIcon itemId={row.itemId} name={row.name} />}
+              last={index === suggestions.length - 1}
+              onPress={() => void save(withAmount(character.restock, row.itemId, AMOUNT_STEP))}
+            />
+          ))}
+        </View>
+      ) : null}
       <View style={{ marginTop: 8, alignItems: 'flex-start' }}>
         <Button label="Add item" onPress={() => setAdding(true)} minWidth={110} testID="add-restock" />
       </View>

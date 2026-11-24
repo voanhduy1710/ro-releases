@@ -48,15 +48,18 @@ export function passiveAdjustments(character: Character, job: Job | undefined, w
   const vulture = skills[SKILL.AC_VULTURE] ?? 0
   const dodge = skills[SKILL.TF_MISS] ?? 0
   const carry = skills[SKILL.MC_INCCARRY] ?? 0
-  if (owl === 0 && vulture === 0 && dodge === 0 && carry === 0) return NONE
+  const book=weaponType==='Book'?(skills[274] ?? 0):0
+  // Reference status.cpp:3679-3681,4632-4633; plan makes learned Riding an automatic free Peco.
+  const riding=(skills[63] ?? 0)>0
+  if (owl === 0 && vulture === 0 && dodge === 0 && carry === 0 && !riding && book===0) return NONE
 
   const secondThief = job?.stage === 'second' && job.firstJob === 'Thief'
   return {
     stats: { str: 0, agi: 0, vit: 0, int: 0, dex: owl, luk: 0 },
     hit: vulture,
     flee: dodge * (secondThief ? 4 : 3),
-    aspdRate: 0,
-    maxWeight: 2000 * carry,
+    aspdRate: (riding?500-100*(skills[64] ?? 0):0)-5*book,
+    maxWeight: 2000 * carry+(riding?10000:0),
     attackRange: weaponType === 'Bow' ? vulture : 0
   }
 }

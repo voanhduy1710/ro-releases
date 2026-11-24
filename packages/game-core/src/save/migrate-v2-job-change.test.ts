@@ -50,7 +50,7 @@ describe('fromVersion2: job change fields (stage 5 Task 14)', () => {
     old.version = 2
     for (const party of Object.values<any>(old.parties)) delete party.useKafra
     const state = load(old)
-    expect(state.version).toBe(3)
+    expect(state.version).toBe(4)
     for (const character of Object.values(state.characters)) {
       expect([character.jobChange, character.rebornFrom, character.copiedSkill]).toEqual([null, null, null])
     }

@@ -13,12 +13,14 @@ interface Job {
   name: string
   /** The client's file name for the body sprite, without the gender suffix. */
   sprite: string
+  /** Client palette filename stem, when it differs from the body SPR stem. */
+  palette?: string
   /** Set for jobs that exist for one gender only. */
   only?: Gender
 }
 
 /** Novice, 1st jobs, 2nd jobs and transcendent 2nd jobs. The names are fixed inside the client program. */
-const JOBS: readonly Job[] = [
+export const JOBS: readonly Job[] = [
   { name: 'Novice', sprite: '초보자' },
   { name: 'Swordman', sprite: '검사' },
   { name: 'Mage', sprite: '마법사' },
@@ -42,11 +44,11 @@ const JOBS: readonly Job[] = [
   { name: 'Knight2', sprite: '페코페코_기사' },
   { name: 'Crusader2', sprite: '신페코크루세이더' },
   { name: 'Lord_Knight', sprite: '로드나이트' },
-  { name: 'High_Priest', sprite: '하이프리' },
+  { name: 'High_Priest', sprite: '하이프리', palette: '하이프리스트' },
   { name: 'High_Wizard', sprite: '하이위저드' },
   { name: 'Whitesmith', sprite: '화이트스미스' },
   { name: 'Sniper', sprite: '스나이퍼' },
-  { name: 'Assassin_Cross', sprite: '어쌔신크로스' },
+  { name: 'Assassin_Cross', sprite: '어쌔신크로스', palette: '어세신크로스' },
   { name: 'Paladin', sprite: '팔라딘' },
   { name: 'Champion', sprite: '챔피온' },
   { name: 'Professor', sprite: '프로페서' },
@@ -59,7 +61,7 @@ const JOBS: readonly Job[] = [
 ]
 
 /** Transcendent Novice and 1st jobs look exactly like the normal ones: the client uses the same sprite files. */
-const SAME_LOOK: Record<string, string> = {
+export const SAME_LOOK: Readonly<Record<string, string>> = {
   Novice_High: 'Novice',
   Swordman_High: 'Swordman',
   Mage_High: 'Mage',

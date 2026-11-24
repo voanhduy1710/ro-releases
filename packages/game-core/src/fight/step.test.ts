@@ -7,7 +7,7 @@ import { tuning } from '../tuning.ts'
 import { startEncounter } from './encounter.ts'
 import type { AttackEvent, GameEvent } from './events.ts'
 import { stepEncounter } from './step.ts'
-import { deepFreeze, itemId, monsterOf, playerOf } from './test-kit.ts'
+import { deepFreeze, itemId, monsterOf, playerOf, withoutMobSkills } from './test-kit.ts'
 
 const data = loadTestData()
 const PORING = 1002
@@ -25,8 +25,8 @@ const novice = (): Combatant => playerOf(data, 'Novice', { rightHand: { item: it
 const attacksOf = (events: GameEvent[], sourceId: string): AttackEvent[] =>
   events.filter((e): e is AttackEvent => e.kind === 'attack' && e.sourceId === sourceId)
 
-function fight(players: Combatant[], monsters: Combatant[], seed: number, untilMs = 3_600_000) {
-  return stepEncounter(startEncounter(players, monsters, 0, data), untilMs, createRng(seed), data)
+function fight(players: Combatant[], monsters: Combatant[], seed: number, untilMs = 3_600_000, using = data) {
+  return stepEncounter(startEncounter(players, monsters, 0, using), untilMs, createRng(seed), using)
 }
 
 describe('stepEncounter', () => {
@@ -90,7 +90,8 @@ describe('stepEncounter', () => {
   it('spaces a fighter attacks by its attack delay, the first landing after one attack motion', () => {
     const player = knight()
     const monster = monsterOf(data, ANUBIS)
-    const { events } = fight([player], [monster], 2, 20_000)
+    // Anubis's own skills would come between its blows.
+    const { events } = fight([player], [monster], 2, 20_000, withoutMobSkills(data))
     const gaps = (attacks: AttackEvent[]) => attacks.slice(1).map((a, i) => a.atMs - (attacks[i] as AttackEvent).atMs)
 
     const mine = attacksOf(events, 'c1')
@@ -180,12 +181,14 @@ describe('attackers and damage records', () => {
   })
 
   it('records the damage each character dealt to each monster and took from it', () => {
-    const { encounter, events } = fight([knight()], [monsterOf(data, ANUBIS, 'm1'), monsterOf(data, PORING, 'm2')], 6, 30_000)
+    // Anubis's Sonic Blow (stage 5 Task 12) kills the Knight a little after 13 s; an overkill is shown, not tanked.
+    const { encounter, events } = fight([knight()], [monsterOf(data, ANUBIS, 'm1'), monsterOf(data, PORING, 'm2')], 6, 12_000)
     const monster = encounter.monsters[0] as Combatant
     const player = encounter.players[0] as Combatant
     expect(encounter.damageBy.m1?.c1).toBe(monster.maxHp - monster.hp)
     expect((encounter.tankedBy.m1?.c1 ?? 0) + (encounter.tankedBy.m2?.c1 ?? 0)).toBe(player.maxHp - player.hp)
-    const shown = attacksOf(events, 'm1').reduce((sum, a) => sum + a.damage, 0)
+    const skills = events.filter((e) => e.kind === 'skillDamage' && e.sourceId === 'm1' && e.targetId === 'c1')
+    const shown = attacksOf(events, 'm1').reduce((sum, a) => sum + a.damage, 0) + skills.reduce((sum, e) => sum + (e.kind === 'skillDamage' ? e.damage : 0), 0)
     expect(encounter.tankedBy.m1?.c1).toBe(shown)
   })
 })

@@ -3,6 +3,7 @@ import type { Combatant, Encounter } from '../state/types.ts'
 import { distanceCells } from './approach.ts'
 import { canAttack } from './can-attack.ts'
 import { focusFighter, hasArrived } from './focus.ts'
+import { canBeTargeted } from '../skills/hiding.ts'
 
 export { canAttack }
 
@@ -33,8 +34,33 @@ export function targetOf(enc: Encounter, monster: Combatant): Combatant | null {
  * Whom a fighter attacks: every player the party's focus (`focusTarget`, fight/focus.ts), every monster its own
  * target (`targetOf`).
  */
-export function pickTarget(enc: Encounter, attacker: Combatant): Combatant | null {
-  return isOnPlayerSide(enc, attacker) ? focusFighter(enc) : targetOf(enc, attacker)
+export function pickTarget(enc: Encounter, attacker: Combatant, data?: GameData, area = false): Combatant | null {
+  // Stage 5 (skills/hiding.ts): a hidden fighter or the one who charmed a monster cannot be attacked; the party then
+  // attacks the next monster it can, and a monster whose target hid goes for the first player it can attack.
+  if (isOnPlayerSide(enc, attacker)) {
+    const focus = focusFighter(enc)
+    if (focus === null || targetable(enc, attacker, focus, area, data)) return focus
+    for (const monster of enc.monsters) {
+      if (monster.hp > 0 && hasArrived(monster, enc.nowMs) && targetable(enc, attacker, monster, area, data)) return monster
+    }
+    return null
+  }
+  const target = targetOf(enc, attacker)
+  if (target === null || targetable(enc, attacker, target, area, data)) return target
+  for (const player of enc.players) if (player.hp > 0 && targetable(enc, attacker, player, area, data)) return player
+  return null
+}
+
+/** `canBeTargeted`, at once for the common case of two fighters without any status (it runs before every action). */
+function targetable(enc: Encounter, attacker: Combatant, target: Combatant, area: boolean, data: GameData | undefined): boolean {
+  if (target.hp <= 0) return false
+  if (noStatus(attacker) && noStatus(target)) return true
+  return canBeTargeted(enc, attacker, target, area, data)
+}
+
+function noStatus(fighter: Combatant): boolean {
+  for (const _name in fighter.statuses) return false
+  return true
 }
 
 /**
@@ -56,7 +82,7 @@ export function countAttackers(enc: Encounter, data: GameData, atMs: number = en
 function countSide(enc: Encounter, side: readonly Combatant[], data: GameData, atMs: number, walks: boolean): void {
   for (const attacker of side) {
     if (attacker.hp <= 0 || !canAttack(attacker, data) || !hasArrived(attacker, atMs)) continue
-    const target = pickTarget(enc, attacker)
+    const target = pickTarget(enc, attacker, data)
     if (target === null) continue
     if (walks && !arrived(enc, attacker, atMs, data)) continue
     target.attackersCount++

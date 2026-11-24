@@ -54,6 +54,11 @@ export function writeSprite(
 
   mkdirSync(join(context.outDir, folder), { recursive: true })
   writeFileSync(join(context.outDir, folder, `${name}.png`), sheet.png)
+  if (sheet.indexPng !== undefined) writeFileSync(join(context.outDir, folder, `${name}.indices.png`), sheet.indexPng)
+  if(sheet.basePalette!==undefined&&sheet.json.indexed!==undefined){
+    mkdirSync(join(context.outDir,'palettes'),{recursive:true})
+    writeFileSync(join(context.outDir,sheet.json.indexed.palette),sheet.basePalette)
+  }
   writeFileSync(join(context.outDir, folder, `${name}.json`), JSON.stringify(sheet.json))
 
   const warnings: string[] = []

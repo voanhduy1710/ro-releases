@@ -117,9 +117,12 @@ describe('support skills on allies', () => {
     const start = of(events, 'encounterStart')[0]
     expect(start).toBeDefined()
     const cast = of(events, 'statusStart').filter((e) => e.status === STATUS.blessing)
-    expect(cast[0]).toMatchObject({ id: 'c2', atMs: start?.atMs, level: 10, endsAtMs: (start?.atMs ?? 0) + 240_000 })
+    // The fight starts after the cast's after-cast delay: Blessing has none, so the 100 ms floor of stage 5
+    // (`MIN_SKILL_DELAY_MS`, skills/pipeline.ts).
+    const landsAt = (start?.atMs ?? 0) - 100
+    expect(cast[0]).toMatchObject({ id: 'c2', atMs: landsAt, level: 10, endsAtMs: landsAt + 240_000 })
     expect(cast.filter((e) => e.id === 'c1')).toEqual([])
-    expect(of(events, 'skillUsed')[0]).toMatchObject({ sourceId: 'c1', targetId: 'c2', skillId: SKILL.AL_BLESSING, atMs: start?.atMs })
+    expect(of(events, 'skillUsed')[0]).toMatchObject({ sourceId: 'c1', targetId: 'c2', skillId: SKILL.AL_BLESSING, atMs: landsAt })
     // Blessing 10 costs 64 SP (skill_db), paid between fights.
     expect(characterIn(after, 'c1').sp).toBeLessThan(spBefore)
   })

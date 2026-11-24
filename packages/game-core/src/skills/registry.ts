@@ -22,13 +22,36 @@ export type SkillContext = {
   emit(event: GameEvent): void
   /** The action this use is part of; the pipeline's helpers need it. */
   step: FightStep
+  /** Refund an item cost already paid by this cast; absent in contexts that paid none. */
+  refundItem?(itemId:number,amount:number):void
+  autocast?:boolean
+  repeated?:boolean
+  selectedSkillId?:number
+  /** Spirit spheres this use paid (Finger Offensive hits once per sphere); absent when none were paid. */
+  spheresPaid?:number
+  /** End times of the timed spheres among those paid, soonest first (to give them back unchanged). */
+  spheresPaidEndsAtMs?:number[]
 }
 
 /** The behaviour of one active skill, registered under its id (contract A5). */
 export type SkillHandler = {
   use(ctx: SkillContext): void
-  /** Left out: the skill can be aimed at anyone it is aimed at. Heal says no to a living enemy that is not Undead. */
-  usableOn?(caster: Combatant, target: Combatant): boolean
+  /**
+   * Left out: the skill can be aimed at anyone it is aimed at. Heal says no to a living enemy that is not Undead.
+   * `enc` lets a skill look at the rest of the fight (Resurrection needs a fallen member); `level`, the chosen
+   * `selectedSkillId` (Auto Spell) and `data` (monster immunities) come after it.
+   */
+  usableOn?(caster: Combatant, target: Combatant, enc?: Encounter, level?: number, selectedSkillId?: number, data?: GameData): boolean
+  /** Spheres this use needs and pays, from the listed cost (skill_get_requirement, skill.cpp:9986-10019). */
+  sphereCost?(caster: Combatant, level: number, listed: number): number
+  /** The cast after DEX and gear, before statuses (unit.cpp:2380-2393); 0 casts at once. */
+  castMs?(caster: Combatant, level: number, ms: number): number
+  /** The after-cast delay before gear and Bragi, from the listed one (skill_delayfix, skill.cpp:10401-10413). */
+  delayMs?(caster: Combatant, level: number, listed: number): number
+  /** The cast was cut off when it came to land (skill_castend_id's "Skill failed" path, skill.cpp:5187); nothing was paid. */
+  castFailed?(step: FightStep, caster: Combatant, skill: Skill, level: number): void
+  /** The skill may be aimed at a fallen ally (Resurrection); every other skill aimed at an ally needs a living one. */
+  fallenAllies?: true
 }
 
 const active = new Map<number, SkillHandler>()

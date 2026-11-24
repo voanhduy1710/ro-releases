@@ -7,8 +7,10 @@ import type { Rng } from '../rng.ts'
 import '../skills/all.ts'
 import { aimOf, skillProblem, skillReachCells } from '../skills/pipeline.ts'
 import { skillHandler } from '../skills/registry.ts'
+import { copiedLevel } from '../skills/plagiarism.ts'
 import type { Character, Combatant, Encounter, RuleAction, RuleCondition, SkillRule } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
+import {statusBlocks} from '../statuses/engine.ts'
 
 /**
  * The character's "when to do what" list (design 6.2). Stage 3 has the small form: own HP and SP, the number of
@@ -22,6 +24,7 @@ const HEAL_PREVIEW: Rng = { next: () => 0, int: (_min, max) => max, chance: (rat
 
 /** What the chooser may count on besides the character and the fight. */
 export type RuleMeans = {
+  onSkillFailure?:(skillId:number)=>void
   /** Zeny in the purse, for skills that cost it. */
   zeny: number
   /** False once the character has used its items for this turn. */
@@ -59,7 +62,9 @@ export type RuleChoice = { action: RuleAction; allyId: string | null }
  * `allyLacksStatus`, `allyDead`) finds the ally; a skill with no `target` in such a rule goes at that ally unless
  * it is an attack or ground skill, so the returned action then names `target: 'ally'`. An action aimed at an ally
  * without an ally condition goes at the living ally with the lowest HP share (a reviving item: the first dead one).
- * The character itself is one of its allies.
+ * The character itself is one of its allies, except for a skill that cannot target its user (`NoTargetSelf`:
+ * Devotion, Providence, Suffragium...), and an ally the skill's handler refuses (`usableOn`: a Crusader for
+ * Providence, a level gap above 15 for Devotion) is passed over (`allyFits`).
  */
 export function chooseTurn(
   character: Character,
@@ -69,10 +74,11 @@ export function chooseTurn(
   means: RuleMeans = ANY_MEANS
 ): RuleChoice {
   for (const rule of character.skillRules) {
-    const ally = allyFound(rule.when, encounter)
-    if (ally === null || !holds(rule.when, actor, encounter)) continue
     const action = aimedAction(rule, data)
-    const allyId = allyFor(action, ally, encounter, data)
+    const fits = allyFits(action, actor, data)
+    const ally = allyFound(rule.when, encounter, fits)
+    if (ally === null || !holds(rule.when, actor, encounter)) continue
+    const allyId = allyFor(action, ally, encounter, data, fits)
     if (possible(action, character, actor, encounter, data, means, allyId)) return { action, allyId }
   }
   return { action: ATTACK, allyId: null }
@@ -80,13 +86,39 @@ export function chooseTurn(
 
 const ALLY_CONDITIONS: ReadonlySet<RuleCondition['kind']> = new Set(['allyHpBelow', 'allyLacksStatus', 'allyDead'])
 
+/** Which allies an action may go at: every one, but for a skill that cannot target its user or whose handler refuses. */
+export type AllyFilter = (ally: Combatant) => boolean
+const ANY_ALLY: AllyFilter = () => true
+
+/**
+ * The allies a rule's action (as `aimedAction` aims it) may go at. A skill aimed at an ally and flagged `NoTargetSelf` (skill_db; unit.cpp:2214-2215 refuses it on
+ * oneself) never goes at its user, and an ally the handler's `usableOn` refuses is passed over, so the rule finds
+ * the next ally instead of failing on the first.
+ */
+export function allyFits(action: RuleAction, caster: Combatant, data: GameData): AllyFilter {
+  if (action.kind !== 'skill' || action.target !== 'ally') return ANY_ALLY
+  const noSelf = data.skill(action.skillId)?.flags.includes('NoTargetSelf') ?? false
+  const usableOn = skillHandler(action.skillId)?.usableOn
+  if (!noSelf && usableOn === undefined) return ANY_ALLY
+  return (ally) => !(noSelf && ally.id === caster.id) && (usableOn === undefined || handlerAllows(usableOn, caster, ally))
+}
+
+/** A throwing `usableOn` lets the ally through: `skillProblem` then meets the throw and disables the skill once. */
+function handlerAllows(usableOn: NonNullable<ReturnType<typeof skillHandler>>['usableOn'] & {}, caster: Combatant, ally: Combatant): boolean {
+  try {
+    return usableOn(caster, ally)
+  } catch {
+    return true
+  }
+}
+
 /**
  * The ally an ally condition finds in the fight; null when it holds for nobody (the rule does not apply);
  * undefined for a condition that is not about allies. Between fights there are no allies to look at.
  */
-export function allyFound(when: RuleCondition, encounter: Encounter | null): Combatant | null | undefined {
+export function allyFound(when: RuleCondition, encounter: Encounter | null, fits: AllyFilter = ANY_ALLY): Combatant | null | undefined {
   if (!ALLY_CONDITIONS.has(when.kind)) return undefined
-  const players = encounter?.players ?? []
+  const players = (encounter?.players ?? []).filter(fits)
   switch (when.kind) {
     case 'allyHpBelow': {
       let lowest: Combatant | null = null
@@ -114,9 +146,12 @@ export function ruleHolds(when: RuleCondition, actor: Combatant, encounter: Enco
 /** The rule's action with the aim an ally condition gives a skill that names none (see `chooseTurn`). */
 export function aimedAction(rule: SkillRule, data: GameData): RuleAction {
   const action = rule.then
-  if (action.kind !== 'skill' || action.target !== undefined || !ALLY_CONDITIONS.has(rule.when.kind)) return action
-  const type = data.skill(action.skillId)?.targetType
+  if (action.kind !== 'skill' || action.target !== undefined) return action
+  const skill = data.skill(action.skillId)
+  const type = skill?.targetType
   if (type === undefined || type === 'Attack' || type === 'Ground') return action
+  // A support skill that cannot target its user (Devotion, Providence) goes at an ally under any condition.
+  if (!ALLY_CONDITIONS.has(rule.when.kind) && !(type === 'Support' && skill?.flags.includes('NoTargetSelf'))) return action
   return { ...action, target: 'ally' }
 }
 
@@ -126,8 +161,8 @@ function itemAimOf(action: Extract<RuleAction, { kind: 'item' }>, item: Item): '
 }
 
 /** The player fighter an action aimed at an ally goes at, or null when the action is not aimed at an ally. */
-export function allyFor(action: RuleAction, found: Combatant | undefined, encounter: Encounter | null, data: GameData): string | null {
-  const players = encounter?.players ?? []
+export function allyFor(action: RuleAction, found: Combatant | undefined, encounter: Encounter | null, data: GameData, fits: AllyFilter = ANY_ALLY): string | null {
+  const players = (encounter?.players ?? []).filter(fits)
   if (action.kind === 'item') {
     const item = data.item(action.itemId)
     if (item === undefined || itemAimOf(action, item) !== 'ally') return null
@@ -185,6 +220,7 @@ function possible(
     case 'sit':
       return encounter === null && (actor.hp < actor.maxHp || actor.sp < actor.maxSp)
     case 'item': {
+      if(statusBlocks(actor,data,'NoConsumeItem')) return false
       if (encounter === null || !means.items || (character.carried[action.itemId] ?? 0) <= 0) return false
       const item = data.item(action.itemId)
       if (item === undefined) return false
@@ -199,7 +235,7 @@ function possible(
       return revivePercent(item) > 0 && ally !== undefined && ally.hp <= 0
     }
     case 'skill':
-      return encounter !== null && skillProblem(character, actor, action, encounter, data, means.zeny, allyId) === null
+      return encounter !== null && skillProblem(character, actor, action, encounter, data, means.zeny, allyId, undefined, means.onSkillFailure) === null
   }
 }
 
@@ -213,7 +249,7 @@ export function engageRangeCells(character: Character, actor: Combatant, data: G
     const action = rule.then
     if (action.kind !== 'skill' || skillHandler(action.skillId) === undefined) continue
     const skill = data.skill(action.skillId)
-    if (skill === undefined || aimOf(skill, action) !== 'enemy' || (character.skills[skill.id] ?? 0) < action.level) continue
+    if (skill === undefined || aimOf(skill, action) !== 'enemy' || Math.max(character.skills[skill.id] ?? 0, copiedLevel(character, skill.id)) < action.level) continue
     cells = Math.max(cells, skillReachCells(skill, action.level, actor))
   }
   return Math.min(cells, tuning.engageMaxCells)
@@ -274,6 +310,7 @@ export function skillRulesProblem(rules: unknown): string | null {
         break
       case 'skill':
         if (!whole(then?.skillId) || !whole(then?.level)) return `${at} must name a skill and a level.`
+        if(then?.selectedSkillId!==undefined&&!whole(then.selectedSkillId))return `${at} must select a whole skill id.`
         if (then?.target !== undefined && then.target !== 'self' && then.target !== 'enemy' && then.target !== 'ally') {
           return `${at}: the target is self, ally or enemy.`
         }

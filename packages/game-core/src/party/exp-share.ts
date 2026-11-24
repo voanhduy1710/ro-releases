@@ -14,6 +14,11 @@ export type Kill = {
   damageBy: Readonly<Record<CharacterId, number>>
   /** The characters alive at the moment of the kill; left out: those whose HP in `state` is above 0. */
   living?: readonly CharacterId[]
+  /**
+   * Stage 5: Rich Man Kim's bonus on the monster when it died, in percent (`SC_RICHMANKIM` val2, mob.cpp:3086-3088,
+   * Pre-Renewal); it raises every attacker's exp (3157-3158). Left out: 0.
+   */
+  expBonusPercent?: number
 }
 
 /**
@@ -59,8 +64,8 @@ export function shareExp(kill: Kill, party: Party, state: GameState, _data: Game
     // (mob.cpp:2692-2698, `tmpsd[i]` is the master), its job exp lost in Pre-Renewal (mob.cpp:3166-3168).
     const id = ownerKey(key)
     if (!alive(id)) continue
-    const base = partOf(exp.base, perOf(damage, total, count))
-    const job = isHomunculusKey(key) ? 0 : partOf(exp.job, perOf(damage, total, count))
+    const base = partOf(exp.base, perOf(damage, total, count), kill.expBonusPercent)
+    const job = isHomunculusKey(key) ? 0 : partOf(exp.job, perOf(damage, total, count), kill.expBonusPercent)
     if (even && party.members.includes(id)) {
       poolBase += base
       poolJob += job
@@ -114,7 +119,7 @@ export function homunculusExpShares(kill: Kill, state: GameState): Record<Charac
     for (const [entry, damage] of attackers) {
       const owner = ownerKey(entry)
       if (!isHomunculusKey(entry) || !alive(owner)) continue
-      const base = partOf(exp.base, perOf(damage, total, count))
+      const base = partOf(exp.base, perOf(damage, total, count), kill.expBonusPercent)
       if (base > 0) (shares ??= {})[owner] = (shares[owner] ?? 0) + base
     }
     break
@@ -127,9 +132,11 @@ export function homunculusExpShares(kill: Kill, state: GameState): Record<Charac
  * map multipliers that follow are 100%), at least 1 and cut to a whole number. A monster with none of this kind
  * gives none (mob.cpp:3155, 3164).
  */
-function partOf(exp: number, per: number): number {
+function partOf(exp: number, per: number, bonusPercent = 0): number {
   if (exp <= 0) return 0
-  const value = per === 1 ? exp : exp * per
+  let value = per === 1 ? exp : exp * per
+  // `apply_rate(exp, bonus)` (mob.cpp:3157-3158, 3167-3168) with bonus = 100 + Rich Man Kim's.
+  if (bonusPercent !== 0) value = (value * (100 + bonusPercent)) / 100
   return Math.trunc(Math.max(value, 1))
 }
 

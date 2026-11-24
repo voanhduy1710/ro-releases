@@ -3,6 +3,50 @@
  * "builder's call" (the owner can overrule those).
  */
 export const tuning = {
+  /** Plan default: learned cart, Peco and falcon skills always supply their rental. */
+  rentalsFree: true,
+  /** Plan default for fights without coordinates: Water Ball does not require water cells. */
+  waterBallNeedsWater: false,
+  /** Plan default: the cart counts as full (max_cart_weight, player.conf:140) for Cart Revolution / Termination. */
+  cartAlwaysFull: true,
+  /** Plan default: broken player gear (Over Thrust, Meltdown-like breaks) repairs itself when the party next rests. */
+  gearRepairsAtRest: true,
+  /** Plan default: quest skills (F_GetPlatinumSkills, npc/other/Global_Functions.txt:664) come free with the job. */
+  questSkillsFree: true,
+  /** Plan default: Throw Stone needs no stone (fetching stones is a chore). */
+  throwStoneNeedsStone: false,
+  /** Plan defaults: radius 0 covers one ally, 1 one row, 2 or more the party. */
+  allyRowRadius: 1,
+  allyPartyRadius: 2,
+  /** Plan defaults for fights without coordinates. */
+  knockbackIsDelay: true,
+  playerWalkMsPerCell: 150,
+  cellCoverLostOnKnockback: true,
+  trapArmMs: 1000,
+  /** Plan default: songs remain for 20 seconds after their area stops covering a member. */
+  songLingerMs: 20000,
+  /** Plan defaults for position-dependent Knight skills in abstract encounters. */
+  bowlingBashDoubleHitAt: 2,
+  chargeAttackOpeningCells: 14,
+  /** Builder's call: reference Tension Relax +200% recovery translates to +8% max HP per rest tick. */
+  tensionRelaxRestBonusBasisPoints: 800,
+  /** Builder's call (plan rest-rate rule): Magnificat's +100% SP regeneration (status.cpp:5439-5440) is +4% max SP per rest tick. */
+  magnificatRestSpBonusBasisPoints: 400,
+  /** Builder's call (plan rest-rate rule): Meditatio's +3% SP regeneration per level (status.cpp:5296-5299) is 3% of the 400 basis-point rest rate per level. */
+  meditatioRestSpBonusBasisPointsPerLevel: 12,
+  /**
+   * Builder's call (plan rest rule): Spiritual Cadence's sitting regeneration (`lv × 4 + lv × max HP / 500` HP and
+   * `lv × 2 + lv × max SP / 500` SP every 10 s, status.cpp:5328-5342) has the same per-level share of the maximum as
+   * Increase HP / SP Recovery, so it adds the same to both rest shares per level.
+   */
+  spiritualCadenceRestBonusBasisPointsPerLevel: 20,
+  /**
+   * Plan default (Task 12): a monster is never "rude attacked" (hit by someone it cannot reach) in a fight with no
+   * map, so the rude-attacked skill lines (mostly Teleport) never fire.
+   */
+  rudeAttackedNeverFires: true,
+  /** Plan default (Task 12): a monster's Teleport takes it out of the fight with no reward; an MVP ignores it. */
+  mvpIgnoresTeleport: true,
   /** Builder's call: a fight that lasts this long in game time ends as a retreat with no reward. */
   fightTimeLimitMs: 600_000,
 

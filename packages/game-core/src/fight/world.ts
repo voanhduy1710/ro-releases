@@ -9,6 +9,9 @@ import type { GameEvent } from './events.ts'
  * (`stepEncounter` without a world) has no characters, so its players only make normal attacks.
  */
 export type FightWorld = {
+  /** Equipped weapon's reference weight (tenths), zero when unarmed. Pure state lookup. */
+  weaponWeight?(characterId:string):number
+  shield?(characterId:string):{weight:number;refine:number}|null
   /** The character behind a player fighter, as it is now. */
   character(id: string): Character | undefined
   /** Zeny in the shared purse. */
@@ -17,6 +20,14 @@ export type FightWorld = {
   spendZeny(amount: number): void
   /** Takes carried items from a character. The caller has checked that it carries them. */
   takeCarried(characterId: string, itemId: number, amount: number): void
+  giveCarried?(characterId:string,itemId:number,amount:number):void
+  unequipRightHand?(characterId:string):void
+  /** Puts zeny into the shared purse (Steal Coin). */
+  giveZeny?(amount:number):void
+  /** Remembers the skill Plagiarism copied for a character (`Character.copiedSkill`). */
+  copySkill?(characterId:string,copied:{skillId:number;level:number}):void
+  /** Takes base exp from a character, never below 0 (Redemptio's cost, pc_lostexp). */
+  loseBaseExp?(characterId:string,amount:number):void
   /**
    * The fighter's numbers worked out again from its character, after its statuses (given here, and stored on the
    * character) or its load changed. HP, SP and everything else of the fight are the caller's to keep. Undefined

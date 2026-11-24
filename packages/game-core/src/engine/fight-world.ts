@@ -9,9 +9,12 @@ import { payKill, type LevelledUp } from '../party/pay-kill.ts'
 import { bossKilledInFight } from '../bosses/hunt.ts'
 import type { BossTimer, CharacterId } from '../state/types.ts'
 import { deathPenalty } from '../rewards/exp.ts'
-import { putCharacter, takeZeny } from './draft.ts'
+import { giveZeny, putCharacter, takeZeny } from './draft.ts'
 import type { Draft } from './draft.ts'
 import { playerFighter } from './fighter.ts'
+import {computeDerived} from '../derive/derived.ts'
+import {toCombatant} from '../combat/combatant.ts'
+import { statusEntry } from '../statuses/registry.ts'
 
 /** What the caller of `worldOver` wants to hear about. */
 export type WorldHooks = {
@@ -34,6 +37,26 @@ export type WorldHooks = {
  */
 export function worldOver(draft: Draft, data: GameData, hooks: WorldHooks = {}): FightWorld {
   return {
+    unequipRightHand(id){
+      const character=draft.state.characters[id]
+      if(character===undefined)return
+      const equipment={...character.equipment},piece=equipment.rightHand
+      delete equipment.rightHand
+      if(piece!==undefined&&equipment.leftHand===piece)delete equipment.leftHand
+      putCharacter(draft,{...character,equipment})
+    },
+    shield(id){
+      const ch=draft.state.characters[id],pieceId=ch?.equipment.leftHand
+      if(pieceId===undefined||pieceId===ch?.equipment.rightHand||statusEntry(ch?.statuses ?? {},'Stripshield')!==undefined||statusEntry(ch?.statuses ?? {},'BrokenShield')!==undefined)return null
+      const piece=draft.state.account.storage.pieces[pieceId],item=piece===undefined?undefined:data.item(piece.itemId)
+      return item?.type==='Armor'&&piece!==undefined?{weight:item.weight,refine:piece.refine}:null
+    },
+    weaponWeight(id){
+      const pieceId=draft.state.characters[id]?.equipment.rightHand
+      const piece=pieceId===undefined?undefined:draft.state.account.storage.pieces[pieceId]
+      const item=piece===undefined?undefined:data.item(piece.itemId)
+      return item?.type==='Weapon'?item.weight:0
+    },
     character: (id) => draft.state.characters[id],
     zeny: () => draft.state.account.zeny,
     spendZeny: (amount) => takeZeny(draft, amount),
@@ -46,6 +69,19 @@ export function worldOver(draft: Draft, data: GameData, hooks: WorldHooks = {}):
       else delete carried[itemId]
       putCharacter(draft, { ...character, carried })
     },
+    giveCarried(characterId,itemId,amount){
+      const character=draft.state.characters[characterId]
+      if(character!==undefined&&amount>0)putCharacter(draft,{...character,carried:{...character.carried,[itemId]:(character.carried[itemId] ?? 0)+amount}})
+    },
+    giveZeny:(amount)=>{if(amount>0)giveZeny(draft,amount)},
+    copySkill(characterId,copied){
+      const character=draft.state.characters[characterId]
+      if(character!==undefined)putCharacter(draft,{...character,copiedSkill:{skillId:copied.skillId,level:copied.level}})
+    },
+    loseBaseExp(characterId,amount){
+      const character=draft.state.characters[characterId]
+      if(character!==undefined&&amount>0)putCharacter(draft,{...character,baseExp:Math.max(0,character.baseExp-amount)})
+    },
     rebuilt(fighter) {
       // Stage 6 Task 4: a companion is worked out from its record with the fight's statuses.
       if (isCompanionFighter(fighter)) return rebuiltCompanion(draft, data, fighter)
@@ -54,6 +90,7 @@ export function worldOver(draft: Draft, data: GameData, hooks: WorldHooks = {}):
       // The fight's statuses are the true ones; the character follows, so its numbers are worked out from them.
       const current = character.statuses === fighter.statuses ? character : { ...character, statuses: fighter.statuses }
       if (current !== character) putCharacter(draft, current)
+      if(fighter.casting!==undefined&&(fighter.skills?.[278] ?? 0)>0)return toCombatant(current,computeDerived(current,draft.state,data,fighter.skills![278]!))
       return playerFighter(current, draft.state, data)
     },
     died(characterId) {
@@ -80,9 +117,9 @@ export function worldOver(draft: Draft, data: GameData, hooks: WorldHooks = {}):
       // Stage 6 Task 5: a homunculus that damaged the monster gets the base exp of its own entry first, as `mob_dead`
       // does inside its loop over the damage log, before the party's share (mob.cpp:3205-3206, 3226-3227).
       const damageBy = step.enc.damageBy[monster.id] ?? {}
-      const homShares = homunculusExpShares({ mob, damageBy, living }, draft.state)
+      const homShares = homunculusExpShares({ mob, damageBy, living, ...((monster.expBonusPercent ?? 0) === 0 ? {} : { expBonusPercent: monster.expBonusPercent }) }, draft.state)
       if (homShares !== null) payHomunculusExp(draft, data, step, homShares)
-      const levelled = payKill(draft, data, step.rng, party, mob, step.enc.damageBy[monster.id] ?? {}, living, step.atMs, step.events)
+      const levelled = payKill(draft, data, step.rng, party, mob, step.enc.damageBy[monster.id] ?? {}, living, step.atMs, step.events, monster.expBonusPercent ?? 0)
       refitLevelled(step, levelled)
       // Stage 6 Task 3: the boss of a hunt also gives the MVP award and starts its timer, after the ordinary rewards
       // (mob_dead gives the exp and drops, then the MVP award, then sets the respawn: mob.cpp:2986-3652).

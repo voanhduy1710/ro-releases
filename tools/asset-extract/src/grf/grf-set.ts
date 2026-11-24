@@ -1,12 +1,32 @@
 import { join } from 'node:path'
+import { existsSync } from 'node:fs'
 import { GrfArchive, normalizeName } from './grf-archive.ts'
 
 /** Several archives searched in priority order: the first archive that has a file wins. */
 export class GrfSet {
-  constructor(private readonly archives: readonly GrfArchive[]) {}
+  private readonly archives:GrfArchive[]
+  constructor(archives: readonly GrfArchive[]) {this.archives=[...archives]}
 
-  static open(directory: string, archiveNames: readonly string[]): GrfSet {
-    return new GrfSet(archiveNames.map((name) => GrfArchive.open(join(directory, name))))
+  static open(directory: string, archiveNames: readonly string[], optionalFallbacks: readonly string[] = []): GrfSet {
+    const opened: GrfArchive[] = []
+    try {
+      for (const name of [...archiveNames, ...optionalFallbacks.filter((name) => existsSync(join(directory, name)))]) {
+        opened.push(GrfArchive.open(join(directory, name)))
+      }
+      return new GrfSet(opened)
+    } catch (error) {
+      for (const archive of opened) archive.close()
+      throw error
+    }
+  }
+
+  /** Add palette-only sources after standard archives, retaining ownership of every handle until close(). */
+  includeOptionalArchives(directory:string,names:readonly string[],after:number):void {
+    const opened:GrfArchive[]=[]
+    try{
+      for(const name of names)if(existsSync(join(directory,name)))opened.push(GrfArchive.open(join(directory,name)))
+      this.archives.splice(after,0,...opened)
+    }catch(error){for(const archive of opened)archive.close();throw error}
   }
 
   close(): void {

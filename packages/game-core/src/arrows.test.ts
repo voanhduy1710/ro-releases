@@ -104,3 +104,36 @@ describe('unlockArrow', () => {
     expect(characterIn(result.state, hunter).ammo).toBe(silver)
   })
 })
+
+describe('unlockArrow with an equipment source', () => {
+  const HORN = id('Snowy_Horn')
+  const SILVER = id('Silver_Arrow')
+  const horns = (state: GameState): string[] => Object.values(state.account.storage.pieces).filter((p) => p.itemId === HORN).map((p) => p.id)
+
+  it('hands in a plain Unicorn Horn for Silver Arrow, never a worn one, and the lowest id among equals', () => {
+    let { state } = crafterGame()
+    // Piece ids are made in order: a +4 horn, a plain horn that gets worn, then two plain horns.
+    state = play(state, data, { kind: 'debugGiveItem', itemId: HORN, refine: 4 }, { kind: 'debugGiveItem', itemId: HORN })
+    const worn = Object.values(state.account.storage.pieces).find((p) => p.itemId === HORN && p.refine === 0)!
+    state = play(state, data, { kind: 'equip', characterId: 'c1', pieceId: worn.id })
+    state = play(state, data, { kind: 'debugGiveItem', itemId: HORN }, { kind: 'debugGiveItem', itemId: HORN })
+    const before = horns(state)
+    expect(before).toHaveLength(4)
+    const done = play(state, data, { kind: 'unlockArrow', arrowItemId: SILVER, sourceItemId: HORN })
+    expect(done.account.unlockedArrows).toContain(SILVER)
+    const plainFree = before.filter((pieceId) => pieceId !== worn.id && state.account.storage.pieces[pieceId]!.refine === 0)
+    expect(horns(done)).toEqual(before.filter((pieceId) => pieceId !== plainFree[0]))
+    expect(Object.values(characterIn(done, 'c1').equipment)).toContain(worn.id)
+  })
+
+  it('refuses with missingItems when the only Unicorn Horn is worn, and takes a refined one when no plain one is left', () => {
+    let { state } = crafterGame()
+    state = play(state, data, { kind: 'debugGiveItem', itemId: HORN })
+    const horn = Object.values(state.account.storage.pieces).find((p) => p.itemId === HORN)!
+    state = play(state, data, { kind: 'equip', characterId: 'c1', pieceId: horn.id })
+    expect(refusal(state, SILVER, HORN)).toMatchObject({ kind: 'missingItems', missing: [{ itemId: HORN, need: 1, have: 0 }] })
+    state = play(state, data, { kind: 'debugGiveItem', itemId: HORN, refine: 2 })
+    const done = play(state, data, { kind: 'unlockArrow', arrowItemId: SILVER, sourceItemId: HORN })
+    expect(horns(done)).toEqual([horn.id])
+  })
+})

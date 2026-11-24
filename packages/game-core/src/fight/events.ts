@@ -12,6 +12,7 @@ export type EncounterResult = 'ongoing' | 'playersWon' | 'playersDead' | 'timeou
  * order. Any stage may add kinds; a reader ignores the kinds it does not know.
  */
 export type GameEvent =
+  | {kind:'engineWarning';atMs:number;partyId:PartyId|null;skillId:number;message:string}
   | AttackEvent
   | DeathEvent
   | EncounterStartEvent
@@ -27,6 +28,7 @@ export type GameEvent =
   | HealEvent
   | StatusStartEvent
   | StatusEndEvent
+  | StatusTickEvent
   | ItemUsedEvent
   | SatEvent
   | StoodEvent
@@ -53,6 +55,12 @@ export type GameEvent =
   | PartyWipedEvent
   | PartyHeldEvent
   | BackgroundProgressEvent
+  | {kind:'zonePlaced';atMs:number;partyId:PartyId|null;zoneId:string;skillId:number;ownerId:string;endsAtMs:number}
+  | {kind:'zoneEnded';atMs:number;partyId:PartyId|null;zoneId:string;skillId:number;reason:'expired'|'used'|'removed'}
+  | {kind:'monsterLeft';atMs:number;partyId:PartyId|null;id:string;reason:'teleport'|'masterDied'|'suicide'}
+  | {kind:'monsterChanged';atMs:number;partyId:PartyId|null;id:string;mobId:number}
+  | {kind:'emotion';atMs:number;partyId:PartyId|null;sourceId:string;emotion:number}
+  | {kind:'knockedBack';atMs:number;partyId:PartyId|null;id:string;cells:number;delayMs:number}
 
 /**
  * Stage 4 Task 6 (background/apply.ts): what a party advanced by measured rates was paid from `fromMs` to `atMs` -
@@ -92,8 +100,10 @@ export type MonsterJoinedEvent = {
   combatantId: string
   mobId: number
   arrivesAtMs: number
-  why: 'aggressive' | 'assist'
+  why: 'aggressive' | 'assist' | 'summon'
   masterId?: string
+  /** A summon (stage 5 Task 12, skills/monster-ai.ts): the skill its master used. */
+  skillId?: number
 }
 
 /**
@@ -418,3 +428,5 @@ export type BossDefeatedEvent = { kind: 'bossDefeated'; atMs: number; key: strin
  * the shared storage (null when none of the MVP drops was rolled).
  */
 export type MvpEvent = { kind: 'mvp'; atMs: number; characterId: CharacterId; mobId: number; exp: number; itemId: number | null }
+
+export type StatusTickEvent = {kind:'statusTick';atMs:number;partyId:PartyId|null;id:string;status:string;damage:number;hp:number}

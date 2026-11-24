@@ -31,10 +31,25 @@ function bestLevel(state: GameState, skillId: number): number {
   return best
 }
 
+/** RG_COMPULSION (skill_db id 224). */
+const COMPULSION_ID = 224
+
+/**
+ * A shop price after Discount or Compulsion Discount, whichever takes more off (`pc_modifybuyvalue`,
+ * pc.cpp:5689-5703: Compulsion is 5 + 4 per level). Both take a percentage off with the same rounding, so the
+ * larger percentage gives the lower price.
+ */
+function discounted(state: GameState, price: number): number {
+  const merchant = buyPrice(price, bestLevel(state, SKILL.MC_DISCOUNT))
+  const compulsion = bestLevel(state, COMPULSION_ID)
+  if (compulsion <= 0) return merchant
+  return Math.min(merchant, Math.max(Math.trunc((price * (100 - (5 + compulsion * 4))) / 100), 1))
+}
+
 /** What one of the item costs this account at these shops, after Discount; undefined when none of them sells it. */
 export function priceAt(state: GameState, shops: readonly Shop[], itemId: number): number | undefined {
   const price = shopPrice(shops, itemId)
-  return price === undefined ? undefined : buyPrice(price, bestLevel(state, SKILL.MC_DISCOUNT))
+  return price === undefined ? undefined : discounted(state, price)
 }
 
 /** What the `buy` command charges for one of the item: the lowest price of any shop in the game, after Discount. */

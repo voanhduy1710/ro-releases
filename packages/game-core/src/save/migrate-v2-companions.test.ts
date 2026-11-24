@@ -65,7 +65,7 @@ describe('fromVersion2: companion fields (stage 6 Tasks 4b, 5, 6)', () => {
     delete old.account.pets
     delete old.account.tameOrders
     const state = load(old)
-    expect(state.version).toBe(3)
+    expect(state.version).toBe(4)
     expect(state.account.pets).toEqual({})
     expect(state.account.tameOrders).toEqual([])
     for (const character of Object.values(state.characters)) {

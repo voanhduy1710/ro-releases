@@ -161,7 +161,7 @@ export function advance(
         putParty(openRun().draft, party)
       }
     }
-    const dueAt = dueAtOf(party)
+    const dueAt = dueAtOf(party, state)
     if (dueAt > until && !wasInBackground) continue
     const encounter = party.encounter === null ? null : openEncounter(party.encounter)
     runs.push({ party: { ...party, encounter }, dueAt, events: collect ? events : null })
@@ -178,7 +178,7 @@ export function advance(
     if (first === undefined) break
     if (first.background === undefined) {
       doNext(run, first)
-      first.dueAt = dueAtOf(first.party)
+      first.dueAt = dueAtOf(first.party, run.draft.state)
     } else {
       backgroundStep(run, first)
       first.dueAt = backgroundDueAt(first)

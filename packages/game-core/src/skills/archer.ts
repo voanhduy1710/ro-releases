@@ -1,6 +1,7 @@
 import { SKILL } from './ids.ts'
 import { enemiesOf, giveStatus, weaponHit } from './pipeline.ts'
 import { registerPassive, registerSkill } from './registry.ts'
+import { knockBack } from './zones.ts'
 
 /** Archer skills (reference/src/map/skills/archer/). Both attack skills need a bow and arrows, which the data says. */
 
@@ -26,5 +27,16 @@ registerSkill(SKILL.AC_DOUBLE, {
 registerSkill(SKILL.AC_SHOWER, {
   use(ctx) {
     for (const enemy of enemiesOf(ctx)) weaponHit(ctx, enemy, { ratioPercent: 75 + 5 * ctx.level })
+  }
+})
+
+/**
+ * Charge Arrow (quest skill, 148): 150% and the data's 6-cell knock-back on a hit (chargearrow.cpp:10-13).
+ * Arrow Crafting (147) stays unregistered: its only role is the arrow unlock of stage 5 Task 15.
+ */
+registerSkill(148, {
+  use(ctx) {
+    if (ctx.target !== null && weaponHit(ctx, ctx.target, { ratioPercent: 150 }) > 0)
+      knockBack(ctx.step, ctx.target, ctx.skill.knockback[ctx.level - 1] ?? 0)
   }
 })

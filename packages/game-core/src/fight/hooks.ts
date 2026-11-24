@@ -1,8 +1,11 @@
 import type { GameData } from '../data/game-data.ts'
 import type { Rng } from '../rng.ts'
 import type { Combatant, Encounter } from '../state/types.ts'
-import { endStatuses } from './status-changes.ts'
+import { tickStatusesAt } from '../statuses/engine.ts'
 import type { FightStep } from './world.ts'
+import { tickZonesAt } from '../skills/zones.ts'
+import { expireSpheres } from '../skills/spheres.ts'
+import { monsterTurn } from '../skills/monster-ai.ts'
 
 /**
  * The three places where later stages hook into a fight (contract A9). `stepEncounter` calls them at every
@@ -12,33 +15,23 @@ import type { FightStep } from './world.ts'
  */
 
 /**
- * Ends the statuses that have run out by `nowMs` on every living fighter, which works the fighter's numbers out
- * again. A status therefore ends at the first action of the fight at or after its end time; that moment is a
- * point in game time, so it does not depend on how time is sliced. Stage 5 Task 1 adds the ticks of ailments.
+ * Processes exact status expiry/tick events on every living fighter, rebuilding values only when statuses
+ * start or end. Status scheduling is independent of the fighter's attack schedule.
  */
 export function tickStatuses(enc: Encounter, nowMs: number, step: FightStep): void {
-  endExpired(enc.players, nowMs, step)
-  endExpired(enc.monsters, nowMs, step)
-}
-
-function endExpired(side: readonly Combatant[], nowMs: number, step: FightStep): void {
-  for (const fighter of side) {
-    if (fighter.hp <= 0) continue
-    let over: string[] | undefined
-    for (const name in fighter.statuses) {
-      if ((fighter.statuses[name]?.endsAtMs ?? Infinity) <= nowMs) (over ??= []).push(name)
-    }
-    if (over !== undefined) endStatuses(step, fighter, over)
-  }
+  tickStatusesAt(step)
+  // Spirit spheres run out on their own timers (pc_spiritball_timer, pc.cpp:863-891).
+  for (const fighter of enc.players) if (fighter.sphereEndsAtMs !== undefined) expireSpheres(fighter, nowMs)
+  for (const fighter of enc.monsters) if (fighter.sphereEndsAtMs !== undefined) expireSpheres(fighter, nowMs)
 }
 
 /** Stage 5 Task 3: ground skills (zones) that act over time. */
-export function tickZones(_enc: Encounter, _nowMs: number): void {}
+export function tickZones(_enc: Encounter, _nowMs: number, step?:FightStep): void {if(step!==undefined) tickZonesAt(step)}
 
 /**
- * Stage 5 Task 12: the monster's skill lines. Returns true when the monster used a skill in place of its normal
- * attack.
+ * Stage 5 Task 12: the monster's skill lines (skills/monster-ai.ts). Returns true when the monster's turn went to a
+ * skill (or to walking up) in place of its normal attack.
  */
-export function chooseMonsterSkill(_enc: Encounter, _monster: Combatant, _rng: Rng, _data: GameData): boolean {
-  return false
+export function chooseMonsterSkill(_enc: Encounter, monster: Combatant, _rng: Rng, _data: GameData, step?: FightStep): boolean {
+  return step !== undefined && monsterTurn(step, monster)
 }

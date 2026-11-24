@@ -7,7 +7,9 @@ import { recastBuffs } from '../party/buffs.ts'
 import { payKill } from '../party/pay-kill.ts'
 import { firstRestTickAt, regenBasisPoints, restGain, restTickNumber } from '../rules/rest.ts'
 import { chooseAction, engageRangeCells } from '../rules/skill-rules.ts'
-import type { Character, Combatant, Encounter, Party } from '../state/types.ts'
+import type { Character, Combatant, Encounter, GameState, Party } from '../state/types.ts'
+import { nextPartyStatusAt, tickPartyStatuses } from './party-statuses.ts'
+import { repairGear } from '../statuses/gear-break.ts'
 import { tuning } from '../tuning.ts'
 import { putCharacter } from './draft.ts'
 import { playerFighter, playerWeightState } from './fighter.ts'
@@ -34,8 +36,14 @@ import { tryTame } from '../companions/pets.ts'
  * Game time of the next thing a party does; never, for a party that is idle or held. Every activity that ends by
  * itself carries its time in the state and has its line here.
  */
-export function dueAtOf(party: Party): number {
+export function dueAtOf(party: Party, state?: GameState): number {
   if (party.encounter !== null) return nextActionAt(party.encounter)
+  // Stage 5: statuses that tick or end between fights (Berserk, Regeneration...) share the party's clock.
+  const statusAt = state === undefined ? Infinity : nextPartyStatusAt(party, state)
+  return Math.min(activityDueAt(party), statusAt)
+}
+
+function activityDueAt(party: Party): number {
   const activity = party.activity
   switch (activity.kind) {
     case 'fighting':
@@ -54,6 +62,10 @@ export function dueAtOf(party: Party): number {
 export function doNext(run: Run, partyRun: PartyRun): void {
   const enc = partyRun.party.encounter
   if (enc === null) {
+    if (nextPartyStatusAt(partyRun.party, run.draft.state) <= partyRun.dueAt) {
+      tickPartyStatuses(run, partyRun, partyRun.dueAt)
+      return
+    }
     const kind = partyRun.party.activity.kind
     if (kind === 'resting') restTick(run, partyRun)
     else if (kind === 'travelling') arrive(run, partyRun)
@@ -250,7 +262,7 @@ function payOldKills(run: Run, partyRun: PartyRun, enc: Encounter, atMs: number)
     if (monster.hp > 0 || enc.livingAtKill?.[monster.id] !== undefined) continue
     const mob = monster.mobId === null ? undefined : run.data.mob(monster.mobId)
     if (mob === undefined) continue
-    payKill(run.draft, run.data, run.rng, partyRun.party, mob, enc.damageBy[monster.id] ?? {}, living, atMs, partyRun.events)
+    payKill(run.draft, run.data, run.rng, partyRun.party, mob, enc.damageBy[monster.id] ?? {}, living, atMs, partyRun.events, monster.expBonusPercent ?? 0)
   }
 }
 
@@ -286,8 +298,11 @@ function beginRest(run: Run, partyRun: PartyRun, atMs: number): boolean {
     partyRun.events?.push({ kind: 'revived', atMs, partyId: party.id, sourceId: stood.id, characterId: stood.id, hp: stood.hp, sp: stood.sp })
   }
   for (const id of party.members) {
-    const character = run.draft.state.characters[id]
-    if (character === undefined || character.hp <= 0) continue
+    const found = run.draft.state.characters[id]
+    if (found === undefined || found.hp <= 0) continue
+    // Plan default (`tuning.gearRepairsAtRest`): broken gear is repaired when the party sits.
+    const character = repairGear(found)
+    if (character !== found) putCharacter(run.draft, character)
     partyRun.events?.push({ kind: 'sat', atMs, partyId: party.id, characterId: character.id, hp: character.hp, sp: character.sp })
   }
   return true

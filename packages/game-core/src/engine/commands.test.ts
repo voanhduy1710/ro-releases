@@ -20,9 +20,9 @@ function refusal(state: GameState, command: Command): string | undefined {
 }
 
 describe('createNewGame', () => {
-  it('is version 3 with 12 slots, no zeny, empty storage, the plain Arrow unlocked, no characters and real rates', () => {
+  it('is version 4 with 12 slots, no zeny, empty storage, the plain Arrow unlocked, no characters and real rates', () => {
     expect(createNewGame(42)).toEqual({
-      version: 3,
+      version: 4,
       clockMs: 0,
       rngState: 42,
       nextIds: { character: 1, party: 1, piece: 1 },

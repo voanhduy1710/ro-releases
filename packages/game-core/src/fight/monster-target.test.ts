@@ -189,7 +189,8 @@ describe('onMonsterHit (mob_can_changetarget)', () => {
     expect(mob(VOCAL).behavior).toMatchObject({ castSensorIdle: true, castSensorChase: true })
     const firebolt = { kind: 'skill' as const, skillId: SKILL.MG_FIREBOLT, level: 3 }
     const bash = { kind: 'skill' as const, skillId: SKILL.SM_BASH, level: 5 }
-    const nobody = {} as Character
+    // beginSkill checks the skill is known (stage 5 `skillProblem`): a character who knows both, nothing else.
+    const nobody = { skills: { [SKILL.MG_FIREBOLT]: 10, [SKILL.SM_BASH]: 10 }, statuses: {} } as unknown as Character
     // Chasing the archer: the mage's Fire Bolt (a cast that takes time) turns it.
     const chase = startEncounter([knight('c1'), archer('c2'), mage('c3')], [monsterOf(data, VOCAL)], 0, data)
     expect(monster(chase).targetId).toBe('c2')

@@ -173,7 +173,9 @@ describe('death: to town and back', () => {
 describe('the whole loop, however time is sliced', () => {
   it('gives the same state and events in one call and in calls of a second', () => {
     // A Swordman who drinks potions on pay_dun00: it runs out, restocks, and now and then dies.
-    const build: Build = { job: 'Swordman', baseLevel: 22, jobLevel: 10, stats: { str: 20, agi: 10 }, gear: ['Blade_'] }
+    // Level 30 (was 22): with the monster skills of stage 5 a level 22 Swordman is held after three wipes before it
+    // has restocked twice.
+    const build: Build = { job: 'Swordman', baseLevel: 30, jobLevel: 10, stats: { str: 20, agi: 10 }, gear: ['Blade_'] }
     let start = addCharacter(debugGame(21), data, build).state
     start = play(
       start,

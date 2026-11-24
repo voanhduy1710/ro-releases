@@ -6,6 +6,7 @@ import { reachOf } from './line.ts'
 import { initialTarget } from './monster-target.ts'
 import { firstActionAt } from './schedule.ts'
 import { canAttack, countAttackers, targetOf } from './targeting.ts'
+import { firstMonsterTurnAt } from '../skills/monster-ai.ts'
 
 /**
  * Begins a fight at game time `nowMs`. The fighters given are copied, never changed. Monster ids must be unique
@@ -49,7 +50,8 @@ export function startEncounter(players: Combatant[], monsters: Combatant[], nowM
       apart = true
       enc.engageCells = Math.max(enc.engageCells ?? 0, reach)
     }
-    if (canAttack(monster, data) && walk !== Infinity) enc.next[monster.id] = firstActionAt(monster, nowMs + walk)
+    // A monster with chase skills looks at them while it walks up (skills/monster-ai.ts).
+    if (canAttack(monster, data) && walk !== Infinity) enc.next[monster.id] = walk > 0 ? firstMonsterTurnAt(monster, data, nowMs, firstActionAt(monster, nowMs + walk)) : firstActionAt(monster, nowMs + walk)
   }
   if (!apart) delete enc.engageCells
   // A monster going for a member with a shorter reach than the fight's longest starts that much closer.

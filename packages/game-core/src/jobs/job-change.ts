@@ -16,6 +16,7 @@ import type { Character, EquipmentPiece, GameState } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { ANY_SECOND_JOB, REBIRTH_JOB, jobChangeTable } from './job-change-table.ts'
 import type { JobChangeRow } from './job-change-table.ts'
+import { withQuestSkills } from './quest-skills.ts'
 
 /**
  * Job change quests and Rebirth (stage 5 Task 14). A change is started by a command, which pays the row's items
@@ -317,11 +318,12 @@ function reborn(draft: Draft, data: GameData, character: Character): Character {
 
 /**
  * Finishes one character's job change in the draft: the new job (by the shared job change rule of
- * `character/job-change.ts`, or Rebirth), the build plan spends what it can, HP and SP are filled.
+ * `character/job-change.ts`, or Rebirth), its quest skills (`withQuestSkills`), the build plan spends what it can,
+ * HP and SP are filled.
  */
 function finishOne(draft: Draft, data: GameData, character: Character, toJob: string, atMs: number, events: GameEvent[] | null): void {
   const changed = toJob === REBIRTH_JOB ? reborn(draft, data, character) : inNewJob(character, toJob, draft.state, data)
-  const planned = spendByPlan({ ...changed, jobChange: null }, data).character
+  const planned = spendByPlan(withQuestSkills({ ...changed, jobChange: null }, data), data).character
   putChangedCharacter(draft, data, withFullHpSp(planned, playerFighter(planned, draft.state, data)))
   events?.push({ kind: 'jobChanged', atMs, characterId: character.id, job: toJob })
 }

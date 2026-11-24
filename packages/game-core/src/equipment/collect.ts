@@ -13,6 +13,8 @@ import { evalCondition } from './conditions.ts'
 import { wearsAll, wornPieces } from './worn.ts'
 import { bonusPet } from '../companions/pet-bonus.ts'
 import type { EffectContext, WornPiece } from './worn.ts'
+import {addPassiveBonuses} from '../skills/passives.ts'
+import {statusBonuses} from '../statuses/registry.ts'
 
 /**
  * Everything the character's gear gives: worn pieces, their cards, refine levels and complete combos, gathered in
@@ -70,6 +72,9 @@ export function collectBonuses(character: Character, state: GameState, data: Gam
   if (Object.values(refine).some((value) => value !== 0)) set.refine = refine
   set.untranslated = [...untranslated]
   if (inactive.size > 0) set.inactive = [...inactive]
+  // Reference status_calc_pc adds learned/status resistance to the same bonus tables after gear/cards.
+  addPassiveBonuses(set,character)
+  for(const bonus of statusBonuses(character.statuses))addBonus(set,'main',bonus)
   return set
 }
 

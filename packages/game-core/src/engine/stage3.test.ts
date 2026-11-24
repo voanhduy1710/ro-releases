@@ -28,7 +28,10 @@ const RED_POTION = 501
 const ARROW = 1750
 
 const of = <K extends GameEvent['kind']>(events: GameEvent[], kind: K): Extract<GameEvent, { kind: K }>[] =>
-  events.filter((e): e is Extract<GameEvent, { kind: K }> => e.kind === kind)
+  events.filter((e): e is Extract<GameEvent, { kind: K }> => e.kind === kind && !monsterCast(e))
+/** Monsters cast skills too (stage 5 Task 12); these tests follow the character's own casts. */
+const monsterCast = (e: GameEvent): boolean =>
+  (e.kind === 'skillUsed' || e.kind === 'castStart' || e.kind === 'castCancel') && e.sourceId.startsWith('m')
 const rule = (id: string, when: SkillRule['when'], then: SkillRule['then']): SkillRule => ({ id, when, then })
 const refusal = (state: GameState, command: Parameters<typeof applyCommand>[2]) => applyCommand(state, data, command).error
 const farm = (state: GameState, map: string): GameState => farmAt(state, data, map)
@@ -253,7 +256,7 @@ describe('after a fight', () => {
     // Several fights have begun since, and the one cast still holds.
     expect(of(first.events, 'encounterStart').filter((e) => e.atMs > castAt).length).toBeGreaterThan(2)
     const blessed = characterIn(first.state, 'c1')
-    expect(blessed.statuses).toEqual({ [STATUS.blessing]: { endsAtMs: castAt + 60_000, level: 1 } })
+    expect(blessed.statuses).toEqual({ [STATUS.blessing]: { endsAtMs: castAt + 60_000, level: 1, sourceId: 'c1', vals: [], nextTickAtMs: null } })
     expect(computeDerived(blessed, first.state, data).stats.str).toBe(plainStr + 1)
 
     // It runs out 60 seconds after the cast, and the rule casts it again in the fight after that.
@@ -321,7 +324,9 @@ describe('sitting (the owner rule: 10 seconds, then 4% of the maximum every seco
   })
 
   it('a party sits down after a fight when a rule says so, and stands up full', () => {
-    const { state: base } = addCharacter(debugGame(), data, { ...SWORDMAN, baseLevel: 30 })
+    // Level 50 (was 30): with the monster skills of stage 5 on top of the joiners of stage 4, a level 30 Swordman
+    // wipes too often on pay_dun00 to sit twice in ten minutes.
+    const { state: base } = addCharacter(debugGame(), data, SWORDMAN)
     const rules = [
       rule('sit', { kind: 'selfSpBelow', percent: 20 }, { kind: 'sit' }),
       rule('bash', { kind: 'always' }, { kind: 'skill', skillId: SKILL.SM_BASH, level: 10 })
@@ -341,7 +346,13 @@ describe('sitting (the owner rule: 10 seconds, then 4% of the maximum every seco
     expect((sat[0]?.sp ?? 99) * 100).toBeLessThan(20 * max.maxSp)
     const full = stood.filter((e) => !ambushed(e.atMs))
     expect(full.length).toBeGreaterThan(0)
-    for (const e of full) expect(e).toMatchObject({ hp: max.maxHp, sp: max.maxSp })
+    // A level up moves the maximum: each rest is compared with the maximum at the levels it ended at.
+    for (const e of full) {
+      const levels = of(events, 'levelUp').filter((up) => up.atMs <= e.atMs).at(-1)
+      const then = levels === undefined ? start : withCharacter(start, { baseLevel: levels.baseLevel, jobLevel: levels.jobLevel })
+      const top = playerFighter(characterIn(then, 'c1'), then, data)
+      expect(e).toMatchObject({ hp: top.maxHp, sp: top.maxSp })
+    }
     for (const [n, e] of stood.entries()) expect(e.atMs - (sat[n]?.atMs ?? 0)).toBeLessThanOrEqual(35_000)
     // No fight begins while the party sits, except one that interrupts the rest.
     for (const [n, e] of sat.entries()) {
@@ -455,6 +466,19 @@ describe('death (the penalty of stage 2, through advance)', () => {
     expect(novice).toMatchObject({ baseExp: 50, jobExp: 5, statuses: {} })
     expect(novice.hp).toBe(playerFighter(novice, after, data).maxHp)
     expect(after.parties.p1?.activity).toMatchObject({ kind: 'travelling', to: 'map' })
+  })
+
+  it('keeps an unexpired NoRemoveOnDead status through town service, while expired ones stay gone', () => {
+    const { after: dead } = firstDeath({ job: 'Novice', baseLevel: 9, jobLevel: 9 }, {baseExp:0,jobExp:0})
+    let after = withCharacter(dead, {statuses:{
+      Endure:{endsAtMs:HOUR,level:1,hitsLeft:7},
+      Blessing:{endsAtMs:HOUR,level:1}
+    }})
+    while (after.parties.p1?.activity.kind === 'travelling') after = advance(after,data,1000).state
+    const expired = withCharacter(after,{statuses:{Endure:{endsAtMs:after.clockMs,level:1,hitsLeft:7}}})
+    const revived = advance(after,data,tuning.townServiceMs).state
+    expect(characterIn(revived,'c1').statuses).toEqual({Endure:{endsAtMs:HOUR,level:1,hitsLeft:7}})
+    expect(characterIn(advance(expired,data,tuning.townServiceMs).state,'c1').statuses).toEqual({})
   })
 })
 

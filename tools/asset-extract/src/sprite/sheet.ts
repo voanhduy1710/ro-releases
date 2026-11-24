@@ -1,4 +1,5 @@
 import { packSheet } from './pack.ts'
+import {createHash} from 'node:crypto'
 import type { ActAction, ActData, ActLayer, SprFrames } from './types.ts'
 
 /**
@@ -17,6 +18,8 @@ export interface SheetJson {
   /** Names a frame's `sound` points into. `atk` is not a sound: it marks the frame on which a hit lands. */
   sounds: string[]
   actions: SheetAction[]
+  /** Optional palette-index mask, same dimensions/rectangles as the RGBA sheet; alpha 0 marks true-color/padding. */
+  indexed?: { image: string; palette: string }
 }
 
 export interface SheetAction {
@@ -66,6 +69,8 @@ export interface BuiltSheet {
   png: Buffer
   /** Layers dropped because they point at a frame the .spr file does not have. */
   brokenLayers: number
+  indexPng?: Buffer
+  basePalette?:Buffer
 }
 
 /** Turns one decoded sprite into a packed PNG and its JSON, keeping only the given directions. */
@@ -97,7 +102,14 @@ export function buildSheet(
     }
   })
 
-  const sheet = packSheet([...sheetIndex.keys()].map((source) => spr.frames[source]!))
+  const frames = [...sheetIndex.keys()].map((source) => spr.frames[source]!)
+  const sheet = packSheet(frames)
+  const indexed = kind !== 'monster' && spr.palette !== undefined && frames.some((frame) => frame.indices !== undefined)
+  const indexPng = indexed ? packSheet(frames.map((frame) => {
+    const rgba = Buffer.alloc(frame.width * frame.height * 4)
+    frame.indices?.forEach((index, pixel) => { rgba[pixel*4] = index; rgba[pixel*4+3] = 255 })
+    return { width: frame.width, height: frame.height, rgba }
+  })).png : undefined
 
   const actions: SheetAction[] = []
   const seen = new Map<string, SheetAction>()
@@ -134,10 +146,12 @@ export function buildSheet(
       height: sheet.height,
       sprites: sheet.rects.map((rect) => [rect.x, rect.y, rect.width, rect.height]),
       sounds: act.events,
-      actions
+      actions,
+      ...(indexed ? { indexed: { image: `${name}.indices.png`, palette: `palettes/base-${createHash('sha256').update(spr.palette!).digest('hex')}.pal` } } : {})
     },
     png: sheet.png,
-    brokenLayers
+    brokenLayers,
+    ...(indexPng === undefined ? {} : { indexPng,basePalette:spr.palette! })
   }
 }
 

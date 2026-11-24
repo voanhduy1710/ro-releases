@@ -32,6 +32,7 @@ export type AttackSpeedInput = {
   aspdPoints: number
   /** Change to the rate from gear and passive skills, out of 1000; negative is faster. */
   rateChange: number
+  freeCastLevel?:number
 }
 
 export type AttackSpeed = {
@@ -61,6 +62,8 @@ export function attackSpeed(input: AttackSpeedInput): AttackSpeed {
   // All percentage changes are added into one rate first, then applied once (status.cpp:4612, 6393-6396).
   const rate = Math.min(Math.max(1000 + input.rateChange, 0), SHORT_MAX)
   motion = Math.trunc((motion * rate) / 1000)
+  // reference/src/map/status.cpp:6398-6403, Pre-Renewal: absolute ASPD while Free Cast is casting.
+  if((input.freeCastLevel ?? 0)>0)motion+=Math.trunc((2000-motion)*(55-5*((input.freeCastLevel ?? 0)+1))/100)
 
   // status_calc_fix_aspd keeps it at 1 or more, then the player limits apply (status.cpp:8379, 6415).
   motion = Math.min(Math.max(motion, 1, FASTEST_MOTION), SLOWEST_MOTION)

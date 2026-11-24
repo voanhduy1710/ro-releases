@@ -1,4 +1,4 @@
-import { isUsableItem, itemsOnSale, type Character, type GameData, type GameState, type RestockRule } from '@ro-idle/game-core'
+import { isUsableItem, itemsOnSale, ruleSupplies, type Character, type GameData, type GameState, type RestockRule } from '@ro-idle/game-core'
 
 /** The most of one item a restock line may ask for. */
 export const MAX_AMOUNT = 999
@@ -61,4 +61,19 @@ export function restockCandidates(character: Character, data: GameData): StockRo
     if (item !== undefined && !listed.has(itemId) && isUsableItem(item)) rows.push({ itemId, name: item.name, amount: 0 })
   }
   return rows.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/**
+ * "What this character's rules use": items its skill and item rules consume (catalysts such as Blue Gemstone,
+ * potions) that are not on the restock list yet, in the order the rules name them.
+ */
+export function ruleSuggestions(character: Character, data: GameData): StockRow[] {
+  const listed = new Set(character.restock.map((line) => line.itemId))
+  const rows: StockRow[] = []
+  for (const itemId of ruleSupplies(character, data)) {
+    const item = data.item(itemId)
+    if (item === undefined || listed.has(itemId) || item.type === 'Weapon' || item.type === 'Armor' || item.type === 'Ammo') continue
+    rows.push({ itemId, name: item.name, amount: 0 })
+  }
+  return rows
 }

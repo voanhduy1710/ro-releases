@@ -25,8 +25,9 @@ export function isUsableItem(item: Item): boolean {
  * HP and SP one use of the item gives this fighter, before the limit of its maximum.
  *
  * `itemHeal` (`pc_itemheal`, reference/src/map/pc.cpp:10695-10745): the rolled amount × a bonus of
- * 100 + 2 × VIT + 10 × Increase HP Recovery level percent for HP (INT and Increase SP Recovery for SP), plus the
- * gear bonus for all healing items; then the gear bonus for this one item raises that bonus by its percentage.
+ * 100 + 2 × VIT + 10 × Increase HP Recovery level + 5 × Potion Research level percent for HP (INT and Increase SP
+ * Recovery for SP), plus the gear bonus for all healing items; then the gear bonus for this one item raises that bonus
+ * by its percentage.
  * The result is only taken when it is more than the plain amount (10716-10718).
  *
  * `percentHeal`: that percentage of the maximum, nothing added (`pc_percentheal`).
@@ -43,11 +44,13 @@ export function itemHealing(
   let hp = 0
   let sp = 0
   const ctx = { character, data, worn: [], refine: 0 }
+  // ref: pc.cpp:10700, 10727. Potion Research (AM_LEARNINGPOTION): + 5% per level to HP and SP from items.
+  const potionResearch = (character.skills[227] ?? 0) * 5
   for (const effect of item.effects) {
     if (effect.kind === 'itemHeal') {
-      hp += boosted(evalAmount(effect.hp, ctx, rng), 100 + user.stats.vit * 2 + (character.skills[SKILL.SM_RECOVERY] ?? 0) * 10, item, user)
+      hp += boosted(evalAmount(effect.hp, ctx, rng), 100 + user.stats.vit * 2 + (character.skills[SKILL.SM_RECOVERY] ?? 0) * 10 + potionResearch, item, user)
       // The gear bonuses are for HP from items; the reference keeps separate ones for SP, which the data lacks.
-      sp += boosted(evalAmount(effect.sp, ctx, rng), 100 + user.stats.int * 2 + (character.skills[SKILL.MG_SRECOVERY] ?? 0) * 10, null, user)
+      sp += boosted(evalAmount(effect.sp, ctx, rng), 100 + user.stats.int * 2 + (character.skills[SKILL.MG_SRECOVERY] ?? 0) * 10 + potionResearch, null, user)
     } else if (effect.kind === 'percentHeal') {
       hp += Math.trunc((user.maxHp * evalAmount(effect.hp, ctx, rng)) / 100)
       sp += Math.trunc((user.maxSp * evalAmount(effect.sp, ctx, rng)) / 100)

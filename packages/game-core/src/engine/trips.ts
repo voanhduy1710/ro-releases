@@ -13,6 +13,7 @@ import { townShops } from '../world/town.ts'
 import { putCharacter, takeZeny, type Draft } from './draft.ts'
 import { playerFighter } from './fighter.ts'
 import type { PartyRun, Run } from './party-run.ts'
+import { repairGear } from '../statuses/gear-break.ts'
 
 /**
  * The part of `advance` that moves a party between its farming map and its town (design 6.4 to 6.6): out of a
@@ -78,7 +79,7 @@ export function arrive(run: Run, partyRun: PartyRun): void {
   else lookForNextFight(run, partyRun, atMs)
 }
 
-/** Everyone back at full HP and SP; the dead stand up without the buffs they had (death ends them). */
+/** Everyone back at full HP and SP; death removes ordinary buffs, respecting NoRemoveOnDead. */
 function healInTown(run: Run, partyRun: PartyRun, atMs: number): void {
   let revived = false
   for (const id of partyRun.party.members) {
@@ -96,12 +97,18 @@ function healInTown(run: Run, partyRun: PartyRun, atMs: number): void {
     if (cleared !== undefined) party.background = cleared
   }
   for (const id of partyRun.party.members) {
-    const known = run.draft.state.characters[id]
-    if (known === undefined) continue
+    const found = run.draft.state.characters[id]
+    if (found === undefined) continue
+    // Town service also repairs broken gear (plan default gearRepairsAtRest): a party that never sits still gets it.
+    const known = repairGear(found)
     const wasDead = known.hp <= 0
-    const sober: Character = wasDead && Object.keys(known.statuses).length > 0 ? { ...known, statuses: {} } : known
+    const sober: Character = wasDead && Object.keys(known.statuses).length > 0 ? {
+      ...known,
+      statuses: Object.fromEntries(Object.entries(known.statuses).filter(([name,status]) =>
+        status.endsAtMs > atMs && run.data.status(name)?.flags.includes('NoRemoveOnDead')))
+    } : known
     const full = playerFighter(sober, run.draft.state, run.data)
-    if (!wasDead && sober.hp === full.maxHp && sober.sp === full.maxSp) continue
+    if (!wasDead && sober.hp === full.maxHp && sober.sp === full.maxSp) { if (known !== found) putCharacter(run.draft, known); continue }
     putCharacter(run.draft, withFullHpSp(sober, full))
     partyRun.events?.push({
       kind: 'regen',

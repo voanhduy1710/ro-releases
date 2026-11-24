@@ -4,9 +4,9 @@ import { CURRENT_SAVE_VERSION, migrate, migrations } from './migrate.ts'
 import type { Migrations } from './migrate.ts'
 
 describe('migrate', () => {
-  it('writes version 3 today, with the steps from stage 2 and stage 3 saves', () => {
-    expect(CURRENT_SAVE_VERSION).toBe(3)
-    expect(Object.keys(migrations)).toEqual(['1', '2'])
+  it('writes version 4 today, with the steps from stage 2, stage 3 and stage 4 saves', () => {
+    expect(CURRENT_SAVE_VERSION).toBe(4)
+    expect(Object.keys(migrations)).toEqual(['1', '2', '3'])
     expect(createNewGame(1).version).toBe(CURRENT_SAVE_VERSION)
   })
 

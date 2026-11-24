@@ -6,13 +6,16 @@ Turns the RO client's archives into PNG sprite sheets and JSON for the game. Rea
 ## Commands
 
 ```
-pnpm assets:extract all                         monsters, items, players and ui
+pnpm assets:extract all                         monsters, items, players, ui and palettes
 pnpm assets:extract monsters [--names A,B]      monsters/<AegisName>.png + .json
 pnpm assets:extract items [--names 501,Name]    items/<id>.png (24×24 inventory icon)
 pnpm assets:extract players                     players/<Job>_<m|f>.png + .json, players/head_<style>_<m|f>.png + .json
+pnpm assets:extract palettes                    palettes/<body|head>_<sheet-name>_<color>.pal, with exact source provenance in manifest.json
 pnpm assets:extract ui                          ui/<name>.png window art (frames, title bars, buttons, tabs, scroll bars, gauges, equipment / status / skill / inventory pieces); see ui/ section of manifest.json for sizes and how pieces tile
    --out <folder>      write somewhere else
    --directions all    keep all eight facings (default: only the ones the fight screen draws)
+   --fallback none     disable optional Trinity.grf fallback; default searches it after rdata.grf and data.grf
+   --palette-archives none   omit optional pal.grf and hair-dyes.grf; default reads them only for palettes, after standard archives and before Trinity
 ```
 
 Without `--names`, the monster and item lists come from `packages/game-data/data/mobs.json` and `items.json`
@@ -23,6 +26,10 @@ Every run also updates `manifest.json` (what exists and where, per monster name 
 rewrites only its own section. Missing art never fails the run.
 
 To check sprites by eye, open `viewer/index.html` in a browser and pick the `.json` and `.png` files.
+For hair/clothes dyes also pick the matching player's `*.indices.png` and `.pal` files. For example,
+`Novice_m.{json,png,indices.png}`, `head_1_m.{json,png,indices.png}`, `body_Novice_m_12.pal` and
+`head_head_1_m_2.pal` enable the two dye selectors after choosing that head. Only compatible loaded palettes
+are offered. The default SPR colors remain available, and files never leave the browser.
 
 ## Sheet format (`format: 1`)
 
@@ -51,8 +58,17 @@ One PNG per sprite plus a JSON beside it (TypeScript types: `SheetJson` in `src/
 Default facings: monsters 0 and 7 (monster files hold only a front and a back view plus mirrors: facing 0 = 1,
 6 = 7), players and heads 0, 3, 4, 5. Images used only by other facings are left out of the PNG.
 
-Pixels come out with the palette stored in each sprite file. Hair and clothes dyes (`data\palette\`, `pal.grf`) are
-not applied.
+Pixels initially use the palette stored in each sprite file. Player/head sheets additionally include
+`indexed: { image, palette }` metadata and an `*.indices.png` mask with the same atlas rectangles: red is the
+original palette slot and alpha 255 marks indexed pixels; alpha zero marks true-color pixels and padding.
+The offline viewer replaces colors by slot, retaining index-zero transparency and true-color pixels.
+`indexed.palette` names a raw 1,024-byte `palettes/base-<sha256>.pal` file relative to the extraction root.
+Sheets with identical base palettes share that file instead of embedding repeated arrays in their JSON.
+Regenerate older sheets to obtain these references; the viewer also accepts older indexed metadata.
+The viewer caches unchanged dyes and composites indexed replacements over the original bitmap, keeping
+true-color pixels out of the canvas readback/unpremultiply path. Shared base files can be selected alongside
+sprite files; defaults already appear in the original PNG.
+Native game appearance commands and palette loading are a separate integration task.
 
 ## What was verified about the archives on 2026-11-20
 
@@ -60,7 +76,7 @@ not applied.
 |---|---|---|---|
 | `data.grf` | 2,615,452,833 bytes | 97,395 | kRO base, January 2020 |
 | `rdata.grf` | 1,192,609,840 bytes | 50,734 | newer additions; wins over `data.grf` |
-| `Trinity.grf` | 3,960,982,509 bytes | 45,751 | private server extras; not used |
+| `Trinity.grf` | 3,960,982,509 bytes | 45,751 | optional, lowest-priority missing-file fallback |
 | `pal.grf`, `hair-dyes.grf` | ~80 MB | ~175,000 | palettes |
 
 - Header is 46 bytes: 15-byte signature `Master of Magic`, 15-byte key, then four little-endian uint32: file table
@@ -83,4 +99,6 @@ not applied.
   (`tbl[id].identifiedResourceName` = icon name). `src/lua/lub.ts` runs their table constructors; no decompiler is
   needed. `data\idnum2itemresnametable.txt` is the older item table and is used for ids `iteminfo` lacks.
 - Guardians, the Emperium and treasure chests are 3D models (`.gr2`) in the client, not sprites.
+- Trinity's `.gr2.spr` guardian files are Poring proxies, so a `.gr2` client table entry remains a model gap
+  even when those dummy files exist. They must not inflate usable sprite coverage.
 - Some item icons the kRO archives lack are present in `Trinity.grf` (for example Assassin Mask, id 5054).

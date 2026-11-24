@@ -70,15 +70,17 @@ describe('spendByPlan', () => {
   })
 
   it('skips a skill with no handler and uses the next step', () => {
-    const SIGHT = 10
-    const FIRE_BOLT = 19
-    const mage: Character = { ...novice, job: 'Mage', jobLevel: 40, skillPoints: 5, skills: { [BASIC]: 9 } }
-    // Guard: when Sight gets a handler this test must fail loudly. Pick another unhandled skill the Mage can learn then.
-    expect(hasSkillHandler(SIGHT)).toBe(false)
-    expect(isRuleError(learnSkill(mage, SIGHT, data))).toBe(false)
-    const result = spendByPlan({ ...mage, buildPlan: plan([], [{ skillId: SIGHT, upTo: 1 }, { skillId: FIRE_BOLT, upTo: 2 }]) }, data)
-    expect(result.character.skills[SIGHT]).toBeUndefined()
-    expect(result.character.skills[FIRE_BOLT]).toBe(2)
+    // Sight has a handler since stage 5; Teleport (no map to teleport on) stays unregistered.
+    const RUWACH = 24
+    const TELEPORT = 26
+    const HEAL = 28
+    const acolyte: Character = { ...novice, job: 'Acolyte', jobLevel: 40, skillPoints: 5, skills: { [BASIC]: 9, [RUWACH]: 1 } }
+    // Guard: when Teleport gets a handler this test must fail loudly. Pick another unhandled skill the job can learn then.
+    expect(hasSkillHandler(TELEPORT)).toBe(false)
+    expect(isRuleError(learnSkill(acolyte, TELEPORT, data))).toBe(false)
+    const result = spendByPlan({ ...acolyte, buildPlan: plan([], [{ skillId: TELEPORT, upTo: 1 }, { skillId: HEAL, upTo: 2 }]) }, data)
+    expect(result.character.skills[TELEPORT]).toBeUndefined()
+    expect(result.character.skills[HEAL]).toBe(2)
   })
 
   it('waits for a stat it cannot afford yet instead of leaking points into the next step', () => {

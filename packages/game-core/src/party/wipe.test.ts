@@ -190,7 +190,8 @@ describe('Review Focus 3: every member dead or sitting when a monster joins', ()
     let state = play(partyOf(3, NOVICE, NOVICE), data, { kind: 'setPartyMap', partyId: 'p1', map: 'in_sphinx4' })
     let found = false
     const all: GameEvent[] = []
-    for (let round = 0; round < 40 && !found; round++) {
+    // Up to 120 rounds (was 40): the monster skills of stage 5 move the rolls, and the first such fight comes later.
+    for (let round = 0; round < 120 && !found; round++) {
       const step = until(state, (s, events) => party(s).activity.kind === 'held' || of(events, 'partyWiped').length > 0)
       state = step.state
       all.push(...step.events)
@@ -282,7 +283,8 @@ describe('a rest with restJoinPercent 0 (the default)', () => {
 
 describe('the whole game with joiners and wipes, however time is sliced', () => {
   it('a 3-member party on pay_dun00 for 3 hours: one call = 180 calls of a minute, with a save and load halfway', () => {
-    const SWORDMAN: Build = { job: 'Swordman', baseLevel: 20, jobLevel: 20, stats: { str: 20, agi: 10, vit: 15 }, gear: ['Blade_'] }
+    // Swordman level 15 (was 20): the rolls moved with the monster skills of stage 5, and this party wipes in the 3 hours.
+    const SWORDMAN: Build = { job: 'Swordman', baseLevel: 15, jobLevel: 20, stats: { str: 20, agi: 10, vit: 15 }, gear: ['Blade_'] }
     const ACOLYTE: Build = { job: 'Acolyte', baseLevel: 25, jobLevel: 20, stats: { int: 20, dex: 10, vit: 10 }, gear: ['Club'], skills: { AL_HEAL: 3 } }
     const ARCHER: Build = { job: 'Archer', baseLevel: 25, jobLevel: 20, stats: { dex: 25, agi: 15 }, gear: ['Bow'], ammo: 'Arrow' }
     let start = partyOf(21, SWORDMAN, ACOLYTE, ARCHER)

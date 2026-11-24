@@ -3,6 +3,8 @@ export interface RgbaImage {
   width: number
   height: number
   rgba: Buffer
+  /** Original palette slots, only for indexed SPR frames (RGB colors can collide). */
+  indices?: Buffer
 }
 
 /** The images of one .spr file: first the palette-indexed frames, then the true-colour frames. */
@@ -12,6 +14,8 @@ export interface SprFrames {
   indexedCount: number
   rgbaCount: number
   frames: RgbaImage[]
+  /** 256 R,G,B,unused entries; index zero is transparent regardless of its stored color. */
+  palette?: Buffer
 }
 
 /** One image placed inside an animation frame. Offsets are in pixels from the sprite's origin (its feet). */

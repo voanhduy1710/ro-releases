@@ -16,6 +16,8 @@ import type { Report } from './report.ts'
 import { bool, enabledKeys, entryName, list, loadYamlDb, mergeRows, num, oneOf, rowSource, str, type YamlRow } from './yaml-db.ts'
 
 const SKILL_DB = 'db/skill_db.yml'
+// reference/src/map/skill.hpp:43; skill.cpp:14704-14765 parseNode fills server storage, not MaxLevel.
+const SERVER_SKILL_LEVELS = 13
 
 const SKILL_ELEMENTS: readonly SkillElement[] = [...ELEMENTS, 'Weapon', 'Endowed', 'Random']
 
@@ -30,8 +32,8 @@ function toSkill(row: YamlRow, report: Report, items: NameIndex): Skill {
   if (id <= 0 || aegisName === '' || maxLevel <= 0) {
     throw new ImportError(rowSource(row), null, `skill ${entryName(row)} has no id, name or max level`)
   }
-  const levels = (source: YamlRow, key: string, valueKey: string): number[] => perLevel(source, key, valueKey, maxLevel)
-  const elementNames = perLevelText(row, 'Element', 'Element', maxLevel, 'Neutral')
+  const levels = (source: YamlRow, key: string, valueKey: string): number[] => perLevel(source, key, valueKey, SERVER_SKILL_LEVELS)
+  const elementNames = perLevelText(row, 'Element', 'Element', SERVER_SKILL_LEVELS, 'Neutral')
 
   return {
     id,
@@ -56,19 +58,20 @@ function toSkill(row: YamlRow, report: Report, items: NameIndex): Skill {
     castInterruptible: bool(row, 'CastCancel', true),
     castDefenseReduction: num(row, 'CastDefenseReduction', 0),
     castTime: levels(row, 'CastTime', 'Time'),
+    castTimeFlags: enabledKeys(row,'CastTimeFlags'),
     afterCastDelay: levels(row, 'AfterCastActDelay', 'Time'),
     afterCastWalkDelay: levels(row, 'AfterCastWalkDelay', 'Time'),
     duration1: levels(row, 'Duration1', 'Time'),
     duration2: levels(row, 'Duration2', 'Time'),
     cooldown: levels(row, 'Cooldown', 'Time'),
-    requires: requirements(row, maxLevel, report, items),
-    unit: unit(row, maxLevel),
+    requires: requirements(row, SERVER_SKILL_LEVELS, report, items),
+    unit: unit(row, SERVER_SKILL_LEVELS),
     status: row.Status === undefined ? null : str(row, 'Status', '')
   }
 }
 
 /**
- * A value per skill level, the way the server reads it: a single number applies to every level; a list sets the
+ * reference/src/map/skill.cpp:14704-14765, SkillDatabase::parseNode. A scalar applies to all thirteen levels; a list sets the
  * levels it names, and levels past the end of the list continue the list's pattern when its values rise or fall in
  * even steps, and otherwise repeat the last value.
  */
@@ -82,8 +85,9 @@ function perLevel(row: YamlRow, key: string, valueKey: string, maxLevel: number)
   for (const point of value as YamlRow[]) {
     const level = num(point, 'Level', 0)
     if (level < 1 || point[valueKey] === undefined) continue
-    if (level <= maxLevel) values[level - 1] = num(point, valueKey, 0)
-    listed = Math.max(listed, Math.min(level, maxLevel))
+    if (level > maxLevel) throw new ImportError(rowSource(point), null, `${key} level ${level} exceeds server storage ${maxLevel}`)
+    values[level - 1] = num(point, valueKey, 0)
+    listed = Math.max(listed, level)
   }
   if (listed === 0 || listed >= maxLevel) return values
 
@@ -118,16 +122,13 @@ function perLevelText(row: YamlRow, key: string, valueKey: string, maxLevel: num
   if (value === undefined || value === null) return new Array<string>(maxLevel).fill(fallback)
   if (!Array.isArray(value)) return new Array<string>(maxLevel).fill(String(value))
   const values = new Array<string>(maxLevel).fill(fallback)
-  let last = fallback
-  let listed = 0
+  // Unlike parseNode, Element lists are explicit assignments only (skill.cpp:14968-15022).
   for (const point of value as YamlRow[]) {
     const level = num(point, 'Level', 0)
     if (level < 1 || level > maxLevel) continue
-    last = str(point, valueKey, fallback)
-    values[level - 1] = last
-    listed = Math.max(listed, level)
+    values[level - 1] = str(point, valueKey, fallback)
   }
-  return values.fill(last, listed)
+  return values
 }
 
 function requirements(row: YamlRow, maxLevel: number, report: Report, items: NameIndex): SkillRequirements {

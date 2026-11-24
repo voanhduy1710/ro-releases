@@ -1,5 +1,64 @@
 # Task list
 
+## 2026-11-24 — "merge stage5-merged into integration-s5 from integration" (coordinator)
+
+- ✅ Branch integration-s5 from integration tip (bd03eae), merge stage5-merged; do not check out integration
+- ⚠️ Job change/Rebirth and arrows/supply shop: integration canonical; drop my Task 14/15 duplicates, keep extras (quest-skill grant incl. Arrow Crafting, Armor arrow sources, importer row rules, restock suggestions) — done; ⚠️ dropped with the duplicates: normalizeJobChanges/detachWaitingCharacters and the in-fight refusal (integration's rules cover them); Compulsion Discount ported
+- ✅ Save: integration v3; stage 5 normalizers become v3->v4, bump to 4, migration test from v2 and v3 saves (save/migrate-v3.test.ts)
+- ✅ Wire Devotion/Providence and other ally-targeting skills to stage 4 ally targeting (NoTargetSelf support skills, usableOn filter, Resurrection on fallen allies; rules/ally-skills.test.ts)
+- Recompute pinned checksums only when the change is intended
+- Typecheck + full suite green, Opus review of the merge
+- Web dev server check: create, fight with a 2nd-job character using skills, no console errors
+- Report when done
+
+## 2026-11-24 — "merge opus-skills into stage5-merged from codex-parallel" (coordinator)
+
+✅ Branch stage5-merged from codex-parallel 5a97945, merge opus-skills
+✅ Resolve hub conflicts keeping both sides' behaviour (pipeline, registry, hooks, step/damage/encounter/events, types, validate, tuning) — 16 files; one Elementalchange status (Sage's), usableOn gets Codex's selectedSkillId/data
+✅ Keep Codex's a5fa8ac metadata getter and its optional fields — monster skillAtLevel now reads through skillLevel; game data regenerated
+✅ Save stays written v2 with both idempotent helpers chained (migrateStatusFields → normalizeCopiedSkills → normalizeJobChanges → detachWaitingCharacters)
+⚠️ Tasks 14/15: kept whole on stage5-merged (extras depend on them, integration's rules are not on this branch); duplicates to drop at the integration merge
+✅ SELF_TEST_EXPECTED not recomputed: merged output equals the pin from the monster-skill commit {972, 3860696695}
+✅ Typecheck + full suite green (1,933 tests), Opus review done: nothing severe, 4 fixes in f5b3c1f
+✅ Do not touch codex-parallel
+✅ Report when done
+
+## 2026-11-24 — "remaining stage 5 tasks: monster skills, arrows, job change, cheap ⚠️ gaps" (coordinator)
+
+- ✅ Claim recorded in docs/superpowers/plans/2026-11-24-opus-skills-work.md and committed
+- ✅ Task 12 monster skills (02f30f5, review fixes e68a434); Loki's Veil back and Wink of Charm fixed (c839401); ⚠️ Ugly Dance and Pang Voice stay excluded (SP drain / Confusion have no effect on monsters without a map, cited); ⚠️ 34 NPC_* left unregistered with reasons
+- ⚠️ Task 14 job change and Rebirth (1d397cd, e18b7bd): duplicate of parallel-claude's version on integration; only the extras listed in the plan file are kept (quest-skill grant incl. Arrow Crafting)
+- ⚠️ Task 15 arrows and supply shop (7ca95a6, 133c618): duplicate of integration; extras kept (Armor sources, importer row rules, restock suggestions); Arrow Crafting stays unregistered as a fight skill, granted by the quest-skill grant
+- ⚠️ Whatever else stage 5 lists: Task 13 screens not done (need the owner's mockups); Task 16 after the merge
+- ✅ gaps: sphere timers and failed Asura cost (78fd78d, da89070); Lex Aeterna needs no expiry (status.cpp:10816 INFINITE_TICK)
+- ✅ Skip ally targeting (stage 4) and Professor (Codex)
+- ✅ Report at the end
+
+## 2026-11-24 — "Acolyte line — Priest, Monk, High Priest, Champion (plus Acolyte first-job leftovers)" (coordinator)
+
+- ✅ Claim recorded in docs/superpowers/plans/2026-11-24-opus-skills-work.md and committed
+- ✅ Acolyte first-job leftovers: Ruwach, Pneuma, Decrease AGI, Signum Crucis (ac69125)
+- ✅ Priest (ac69125, review fixes 716a97f; ⚠️ no ally targeting in rules, revive only this fight's dead, Sanctuary no monster heal, Benedictio by row, Lex Aeterna no expiry)
+- ✅ Monk (df55cb0, review fixes 2c74388; ⚠️ Body Relocation skip list; sphere expiry, Asura fail-path SP lock, Combo Finish splash, Steel Body move speed not modelled)
+- ✅ High Priest (b69a1b6; ⚠️ Basilica skip list; Meditatio rest share tuning 12)
+- ✅ Champion (f532f3d, review fixes 2c74388)
+- ✅ Per job: reference-cited formulas, reference-valued tests, Sonnet review, local commit; workers in .wt/ inside this workspace, removed after (coverage 558e4d6; 1,744 passed / 1 todo)
+- ✅ Report at the end with merge risks (plan file "Acolyte line results")
+
+## 2026-11-24 — "stage 5 skill effects for the Archer, Merchant and Thief job lines (Opus)" (coordinator)
+
+Workspace opus-skills, branch from codex-parallel 8a7955c. Plan/claim: docs/superpowers/plans/2026-11-24-opus-skills-work.md
+
+- ✅ Claim file written and committed first (6100d64)
+- ✅ Archer line (Hunter bbb4c85, Sniper a935a11, Bard 818dbf8, Dancer a3c9b42, Ensembles 8c9d8ec, Clown/Gypsy acb1376; coverage dc08a52; ⚠️ Pang Voice, Ugly Dance, Loki's Veil, Arrow Crafting excluded): Hunter, Bard, Dancer, Sniper, Minstrel/Clown, Gypsy (+ Charge Arrow leftover)
+- ✅ Merchant line (e536ba8, 65586dc, 4311fc6, ffa4920, fix ed96064; ⚠️ walk speed, Maximize rest SP not modelled): Blacksmith, Alchemist, Whitesmith/Mastersmith, Creator/Biochemist (+ Pushcart, Cart Revolution, Crazy Uproar)
+- ✅ Thief line (9bd9412, c6e688a, 580d3fd, 06af538, c072295, 2e5cab9, fix 7273452; ⚠️ Compulsion account-wide, Intimidate no teleport): Assassin, Rogue, Assassin Cross, Stalker (+ Steal, Hiding, Detoxify, Sand Attack, Stone Fling)
+- ✅ Formulas from rAthena reference only, ref line comments, one reference-valued test per skill
+- ✅ Save written version stays 2; new persisted fields via idempotent helper
+- ✅ Per job: typecheck + full tests green, review, local commit; no push/merge
+- ✅ Open owner decisions: plan default, marked ⚠️
+- ✅ Report every ~3 jobs and at the end
+
 ## 2026-11-24 — "leftovers, stage 7 exe, online save" (coordinator dispatch)
 
 - ✅ Leftovers: per-member restock on the party page — "Restock in town" panel, one row per member with a summary, opens the Character tab's editor (shared RestockEditor); commit 6e21b22

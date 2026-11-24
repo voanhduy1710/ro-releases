@@ -21,7 +21,7 @@ describe('fromVersion2: boss timers (stage 6 Task 3)', () => {
     expect('value' in migrated).toBe(true)
     const value = (migrated as { value: any }).value
     expect(value.bosses).toEqual({})
-    expect(value.version).toBe(3)
+    expect(value.version).toBe(4)
     expect(shapeProblem(value)).toBeNull()
   })
 

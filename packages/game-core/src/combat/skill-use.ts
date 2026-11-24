@@ -22,10 +22,28 @@ export type SkillUse = {
    */
   flatBonus?: number
   /**
-   * Magic only: the skill's own base damage, used in place of the MATK roll and the ratio (Heal against Undead,
-   * battle.cpp:5891-5896).
+   * The skill's own base damage, replacing the ordinary attack roll (Heal against Undead, battle.cpp:5891-5896;
+   * shield skills supply their own weapon base).
    */
   fixedDamage?: number
   /** Magic only: the MATK roll is divided by this many targets before the ratio (Napalm Beat, battle.cpp:5975-5980). */
   splitAmong?: number
+  /** Auto Counter uses BF_NORMAL for card conditions (counterattack.cpp:12). */
+  normal?: boolean
+  defenseBeforeRatio?:boolean
+  /** A critical that still rolls its damage like a normal hit (Sharp Shooting drops BDMG_CRIT, battle.cpp:4173). */
+  plainCriticalRoll?:boolean
+  /** The skill throws ammunition, so its base damage is worked out as a shot (Venom Knife, skill.cpp:8345). */
+  usesAmmo?:boolean
+  hybridPhysical?:boolean
+  /** Added after the MATK ratio and before gear/MDEF (Fire Pillar, battle.cpp:5999-6000). */
+  magicFlatBonus?:number
+  /** BF_WEAPON with a MATK base roll (Stave Crasher, battle.cpp:4150). */
+  matkBase?:boolean
+  /** Weapon skills: added right after the ratio (`battle_calc_skill_constant_addition`, battle.cpp:5467-5468; Asura Strike). */
+  constantAddition?:number
+  /** Weapon skills: defence becomes `factor × (hard + soft)` percent of the damage (`is_attack_piercing`, battle.cpp:3167-3168, 4873-4876; Investigate 2). */
+  pierceFactor?:number
+  /** Spirit sphere bonus in place of `3 × spheres held` (battle_get_spiritball_damage, battle.cpp:3600-3633; Finger Offensive). */
+  sphereDamage?:number
 }

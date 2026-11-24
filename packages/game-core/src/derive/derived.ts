@@ -1,4 +1,6 @@
 import { STATS } from '@ro-idle/game-data'
+/** HP_MEDITATIO (skill id 363): +1% max SP per level. */
+const HP_MEDITATIO = 363
 import type { Element, Job, Race, Size, Stats, WeaponType } from '@ro-idle/game-data'
 import type { GameData } from '../data/game-data.ts'
 import { bonusElement, bonusValue, refineBonus, statBonus } from '../equipment/bonus-set.ts'
@@ -11,7 +13,7 @@ import { cardStatBonus } from './card-stats.ts'
 import type { WornPiece } from '../equipment/worn.ts'
 import { maxHp, maxSp } from './hp-sp.ts'
 import '../statuses/buffs.ts'
-import { applyStatusDefenses, applyStatusStats } from '../statuses/registry.ts'
+import { applyStatusDefenses, applyStatusStats,statusAspdRate,statusPoolPercent } from '../statuses/registry.ts'
 import { passiveAdjustments } from './passives.ts'
 import type { PassiveAdjustments } from './passives.ts'
 import { readHands, usesDexForBaseAttack } from './weapons.ts'
@@ -101,7 +103,7 @@ function withPercent(value: number, percent: number): number {
  *
  * It never throws: an unknown job, missing gear or an illegal set of gear still gives numbers.
  */
-export function computeDerived(character: Character, state: GameState, data: GameData): Derived {
+export function computeDerived(character: Character, state: GameState, data: GameData,freeCastLevel=0): Derived {
   const job = data.job(character.job)
   const bonuses = collectBonuses(character, state, data)
   const worn = wornPieces(character, state, data)
@@ -120,7 +122,7 @@ export function computeDerived(character: Character, state: GameState, data: Gam
     dex: stats.dex,
     aspdPoints: bonusValue(bonuses, 'aspd'),
     // `aspdPercent` 1 is 1% faster: 10 off a rate of 1000 (pc.cpp:3976-3979).
-    rateChange: -10 * bonusValue(bonuses, 'aspdPercent') + passives.aspdRate
+    rateChange: -10 * bonusValue(bonuses, 'aspdPercent') + passives.aspdRate + statusAspdRate(character.statuses),freeCastLevel
   })
 
   // Magic attack: status.cpp:2511-2516 and 6239-6255.
@@ -145,7 +147,7 @@ export function computeDerived(character: Character, state: GameState, data: Gam
       transcendent,
       statFromEquipment: statBonus(bonuses, 'vit') - cardStatBonus('vit', character, worn, data),
       flat: bonusValue(bonuses, 'maxHp'),
-      percent: bonusValue(bonuses, 'maxHpPercent')
+      percent: bonusValue(bonuses, 'maxHpPercent'),statusPercent:statusPoolPercent(character.statuses,'hp')
     }),
     maxSp: maxSp({
       base: job?.baseSp[levelIndex],
@@ -153,7 +155,7 @@ export function computeDerived(character: Character, state: GameState, data: Gam
       transcendent,
       statFromEquipment: statBonus(bonuses, 'int') - cardStatBonus('int', character, worn, data),
       flat: bonusValue(bonuses, 'maxSp'),
-      percent: bonusValue(bonuses, 'maxSpPercent')
+      percent: bonusValue(bonuses, 'maxSpPercent'),statusPercent:statusPoolPercent(character.statuses,'sp')+(character.skills[HP_MEDITATIO] ?? 0) // ref: status.cpp:3353-3354
     }),
     baseAtk: clamp(bonusValue(bonuses, 'baseAtk') + statusAttack(stats, hands.statusType), 0, USHORT_MAX),
     weaponAtk: hands.right.atk,

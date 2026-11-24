@@ -487,6 +487,50 @@ Gear bonuses the reference reads here that the game data has no bonus kind for y
 - **Not the reference's:** regeneration. The owner's rule replaces it (design 6.3; `rules/rest.ts`,
   `tuning.ts`).
 
+## Skill metadata above the learnable cap
+
+The generated skill arrays retain their existing field names and zero-based indexes, but contain thirteen
+server levels independently of `maxLevel`. That field still limits player learning. The source is
+`reference/src/map/skill.hpp:43` (`MAX_SKILL_LEVEL = 13`) and `SkillDatabase::parseNode`,
+`reference/src/map/skill.cpp:14704-14765`: scalars fill every slot; lists assign their explicit levels, then
+try constant differences with periods from one through half the listed range. The first matching period
+continues to thirteen. A descending continuation crossing below one after a nonnegative value stays at one;
+non-pattern lists repeat their final value. Element lists instead leave unlisted levels Neutral
+(`skill.cpp:14968-15022`); scalar elements fill all slots.
+
+The pure `skills/level.ts` getter follows `skill_get_lv` (`skill.cpp:161-173`). For level L > 13 and the
+thirteenth value c > 1, with a and b the eleventh and twelfth values, it returns
+`c + trunc((L - 13 + 1) * (b - a) / 2) + trunc((L - 13) * (c - b) / 2)`.
+Each signed half is truncated separately, as in C++; values <= 1 stay at c. Formulas still receive actual L,
+without clamping to the player's maximum. Element names use their reference enum values (`map.hpp:390-406`).
+Paid requirements use a different rule: `skill_get_requirement` caps L to 1..13 (`skill.cpp:9757`).
+
+Reference examples: Fire Bolt 20 has twenty Fire hits and costs 36 SP (the level-13 requirement);
+Jupitel Thunder 20 has twenty-two hits. Storm Gust 20 keeps Water and a 4,600 ms lifetime, while its DEX-zero
+cast time is 25,500 ms: `18,000 + 8*1,000/2 + 7*1,000/2`. The extra half-step follows the source expression.
+Generated JSON remains ignored; regenerate with `pnpm data:import` when checking out this change.
+
+## Sage casting and fields
+
+Free Cast keeps a separate cast completion time while normal attacks use the same actor schedule. Its
+Pre-Renewal motion is `motion + trunc((2000-motion)*(55-5*(level+1))/100)`, after rate changes and before
+the final ASPD limits (`reference/src/map/status.cpp:6398-6417`). Motion 500 becomes 1,175 at level 1 and
+stays 500 at level 10; pre-limit motion 20 becomes 911 at level 1. Interrupted/completed casts rebuild
+ordinary attack speed. No movement speed is invented for the abstract fight map.
+
+Auto Spell accepts optional `selectedSkillId` on a skill rule and pending cast. Without one it picks the
+first learned and unlocked entry in the reference menu order (`clif.cpp:8428-8437`): Napalm Beat, Cold Bolt,
+Fire Bolt, Lightning Bolt, Soul Strike, Fire Ball, Frost Diver. The menu unlocks and maximum spell levels
+follow `skill.cpp:10725-10748`; casting chance is `5+2*level` percent (`status.cpp:10984-10993`).
+On a normal weapon hit, the reference rolls the stored maximum spell level down one at rolls 15..49,
+or halves it at 50..99, then charges `trunc(base SP*2/3)` (`battle.cpp:7489-7529`). Trigger effects have no
+cast timer. Their skill-only delay blocks new skills while preserving an already pending spell.
+
+Volcano, Deluge and Violent Gale share one party field. Their secondary ATK, HP and Flee bonuses require
+matching armor elements; the 10/14/17/19/20 percent attacking-element bonus does not
+(`status.cpp:10994-11038`, `battle.cpp:531-551`). Pre-Renewal applies that bonus to damage before the element
+table. A same-caster replacement field refunds the Yellow Gemstone (`mage/volcano.cpp:10-28` and siblings).
+
 ## Not yet covered
 
 Status ailment chances and durations, monster skills and AI modes, exp sharing in parties, MVP exp and drops.

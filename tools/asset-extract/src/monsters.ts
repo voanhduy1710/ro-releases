@@ -1,4 +1,5 @@
 import { coverage, type Gap, type SectionResult } from './manifest.ts'
+import { basename } from 'node:path'
 import { wantedMonsters } from './wanted.ts'
 import { tally, writeSprite, type ExtractContext, type WrittenSprite } from './write-sprite.ts'
 
@@ -9,6 +10,7 @@ interface MonsterEntry {
   resolvedBy: string
   json: string
   image: string
+  archives: { spr: string; act: string }
 }
 
 /**
@@ -50,7 +52,8 @@ export function extractMonsters(context: ExtractContext, names: readonly string[
         sprite: resolved.path.slice(resolved.path.lastIndexOf('\\') + 1),
         resolvedBy: resolved.via,
         json: written.json,
-        image: written.image
+        image: written.image,
+        archives: { spr: basename(context.grf.source(`${resolved.path}.spr`)!.path), act: basename(context.grf.source(`${resolved.path}.act`)!.path) }
       }
     } catch (error) {
       gap(`sprite could not be decoded: ${(error as Error).message}`)

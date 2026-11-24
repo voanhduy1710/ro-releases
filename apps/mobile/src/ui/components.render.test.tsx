@@ -86,12 +86,12 @@ describe('rendered screens dispatch to the real store', () => {
       }
     }
   })
-  it('renders an unimplemented Mage skill without a learn button', () => {
+  it('renders excluded Ice Wall without a learn button as Mage skills become available', () => {
     const before = runtime.store!.getState().state
-    runtime.store!.getState().replaceState({ ...before, characters: { c1: { ...before.characters.c1!, job: 'Mage', skills: { 1: 9, 142: 1 }, skillPoints: 20 } } })
+    runtime.store!.getState().replaceState({ ...before, characters: { c1: { ...before.characters.c1!, job: 'Wizard', skills: { 1: 9, 142: 1 }, skillPoints: 20 } } })
     render(<CharacterScreen />)
     fireEvent.click(screen.getByRole('tab', { name: 'Skills' }))
-    const skill = data.skillByName('MG_STONECURSE')!
+    const skill = data.skillByName('WZ_ICEWALL')!
     expect(screen.getAllByText(skill.name).length).toBeGreaterThan(0)
     expect(screen.queryByTestId(`learn-${skill.id}`)).toBeNull()
     expect(screen.getAllByText('Not in this version').length).toBeGreaterThan(0)

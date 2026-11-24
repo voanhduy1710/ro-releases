@@ -5,6 +5,8 @@ import type { Rng } from '../rng.ts'
 import type { Combatant } from '../state/types.ts'
 import { magicCardFix } from './magic-cardfix.ts'
 import type { SkillUse } from './skill-use.ts'
+import {hybridPhysicalDamage} from './physical.ts'
+import {elementFix} from './modifiers.ts'
 
 /**
  * Damage of one magic skill use, all its hits together: `battle_calc_magic_attack`, Pre-Renewal path
@@ -37,7 +39,9 @@ export function magicalDamage(
   data: GameData
 ): number {
   const target = defender.mobId === null ? undefined : data.mob(defender.mobId)
-  const perHit = target?.immunities.magic === true ? 1 : damageOfOneHit(attacker, defender, skill, rng, data)
+  let perHit = target?.immunities.magic === true ? 1 : damageOfOneHit(attacker, defender, skill, rng, data)
+  // ref: battle.cpp:6245-6257; Grand Cross applies element twice to enemies, once then half to its caster.
+  if(skill.hybridPhysical===true&&target?.immunities.magic!==true)perHit=attacker.id===defender.id?(attacker.kind==='player'?Math.trunc(perHit/2):0):Math.max(0,elementFix(perHit,skill.element,defender,data,attacker))
   return finalReductions(applyHitCount(perHit, skill.hits), defender, target)
 }
 
@@ -52,8 +56,10 @@ function damageOfOneHit(attacker: Combatant, defender: Combatant, skill: SkillUs
     damage = attacker.matkMin
     if (attacker.matkMax > attacker.matkMin) damage += rng.int(0, attacker.matkMax - attacker.matkMin - 1)
     if (skill.splitAmong !== undefined && skill.splitAmong > 1) damage = Math.trunc(damage / skill.splitAmong)
-    damage = Math.trunc((damage * skill.ratioPercent) / 100)
+    if(skill.hybridPhysical!==true)damage = Math.trunc((damage * skill.ratioPercent) / 100)
   }
+
+  damage+=skill.magicFlatBonus ?? 0
 
   if (attacker.kind === 'player') {
     damage += Math.trunc((damage * modifierExactly(attacker.bonuses, 'skillDamagePercent', skill.skillId)) / 100)
@@ -66,11 +72,11 @@ function damageOfOneHit(attacker: Combatant, defender: Combatant, skill: SkillUs
     const mdef = defender.mdef - Math.trunc((defender.mdef * mdefIgnoredPercent(attacker, defender)) / 100)
     damage = Math.trunc((damage * (100 - mdef)) / 100) - defender.mdef2
   }
+  if(skill.hybridPhysical===true)damage=Math.trunc(Math.max(1,damage+hybridPhysicalDamage(attacker,defender,rng,data))*skill.ratioPercent/100)
   damage = Math.max(damage, 1)
 
   if (!flags.includes('IgnoreElement')) {
-    const modifier = data.elementModifier(skill.element, defender.element, defender.elementLevel) ?? 100
-    damage = Math.trunc((damage * Math.max(modifier, 0)) / 100)
+    damage=Math.max(0,elementFix(damage,skill.element,defender,data,attacker))
   }
   return magicCardFix(damage, attacker, defender, skill, flags, data)
 }

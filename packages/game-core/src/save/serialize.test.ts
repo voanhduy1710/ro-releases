@@ -231,7 +231,8 @@ describe('save: migration of an old save', () => {
       return { ...rest, account: { ...rest.account, zeny }, bosses: {} }
     },
     1: (old) => old,
-    2: (old) => old
+    2: (old) => old,
+    3: (old) => old
   }
   const current = play(smallState(), data, { kind: 'setRates', expRate: 300, dropRate: 200 })
   const { bosses: _bosses, ...withoutBosses } = current
@@ -247,7 +248,7 @@ describe('save: migration of an old save', () => {
   })
 
   it('checks the shape after migrating, so a bad migration cannot hand out a broken state', () => {
-    const forgetful: Migrations = { 0: (old) => old, 1: (old) => old, 2: (old) => old }
+    const forgetful: Migrations = { 0: (old) => old, 1: (old) => old, 2: (old) => old, 3: (old) => old }
     expect(parseSave(saveTextOf(version0), forgetful)).toEqual({ error: 'invalid', detail: expect.stringContaining('bosses') })
   })
 })

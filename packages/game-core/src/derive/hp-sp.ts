@@ -17,6 +17,8 @@ export type PoolInput = {
   flat: number
   /** Percentage bonus from gear (`maxHpPercent` / `maxSpPercent`). */
   percent: number
+  /** Status rate follows equipment rates, with its added amount truncated first (status.cpp:3546-3547). */
+  statusPercent?:number
 }
 
 /**
@@ -33,6 +35,7 @@ function pool(input: PoolInput): number {
   max += input.statFromEquipment
   max += input.flat
   max += (max * input.percent) / 100
+  max += Math.trunc(max*(input.statusPercent ?? 0)/100)
   return max < 1 ? 1 : Math.trunc(max)
 }
 

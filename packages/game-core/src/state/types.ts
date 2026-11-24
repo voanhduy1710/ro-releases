@@ -10,6 +10,7 @@ import type {
 } from '@ro-idle/game-data'
 import type { BonusSet } from '../equipment/bonus-set.ts'
 import type { Homunculus, Mercenary, MercenaryLoyalty, MercenaryOrder, Pet, TameOrder } from '../companions/types.ts'
+import type { Zone } from '../skills/zones.ts'
 
 /**
  * The whole game as plain data. The save is exactly this object, so nothing in here may be a class, a Map, a Date
@@ -218,7 +219,7 @@ export type RuleAction =
    * itself. Naming `enemy` for Heal uses it against Undead; `ally` (stage 4) aims it at the ally the rule's
    * condition found, else at the living ally with the lowest HP share.
    */
-  | { kind: 'skill'; skillId: number; level: number; target?: 'self' | 'enemy' | 'ally' }
+  | { kind: 'skill'; skillId: number; level: number; target?: 'self' | 'enemy' | 'ally'; selectedSkillId?: number }
   /**
    * Use one carried item. `target` (stage 4): left out, a reviving item (Yggdrasil Leaf) goes at a dead ally and
    * everything else at the character itself.
@@ -436,7 +437,18 @@ export type BossTimer = {
  * All values are final for the fight: gear, job bonuses and (later) statuses are already in them.
  */
 export type Combatant = {
-  kind: 'player' | 'monster' | 'pet' | 'homunculus' | 'mercenary'
+  /** Reference's shared pre-renewal Storm Gust hit counter and NoOverlap unit tick windows. */
+  stormGustHits?:number
+  unitHitAt?:Record<number,number>
+  /** The performer's last song, dance or ensemble, for Encore (skill.cpp:4347-4348). Absent: none yet. */
+  lastDance?:{skillId:number;level:number}
+  /** A monster killed under Rich Man Kim: its exp is raised by this percent (mob.cpp:3087-3088). */
+  expBonusPercent?:number
+  /** Monsters only: 1 once an item was stolen (or stealing gave up), 2 once zeny was (mob state steal_flag / steal_coin_flag). Absent: neither. */
+  stolen?:number
+  kind:'player' | 'monster' | 'pet' | 'homunculus' | 'mercenary'
+  /** Player job for class-dependent combat effects; absent on older encounters and non-players. */
+  job?: string
   /** A `CharacterId` for players; `m1`, `m2` … for monsters, unique inside the fight. */
   id: string
   /** Monster id for monsters; null for players. */
@@ -515,6 +527,13 @@ export type Combatant = {
   cooldowns?: Record<number, number>
   /** Game time from which the next normal attack is allowed; a skill may come sooner. Left out before the first action. */
   attackReadyAtMs?: number
+  /** Global skill-only delay from an automatic spell; normal attacks can continue. */
+  skillReadyAtMs?:number
+  soulChanged?:boolean
+  /** Spirit spheres held for Monk skills. Absent on older saves means zero. */
+  spheres?: number
+  /** End times of the timed spirit spheres, soonest first (`skills/spheres.ts`); left out when none is timed. */
+  sphereEndsAtMs?: number[]
   /**
    * How far away the fighter starts a fight, in cells: the longer of its attack reach and the reach of the attack
    * skills in its rule list. A melee monster needs time to walk up to it. Left out: `attackRangeCells`.
@@ -540,6 +559,14 @@ export type Combatant = {
    * monsters that are there.
    */
   arrivesAtMs?: number
+  /** Monsters only: skill line index to the game time it may be tried again (`skilldelay`). Absent: none waits. */
+  skillDelays?: Record<number, number>
+  /** Monsters only: game time of its last skill check (`last_skillcheck`). Absent: none yet. */
+  skillCheckAtMs?: number
+  /** Monsters only: the fighter id of the monster that summoned it as a slave. Absent: no master. */
+  masterId?: string
+  /** Monsters only: the last skill it used (`ud.skill_id`, for the after-skill lines). Absent: none yet. */
+  lastSkillId?: number
 }
 
 /** A skill between the start of its cast and the moment it takes effect. */
@@ -549,6 +576,15 @@ export type PendingCast = {
   /** Combatant id the skill is aimed at (the caster's own id for a skill on itself). */
   targetId: string
   startedAtMs: number
+  /** Hard DEF lost while this cast is in progress (status.cpp:9094). */
+  defenseReduction?: number
+  /** Present for Free Cast's independent attack/cast scheduling. */
+  endsAtMs?:number
+  selectedSkillId?:number
+  /** A monster's cast: whether a hit breaks it, from its skill line. Absent: the skill's own rule. */
+  interruptible?: boolean
+  /** A monster's cast: the index of the skill line it came from, for the line delays. */
+  line?: number
 }
 
 export type CombatantWeapon = {
@@ -570,10 +606,21 @@ export type CombatantStatus = {
   level: number
   /** For a status that ends after a number of hits taken (Endure): hits left. Left out for the others. */
   hitsLeft?: number
+  /** Source combatant, if the status has one. Legacy buffs omit the new stage-5 fields. */
+  sourceId?: string | null
+  /** Reference val1..val4 and any explicitly documented handler state; plain integer JSON only. */
+  vals?: number[]
+  /** Next periodic status event, or null for a status with no ticks. */
+  nextTickAtMs?: number | null
 }
 
 /** A fight in progress, as plain data. Stage 2 Task 9 owns the rules that move it forward. */
 export type Encounter = {
+  /** Stage-5 ground effects. Absent on older saves means no zones. */
+  zones?: Zone[]
+  zoneSerial?: number
+  /** Skills whose handlers failed in this encounter; older saves have none. */
+  disabledSkills?: number[]
   /** Game time (`GameState.clockMs` scale) at which the fight began. */
   startedAtMs: number
   /** Game time the fight has been worked out to: when its latest action happened, or the start if none has. */

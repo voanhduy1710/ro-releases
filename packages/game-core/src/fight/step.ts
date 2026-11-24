@@ -18,7 +18,14 @@ import { fightEndsAt, followingActionAt, joinCheckDue, nextActionAt, nextActorId
 import { recheckJoiners } from './joiners.ts'
 import { refit } from './status-changes.ts'
 import { canAttack, countAttackers, isOnPlayerSide, pickTarget } from './targeting.ts'
+import { nextStatusAt } from '../statuses/due.ts'
+import { nextZoneAt } from '../skills/zones.ts'
+import type { IncomingHit } from '../statuses/registry.ts'
+import { endStatuses } from './status-changes.ts'
 import type { FightStep, FightWorld } from './world.ts'
+import {disableSkill} from '../skills/failure.ts'
+import {visitNormalAttackHandlers,visitAttackReplacements} from '../statuses/registry.ts'
+import {runAttackReplacements,runNormalHitEffects} from '../skills/passives.ts'
 
 export type StepOptions = {
   /** False to leave `events` empty: for long background runs whose blow-by-blow nobody reads. Default true. */
@@ -78,8 +85,8 @@ export function takeNextAction(
 
   const id = nextActorId(enc)
   const limit = fightEndsAt(enc)
-  const atMs = id === null ? limit : (enc.next[id] as number)
-  if (id === null || atMs >= limit) {
+  const atMs = Math.min(id === null ? Infinity : enc.next[id] as number,nextStatusAt(enc),nextZoneAt(enc))
+  if (atMs >= limit) {
     enc.nowMs = limit
     return 'timeout'
   }
@@ -90,7 +97,9 @@ export function takeNextAction(
 
   // The hooks of contract A9, in the agreed order.
   tickStatuses(enc, atMs, step)
-  tickZones(enc, atMs)
+  tickZones(enc, atMs, step)
+
+  if (id === null || enc.next[id] !== atMs) return settle(step)
 
   const actor = fighterById(enc, id)
   if (actor === undefined || actor.hp <= 0) {
@@ -110,10 +119,10 @@ export function takeNextAction(
   }
 
   enc.next[id] = followingActionAt(actor, atMs)
-  if (actor.kind === 'monster' && chooseMonsterSkill(enc, actor, rng, data)) return settle(step)
+  if (actor.kind === 'monster' && chooseMonsterSkill(enc, actor, rng, data, step)) return settle(step)
   if (actor.kind === 'monster') rollRandomTarget(step, actor)
 
-  const target = pickTarget(enc, actor)
+  const target = pickTarget(enc, actor, data)
   if (target !== null) normalAttack(step, actor, target)
   return settle(step)
 }
@@ -148,6 +157,12 @@ function playerTurn(step: FightStep, world: FightWorld, actor: Combatant): void 
     const character = world.character(actor.id)
     if (character === undefined) return
     if (actor.casting !== undefined) {
+      const end=actor.casting.endsAtMs
+      if(end!==undefined&&end>step.atMs&&(actor.skills?.[278] ?? 0)>0){
+        attackTurn(step,actor,usesSkills(character))
+        if(actor.hp>0&&actor.casting!==undefined)step.enc.next[actor.id]=Math.min(end,step.enc.next[actor.id] ?? end)
+        return
+      }
       finishCast(step, actor, character)
       return
     }
@@ -157,6 +172,7 @@ function playerTurn(step: FightStep, world: FightWorld, actor: Combatant): void 
     }
     const { action, allyId } = chooseTurn(character, actor, step.enc, step.data, {
       zeny: world.zeny(),
+      onSkillFailure:id=>disableSkill(step,id),
       items: itemsUsed < tuning.itemUsesPerTurn
     })
     if (action.kind === 'item') {
@@ -211,7 +227,7 @@ function attackTurn(step: FightStep, actor: Combatant, skills: boolean): void {
   const { enc, atMs, data } = step
   const id = actor.id
   const delay = Math.max(actor.attackDelayMs, 1)
-  const target = pickTarget(enc, actor)
+  const target = pickTarget(enc, actor, data)
   if (actor.overweight === true || !canAttack(actor, data) || target === null) {
     enc.next[id] = atMs + delay
     return
@@ -228,14 +244,17 @@ function attackTurn(step: FightStep, actor: Combatant, skills: boolean): void {
       return
     }
     const walkMs = Math.max(distanceCells(enc, target, atMs, data) - actor.attackRangeCells, 1) * tuning.searchWalkMsPerCell
+    if(actor.casting!==undefined){enc.next[id]=actor.casting.endsAtMs ?? atMs+delay;return}
     closeIn(enc, atMs + walkMs, data)
     enc.next[id] = atMs + walkMs
     return
   }
 
   normalAttack(step, actor, target)
-  actor.attackReadyAtMs = atMs + delay
-  enc.next[id] = skills ? Math.min(atMs + delay, atMs + actor.attackMotionMs + FASTEST_SWING_MS) : atMs + delay
+  if(actor.hp<=0)return
+  // A skill that took the attack's place (Triple Attack) may have set later times: delays only ever grow (unit.cpp:1969-1972).
+  actor.attackReadyAtMs = Math.max(atMs + delay, actor.attackReadyAtMs ?? 0)
+  enc.next[id] = Math.max(skills ? Math.min(atMs + delay, Math.max(actor.skillReadyAtMs ?? 0, atMs + actor.attackMotionMs + FASTEST_SWING_MS)) : atMs + delay, enc.next[id] ?? 0)
 }
 
 /** Uses one carried item: its healing goes to the fighter, the item is gone. An item is no action, so no time passes. */
@@ -265,9 +284,26 @@ function useItem(step: FightStep, world: FightWorld, actor: Combatant, character
 }
 
 function normalAttack(step: FightStep, actor: Combatant, target: Combatant): void {
+  endStatuses(step,actor,['Cloaking','Chasewalk'])
+  let intercepted=false
+  visitNormalAttackHandlers(target,(handler,status,name)=>{
+    if(!intercepted) intercepted=handler.onNormalAttack?.({step,self:target,name,status},actor)===true
+  })
+  if(intercepted){
+    step.events?.push({kind:'attack',atMs:step.atMs,partyId:step.partyId,sourceId:actor.id,targetId:target.id,outcome:'miss',damage:0,hits:1,leftHandDamage:0,targetHp:target.hp,killed:target.hp<=0})
+    return
+  }
+  // ref: battle.cpp:7267-7285: Triple Attack is rolled after the target's interceptions and before Sacrifice.
+  if(runAttackReplacements(step,actor,target)) return
+  let replaced=false
+  visitAttackReplacements(actor,(handler,status,name)=>{if(!replaced)replaced=handler.replaceNormalAttack?.({step,self:actor,name,status},target)===true})
+  if(replaced)return
   const attack = resolveNormalAttack(actor, target, step.rng, step.data)
-  const damage = attack.damage + attack.leftHandDamage
-  hurt(step, actor, target, damage)
+  const plant=target.mobId===null?undefined:step.data.mob(target.mobId)?.immunities
+  const incoming:IncomingHit={sourceId:actor.id,amount:attack.damage+attack.leftHandDamage,kind:'weapon',ranged:actor.attackRangeCells>3,skillId:null,...(actor.kind==='player'&&(attack.damage>0||attack.connected===true)&&!(actor.attackRangeCells>3?plant?.ranged:plant?.melee)?{element:actor.weapon.element}:{}),blocked:false}
+  if(attack.websConsumed!==undefined){incoming.websConsumed=attack.websConsumed;if(attack.websConsumed>0)incoming.element='Fire'}
+  hurt(step, actor, target, incoming.amount,incoming)
+  const damage=incoming.amount
   // A monster that lives through a blow that connected may turn to its attacker (stage 4 Task 2). A miss, a perfect
   // dodge or a blow that did nothing raises no attacked event (battle.cpp:345-362 needs `dmg_lv > ATK_BLOCK`; a
   // blow of no damage is turned into ATK_MISS at 6763-6767).
@@ -283,13 +319,15 @@ function normalAttack(step: FightStep, actor: Combatant, target: Combatant): voi
     partyId: step.partyId,
     sourceId: actor.id,
     targetId: target.id,
-    outcome: attack.outcome,
+    outcome: incoming.blocked?'miss':attack.outcome,
     damage,
     hits: attack.hits,
-    leftHandDamage: attack.leftHandDamage,
+    leftHandDamage: incoming.blocked?0:Math.trunc(attack.leftHandDamage*incoming.amount/Math.max(attack.damage+attack.leftHandDamage,1)),
     targetHp: target.hp,
     killed
   })
+  // skill_additional_effect (skill.cpp:1290-1360): a connecting normal attack on a living target (auto Blitz Beat).
+  if (!killed && actor.hp > 0 && !incoming.blocked && (attack.outcome === 'hit' || attack.outcome === 'critical')) runNormalHitEffects(step, actor, target)
   // Whoever was attacking a dead fighter turns to someone else, and the dead one attacks nobody.
   if (killed) reportDeath(step, target)
 }
