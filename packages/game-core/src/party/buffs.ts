@@ -84,7 +84,7 @@ function castOnce(
   if (!ruleHolds(rule.when, caster, scene, data)) return false
   const aim = aimOf(skill, action)
   if (aim === 'enemy') return false
-  const found = allyFound(rule.when, scene) ?? undefined
+  const found = allyFound(rule.when, scene, undefined, caster, data) ?? undefined
   const targetId = aim === 'self' ? casterId : allyFor(action, found, scene, data)
   const target = fighters.find((fighter) => fighter.id === targetId)
   if (target === undefined || buffed.has(target.id)) return false

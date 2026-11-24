@@ -156,6 +156,48 @@ describe('"All of these" and "Any of these" groups', () => {
     expect(ruleHolds({ kind: 'all', conditions: [boss, { kind: 'any', conditions: [small, { kind: 'always' }] }] }, me, enc, data)).toBe(true)
   })
 
+  it('an "all" group aims at an ally meeting every ally condition, not the lowest one who fails another (review R1)', () => {
+    let state = partyOf(PRIEST, KNIGHT, KNIGHT)
+    const when: RuleCondition = { kind: 'all', conditions: [{ kind: 'allyHpBelow', percent: 50 }, { kind: 'allyLacksStatus', status: 'Blessing' }] }
+    state = play(state, data, { kind: 'setSkillRules', characterId: 'c1', rules: [rule('b', when, { kind: 'skill', skillId: BLESSING, level: 10 })] })
+    const enc = later(fightOf(state))
+    const [me, low, other] = enc.players as [Combatant, Combatant, Combatant]
+    // c2 is lowest but already blessed; c3 is under half and lacks it.
+    low.hp = 1
+    low.statuses = { Blessing: { level: 10, endsAtMs: enc.nowMs + 60_000 } }
+    other.hp = Math.trunc(other.maxHp / 3)
+    expect(chooseTurn(characterIn(state, 'c1'), me, enc, data)).toEqual({ action: { kind: 'skill', skillId: BLESSING, level: 10, target: 'ally' }, allyId: other.id })
+    // Nobody meets both: the rule does not apply.
+    other.statuses = { Blessing: { level: 10, endsAtMs: enc.nowMs + 60_000 } }
+    expect(chooseTurn(characterIn(state, 'c1'), me, enc, data).action).toEqual({ kind: 'attack' })
+  })
+
+  it('an "any" group takes its ally only from a branch that holds (review L1)', () => {
+    let state = partyOf(PRIEST, KNIGHT, KNIGHT)
+    // First branch: an ally under 50% and a boss target (Poring is not a boss); second: an ally lacking Blessing.
+    const when: RuleCondition = { kind: 'any', conditions: [{ kind: 'all', conditions: [{ kind: 'allyHpBelow', percent: 50 }, { kind: 'targetIsBoss' }] }, { kind: 'allyLacksStatus', status: 'Blessing' }] }
+    state = play(state, data, { kind: 'setSkillRules', characterId: 'c1', rules: [rule('b', when, { kind: 'skill', skillId: BLESSING, level: 10 })] })
+    const enc = later(fightOf(state))
+    const [me, low, other] = enc.players as [Combatant, Combatant, Combatant]
+    const blessed = { Blessing: { level: 10, endsAtMs: enc.nowMs + 60_000 } }
+    me.statuses = blessed
+    low.hp = 1
+    low.statuses = blessed
+    expect(chooseTurn(characterIn(state, 'c1'), me, enc, data).allyId).toBe(other.id)
+  })
+
+  it('an "any" group passes over a holding branch that is not about allies to aim through a later ally branch', () => {
+    let state = partyOf(PRIEST, KNIGHT)
+    const when: RuleCondition = { kind: 'any', conditions: [{ kind: 'monstersAtLeast', count: 1 }, { kind: 'allyLacksStatus', status: 'Blessing' }] }
+    state = play(state, data, { kind: 'setSkillRules', characterId: 'c1', rules: [rule('b', when, { kind: 'skill', skillId: BLESSING, level: 10, target: 'ally' })] })
+    const enc = later(fightOf(state))
+    const [me, other] = enc.players as [Combatant, Combatant]
+    // The caster is the lowest share but already blessed: the ally branch aims at the Knight, not the lowest-HP fallback.
+    me.hp = 1
+    me.statuses = { Blessing: { level: 10, endsAtMs: enc.nowMs + 60_000 } }
+    expect(chooseTurn(characterIn(state, 'c1'), me, enc, data).allyId).toBe(other.id)
+  })
+
   it('an "all" group with an ally condition aims at the ally it finds', () => {
     let state = partyOf(PRIEST, KNIGHT)
     const when: RuleCondition = { kind: 'all', conditions: [{ kind: 'allyHpBelow', percent: 50 }, { kind: 'monstersAtLeast', count: 1 }] }

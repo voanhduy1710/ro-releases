@@ -78,7 +78,7 @@ export function chooseTurn(
     if (rule.enabled === false) continue
     const action = aimedAction(rule, data)
     const fits = allyFits(action, actor, data, encounter)
-    const ally = allyFound(rule.when, encounter, fits)
+    const ally = allyFound(rule.when, encounter, fits, actor, data)
     if (ally === null || !holds(rule.when, actor, encounter, data)) continue
     const allyId = allyFor(action, ally, encounter, data, fits)
     if (possible(action, character, actor, encounter, data, means, allyId)) return { action, allyId }
@@ -117,42 +117,69 @@ function handlerAllows(ask: () => boolean): boolean {
 /**
  * The ally an ally condition finds in the fight; null when it holds for nobody (the rule does not apply);
  * undefined for a condition that is not about allies. Between fights there are no allies to look at.
+ *
+ * A plain ally condition or an "All of these" group aims at an ally that meets every ally condition in it, in the
+ * order of the first one (lowest HP share for `allyHpBelow`, else party order), so "ally under 50% HP and without
+ * Blessing" never picks a low ally who has Blessing. "Any of these" takes its ally from the first ally branch that holds
+ * (given the `actor`; without one every branch counts; a holding branch about anything else is passed over); when no ally branch finds anyone the group fails here only
+ * when every branch is about allies, since it may still hold through another one.
  */
-export function allyFound(when: RuleCondition, encounter: Encounter | null, fits: AllyFilter = ANY_ALLY): Combatant | null | undefined {
-  if (isGroup(when)) {
-    // "All of these": an ally condition that finds nobody fails the group; the first ally found is aimed at.
-    // "Any of these": the first ally found; when none is, the group may still hold through another condition, so
-    // it fails here only when every condition in it is about allies.
-    let found: Combatant | undefined
+export function allyFound(
+  when: RuleCondition,
+  encounter: Encounter | null,
+  fits: AllyFilter = ANY_ALLY,
+  actor: Combatant | null = null,
+  data: GameData | null = null
+): Combatant | null | undefined {
+  if (!hasAllyCondition(when)) return undefined
+  if (when.kind === 'any') {
     let missed = false
     for (const inner of when.conditions) {
-      const ally = allyFound(inner, encounter, fits)
-      if (ally === null) {
-        if (when.kind === 'all') return null
-        missed = true
-      } else if (ally !== undefined && found === undefined) found = ally
+      const ally = branchHolds(inner, actor, encounter, data) ? allyFound(inner, encounter, fits, actor, data) : null
+      if (ally === null) missed ||= hasAllyCondition(inner)
+      else if (ally !== undefined) return ally
     }
-    if (found !== undefined) return found
-    return when.kind === 'any' && missed && when.conditions.every(hasAllyCondition) ? null : undefined
+    return missed && when.conditions.every(hasAllyCondition) ? null : undefined
   }
-  if (!hasAllyCondition(when)) return undefined
-  const players = (encounter?.players ?? []).filter(fits)
+  const order = firstAllyCondition(when)
+  const players = (encounter?.players ?? []).filter((ally) => fits(ally) && allyMeets(when, ally, actor, encounter, data))
+  if (order?.kind !== 'allyHpBelow') return players[0] ?? null
+  let lowest: Combatant | null = null
+  // The lowest share of its own maximum: a × B < b × A compares a/A with b/B in whole numbers.
+  for (const ally of players) if (lowest === null || ally.hp * lowest.maxHp < lowest.hp * ally.maxHp) lowest = ally
+  return lowest
+}
+
+/** Whether a branch of "Any of these" holds; without an actor (no fighter to judge by) every branch counts. */
+function branchHolds(when: RuleCondition, actor: Combatant | null, encounter: Encounter | null, data: GameData | null): boolean {
+  return actor === null || holds(when, actor, encounter, data)
+}
+
+/** The first plain ally condition in the rule, depth first: it orders the allies the rule may aim at. */
+function firstAllyCondition(when: RuleCondition): RuleCondition | undefined {
+  if (!isGroup(when)) return hasAllyCondition(when) ? when : undefined
+  for (const inner of when.conditions) {
+    const found = firstAllyCondition(inner)
+    if (found !== undefined) return found
+  }
+  return undefined
+}
+
+/** Whether this ally meets the ally conditions of the rule; conditions about anything else do not limit the ally. */
+function allyMeets(when: RuleCondition, ally: Combatant, actor: Combatant | null, encounter: Encounter | null, data: GameData | null): boolean {
   switch (when.kind) {
-    case 'allyHpBelow': {
-      let lowest: Combatant | null = null
-      for (const ally of players) {
-        if (ally.hp <= 0 || ally.hp * 100 >= when.percent * ally.maxHp) continue
-        // The lowest share of its own maximum: a × B < b × A compares a/A with b/B in whole numbers.
-        if (lowest === null || ally.hp * lowest.maxHp < lowest.hp * ally.maxHp) lowest = ally
-      }
-      return lowest
-    }
+    case 'all':
+      return when.conditions.every((inner) => allyMeets(inner, ally, actor, encounter, data))
+    case 'any':
+      return when.conditions.some((inner) => branchHolds(inner, actor, encounter, data) && allyMeets(inner, ally, actor, encounter, data))
+    case 'allyHpBelow':
+      return ally.hp > 0 && ally.hp * 100 < when.percent * ally.maxHp
     case 'allyLacksStatus':
-      return players.find((ally) => ally.hp > 0 && ally.statuses[when.status] === undefined) ?? null
+      return ally.hp > 0 && ally.statuses[when.status] === undefined
     case 'allyDead':
-      return players.find((ally) => ally.hp <= 0) ?? null
+      return ally.hp <= 0
     default:
-      return undefined
+      return true
   }
 }
 
