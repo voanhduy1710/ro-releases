@@ -1,3 +1,4 @@
+import {tuning} from '../../tuning.ts'
 import {skillLevel} from '../level.ts'
 import {registerSkill} from '../registry.ts'
 import {ratioSkill,groundDamageSkill,statusSkill} from '../generic.ts'
@@ -24,7 +25,7 @@ registerZone(80,{tick(ctx){
   removeZone(ctx.step,ctx.zone.id,'used')
 }})
 registerSkill(80,{use(ctx){placeZone(ctx.step,{skillId:80,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'monsters':'party',covers:'all',targetId:ctx.target?.id ?? null,row:null,
-  endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 30000),tickMs:1000,nextTickAtMs:ctx.nowMs+1000,hitsLeft:1})}})
+  endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 0),tickMs:tuning.trapArmMs,nextTickAtMs:ctx.nowMs+tuning.trapArmMs,hitsLeft:1})}})
 // ref: sightrasher.cpp:14-20,27-28. Requires Sight and ends it before the area attack.
 registerSkill(81,{usableOn:caster=>hasStatus(caster,'Sight'),use(ctx){
   if(!hasStatus(ctx.caster,'Sight'))return

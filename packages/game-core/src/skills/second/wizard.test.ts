@@ -1,3 +1,4 @@
+import {tuning} from '../../tuning.ts'
 import {describe,expect,it} from 'vitest'
 import {skillTest} from '../testkit.ts'
 import {skillHandler,hasSkillHandler} from '../registry.ts'
@@ -14,6 +15,11 @@ describe('Wizard reference skills',()=>{
     skillHandler(80)!.use(f.context('WZ_FIREPILLAR',level));at(f,1000)
     expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage,hits})
     expect(f.enc.zones).toEqual([])
+  })
+  it('Fire Pillar arms after tuning.trapArmMs and lasts its imported Duration1',()=>{
+    const f=fixed()
+    skillHandler(80)!.use(f.context('WZ_FIREPILLAR',1))
+    expect(f.enc.zones![0]).toMatchObject({tickMs:tuning.trapArmMs,nextTickAtMs:tuning.trapArmMs,endsAtMs:f.step.data.skill(80)!.duration1[0]})
   })
   it('Fire Pillar adds its 600ms level-one walk delay to an approaching melee enemy',()=>{
     const f=fixed();f.monster.mobId=1063;f.enc.engageCells=15;f.enc.next[f.monster.id]=3000
