@@ -28,7 +28,7 @@ export function setSkillRules(state: GameState, data: GameData, command: Of<'set
   const problem = skillRulesProblem(command.rules)
   if (problem !== null) return invalid(state, 'rules', problem)
   // Copied field by field: the list came from outside and may carry anything else.
-  const rules: SkillRule[] = command.rules.map((rule) => ({ id: rule.id, when: { ...rule.when }, then: { ...rule.then } }))
+  const rules: SkillRule[] = command.rules.map((rule) => ({ id: rule.id, ...(rule.enabled === undefined ? {} : { enabled: rule.enabled }), when: structuredClone(rule.when), then: { ...rule.then } }))
   return change(state, data, { ...character, skillRules: rules })
 }
 

@@ -91,6 +91,11 @@ export const tuning = {
   itemUsesPerTurn: 3,
   /** Builder's call: longest skill-rule list a character can have. */
   maxSkillRules: 30,
+  /**
+   * Builder's call (stage 5 Task 13): how long after a fight starts the "fight start" rule condition holds, in game
+   * ms. Long enough for every member's first turn, short enough that an opening buff is not cast again later.
+   */
+  ruleFightStartMs: 1_000,
   /** Builder's default for owner review: rest before another fight unless HP is near full; fresh Novices have little margin. */
   startingRestHpPercent: 90,
   /** Builder's default for owner review: also rest between fights when SP is low. */

@@ -66,6 +66,7 @@ function castOnce(
   events: GameEvent[] | null,
   buffed: Set<CharacterId>
 ): boolean {
+  if (rule.enabled === false) return false
   const action = aimedAction(rule, data)
   if (action.kind !== 'skill' || !BETWEEN_FIGHT_BUFFS.has(action.skillId) || skillHandler(action.skillId) === undefined) return false
   const skill = data.skill(action.skillId)
@@ -80,7 +81,7 @@ function castOnce(
 
   // The fight that is about to start: only the members, so conditions about monsters do not hold.
   const scene: Encounter = { startedAtMs: atMs, nowMs: atMs, players: fighters, monsters: [], next: {}, damageBy: {}, tankedBy: {} }
-  if (!ruleHolds(rule.when, caster, scene)) return false
+  if (!ruleHolds(rule.when, caster, scene, data)) return false
   const aim = aimOf(skill, action)
   if (aim === 'enemy') return false
   const found = allyFound(rule.when, scene) ?? undefined
