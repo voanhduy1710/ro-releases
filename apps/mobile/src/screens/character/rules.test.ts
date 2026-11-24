@@ -61,6 +61,16 @@ describe('rule drafts', () => {
     }
   })
 
+  it("keeps an item rule's target and a skill rule's chosen skill through an edit, while the same one stays picked (review L3)", () => {
+    const leaf = rule('r10', { kind: 'allyDead' }, { kind: 'item', itemId: 610, target: 'ally' })
+    const spell = rule('r11', { kind: 'always' }, { kind: 'skill', skillId: 279, level: 10, selectedSkillId: SKILL.MG_FIREBOLT })
+    for (const original of [leaf, spell]) expect(buildRule(draftOf(original), original.id)).toEqual({ rule: original })
+    // A changed level keeps the choice; another item or skill drops what belonged to the old one.
+    expect(buildRule({ ...draftOf(spell), level: 5 }, 'r11')).toEqual({ rule: { ...spell, then: { ...spell.then, level: 5 } } })
+    expect(buildRule({ ...draftOf(leaf), itemId: 501 }, 'r10')).toEqual({ rule: { ...leaf, then: { kind: 'item', itemId: 501 } } })
+    expect(buildRule({ ...draftOf(spell), skillId: SKILL.AL_HEAL }, 'r11')).toEqual({ rule: { ...spell, then: { kind: 'skill', skillId: SKILL.AL_HEAL, level: 10 } } })
+  })
+
   it('says what is missing, in words', () => {
     expect(buildRule({ ...newDraft(), action: 'item', itemId: null }, 'r1')).toEqual({ problem: 'Choose which item to use.' })
     expect(buildRule({ ...newDraft(), action: 'skill', skillId: null }, 'r1')).toEqual({ problem: 'Choose which skill to use.' })

@@ -31,6 +31,10 @@ export interface RuleDraft {
   level: number
   aim: Aim
   itemId: number | null
+  /** The loaded item rule's target, kept while the same item stays chosen (the editor has no picker for it). */
+  itemTarget?: { itemId: number; target: 'self' | 'ally' }
+  /** The loaded skill rule's chosen skill (Auto Spell, Abracadabra), kept while the same skill stays chosen. */
+  selectedSkill?: { skillId: number; selectedSkillId: number }
 }
 
 /** What a condition asks for besides its kind. */
@@ -102,8 +106,12 @@ export function draftOf(rule: SkillRule): RuleDraft {
     draft.skillId = then.skillId
     draft.level = then.level
     draft.aim = then.target ?? 'default'
+    if (then.selectedSkillId !== undefined) draft.selectedSkill = { skillId: then.skillId, selectedSkillId: then.selectedSkillId }
   }
-  if (then.kind === 'item') draft.itemId = then.itemId
+  if (then.kind === 'item') {
+    draft.itemId = then.itemId
+    if (then.target !== undefined) draft.itemTarget = { itemId: then.itemId, target: then.target }
+  }
   return draft
 }
 
@@ -126,11 +134,17 @@ export function buildRule(draft: RuleDraft, id: string): { rule: SkillRule } | {
       break
     case 'item':
       if (draft.itemId === null) return { problem: 'Choose which item to use.' }
-      then = { kind: 'item', itemId: draft.itemId }
+      then = { kind: 'item', itemId: draft.itemId, ...(draft.itemTarget?.itemId === draft.itemId ? { target: draft.itemTarget.target } : {}) }
       break
     case 'skill':
       if (draft.skillId === null) return { problem: 'Choose which skill to use.' }
-      then = { kind: 'skill', skillId: draft.skillId, level: Math.max(1, draft.level), ...(draft.aim === 'default' ? {} : { target: draft.aim }) }
+      then = {
+        kind: 'skill',
+        skillId: draft.skillId,
+        level: Math.max(1, draft.level),
+        ...(draft.aim === 'default' ? {} : { target: draft.aim }),
+        ...(draft.selectedSkill?.skillId === draft.skillId ? { selectedSkillId: draft.selectedSkill.selectedSkillId } : {})
+      }
       break
   }
   const when = draftCondition(draft)
