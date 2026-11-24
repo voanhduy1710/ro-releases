@@ -60,11 +60,11 @@ describe('automatic upload', () => {
     expect(calls).toBe(1)
   })
 
-  it('on quit waits for the upload at most 5 s', async () => {
+  it('on quit waits for the upload at most 2 s, inside the 3 s flush of the shell (review M3)', async () => {
     const h = harness(() => new Promise<void>(() => {}))
     let quit = false
     void h.auto.quit().then(() => void (quit = true))
-    await h.advance(4_999)
+    await h.advance(1_999)
     expect(quit).toBe(false)
     await h.advance(1)
     expect(quit).toBe(true)

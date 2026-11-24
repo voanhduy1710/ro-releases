@@ -3,8 +3,12 @@ import { tuning } from '@ro-idle/game-core'
 /** Wall-clock time between two automatic uploads while signed in (design 8: every 15–30 minutes; fixed at 20). */
 export const ONLINE_AUTOSAVE_INTERVAL_MS = tuning.onlineAutosaveIntervalMs
 
-/** How long quitting the exe waits for the last upload (plan Task 5). */
-export const QUIT_UPLOAD_LIMIT_MS = 5_000
+/**
+ * How long quitting the exe waits for the last upload (plan Task 5). It must fit inside the shell's 3 s for the
+ * whole flush (apps/desktop main.ts), after the local save; an upload cut off is recognised at the next start by
+ * the fingerprint written before sending (online-save.ts, review M3).
+ */
+export const QUIT_UPLOAD_LIMIT_MS = 2_000
 
 export interface AutoUploadDeps {
   /** One automatic upload; it decides by itself whether it is due (signed in, not paused). Never rejects. */

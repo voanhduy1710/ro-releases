@@ -6,7 +6,7 @@
 - ✅ H2 devtools guard: also catch Windows '/' prefix and any other Chromium prefix; re-run check:devtools on the real exe — `--`, `-`, `/`, any case, `_` for `-`; L4 TLS / proxy / sandbox / web-security switches refused too; process.exit after app.exit; rebuilt exe, check:devtools all PASS (16 refusals incl. /remote-debugging-port, port never answers, plain start runs)
 - M: update token scoped to releases only, documented
 - M: verify update signature/hash before install
-- M: quit/5xx must not raise a false save conflict
+- ✅ M: quit/5xx must not raise a false save conflict — fingerprint written before sending (last 3 kept), adopted at the next start and on a refused upload; quit upload limit 2 s inside the shell's 3 s; L6 failed link write logged and recovered the same way; fake server hang / 5xx-after-commit knobs + 4 tests
 - ✅ M: MVP bonus constants from tuning.ts only — mvpExp reads tuning.expBonusAttackerPercent / expBonusMaxAttackers; test changes tuning and sees it
 - ✅ M: notifications show map code — notify.web uses mapDisplayName ("Payon (payon)"); notify.web.test
 - ✅ M: creation screen to Look B — LookScope lists, screen B background, refusal text tone bad; render test checks the surface; tab bar left as documented

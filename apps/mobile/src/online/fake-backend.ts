@@ -5,8 +5,10 @@ import type { GetSaveResult, OnlineBackend, OnlineError, OnlineResult, RemoteSav
  * (revision check, older-format check, one row per account), with knobs to make requests fail.
  *
  * - `failNext(kind)`: the next request of any client fails with that kind and does nothing on the server.
- * - `dropNextResponse()`: the next request IS carried out on the server but its answer is lost (`offline`), like a
- *   network drop after the server committed.
+ * - `dropNextResponse(kind?)`: the next request IS carried out on the server but its answer is lost (`offline`), like a
+ *   network drop after the server committed; or comes back as `kind` (a 5xx after the commit: `other`, `paused`).
+ * - `hangNextResponse()`: the next request IS carried out on the server and never answers (the app was killed while
+ *   it waited).
  * - `paused`: every request fails with `paused` while true (the free project went to sleep).
  * - `expireSessions()`: every signed-in client is signed out by the server (the next call says `expired`).
  * - `put(email, row)`: sets the online save directly, as another device or an older/newer app would have.
@@ -20,7 +22,8 @@ export interface FakeOnlineServer {
   accounts: Map<string, string>
   rows: Map<string, RemoteSave>
   failNext(kind: OnlineError['kind']): void
-  dropNextResponse(): void
+  dropNextResponse(kind?: OnlineError['kind']): void
+  hangNextResponse(): void
   expireSessions(): void
   put(email: string, row: { save: string; saveVersion: number; revision: number; updatedAtMs: number; device?: string }): void
   /** A device's view of the server: its own session. `signedInAs` starts it signed in. */
@@ -28,7 +31,8 @@ export interface FakeOnlineServer {
 }
 
 export function createFakeOnlineServer(options: { accounts?: Record<string, string>; nowMs?: number } = {}): FakeOnlineServer {
-  let failure: OnlineError['kind'] | 'drop' | null = null
+  let failure: OnlineError['kind'] | 'drop' | 'hang' | null = null
+  let dropAs: OnlineError['kind'] = 'offline'
   let sessionEpoch = 0
   // One revision counter for every row, like the database's `saves_revision_seq`: a revision is never reused.
   let lastRevision = 0
@@ -43,8 +47,12 @@ export function createFakeOnlineServer(options: { accounts?: Record<string, stri
     failNext(kind) {
       failure = kind
     },
-    dropNextResponse() {
+    dropNextResponse(kind = 'offline') {
       failure = 'drop'
+      dropAs = kind
+    },
+    hangNextResponse() {
+      failure = 'hang'
     },
     expireSessions() {
       sessionEpoch += 1
@@ -74,13 +82,14 @@ export function createFakeOnlineServer(options: { accounts?: Record<string, stri
         const failing = failure
         failure = null
         if (server.paused) return { ok: false, error: { kind: 'paused', message: 'HTTP 540' } }
-        if (failing !== null && failing !== 'drop') return { ok: false, error: { kind: failing, message: `fake ${failing}` } }
+        if (failing !== null && failing !== 'drop' && failing !== 'hang') return { ok: false, error: { kind: failing, message: `fake ${failing}` } }
         if (needsSession && (session === null || session.epoch !== sessionEpoch)) {
           session = null
           return { ok: false, error: { kind: 'expired', message: 'JWT expired' } }
         }
         const result = work(session?.email ?? null)
-        if (failing === 'drop') return { ok: false, error: { kind: 'offline', message: 'the connection dropped' } }
+        if (failing === 'drop') return { ok: false, error: { kind: dropAs, message: dropAs === 'offline' ? 'the connection dropped' : `fake ${dropAs} after the commit` } }
+        if (failing === 'hang') return new Promise<OnlineResult<T>>(() => {})
         return result
       }
 
