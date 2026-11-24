@@ -130,6 +130,12 @@ export type Command =
   /** Makes an empty idle party in Prontera. Any number of parties may exist. */
   | { kind: 'createParty'; name: string }
   | { kind: 'renameParty'; partyId: PartyId; name: string }
+  /**
+   * Changes a character's hair style, hair colour and clothes colour (stage 6 Task 8); free. A field left out stays
+   * as it is. Each is a whole number from 0 to 999 (`invalidInput` with the field's name otherwise); a colour or style
+   * without art is drawn with the sheet's own colours.
+   */
+  | { kind: 'setLook'; characterId: CharacterId; hairStyle?: number; hairColor?: number; clothesColor?: number }
   /** Removes a party; its members are left without a party. Its fight ends with no reward. */
   | { kind: 'disbandParty'; partyId: PartyId }
   /**

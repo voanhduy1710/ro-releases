@@ -23,6 +23,7 @@ import { openDraft, putCharacter, putParty, storeItem } from './draft.ts'
 import type { Draft } from './draft.ts'
 import { playerFighter } from './fighter.ts'
 import { assignToParty, createParty, disbandParty, renameParty } from '../account/party-admin.ts'
+import { setLook } from './command-look.ts'
 import { buySlot, deleteCharacter } from '../account/roster.ts'
 import { copyBuildPlan, setBuildPlan } from './command-build-plan.ts'
 import { setAutoSellRules } from '../storage/command-auto-sell.ts'
@@ -114,6 +115,8 @@ function dispatch(state: GameState, data: GameData, command: Command): CommandRe
       return createParty(state, command)
     case 'renameParty':
       return renameParty(state, command)
+    case 'setLook':
+      return setLook(state, command)
     case 'disbandParty':
       return disbandParty(state, command)
     case 'assignToParty':

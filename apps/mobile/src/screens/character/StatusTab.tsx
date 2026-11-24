@@ -14,6 +14,7 @@ import { useNotice } from './notice.tsx'
 import { affordableRaises, derivedLines, statRows, weightText } from './stat-rows.ts'
 import { useDerived } from './use-derived.ts'
 import { JobChangeCard } from './JobChangeCard.tsx'
+import { LookCard } from './LookCard.tsx'
 
 /** Status: the card, the six stats with their + buttons, the derived numbers, and the reset and job change buttons. */
 export function StatusTab({ character }: { character: Character }) {
@@ -38,6 +39,8 @@ export function StatusTab({ character }: { character: Character }) {
       <CharacterCard character={character} view={headerView(character, party, derived, data)} />
       <View style={{ height: 6 }} />
       <JobChangeCard character={character} />
+      <View style={{ height: 6 }} />
+      <LookCard character={character} />
       <View style={{ height: 6 }} />
       <Window title="Status">
         <View style={styles.pointsLine}>

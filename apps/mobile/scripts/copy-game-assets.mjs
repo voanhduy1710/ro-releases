@@ -49,7 +49,13 @@ const sheets = (entries) =>
 
 const monsters = sheets(Object.entries(manifest.monsters))
 const bodies = sheets(Object.entries(manifest.players.bodies))
-const heads = sheets(Object.entries(manifest.players.heads))
+// Only the standard head styles 1-31 (data.grf / rdata.grf) are offered in the app; the custom styles a fallback
+// archive adds would only grow the bundle (and Metro opens every asset file on web).
+const STANDARD_HEADS = Object.entries(manifest.players.heads).filter(([key]) => {
+  const style = Number(key.split('_')[0])
+  return Number.isInteger(style) && style >= 1 && style <= 31
+})
+const heads = sheets(STANDARD_HEADS)
 const items = Object.entries(manifest.items).map(([id, e]) => {
   copy(e.image)
   return [id, req(e.image)]
@@ -97,6 +103,48 @@ for (const [kind, recolour] of Object.entries(recolours)) {
     ui.push([`gauge_${kind}_${part}`, uiEntry({ ...piece, file })])
   }
 }
+// Dyes (stage 6 Task 8). A dyeable sheet has an `.indices.png` mask (the palette slot of every pixel). Its client
+// palettes go into one strip per sheet, `dyes/<body|head>_<name>.png`: 256 pixels wide, row n is dye n (alpha 0 where
+// that dye does not exist). Only the standard archives' dyes are offered (data.grf, rdata.grf: hair 1-8, clothes
+// 1-4 or so); the custom archives' hundreds are left out. Dye 0 is the sheet's own colours, as in the client.
+const STANDARD_ARCHIVES = new Set(['data.grf', 'rdata.grf'])
+const palettes = manifest.palettes ?? { bodies: {}, heads: {}, aliases: {} }
+function dyeEntry(kind, name, sheet, paletteKey) {
+  const json = JSON.parse(readFileSync(join(sourceDir, sheet.json), 'utf8'))
+  const target = palettes[kind === 'body' ? 'bodies' : 'heads'][paletteKey] ?? palettes[kind === 'body' ? 'bodies' : 'heads'][palettes.aliases?.[paletteKey] ?? '']
+  if (json.indexed === undefined || target === undefined) return null
+  const colors = Object.entries(target)
+    .filter(([color, entry]) => Number(color) > 0 && STANDARD_ARCHIVES.has(entry.archive) && existsSync(join(sourceDir, entry.file)))
+    .map(([color, entry]) => [Number(color), entry.file])
+    .sort((a, b) => a[0] - b[0])
+  if (colors.length === 0) return null
+  const indices = `${dirname(sheet.json)}/${json.indexed.image}`
+  copy(indices)
+  const strip = new PNG({ width: 256, height: colors.at(-1)[0] + 1 })
+  for (const [color, file] of colors) {
+    const raw = readFileSync(join(sourceDir, file))
+    for (let slot = 0; slot < 256; slot++) {
+      const at = (color * 256 + slot) * 4
+      strip.data[at] = raw[slot * 4]
+      strip.data[at + 1] = raw[slot * 4 + 1]
+      strip.data[at + 2] = raw[slot * 4 + 2]
+      strip.data[at + 3] = 255
+    }
+  }
+  const file = `dyes/${kind}_${name}.png`
+  mkdirSync(join(targetDir, 'dyes'), { recursive: true })
+  writeFileSync(join(targetDir, file), PNG.sync.write(strip))
+  return `{ indices: ${req(indices)}, palette: ${req(file)}, colors: [${colors.map(([color]) => color).join(', ')}] }`
+}
+const bodyDyes = Object.entries(manifest.players.bodies).flatMap(([key, sheet]) => {
+  const entry = dyeEntry('body', key, sheet, key)
+  return entry === null ? [] : [[key, entry]]
+})
+const headDyes = STANDARD_HEADS.flatMap(([key, sheet]) => {
+  const entry = dyeEntry('head', key, sheet, `head_${key}`)
+  return entry === null ? [] : [[key, entry]]
+})
+
 const skillIcons = Object.entries(manifest.ui.skillIcons).map(([aegisName, e]) => {
   copy(e.file)
   return [aegisName, req(e.file)]
@@ -116,6 +164,8 @@ lines.push('export const generatedAssets: GeneratedAssets = {')
 section('monsters', monsters)
 section('bodies', bodies)
 section('heads', heads)
+section('bodyDyes', bodyDyes)
+section('headDyes', headDyes)
 section('items', items)
 section('ui', ui)
 section('skillIcons', skillIcons)
@@ -134,5 +184,5 @@ function sizeOf(dir) {
 const mb = (bytes) => (bytes / 1024 / 1024).toFixed(1)
 console.log(
   `Copied ${copied.size} files to ${targetDir}: ${monsters.length} monster names, ${bodies.length} bodies, ` +
-    `${heads.length} heads, ${items.length} item icons, ${ui.length} UI pieces, ${skillIcons.length} skill icons, ${mb(sizeOf(targetDir))} MB`
+    `${heads.length} heads (${bodyDyes.length} bodies and ${headDyes.length} heads with dyes), ${items.length} item icons, ${ui.length} UI pieces, ${skillIcons.length} skill icons, ${mb(sizeOf(targetDir))} MB`
 )

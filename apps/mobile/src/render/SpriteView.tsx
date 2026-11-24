@@ -34,8 +34,8 @@ const FEET_AT = 0.8
 export function SpriteView({ sheet, label, width, height, ...rest }: SpriteViewProps) {
   const sprites = useMemo<SpriteSpec[]>(
     () => [{ key: 'only', sheet, label, x: width / 2, y: height * FEET_AT, ...rest }],
-    // Sheets are compared by their image id: `assetIndex` hands out a new object for the same sheet on every call.
-    [sheet?.image, label, width, height, rest.head?.image, rest.group, rest.facing, rest.startedAtMs, rest.durationMs, rest.mode, rest.frame, rest.scale]
+    // Sheets are compared by their image id and dye: `assetIndex` hands out a new object for the same sheet on every call.
+    [sheet?.image, sheet?.dye?.row, label, width, height, rest.head?.image, rest.head?.dye?.row, rest.group, rest.facing, rest.startedAtMs, rest.durationMs, rest.mode, rest.frame, rest.scale]
   )
   if (sheet === null) {
     return (

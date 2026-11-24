@@ -18,7 +18,7 @@ vi.mock('../store/use-game.ts', async () => {
 })
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
 vi.mock('../data/asset-index.ts', () => ({ assetIndex: {
-  bodySheet: () => null, headSheet: () => null, monsterSheet: () => null, itemIcon: () => null, skillIcon: () => null,
+  bodySheet: () => null, headSheet: () => null, bodyColors: () => [0], hairColors: () => [0], monsterSheet: () => null, itemIcon: () => null, skillIcon: () => null,
   uiPiece: (name: string) => ({ source: { uri: `https://assets.invalid/${name}.png` }, width: 4, height: 4 }), mapDisplayName: (map: string) => map
 } }))
 vi.mock('../render/SpriteCanvas.tsx', () => ({ SpriteCanvas: () => null, spriteNowMs: () => 0 }))

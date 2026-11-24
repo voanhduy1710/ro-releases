@@ -103,6 +103,11 @@ export type Character = {
   name: string
   gender: 'Male' | 'Female'
   hair: { style: number; color: number }
+  /**
+   * Clothes dye: the client's body palette number for the character's job and sex (stage 6 Task 8). Absent means 0,
+   * the sheet's own colours, so saves written before it need no migration.
+   */
+  clothesColor?: number
   /** Job name as in `jobs.json`: `Novice`, `Swordman`, `Lord_Knight`. */
   job: string
   baseLevel: number

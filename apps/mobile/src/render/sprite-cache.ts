@@ -1,6 +1,6 @@
-import { type SkImage, Skia, loadData } from '@shopify/react-native-skia'
+import { AlphaType, ColorType, type SkImage, Skia, loadData } from '@shopify/react-native-skia'
 import { useEffect, useSyncExternalStore } from 'react'
-import type { SheetRef } from '../data/asset-lookup.ts'
+import { dyePixels, type SheetRef } from '../data/asset-lookup.ts'
 import { assetUri } from './asset-uri.ts'
 import { type LoadState, createLruLoader } from './lru-loader.ts'
 
@@ -24,12 +24,69 @@ function decode(uri: string): Promise<SkImage | null> {
   })
 }
 
-/** Sheets are known by the address of their PNG; a sheet whose address cannot be found is the empty key, which fails. */
-const keyOf = (ref: SheetRef): string => assetUri(ref.image) ?? ''
+/** Reads an image's pixels as unpremultiplied RGBA bytes, or null when the platform cannot. */
+function rgbaOf(image: SkImage, y = 0, height = image.height()): Uint8Array | null {
+  const pixels = image.readPixels(0, y, { width: image.width(), height, colorType: ColorType.RGBA_8888, alphaType: AlphaType.Unpremul })
+  // CanvasKit on web may hand back another typed array over the same bytes.
+  return ArrayBuffer.isView(pixels) ? new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength) : null
+}
+
+/**
+ * A sheet in a client dye (stage 6 Task 8): the sheet, its palette-slot mask and the dye's row of the palette strip
+ * are decoded, and every pixel with a slot takes the dye's colour for it (`dyePixels`). Anything that does not fit
+ * (a missing file, a mask of another size, a row past the strip) draws the sheet in its own colours.
+ */
+async function decodeDyed(uri: string, maskUri: string, paletteUri: string, row: number): Promise<SkImage | null> {
+  const [base, mask, strip] = await Promise.all([decode(uri), decode(maskUri), decode(paletteUri)])
+  try {
+    if (base === null || mask === null || strip === null) return base
+    const width = base.width()
+    const height = base.height()
+    if (mask.width() !== width || mask.height() !== height || strip.width() !== 256 || row < 0 || row >= strip.height()) return base
+    const pixels = rgbaOf(base)
+    const slots = rgbaOf(mask)
+    const palette = rgbaOf(strip, row, 1)
+    if (pixels === null || slots === null || palette === null) return base
+    const info = { width, height, colorType: ColorType.RGBA_8888, alphaType: AlphaType.Unpremul }
+    const bytes = Skia.Data.fromBytes(dyePixels(pixels, slots, palette))
+    const dyed = Skia.Image.MakeImage(info, bytes, width * 4)
+    bytes.dispose?.()
+    if (dyed === null) return base
+    base.dispose()
+    return dyed
+  } catch {
+    return base
+  } finally {
+    mask?.dispose()
+    strip?.dispose()
+  }
+}
+
+/** A dyed sheet's key holds the four parts `decodeDyed` needs, joined by a character no address contains. */
+const DYE_SEPARATOR = '|'
+
+function load(key: string): Promise<SkImage | null> {
+  const [uri = '', maskUri, paletteUri, row] = key.split(DYE_SEPARATOR)
+  return maskUri === undefined || paletteUri === undefined ? decode(uri) : decodeDyed(uri, maskUri, paletteUri, Number(row))
+}
+
+/**
+ * Sheets are known by the address of their PNG, and a dyed sheet also by its mask, palette strip and row; a sheet
+ * whose address cannot be found is the empty key, which fails. A dye whose files cannot be found draws plain.
+ */
+export function keyOf(ref: SheetRef): string {
+  const uri = assetUri(ref.image) ?? ''
+  if (uri === '' || ref.dye === undefined) return uri
+  const maskUri = assetUri(ref.dye.indices)
+  const paletteUri = assetUri(ref.dye.palette)
+  return maskUri === null || paletteUri === null
+    ? uri
+    : [uri, maskUri, paletteUri, String(ref.dye.row)].join(DYE_SEPARATOR)
+}
 
 const loader = createLruLoader<string, SkImage>({
   max: SPRITE_CACHE_MAX,
-  load: decode,
+  load,
   dispose: (image) => image.dispose()
 })
 

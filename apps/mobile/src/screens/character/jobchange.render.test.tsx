@@ -23,7 +23,7 @@ vi.mock('../../store/use-game.ts', async () => {
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
 vi.mock('../../data/asset-index.ts', () => ({
   assetIndex: {
-    bodySheet: () => null, headSheet: () => null, monsterSheet: () => null, itemIcon: () => null, skillIcon: () => null,
+    bodySheet: () => null, headSheet: () => null, bodyColors: () => [0, 1, 2], hairColors: () => [0, 1], monsterSheet: () => null, itemIcon: () => null, skillIcon: () => null,
     uiPiece: (name: string) => ({ source: { uri: `https://assets.invalid/${name}.png` }, width: 4, height: 4 }), mapDisplayName: (map: string) => map
   }
 }))
@@ -111,5 +111,18 @@ describe('Status: job change card', () => {
     expect(screen.getByText('A 2nd job (Knight)')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Start Rebirth (8 h)' })).toBeTruthy()
     expect(screen.getByText(/After the wait:/)).toBeTruthy()
+  })
+})
+
+describe('Status: look card (stage 6 Task 8)', () => {
+  it('offers the dyes the art has and sends setLook for a hair dye, a clothes dye and a style', () => {
+    render(<CharacterScreen />)
+    expect(screen.getByText('Look')).toBeTruthy()
+    expect(screen.queryByTestId('look-hair-color-2')).toBeNull()
+    fireEvent.click(screen.getByTestId('look-hair-color-1'))
+    expect(runtime.commands.at(-1)).toEqual({ kind: 'setLook', characterId: 'c1', hairColor: 1 })
+    fireEvent.click(screen.getByTestId('look-clothes-color-2'))
+    expect(runtime.commands.at(-1)).toEqual({ kind: 'setLook', characterId: 'c1', clothesColor: 2 })
+    expect(store().state.characters.c1).toMatchObject({ hair: { style: 1, color: 1 }, clothesColor: 2 })
   })
 })

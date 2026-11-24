@@ -426,22 +426,38 @@ command `{ kind: 'openBoxes'; itemId; amount }` (many at once; results go to sha
 
 ### Task 8: Fallback art from `Trinity.grf`; hair and clothes dyes
 
-**Files:** `tools/asset-extract/src/{grf/grf-set.ts,palettes.ts,cli.ts}`, tests; app sprite loader.
+**Checked against the repo on 2026-11-25 (plan corrected in place).** The extractor half was already done by Codex
+(`docs/superpowers/plans/2026-11-23-codex-parallel-work.md`): `03392ae` adds `Trinity.grf` to `GrfSet` as the lowest
+priority, `3486fbc` writes `*.indices.png` palette-slot masks next to player sheets, `ac259a5` extracts the hair and
+clothes palettes, `d78e817` adds dye controls to the viewer, `5a97945` fixes review nits. What was left, and is done
+by this task's commit, is the game and app half.
+
+**Files:** `packages/game-core/src/engine/command-look.ts` (+ test), `state/types.ts`, `save/validate.ts`;
+`apps/mobile/scripts/copy-game-assets.mjs`, `src/data/asset-lookup.ts`, `src/render/sprite-cache.ts`,
+`src/screens/character/{LookCard.tsx,look-view.ts}`, the fight scene, character card and party portrait.
 
 **Produces:**
-- `Trinity.grf` added to `GrfSet` as the **lowest** priority, used only for names the standard archives lack
-  (contract A7). A new gap report with the three counts before and after (65 monsters, 356 icons, players).
-- Monsters still without a sprite (guardians, Emperium, treasure chests are 3D models) keep the placeholder; the
-  report lists them so the owner can see none is a monster a party can meet.
-- Dyes: hair colour palettes and clothes palettes extracted per job and gender as small palette files; the
-  renderer swaps the palette of an indexed sprite sheet at load. `Character.hair.color` (0 so far, stage 3)
-  becomes selectable; `Character` gains `clothesColor: number`. Command `{ kind: 'setLook'; characterId;
-  hairStyle?; hairColor?; clothesColor? }` — free (builder's call; RO charges dyestuffs, which is crafting).
+- `Trinity.grf` as the **lowest** priority fallback (contract A7), done by Codex. Coverage after it: monsters 939 of
+  1,004 (65 gaps, unchanged), icons 55 recovered and 301 still gaps, player sheets 269 of 291, palettes 3,838 of
+  3,924. **Correction:** the old line "none is a monster a party can meet" is wrong: the guardians 1829 and 1830
+  spawn on `thor_v01`-`thor_v03` and have no sprite; they keep the placeholder.
+- Dyes: the app offers only the **standard** client dyes from `data.grf` / `rdata.grf` (hair 1-8 for styles 1-31,
+  clothes about 1-4 per job); the hundreds of custom palettes in the other archives are left out (builder's call).
+  The copy script writes, per sheet with dyes, the palette-slot mask and a palette strip PNG (row n = palette n);
+  the sprite cache recolours the sheet once at load (`dyePixels`), and anything that does not fit draws the
+  sheet's own colours (Review Focus 5). Only the standard head styles 1-31 are copied into the app (the Trinity
+  extra styles would only grow the bundle; Metro on web failed with EMFILE with them).
+- `Character.hair.color` becomes selectable; `Character` gains `clothesColor?: number` (absent means 0, so no save
+  version bump, the stage 5 convention; the validator names a bad value). Command `{ kind: 'setLook'; characterId;
+  hairStyle?; hairColor?; clothesColor? }`, each a whole number 0-999, free (builder's call; RO charges dyestuffs,
+  which is crafting). Status tab gains a Look card (style stepper, hair dye and clothes dye rows).
 
-- [ ] Tests: `Trinity.grf` opens and lists (skipped with a clear message when the file is missing); a name present
-  in both `data.grf` and `Trinity.grf` resolves to `data.grf`; a name only in `Trinity.grf` resolves there; a
-  dyed sheet differs from the base only in palette colours; Review Focus 5.
-- [ ] Run the extraction, write the coverage into the report, check ten recovered sprites by eye in the viewer.
+- [x] Tests: `Trinity.grf` priority and fallback (Codex, `tools/asset-extract`); `setLook` changes, refusals and save
+  round trip; dye lookup falls back to the plain sheet; `dyePixels` swaps only masked pixels; Look card sends
+  `setLook`.
+- [x] Extraction run, coverage above. **Correction:** the "ten recovered sprites" check is ten recovered **icons**
+  (no monster sprite was recovered); done by Codex in the viewer. Dyes checked by eye on the web build
+  (`assets-out/stage6-task8-*.png`, not committed).
 
 ### Task 9: Fight backgrounds
 

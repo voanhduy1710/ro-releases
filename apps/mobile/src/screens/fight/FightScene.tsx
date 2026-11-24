@@ -81,8 +81,8 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
       const pose = poseAt(scene.members[who.id]?.pose ?? null, rest, nowMs)
       sprites.push({
         key: `member-${who.id}`,
-        sheet: bodySheetOf(who.job, who.gender),
-        head: headSheetOf(who.hairStyle, who.gender),
+        sheet: bodySheetOf(who.job, who.gender, who.clothesColor),
+        head: headSheetOf(who.hairStyle, who.gender, who.hairColor),
         label: who.job,
         group: pose.group,
         facing: MEMBER_FACING,

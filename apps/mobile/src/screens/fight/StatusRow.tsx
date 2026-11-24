@@ -41,7 +41,7 @@ export function StatusRow({ characterId, party, scene }: { characterId: string; 
   if (character === undefined) return null
   const maxima = maximaOf(character, gameStore.getState().state, data)
   const view = memberView(character, maxima, party, scene, data, spriteNowMs())
-  const head = headSheetOf(character.hair.style, character.gender)
+  const head = headSheetOf(character.hair.style, character.gender, character.hair.color)
   return (
     <View style={styles.row}>
       <View style={styles.portrait}>

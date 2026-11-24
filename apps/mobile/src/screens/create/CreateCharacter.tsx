@@ -141,7 +141,7 @@ export function CreateCharacter() {
                   <Button label="Page ›" onPress={() => setPage(cyclePage(page, 1))} style={{ flex: 1 }} testID="page-next" />
                 </View>
                 <Text kind="small" tone="muted" style={{ marginTop: 6 }}>
-                  Hair colours (dyes) arrive later. The preview shows the sprite's own colour.
+                  Hair and clothes dyes are picked after creating, in Character → Status → Look.
                 </Text>
               </Window>
 

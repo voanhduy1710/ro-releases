@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { createAssetIndex, type GeneratedAssets, type GeneratedSheet } from './asset-lookup.ts'
+import { createAssetIndex, dyePixels, type GeneratedAssets, type GeneratedSheet } from './asset-lookup.ts'
 
 // Real art lists: the same manifest the copy script reads. Image ids are made up (Metro hands out the real ones).
 const assetsOut = resolve(import.meta.dirname, '../../../../assets-out')
@@ -60,9 +60,11 @@ describe('asset index', () => {
     expect(idle?.frames[0]?.anchors?.[0]).toEqual([1, -56])
   })
 
-  it('finds heads for styles 1 to 31 and no others', () => {
-    expect(index.headSheet(31, 'Female')).not.toBeNull()
-    expect(index.headSheet(32, 'Female')).toBeNull()
+  it('finds heads for the standard styles 1 to 31 and none for style 0 or 999', () => {
+    // Styles past 31 come only from the optional Trinity.grf fallback (stage 6 Task 8), so they may or may not exist.
+    for (let style = 1; style <= 31; style++) expect(index.headSheet(style, 'Female')).not.toBeNull()
+    expect(index.headSheet(0, 'Female')).toBeNull()
+    expect(index.headSheet(999, 'Female')).toBeNull()
   })
 
   it('falls back to the internal map name', () => {
@@ -79,5 +81,37 @@ describe('asset index', () => {
     expect(index.uiPiece('nothing')).toBeNull()
     expect(index.skillIcon('NV_BASIC')).not.toBeNull()
     expect(index.skillIcon('constructor')).toBeNull()
+  })
+})
+
+describe('dyes (stage 6 Task 8)', () => {
+  const dyed = createAssetIndex({
+    ...assets,
+    bodyDyes: { Swordman_m: { indices: 9001, palette: 9002, colors: [1, 2, 4] } },
+    headDyes: { '1_f': { indices: 9003, palette: 9004, colors: [1, 2, 3, 4, 5, 6, 7, 8] } }
+  })
+
+  it('hands out a dyed sheet only for a dye with art; any other colour draws the plain sheet (Review Focus 5)', () => {
+    expect(dyed.bodySheet('Swordman', 'Male', 2)?.dye).toEqual({ indices: 9001, palette: 9002, row: 2 })
+    expect(dyed.bodySheet('Swordman', 'Male', 3)?.dye).toBeUndefined()
+    expect(dyed.bodySheet('Swordman', 'Male', 0)?.dye).toBeUndefined()
+    expect(dyed.bodySheet('Swordman', 'Female', 2)?.dye).toBeUndefined()
+    expect(dyed.bodySheet('Swordman', 'Male', 3)?.image).toBe(dyed.bodySheet('Swordman', 'Male')?.image)
+    expect(dyed.headSheet(1, 'Female', 8)?.dye?.row).toBe(8)
+    expect(dyed.headSheet(999, 'Female', 8)).toBeNull()
+    expect(dyed.bodyColors('Swordman', 'Male')).toEqual([0, 1, 2, 4])
+    expect(dyed.hairColors(2, 'Male')).toEqual([0])
+    expect(index.bodySheet('Swordman', 'Male', 2)?.dye).toBeUndefined()
+  })
+
+  it('a dyed pixel differs from the base only in the colours of its palette slot', () => {
+    // Three pixels: slot 5, a true-colour pixel (mask alpha 0) and transparent padding.
+    const base = Uint8Array.from([10, 20, 30, 255, 40, 50, 60, 255, 0, 0, 0, 0])
+    const mask = Uint8Array.from([5, 0, 0, 255, 7, 0, 0, 0, 5, 0, 0, 255])
+    const palette = new Uint8Array(256 * 4)
+    palette.set([200, 100, 50, 255], 5 * 4)
+    expect([...dyePixels(base, mask, palette)]).toEqual([200, 100, 50, 255, 40, 50, 60, 255, 0, 0, 0, 0])
+    // A dye the strip lacks (row of alpha 0) leaves the sheet as it is.
+    expect([...dyePixels(base, mask, new Uint8Array(256 * 4))]).toEqual([...base])
   })
 })

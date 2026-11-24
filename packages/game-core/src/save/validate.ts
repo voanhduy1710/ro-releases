@@ -154,10 +154,18 @@ function characterProblem(character: unknown, path: string, id: string): string 
   const plan = buildPlanProblem(get(character, 'buildPlan'))
   if (plan !== null) return `${path}.buildPlan: ${plan}`
   // The stage 4 shape first, then the stage 5 bounds on a copy (a whole skill id, a level Plagiarism can give).
-  const jobChange = jobChangeFieldsProblem(character as Record<string, unknown>, path) ?? copiedSkillProblem(get(character, 'copiedSkill'), `${path}.copiedSkill`)
+  const jobChange =
+    jobChangeFieldsProblem(character as Record<string, unknown>, path) ??
+    copiedSkillProblem(get(character, 'copiedSkill'), `${path}.copiedSkill`) ??
+    clothesColorProblem(get(character, 'clothesColor'), `${path}.clothesColor`)
   if (jobChange !== null) return jobChange
   const rules = skillRulesProblem(get(character, 'skillRules'))
   return rules === null ? null : `${path}.skillRules: ${rules}`
+}
+
+/** `Character.clothesColor` (stage 6 Task 8): absent (0) or a whole number from 0 to 999, like `setLook` takes. */
+function clothesColorProblem(value: unknown, path: string): string | null {
+  return value === undefined || (Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 999) ? null : `${path}: expected a whole number from 0 to 999`
 }
 
 /** `Character.copiedSkill`: absent, null, or a positive skill id at a level from 1 to 10 (Plagiarism's highest). */

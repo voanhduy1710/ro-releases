@@ -5,7 +5,7 @@
 - ✅ N1 buffs.ts:87 null -> no cast between fights; two-ally test — cd9a1f1
 - ✅ L3 rule edit keeps target / selectedSkillId — e4867a1
 - ✅ R4 held-out drift seeds: confirm drift fix, report numbers, no tuning — 8 h L30 seeds 101-200: exp +2.3%, kills +4.7%, wipes 4.76/4.75, held 0.86/0.84; 2 h seeds 21-40: pay_dun00 L30 exp 2.8% kills 1.5%, L40 3.1%/1.1%, prt_fild08 0.1%/1.0%; 8 h L40 seeds 21-40 exp -5.6% kills -3.7%; all pass unchanged limits
-- Stage 6 Task 8: fallback art from Trinity.grf + hair/clothes dyes (reuse tools/asset-extract; no client files committed)
+- ✅ Stage 6 Task 8: fallback art from Trinity.grf + hair/clothes dyes (reuse tools/asset-extract; no client files committed) — extractor side was Codex's (03392ae, 3486fbc, ac259a5); setLook + clothesColor + Look card + dyed sprites in this commit; standard dyes only; app copies head styles 1-31 only (web EMFILE otherwise)
 - Stage 6 Task 9: fight backgrounds
 - Check each plan task against what exists; correct plan in place; skip release tasks
 - Typecheck + pnpm test after each, Sonnet review per task, web screenshots for 4-5 into assets-out, report after 3 and 5

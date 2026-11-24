@@ -13,8 +13,8 @@ export function CharacterPreview({ character, width, height }: { character: Char
   return (
     <View style={[styles.preview, { width, height }]}>
       <SpriteView
-        sheet={bodySheetOf(character.job, character.gender)}
-        head={headSheetOf(character.hair.style, character.gender)}
+        sheet={bodySheetOf(character.job, character.gender, character.clothesColor ?? 0)}
+        head={headSheetOf(character.hair.style, character.gender, character.hair.color)}
         label={character.name}
         group="idle"
         facing={0}

@@ -14,6 +14,10 @@ function remembered(key: string, make: () => SheetRef | null): SheetRef | null {
 
 export const monsterSheetOf = (aegisName: string): SheetRef | null => remembered(`mob:${aegisName}`, () => assetIndex.monsterSheet(aegisName))
 
-export const bodySheetOf = (job: string, gender: Gender): SheetRef | null => remembered(`body:${job}:${gender}`, () => assetIndex.bodySheet(job, gender))
+/** The body in clothes dye `color` (stage 6 Task 8); a dye without art draws the body's own colours. */
+export const bodySheetOf = (job: string, gender: Gender, color = 0): SheetRef | null =>
+  remembered(`body:${job}:${gender}:${color}`, () => assetIndex.bodySheet(job, gender, color))
 
-export const headSheetOf = (style: number, gender: Gender): SheetRef | null => remembered(`head:${style}:${gender}`, () => assetIndex.headSheet(style, gender))
+/** The head in hair dye `color`; a dye without art draws the head's own colours. */
+export const headSheetOf = (style: number, gender: Gender, color = 0): SheetRef | null =>
+  remembered(`head:${style}:${gender}:${color}`, () => assetIndex.headSheet(style, gender, color))
