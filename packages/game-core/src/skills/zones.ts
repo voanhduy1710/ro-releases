@@ -75,10 +75,10 @@ export function placeZone(step:FightStep,input:Omit<Zone,'id'>):Zone|null {
   }
   const cap=skillLevel(skill.activeInstances,input.level) ?? 0
   if(cap>0 && active.filter(z=>z.ownerId===input.ownerId&&z.skillId===input.skillId).length>=cap) return null
-  // Reference skill.cpp:6103 and battle.cpp:1440: Pneuma and Safety Wall do not cover the same cell.
+  // skill.cpp:3369-3377: no Safety Wall or Pneuma goes down where either one already is (a second of the same kind
+  // included).
   if(skill.aegisName==='AL_PNEUMA'||skill.aegisName==='MG_SAFETYWALL'){
-    const opposite=skill.aegisName==='AL_PNEUMA'?'MG_SAFETYWALL':'AL_PNEUMA'
-    if([...step.enc.players,...step.enc.monsters].some(f=>covers(input,step.enc,f) && zonesCovering(step.enc,f).some(z=>name(step,z)===opposite))) return null
+    if([...step.enc.players,...step.enc.monsters].some(f=>covers(input,step.enc,f) && zonesCovering(step.enc,f).some(z=>{const other=name(step,z);return other==='AL_PNEUMA'||other==='MG_SAFETYWALL'}))) return null
   }
   if(land) for(const zone of [...(step.enc.zones ?? [])]){const other=step.data.skill(zone.skillId);if(other!==undefined&&landProtectorRemoves(other))removeZone(step,zone.id,'removed')}
   let serial=(step.enc.zoneSerial ?? 0)+1

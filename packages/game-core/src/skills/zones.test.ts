@@ -99,6 +99,17 @@ describe('abstract fight areas and zone scheduling',()=>{
     const wall=f.step.data.skillByName('MG_SAFETYWALL')!
     expect(placeZone(f.step,{...f.zone,skillId:wall.id,side:'party',covers:'one',targetId:back.id,tickMs:null,nextTickAtMs:null,hitsLeft:2})).toBeNull()
   })
+  it('a second Safety Wall or Pneuma does not go down where one of the same kind already is (skill.cpp:3369-3377, review M2)',()=>{
+    const f=setup('AL_PNEUMA')
+    f.player.attackRangeCells=5
+    expect(placeZone(f.step,{...f.zone,side:'party',covers:'row',row:'back',tickMs:null,nextTickAtMs:null})).not.toBeNull()
+    expect(placeZone(f.step,{...f.zone,side:'party',covers:'one',targetId:f.player.id,tickMs:null,nextTickAtMs:null})).toBeNull()
+    const g=setup('MG_SAFETYWALL')
+    const wall={...g.zone,side:'party' as const,covers:'one' as const,targetId:g.player.id,tickMs:null,nextTickAtMs:null,hitsLeft:2}
+    expect(placeZone(g.step,wall)).not.toBeNull()
+    expect(placeZone(g.step,wall)).toBeNull()
+    expect(g.enc.zones).toHaveLength(1)
+  })
   it('delays melee movement by cells times walk speed; ranged and immune monsters ignore knockback',()=>{
     const f=setup()
     // Lunatic's imported walk speed is 200 ms/cell.
