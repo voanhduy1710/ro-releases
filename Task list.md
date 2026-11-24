@@ -9,9 +9,11 @@
 - ✅ H5 Auto Spell rolls on every attack (sage.ts:40; battle.cpp:7489)
 - ✅ H6 Dispell on bosses per reference (sage.ts:73)
 - ✅ H7 Mistress / Into the Abyss gemstone rule (pipeline.ts:178,301)
-- The 9 mediums (skip any already fixed on stage5-merged: Fog Wall / Spell Breaker / Random element items)
-- Cheap lows
-- One commit per finding with a reference-valued test; Sonnet review; full suite green; report the commit list
+- ✅ The 9 mediums (skip any already fixed on stage5-merged: Fog Wall / Spell Breaker / Random element items) — none overlapped stage5-merged; M1-M5, M7, M8, M9 one commit each, M6 with H2
+- ✅ Cheap lows — stealth, Fire Pillar arm, Charge Attack tuning key, Gospel recast, Reflect Shield cap, monster Shield Boomerang/Chain/Spiral Pierce, Fire Wall, Meteor timing, cast truncation/Memorize/delay flags, Siegfried, ensemble partner; Ganbantein oldest-zone kept as documented plan choice
+- ✅ Test gap: one uneven-slice replay test per second-job file (skills/second/replay.test.ts)
+- ⚠️ Speed checks (statuses/benchmark, physical 100,000 attacks < 1 s) left as is — plan budget; flakes only under parallel load
+- ✅ One commit per finding with a reference-valued test; Sonnet review; full suite green; report the commit list
 
 ## 2026-11-21 — "Start implementing according to the plan" (stage 2 onward; relayed by Minh Nguyệt, the Lead Dev bot)
 
