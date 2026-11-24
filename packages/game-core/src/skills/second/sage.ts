@@ -3,7 +3,7 @@ import type {Combatant} from '../../state/types.ts'
 import {registerSkill,type SkillContext} from '../registry.ts'
 import {registerPassive} from '../passives.ts'
 import {statusSkill} from '../generic.ts'
-import {healFighter} from '../pipeline.ts'
+import {healFighter,itemRequirements} from '../pipeline.ts'
 import {applyStatus,hasStatus} from '../../statuses/engine.ts'
 import {endStatuses,refit} from '../../fight/status-changes.ts'
 import {fixedHit} from '../../fight/damage.ts'
@@ -63,7 +63,7 @@ for(const id of [285,286,287]){
   registerSkill(id,{use(ctx){
     const side=ctx.enc.players.includes(ctx.caster)?'party':'monsters'
     const old=(ctx.enc.zones ?? []).filter(zone=>[285,286,287].includes(zone.skillId)&&zone.side===side)
-    if(old.some(zone=>zone.ownerId===ctx.caster.id&&zone.endsAtMs>ctx.nowMs))for(const item of ctx.skill.requires.items)ctx.refundItem?.(item.itemId,item.amount)
+    if(old.some(zone=>zone.ownerId===ctx.caster.id&&zone.endsAtMs>ctx.nowMs))for(const item of itemRequirements(ctx.skill,ctx.level,ctx.caster))ctx.refundItem?.(item.itemId,item.amount)
     for(const zone of old)removeZone(ctx.step,zone.id,'removed')
     placeZone(ctx.step,{skillId:id,level:ctx.level,ownerId:ctx.caster.id,side,covers:'all',targetId:null,row:null,endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 0),tickMs:null,nextTickAtMs:null,hitsLeft:null})
   }})

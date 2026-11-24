@@ -5,7 +5,7 @@ import { magicalDamage } from '../combat/magical.ts'
 import { physicalDamageByHand } from '../combat/physical.ts'
 import type { SkillUse } from '../combat/skill-use.ts'
 import type { GameData } from '../data/game-data.ts'
-import { bonusValue, grantedSkillLevel, modifierExactly } from '../equipment/bonus-set.ts'
+import { bonusValue, grantedSkillLevel, hasBonus, modifierExactly } from '../equipment/bonus-set.ts'
 import { inReach } from '../fight/approach.ts'
 import { hurt, reportDeath } from '../fight/damage.ts'
 import { endStatuses,refit } from '../fight/status-changes.ts'
@@ -145,6 +145,27 @@ function knownLevel(character: Character, caster: Combatant, skillId: number): n
  * `skill_check_condition_castbegin` (skill.cpp:9300-9520) that have a meaning here: known, in this version, SP,
  * HP, zeny, weapon and ammunition, weight, cooldown, and a target in reach.
  */
+/** The gem stones (item group GEMSTONE, db/pre-re/item_group_db.yml): Yellow, Red and Blue Gemstone. */
+const GEMSTONES:ReadonlySet<number>=new Set([715,716,717])
+const HOCUS_POCUS=290,GANBANTEIN=483
+
+/**
+ * The items a skill takes at this level, as both the check and the payment use them (`skill_get_requirement`,
+ * skill.cpp:9936-9946). With the Mistress card (`bNoGemStone`) or under Into the Abyss a gem stone costs nothing,
+ * except for Hocus Pocus and Ganbantein, which take one fewer, at least one.
+ */
+export function itemRequirements(skill:Skill,level:number,caster:Combatant):{itemId:number;amount:number}[] {
+  const noGems=hasBonus(caster.bonuses,'noGemstones')||hasStatus(caster,'Intoabyss')
+  const items:{itemId:number;amount:number}[]=[]
+  for(const item of skill.requires.items){
+    if(item.level!==null&&item.level!==level)continue
+    let amount=item.amount
+    if(noGems&&GEMSTONES.has(item.itemId))amount=skill.id===HOCUS_POCUS||skill.id===GANBANTEIN?Math.max(amount-1,1):0
+    if(amount>0)items.push({itemId:item.itemId,amount})
+  }
+  return items
+}
+
 export function skillProblem(
   character: Character,
   caster: Combatant,
@@ -181,7 +202,7 @@ export function skillProblem(
   const spheres=requires.spiritSphereCost[Math.min(level,13)-1] ?? 0
   if ((caster.spheres ?? 0)<(spheres<0?1:spheres)) return 'spheres'
   if (requires.statuses.some(name=>!hasStatus(caster,name))) return 'status'
-  if (requires.items.some(item=>(item.level===null||item.level===level) && (character.carried[item.itemId] ?? 0)<item.amount)) return 'item'
+  if (itemRequirements(skill,level,caster).some(item=>(character.carried[item.itemId] ?? 0)<item.amount)) return 'item'
   const hpLimit=requires.maxHpTrigger[Math.min(level,13)-1] ?? 0
   if (hpLimit>0 && Math.trunc(caster.hp*100/caster.maxHp)>hpLimit) return 'hp'
   if (requires.state==='Shield' && (character.equipment.leftHand===undefined || character.equipment.leftHand===character.equipment.rightHand || caster.leftWeapon!==null)) return 'state'
@@ -304,7 +325,7 @@ function landSkill(
   if (cost.zeny > 0) world.spendZeny(cost.zeny)
   const spheres=skill.requires.spiritSphereCost[Math.min(cast.level,13)-1] ?? 0
   if(spheres!==0) caster.spheres=spheres<0?0:(caster.spheres ?? 0)-spheres
-  for(const item of skill.requires.items) if(item.level===null||item.level===cast.level) world.takeCarried(caster.id,item.itemId,item.amount)
+  for(const item of itemRequirements(skill,cast.level,caster)) world.takeCarried(caster.id,item.itemId,item.amount)
   const cooldown = skillLevel(skill.cooldown,cast.level) ?? 0
   if (cooldown > 0) caster.cooldowns = { ...caster.cooldowns, [skill.id]: atMs + cooldown }
   step.events?.push({

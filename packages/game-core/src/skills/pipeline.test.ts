@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Skill } from '@ro-idle/game-data'
 import { statusFight } from '../statuses/test-kit.ts'
-import { beginSkill, castMsOf, afterCastDelayMs, finishCast, skillCost, skillProblem, skillReachCells, magicHit } from './pipeline.ts'
+import { beginSkill, castMsOf, afterCastDelayMs, finishCast, itemRequirements, skillCost, skillProblem, skillReachCells, magicHit } from './pipeline.ts'
+import { addBonus, emptyBonusSet } from '../equipment/bonus-set.ts'
 import { registerSkill } from './registry.ts'
 import { hurt } from '../fight/damage.ts'
 import { stepEncounter } from '../fight/step.ts'
@@ -76,6 +77,30 @@ describe('stage 5 skill pipeline',()=>{
     expect(guard.problem()).toBe(null)
     guard.player.leftWeapon={...guard.player.weapon,type:'Dagger'}
     expect(guard.problem()).toBe('state')
+  })
+  it('Into the Abyss: Safety Wall needs and takes no Blue Gemstone (skill.cpp:9936-9946, review H7)',()=>{
+    const f=fixture('MG_SAFETYWALL',10)
+    f.character.carried={717:2}
+    f.player.statuses={Intoabyss:{level:1,endsAtMs:1_000_000}}
+    const sp=f.player.sp
+    beginSkill(f.step,f.player,f.character,f.action)
+    f.step.atMs=f.enc.next[f.player.id]!;f.enc.nowMs=f.step.atMs
+    finishCast(f.step,f.player,f.character)
+    expect(f.player.sp).toBe(sp-40)
+    expect(f.draft.state.characters.c1!.carried[717]).toBe(2)
+    f.character.carried={}
+    expect(f.problem()).toBe(null)
+  })
+  it('Mistress card: gem stones are free, Hocus Pocus and Ganbantein take one fewer, at least one (review H7)',()=>{
+    const f=statusFight(),data=f.step.data
+    const of=(id:number)=>itemRequirements(data.skill(id)!,1,f.player)
+    expect(of(16)).toEqual([{itemId:716,amount:1}])
+    expect(of(290)).toEqual([{itemId:715,amount:2}])
+    f.player.bonuses=emptyBonusSet();addBonus(f.player.bonuses,'main',{kind:'noGemstones'})
+    expect(of(16)).toEqual([])
+    expect(of(285)).toEqual([])
+    expect(of(290)).toEqual([{itemId:715,amount:1}])
+    expect(of(483)).toEqual([{itemId:715,amount:1},{itemId:717,amount:1}])
   })
   it('pays the Blue Gemstone only at cast end, rechecks stock, and never pays on interruption',()=>{
     const f=fixture('MG_SAFETYWALL',10)

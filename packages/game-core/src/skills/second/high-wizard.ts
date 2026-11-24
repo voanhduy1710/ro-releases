@@ -1,7 +1,7 @@
 import {registerSkill} from '../registry.ts'
 import {registerPassive} from '../passives.ts'
 import {statusSkill,miscDamage} from '../generic.ts'
-import {weaponHit,magicHit,enemiesOf} from '../pipeline.ts'
+import {weaponHit,magicHit,enemiesOf,itemRequirements} from '../pipeline.ts'
 import {applyStatus} from '../../statuses/engine.ts'
 import {endStatuses} from '../../fight/status-changes.ts'
 import {statusEntry} from '../../statuses/registry.ts'
@@ -23,7 +23,7 @@ registerSkill(400,{use(ctx){const targets=enemiesOf(ctx),splitAmong=targets.leng
 }}})
 // ref: mage/ganbantein.cpp:15-26; plan maps successful cell removal to the oldest hostile terrain zone.
 registerSkill(483,{use(ctx){
-  if(ctx.rng.int(0,99)>=80){for(const item of ctx.skill.requires.items)if(item.level===null||item.level===ctx.level)ctx.refundItem?.(item.itemId,item.amount);return}
+  if(ctx.rng.int(0,99)>=80){for(const item of itemRequirements(ctx.skill,ctx.level,ctx.caster))ctx.refundItem?.(item.itemId,item.amount);return}
   const enemies=ctx.enc.players.includes(ctx.caster)?ctx.enc.monsters:ctx.enc.players
   const zone=ctx.enc.zones?.find(zone=>enemies.some(enemy=>enemy.id===zone.ownerId)&&ctx.data.skill(zone.skillId)?.unit!=null)
   if(zone!==undefined)removeZone(ctx.step,zone.id,'removed')
