@@ -417,3 +417,24 @@ integration:
 19: blow k420 w1 end travelling | rates k252 w3 end held meas 2
 20: blow k241 w3 end held | rates k283 w3 end held meas 2
 ```
+
+### integration-s5 gates and review (2026-11-24)
+
+- Commits: `9f74b7b` (stage5-merged), `ca334fd` (integration bee9df5..3d7d82b: party exp counts tanked members,
+  devtools guard, update / online save), `1e49fb9` (benches to `pnpm bench`), `826c673` (review fixes).
+- Monster skill damage is not tanking (status.cpp:1671): `hurt` reads `IncomingHit.skillId`; a redirected skill
+  (Devotion) is logged as id 0 (skill.cpp:3214), a redirected normal attack as CR_DEVOTION (battle.cpp:7466).
+- `pnpm bench` (vitest.bench.config.ts, serial, `RO_IDLE_BENCH=1`, budgets unchanged), all green: bench-catchup
+  538-572 ms (budget 1000; integration ~370), catchUp 8 h 435 ms, catchUp 30 d 1517 ms (2 x budget 2000),
+  predictAlerts 842 ms, status ratio 2.52 (<= 3), mercenaries 1.22x, upkeep 1.32x, sim 430 ms, queryStorage 44 ms.
+  `pnpm test` skips the pure benches and keeps the correctness half of mixed tests.
+- ⚠️ Catch-up costs ~1.5x integration per action after stage 5 (statuses, monster skills): for the offline-model
+  follow-up (catch-up speed matters on a phone).
+- Full suite 267 files, 2769 passed, 10 skipped; typecheck 0.
+- Opus review: nothing severe. Fixed: Devotion's `usableOn` refuses allies devoted by another Crusader and new
+  allies past min(level, 5) (sacrifice.cpp:30-53); `allyFits` passes the encounter, level, selected skill and data
+  to `usableOn`; Resurrection aimed at an ally with no allyDead condition takes the first dead ally; redirected
+  skill tanking as above. Noted: integration's Rebirth keeps `copiedSkill` (matches pc.cpp:2620; capped to 0).
+- Web check (dev server): new character created, save version 4; imported Knight 60 + Crusader 58 with skill
+  rules fought on pay_dun00 and spent SP on skills; no console errors. ⚠️ Two require-cycle warnings from stage 5
+  code (targeting -> hiding -> status-changes -> targeting; monster-ai <-> damage).

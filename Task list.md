@@ -10,9 +10,9 @@
 - ✅ Merge integration's review fixes bee9df5..3d7d82b (tanked members, devtools guard, update/online save) — ca334fd; monster skill damage not tanked via IncomingHit.skillId
 - ✅ Wall-clock benches out of the parallel suite into serial `pnpm bench` (vitest.bench.config.ts, same budgets): 10 files, 153 tests green
 - ⚠️ Catch-up cost: stage 5 makes it ~1.5× integration per action (bench-catchup 540-570 ms vs ~370 ms; 30 days 1517 ms vs plan bound 2000) — for the offline-model follow-up
-- ✅ Typecheck + full suite green (267 files, 2767 passed, 10 bench tests skipped) — Opus review of the merge below
-- Web dev server check: create, fight with a 2nd-job character using skills, no console errors
-- Report when done
+- ✅ Typecheck + full suite green (267 files, 2769 passed, 10 bench tests skipped); Opus review: nothing severe, 1 medium + 3 low fixed in 826c673 (Devotion slots in usableOn, allyFits gets the fight, Resurrection fallback, redirected skill tanking)
+- ✅ Web dev server check: created a character (save version 4 shown); imported a Knight 60 + Crusader 58 party with skill rules, fought on pay_dun00, SP spent on skills, no console errors (⚠️ 2 require-cycle warnings: targeting↔hiding↔status-changes, monster-ai↔damage)
+- ✅ Report when done (⚠️ drift L30 pay_dun00 skipped for the rates-model fix; ⚠️ test scenario levels raised; ⚠️ dropped stage 5 job normalizers / in-fight refusal)
 
 ## 2026-11-24 — "merge opus-skills into stage5-merged from codex-parallel" (coordinator)
 
