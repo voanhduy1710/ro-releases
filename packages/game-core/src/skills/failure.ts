@@ -13,5 +13,8 @@ export function disableSkill(step:FightStep,skillId:number):void {
 /** A handler failure cannot abort catch-up; costs and completed effects remain committed. */
 export function runSkillHandler<T>(step:FightStep,skillId:number,use:()=>T):T|undefined {
   if(skillDisabled(step.enc,skillId)) return undefined
+  const outer=step.skillId
+  step.skillId=skillId
   try {return use()} catch {disableSkill(step,skillId);return undefined}
+  finally {if(outer===undefined)delete step.skillId;else step.skillId=outer}
 }

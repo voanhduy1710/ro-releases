@@ -7,10 +7,34 @@ import { stepEncounter } from '../fight/step.ts'
 import { openEncounter } from '../fight/encounter.ts'
 import { reportDeath } from '../fight/damage.ts'
 import { deepFreeze } from '../fight/test-kit.ts'
+import { addBonus, emptyBonusSet } from '../equipment/bonus-set.ts'
+import { runSkillHandler } from '../skills/failure.ts'
 
 const certain = (source: ReturnType<typeof statusFight>['player'], durationMs = 5000) => ({source,level:1,durationMs,ratePer10000:10000,noRateDef:true,noTickDef:true})
 
 describe('status lifecycle from imported status metadata', () => {
+  it('Hermode and Golden Thief Bug block statuses from magic skills only (status.cpp:9636-9647, review M4)', () => {
+    const {step,player,monster}=statusFight()
+    player.statuses={Hermode:{level:1,endsAtMs:100000}}
+    step.skillId=15 // Frost Diver: magic, aimed
+    expect(applyStatus(step,player,'Freeze',certain(monster))).toBe(false)
+    step.skillId=34 // Blessing: magic support
+    expect(applyStatus(step,player,'Angelus',certain(monster))).toBe(false)
+    step.skillId=157 // Energy Coat: a magic self skill counts only from someone else
+    expect(applyStatus(step,player,'Angelus',certain(monster))).toBe(false)
+    expect(applyStatus(step,player,'Angelus',certain(player))).toBe(true)
+    step.skillId=5 // Bash: weapon
+    expect(applyStatus(step,player,'Stun',certain(monster))).toBe(true)
+    const gtb=statusFight()
+    gtb.player.bonuses=emptyBonusSet();addBonus(gtb.player.bonuses,'main',{kind:'magicImmunityPercent',percent:50})
+    gtb.step.skillId=15
+    expect(applyStatus(gtb.step,gtb.player,'Freeze',certain(gtb.monster))).toBe(false)
+    delete gtb.step.skillId // no skill running: an item or a card
+    expect(applyStatus(gtb.step,gtb.player,'Freeze',certain(gtb.monster))).toBe(true)
+    // A running skill handler is the current skill, nested ones included.
+    expect(runSkillHandler(gtb.step,15,()=>[gtb.step.skillId,runSkillHandler(gtb.step,19,()=>gtb.step.skillId),gtb.step.skillId])).toEqual([15,19,15])
+    expect(gtb.step.skillId).toBeUndefined()
+  })
   it('refuses BossResist on a status-immune monster, but permits a buff without that flag (:10193)', () => {
     const {step,player,monster}=statusFight({},1039)
     expect(step.data.mob(1039)!.immunities.statusEffects).toBe(true)

@@ -5,7 +5,7 @@ import { reportDeath } from '../fight/damage.ts'
 import { endStatuses, startStatus } from '../fight/status-changes.ts'
 import { hasStatusHandler, statusHandler, statusEntry, statusTickMs } from './registry.ts'
 import type { StatusEndReason } from './registry.ts'
-import { statusResist } from './resistance.ts'
+import { statusImmune, statusResist } from './resistance.ts'
 import type { ResistanceOptions } from './resistance.ts'
 import './ailments.ts'
 import './stealth.ts'
@@ -24,6 +24,19 @@ export function statusBlocks(fighter: Combatant, data: GameData, state: string):
   return Object.keys(fighter.statuses).some((name)=>data.status(name)?.states.includes(state) === true||statusHandler(name)?.blocks?.(fighter.statuses[name]!,state)===true)
 }
 
+/**
+ * status_get_sc_def (status.cpp:9636-9647): a status-immune target (Hermode, Golden Thief Bug) takes no status from a
+ * magic skill aimed at it, cast on the ground or used as support, nor from a magic self skill of someone else.
+ * Pre-renewal has no IgnoreGtb skills.
+ */
+function blockedByMagicImmunity(step: FightStep, source: Combatant, target: Combatant): boolean {
+  if (step.skillId === undefined || !statusImmune(target)) return false
+  const skill = step.data.skill(step.skillId)
+  if (skill === undefined || skill.type !== 'Magic') return false
+  return skill.targetType === 'Attack' || skill.targetType === 'Ground' || skill.targetType === 'Support' ||
+    (skill.targetType === 'Self' && source !== target)
+}
+
 /** Reference status_change_start: database immune/fail/cure lists precede allocation and stat rebuilding. */
 export function applyStatus(step: FightStep, target: Combatant, name: string, options: ApplyStatusOptions): boolean {
   const definition = step.data.status(name)
@@ -34,6 +47,7 @@ export function applyStatus(step: FightStep, target: Combatant, name: string, op
   const cured = definition.endReturn.filter((other)=>hasStatus(target,other))
   if (cured.length > 0) { endStatuses(step,target,cured); return true }
   if (definition.fail.some((other)=>hasStatus(target,other))) return false
+  if (blockedByMagicImmunity(step, options.source, target)) return false
   const result = statusResist(options.source,target,name,options.ratePer10000,options.durationMs,{
     ...options,minRate:definition.minRate,minDurationMs:definition.minDuration
   })

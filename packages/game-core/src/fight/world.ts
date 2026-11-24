@@ -42,4 +42,6 @@ export type FightStep = {
   /** Where events go; null when nobody is listening. */
   events: GameEvent[] | null
   world: FightWorld | null
+  /** The skill whose handler is running (`battle_getcurrentskill`); set by `runSkillHandler`. */
+  skillId?: number
 }
