@@ -9,7 +9,7 @@
 - M: quit/5xx must not raise a false save conflict
 - ✅ M: MVP bonus constants from tuning.ts only — mvpExp reads tuning.expBonusAttackerPercent / expBonusMaxAttackers; test changes tuning and sees it
 - ✅ M: notifications show map code — notify.web uses mapDisplayName ("Payon (payon)"); notify.web.test
-- M: creation screen to Look B
+- ✅ M: creation screen to Look B — LookScope lists, screen B background, refusal text tone bad; render test checks the surface; tab bar left as documented
 - M: tests for the conflict dialogs
 - Lows where cheap
 - Typecheck + full suite green; one commit each with tests; list fix commits for integration-s5

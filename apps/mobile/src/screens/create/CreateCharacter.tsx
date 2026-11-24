@@ -81,8 +81,9 @@ export function CreateCharacter() {
     else router.replace('/fight')
   }
 
+  // Look B: the owner keeps Look A for the Fight screen only (review M7).
   return (
-    <LookScope surface="fight">
+    <LookScope surface="lists">
       <View style={styles.page}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.column}>
           <View style={{ flex: 1, paddingTop: insets.top }}>
@@ -144,7 +145,7 @@ export function CreateCharacter() {
                 </Text>
               </Window>
 
-              <Window title="Build plan" variant="b">
+              <Window title="Build plan">
                 <Text kind="small" tone="muted" style={{ marginBottom: 4 }}>
                   Spends stat and skill points at each level up. It can be changed later in the Party tab's roster.
                 </Text>
@@ -177,7 +178,7 @@ export function CreateCharacter() {
 
             <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 4) }]}>
               {refusal?.place === 'form' ? (
-                <Text kind="small" tone="onDark" style={{ textAlign: 'center' }}>
+                <Text kind="small" tone="bad" style={{ textAlign: 'center' }}>
                   {refusal.text}
                 </Text>
               ) : null}
@@ -194,7 +195,7 @@ export function CreateCharacter() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, alignItems: 'center', backgroundColor: colors.screen.a },
+  page: { flex: 1, alignItems: 'center', backgroundColor: colors.screen.b },
   column: { flex: 1, width: '100%', maxWidth: 480 },
   stage: { height: STAGE_HEIGHT, alignItems: 'center', backgroundColor: '#6fa84a', borderRadius: 4, overflow: 'hidden' },
   turn: { position: 'absolute', right: 6, bottom: 6 },
