@@ -55,14 +55,25 @@ export function rollPerfectDodge(defender: Combatant, rng: Rng): boolean {
 }
 
 /**
+ * The statuses with an `Opt1` effect in db/pre-re/status.yml other than StoneWait and Burning: a fighter under one
+ * cannot dodge, weapon and misc attacks always hit it (battle.cpp:3250, :6602).
+ */
+const HELPLESS = ['Stone', 'Freeze', 'Stun', 'Sleep', 'Whiteimprison', 'Deepsleep'] as const
+export function cannotDodge(defender: Combatant): boolean {
+  return HELPLESS.some(name => defender.statuses[name] !== undefined)
+}
+
+/**
  * Does an attack that was not perfectly dodged and is not a critical land (battle.cpp:3240-3317)? A "perfect hit"
- * bonus is rolled first and skips the Flee check; then the hit chance is rolled.
+ * bonus is rolled first and skips the Flee check; then a stoned, frozen, stunned or sleeping defender is hit without a
+ * roll; then the hit chance is rolled.
  */
 export function rollToHit(attacker: Combatant, defender: Combatant, rng: Rng, change?: HitChange): boolean {
   // The highest `perfectHitPercent` plus every `perfectHitAddPercent` (pc.cpp:4063-4069, status.cpp:4222).
   const perfectHit =
     bonusValue(attacker.bonuses, 'perfectHitPercent') + bonusValue(attacker.bonuses, 'perfectHitAddPercent')
   if (perfectHit > 0 && rng.int(0, 99) < perfectHit) return true
+  if (cannotDodge(defender)) return true
   return rng.int(0, 99) < hitChance(attacker, defender, change)
 }
 

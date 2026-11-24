@@ -65,6 +65,13 @@ describe('generic skill families',()=>{
     // Earth vs Fire 1 is 50%; the reference floors 123 * 50 / 100 to 61.
     expect(miscDamage(ctx,f.monster,123,{element:'Earth',ignoreFlee:true})).toBe(61)
   })
+  it('misc damage always hits a frozen target, without rolling Flee (battle.cpp:6602, review M3)',()=>{
+    const f=skillTest({job:'Hunter',target:{flee:10000,hp:10000,maxHp:10000,element:'Neutral',elementLevel:1}})
+    const ctx={...f.context('HT_SHOCKWAVE'),rng:{...f.step.rng,int:(_min:number,max:number)=>max}}
+    expect(miscDamage(ctx,f.monster,100,{element:'Neutral'})).toBe(0)
+    f.monster.statuses={Freeze:{level:1,endsAtMs:10000}}
+    expect(miscDamage(ctx,f.monster,100,{element:'Neutral'})).toBe(100)
+  })
   it('conditional support skips ineligible targets before rolling status chance',()=>{
     const f=skillTest({job:'Sage'}),ctx=f.context('SA_FLAMELAUNCHER',1)
     registerStatus(ctx.skill.status!,{})

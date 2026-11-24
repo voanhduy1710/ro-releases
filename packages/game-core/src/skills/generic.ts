@@ -1,4 +1,5 @@
 import {skillLevel} from './level.ts'
+import {cannotDodge} from '../combat/hit.ts'
 import type {Element} from '@ro-idle/game-data'
 import type {Combatant} from '../state/types.ts'
 import {registerSkill,type SkillContext} from './registry.ts'
@@ -127,7 +128,7 @@ export function miscDamage(ctx:SkillContext,target:Combatant,amount:number,optio
   const listed=skillLevel(ctx.skill.element,ctx.level)
   const element=options.element ?? (listed==='Weapon'||listed==='Endowed'||listed==='Random'||listed===undefined?ctx.caster.weapon.element:listed)
   let damage=Math.max(0,Math.trunc(amount))
-  if(!options.ignoreFlee&&!flags.includes('IgnoreFlee') && ctx.rng.int(0,99)>=Math.max(5,Math.min(100,80+ctx.caster.hit-fleeUnderAttack(target)))) damage=0
+  if(!options.ignoreFlee&&!flags.includes('IgnoreFlee') && !cannotDodge(target) && ctx.rng.int(0,99)>=Math.max(5,Math.min(100,80+ctx.caster.hit-fleeUnderAttack(target)))) damage=0
   if(target.kind==='player'&&!flags.includes('IgnoreDefCard')){
     let rate=1000
     const reduce=(value:number)=>{rate=Math.trunc(rate*(100-value)/100)}
