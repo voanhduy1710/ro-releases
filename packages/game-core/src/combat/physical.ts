@@ -1,3 +1,4 @@
+import { skillLevel } from '../skills/level.ts'
 import type { GameData } from '../data/game-data.ts'
 import type { WeaponType } from '@ro-idle/game-data'
 import { bonusValue, hasBonus, modifierFor, refineBonus } from '../equipment/bonus-set.ts'
@@ -436,7 +437,7 @@ function damageTaken(damage: number, defender: Combatant, data: GameData): numbe
 function attackRange(attacker: Combatant, skill: SkillUse | undefined, data: GameData): 'melee' | 'ranged' {
   if (skill === undefined) return normalAttackRange(attacker)
   if (attacker.kind !== 'player') return attacker.attackRangeCells > 3 ? 'ranged' : 'melee'
-  const reach = Math.abs(data.skill(skill.skillId)?.range[skill.level - 1] ?? 0)
+  const reach = Math.abs(skillLevel(data.skill(skill.skillId)?.range, skill.level) ?? 0)
   return reach < 4 ? 'melee' : 'ranged'
 }
 
