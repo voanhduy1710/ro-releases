@@ -45,6 +45,9 @@ function nested(record: unknown, path: string, min: number, max: number): string
 /** A fraction carried over: a number of size under 1 (exp carries may be below 0: losses). */
 const CARRY = 1
 
+/** More whole bags than a sample of `measureMaxSimMs` on the map can hold at a second a bag. */
+const MAX_BAGS = 10_000
+
 function ratesProblem(rates: unknown, path: string): string | null {
   if (rates === null) return null
   if (!isObject(rates)) return `${path}: expected an object or null`
@@ -62,6 +65,10 @@ function ratesProblem(rates: unknown, path: string): string | null {
   if ((rates.runOutWipes as number) > (rates.runOuts as number)) return `${path}.runOutWipes: expected at most runOuts`
   if (!isWholeMs(rates.fightMs) || rates.fightMs > rates.sampleMs) return `${path}.fightMs: expected a whole number from 0 to sampleMs`
   if (!isWholeMsOrNull(rates.standsAfterMs)) return `${path}.standsAfterMs: expected a whole number or null`
+  const bags = rates.bagMs
+  if (bags !== undefined && (!Array.isArray(bags) || bags.length > MAX_BAGS || !bags.every((ms) => isWholeMs(ms) && (ms as number) >= 1 && (ms as number) <= (rates.sampleMs as number)))) {
+    return `${path}.bagMs: expected at most ${MAX_BAGS} whole numbers from 1 to sampleMs`
+  }
   return (
     numbers(rates.killsPerHour, `${path}.killsPerHour`, 0, count) ??
     pairs(rates.expPerHour, `${path}.expPerHour`, -exp, exp) ??
@@ -96,6 +103,8 @@ export function backgroundProblem(background: unknown, path: string): string | n
   }
   if (!isWholeMs(background.measures)) return `${path}.measures: expected a whole number of 0 or more`
   if (!isWholeMsOrNull(background.anchorMs)) return `${path}.anchorMs: expected a whole number or null`
+  const scale = background.bagScale
+  if (scale !== undefined && scale !== null && (!isNumber(scale) || !(scale > 0) || scale > MAX_BAGS)) return `${path}.bagScale: expected null or a number above 0 and at most ${MAX_BAGS}`
   const evidence = background.wipeEvidence
   if (!isObject(evidence) || !['sampledFightMs', 'wipes', 'runOuts', 'runOutWipes'].every((name) => isWholeMs(evidence[name])) || (evidence.runOutWipes as number) > (evidence.runOuts as number)) {
     return `${path}.wipeEvidence: expected whole numbers sampledFightMs, wipes, runOuts and runOutWipes of 0 or more (runOutWipes at most runOuts)`

@@ -1,7 +1,7 @@
 import { putParty, type Draft } from '../engine/draft.ts'
 import { mixSeed } from '../rng.ts'
 import type { GameState, Party, PartyBackground, PartyId, PartyRates, RateCarry, WipeEvidence } from '../state/types.ts'
-import { carryAt } from './chunk.ts'
+import { bagScaleOf, carryAt } from './chunk.ts'
 
 export type { PartyBackground, PartyRates, RateCarry, RateChunk, WipeEvidence } from '../state/types.ts'
 
@@ -47,7 +47,8 @@ export const SEED_PURPOSE = {
   dropsOnLeaving: 0x6c656176,
   wipe: 0x77697065,
   finishFight: 0x66696768,
-  runOut: 0x72756e6f
+  runOut: 0x72756e6f,
+  bag: 0x62616773
 } as const
 
 /** The seed of one use of a background party's random source: its own seed, its id, the moment and the purpose. */
@@ -88,7 +89,7 @@ export function withoutRates(party: Party): Party {
   const evidence = bg.wipeEvidence
   const noEvidenceYet = evidence.wipes === 0 && evidence.sampledFightMs === 0 && evidence.runOuts === 0 && evidence.runOutWipes === 0
   if (bg.rates === null && bg.chunk === null && bg.anchorMs === null && noEvidenceYet) return party
-  const carry = bg.chunk !== null && bg.rates !== null ? carryAt(bg.carry, bg.rates, bg.chunk, bg.chunk.paidToMs) : bg.carry
+  const carry = bg.chunk !== null && bg.rates !== null ? carryAt(bg.carry, bg.rates, bg.chunk, bg.chunk.paidToMs, bagScaleOf(bg)) : bg.carry
   return { ...party, background: { ...bg, rates: null, stale: false, chunk: null, carry, anchorMs: null, wipeEvidence: noEvidence() } }
 }
 
@@ -173,6 +174,7 @@ export function zeroRates(atMs: number, sampleMs: number): PartyRates {
     runOutWipes: 0,
     fightMs: 0,
     tripsPerHour: 0,
-    standsAfterMs: null
+    standsAfterMs: null,
+    bagMs: []
   }
 }

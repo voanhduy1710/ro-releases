@@ -328,6 +328,12 @@ export type PartyRates = {
    * measurement (background/apply.ts); null when nobody was down or nobody stood.
    */
   standsAfterMs: number | null
+  /**
+   * Time on the map of each whole bag of the sample (from a full bag to the run-out that ended it in a town trip or
+   * a wipe), in the order they came. In the background each new bag lasts as long as one of these drawn at random,
+   * scaled to the rates (`PartyBackground.bagScale`). Absent in saves from before it (read as none).
+   */
+  bagMs?: number[]
 }
 
 /**
@@ -387,6 +393,12 @@ export type PartyBackground = {
   seed: number
   /** How many times its rates were measured (for tests and the time-away budget). */
   measures: number
+  /**
+   * The length of the bag being used now over the mean bag of the rates' sample (`PartyRates.bagMs`): the items are
+   * used at `usedPerHour ÷ bagScale` until the bag is filled again. Drawn when the first chunk of a bag begins; null
+   * (or absent, in saves from before it) when no bag is drawn, which counts as 1.
+   */
+  bagScale?: number | null
 }
 
 /**

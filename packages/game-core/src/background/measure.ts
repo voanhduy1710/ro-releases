@@ -58,8 +58,8 @@ export function measureSeed(state: GameState, party: Party, atMs: number): numbe
 /** Restock items the scratch storage holds: always enough for every restock of the sample. */
 const PLENTY = 1_000_000_000
 
-/** `measureRates` for `party` as given (it may be a working copy), at game time `atMs`. */
-export function measureAt(state: GameState, data: GameData, party: Party, atMs: number): PartyRates {
+/** `measureRates` for `party` as given (it may be a working copy), at game time `atMs`; a party that drinks from its restock list empties its bags `bags` times. */
+export function measureAt(state: GameState, data: GameData, party: Party, atMs: number, bags: number = tuning.measureRunOuts): PartyRates {
   const map = party.targetMap
   if (map === null) return zeroRates(atMs, tuning.measureMaxSimMs)
 
@@ -105,8 +105,12 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
   const used: Record<CharacterId, Record<number, number>> = {}
   let killCount = 0
   let deaths = 0
-  /** A member ran out of a restock item in the action just taken; `replayed`: this bag's run-out was replayed already. */
+  /**
+   * A member ran out of a restock item in the action just taken; `branchNow`: a restock item of a member came down to
+   * the last part of its bag (`inLastPart`) in it; `replayed`: this bag's run-out was replayed already.
+   */
   let ranOutNow = false
+  let branchNow = false
   let replayed = false
   let zenySpent = 0
   const world: FightWorld = {
@@ -122,6 +126,7 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
       inner.takeCarried(characterId, itemId, amount)
       const member = draft.state.characters[characterId]
       if (member !== undefined && (member.carried[itemId] ?? 0) <= 0 && member.restock.some((rule) => rule.itemId === itemId && rule.amount > 0)) ranOutNow = true
+      if (member !== undefined && inLastPart(member, itemId)) branchNow = true
     },
     died(characterId) {
       deaths++
@@ -151,6 +156,9 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
   let runOutWipes = 0
   /** Run-outs the sample itself went through (not counting replays). */
   let bagsEmptied = 0
+  /** Time on the map of each whole bag (`PartyRates.bagMs`), and the time on the map when the bag in use was full. */
+  const bagMs: number[] = []
+  let bagFromMs = 0
   let trips = 0
   let standsAfterMs: number | null = null
   let stopAt = atMs
@@ -174,12 +182,13 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     const enc = party.encounter
     const streak = party.wipeStreak
     ranOutNow = false
+    branchNow = false
     doNext(run, partyRun)
     const after = partyRun.party
-    if (ranOutNow && !replayed && after.encounter !== null) {
-      // The first run-out of this bag, in the middle of a fight: the rest of that fight is played again
-      // `runOutReplays` times from this very moment with other random seeds, so that the chance of a wipe at a
-      // run-out rests on several outcomes, not one. The sample itself goes on with its own outcome.
+    if (branchNow && !replayed) {
+      // The bag of this cycle is down to its last part: from this very moment the party's life up to the end of the
+      // fight in which it runs out is played again `runOutReplays` times with other random seeds, so that the chance
+      // of a wipe at a run-out rests on several outcomes, not one. The sample itself goes on with its own outcome.
       replayed = true
       const outcomes = replayRunOut(draft.state, data, after, measureSeed(state, party, due))
       runOuts += outcomes.runs
@@ -194,13 +203,17 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
         runOuts++
         runOutWipes++
         bagsEmptied++
+        if (onMapMs > bagFromMs) bagMs.push(onMapMs - bagFromMs)
       } else wipes++
+      bagFromMs = onMapMs
       after.wipeStreak = 0
       replayed = false
     } else if (onMap && after.activity.kind === 'travelling' && after.activity.to === 'town') {
       trips++
       runOuts++
       bagsEmptied++
+      if (onMapMs > bagFromMs) bagMs.push(onMapMs - bagFromMs)
+      bagFromMs = onMapMs
       replayed = false
     }
     if (standsAfterMs === null && down.size > 0) {
@@ -214,7 +227,7 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     // A party that drinks from its restock list goes on past its kills until it has emptied its bag
     // `measureRunOuts` times (whole cycles from a full bag), so that the sample holds several fights with an empty
     // bag, where parties wipe.
-    if (killCount >= tuning.measureMinKills && (bagsEmptied >= tuning.measureRunOuts || !usesRestockItems(used, draft.state, after))) {
+    if (killCount >= tuning.measureMinKills && (bagsEmptied >= bags || !usesRestockItems(used, draft.state, after))) {
       stopAt = due
       break
     }
@@ -255,19 +268,29 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     runOutWipes,
     fightMs: wholeFightMs,
     tripsPerHour: perHour(trips),
-    standsAfterMs
+    standsAfterMs,
+    bagMs
   }
 }
 
 /**
- * The rest of the fight in which a member has just run out of a restock item, played again `tuning.runOutReplays`
- * times from this moment (a copy of the scratch state; the real fight code; seeds mixed from `seed` and the replay
- * number). Returns how many replays ran and how many ended in a wipe.
+ * The party's life from the moment a restock item came down to the last part of its bag (`inLastPart`), played again
+ * `tuning.runOutReplays` times up to the end of the fight in which a member runs out of an item of its restock list
+ * (a copy of the scratch state; the real fight code; seeds mixed from `seed` and the replay number). Returns how many
+ * replays came to such an end and how many of them ended in a wipe; a replay that wipes before the run-out counts as
+ * a wipe at it (the bag was nearly empty), one that leaves the map without running out as no wipe, and one that
+ * comes to neither (the party stops, or `measureMaxSimMs` passes) is not counted.
+ *
+ * Review fix (integration-s5, drift of the level 30 pay_dun00 scenario): the replays used to start at the run-out
+ * itself. Their outcome was then nearly settled by the state at that moment (HP left, monsters in the fight): of 104
+ * bags, 42 replayed 0 of 8 wipes and 25 replayed 8 of 8, so one bag weighed as nine and a measurement's chance of a
+ * wipe at a run-out swung from 10% to over 90%. A party held after three wipes in a row is convex in that chance, so
+ * the noise alone made background parties held far more often than watched ones (10 seeds of 20 against 7, exp 21.6%
+ * short). Starting the replays earlier lets the fights before the run-out differ too.
  */
 function replayRunOut(state: GameState, data: GameData, party: Party, seed: number): { runs: number; wipes: number } {
   const enc = party.encounter
-  if (enc === null) return { runs: 0, wipes: 0 }
-  const frozen = structuredClone(enc)
+  const frozen = enc === null ? null : structuredClone(enc)
   const storage = state.account.storage
   const snapshot: GameState = {
     ...state,
@@ -275,15 +298,53 @@ function replayRunOut(state: GameState, data: GameData, party: Party, seed: numb
     account: { ...state.account, storage: { ...storage, stacks: { ...storage.stacks }, pieces: { ...storage.pieces } } }
   }
   let wipes = 0
+  let runs = 0
   for (let replay = 1; replay <= tuning.runOutReplays; replay++) {
     const copy: Party = { ...party, encounter: structuredClone(frozen) }
     const draft = openDraft({ ...snapshot, parties: { ...snapshot.parties, [party.id]: copy } })
-    const run: Run = { draft, data, rng: createRng(mixSeed(seed, replay)), world: worldOver(draft, data) }
+    const inner = worldOver(draft, data)
+    let ranOut = false
+    const world: FightWorld = {
+      ...inner,
+      takeCarried(characterId, itemId, amount) {
+        inner.takeCarried(characterId, itemId, amount)
+        const member = draft.state.characters[characterId]
+        if (member !== undefined && (member.carried[itemId] ?? 0) <= 0 && member.restock.some((rule) => rule.itemId === itemId && rule.amount > 0)) ranOut = true
+      }
+    }
+    if (someoneRanOut(draft.state, party)) ranOut = true
+    const run: Run = { draft, data, rng: createRng(mixSeed(seed, replay)), world }
     const partyRun: PartyRun = { party: copy, dueAt: 0, events: null }
-    for (let step = 0; step < 100_000 && partyRun.party.encounter !== null; step++) doNext(run, partyRun)
-    if (partyRun.party.wipeStreak > party.wipeStreak) wipes++
+    const endMs = (party.encounter?.nowMs ?? 0) + tuning.measureMaxSimMs
+    let outcome: 'wipe' | 'safe' | null = null
+    for (let step = 0; step < 100_000; step++) {
+      const now = partyRun.party
+      const kind = now.activity.kind
+      if ((kind !== 'fighting' && kind !== 'resting') || (ranOut && now.encounter === null)) {
+        outcome = 'safe'
+        break
+      }
+      if (dueAtOf(now) > endMs) break
+      doNext(run, partyRun)
+      if (partyRun.party.wipeStreak > party.wipeStreak) {
+        outcome = 'wipe'
+        break
+      }
+    }
+    if (outcome === null) continue
+    runs++
+    if (outcome === 'wipe') wipes++
   }
-  return { runs: tuning.runOutReplays, wipes }
+  return { runs, wipes }
+}
+
+/**
+ * The member's bag of `itemId` (an item of its restock list) is down to its last part: at most
+ * `floor(amount × tuning.runOutBranchShare)` left. A small bag's last part is empty: the run-out itself.
+ */
+function inLastPart(member: Character, itemId: number): boolean {
+  const have = member.carried[itemId] ?? 0
+  return member.restock.some((rule) => rule.itemId === itemId && rule.amount > 0 && have <= Math.floor(rule.amount * tuning.runOutBranchShare))
 }
 
 /** A member of the party is out of an item of its restock list. */

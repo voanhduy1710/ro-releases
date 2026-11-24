@@ -18,7 +18,7 @@ import type { Character, CharacterId, ExpPair, GameState, ItemInstanceId, Party,
 import { applyAutoSell } from '../storage/auto-sell.ts'
 import { tuning } from '../tuning.ts'
 import { searchMs } from '../world/crowding.ts'
-import { carryAt, chunkEnd, drawWipe, paidAt, reuseWindowMs } from './chunk.ts'
+import { bagScaleOf, carryAt, chunkEnd, drawBagScale, drawWipe, paidAt, reuseWindowMs } from './chunk.ts'
 import { measureAt } from './measure.ts'
 import { backgroundSeed, emptyBackground, isRateFighting, partyHash, SEED_PURPOSE } from './rates.ts'
 import { huntIsDue } from '../bosses/hunt.ts'
@@ -232,7 +232,7 @@ export function leaveBackground(run: Run, party: Party, atMs: number, out: GameE
   flush(partyRun)
   const left = partyRun.party
   const map = left.targetMap
-  left.background = { ...backgroundOf(left), rates: null, stale: false, chunk: null, anchorMs: null }
+  left.background = { ...backgroundOf(left), rates: null, stale: false, chunk: null, anchorMs: null, bagScale: null }
   left.activity = map === null ? { kind: 'idle' } : { kind: 'fighting', nextEncounterAtMs: atMs + searchMs(run.data, map) }
   return left
 }
@@ -244,8 +244,8 @@ export function leaveBackground(run: Run, party: Party, atMs: number, out: GameE
  */
 export function forgetRates(party: Party): Party {
   const bg = party.background
-  if (bg === undefined || (bg.rates === null && bg.chunk === null && bg.anchorMs === null)) return party
-  return { ...party, background: { ...bg, rates: null, stale: false, chunk: null, anchorMs: null } }
+  if (bg === undefined || (bg.rates === null && bg.chunk === null && bg.anchorMs === null && (bg.bagScale ?? null) === null)) return party
+  return { ...party, background: { ...bg, rates: null, stale: false, chunk: null, anchorMs: null, bagScale: null } }
 }
 
 /** Game time of the next thing a party nobody watches does. */
@@ -443,7 +443,8 @@ function startChunk(run: Run, partyRun: PartyRun, startMs: number): void {
     return
   }
   if (someoneOutOfStock(run, party)) {
-    if (party.background !== undefined) party.background = { ...party.background, chunk: null }
+    // The bag is filled again in town: the next one draws its own length.
+    if (party.background !== undefined) party.background = { ...party.background, chunk: null, bagScale: null }
     goToTown(run, partyRun, startMs, 'restock')
     const tally = partyRun.background?.tally ?? null
     if (tally !== null) tally.townTrips++
@@ -451,7 +452,7 @@ function startChunk(run: Run, partyRun: PartyRun, startMs: number): void {
   }
   let bg = backgroundOf(party)
   if (bg.rates === null || (bg.stale && startMs >= bg.rates.measuredAtMs + reuseWindowMs(bg, bg.rates))) {
-    const rates = measureAt(run.draft.state, run.data, party, startMs)
+    const rates = measureAt(run.draft.state, run.data, party, startMs, bg.wipeEvidence.runOuts === 0 ? tuning.measureFirstRunOuts : tuning.measureRunOuts)
     const evidence = bg.wipeEvidence
     bg = {
       ...bg,
@@ -469,6 +470,10 @@ function startChunk(run: Run, partyRun: PartyRun, startMs: number): void {
   }
   const rates = bg.rates
   if (rates === null) return
+  if ((bg.bagScale ?? null) === null) {
+    const scale = drawBagScale(rates, createRng(backgroundSeed(bg.seed, party.id, startMs, SEED_PURPOSE.bag)).next())
+    if (scale !== null) bg = { ...bg, bagScale: scale }
+  }
   let endMs = chunkEnd(run.draft.state, run.data, party, bg, rates, startMs)
   const u = createRng(backgroundSeed(bg.seed, party.id, startMs, SEED_PURPOSE.wipe)).next()
   const wipeAtMs = drawWipe(bg, rates, startMs, endMs, u)
@@ -552,7 +557,7 @@ function payTo(run: Run, partyRun: PartyRun, atMs: number): void {
     let carried: Record<number, number> | null = null
     for (const [key, rate] of Object.entries(items)) {
       const itemId = Number(key)
-      const due = delta(bg.carry.used[id]?.[itemId] ?? 0, rate)
+      const due = delta(bg.carry.used[id]?.[itemId] ?? 0, rate / bagScaleOf(bg))
       if (due <= 0) continue
       carried ??= { ...member.carried }
       const taken = Math.min(due, carried[itemId] ?? 0)
@@ -591,7 +596,7 @@ function closeChunk(run: Run, partyRun: PartyRun, atMs: number): void {
   const chunk = bg.chunk
   const rates = bg.rates
   if (chunk === null || rates === null) return
-  const carry = carryAt(bg.carry, rates, chunk, atMs)
+  const carry = carryAt(bg.carry, rates, chunk, atMs, bagScaleOf(bg))
   const owed = carry.zeny
   let paid = Math.trunc(owed) + 0
   if (paid < 0) {
@@ -631,7 +636,7 @@ function finishChunk(run: Run, partyRun: PartyRun): void {
     return Object.entries(items).some(([key, rate]) => {
       const itemId = Number(key)
       if (member.restock.some((rule) => rule.itemId === itemId)) return false
-      return (member.carried[itemId] ?? 0) <= 0 && paidAt(before.carry.used[id]?.[itemId] ?? 0, rate, chunk.startMs, endMs) > 0
+      return (member.carried[itemId] ?? 0) <= 0 && paidAt(before.carry.used[id]?.[itemId] ?? 0, rate / bagScaleOf(before), chunk.startMs, endMs) > 0
     })
   })
   // A member down stands up when the sample says it did (at the sample's first rest, or in town): full HP and SP,
@@ -663,6 +668,8 @@ function finishChunk(run: Run, partyRun: PartyRun): void {
       putCharacter(run.draft, { ...member, hp: 0 })
       if (tally !== null) tally.deaths++
     }
+    // The town fills the bags again: the next one draws its own length.
+    party.background = { ...backgroundOf(party), bagScale: null }
     wipeParty(partyRun, endMs)
   } else startChunk(run, partyRun, endMs)
   emitProgress(partyRun, endMs)

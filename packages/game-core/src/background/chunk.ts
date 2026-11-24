@@ -56,6 +56,32 @@ function expToNext(character: Character, kind: 'base' | 'job', data: GameData): 
 
 const NO_EXP: ExpPair = { base: 0, job: 0 }
 
+/** The bag scale of a background record: its drawn `bagScale`, else 1. */
+export function bagScaleOf(bg: PartyBackground): number {
+  const scale = bg.bagScale
+  return scale === null || scale === undefined ? 1 : scale
+}
+
+/**
+ * The scale of a new bag (review fix of integration-s5, drift of the level 30 pay_dun00 scenario): one of the
+ * sample's whole bags (`bagMs`) picked with `u` (uniform in [0, 1)), over their mean; null with fewer than two.
+ *
+ * Bags of a watched party differ a lot in length (from 3 to 11 minutes in that scenario), and the wipe streak only
+ * goes back to 0 after `wipeStreakResetMs` of fighting with no wipe. Bags of one length each (the mean) made a
+ * party that fights 3.3 minutes a bag need four bags with no wipe to reset its streak where a watched one often needs
+ * two or three, so it was held earlier and far more often. Weighted by time, the items are still used at
+ * `usedPerHour` on average: a bag of scale s lasts s times the mean and uses its items at `usedPerHour ÷ s`.
+ */
+export function drawBagScale(rates: PartyRates, u: number): number | null {
+  const bags = rates.bagMs ?? []
+  if (bags.length < 2) return null
+  let sum = 0
+  for (const ms of bags) sum += ms
+  if (!(sum > 0)) return null
+  const pick = bags[Math.min(bags.length - 1, Math.floor(u * bags.length))] ?? 0
+  return pick > 0 ? (pick * bags.length) / sum : null
+}
+
 /**
  * How long stale rates measured at `rates.measuredAtMs` are used before they are measured again (`tuning`'s
  * `rateMinReuseMs` and `rateReuseGrowth`): the window grows with the time since the party's anchor, so the number
@@ -102,7 +128,7 @@ export function chunkEnd(state: GameState, data: GameData, party: Party, bg: Par
       const itemId = Number(key)
       const have = character.carried[itemId] ?? 0
       if (have <= 0) continue
-      end = Math.min(end, timeToReach(have, bg.carry.used[id]?.[itemId] ?? 0, used[itemId] ?? 0, startMs))
+      end = Math.min(end, timeToReach(have, bg.carry.used[id]?.[itemId] ?? 0, (used[itemId] ?? 0) / bagScaleOf(bg), startMs))
     }
   }
   if (bg.stale) end = Math.min(end, rates.measuredAtMs + reuseWindowMs(bg, rates))
@@ -136,10 +162,11 @@ export function drawWipe(bg: PartyBackground, rates: PartyRates, startMs: number
 }
 
 /**
- * The carry when the chunk is closed at `atMs`: every fraction owed by then and not paid. `zeny` is the whole sum
+ * The carry when the chunk is closed at `atMs`: every fraction owed by then and not paid (items at their rate over
+ * the bag's `bagScale`, as they were paid). `zeny` is the whole sum
  * owed (whole part included): zeny is only paid when a chunk ends, by the caller.
  */
-export function carryAt(carry: RateCarry, rates: PartyRates, chunk: RateChunk, atMs: number): RateCarry {
+export function carryAt(carry: RateCarry, rates: PartyRates, chunk: RateChunk, atMs: number, bagScale = 1): RateCarry {
   const start = chunk.startMs
   const exp: Record<CharacterId, ExpPair> = { ...carry.exp }
   for (const [id, rate] of Object.entries(rates.expPerHour)) {
@@ -153,7 +180,7 @@ export function carryAt(carry: RateCarry, rates: PartyRates, chunk: RateChunk, a
   const used: Record<CharacterId, Record<number, number>> = { ...carry.used }
   for (const [id, items] of Object.entries(rates.usedPerHour)) {
     const own: Record<number, number> = { ...(carry.used[id] ?? {}) }
-    for (const [key, rate] of Object.entries(items)) own[Number(key)] = leftAt(own[Number(key)] ?? 0, rate, start, atMs)
+    for (const [key, rate] of Object.entries(items)) own[Number(key)] = leftAt(own[Number(key)] ?? 0, rate / bagScale, start, atMs)
     used[id] = own
   }
   return {

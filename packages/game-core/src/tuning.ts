@@ -395,11 +395,26 @@ export const tuning = {
    */
   measureRunOuts: 3,
   /**
-   * Builder's call (review fix of stage 4 Task 6): the fight in which a member of a measured party first runs out of
-   * an item of its restock list is played again this many times from that moment (background/measure.ts), so that
-   * the chance of a wipe at a run-out - where parties wipe - rests on several outcomes, not one.
+   * Builder's call (integration-s5 review fix of the rates' wipes): `measureRunOuts` for a party with no run-outs in
+   * its wipe evidence yet (its first measurement in the background, or the first after a command threw its rates
+   * away). The chance of a wipe at a run-out and the bag lengths of three bags alone swing so much that a party
+   * held after three wipes in a row was held too early (by 2 hours 40 of 100 level 30 pay_dun00 seeds against 29
+   * blow by blow; 34 with six bags first). Later measurements pool their run-outs with these.
+   */
+  measureFirstRunOuts: 6,
+  /**
+   * Builder's call (review fix of stage 4 Task 6): the end of each bag of a measured party (from `runOutBranchShare`
+   * left up to the end of the fight in which a member runs out of an item of its restock list) is played again this
+   * many times (background/measure.ts), so that the chance of a wipe at a run-out - where parties wipe - rests on
+   * several outcomes, not one.
    */
   runOutReplays: 8,
+  /**
+   * Builder's call (integration-s5 review fix of the rates' wipes): the replays of `runOutReplays` start when a bag is
+   * down to this share of its restock amount (rounded down: 6 of 30 potions), not at the run-out itself, whose state
+   * nearly settled their outcome. 0.2 brought the level 30 pay_dun00 drift from 21.6% to under 6% over 20 and 40 seeds.
+   */
+  runOutBranchShare: 0.2,
   /** Builder's call (`RATE_CHUNK_MAX_MS`): no stretch of time paid out by rates (a chunk) is longer than this. */
   rateChunkMaxMs: 3_600_000,
   /**

@@ -9,6 +9,15 @@ import { potionSwordman } from './test-kit.ts'
 const data = loadTestData()
 const HOUR = 3_600_000
 const SEEDS = 20
+/**
+ * The level 30 8-hour case runs 100 seeds, in `pnpm bench` (serial, RO_IDLE_BENCH=1) only. Whether and when a party is
+ * held after three wipes in a row varies so much that the mean exp of 20 seeds has a standard error of about 22% there
+ * (blocks of 20 seeds from -30% to +24% around a model with no bias over 200 seeds), so 20 seeds could not tell a
+ * right model from a wrong one at 15% (integration-s5 review of the rates' wipes, coordinator's call). Everything
+ * else stays in the normal suite and is skipped in the bench run.
+ */
+const LONG_SEEDS = 100
+const BENCH = process.env.RO_IDLE_BENCH === '1'
 
 /** All the base exp a character has gathered (every level below its own plus its bar). */
 function totalBaseExp(character: Character): number {
@@ -50,13 +59,6 @@ function compare(map: string, level: number): { blow: Means; rates: Means } {
 
 const drift = (a: number, b: number): number => Math.abs(b - a) / a
 
-// TODO(stage 4 rates model, after the stage 5 merge): the level 30 pay_dun00 cases are skipped. With the monster
-// skills of stage 5 the rates under-count exp there (2 h: 21.6% off, 8 h: 16.8%; integration alone was 11%, and 3.5%
-// with monster skills off): the measured samples wipe, and by rates the party is held after three wipes far more
-// often than blow by blow (10 of 20 seeds against 8). The rates' wipe and hold model needs a fix; the evidence is in
-// docs/superpowers/plans/2026-11-24-opus-skills-work.md. Thresholds and scenario are left as they were.
-const SKIPPED_UNTIL_RATES_FIX = (map: string, level: number): boolean => map === 'pay_dun00' && level === 30
-
 describe('drift (risk 2): rates against blow by blow, 2 hours, 20 seeds each', () => {
   // The plan's scenario: a level 30 Swordman with potions on pay_dun00. Since monsters join fights (stage 4 Task 3)
   // it wipes about twice in 2 hours blow by blow and is sometimes held; it is kept as the plan wrote it, and two
@@ -68,7 +70,7 @@ describe('drift (risk 2): rates against blow by blow, 2 hours, 20 seeds each', (
     ['pay_dun00', 40, 0.1],
     ['prt_fild08', 30, 0.1]
   ] as const) {
-    it.skipIf(SKIPPED_UNTIL_RATES_FIX(map, level))(`level ${level} Swordman with potions on ${map}: mean base exp and kills within ${limit * 100}%, town trips within 1`, () => {
+    it.skipIf(BENCH)(`level ${level} Swordman with potions on ${map}: mean base exp and kills within ${limit * 100}%, town trips within 1`, () => {
       const { blow, rates } = compare(map, level)
       console.log(
         `drift ${map} L${level}: blow exp ${blow.exp.toFixed(0)} kills ${blow.kills.toFixed(1)} trips ${blow.trips.toFixed(2)} wipes ${blow.wipes.toFixed(2)}` +
@@ -95,10 +97,10 @@ type Long = { exp: number; kills: number; wipes: number; heldShare: number }
  * same party unwatched (through `advance` with an empty watch list, so wipes go through the real wipe code and the
  * hold follows from their spacing) against blow by blow. Everything is computed from live runs, nothing pinned.
  */
-function longRun(level: number): { blow: Long; rates: Long } {
+function longRun(level: number, seeds: number): { blow: Long; rates: Long } {
   const blow: Long = { exp: 0, kills: 0, wipes: 0, heldShare: 0 }
   const rates: Long = { exp: 0, kills: 0, wipes: 0, heldShare: 0 }
-  for (let seed = 1; seed <= SEEDS; seed++) {
+  for (let seed = 1; seed <= seeds; seed++) {
     const start = potionSwordman(data, 'pay_dun00', level, 30, seed)
     const before = totalBaseExp(start.characters.c1 as Character)
     const watched = advance(start, data, 8 * HOUR)
@@ -112,14 +114,18 @@ function longRun(level: number): { blow: Long; rates: Long } {
     blow.heldShare += count(watched.events, 'partyHeld') > 0 ? 1 : 0
     rates.heldShare += count(unwatched.events, 'partyHeld') > 0 ? 1 : 0
   }
-  const mean = (m: Long): Long => ({ exp: m.exp / SEEDS, kills: m.kills / SEEDS, wipes: m.wipes / SEEDS, heldShare: m.heldShare / SEEDS })
+  const mean = (m: Long): Long => ({ exp: m.exp / seeds, kills: m.kills / seeds, wipes: m.wipes / seeds, heldShare: m.heldShare / seeds })
   return { blow: mean(blow), rates: mean(rates) }
 }
 
-describe('wipes and holds (review fix 1): rates against blow by blow, 8 hours, 20 seeds each', () => {
-  for (const level of [30, 40]) {
-    it.skipIf(SKIPPED_UNTIL_RATES_FIX('pay_dun00', level))(`level ${level} Swordman with potions, sitting below 50% HP, on pay_dun00: wipes within ×2, held share within 0.35, exp and kills within 15%`, () => {
-      const { blow, rates } = longRun(level)
+describe('wipes and holds (review fix 1): rates against blow by blow, 8 hours', () => {
+  for (const [level, seeds] of [
+    [30, LONG_SEEDS],
+    [40, SEEDS]
+  ] as const) {
+    const inThisRun = seeds === LONG_SEEDS ? BENCH : !BENCH
+    it.skipIf(!inThisRun)(`level ${level} Swordman with potions, sitting below 50% HP, on pay_dun00, ${seeds} seeds: wipes within ×2, held share within 0.35, exp and kills within 15%`, () => {
+      const { blow, rates } = longRun(level, seeds)
       console.log(
         `8h pay_dun00 L${level}: blow wipes ${blow.wipes.toFixed(2)} held ${blow.heldShare.toFixed(2)} exp ${blow.exp.toFixed(0)} kills ${blow.kills.toFixed(0)}` +
           ` | rates wipes ${rates.wipes.toFixed(2)} held ${rates.heldShare.toFixed(2)} exp ${rates.exp.toFixed(0)} kills ${rates.kills.toFixed(0)}`
@@ -130,6 +136,6 @@ describe('wipes and holds (review fix 1): rates against blow by blow, 8 hours, 2
       expect(Math.abs(rates.heldShare - blow.heldShare)).toBeLessThanOrEqual(0.35)
       expect(drift(blow.exp, rates.exp)).toBeLessThan(0.15)
       expect(drift(blow.kills, rates.kills)).toBeLessThan(0.15)
-    }, 300_000)
+    }, 1_200_000)
   }
 })
