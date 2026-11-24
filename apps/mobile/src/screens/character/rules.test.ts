@@ -136,6 +136,13 @@ describe('stage 5 rule rows', () => {
     expect(lacksSkill(bash, made.characters.c1!)).toBe(true)
   })
 
+  it('counts a skill copied with Plagiarism as known, up to the Plagiarism level (review L4)', () => {
+    const plagiarism = data.skillByName('RG_PLAGIARISM')!.id
+    const rogue = (level: number): Character => ({ ...made.characters.c1!, skills: { [plagiarism]: level }, copiedSkill: { skillId: SKILL.SM_BASH, level: 10 } })
+    expect(lacksSkill(bash, rogue(10))).toBe(false)
+    expect(lacksSkill(bash, rogue(5))).toBe(true)
+  })
+
   it('drops a dragged row where its middle lands', () => {
     const rows = [{ y: 0, height: 60 }, { y: 60, height: 60 }, { y: 120, height: 60 }]
     expect(dropIndex(rows, 0, 70)).toBe(1)

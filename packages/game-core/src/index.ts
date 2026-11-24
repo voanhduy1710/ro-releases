@@ -11,6 +11,7 @@ export { buildPlanPresets, buildPlanPresetIds, buildPlanPreset } from './charact
 export type { BuildPlanPresetId } from './character/build-plan-presets.ts'
 export { jobChangeOptions, changeJob } from './character/job-change.ts'
 export { SKILL } from './skills/ids.ts'
+export { copiedLevel } from './skills/plagiarism.ts'
 export { registerSkill, registerPassive, hasSkillHandler } from './skills/registry.ts'
 export type { SkillHandler, SkillContext } from './skills/registry.ts'
 export { castTimeMs, castMsOf, afterCastDelayMs, skillCost, skillReachCells } from './skills/pipeline.ts'

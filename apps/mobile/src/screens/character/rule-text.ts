@@ -1,4 +1,4 @@
-import { aimedAction, type Character, type GameData, type RuleAction, type RuleCondition, type SkillRule } from '@ro-idle/game-core'
+import { aimedAction, copiedLevel, type Character, type GameData, type RuleAction, type RuleCondition, type SkillRule } from '@ro-idle/game-core'
 
 /** A status name as a player reads it: `IncreaseAgi` is "Increase Agi", `Watk_Element` "Watk Element". */
 export function statusText(status: string): string {
@@ -139,9 +139,14 @@ export function aimText(rule: SkillRule, data: GameData): string | null {
   return allyAimText(rule.when, data, then.skillId)
 }
 
-/** True when the rule names a skill the character has not learned to the rule's level. */
+/**
+ * True when the rule names a skill the character has neither learned nor copied with Plagiarism to the rule's level
+ * (the larger of the two counts, as the rules themselves read it; review L4).
+ */
 export function lacksSkill(rule: SkillRule, character: Character): boolean {
-  return rule.then.kind === 'skill' && (character.skills[rule.then.skillId] ?? 0) < rule.then.level
+  if (rule.then.kind !== 'skill') return false
+  const skillId = rule.then.skillId
+  return Math.max(character.skills[skillId] ?? 0, copiedLevel(character, skillId)) < rule.then.level
 }
 
 /** The picture on a rule's row: the skill's or item's own icon; a sit or plain attack shows Basic Skill's. */
