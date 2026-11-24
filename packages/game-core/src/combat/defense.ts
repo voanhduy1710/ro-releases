@@ -101,20 +101,24 @@ export function defenseMode(
 ): DefenseMode {
   if (attack.critical) return 'ignore'
   // The hand's own gear counts for the right hand; the left weapon's rules go to whichever hand this names.
+  // No closures here: this runs for every blow (they cost an allocation each, and a `__name` call under esbuild).
   const offHandGoesTo: Hand = attack.rightHanded ? 'right' : 'left'
-  const fromGear = (rule: (source: BonusSource) => boolean): boolean =>
-    (hand === 'right' && rule('main')) || (hand === offHandGoesTo && rule('leftWeapon'))
+  const main = hand === 'right'
+  const left = hand === offHandGoesTo
+  if ((main && ignoresDef(attacker, defender, 'main')) || (left && ignoresDef(attacker, defender, 'leftWeapon')) || attack.skillIgnoresDefense) return 'ignore'
+  return (main && piercesDef(attacker, defender, 'main')) || (left && piercesDef(attacker, defender, 'leftWeapon')) ? 'pierce' : 'reduce'
+}
 
-  const ignores = (source: BonusSource): boolean =>
+function ignoresDef(attacker: Combatant, defender: Combatant, source: BonusSource): boolean {
+  return (
     appliesTo(attacker.bonuses, 'ignoreDefVsRace', defender.race, source) ||
     appliesTo(attacker.bonuses, 'ignoreDefVsElement', defender.element, source) ||
     appliesTo(attacker.bonuses, 'ignoreDefVsClass', defender.monsterClass, source)
-  if (fromGear(ignores) || attack.skillIgnoresDefense) return 'ignore'
+  )
+}
 
-  const pierces = (source: BonusSource): boolean =>
-    appliesTo(attacker.bonuses, 'defRatioDamageVsRace', defender.race, source) ||
-    appliesTo(attacker.bonuses, 'defRatioDamageVsClass', defender.monsterClass, source)
-  return fromGear(pierces) ? 'pierce' : 'reduce'
+function piercesDef(attacker: Combatant, defender: Combatant, source: BonusSource): boolean {
+  return appliesTo(attacker.bonuses, 'defRatioDamageVsRace', defender.race, source) || appliesTo(attacker.bonuses, 'defRatioDamageVsClass', defender.monsterClass, source)
 }
 
 /** Applies the rolled defence to one hand's damage (battle.cpp:4873-4881). The result may be 0 or negative. */

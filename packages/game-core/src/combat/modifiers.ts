@@ -29,6 +29,16 @@ export function elementFix(damage: number, attackElement: Element, defender: Com
   return Math.trunc((damage * percent) / 100)
 }
 
+/** The gear's bonus against this very monster from one source (none for a fighter that is not a monster). */
+function againstMonster(gear: Combatant['bonuses'], defender: Combatant, source: 'main' | 'leftWeapon'): number {
+  return defender.mobId === null ? 0 : modifierExactly(gear, 'physicalDamageVsMonster', defender.mobId, source)
+}
+
+/** A race, size or class bonus of the main gear plus the same bonus of `source` (the ammo, or the left weapon). */
+function withSource(gear: Combatant['bonuses'], kind: 'physicalDamageVsRace' | 'physicalDamageVsSize' | 'physicalDamageVsClass', key: string, source: 'ammo' | 'leftWeapon'): number {
+  return modifierFor(gear, kind, key) + modifierFor(gear, kind, key, undefined, source)
+}
+
 /**
  * The attacking player's gear and card modifiers for one hand (`battle_calc_cardfix`, `BF_WEAPON`, attacker
  * part: battle.cpp:940-1087). All percentages are multiplied into one rate out of 1000, the fraction cut off after
@@ -56,17 +66,13 @@ export function attackerCardFix(
   data: GameData
 ): number {
   if (damage === 0) return 0
+  // No closures here: this runs for every blow (they cost an allocation each, and a `__name` call under esbuild).
   const gear = attacker.bonuses
-  const againstMonster = (source: 'main' | 'leftWeapon'): number =>
-    defender.mobId === null ? 0 : modifierExactly(gear, 'physicalDamageVsMonster', defender.mobId, source)
-
-  if (hand === 'left') return applyRate(damage, scale(1000, 100 + againstMonster('leftWeapon')))
+  if (hand === 'left') return applyRate(damage, scale(1000, 100 + againstMonster(gear, defender, 'leftWeapon')))
 
   let rate = 1000
   if (shootsArrows(attacker)) {
-    const withAmmo = (kind: 'physicalDamageVsRace' | 'physicalDamageVsSize' | 'physicalDamageVsClass', key: string) =>
-      modifierFor(gear, kind, key) + modifierFor(gear, kind, key, undefined, 'ammo')
-    rate = scale(rate, 100 + withAmmo('physicalDamageVsRace', defender.race))
+    rate = scale(rate, 100 + withSource(gear, 'physicalDamageVsRace', defender.race, 'ammo'))
     if (!attack.ignoreElement) {
       rate = scale(
         rate,
@@ -75,34 +81,32 @@ export function attackerCardFix(
           modifierFor(gear, 'physicalDamageVsElement', defender.element, undefined, 'ammo')
       )
     }
-    rate = scale(rate, 100 + withAmmo('physicalDamageVsSize', defender.size))
+    rate = scale(rate, 100 + withSource(gear, 'physicalDamageVsSize', defender.size, 'ammo'))
     let groups = 0
     for (const group of raceGroups(defender, data)) groups += modifierExactly(gear, 'damageVsRaceGroup', group)
     rate = scale(rate, 100 + groups)
-    rate = scale(rate, 100 + withAmmo('physicalDamageVsClass', defender.monsterClass))
+    rate = scale(rate, 100 + withSource(gear, 'physicalDamageVsClass', defender.monsterClass, 'ammo'))
   } else {
-    const bothHands = (kind: 'physicalDamageVsRace' | 'physicalDamageVsSize' | 'physicalDamageVsClass', key: string) =>
-      modifierFor(gear, kind, key) + modifierFor(gear, kind, key, undefined, 'leftWeapon')
     rate = scale(
       rate,
       100 +
         modifierFor(gear, 'physicalDamageVsElement', defender.element, attack.kind) +
         modifierFor(gear, 'physicalDamageVsElement', defender.element, attack.kind, 'leftWeapon')
     )
-    rate = scale(rate, 100 + bothHands('physicalDamageVsRace', defender.race))
-    rate = scale(rate, 100 + bothHands('physicalDamageVsSize', defender.size))
+    rate = scale(rate, 100 + withSource(gear, 'physicalDamageVsRace', defender.race, 'leftWeapon'))
+    rate = scale(rate, 100 + withSource(gear, 'physicalDamageVsSize', defender.size, 'leftWeapon'))
     for (const group of raceGroups(defender, data)) {
       rate = scale(
         rate,
         100 + modifierExactly(gear, 'damageVsRaceGroup', group) + modifierExactly(gear, 'damageVsRaceGroup', group, 'leftWeapon')
       )
     }
-    rate = scale(rate, 100 + bothHands('physicalDamageVsClass', defender.monsterClass))
+    rate = scale(rate, 100 + withSource(gear, 'physicalDamageVsClass', defender.monsterClass, 'leftWeapon'))
   }
   // Advanced Katar Mastery works like a +% damage card with a katar (battle.cpp:1055-1057, pre-renewal).
   const katarMastery = attacker.weapon.type === 'Katar' ? (attacker.skills?.[376] ?? 0) : 0
   if (katarMastery > 0) rate = scale(rate, 100 + 10 + 2 * katarMastery)
-  rate = scale(rate, 100 + againstMonster('main'))
+  rate = scale(rate, 100 + againstMonster(gear, defender, 'main'))
   rate = scale(
     rate,
     100 + bonusValue(gear, attack.kind.range === 'melee' ? 'meleeDamagePercent' : 'rangedDamagePercent')

@@ -65,6 +65,18 @@ export function physicalDamage(
   return physicalDamageByHand(attacker, defender, opts, rng, data).right
 }
 
+/** The elemental fix of one hand's damage: through the Web pass when the target is in a Web, else `elementFix` straight. */
+function attributeFix(
+  attribute: ((amount: number, element: Combatant['element']) => number) | null,
+  amount: number,
+  element: Combatant['element'],
+  attacker: Combatant,
+  defender: Combatant,
+  data: GameData
+): number {
+  return attribute === null ? elementFix(amount, element, defender, data, attacker) : attribute(amount, element)
+}
+
 /**
  * Damage of a physical attack that hits, for each hand: `battle_calc_weapon_attack`, Pre-Renewal
  * (reference/src/map/battle.cpp:5387-5792). The steps and their order are written out in
@@ -96,9 +108,10 @@ export function physicalDamageByHand(
   // battle_attr_fix consumes a Web per Fire pass. Keep that sequence local so numeric damage remains pure.
   const web=statusEntry(defender.statuses,'Spiderweb')
   let webLeft=web===undefined?0:Math.max(1,web[1].vals?.slice(0,3).filter(id=>id>0).length ?? 1),websConsumed=0,attributeTarget=defender
-  const attribute=(amount:number,element:Combatant['element']):number=>{
+  // Only a target in a Web needs the stateful pass; the common case calls elementFix straight (no closure per blow).
+  const attribute=web===undefined?null:(amount:number,element:Combatant['element']):number=>{
     const value=elementFix(amount,element,attributeTarget,data,attacker)
-    if(element==='Fire'&&webLeft>0){webLeft--;websConsumed++;if(webLeft===0&&web!==undefined){const statuses={...defender.statuses};delete statuses[web[0]];attributeTarget={...defender,statuses}}}
+    if(element==='Fire'&&webLeft>0){webLeft--;websConsumed++;if(webLeft===0){const statuses={...defender.statuses};delete statuses[web[0]];attributeTarget={...defender,statuses}}}
     return value
   }
 
@@ -150,17 +163,12 @@ export function physicalDamageByHand(
   if (right + left !== 0) {
     // 3. Defence (5625).
     const defense = earlyDefense ?? rollDefense(attacker, defender, rng)
-    const modeOf = (hand: Hand) =>
-      defenseMode(attacker, defender, hand, {
-        critical: opts.critical,
-        rightHanded,
-        skillIgnoresDefense: flags.includes('IgnoreDefense')
-      })
-    const rightMode=modeOf('right')
+    const modeAttack = { critical: opts.critical, rightHanded, skillIgnoresDefense: flags.includes('IgnoreDefense') }
+    const rightMode=defenseMode(attacker, defender, 'right', modeAttack)
     // ref: battle.cpp:4873-4876: a piercing skill turns defence into `factor × (hard + soft)` percent unless ignored.
     if(skill?.pierceFactor!==undefined && rightMode!=='ignore') right=Math.trunc(right*skill.pierceFactor*(defense.hard+defense.soft)/100)
     else if(skill?.defenseBeforeRatio!==true)right = applyDefense(right, defense, rightMode)
-    if (dualLeft) left = applyDefense(left, defense, modeOf('left'))
+    if (dualLeft) left = applyDefense(left, defense, defenseMode(attacker, defender, 'left', modeAttack))
     // The plain attack's number is always reduced the ordinary way (4877, 4882).
     if (fireBonus) plain = applyDefense(plain, defense, 'reduce')
 
@@ -196,9 +204,9 @@ export function physicalDamageByHand(
   const skipsTable =
     skill === undefined && (attacker.kind === 'monster' || attacker.kind === 'pet' || attacker.kind === 'homunculus')
   if (!attack.ignoreElement && !skipsTable && (right > 0 || left > 0)) {
-    right = attribute(right, rightElement)
-    if(skill?.skillId===365)right=attribute(right,'Neutral') // battle.cpp:3693-3698
-    if (dualLeft) left = attribute(left, attacker.leftWeapon?.element ?? 'Neutral')
+    right = attributeFix(attribute, right, rightElement, attacker, defender, data)
+    if(skill?.skillId===365)right=attributeFix(attribute,right,'Neutral',attacker,defender,data) // battle.cpp:3693-3698
+    if (dualLeft) left = attributeFix(attribute, left, attacker.leftWeapon?.element ?? 'Neutral', attacker, defender, data)
   }
   // ref: battle.cpp:3714-3716 (ATK_ADD): spirit spheres add 3 each to both hands of a player's weapon attack,
   // after the element table and before the floor at 0.
@@ -212,7 +220,7 @@ export function physicalDamageByHand(
   left = Math.max(left, 0)
   // The skill's own flat part, dealt even on a miss; the table is then applied to the whole again (3718-3724).
   if (skill?.flatBonus !== undefined) {
-    right = Math.max(attribute(right + skill.flatBonus, rightElement), 0)
+    right = Math.max(attributeFix(attribute, right + skill.flatBonus, rightElement, attacker, defender, data), 0)
   }
   // Enchant Deadly Poison: + val3 % of the right hand, after masteries and before the element bonus below
   // (battle.cpp:3746-3752). Not for skills that ignore the element or the attacker's cards.
@@ -227,7 +235,7 @@ export function physicalDamageByHand(
   if (watk !== undefined && !attack.ignoreElement && !flags.includes('IgnoreAtkCard') && (right > 0 || left > 0)) {
     const element = watk.vals !== undefined && watk.vals.length >= 2 ? (ELEMENTS[watk.vals[0]!] ?? 'Fire') : 'Fire'
     const percent = watk.vals !== undefined && watk.vals.length >= 2 ? watk.vals[1]! : MAGNUM_BONUS_PERCENT
-    right += Math.trunc((Math.max(attribute(plain, element), 0) * percent) / 100)
+    right += Math.trunc((Math.max(attributeFix(attribute, plain, element, attacker, defender, data), 0) * percent) / 100)
   }
   // EXTENSION POINT (stage 5): Star Crumb damage (3709-3712) is added here.
   // ref: battle.cpp:5720-5728. Weaponry Research (+2 per level) and Hilt Binding (+4, not for Cart Revolution)

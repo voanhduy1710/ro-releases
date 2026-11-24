@@ -145,6 +145,17 @@ function fighterById(enc: Encounter, id: string): Combatant | undefined {
   return undefined
 }
 
+/** One `onSkillFailure` callback per step, made once (a closure per turn costs an allocation, and `__name` under esbuild). */
+const failureHandlers = new WeakMap<FightStep, (skillId: number) => void>()
+function failureHandler(step: FightStep): (skillId: number) => void {
+  let handler = failureHandlers.get(step)
+  if (handler === undefined) {
+    handler = (skillId) => disableSkill(step, skillId)
+    failureHandlers.set(step, handler)
+  }
+  return handler
+}
+
 /**
  * One turn of a player that has a character: the skill it was casting lands, or it follows its rule list. Items
  * take no time, so after using one the list is asked again, up to `itemUsesPerTurn` items; a skill or an attack
@@ -172,7 +183,7 @@ function playerTurn(step: FightStep, world: FightWorld, actor: Combatant): void 
     }
     const { action, allyId } = chooseTurn(character, actor, step.enc, step.data, {
       zeny: world.zeny(),
-      onSkillFailure:id=>disableSkill(step,id),
+      onSkillFailure:failureHandler(step),
       items: itemsUsed < tuning.itemUsesPerTurn
     })
     if (action.kind === 'item') {
