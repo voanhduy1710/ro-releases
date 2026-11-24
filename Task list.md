@@ -8,7 +8,7 @@
 - M: verify update signature/hash before install
 - M: quit/5xx must not raise a false save conflict
 - ✅ M: MVP bonus constants from tuning.ts only — mvpExp reads tuning.expBonusAttackerPercent / expBonusMaxAttackers; test changes tuning and sees it
-- M: notifications show map code
+- ✅ M: notifications show map code — notify.web uses mapDisplayName ("Payon (payon)"); notify.web.test
 - M: creation screen to Look B
 - M: tests for the conflict dialogs
 - Lows where cheap
