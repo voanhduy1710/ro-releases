@@ -20,7 +20,7 @@ import type { IncomingHit } from '../statuses/registry.ts'
 import { endStatuses } from './status-changes.ts'
 import type { FightStep, FightWorld } from './world.ts'
 import {disableSkill} from '../skills/failure.ts'
-import {visitNormalAttackHandlers,visitAttackReplacements} from '../statuses/registry.ts'
+import {visitNormalAttackHandlers,visitAttackReplacements,visitAfterNormalAttack} from '../statuses/registry.ts'
 
 export type StepOptions = {
   /** False to leave `events` empty: for long background runs whose blow-by-blow nobody reads. Default true. */
@@ -255,6 +255,7 @@ function normalAttack(step: FightStep, actor: Combatant, target: Combatant): voi
     targetHp: target.hp,
     killed
   })
+  visitAfterNormalAttack(actor,(handler,status,name)=>handler.afterNormalAttack?.({step,self:actor,name,status},target))
   // Whoever was attacking a dead fighter turns to someone else, and the dead one attacks nobody.
   if (killed) reportDeath(step, target)
 }

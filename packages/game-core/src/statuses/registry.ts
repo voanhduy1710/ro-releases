@@ -34,6 +34,12 @@ export type StatusHandler = {
   /** Before a normal attack rolls hit/critical/damage; true means the status handled it. */
   onNormalAttack?(ctx:StatusContext,source:Combatant):boolean
   replaceNormalAttack?(ctx:StatusContext,target:Combatant):boolean
+  /**
+   * The attacker's own statuses, after each normal attack it makes is worked out and dealt, hit, miss or blocked
+   * alike (`battle_weapon_attack` after `battle_calc_attack`, battle.cpp:7489). Not after a Blade Stop catch or an
+   * attack replaced by another skill, which leave that function earlier.
+   */
+  afterNormalAttack?(ctx:StatusContext,target:Combatant):void
   start?(ctx: StatusContext): number[]
   modify?(status: CombatantStatus, fighter: Combatant): void
   tickMs?: number | ((status:CombatantStatus)=>number)
@@ -112,6 +118,9 @@ function forEachActive(statuses: Statuses, use: (handler: StatusHandler, status:
 
 export function visitNormalAttackHandlers(fighter:Combatant,use:(handler:StatusHandler,status:CombatantStatus,name:string)=>void):void {
   for(const [name,handler,status] of activeFor(fighter.statuses).normal) if(fighter.statuses[name]===status)use(handler,status,name)
+}
+export function visitAfterNormalAttack(fighter:Combatant,use:(handler:StatusHandler,status:CombatantStatus,name:string)=>void):void {
+  for(const [name,handler,status] of activeFor(fighter.statuses).entries)if(handler.afterNormalAttack!==undefined&&fighter.statuses[name]===status)use(handler,status,name)
 }
 export function visitAttackReplacements(fighter:Combatant,use:(handler:StatusHandler,status:CombatantStatus,name:string)=>void):void {
   for(const [name,handler,status] of activeFor(fighter.statuses).replacements)if(fighter.statuses[name]===status)use(handler,status,name)

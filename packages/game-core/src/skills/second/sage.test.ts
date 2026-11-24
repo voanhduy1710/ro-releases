@@ -115,9 +115,23 @@ describe('Sage reference skills',()=>{
     const f=fixed();f.step.world=null;f.player.skills={279:10,19:10};f.player.maxSp=1000;f.player.sp=100
     skillHandler(279)!.use({...f.context('SA_AUTOSPELL',10),selectedSkillId:19})
     const entry=statusEntry(f.player.statuses,'Autospell')!;f.step.rng={...f.step.rng,int:()=>0}
-    statusHandler('Autospell')!.onAttackLanded!({step:f.step,self:f.player,name:entry[0],status:entry[1]},{targetId:f.monster.id,amount:1,kind:'weapon',skillId:null})
+    statusHandler('Autospell')!.afterNormalAttack!({step:f.step,self:f.player,name:entry[0],status:entry[1]},f.monster)
     expect(f.player.sp).toBe(90)
     expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage:300,hits:3})
+  })
+  it('Auto Spell also rolls after a normal attack that misses (battle.cpp:7489, review H5)',()=>{
+    const f=fixed();f.step.world=null;f.player.skills={279:10,19:10};f.player.maxSp=1000;f.player.sp=100
+    skillHandler(279)!.use({...f.context('SA_AUTOSPELL',10),selectedSkillId:19})
+    statusEntry(f.player.statuses,'Autospell')![1].vals=[19,3,100]
+    f.player.hit=1;f.monster.flee=10000;f.monster.hp=100000;f.monster.maxHp=100000
+    // Every roll is its highest: the attack misses (99 against the 5% floor), Auto Spell procs (99 < 100) and the
+    // level roll halves level 3 to 1, a 12 SP bolt at two thirds.
+    const rng={...f.step.rng,int:(_min:number,max:number)=>max}
+    f.enc.next={[f.player.id]:0,[f.monster.id]:100000}
+    const result=stepEncounter(f.enc,1,rng,f.step.data)
+    expect(result.events.find(e=>e.kind==='attack'&&e.sourceId===f.player.id)).toMatchObject({outcome:'miss',damage:0})
+    expect(result.events.find(e=>e.kind==='skillDamage')).toMatchObject({skillId:19,hits:1})
+    expect(result.encounter.players[0]!.sp).toBe(92)
   })
   it('Sage exclusions remain unregistered',()=>{for(const id of [275,290,1007])expect(hasSkillHandler(id)).toBe(false)})
   it.each([[3,2,20,2,11],[20,0,15,11,45]])('NPC Auto Spell %i uses its reference automatic choice without learned player skills',(level,roll,id,spellLevel,chance)=>{
@@ -131,7 +145,7 @@ describe('Sage reference skills',()=>{
     const original=skillHandler(19)!,entry=statusEntry(f.player.statuses,'Autospell')!
     registerSkill(19,{use(){throw new Error('automatic spell failure')}})
     f.step.rng={...f.step.rng,int:()=>0}
-    try{for(let i=0;i<3;i++)statusHandler('Autospell')!.onAttackLanded!({step:f.step,self:f.player,name:entry[0],status:entry[1]},{targetId:f.monster.id,amount:1,kind:'weapon',skillId:null})}
+    try{for(let i=0;i<3;i++)statusHandler('Autospell')!.afterNormalAttack!({step:f.step,self:f.player,name:entry[0],status:entry[1]},f.monster)}
     finally{registerSkill(19,original)}
     expect(f.player.sp).toBe(90);expect(f.enc.disabledSkills).toEqual([19]);expect(f.step.events!.filter(e=>e.kind==='engineWarning')).toHaveLength(1)
   })
