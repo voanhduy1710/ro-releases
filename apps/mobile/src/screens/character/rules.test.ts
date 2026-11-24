@@ -1,9 +1,10 @@
 import { applyCommand, createNewGame, SKILL, type Character, type SkillRule } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
-import { buildRule, defaultNumber, draftOf, itemChoices, newDraft, skillChoices, statusChoices } from './rule-draft.ts'
-import { moveRule, nextRuleId, removeRule, replaceRule } from './rule-list.ts'
-import { ruleIcon, ruleText } from './rule-text.ts'
+import { buildRule, conditionChoices, defaultCondition, draftOf, itemChoices, newDraft, skillChoices, statusChoices, targetStatusChoices } from './rule-draft.ts'
+import { copiedRules, copyTargets, sameJobLine } from './rule-copy.ts'
+import { dropIndex, moveRule, moveRuleTo, nextRuleId, removeRule, replaceRule } from './rule-list.ts'
+import { actionTitle, aimText, conditionText, lacksSkill, ruleIcon, ruleText } from './rule-text.ts'
 
 const data = getGameData()
 const made = applyCommand(createNewGame(1), data, { kind: 'createCharacter', name: 'Aldric', gender: 'Male', hair: { style: 1, color: 0 } }).state
@@ -63,9 +64,6 @@ describe('rule drafts', () => {
   it('says what is missing, in words', () => {
     expect(buildRule({ ...newDraft(), action: 'item', itemId: null }, 'r1')).toEqual({ problem: 'Choose which item to use.' })
     expect(buildRule({ ...newDraft(), action: 'skill', skillId: null }, 'r1')).toEqual({ problem: 'Choose which skill to use.' })
-    expect(buildRule({ ...newDraft(), condition: 'selfLacksStatus' }, 'r1')).toEqual({ problem: 'Choose which buff the character must lack.' })
-    expect(buildRule({ ...newDraft(), action: 'sit', number: 150 }, 'r1')).toEqual({ problem: 'Enter a percentage from 1 to 100.' })
-    expect(defaultNumber('monstersAtLeast')).toBe(1)
   })
 })
 
@@ -76,11 +74,98 @@ describe('picker choices', () => {
     const names = skillChoices(swordman, data).map((choice) => choice.name)
     expect(names).toContain('Bash')
     expect(names).not.toContain('Sword Mastery')
-    expect(skillChoices(swordman, data).find((choice) => choice.name === 'Bash')).toMatchObject({ learned: 4, askAim: false })
+    expect(skillChoices(swordman, data).find((choice) => choice.name === 'Bash')).toMatchObject({ learned: 4, aims: ['enemy'] })
   })
 
   it('offers healing items the character carries and buffs its skills give', () => {
     expect(itemChoices(swordman, made, data).map((choice) => choice.name)).toContain('Red Potion')
     expect(statusChoices(swordman, data)).toContain('Endure')
+  })
+})
+
+describe('stage 5 rule drafts: condition lists, All / Any, the switch', () => {
+  it('an empty list is "always", one condition is itself, more are a group of the chosen mode', () => {
+    const base = { ...newDraft(), action: 'attack' as const }
+    expect(buildRule(base, 'r1')).toEqual({ rule: { id: 'r1', when: { kind: 'always' }, then: { kind: 'attack' } } })
+    const boss = { kind: 'targetIsBoss' } as const
+    const start = { kind: 'fightStart' } as const
+    expect(buildRule({ ...base, conditions: [boss] }, 'r1')).toMatchObject({ rule: { when: boss } })
+    expect(buildRule({ ...base, conditions: [boss, start] }, 'r1')).toMatchObject({ rule: { when: { kind: 'all', conditions: [boss, start] } } })
+    expect(buildRule({ ...base, mode: 'any', conditions: [boss, start] }, 'r1')).toMatchObject({ rule: { when: { kind: 'any', conditions: [boss, start] } } })
+  })
+
+  it('reads groups, nested groups and a switched-off rule back unchanged', () => {
+    const nested = rule('r5', { kind: 'any', conditions: [{ kind: 'allyDead' }, { kind: 'all', conditions: [{ kind: 'targetIsBoss' }, { kind: 'fightStart' }] }] }, { kind: 'skill', skillId: SKILL.AL_HEAL, level: 10, target: 'ally' })
+    const off: SkillRule = { ...bash, enabled: false }
+    for (const original of [nested, off]) expect(buildRule(draftOf(original), original.id)).toEqual({ rule: original })
+  })
+
+  it('every condition the editor offers makes a rule setSkillRules accepts', () => {
+    const monk: Character = { ...made.characters.c1!, job: 'Monk', skills: { 261: 5, 263: 10, 272: 5 } }
+    const rules: SkillRule[] = []
+    for (const choice of conditionChoices(monk, data)) {
+      const built = buildRule({ ...newDraft(), action: 'sit', conditions: [defaultCondition(choice.kind, monk, data)] }, `r${rules.length + 1}`)
+      if ('problem' in built) throw new Error(built.problem)
+      rules.push(built.rule)
+    }
+    expect(rules.length).toBeGreaterThan(15)
+    const result = applyCommand(made, data, { kind: 'setSkillRules', characterId: 'c1', rules })
+    expect('error' in result ? result.error : null).toBeNull()
+  })
+
+  it('offers sphere and combo conditions only to who can use them', () => {
+    const kinds = (character: Character) => conditionChoices(character, data).map((choice) => choice.kind)
+    expect(kinds(made.characters.c1!)).not.toContain('spheresAtLeast')
+    const monk: Character = { ...made.characters.c1!, job: 'Monk', skills: { 261: 5, 263: 10, 272: 5 } }
+    expect(kinds(monk)).toEqual(expect.arrayContaining(['spheresAtLeast', 'inCombo']))
+    expect(targetStatusChoices(made.characters.c1!, data)).toContain('Bleeding')
+  })
+})
+
+describe('stage 5 rule rows', () => {
+  it('reads like the mockup: "When all of: …", the action title and the aim chip', () => {
+    const both = rule('r6', { kind: 'all', conditions: [{ kind: 'targetIsBoss' }, { kind: 'targetLacksStatus', status: 'Bleeding' }] }, { kind: 'skill', skillId: SKILL.SM_BASH, level: 5 })
+    expect(conditionText(both.when, data)).toBe('When all of: the target is a boss · the target lacks Bleeding')
+    expect(actionTitle(both.then, data)).toBe('Bash Lv 5')
+    expect(aimText(both, data)).toBe('focus')
+    const heal = rule('r7', { kind: 'allyHpBelow', percent: 50 }, { kind: 'skill', skillId: SKILL.AL_HEAL, level: 10 })
+    expect(aimText(heal, data)).toBe('lowest-HP ally')
+    expect(aimText(rule('r8', { kind: 'allyDead' }, { kind: 'skill', skillId: SKILL.AL_HEAL, level: 1, target: 'ally' }), data)).toBe('dead ally')
+    expect(aimText(rule('r9', { kind: 'always' }, { kind: 'skill', skillId: SKILL.AL_HEAL, level: 1, target: 'self' }), data)).toBe('self')
+    expect(aimText(sit, data)).toBeNull()
+    expect(lacksSkill(bash, made.characters.c1!)).toBe(true)
+  })
+
+  it('drops a dragged row where its middle lands', () => {
+    const rows = [{ y: 0, height: 60 }, { y: 60, height: 60 }, { y: 120, height: 60 }]
+    expect(dropIndex(rows, 0, 70)).toBe(1)
+    expect(dropIndex(rows, 0, 130)).toBe(2)
+    expect(dropIndex(rows, 2, -500)).toBe(0)
+    expect(dropIndex(rows, 1, 5)).toBe(1)
+    expect(dropIndex([undefined, rows[1]], 0, 100)).toBe(0)
+    expect(moveRuleTo([potion, sit, bash], 0, 2).map((one) => one.id)).toEqual(['r2', 'r3', 'r1'])
+  })
+})
+
+describe('copying a rule list (owner: same job line only; missing skills arrive switched off)', () => {
+  const base = made.characters.c1!
+  const priest: Character = { ...base, id: 'c1', name: 'Mira', job: 'High_Priest', skills: { [SKILL.AL_HEAL]: 10 }, skillRules: [rule('r1', { kind: 'allyHpBelow', percent: 50 }, { kind: 'skill', skillId: SKILL.AL_HEAL, level: 10 }), bash] }
+  const acolyte: Character = { ...base, id: 'c2', name: 'Tobin', job: 'Priest', skills: { [SKILL.AL_HEAL]: 5 }, skillRules: [] }
+  const knight: Character = { ...base, id: 'c3', name: 'Aldric', job: 'Lord_Knight', skills: {}, skillRules: [potion] }
+
+  it('offers the same first-job line and not another', () => {
+    expect(sameJobLine(priest, acolyte, data)).toBe(true)
+    expect(sameJobLine(priest, knight, data)).toBe(false)
+    const lines = copyTargets(priest, [priest, knight, acolyte], data)
+    expect(lines.map((line) => [line.character.name, line.offered, line.note])).toEqual([
+      ['Tobin', true, '2 rules use skills Tobin has not learned; copied switched off'],
+      ['Aldric', false, 'another job line: not offered']
+    ])
+  })
+
+  it('switches off the rules whose skill the target lacks at that level and keeps the rest', () => {
+    expect(copiedRules(priest, acolyte).map((one) => one.enabled)).toEqual([false, false])
+    const full = copiedRules(priest, { ...acolyte, skills: { [SKILL.AL_HEAL]: 10, [SKILL.SM_BASH]: 10 } })
+    expect(full).toEqual(priest.skillRules)
   })
 })

@@ -11,6 +11,7 @@ import { copiedLevel } from '../skills/plagiarism.ts'
 import type { Character, Combatant, Encounter, RuleAction, RuleCondition, SkillRule } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import {statusBlocks} from '../statuses/engine.ts'
+import { conditionProblem, hasAllyCondition, isGroup, needsAlly, stageFiveCondition } from './conditions.ts'
 
 /**
  * The character's "when to do what" list (design 6.2). Stage 3 has the small form: own HP and SP, the number of
@@ -74,17 +75,17 @@ export function chooseTurn(
   means: RuleMeans = ANY_MEANS
 ): RuleChoice {
   for (const rule of character.skillRules) {
+    if (rule.enabled === false) continue
     const action = aimedAction(rule, data)
     const fits = allyFits(action, actor, data, encounter)
     const ally = allyFound(rule.when, encounter, fits)
-    if (ally === null || !holds(rule.when, actor, encounter)) continue
+    if (ally === null || !holds(rule.when, actor, encounter, data)) continue
     const allyId = allyFor(action, ally, encounter, data, fits)
     if (possible(action, character, actor, encounter, data, means, allyId)) return { action, allyId }
   }
   return { action: ATTACK, allyId: null }
 }
 
-const ALLY_CONDITIONS: ReadonlySet<RuleCondition['kind']> = new Set(['allyHpBelow', 'allyLacksStatus', 'allyDead'])
 
 /** Which allies an action may go at: every one, but for a skill that cannot target its user or whose handler refuses. */
 export type AllyFilter = (ally: Combatant) => boolean
@@ -118,7 +119,23 @@ function handlerAllows(ask: () => boolean): boolean {
  * undefined for a condition that is not about allies. Between fights there are no allies to look at.
  */
 export function allyFound(when: RuleCondition, encounter: Encounter | null, fits: AllyFilter = ANY_ALLY): Combatant | null | undefined {
-  if (!ALLY_CONDITIONS.has(when.kind)) return undefined
+  if (isGroup(when)) {
+    // "All of these": an ally condition that finds nobody fails the group; the first ally found is aimed at.
+    // "Any of these": the first ally found; when none is, the group may still hold through another condition, so
+    // it fails here only when every condition in it is about allies.
+    let found: Combatant | undefined
+    let missed = false
+    for (const inner of when.conditions) {
+      const ally = allyFound(inner, encounter, fits)
+      if (ally === null) {
+        if (when.kind === 'all') return null
+        missed = true
+      } else if (ally !== undefined && found === undefined) found = ally
+    }
+    if (found !== undefined) return found
+    return when.kind === 'any' && missed && when.conditions.every(hasAllyCondition) ? null : undefined
+  }
+  if (!hasAllyCondition(when)) return undefined
   const players = (encounter?.players ?? []).filter(fits)
   switch (when.kind) {
     case 'allyHpBelow': {
@@ -140,8 +157,8 @@ export function allyFound(when: RuleCondition, encounter: Encounter | null, fits
 }
 
 /** True when the rule's condition holds for this fighter in this fight (null: between fights). */
-export function ruleHolds(when: RuleCondition, actor: Combatant, encounter: Encounter | null): boolean {
-  return holds(when, actor, encounter)
+export function ruleHolds(when: RuleCondition, actor: Combatant, encounter: Encounter | null, data: GameData | null = null): boolean {
+  return holds(when, actor, encounter, data)
 }
 
 /** The rule's action with the aim an ally condition gives a skill that names none (see `chooseTurn`). */
@@ -152,7 +169,7 @@ export function aimedAction(rule: SkillRule, data: GameData): RuleAction {
   const type = skill?.targetType
   if (type === undefined || type === 'Attack' || type === 'Ground') return action
   // A support skill that cannot target its user (Devotion, Providence) goes at an ally under any condition.
-  if (!ALLY_CONDITIONS.has(rule.when.kind) && !(type === 'Support' && skill?.flags.includes('NoTargetSelf'))) return action
+  if (!needsAlly(rule.when) && !(type === 'Support' && skill?.flags.includes('NoTargetSelf'))) return action
   return { ...action, target: 'ally' }
 }
 
@@ -180,7 +197,11 @@ export function allyFor(action: RuleAction, found: Combatant | undefined, encoun
   return lowest?.id ?? null
 }
 
-function holds(when: RuleCondition, actor: Combatant, encounter: Encounter | null): boolean {
+function holds(when: RuleCondition, actor: Combatant, encounter: Encounter | null, data: GameData | null): boolean {
+  if (when.kind === 'all') return when.conditions.every((inner) => holds(inner, actor, encounter, data))
+  if (when.kind === 'any') return when.conditions.some((inner) => holds(inner, actor, encounter, data))
+  const later = stageFiveCondition(when, actor, encounter, data)
+  if (later !== undefined) return later
   switch (when.kind) {
     case 'always':
       return true
@@ -199,6 +220,8 @@ function holds(when: RuleCondition, actor: Combatant, encounter: Encounter | nul
     case 'allyDead':
       // The ally itself is found by `allyFound`; the condition holds when it finds one.
       return allyFound(when, encounter) !== null
+    default:
+      return false
   }
 }
 
@@ -249,6 +272,7 @@ function possible(
 export function engageRangeCells(character: Character, actor: Combatant, data: GameData): number {
   let cells = actor.attackRangeCells
   for (const rule of character.skillRules) {
+    if (rule.enabled === false) continue
     const action = rule.then
     if (action.kind !== 'skill' || skillHandler(action.skillId) === undefined) continue
     const skill = data.skill(action.skillId)
@@ -260,20 +284,8 @@ export function engageRangeCells(character: Character, actor: Combatant, data: G
 
 /** True when the list names a skill at all: such a character gets a turn as soon as a skill could follow an attack. */
 export function usesSkills(character: Character): boolean {
-  for (const rule of character.skillRules) if (rule.then.kind === 'skill') return true
+  for (const rule of character.skillRules) if (rule.enabled !== false && rule.then.kind === 'skill') return true
   return false
-}
-
-const CONDITIONS: Record<RuleCondition['kind'], readonly string[]> = {
-  always: [],
-  selfHpBelow: ['percent'],
-  selfSpBelow: ['percent'],
-  selfSpAtLeast: ['percent'],
-  monstersAtLeast: ['count'],
-  selfLacksStatus: [],
-  allyHpBelow: ['percent'],
-  allyLacksStatus: [],
-  allyDead: []
 }
 
 /**
@@ -291,15 +303,9 @@ export function skillRulesProblem(rules: unknown): string | null {
     if (typeof rule !== 'object' || rule === null) return `${at} is not a rule.`
     if (typeof rule.id !== 'string' || rule.id === '' || ids.has(rule.id)) return `${at} needs an id of its own.`
     ids.add(rule.id)
-
-    const when = rule.when as Record<string, unknown> | undefined
-    const numbers = typeof when === 'object' && when !== null ? CONDITIONS[when.kind as RuleCondition['kind']] : undefined
-    if (when === undefined || numbers === undefined) return `${at} has no condition this version knows.`
-    for (const field of numbers) {
-      const value = when[field]
-      if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) return `${at}: ${field} must be a whole number.`
-    }
-    if ((when.kind === 'selfLacksStatus' || when.kind === 'allyLacksStatus') && typeof when.status !== 'string') return `${at} must name a status.`
+    if (rule.enabled !== undefined && typeof rule.enabled !== 'boolean') return `${at}: enabled must be a boolean.`
+    const problem = conditionProblem(rule.when)
+    if (problem !== null) return `${at} ${problem}`
 
     const then = rule.then as Record<string, unknown> | undefined
     const whole = (value: unknown): boolean => typeof value === 'number' && Number.isInteger(value) && value > 0

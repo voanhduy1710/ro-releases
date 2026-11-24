@@ -1,4 +1,4 @@
-import { applyCommand, createNewGame, type GameState } from '@ro-idle/game-core'
+import { jobChangeRows, applyCommand, createNewGame, type GameState } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
 import { requirementLines, startCommand, waitingLine, waitText } from './job-change-view.ts'
@@ -28,5 +28,20 @@ describe('job change view', () => {
   it('sends Rebirth for High Novice and startJobChange for the rest', () => {
     expect(startCommand('c1', 'Novice_High')).toEqual({ kind: 'rebirth', characterId: 'c1' })
     expect(startCommand('c1', 'Mage')).toEqual({ kind: 'startJobChange', characterId: 'c1', toJob: 'Mage' })
+  })
+})
+
+describe('job change card helpers', () => {
+  it('builds the checklist and the missing line', async () => {
+    const { checklist, missingText, gameTimeText } = await import('./job-change-view.ts')
+    const knight = { ...character, job: 'Swordman', jobLevel: 42, baseLevel: 51, skillPoints: 0 }
+    const stocked = { ...state, account: { ...state.account, storage: { ...state.account.storage, stacks: { 1040: 5, 1057: 2 } } } }
+    const offer = jobChangeRows(knight, data, stocked).find((o) => o.row.toJob === 'Knight')!
+    const rows = checklist(knight, offer, data, stocked)
+    expect(rows.find((r) => r.key === 'job')).toMatchObject({ have: '42', need: '40', ok: true })
+    expect(rows.find((r) => r.key === 'item1040')).toMatchObject({ have: '5', need: '5', ok: true })
+    expect(rows.find((r) => r.key === 'item1057')).toMatchObject({ have: '2', need: '5', ok: false })
+    expect(missingText(offer, data)).toContain('Moth Dust ×3')
+    expect(gameTimeText(14_400_000 + 120_000)).toBe('day 1, 04:02')
   })
 })

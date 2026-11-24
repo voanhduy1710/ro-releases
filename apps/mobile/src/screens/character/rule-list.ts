@@ -25,3 +25,33 @@ export function nextRuleId(rules: readonly SkillRule[]): string {
   }
   return `r${highest + 1}`
 }
+
+/** Moves the rule at `from` to `to`, the others keeping their order. */
+export function moveRuleTo(rules: readonly SkillRule[], from: number, to: number): SkillRule[] {
+  if (from < 0 || from >= rules.length || to < 0 || to >= rules.length || from === to) return [...rules]
+  const next = [...rules]
+  const [moved] = next.splice(from, 1)
+  next.splice(to, 0, moved!)
+  return next
+}
+
+/**
+ * Where a row dragged by `dy` pixels lands: the row whose middle is nearest the dragged row's middle. `rows` are
+ * the rows' measured tops and heights, in list order; a row not measured yet keeps the list unchanged.
+ */
+export function dropIndex(rows: readonly ({ y: number; height: number } | undefined)[], from: number, dy: number): number {
+  const start = rows[from]
+  if (start === undefined) return from
+  const middle = start.y + start.height / 2 + dy
+  let best = from
+  let nearest = Infinity
+  rows.forEach((row, index) => {
+    if (row === undefined) return
+    const gap = Math.abs(row.y + row.height / 2 - middle)
+    if (gap < nearest) {
+      nearest = gap
+      best = index
+    }
+  })
+  return best
+}

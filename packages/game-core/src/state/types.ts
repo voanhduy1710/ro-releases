@@ -188,12 +188,22 @@ export type BuildPlan = {
  */
 export type SkillRule = {
   id: string
+  /** Absent on v4 saves means enabled. */
+  enabled?: boolean
   when: RuleCondition
   then: RuleAction
 }
 
 /** Percentages are of the character's own maximum, 0 to 100. */
 export type RuleCondition =
+  | { kind: 'all' | 'any'; conditions: RuleCondition[] }
+  | { kind: 'targetIsBoss' | 'targetCasting' | 'fightStart' }
+  | { kind: 'targetRaceIs'; race: Race }
+  | { kind: 'targetElementIs'; element: Element }
+  | { kind: 'targetSizeIs'; size: Size }
+  | { kind: 'targetHasStatus' | 'targetLacksStatus'; status: string }
+  | { kind: 'spheresAtLeast'; count: number }
+  | { kind: 'inCombo' | 'zoneAbsent' | 'partnerAvailable'; skillId: number }
   | { kind: 'always' }
   | { kind: 'selfHpBelow'; percent: number }
   | { kind: 'selfSpBelow'; percent: number }

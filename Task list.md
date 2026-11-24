@@ -5,9 +5,10 @@
 - ✅ apps/desktop/ leftover: only ignored build output (dist, release, node_modules), no source → moved to rAthena-leftovers/parallel-claude-desktop
 - ✅ Branch s5-fixes-merge from integration-s5 78fc86b (integration-s5 not checked out)
 - ✅ Merge codex-fixes; keep save v4 normalizers, ally targeting, dropped duplicates; re-pin checksums only with a reason — 11 conflicts; no checksum re-pin needed
-- Typecheck + pnpm test green (note load-only timing failures); Sonnet merge review, fix findings
+- ✅ Typecheck + pnpm test green after each merge; Sonnet merge reviews, findings fixed (pnpm bench: only bench-catchup 8h over budget under load, 1060 vs 1000 ms)
 - ✅ Then merge integration-s5 608a5f1 (drift fix) into s5-fixes-merge; re-run typecheck + pnpm test
-- Report: merge commit, conflicts and resolution, tests
+- ✅ Then merge voanhduy1710/stage5-screens (13c12da) into s5-fixes-merge; typecheck + pnpm test, Sonnet merge review
+- Report: merge commits, conflicts and resolution, tests
 
 ## 2026-11-25 — "finish the offline catch-up drift fix" (coordinator; Claude worker, after Codex)
 
@@ -30,6 +31,18 @@
 - Determinism and catch-up == step-by-step tests hold
 - Opus for the model work, Sonnet review
 - Report with before/after drift and bench numbers
+
+## 2026-11-25 — "build the stage 5 screens (Task 13) on integration-s5" (coordinator)
+
+- ✅ Continue from the stopped Codex worker's 19 uncommitted files (conditions rewritten: wrong field names, import cycle, "any" + ally bug)
+- ✅ Skill tree: list per job tier with tabs, skill detail pop-up — ⚠️ no skill description text (not in the data)
+- ✅ Skill rules: drag to reorder, switch to turn off, "All of these" groups, plus "Any of these" (game-core, tested, save stays v4) — ⚠️ Tank / Front row / Back row aims not built (need new game-core targets; asked as open question); drag covered by unit test only (dropIndex)
+- ✅ Job change and Rebirth as a card on the Status tab (no Job tab) — ⚠️ no "Done while you were away" card (no state records a finished change); no place name in "from Swordman · place"
+- ✅ Copy rules only within the same job line; rules with skills the target lacks copied switched off
+- ✅ Look B for list screens; map names readable + code (no new map names on these screens)
+- ✅ Rendered tests per screen; typecheck + pnpm test green; pnpm bench once at the end — ⚠️ tools/data-import fails here only for want of reference/ (passes with RO_REFERENCE_DIR)
+- ✅ Web dev server: open each screen with a real Knight or Priest, screenshots to assets-out/mockups/stage5/built/, 0 console errors (12 shots; 2 known require-cycle warnings)
+- Local commits only; report built, commits, tests, screenshots, game-core edits, open questions
 
 ## 2026-11-24 — "merge stage5-merged into integration-s5 from integration" (coordinator)
 

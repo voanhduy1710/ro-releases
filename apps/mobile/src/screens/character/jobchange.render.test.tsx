@@ -1,0 +1,115 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { jobChangeTable, type Command } from '@ro-idle/game-core'
+import type { StoreApi } from 'zustand/vanilla'
+import type { GameStore } from '../../store/game-store.ts'
+
+const runtime = vi.hoisted(() => ({ store: null as StoreApi<GameStore> | null, commands: [] as Command[] }))
+vi.mock('../../store/use-game.ts', async () => {
+  const { useStore } = await import('zustand')
+  const useGame = <T,>(selector: (store: GameStore) => T): T => useStore(runtime.store!, selector)
+  return {
+    gameStore: { getState: () => runtime.store!.getState() },
+    useGame,
+    useCharacter: (id: string) => useGame((store) => store.state.characters[id]),
+    useParty: (id: string) => useGame((store) => store.state.parties[id]),
+    dispatch: (command: Command) => {
+      runtime.commands.push(command)
+      return runtime.store!.getState().dispatch(command)
+    }
+  }
+})
+vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
+vi.mock('../../data/asset-index.ts', () => ({
+  assetIndex: {
+    bodySheet: () => null, headSheet: () => null, monsterSheet: () => null, itemIcon: () => null, skillIcon: () => null,
+    uiPiece: (name: string) => ({ source: { uri: `https://assets.invalid/${name}.png` }, width: 4, height: 4 }), mapDisplayName: (map: string) => map
+  }
+}))
+vi.mock('../../render/SpriteCanvas.tsx', () => ({ SpriteCanvas: () => null, spriteNowMs: () => 0 }))
+vi.mock('../../ui/art.tsx', async () => ({ ...(await vi.importActual('../../ui/art.tsx')), useBoxSize: () => ({ size: { width: 200, height: 20 }, onLayout: () => {} }) }))
+
+import { getGameData } from '../../data/game-data.ts'
+import { createGameStore } from '../../store/game-store.ts'
+import { CharacterScreen } from './CharacterScreen.tsx'
+
+const data = getGameData()
+const store = () => runtime.store!.getState()
+const give = (command: Command) => expect(store().dispatch(command)).toBeNull()
+const row = (toJob: string) => jobChangeTable(data).find((r) => r.toJob === toJob)!
+
+/** A Swordman at job level 42 with no skill points left (the debug command grants them; the card asks for none). */
+function swordman() {
+  give({ kind: 'debugSetLevel', characterId: 'c1', baseLevel: 51, jobLevel: 42, job: 'Swordman' })
+  const state = store().state
+  runtime.store!.setState({ state: { ...state, characters: { ...state.characters, c1: { ...state.characters.c1!, skillPoints: 0 } } } })
+}
+const giveAll = (toJob: string, except?: number) => {
+  for (const item of row(toJob).items) if (item.itemId !== except) give({ kind: 'debugGiveItem', itemId: item.itemId, amount: item.amount })
+}
+
+beforeEach(() => {
+  runtime.store = createGameStore(data, 7)
+  runtime.commands.length = 0
+  give({ kind: 'createCharacter', name: 'Bran', gender: 'Male', hair: { style: 1, color: 0 } })
+  give({ kind: 'setDebug', on: true })
+  give({ kind: 'debugGiveZeny', amount: 2_000_000 })
+})
+afterEach(cleanup)
+
+describe('Status: job change card', () => {
+  it('offers Knight and Crusader with item rows; Start waits for the items, then asks and sends', () => {
+    swordman()
+    giveAll('Knight', 1057)
+    giveAll('Crusader')
+    render(<CharacterScreen />)
+    expect(screen.getByText('Bran · Swordman · base level 51 · job level 42 / 50')).toBeTruthy()
+    expect(screen.getByText('Job change: Knight')).toBeTruthy()
+    expect(screen.getByText('Job change: Crusader')).toBeTruthy()
+    expect(screen.getAllByText('Moth Dust').length).toBeGreaterThan(0)
+    expect(screen.getByText(/Missing: Moth Dust ×5/)).toBeTruthy()
+    expect((screen.getByTestId('start-Knight') as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByTestId('start-Crusader') as HTMLButtonElement).disabled).toBe(false)
+
+    act(() => give({ kind: 'debugGiveItem', itemId: data.itemByName('Moth_Dust')!.id, amount: 5 }))
+    expect((screen.getByTestId('start-Knight') as HTMLButtonElement).disabled).toBe(false)
+
+    fireEvent.click(screen.getByTestId('start-Crusader'))
+    expect(runtime.commands.some((c) => c.kind === 'startJobChange')).toBe(false)
+    expect(screen.getByText(/Taken now from the storage/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /^Start \(4 h\)$/ }))
+    expect(runtime.commands.at(-1)).toEqual({ kind: 'startJobChange', characterId: 'c1', toJob: 'Crusader' })
+    expect(store().state.characters.c1?.jobChange?.toJob).toBe('Crusader')
+
+    expect(screen.getByTestId('job-change-waiting').textContent).toMatch(/Becoming a Crusader/)
+    expect(screen.getByTestId('job-change-waiting').textContent).toMatch(/4 h left/)
+    expect(screen.queryByText('Job change: Knight')).toBeNull()
+  })
+
+  it('closes the question when its offer can no longer be paid, and does not bring it back later', () => {
+    swordman()
+    giveAll('Crusader')
+    render(<CharacterScreen />)
+    fireEvent.click(screen.getByTestId('start-Crusader'))
+    expect(screen.getByText(/Taken now from the storage/)).toBeTruthy()
+    const setJobLevel = (jobLevel: number) => {
+      const state = store().state
+      act(() => runtime.store!.setState({ state: { ...state, characters: { ...state.characters, c1: { ...state.characters.c1!, jobLevel } } } }))
+    }
+    setJobLevel(30)
+    expect(screen.queryByText(/Taken now from the storage/)).toBeNull()
+    setJobLevel(42)
+    expect(screen.queryByText(/Taken now from the storage/)).toBeNull()
+    expect(runtime.commands.some((c) => c.kind === 'startJobChange')).toBe(false)
+  })
+
+  it('shows the Rebirth card to a Knight at 99 / 50', () => {
+    give({ kind: 'debugSetLevel', characterId: 'c1', baseLevel: 99, jobLevel: 50, job: 'Knight' })
+    render(<CharacterScreen />)
+    expect(screen.getByText('Rebirth')).toBeTruthy()
+    expect(screen.getByText('A 2nd job (Knight)')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Start Rebirth (8 h)' })).toBeTruthy()
+    expect(screen.getByText(/After the wait:/)).toBeTruthy()
+  })
+})

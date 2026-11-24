@@ -16,6 +16,19 @@ export interface SkillRow {
   notInVersion: boolean
   /** Greyed out: not learned and not learnable yet. */
   dimmed: boolean
+  /** The job whose tier tab the skill is on. */
+  fromJob: string
+  passive: boolean
+  /** Learned through a quest, not with points. */
+  quest: boolean
+  /** The skills it asks for, each green (met) or red. */
+  needs: SkillNeed[]
+}
+
+export interface SkillNeed {
+  skillId: number
+  text: string
+  met: boolean
 }
 
 /** The first thing the tree asks for that the character lacks, in words ("Needs Bash 5"); null when nothing is lacking. */
@@ -59,7 +72,15 @@ export function skillRows(character: Character, data: GameData): SkillRow[] {
       canLearn,
       why,
       notInVersion,
-      dimmed: notInVersion || (level === 0 && !canLearn)
+      dimmed: notInVersion || (level === 0 && !canLearn),
+      fromJob: entry.fromJob,
+      passive: skill.targetType === 'Passive',
+      quest: skill.flags.includes('IsQuest'),
+      needs: entry.requires.map(need => ({
+        skillId: need.skillId,
+        text: `${data.skill(need.skillId)?.name ?? 'Skill'} ${need.level}`,
+        met: (character.skills[need.skillId] ?? 0) >= need.level
+      }))
     })
   }
   return rows
