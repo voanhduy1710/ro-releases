@@ -1,5 +1,27 @@
 # Task list
 
+## 2026-11-25 — "finish the offline catch-up drift fix" (coordinator; Claude worker, after Codex)
+
+- ✅ Finish the stopped worker's 7 uncommitted files: bag scale cleared with the rates, a wipe in a replayed bag's last part counts as a run-out outcome, replay end when no fight is open (no Infinity end), comment mojibake, rates.test.ts
+- ✅ Root cause: rates held parties after wipes too often (bags all of the mean length, wipes double-classified); fixed in e76a841 + this commit, 15% limit unchanged
+- ✅ Unskip both drift cases: 2h L30 pay_dun00 in the normal suite, 8h L30 at SEEDS=100 in serial `pnpm bench`
+- ✅ 2h / 20 seeds: blow exp 15,526 kills 398.4 trips 7.30 wipes 2.60; rates exp 16,185 kills 425.8 trips 7.25 wipes 2.65 → exp +4.2%, kills +6.9% (L40 +3.1%/+0.7%, prt_fild08 +3.2%/+2.7%)
+- ✅ 8h L30 / 100 seeds (bench): blow wipes 4.91 held 0.80 exp 37,408 kills 961; rates wipes 4.85 held 0.80 exp 32,767 kills 861 → exp -12.4%, kills -10.4% (was -21.6% exp)
+- ✅ Earlier 200-seed check (stopped worker): exp -2.5% at 2h, -5.7% at 8h
+- ✅ typecheck green; `pnpm test` 2772 passed, 9 skipped, 0 failed
+- ⚠️ `pnpm test` also prints 2 vitest "Timeout calling onTaskUpdate" errors: same on HEAD under the same load (PC at 100% CPU, ~40 node processes of other workers), not from this change
+- ⚠️ `pnpm bench`: drift 8h passes; 2 wall-clock benches over budget under that load (bench-catchup 1497 ms vs 1000, upkeep 4516 vs 4005 ms). A/B under the same load: tree 2.8/3.9 s, HEAD 3.9/2.6 s → no regression; re-run on an idle PC
+- ✅ Sonnet review: 0 blockers; fixed the comment on when the bag scale is cleared and the Infinity replay end
+- Local commit only; whole-branch Opus review follows (coordinator)
+
+## 2026-11-24 — "fix offline catch-up model for the skipped L30 pay_dun00 drift cases" (coordinator)
+
+- Fix rates wipe/hold model so the 2 skipped L30 pay_dun00 drift cases pass within 15% (root cause; no threshold/scenario change)
+- Bring catch-up cost back toward integration's with fast paths, same results; pnpm bench green
+- Determinism and catch-up == step-by-step tests hold
+- Opus for the model work, Sonnet review
+- Report with before/after drift and bench numbers
+
 ## 2026-11-24 — "merge stage5-merged into integration-s5 from integration" (coordinator)
 
 - ✅ Branch integration-s5 from integration tip (bd03eae), merge stage5-merged; do not check out integration

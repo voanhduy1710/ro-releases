@@ -70,7 +70,7 @@ export function bagScaleOf(bg: PartyBackground): number {
  * goes back to 0 after `wipeStreakResetMs` of fighting with no wipe. Bags of one length each (the mean) made a
  * party that fights 3.3 minutes a bag need four bags with no wipe to reset its streak where a watched one often needs
  * two or three, so it was held earlier and far more often. Weighted by time, the items are still used at
- * `usedPerHour` on average: a bag of scale s lasts s times the mean and uses its items at `usedPerHour ÷ s`.
+ * `usedPerHour` on average: a bag of scale s lasts s times the mean and uses its items at `usedPerHour Ã· s`.
  */
 export function drawBagScale(rates: PartyRates, u: number): number | null {
   const bags = rates.bagMs ?? []

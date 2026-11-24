@@ -198,8 +198,9 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     if (after.wipeStreak > streak) {
       wipeDeaths += after.members.length
       // A wipe: the real code sent the party to town; it is served and walks back, never held. A wipe in the fight
-      // in which a member ran out of a restock item counts as that run-out's outcome.
-      if (someoneRanOut(draft.state, after)) {
+      // in which a member ran out of a restock item counts as that run-out's outcome, and so does one in the last part
+      // of a bag that was replayed: the replays counted such wipes as run-out outcomes, so they are not plain wipes.
+      if (someoneRanOut(draft.state, after) || replayed) {
         runOuts++
         runOutWipes++
         bagsEmptied++
@@ -315,7 +316,9 @@ function replayRunOut(state: GameState, data: GameData, party: Party, seed: numb
     if (someoneRanOut(draft.state, party)) ranOut = true
     const run: Run = { draft, data, rng: createRng(mixSeed(seed, replay)), world }
     const partyRun: PartyRun = { party: copy, dueAt: 0, events: null }
-    const endMs = (party.encounter?.nowMs ?? 0) + tuning.measureMaxSimMs
+    // A party with nothing due (Infinity) has no outcome to replay: the end is then before any step.
+    const fromMs = party.encounter?.nowMs ?? dueAtOf(party)
+    const endMs = Number.isFinite(fromMs) ? fromMs + tuning.measureMaxSimMs : -Infinity
     let outcome: 'wipe' | 'safe' | null = null
     for (let step = 0; step < 100_000; step++) {
       const now = partyRun.party
@@ -340,7 +343,7 @@ function replayRunOut(state: GameState, data: GameData, party: Party, seed: numb
 
 /**
  * The member's bag of `itemId` (an item of its restock list) is down to its last part: at most
- * `floor(amount × tuning.runOutBranchShare)` left. A small bag's last part is empty: the run-out itself.
+ * `floor(amount Ã— tuning.runOutBranchShare)` left. A small bag's last part is empty: the run-out itself.
  */
 function inLastPart(member: Character, itemId: number): boolean {
   const have = member.carried[itemId] ?? 0
