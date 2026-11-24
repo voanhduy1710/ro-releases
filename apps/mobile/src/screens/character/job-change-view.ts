@@ -1,4 +1,4 @@
-import { REBIRTH_JOB, jobChangeRows, jobChangeTable, type Character, type Command, type GameData, type GameState } from '@ro-idle/game-core'
+import { REBIRTH_JOB, jobChangeRows, jobChangeTable, type Character, type Command, type GameData, type GameState, type JobChangeOffer, type JobChangeShortfall } from '@ro-idle/game-core'
 
 /** Game time as "3 h 12 min" (whole minutes, rounded up so "0 min" is never shown before the end). */
 export function waitText(ms: number): string {
@@ -41,4 +41,56 @@ export function requirementLines(character: Character, toJob: string, state: Gam
 /** The command that starts the change: Rebirth for High Novice, `startJobChange` for the rest. */
 export function startCommand(characterId: string, toJob: string): Command {
   return toJob === REBIRTH_JOB ? { kind: 'rebirth', characterId } : { kind: 'startJobChange', characterId, toJob }
+}
+
+/** One line of a card's checklist: what is asked, what the character has, and whether that is enough. */
+export interface CheckRow {
+  key: string
+  label: string
+  have: string
+  need: string
+  ok: boolean
+  /** Set for a hand-in item, so the card can draw its icon. */
+  itemId?: number
+}
+
+/** The checklist of an offer: levels, skill points, hand-in items and zeny, each with have / need. */
+export function checklist(character: Character, offer: JobChangeOffer, data: GameData, state: Pick<GameState, 'account'>): CheckRow[] {
+  const { row, missing } = offer
+  const short = (kind: JobChangeShortfall['kind']) => missing.some((line) => line.kind === kind)
+  const rows: CheckRow[] = []
+  if (row.minBaseLevel > 1) rows.push({ key: 'base', label: 'Base level', have: String(character.baseLevel), need: String(row.minBaseLevel), ok: !short('baseLevel') })
+  rows.push({ key: 'job', label: 'Job level', have: String(character.jobLevel), need: String(row.minJobLevel), ok: !short('jobLevel') })
+  if (row.toJob === REBIRTH_JOB) {
+    rows.push({ key: 'second', label: `A 2nd job (${data.job(character.job)?.displayName ?? character.job})`, have: 'yes', need: 'yes', ok: true })
+  } else {
+    rows.push({ key: 'sp', label: 'Skill points left', have: String(character.skillPoints), need: '0', ok: !short('skillPoints') })
+  }
+  for (const need of row.items) {
+    const line = missing.find((m) => m.kind === 'item' && m.itemId === need.itemId)
+    const have = line?.kind === 'item' ? line.have : need.amount
+    rows.push({ key: `item${need.itemId}`, label: data.item(need.itemId)?.name ?? `item ${need.itemId}`, have: String(have), need: String(need.amount), ok: line === undefined, itemId: need.itemId })
+  }
+  if (row.zeny > 0) {
+    rows.push({ key: 'zeny', label: 'Zeny', have: state.account.zeny.toLocaleString('en-US'), need: row.zeny.toLocaleString('en-US'), ok: !short('zeny') })
+  }
+  return rows
+}
+
+/** "Missing: Moth Dust ×3" for the hand-in items and zeny still short; null when none is. */
+export function missingText(offer: JobChangeOffer, data: GameData): string | null {
+  const parts: string[] = []
+  for (const line of offer.missing) {
+    if (line.kind === 'item') parts.push(`${data.item(line.itemId)?.name ?? `item ${line.itemId}`} ×${line.need - line.have}`)
+    else if (line.kind === 'zeny') parts.push(`${(line.need - line.have).toLocaleString('en-US')} zeny`)
+  }
+  return parts.length === 0 ? null : `Missing: ${parts.join(', ')}`
+}
+
+/** Game time of day for a clock value, as "day 3, 18:02". */
+export function gameTimeText(ms: number): string {
+  const minutes = Math.floor(ms / 60_000)
+  const day = Math.floor(minutes / 1440) + 1
+  const rest = minutes % 1440
+  return `day ${day}, ${String(Math.floor(rest / 60)).padStart(2, '0')}:${String(rest % 60).padStart(2, '0')}`
 }

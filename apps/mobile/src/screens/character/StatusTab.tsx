@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import type { Stat } from '@ro-idle/game-data'
-import { jobChangeOptions, type Character } from '@ro-idle/game-core'
+import type { Character } from '@ro-idle/game-core'
 import { useGame, useParty } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Text } from '../../ui/Text.tsx'
@@ -10,25 +10,19 @@ import { colors } from '../../ui/theme.ts'
 import { CharacterCard } from './CharacterCard.tsx'
 import { ConfirmPopup } from './ConfirmPopup.tsx'
 import { headerView } from './header-view.ts'
-import { JobChangePopup } from './JobChangePopup.tsx'
-import { waitingLine } from './job-change-view.ts'
 import { useNotice } from './notice.tsx'
 import { affordableRaises, derivedLines, statRows, weightText } from './stat-rows.ts'
 import { useDerived } from './use-derived.ts'
+import { JobChangeCard } from './JobChangeCard.tsx'
 
 /** Status: the card, the six stats with their + buttons, the derived numbers, and the reset and job change buttons. */
 export function StatusTab({ character }: { character: Character }) {
   const data = useGame((store) => store.data)
   const party = useParty(character.partyId ?? '')
   const derived = useDerived(character)
-  const { send, say } = useNotice()
+  const { send } = useNotice()
   const [perPress, setPerPress] = useState<1 | 10>(1)
   const [confirmReset, setConfirmReset] = useState(false)
-  const [jobPopup, setJobPopup] = useState(false)
-  const jobs = jobChangeOptions(character, data)
-  // Whole minutes are enough for the waiting line, so the tab does not redraw on every frame.
-  const minute = useGame((store) => Math.floor(store.state.clockMs / 60_000))
-  const waiting = waitingLine(character, minute * 60_000, data)
   const lines = derivedLines(derived)
 
   const rows = statRows(character, derived)
@@ -42,6 +36,8 @@ export function StatusTab({ character }: { character: Character }) {
   return (
     <>
       <CharacterCard character={character} view={headerView(character, party, derived, data)} />
+      <View style={{ height: 6 }} />
+      <JobChangeCard character={character} />
       <View style={{ height: 6 }} />
       <Window title="Status">
         <View style={styles.pointsLine}>
@@ -92,14 +88,8 @@ export function StatusTab({ character }: { character: Character }) {
             </View>
           </View>
         </View>
-        {waiting === null ? null : (
-          <Text kind="small" tone="muted" style={{ marginTop: 8 }}>
-            {waiting}
-          </Text>
-        )}
         <View style={styles.buttons}>
           <Button label="Reset stats" onPress={() => setConfirmReset(true)} minWidth={110} testID="reset-stats" />
-          {jobs.length > 0 && waiting === null ? <Button label="Change job" onPress={() => setJobPopup(true)} minWidth={110} testID="change-job" /> : null}
         </View>
       </Window>
       <ConfirmPopup
@@ -110,16 +100,6 @@ export function StatusTab({ character }: { character: Character }) {
         onCancel={() => setConfirmReset(false)}
         onConfirm={() => {
           if (send({ kind: 'resetStats', characterId: character.id })) setConfirmReset(false)
-        }}
-      />
-      <JobChangePopup
-        visible={jobPopup}
-        character={character}
-        options={jobs}
-        data={data}
-        onClose={() => {
-          setJobPopup(false)
-          say(null)
         }}
       />
     </>
