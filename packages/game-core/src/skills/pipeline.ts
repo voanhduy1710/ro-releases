@@ -170,9 +170,12 @@ export function itemNeed(caster: Combatant, skill: Skill, itemId: number, amount
   return skill.aegisName === 'SA_ABRACADABRA' || skill.aegisName === 'HW_GANBANTEIN' ? Math.max(1, amount - 1) : 0
 }
 
-/** Spirit spheres one use needs and pays: the listed cost, or the skill's own rule (`SkillHandler.sphereCost`). */
+/**
+ * Spirit spheres one use needs and pays: the listed cost, or the skill's own rule (`SkillHandler.sphereCost`). Like
+ * the other requirements it is read at level 13 at most (skill_get_requirement, skill.cpp:9757).
+ */
 export function sphereCost(caster: Combatant, skill: Skill, level: number): number {
-  const listed=skill.requires.spiritSphereCost[level-1] ?? 0
+  const listed=skill.requires.spiritSphereCost[Math.min(level,13)-1] ?? 0
   return skillHandler(skill.id)?.sphereCost?.(caster,level,listed) ?? listed
 }
 

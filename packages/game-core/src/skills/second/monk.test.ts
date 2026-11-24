@@ -118,6 +118,8 @@ describe('Monk reference skills',()=>{
     expect(sphereCost(f.player,fo,2)).toBe(2)
     f.player.spheres=0
     expect(sphereCost(f.player,fo,4)).toBe(4)
+    // Requirements are read at level 13 at most (skill.cpp:9757, review L12): a level past the table still costs spheres.
+    expect(sphereCost(f.player,skill(f,'MO_EXTREMITYFIST'),20)).toBe(5)
     expect(problem(f,'MO_FINGEROFFENSIVE',5)).toBe('spheres')
     const slow=skillTest({job:'Monk',stats:{dex:1},skills:{MO_FINGEROFFENSIVE:5}})
     slow.player.spheres=3
