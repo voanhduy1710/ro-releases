@@ -81,7 +81,9 @@ registerSkill(16,{use(ctx){
 function approaching(ctx:ZoneContext,target:Combatant):boolean {
   return target.hp>0&&target.attackRangeCells<=3&&distanceCells(ctx.enc,target,ctx.nowMs,ctx.data)>target.attackRangeCells
 }
-function burst(ctx:ZoneContext,target:Combatant):boolean {return target.race==='Undead'||target.element==='Undead'||(target.mobId!==null&&ctx.data.mob(target.mobId)?.immunities.knockback===true)}
+// Fire and Undead element fighters walk through (skill.cpp:2966-2970; battle_check_undead with undead_detect_type 0
+// checks the element only).
+function burst(ctx:ZoneContext,target:Combatant):boolean {return target.element==='Fire'||target.element==='Undead'||(target.mobId!==null&&ctx.data.mob(target.mobId)?.immunities.knockback===true)}
 function wallHit(ctx:ZoneContext,target:Combatant):void {
   const zone=ctx.enc.zones?.find(z=>z.id===ctx.zone.id),left=zone?.hitsLeft ?? 0
   if(left<=0)return
