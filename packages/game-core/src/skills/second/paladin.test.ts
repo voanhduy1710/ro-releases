@@ -3,6 +3,7 @@ import {skillTest} from '../testkit.ts'
 import {skillHandler} from '../registry.ts'
 import {stepEncounter} from '../../fight/step.ts'
 import {createRng} from '../../rng.ts'
+import {hitChance} from '../../combat/hit.ts'
 import {placeZone,tickZonesAt} from '../zones.ts'
 import {tickStatusesAt,hasStatus,applyStatus} from '../../statuses/engine.ts'
 import {playerFighter} from '../../engine/fighter.ts'
@@ -66,13 +67,25 @@ describe('Paladin reference skills',()=>{
     expect(result.encounter.next[f.player.id]).toBeUndefined()
     expect(result.encounter.monsters[0]!.hp).toBeLessThan(100000)
   })
-  it('Shield Chain applies the shield formula and 250 percent to each of its five hits',()=>{
-    const f=fixed(),ch=f.draft.state.characters.c1!
-    f.draft.state.account.storage.pieces.shield={id:'shield',itemId:2104,refine:7,cards:[]}
-    f.draft.state.characters.c1={...ch,equipment:{leftHand:'shield'}}
-    f.player.baseAtk=30;f.monster.def=50;f.monster.def2=3
-    skillHandler(480)!.use(f.context('PA_SHIELDCHAIN',5))
-    expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage:700,hits:5})
+  it('Shield Chain: shield base at 250%, plus max(100, rnd(100, 7*weight/100 + (lv+refine)^2)), five hits (battle.cpp:4496-4507, review H2)',()=>{
+    // Buckler (weight 600) +7 at level 5: 140 per hit after the ratio and defense; bonus 42 + 144 = 186.
+    for(const [pick,damage] of [['low',(140+100)*5],['high',(140+186)*5]] as const){
+      const f=fixed(),ch=f.draft.state.characters.c1!
+      f.draft.state.account.storage.pieces.shield={id:'shield',itemId:2104,refine:7,cards:[]}
+      f.draft.state.characters.c1={...ch,equipment:{leftHand:'shield'}}
+      f.player.baseAtk=30;f.monster.def=50;f.monster.def2=3
+      const ctx=f.context('PA_SHIELDCHAIN',5)
+      const rng=ctx.rng
+      ctx.rng={...rng,int:(min:number,max:number)=>pick==='low'?min:max}
+      skillHandler(480)!.use(ctx)
+      expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage,hits:5})
+    }
+  })
+  it('Shield Chain hits with +20 after the hit cap (battle.cpp:3314-3315, review M6)',()=>{
+    const f=fixed()
+    f.player.hit=1;f.monster.flee=500
+    expect(hitChance(f.player,f.monster,{skill:true})).toBe(5)
+    expect(hitChance(f.player,f.monster,{skill:true,afterCap:20})).toBe(25)
   })
   it.each([[2,'Scresist',100],[3,'Incmhprate',100],[4,'Incmsprate',100],[5,'Incallstatus',20],[6,'Blessing',10],[7,'IncreaseAgi',10],[8,'Aspersio',1],[9,'Benedictio',1],[10,'Incdefrate',25],[11,'Incatkrate',100],[12,'Inchit',50]] as const)('Gospel friendly outcome %i gives reference %s level %i',(effect,name,level)=>{
     const f=gospel(effect);pulse(f)

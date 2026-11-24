@@ -6,6 +6,7 @@ import {applyStatus,hasStatus} from '../../statuses/engine.ts'
 import {endStatuses} from '../../fight/status-changes.ts'
 import {registerZone,placeZone,allowUnitHit} from '../zones.ts'
 import type {Combatant} from '../../state/types.ts'
+import type {Rng} from '../../rng.ts'
 import '../../statuses/jobs/paladin.ts'
 
 // ref: battle.cpp:6428-6429; gloriadomini.cpp:29-34; status.cpp:1896-1933 (current SP, at least one).
@@ -16,11 +17,18 @@ registerSkill(367,{use(ctx){
 // ref: martyrsreckoning.cpp:18-24; status.cpp:10930-10933 overrides the zero DB duration to infinite.
 registerSkill(368,{use(ctx){applyStatus(ctx.step,ctx.caster,'Sacrifice',{source:ctx.caster,level:ctx.level,durationMs:Number.MAX_SAFE_INTEGER-ctx.nowMs,ratePer10000:10000})}})
 // ref: battle.cpp:4058-4077; shieldchain.cpp:38. Same shield base/order as Shield Boomerang, five DB hits.
+// A player with a shield adds max(100, rnd_value(100, 7·weight/100 + (level + refine)²)) after the ratio
+// (battle.cpp:4496-4507, no RENEWAL guard; added at 5468), and hits with +20 after the hit cap (battle.cpp:3314-3315).
 registerSkill(480,{use(ctx){
   if(ctx.target===null)return
   const shield=ctx.step.world?.shield?.(ctx.caster.id)
   const base=ctx.caster.baseAtk+(shield===null||shield===undefined?0:Math.trunc(shield.weight/10)+4*shield.refine)
-  weaponHit(ctx,ctx.target,{ratioPercent:100+30*ctx.level,fixedDamage:base,defenseBeforeRatio:true})
+  const level=ctx.level
+  const constantAddition=ctx.caster.kind!=='player'||shield===null||shield===undefined?undefined:(rng:Rng)=>{
+    const bonus=Math.trunc(7*shield.weight/100)+(level+shield.refine)**2
+    return Math.max(100,rng.int(Math.min(100,bonus),Math.max(100,bonus)))
+  }
+  weaponHit(ctx,ctx.target,{ratioPercent:100+30*ctx.level,fixedDamage:base,defenseBeforeRatio:true,hitAfterCap:20,...(constantAddition===undefined?{}:{constantAddition})})
 }})
 
 function status(ctx:SkillContext,target:Combatant,name:string,level:number,durationMs:number,vals?:number[]):void {

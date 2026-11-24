@@ -3,7 +3,7 @@
 ## 2026-11-24 — "Codex stage 5 review fixes" (coordinator dispatch; branch codex-fixes from codex-parallel 5a97945)
 
 - ✅ H1 negative skill range -> abs (pipeline.ts:120; skill.cpp:330-334) — Asura 2 cells, Double Strafe 9; evidence doc corrected
-- H2 Shield Chain max(100, rnd(100, 7*weight/100 + (lv+refine)^2)) bonus; fix the test expecting 700
+- ✅ H2 Shield Chain max(100, rnd(100, 7*weight/100 + (lv+refine)^2)) bonus; fix the test expecting 700 — Buckler +7 lv5: 1200..1630; with M6 +20 hit after the cap (same commit, same code path)
 - ✅ H3 after-cast delay: players max(time,0), monsters fixed 100 — also negative delay + amotion (:10397)
 - H4 Lord of Vermilion 4 waves (generic.ts:64)
 - H5 Auto Spell rolls on every attack (sage.ts:40; battle.cpp:7489)

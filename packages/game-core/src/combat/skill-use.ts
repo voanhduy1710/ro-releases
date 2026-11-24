@@ -1,4 +1,5 @@
 import type { Element } from '@ro-idle/game-data'
+import type { Rng } from '../rng.ts'
 
 /**
  * One use of a skill, as the damage rules need it. The caller (a skill handler, through `skills/pipeline.ts`) works out the
@@ -36,4 +37,9 @@ export type SkillUse = {
   magicFlatBonus?:number
   /** BF_WEAPON with a MATK base roll (Stave Crasher, battle.cpp:4150). */
   matkBase?:boolean
+  /**
+   * The skill's constant addition, rolled and added right after the skill ratio and before the skill's gear bonus
+   * (`battle_calc_skill_constant_addition`, battle.cpp:4490-4507, applied at 5468). Shield Chain's shield bonus.
+   */
+  constantAddition?:(rng:Rng)=>number
 }

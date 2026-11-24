@@ -37,11 +37,12 @@ export function hitChance(attacker: Combatant, defender: Combatant, change: HitC
   if (change.percent !== undefined) chance += Math.trunc((chance * change.percent) / 100)
   if (change.points !== undefined) chance += change.points
   if(change.skill!==true&&attacker.attackRangeCells>3&&statusEntry(defender.statuses,'Fogwall')!==undefined)chance-=50
-  return Math.min(Math.max(chance, MIN_HIT_CHANCE), MAX_HIT_CHANCE)
+  return Math.min(Math.max(chance, MIN_HIT_CHANCE), MAX_HIT_CHANCE) + (change.afterCap ?? 0)
 }
 
 /** What a skill or a double attack does to the hit chance; see `hitChance`. */
-export type HitChange = { percent?: number; points?: number;skill?:boolean }
+/** `afterCap`: points added after the 5..100 limits (Shield Chain's +20, battle.cpp:3314-3315). */
+export type HitChange = { percent?: number; points?: number;skill?:boolean;afterCap?:number }
 
 const NO_CHANGE: HitChange = {}
 
