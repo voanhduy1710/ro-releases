@@ -124,3 +124,24 @@ export function conditionProblem(value: unknown, depth = 0): string | null {
   if (choice !== undefined) return choice.values.includes(when[choice.field] as string) ? null : `names a ${choice.field} this version does not know.`
   return 'has no condition this version knows.'
 }
+
+/** The one field a condition kind carries besides `kind` (groups carry `conditions`), as `conditionProblem` checks it. */
+function conditionField(kind: string): string | null {
+  if (STATUS.has(kind)) return 'status'
+  if (PERCENT.has(kind)) return 'percent'
+  if (COUNT.has(kind)) return 'count'
+  if (SKILL.has(kind)) return 'skillId'
+  return Object.hasOwn(CHOICES, kind) ? CHOICES[kind]!.field : null
+}
+
+/**
+ * A copy of a condition that passed `conditionProblem`, with only the fields its kind has: whatever else a command
+ * brought along (a stray field, a cyclic object) does not reach the state or the save.
+ */
+export function copyCondition(when: RuleCondition): RuleCondition {
+  if (isGroup(when)) return { kind: when.kind, conditions: when.conditions.map(copyCondition) }
+  const field = conditionField(when.kind)
+  const copy: Record<string, unknown> = { kind: when.kind }
+  if (field !== null) copy[field] = (when as unknown as Record<string, unknown>)[field]
+  return copy as RuleCondition
+}

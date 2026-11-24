@@ -3,9 +3,9 @@ import { pointsSpent } from '../character/stat-points.ts'
 import { countsAsSpent } from '../character/skill-points.ts'
 import type { GameData } from '../data/game-data.ts'
 import { canWear } from '../equipment/wear.ts'
-import { skillRulesProblem } from '../rules/skill-rules.ts'
+import { copySkillRule, skillRulesProblem } from '../rules/skill-rules.ts'
 import { hasSkillHandler } from '../skills/registry.ts'
-import type { Character, GameState, RuleCondition, SkillRule } from '../state/types.ts'
+import type { Character, GameState } from '../state/types.ts'
 import type { Command, CommandResult } from './command-types.ts'
 import { characterOf, invalid, isWhole, putChangedCharacter, refuse, ruleRefusal, unknownCharacter } from './command-kit.ts'
 import { computeDerived } from '../derive/derived.ts'
@@ -28,18 +28,7 @@ export function setSkillRules(state: GameState, data: GameData, command: Of<'set
   const problem = skillRulesProblem(command.rules)
   if (problem !== null) return invalid(state, 'rules', problem)
   // Copied field by field: the list came from outside and may carry anything else.
-  const rules: SkillRule[] = command.rules.map((rule) => ({ id: rule.id, ...(rule.enabled === undefined ? {} : { enabled: rule.enabled }), when: copyCondition(rule.when), then: { ...rule.then } }))
-  return change(state, data, { ...character, skillRules: rules })
-}
-
-/** The fields a `RuleCondition` may have; a validated condition keeps only these, groups copied all the way down. */
-const CONDITION_FIELDS = ['race', 'element', 'size', 'status', 'count', 'skillId', 'percent'] as const
-function copyCondition(condition: RuleCondition): RuleCondition {
-  const copy: Record<string, unknown> = { kind: condition.kind }
-  if (condition.kind === 'all' || condition.kind === 'any') copy.conditions = condition.conditions.map(copyCondition)
-  const fields = condition as unknown as Record<string, unknown>
-  for (const field of CONDITION_FIELDS) if (fields[field] !== undefined) copy[field] = fields[field]
-  return copy as RuleCondition
+  return change(state, data, { ...character, skillRules: command.rules.map(copySkillRule) })
 }
 
 /** Every stat back to 1 and the points spent on them returned (free and unlimited, design 6.1). */

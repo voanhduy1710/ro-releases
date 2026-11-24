@@ -11,7 +11,7 @@ import { copiedLevel } from '../skills/plagiarism.ts'
 import type { Character, Combatant, Encounter, RuleAction, RuleCondition, SkillRule } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import {statusBlocks} from '../statuses/engine.ts'
-import { conditionProblem, hasAllyCondition, isGroup, needsAlly, stageFiveCondition } from './conditions.ts'
+import { conditionProblem, copyCondition, hasAllyCondition, isGroup, needsAlly, stageFiveCondition } from './conditions.ts'
 
 /**
  * The character's "when to do what" list (design 6.2). Stage 3 has the small form: own HP and SP, the number of
@@ -286,6 +286,21 @@ export function engageRangeCells(character: Character, actor: Combatant, data: G
 export function usesSkills(character: Character): boolean {
   for (const rule of character.skillRules) if (rule.enabled !== false && rule.then.kind === 'skill') return true
   return false
+}
+
+/**
+ * A copy of a rule that passed `skillRulesProblem`, with only the fields its condition and action kinds have, so
+ * nothing else from a command reaches the state or the save.
+ */
+export function copySkillRule(rule: SkillRule): SkillRule {
+  const then = rule.then
+  const action: RuleAction =
+    then.kind === 'skill'
+      ? { kind: 'skill', skillId: then.skillId, level: then.level, ...(then.target === undefined ? {} : { target: then.target }), ...(then.selectedSkillId === undefined ? {} : { selectedSkillId: then.selectedSkillId }) }
+      : then.kind === 'item'
+        ? { kind: 'item', itemId: then.itemId, ...(then.target === undefined ? {} : { target: then.target }) }
+        : { kind: then.kind }
+  return { id: rule.id, ...(rule.enabled === undefined ? {} : { enabled: rule.enabled }), when: copyCondition(rule.when), then: action }
 }
 
 /**

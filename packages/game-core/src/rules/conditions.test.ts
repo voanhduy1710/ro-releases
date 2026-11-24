@@ -280,5 +280,35 @@ describe('setSkillRules copies conditions field by field', () => {
     state = play(state, data, { kind: 'setSkillRules', characterId: 'c1', rules: [rule('h', when, { kind: 'skill', skillId: HEAL, level: 10 })] })
     expect(characterIn(state, 'c1').skillRules[0]!.when).toEqual({ kind: 'all', conditions: [{ kind: 'allyHpBelow', percent: 50 }, { kind: 'any', conditions: [{ kind: 'targetSizeIs', size: 'Large' }] }] })
   })
+  it('keeps only the fields of each kind: a stray known field on a plain kind, a cyclic value and action extras are dropped (review R2)', () => {
+    let state = partyOf(PRIEST, KNIGHT)
+    const cyclic: Record<string, unknown> = {}
+    cyclic.self = cyclic
+    const rules = [
+      { id: 'a', when: { kind: 'always', percent: 'x' }, then: { kind: 'attack', skillId: 5 } },
+      { id: 'b', when: { kind: 'selfHpBelow', percent: 30, status: cyclic }, then: { kind: 'skill', skillId: HEAL, level: 10, target: 'self', itemId: 501, extra: cyclic } },
+      { id: 'c', enabled: false, when: { kind: 'inCombo', skillId: 272, count: 3 }, then: { kind: 'item', itemId: 501, target: 'ally', level: 2 } }
+    ] as unknown as SkillRule[]
+    state = play(state, data, { kind: 'setSkillRules', characterId: 'c1', rules })
+    expect(characterIn(state, 'c1').skillRules).toEqual([
+      { id: 'a', when: { kind: 'always' }, then: { kind: 'attack' } },
+      { id: 'b', when: { kind: 'selfHpBelow', percent: 30 }, then: { kind: 'skill', skillId: HEAL, level: 10, target: 'self' } },
+      { id: 'c', enabled: false, when: { kind: 'inCombo', skillId: 272 }, then: { kind: 'item', itemId: 501, target: 'ally' } }
+    ])
+    // The save writes and loads again, which a cyclic value would have broken.
+    const loaded = parseSave(serializeSave(state))
+    if ('error' in loaded) throw new Error(loaded.detail)
+    expect(loaded.state.characters.c1!.skillRules).toEqual(characterIn(state, 'c1').skillRules)
+  })
+  it('still loads an older save whose rules carry stray fields (written before the copy)', () => {
+    let state = partyOf(PRIEST)
+    state = play(state, data, { kind: 'setSkillRules', characterId: 'c1', rules: [rule('a', { kind: 'selfHpBelow', percent: 30 }, { kind: 'skill', skillId: HEAL, level: 10 })] })
+    // As an older setSkillRules stored it: the condition and action carry fields of other kinds.
+    const c1 = state.characters.c1!
+    const odd = { ...c1, skillRules: c1.skillRules.map((r) => ({ ...r, when: { ...r.when, status: 'Blessing', junk: [1, 2] }, then: { ...r.then, itemId: 501 } })) } as typeof c1
+    const loaded = parseSave(serializeSave({ ...state, characters: { ...state.characters, c1: odd } }))
+    if ('error' in loaded) throw new Error(loaded.detail)
+    expect(loaded.state.characters.c1!.skillRules[0]!.when).toMatchObject({ kind: 'selfHpBelow', percent: 30 })
+  })
 })
 
