@@ -112,6 +112,8 @@ export type Skill = {
   castTimeFlags?:string[]
   /** After the skill, time before any other skill can be used. */
   afterCastDelay: number[]
+  /** Reference CastDelayFlags (`delaynodex`); absent in older generated bundles. */
+  castDelayFlags?:string[]
   /** After the skill, time before the character can move. */
   afterCastWalkDelay: number[]
   /** Main duration; what it times depends on the skill (the buff, the ground effect). */

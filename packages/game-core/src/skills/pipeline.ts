@@ -61,17 +61,27 @@ export function castMsOf(caster: Combatant, skill: Skill, level: number): number
   const scale = flags.includes('IgnoreDex')?CAST_DEX_SCALE:CAST_DEX_SCALE - caster.stats.dex
   if (scale <= 0) return 0
   let time = ((skillLevel(skill.castTime,level) ?? 0) * scale) / CAST_DEX_SCALE
+  let general=0
   if (caster.kind === 'player') {
     time += (time * modifierExactly(caster.bonuses, 'castTimePercent', skill.id)) / 100
-    const general = (flags.includes('IgnoreItemBonus')?0:modifierExactly(caster.bonuses, 'castTimePercent', 'All')) - (ignoreStatus?0:statusValue(caster,'Poembragi',0) ?? 0)
-    if (general !== 0) time *= Math.fround(1 - Math.fround(-general / 100))
+    general = (flags.includes('IgnoreItemBonus')?0:modifierExactly(caster.bonuses, 'castTimePercent', 'All')) - (ignoreStatus?0:statusValue(caster,'Poembragi',0) ?? 0)
   }
-  if (!ignoreStatus&&hasStatus(caster,'Memorize')) time -= time * 50 / 100
+  if (!ignoreStatus&&memorizeApplies(caster,skill)) time -= time * 50 / 100
+  if (general !== 0) time *= Math.fround(1 - Math.fround(-general / 100))
+  // skill_castfix returns int32 before skill_castfix_sc applies player status modifiers.
+  time=Math.max(Math.trunc(time),0)
+  if(caster.kind==='monster')return time
   const slow=ignoreStatus?undefined:statusValue(caster,'Slowcast',0)
   if (slow !== undefined) time += time * slow / 100
   const suffragium=ignoreStatus?undefined:statusValue(caster,'Suffragium',0)
   if (suffragium !== undefined) time -= time * suffragium / 100
   return Math.max(Math.trunc(time), 0)
+}
+
+/** skill.cpp:10140,10172: only learned player skills consume Foresight; DEX-instant casts return first. */
+function memorizeApplies(caster:Combatant,skill:Skill):boolean {
+  return hasStatus(caster,'Memorize')&&(caster.kind!=='player'||(caster.skills?.[skill.id] ?? 0)>0)&&
+    (skill.castTimeFlags?.includes('IgnoreDex')===true||caster.stats.dex<CAST_DEX_SCALE)
 }
 
 /**
@@ -86,10 +96,13 @@ export function afterCastDelayMs(caster: Combatant, skill: Skill, level: number)
   if (caster.kind === 'monster') return MIN_SKILL_DELAY_MS
   let time = skillLevel(skill.afterCastDelay,level) ?? 0
   if (time < 0) time = -time + caster.attackMotionMs
-  if (caster.kind === 'player') {
-    const change = bonusValue(caster.bonuses, 'skillDelayPercent') - (statusValue(caster,'Poembragi',1) ?? 0)
-    if (change !== 0) time *= Math.fround(1 - Math.fround(Math.min(-change, 100) / 100))
-  }
+  // delaynodex (skill.cpp:10450-10475): IgnoreStatus (2) skips Poem of Bragi, IgnoreItemBonus (4) skips bDelayRate.
+  // IgnoreDex (1) only matters with delay_dependon_dex/agi, both off (conf/battle/skill.conf:20-21). No pre-renewal
+  // item has bSkillDelay, so that bonus has no home.
+  const flags=skill.castDelayFlags ?? []
+  const change = (flags.includes('IgnoreItemBonus')||caster.kind!=='player'?0:bonusValue(caster.bonuses, 'skillDelayPercent')) -
+    (flags.includes('IgnoreStatus')?0:statusValue(caster,'Poembragi',1) ?? 0)
+  if (change !== 0) time *= Math.fround(1 - Math.fround(Math.min(-change, 100) / 100))
   return Math.max(Math.trunc(time), 0)
 }
 
@@ -245,10 +258,11 @@ export function beginSkill(step: FightStep, caster: Combatant, character: Charac
   const castMs = castMsOf(caster, skill, action.level)
   const cast:PendingCast = { skillId: skill.id, level: action.level, targetId, startedAtMs: step.atMs, defenseReduction:skill.castDefenseReduction,...(action.selectedSkillId===undefined?{}:{selectedSkillId:action.selectedSkillId}) }
   runSkillHandler(step,skill.id,()=>visitStatusHandlers(caster,(handler,status,name)=>handler.onCastStart?.({step,self:caster,status,name},skill)))
-  // The reference consumes these at cast start even if the eventual cast is interrupted.
-  endStatuses(step,caster,['Suffragium'])
+  // The reference consumes these at cast start even if the eventual cast is interrupted; skill_castfix_sc returns
+  // before Suffragium for monsters (skill.cpp:10210-10228).
+  if(caster.kind!=='monster')endStatuses(step,caster,['Suffragium'])
   const memorize=Object.entries(caster.statuses).find(([name])=>name.toLowerCase()==='memorize')
-  if(memorize!==undefined){
+  if(memorize!==undefined&&memorizeApplies(caster,skill)){
     const [name,status]=memorize,left=(status.vals?.[0] ?? 0)-1
     if(left<=0) endStatuses(step,caster,[name])
     else caster.statuses={...caster.statuses,[name]:{...status,vals:[left,...(status.vals?.slice(1) ?? [])]}}

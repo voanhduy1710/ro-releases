@@ -24,6 +24,33 @@ function fixture(name:string, level=1) {
 }
 
 describe('stage 5 skill pipeline',()=>{
+  it('truncates castfix before player-only Slowcast/Suffragium (skill.cpp:10194-10226)',()=>{
+    const f=fixture('MG_FIREBOLT')
+    const skill={...f.skill,castTime:[101]}
+    f.player.stats.dex=75
+    f.player.statuses={Slowcast:{level:1,endsAtMs:10000,vals:[100]}}
+    expect(castMsOf(f.player,skill,1)).toBe(100)
+    expect(castMsOf({...f.player,kind:'monster'},skill,1)).toBe(50)
+  })
+  it('Memorize ignores item-granted casts and DEX-instant casts, but counts IgnoreStatus learned casts (:10140,10172)',()=>{
+    const f=fixture('MG_FIREBOLT')
+    f.player.statuses={Memorize:{level:1,endsAtMs:10000,vals:[5]}}
+    f.character.skills={};f.player.skills={}
+    f.player.bonuses={...emptyBonusSet(),grantedSkills:{[f.skill.id]:1}}
+    f.player.stats.dex=75
+    expect(castMsOf(f.player,{...f.skill,castTime:[1000]},1)).toBe(500)
+    beginSkill(f.step,f.player,f.character,f.action)
+    expect(f.player.statuses.Memorize?.vals).toEqual([5])
+    delete f.player.casting
+    f.character.skills={[f.skill.id]:1};f.player.skills=f.character.skills
+    f.player.stats.dex=150
+    beginSkill(f.step,f.player,f.character,f.action)
+    expect(f.player.statuses.Memorize?.vals).toEqual([5])
+    f.player.stats.dex=75
+    f.player.cooldowns={}
+    beginSkill(f.step,f.player,f.character,f.action)
+    expect(f.player.statuses.Memorize?.vals).toEqual([4])
+  })
   it('lets an area skill select and reveal the sole hidden enemy, while a bolt cannot',()=>{
     const f=fixture('MG_FIREBALL')
     f.monster.statuses={Hiding:{endsAtMs:5000,level:1}}
@@ -159,11 +186,23 @@ describe('stage 5 skill pipeline',()=>{
     player.stats.dex=75
     player.bonuses={untranslated:[],main:{keyed:{castTimePercent:{All:-10}}}}
     player.statuses={Poembragi:{endsAtMs:10000,level:1,vals:[20,40]},Suffragium:{endsAtMs:10000,level:1,vals:[15]}}
-    expect(castMsOf(player,gust,10)).toBe(4462)
+    // float(1 - float(.30)) * 7500 truncates to 5249 before Suffragium: trunc(5249*.85)=4461.
+    expect(castMsOf(player,gust,10)).toBe(4461)
     expect(afterCastDelayMs(player,gust,10)).toBe(3000)
     player.statuses={...player.statuses,Poembragi:{endsAtMs:10000,level:1,vals:[100,100]}}
     // max((int32)time, 0) (skill.cpp:10493): a full reduction leaves no delay; 100 ms is the cast-start floor.
     expect(afterCastDelayMs(player,gust,10)).toBe(0)
+  })
+  it('CastDelayFlags IgnoreStatus skips Bragi and IgnoreItemBonus skips bDelayRate (skill.cpp:10450-10475)',()=>{
+    const {player,step}=statusFight()
+    const gust=step.data.skillByName('WZ_STORMGUST')!
+    player.bonuses={untranslated:[],main:{totals:{skillDelayPercent:-10}}}
+    player.statuses={Poembragi:{endsAtMs:10000,level:1,vals:[20,40]}}
+    // 5000 * float(1 - .50) = 2500 with both; without Bragi float(1 - .1f) = 0.89999998 so 4499; without gear 3000.
+    expect(afterCastDelayMs(player,gust,10)).toBe(2500)
+    expect(afterCastDelayMs(player,{...gust,castDelayFlags:['IgnoreStatus']},10)).toBe(4499)
+    expect(afterCastDelayMs(player,{...gust,castDelayFlags:['IgnoreItemBonus']},10)).toBe(3000)
+    expect(afterCastDelayMs(player,{...gust,castDelayFlags:['IgnoreStatus','IgnoreItemBonus']},10)).toBe(5000)
   })
   it('gives monsters a fixed 100 ms delay and adds a negative delay to the attack motion (skill.cpp:10392-10397, review H3)',()=>{
     const {player,step}=statusFight()
@@ -189,6 +228,14 @@ describe('stage 5 skill pipeline',()=>{
     expect(f.player.statuses.Memorize!.vals).toEqual([1])
     beginSkill(f.step,f.player,f.character,f.action)
     expect(f.player.statuses.Memorize).toBeUndefined()
+  })
+  it('leaves a monster caster Suffragium in place, as skill_castfix_sc returns first for monsters (skill.cpp:10210)',()=>{
+    const f=fixture('MG_FIREBOLT')
+    f.monster.statuses={Suffragium:{endsAtMs:10000,level:1,vals:[15]}}
+    f.monster.skills={[f.skill.id]:1};f.monster.sp=f.monster.maxSp=1000
+    beginSkill(f.step,f.monster,f.character,f.action)
+    expect(f.monster.casting?.skillId).toBe(f.skill.id)
+    expect(f.monster.statuses.Suffragium).toBeDefined()
   })
   it('passes over unusable rules and advances through ten minutes even when incapacitated',()=>{
     const f=fixture('MG_SAFETYWALL')

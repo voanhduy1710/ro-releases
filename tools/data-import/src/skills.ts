@@ -60,6 +60,7 @@ function toSkill(row: YamlRow, report: Report, items: NameIndex): Skill {
     castTime: levels(row, 'CastTime', 'Time'),
     castTimeFlags: enabledKeys(row,'CastTimeFlags'),
     afterCastDelay: levels(row, 'AfterCastActDelay', 'Time'),
+    castDelayFlags: enabledKeys(row,'CastDelayFlags'),
     afterCastWalkDelay: levels(row, 'AfterCastWalkDelay', 'Time'),
     duration1: levels(row, 'Duration1', 'Time'),
     duration2: levels(row, 'Duration2', 'Time'),
