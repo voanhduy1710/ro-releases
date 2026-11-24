@@ -288,7 +288,7 @@ function hitCountOf(ctx: SkillContext): number {
 }
 
 function reportDamage(ctx: SkillContext, target: Combatant, hit: boolean, damage: number): void {
-  hurt(ctx.step, ctx.caster, target, damage)
+  hurt(ctx.step, ctx.caster, target, damage, true)
   ctx.emit({
     kind: 'skillDamage',
     atMs: ctx.nowMs,
