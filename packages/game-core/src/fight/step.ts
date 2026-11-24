@@ -24,7 +24,7 @@ import type { IncomingHit } from '../statuses/registry.ts'
 import { endStatuses } from './status-changes.ts'
 import type { FightStep, FightWorld } from './world.ts'
 import {disableSkill} from '../skills/failure.ts'
-import {visitNormalAttackHandlers,visitAttackReplacements} from '../statuses/registry.ts'
+import {noStatuses,visitNormalAttackHandlers,visitAttackReplacements} from '../statuses/registry.ts'
 import {runAttackReplacements,runNormalHitEffects} from '../skills/passives.ts'
 
 export type StepOptions = {
@@ -284,9 +284,10 @@ function useItem(step: FightStep, world: FightWorld, actor: Combatant, character
 }
 
 function normalAttack(step: FightStep, actor: Combatant, target: Combatant): void {
-  endStatuses(step,actor,['Cloaking','Chasewalk'])
+  // Fighters without statuses skip the status visits (the common case: this runs on every swing).
+  if(!noStatuses(actor.statuses)) endStatuses(step,actor,['Cloaking','Chasewalk'])
   let intercepted=false
-  visitNormalAttackHandlers(target,(handler,status,name)=>{
+  if(!noStatuses(target.statuses)) visitNormalAttackHandlers(target,(handler,status,name)=>{
     if(!intercepted) intercepted=handler.onNormalAttack?.({step,self:target,name,status},actor)===true
   })
   if(intercepted){
@@ -296,7 +297,7 @@ function normalAttack(step: FightStep, actor: Combatant, target: Combatant): voi
   // ref: battle.cpp:7267-7285: Triple Attack is rolled after the target's interceptions and before Sacrifice.
   if(runAttackReplacements(step,actor,target)) return
   let replaced=false
-  visitAttackReplacements(actor,(handler,status,name)=>{if(!replaced)replaced=handler.replaceNormalAttack?.({step,self:actor,name,status},target)===true})
+  if(!noStatuses(actor.statuses)) visitAttackReplacements(actor,(handler,status,name)=>{if(!replaced)replaced=handler.replaceNormalAttack?.({step,self:actor,name,status},target)===true})
   if(replaced)return
   const attack = resolveNormalAttack(actor, target, step.rng, step.data)
   const plant=target.mobId===null?undefined:step.data.mob(target.mobId)?.immunities

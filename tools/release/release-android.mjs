@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { apk, fail, mobile, root, run } from './shared.mjs'
+import { apk, fail, mobile, releaseFeed, root, run } from './shared.mjs'
 
 try {
   const [version, ...args] = process.argv.slice(2)
@@ -13,7 +13,7 @@ try {
     if (args[i] !== '--publish' && args[i] !== '--dry-run') throw new Error('Unknown release option')
   }
   if (dryRun) {
-    console.log(`Release ${version}; publish: ${publish}\nCheck clean tree; prepare version; pnpm typecheck; pnpm test; build-android.mjs${publish ? '; verify existing tag; gh release create --verify-tag' : '; report APK (no publish)'}`)
+    console.log(`Release ${version}; publish: ${publish}\nCheck clean tree; prepare version; pnpm typecheck; pnpm test; build-android.mjs${publish ? `; verify the local tag is HEAD; gh release create --repo ${releaseFeed.owner}/${releaseFeed.repo}` : '; report APK (no publish)'}`)
   } else {
     if (run('git', ['status', '--porcelain'], { stdio: 'pipe' })) throw new Error('Release requires a clean working tree, including untracked files')
     const configFile = path.join(mobile, 'app.json')
@@ -36,7 +36,8 @@ try {
     run('pnpm', ['typecheck'])
     run('pnpm', ['test'])
     run(process.execPath, [path.join(root, 'tools/release/build-android.mjs')])
-    if (publish) run('gh', ['release', 'create', `v${version}`, apk, '--verify-tag', '--notes-file', path.resolve(root, notesFile)])
+    // Published to the releases-only repository (the source tag was checked above; that repository has no code).
+    if (publish) run('gh', ['release', 'create', `v${version}`, apk, '--repo', `${releaseFeed.owner}/${releaseFeed.repo}`, '--title', `v${version}`, '--notes-file', path.resolve(root, notesFile)])
     else console.log('APK prepared. Commit the version, tag and push it yourself when ready; publication needs --publish --notes-file. This script never pushes.')
   }
 } catch (error) { fail(error) }

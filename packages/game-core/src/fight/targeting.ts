@@ -35,9 +35,14 @@ export function targetOf(enc: Encounter, monster: Combatant): Combatant | null {
  * target (`targetOf`).
  */
 export function pickTarget(enc: Encounter, attacker: Combatant, data?: GameData, area = false): Combatant | null {
+  return targetFrom(enc, attacker, isOnPlayerSide(enc, attacker), data, area)
+}
+
+/** `pickTarget` for a caller that knows the attacker's side. */
+function targetFrom(enc: Encounter, attacker: Combatant, playerSide: boolean, data: GameData | undefined, area: boolean): Combatant | null {
   // Stage 5 (skills/hiding.ts): a hidden fighter or the one who charmed a monster cannot be attacked; the party then
   // attacks the next monster it can, and a monster whose target hid goes for the first player it can attack.
-  if (isOnPlayerSide(enc, attacker)) {
+  if (playerSide) {
     const focus = focusFighter(enc)
     if (focus === null || targetable(enc, attacker, focus, area, data)) return focus
     for (const monster of enc.monsters) {
@@ -78,11 +83,11 @@ export function countAttackers(enc: Encounter, data: GameData, atMs: number = en
   countSide(enc, enc.monsters, data, atMs, true)
 }
 
-/** `walks`: the side whose fighters walk to their targets (the monsters, fight/approach.ts). */
+/** `walks`: the monsters' side (they walk to their targets, fight/approach.ts); the other is the players'. */
 function countSide(enc: Encounter, side: readonly Combatant[], data: GameData, atMs: number, walks: boolean): void {
   for (const attacker of side) {
     if (attacker.hp <= 0 || !canAttack(attacker, data) || !hasArrived(attacker, atMs)) continue
-    const target = pickTarget(enc, attacker, data)
+    const target = targetFrom(enc, attacker, !walks, data, false)
     if (target === null) continue
     if (walks && !arrived(enc, attacker, atMs, data)) continue
     target.attackersCount++

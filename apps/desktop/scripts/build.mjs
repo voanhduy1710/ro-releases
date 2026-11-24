@@ -6,6 +6,8 @@
 // has no node_modules), so it gets a `require` made with createRequire for that code's own require calls.
 // The update token: secrets/update-token.txt (git-ignored) at the repo root, read now and written into main.js;
 // without the file the build has no token and its updater stays off ("no update token in this build").
+// Devtools: a packaged exe refuses --remote-debugging-port and other devtools switches (src/devtools-guard.ts)
+// unless this build runs with RO_IDLE_ALLOW_DEVTOOLS=1, which puts __RO_IDLE_ALLOW_DEVTOOLS__ = true into main.js.
 // Usage: node scripts/build.mjs [--outdir=<folder>]   (default: dist)
 import { build } from 'esbuild'
 import { readFileSync } from 'node:fs'
@@ -40,7 +42,10 @@ await Promise.all([
     outfile: path.join(outdir, 'main.js'),
     format: 'esm',
     banner: { js: "import { createRequire as __roIdleCreateRequire } from 'node:module'; const require = __roIdleCreateRequire(import.meta.url);" },
-    define: { __RO_IDLE_UPDATE_TOKEN__: JSON.stringify(readToken()) }
+    define: {
+      __RO_IDLE_UPDATE_TOKEN__: JSON.stringify(readToken()),
+      __RO_IDLE_ALLOW_DEVTOOLS__: JSON.stringify(process.env.RO_IDLE_ALLOW_DEVTOOLS === '1')
+    }
   }),
   build({ ...common, entryPoints: ['src/preload.ts'], outfile: path.join(outdir, 'preload.js'), format: 'cjs' })
 ])

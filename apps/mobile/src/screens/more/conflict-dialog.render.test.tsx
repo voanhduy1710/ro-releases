@@ -1,0 +1,125 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { CURRENT_SAVE_VERSION, createNewGame, serializeSave } from '@ro-idle/game-core'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createFakeOnlineServer } from '../../online/fake-backend.ts'
+import { createOnlineSave, createOnlineStatus, type OnlineSave } from '../../online/online-save.ts'
+import type { OnlineLink } from '../../save/envelope.ts'
+
+vi.mock('../../ui/art.tsx', async () => ({ ...(await vi.importActual('../../ui/art.tsx')), useBoxSize: () => ({ size: { width: 200, height: 20 }, onLayout: () => {} }) }))
+// react-native-web's Modal keeps a closed popup on screen until a CSS fade ends, which happy-dom never ends: a popup
+// here is its title, text and buttons while visible, nothing when not.
+vi.mock('../../ui/Popup.tsx', async () => {
+  const { createElement: h } = await import('react')
+  type Button = { label: string; onPress: () => void; disabled?: boolean }
+  return {
+    Popup: (props: { visible: boolean; title?: string; buttons?: Button[]; children?: unknown }) =>
+      props.visible
+        ? h(
+            'div',
+            null,
+            h('div', null, props.title),
+            props.children as never,
+            ...(props.buttons ?? []).map((b) => h('button', { key: b.label, disabled: b.disabled, onClick: b.onPress }, b.label))
+          )
+        : null
+  }
+})
+
+import { OnlineOfferDialog } from './ConflictDialog.tsx'
+import { OnlineSaveSection } from './OnlineSaveSection.tsx'
+
+afterEach(cleanup)
+
+const EMAIL = 'owner@example.com'
+const ACCOUNT = `user-${EMAIL}`
+
+/**
+ * A signed-in device that descends from revision 2, while the server holds revision 5 made on the exe: the
+ * situation both dialogs are for (review M8).
+ */
+async function twoDevices(): Promise<{ online: OnlineSave; server: ReturnType<typeof createFakeOnlineServer>; replaced: OnlineLink[] }> {
+  const server = createFakeOnlineServer()
+  server.put(EMAIL, { save: serializeSave(createNewGame(2)), saveVersion: CURRENT_SAVE_VERSION, revision: 5, updatedAtMs: server.nowMs - 60_000, device: 'exe' })
+  const state = createNewGame(1)
+  let link: OnlineLink | null = { account: ACCOUNT, baseRevision: 2, unanswered: null }
+  const replaced: OnlineLink[] = []
+  const online = createOnlineSave({
+    backend: server.client({ signedInAs: EMAIL }),
+    local: {
+      onlineLink: () => link,
+      setOnlineLink: async (next) => void (link = next),
+      replaceWithOnline: async (_state, next) => {
+        link = next
+        replaced.push(next)
+        return { ok: true }
+      }
+    },
+    getState: () => state,
+    heldBy: () => null,
+    catchUp: () => {},
+    appSaveVersion: CURRENT_SAVE_VERSION,
+    appVersion: '1.0.0',
+    device: 'phone',
+    nowMs: () => Date.now(),
+    status: createOnlineStatus(true),
+    log: () => {}
+  })
+  await online.init()
+  return { online, server, replaced }
+}
+
+describe('Replace dialog (Save online over another device’s save)', () => {
+  it('asks first; Cancel uploads nothing; Replace uploads over the revision shown', async () => {
+    const { online, server } = await twoDevices()
+    online.dismissOffer()
+    render(<OnlineSaveSection online={online} />)
+    expect(screen.queryByText('Replace the online save?')).toBeNull()
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('online-save'))
+    })
+    expect(screen.getByText('Replace the online save?')).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByText('Cancel'))
+    })
+    expect(screen.queryByText('Replace the online save?')).toBeNull()
+    expect(server.rows.get(EMAIL)!.meta.revision).toBe(5)
+    expect(server.rows.get(EMAIL)!.meta.device).toBe('exe')
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('online-save'))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByText('Replace'))
+    })
+    expect(screen.queryByText('Replace the online save?')).toBeNull()
+    expect(server.rows.get(EMAIL)!.meta.revision).toBeGreaterThan(5)
+    expect(server.rows.get(EMAIL)!.meta.device).toBe('phone')
+  })
+})
+
+describe('Offer dialog at the start (a newer online save)', () => {
+  it("“Keep this device's” closes it and uploads nothing", async () => {
+    const { online, server } = await twoDevices()
+    render(<OnlineOfferDialog online={online} />)
+    expect(screen.getByText('Online save')).toBeTruthy()
+    const uploadsBefore = server.requests.filter((name) => name === 'uploadSave').length
+    await act(async () => {
+      fireEvent.click(screen.getByText("Keep this device's"))
+    })
+    expect(screen.queryByText("Keep this device's")).toBeNull()
+    expect(server.requests.filter((name) => name === 'uploadSave').length).toBe(uploadsBefore)
+    expect(server.rows.get(EMAIL)!.meta.revision).toBe(5)
+  })
+
+  it('“Load online save” replaces this device’s game with revision 5 and closes', async () => {
+    const { online, replaced } = await twoDevices()
+    render(<OnlineOfferDialog online={online} />)
+    await act(async () => {
+      fireEvent.click(screen.getByText('Load online save'))
+    })
+    expect(replaced).toEqual([{ account: ACCOUNT, baseRevision: 5, unanswered: null }])
+    expect(screen.queryByText('Load online save')).toBeNull()
+  })
+})

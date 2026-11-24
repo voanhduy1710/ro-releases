@@ -57,7 +57,7 @@ const autoUpload = createAutoUpload({
 })
 
 /**
- * The last upload before the exe quits (at most 5 s; the shell itself waits at most 3 s for the whole flush).
+ * The last upload before the exe quits (at most 2 s, inside the shell's 3 s for the whole flush).
  * Registered with the exe's quit flush below; exported for any other quit path.
  */
 export function flushOnline(): Promise<void> {

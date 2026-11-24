@@ -248,7 +248,6 @@ describe('Review Focus 5: wrong password, signed-out session, paused project', (
   it('each gives its own message, the game keeps running and the local save is untouched', async () => {
     const server = serverAt(1)
     const a = await device(server, 'phone', { signedIn: false })
-    const files = new Map(a.fake.files)
     const messages: string[] = []
 
     const wrong = await a.online.signIn(EMAIL, 'not the password')
@@ -275,7 +274,9 @@ describe('Review Focus 5: wrong password, signed-out session, paused project', (
     expect(pausedLoad.kind === 'failed' && pausedLoad.message).toContain('paused')
 
     expect(new Set(messages).size).toBe(3)
-    expect(a.fake.files).toEqual(files)
+    // The save file still holds the same game (it is rewritten only to keep the fingerprint of the upload sent).
+    const kept = readEnvelope(a.fake.files.get(SAVE_FILES.current)!)
+    expect('envelope' in kept && kept.envelope.save).toBe(serializeSave(a.state()))
     // Play goes on.
     const clock = a.state().clockMs
     a.play(1_000)
@@ -420,6 +421,81 @@ describe('the online link: account, imports, restarts', () => {
     expect(again.status().autoPaused).toBeNull()
     expect(again.base()).toBe(4)
     expect(again.local.onlineLink()!.unanswered).toBeNull()
+  })
+
+  it('the exe killed while its upload waits: the next start offers nothing and automatic upload goes on (review M3)', async () => {
+    const server = serverAt(2)
+    const fake = createFakeStorage()
+    const a = await device(server, 'exe', { fake })
+    await a.setBase(2)
+    a.play()
+    server.hangNextResponse()
+    void a.online.autoUpload()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(server.rows.get(EMAIL)!.meta.revision).toBe(3)
+
+    // Restart on the same files: the online save is this device's own upload, not a newer one from elsewhere.
+    const again = await device(server, 'exe', { fake })
+    expect(again.status().offer).toBeNull()
+    expect(again.base()).toBe(3)
+    expect(again.local.onlineLink()!.unanswered).toBeNull()
+    again.play()
+    await again.online.autoUpload()
+    expect(again.status().autoPaused).toBeNull()
+    expect(again.base()).toBe(4)
+  })
+
+  it('a 5xx that came after the server committed is not a conflict at the next start (review M3)', async () => {
+    const server = serverAt(2)
+    const fake = createFakeStorage()
+    const a = await device(server, 'exe', { fake })
+    await a.setBase(2)
+    a.play()
+    server.dropNextResponse('other')
+    await a.online.autoUpload()
+    expect(server.rows.get(EMAIL)!.meta.revision).toBe(3)
+    expect(a.base()).toBe(2)
+
+    const again = await device(server, 'exe', { fake })
+    expect(again.status().offer).toBeNull()
+    expect(again.base()).toBe(3)
+  })
+
+  it('an upload sent after a lost answer that itself commits is still recognised (review M3)', async () => {
+    const server = serverAt(2)
+    const fake = createFakeStorage()
+    const a = await device(server, 'phone', { fake })
+    await a.setBase(2)
+    a.play()
+    // The first upload never arrives (refused before the server), the second commits and its answer is lost.
+    server.failNext('offline')
+    await a.online.autoUpload()
+    a.play()
+    server.dropNextResponse()
+    await a.online.autoUpload()
+    expect(server.rows.get(EMAIL)!.meta.revision).toBe(3)
+
+    const again = await device(server, 'phone', { fake })
+    expect(again.status().offer).toBeNull()
+    expect(again.base()).toBe(3)
+  })
+
+  it('a stored link that fails to write after a good upload still gives no conflict at the next start (review L6)', async () => {
+    const server = serverAt(2)
+    const fake = createFakeStorage()
+    const a = await device(server, 'phone', { fake })
+    await a.setBase(2)
+    a.play()
+    let writes = 0
+    // Let the write before the upload through, refuse every write after it (the one after the answer).
+    fake.setFaults((call) => (call.kind === 'write' && ++writes > 1 ? 'refuse' : null))
+    await a.online.autoUpload()
+    expect(server.rows.get(EMAIL)!.meta.revision).toBe(3)
+    fake.setFaults(() => null)
+
+    const again = await device(server, 'phone', { fake })
+    expect(again.status().offer).toBeNull()
+    expect(again.base()).toBe(3)
   })
 
   it('a download stamps the local save with the gap still to make up, and uploads wait while it is owed (L4)', async () => {

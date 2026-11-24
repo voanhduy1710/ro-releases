@@ -102,6 +102,25 @@ export interface OnlineSave {
 
 const NOT_SET_UP = 'Online save is not set up in this build.'
 
+/**
+ * The fingerprints of uploads sent whose answer has not come, kept in `OnlineLink.unanswered` as one text, space
+ * separated, the last `MAX_PENDING` (an upload sent after a lost answer may itself be the one that commits).
+ */
+const MAX_PENDING = 3
+const pendingList = (kept: string | null): string[] => (kept === null ? [] : kept.split(' ').filter((one) => one !== ''))
+function withPending(kept: string | null, added: string): string {
+  const list = pendingList(kept).filter((one) => one !== added)
+  list.push(added)
+  return list.slice(-MAX_PENDING).join(' ')
+}
+
+/** True for a local write that says it failed (`SaveResult` `{ kind: 'failed' }`, or `{ ok: false }`). */
+function isFailedWrite(result: unknown): boolean {
+  if (typeof result !== 'object' || result === null) return false
+  const value = result as { kind?: unknown; ok?: unknown }
+  return value.kind === 'failed' || value.ok === false
+}
+
 /** Online save: upload, download, the automatic upload and the offer at the start, on top of an `OnlineBackend`. */
 export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
   const { status, backend, local } = deps
@@ -136,7 +155,10 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
   }
 
   async function succeeded(revision: number, uploadedAtMs: number, summary: SaveSummary): Promise<UploadOutcome> {
-    await local.setOnlineLink({ account: account()!, baseRevision: revision, unanswered: null })
+    // If this write fails, the fingerprint written before the upload stays, so the next start still knows the
+    // revision for this device's own (`adoptOwnUpload`) instead of offering it as another device's (review L6).
+    const written = await local.setOnlineLink({ account: account()!, baseRevision: revision, unanswered: null })
+    if (isFailedWrite(written)) deps.log(`online save: revision ${revision} uploaded, but the local link was not written`)
     set({
       lastUploadAtMs: uploadedAtMs,
       remote: {
@@ -154,6 +176,18 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
     return { kind: 'uploaded', revision }
   }
 
+  /**
+   * True when the online save is this device's own last upload whose answer never came (its text matches the
+   * fingerprint kept before sending): the device then descends from that revision, and the fingerprint is cleared.
+   */
+  async function adoptOwnUpload(row: { save: string; meta: OnlineMeta }): Promise<boolean> {
+    const kept = link()
+    if (kept === null || !pendingList(kept.unanswered).includes(fingerprint(row.save))) return false
+    deps.log(`an unanswered upload had arrived as revision ${row.meta.revision}`)
+    await local.setOnlineLink({ account: kept.account, baseRevision: row.meta.revision, unanswered: null })
+    return true
+  }
+
   async function upload(trigger: 'auto' | 'manualSave', force?: { overwriteRevision: number }): Promise<UploadOutcome> {
     if (backend === null) return { kind: 'failed', message: NOT_SET_UP }
     const held = deps.heldBy()
@@ -165,15 +199,17 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
       const state = deps.getState()
       const text = serializeSave(state)
       const summary = saveSummary(state)
+      // Kept with the save BEFORE sending: if the answer is lost, the app is closed or killed while it waits, or a
+      // 5xx comes after the server committed, the next try or the next start can tell this upload from another
+      // device's (review M3). Cleared when the upload's answer arrives.
+      const pending = withPending(link()?.unanswered ?? null, fingerprint(text))
+      if (pending !== (link()?.unanswered ?? null)) await local.setOnlineLink({ account: account()!, baseRevision: baseRevision(), unanswered: pending })
       const result = await backend.uploadSave(
         { save: text, saveVersion: deps.appSaveVersion, gameClockMs: state.clockMs, device: deps.device, appVersion: deps.appVersion, summary },
         expected
       )
       if (result.ok) return succeeded(result.value.revision, deps.nowMs(), summary)
       const { error } = result
-      // The answer never came: the server may hold this upload. Its fingerprint is kept with the save, so that the
-      // next try (even after a restart) can tell it from another device's.
-      if (error.kind === 'offline') await local.setOnlineLink({ account: account()!, baseRevision: baseRevision(), unanswered: fingerprint(text) })
       if (error.kind === 'older_format') {
         set({ statusLine: UPDATE_FIRST, ...(trigger === 'auto' && { autoPaused: `Automatic online save is paused. ${UPDATE_FIRST}` }) })
         return { kind: 'failed', message: UPDATE_FIRST }
@@ -185,11 +221,8 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
       if (!fresh.ok) return { kind: 'failed', message: failed(fresh.error, 'online save') }
       const row = fresh.value.row
       set({ remote: row?.meta ?? null })
-      const unanswered = link()?.unanswered ?? null
-      if (row !== null && unanswered !== null && fingerprint(row.save) === unanswered) {
+      if (row !== null && (await adoptOwnUpload(row))) {
         // An earlier upload whose answer was lost did arrive: that revision is ours. Upload what is new since.
-        deps.log(`an unanswered upload had arrived as revision ${row.meta.revision}`)
-        await local.setOnlineLink({ account: account()!, baseRevision: row.meta.revision, unanswered: null })
         expected = row.meta.revision
         continue
       }
@@ -254,6 +287,8 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
     }
     const row = fresh.value.row
     set({ remote: row?.meta ?? null })
+    // This device's own upload whose answer never came (closed, killed, a 5xx after the commit) is not "newer".
+    if (row !== null) await adoptOwnUpload(row)
     const decision = decideSync({ baseRevision: baseRevision(), remote: row?.meta ?? null, appSaveVersion: deps.appSaveVersion, trigger: 'start' })
     if (decision === 'offerDownload' && row !== null) set({ offer: { remote: row.meta, local: saveSummary(deps.getState()) } })
     if (decision === 'blockedNewerFormat') set({ statusLine: UPDATE_FIRST, autoPaused: `Automatic online save is paused. ${UPDATE_FIRST}` })

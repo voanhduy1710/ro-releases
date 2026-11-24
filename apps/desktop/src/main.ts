@@ -19,6 +19,7 @@ import {
   validateSaveRename,
   validateSaveWrite
 } from './ipc.ts'
+import { devtoolsAllowed, devtoolsDecision } from './devtools-guard.ts'
 import { createQuitFlow } from './quit-flow.ts'
 import { readSave, removeSave, removeStaleTemps, renameSave, writeSave } from './save-files.ts'
 import {
@@ -38,6 +39,21 @@ const FLUSH_LIMIT_MS = 3000
 // that file is missing). It is in the packaged app only, never in git.
 declare const __RO_IDLE_UPDATE_TOKEN__: string
 const UPDATE_TOKEN = typeof __RO_IDLE_UPDATE_TOKEN__ === 'string' ? __RO_IDLE_UPDATE_TOKEN__ : ''
+
+// True only in a build made with RO_IDLE_ALLOW_DEVTOOLS=1 (scripts/build.mjs). A normal packaged exe refuses every
+// remote-debugging / devtools switch and has devtools off (devtools-guard.ts).
+declare const __RO_IDLE_ALLOW_DEVTOOLS__: boolean
+const BUILT_WITH_DEVTOOLS = typeof __RO_IDLE_ALLOW_DEVTOOLS__ === 'boolean' ? __RO_IDLE_ALLOW_DEVTOOLS__ : false
+const DEVTOOLS = devtoolsAllowed({ isPackaged: app.isPackaged, builtWithDevtools: BUILT_WITH_DEVTOOLS })
+const devtoolsStart = devtoolsDecision({ isPackaged: app.isPackaged, builtWithDevtools: BUILT_WITH_DEVTOOLS, argv: process.argv })
+if (devtoolsStart.kind === 'refuse') {
+  // Chromium may already listen on the debugging port; leave at once, before any window or save is touched.
+  console.error(`[ro-idle] refusing to start: ${devtoolsStart.switches.map((name) => `--${name}`).join(', ')} is not allowed in this build`)
+  for (const name of devtoolsStart.switches) app.commandLine.removeSwitch(name)
+  app.exit(3)
+  // app.exit returns; stop here so no later top-level code (paths, the single-instance lock, start) runs.
+  process.exit(3)
+}
 
 // The page plays on once a second while the window is minimised (apps/mobile hidden-ticker.ts). Chromium would
 // slow a long-hidden page's timers to once a minute; the game copes, but every second keeps it smooth.
@@ -151,7 +167,7 @@ async function start(): Promise<void> {
     autoUpdater: () => electronUpdater.autoUpdater as unknown as AutoUpdaterLike,
     token: UPDATE_TOKEN,
     isPackaged: app.isPackaged,
-    feed: { owner: 'voanhduy1710', repo: 'ro-mobile-game' },
+    feed: { owner: 'voanhduy1710', repo: 'ro-idle-releases' },
     // Saves, then lets the coming quit (quitAndInstall's) through at once: no second flush racing the installer.
     flush: async () => {
       await flushPage()
@@ -229,7 +245,8 @@ async function start(): Promise<void> {
       preload: path.join(import.meta.dirname, 'preload.js'),
       contextIsolation: true,
       sandbox: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      devTools: DEVTOOLS
     }
   })
   // Order matters (see windowAspectRatio): remove the menu, set the content size, measure the frame, set the ratio,

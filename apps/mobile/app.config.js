@@ -9,7 +9,7 @@ function configureApp(config, { readToken, env }) {
     extra: {
       ...config.extra,
       updateOwner: env.ROIDLE_UPDATE_OWNER || 'voanhduy1710',
-      updateRepo: env.ROIDLE_UPDATE_REPO || 'ro-mobile-game',
+      updateRepo: env.ROIDLE_UPDATE_REPO || 'ro-idle-releases',
       // Web exports have no APK installer and must not expose the private repository's token.
       updateToken: env.ROIDLE_WEB_BUILD === 'true' ? '' : token
     }

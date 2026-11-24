@@ -186,9 +186,11 @@ describe('attackers and damage records', () => {
     const monster = encounter.monsters[0] as Combatant
     const player = encounter.players[0] as Combatant
     expect(encounter.damageBy.m1?.c1).toBe(monster.maxHp - monster.hp)
-    expect((encounter.tankedBy.m1?.c1 ?? 0) + (encounter.tankedBy.m2?.c1 ?? 0)).toBe(player.maxHp - player.hp)
+    // Only a monster's normal attacks are logged as tanking (status.cpp:1671); its skills' damage is lost HP all the same.
     const skills = events.filter((e) => e.kind === 'skillDamage' && e.sourceId === 'm1' && e.targetId === 'c1')
-    const shown = attacksOf(events, 'm1').reduce((sum, a) => sum + a.damage, 0) + skills.reduce((sum, e) => sum + (e.kind === 'skillDamage' ? e.damage : 0), 0)
-    expect(encounter.tankedBy.m1?.c1).toBe(shown)
+    const bySkills = skills.reduce((sum, e) => sum + (e.kind === 'skillDamage' ? e.damage : 0), 0)
+    expect(bySkills).toBeGreaterThan(0)
+    expect((encounter.tankedBy.m1?.c1 ?? 0) + (encounter.tankedBy.m2?.c1 ?? 0) + bySkills).toBe(player.maxHp - player.hp)
+    expect(encounter.tankedBy.m1?.c1).toBe(attacksOf(events, 'm1').reduce((sum, a) => sum + a.damage, 0))
   })
 })

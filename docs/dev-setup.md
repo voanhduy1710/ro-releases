@@ -17,10 +17,10 @@ if key creation fails, keep the saved credentials and inspect/recover the interr
 Back up `secrets/ro-idle-release.keystore` and `secrets/android-signing.env` securely. Losing the key prevents
 updating an installed app. Never add keys, passwords, tokens, generated native projects or client art to git.
 
-Put a fine-grained read-only GitHub token with access to repository contents/releases into
-`secrets/update-token.txt`. The native build bundles this token in Expo extras as the contract specifies;
-use a token with only read access to this private repository. Defaults target `voanhduy1710/ro-mobile-game`,
-observed from this checkout's Git remote. Override with `ROIDLE_UPDATE_OWNER` / `ROIDLE_UPDATE_REPO` for another
+Put a fine-grained read-only GitHub token into `secrets/update-token.txt`, scoped to the **releases-only**
+repository `voanhduy1710/ro-idle-releases` (no code in it), never to this source repository: the native build
+bundles the token in Expo extras and anyone can read it out of the APK or the exe. Releases are published there
+(`tools/release/shared.mjs` `releaseFeed`). Override with `ROIDLE_UPDATE_OWNER` / `ROIDLE_UPDATE_REPO` for another
 repository. `ROIDLE_REQUIRE_RELEASE=true` refuses a build without a token. Web export scripts set
 `ROIDLE_WEB_BUILD=true` and strip it; use those wrappers for web builds.
 

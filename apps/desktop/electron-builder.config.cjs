@@ -3,6 +3,18 @@
 // Output in apps/desktop/release/: RO-Idle-Setup-<version>.exe, its .blockmap, latest.yml, and win-unpacked/.
 const path = require('node:path')
 
+/**
+ * Review M2: with a code-signing certificate (CSC_LINK) and its subject name in ROIDLE_WIN_PUBLISHER, the publisher
+ * name goes into the exe's app-update.yml and electron-updater refuses a downloaded installer that is not signed by
+ * that publisher (on top of the sha512 from latest.yml, which comes from the same release). Without a certificate
+ * the field stays out: an unsigned build could otherwise never update. docs/owner-setup-checklist.md section 5.
+ */
+function signing(env) {
+  const publisher = (env.ROIDLE_WIN_PUBLISHER || '').trim()
+  if (!env.CSC_LINK || publisher === '') return {}
+  return { signtoolOptions: { publisherName: [publisher] } }
+}
+
 /** @type {import('electron-builder').Configuration} */
 module.exports = {
   appId: 'com.voanhduy.roidle',
@@ -28,7 +40,8 @@ module.exports = {
   },
   win: {
     target: [{ target: 'nsis', arch: ['x64'] }],
-    icon: 'build/icon.ico'
+    icon: 'build/icon.ico',
+    ...signing(process.env)
   },
   nsis: {
     // One click, for this Windows user only: no administrator prompt.
@@ -40,6 +53,8 @@ module.exports = {
     // The save lives in %APPDATA%\RO Idle\save: uninstalling must never delete it.
     deleteAppDataOnUninstall: false
   },
-  // The private repository; the exe reads it with the read-only token baked in by scripts/build.mjs.
-  publish: { provider: 'github', owner: 'voanhduy1710', repo: 'ro-mobile-game', private: true, releaseType: 'release' }
+  // The releases-only repository (no code, review M1); the exe reads it with the read-only token baked in by
+  // scripts/build.mjs, which can be read out of the exe, so it must reach nothing else.
+  publish: { provider: 'github', owner: 'voanhduy1710', repo: 'ro-idle-releases', private: true, releaseType: 'release' }
 }
+module.exports.signing = signing

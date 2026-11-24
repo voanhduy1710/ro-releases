@@ -9,6 +9,7 @@ import type { GameEvent } from '../fight/events.ts'
 import type { Rng } from '../rng.ts'
 import { createRng } from '../rng.ts'
 import type { Encounter, GameState, Party } from '../state/types.ts'
+import { tuning } from '../tuning.ts'
 import { attackerCount, bossRecords, mvpDropChance, mvpExp, mvpReward, onBossDefeated, pickMvp, rollMvpItem } from './mvp-reward.ts'
 
 const data = loadTestData()
@@ -106,6 +107,19 @@ describe('MVP exp (mob.cpp:3445-3466, 5095)', () => {
     expect(mvpExp(baphomet, settings, 12)).toBe(53_625 + Math.floor((53_625 * 275) / 100))
     expect(mvpExp(baphomet, { ...settings, expRate: 0 })).toBe(0)
     expect(mvpExp({ ...baphomet, mvpExp: 0 }, settings)).toBe(0)
+  })
+
+  it('takes the attacker bonus from tuning, the same numbers as party exp (review M4)', () => {
+    const settings = { expRate: 100, dropRate: 100, debug: false }
+    const { expBonusAttackerPercent: percent, expBonusMaxAttackers: max } = tuning
+    expect(mvpExp(baphomet, settings, max + 5)).toBe(53_625 + Math.floor((53_625 * percent * (max - 1)) / 100))
+    const saved = { percent, max }
+    try {
+      Object.assign(tuning, { expBonusAttackerPercent: 10, expBonusMaxAttackers: 3 })
+      expect(mvpExp(baphomet, settings, 5)).toBe(53_625 + Math.floor((53_625 * 20) / 100))
+    } finally {
+      Object.assign(tuning, { expBonusAttackerPercent: saved.percent, expBonusMaxAttackers: saved.max })
+    }
   })
 })
 

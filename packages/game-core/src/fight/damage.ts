@@ -7,7 +7,7 @@ import { endStatuses,refit } from './status-changes.ts'
 import { countAttackers, isOnPlayerSide } from './targeting.ts'
 import type { FightStep } from './world.ts'
 import { zoneHit } from '../skills/zones.ts'
-import { visitStatusHandlers, visitHpTakenHandlers,visitBeforeHitHandlers, type IncomingHit } from '../statuses/registry.ts'
+import { noStatuses, visitStatusHandlers, visitHpTakenHandlers,visitBeforeHitHandlers, type IncomingHit } from '../statuses/registry.ts'
 import {endDevotionsFrom} from '../statuses/devotion.ts'
 import {passiveAttackLanded} from '../skills/passives.ts'
 import {monsterCastBroken,monsterDied,monsterHit} from '../skills/monster-ai.ts'
@@ -16,11 +16,13 @@ import {monsterCastBroken,monsterDied,monsterHit} from '../skills/monster-ai.ts'
  * Takes damage off a fighter's HP and returns what it really lost: a blow cannot take more HP than is left
  * (status_damage, status.cpp:1534). Keeps the damage records, breaks the target's cast and counts the hit against
  * its Endure. Does not report the death: the caller reports its own event first, then calls `reportDeath`.
+ * `hit`: the whole blow; one with a `skillId` is a skill's, which a monster's damage log does not keep as tanking.
+ * Fighters without statuses skip the status passes (the common case: these run on every blow).
  */
 export function hurt(step: FightStep, source: Combatant, target: Combatant, damage: number, hit?:IncomingHit): number {
   if(target.hp<=0) return 0
   const incoming:IncomingHit=hit ?? {sourceId:source.id,amount:damage,kind:'weapon',ranged:source.attackRangeCells>3,skillId:null,blocked:false}
-  if(incoming.element!==undefined)visitBeforeHitHandlers(target,(handler,status,name)=>handler.onBeforeHit?.({step,self:target,status,name},incoming))
+  if(incoming.element!==undefined&&!noStatuses(target.statuses))visitBeforeHitHandlers(target,(handler,status,name)=>handler.onBeforeHit?.({step,self:target,status,name},incoming))
   if(damage<=0)return 0
   const bypass=incoming.skillId===367||incoming.skillId===484 // Pre-renewal Pressure/Gravitation (battle.cpp:1704).
   let resolved:IncomingHit=incoming
@@ -29,13 +31,17 @@ export function hurt(step: FightStep, source: Combatant, target: Combatant, dama
   const statusPass=(early:boolean)=>visitStatusHandlers(target,(handler,status,name)=>{
     if(!resolved.blocked&&handler.onDamageTaken!==undefined&&(handler.beforeCellProtection===true)===early) resolved=handler.onDamageTaken({step,self:target,name,status},resolved)
   })
-  if(!bypass){statusPass(true);if(!resolved.blocked)resolved=zoneHit(step,target,resolved);statusPass(false)}
+  if(!bypass){
+    if(!noStatuses(target.statuses))statusPass(true)
+    if(!resolved.blocked)resolved=zoneHit(step,target,resolved)
+    if(!noStatuses(target.statuses))statusPass(false)
+  }
   Object.assign(incoming,resolved)
   incoming.amount=Math.max(Math.trunc(resolved.blocked?0:resolved.amount),0)
-  const taken=takeHp(step,source,target,incoming.amount)
+  const taken=takeHp(step,source,target,incoming.amount,incoming.skillId!==null)
   if(source.hp>0&&taken>0){
     const out={targetId:target.id,amount:taken,kind:incoming.kind,skillId:incoming.skillId}
-    visitStatusHandlers(source,(handler,status,name)=>{
+    if(!noStatuses(source.statuses)) visitStatusHandlers(source,(handler,status,name)=>{
       if(handler.onAttackLanded!==undefined) handler.onAttackLanded({step,self:source,name,status},out)
     })
     passiveAttackLanded(step,source,target,out)
@@ -45,15 +51,16 @@ export function hurt(step: FightStep, source: Combatant, target: Combatant, dama
   return taken
 }
 
-function takeHp(step:FightStep,source:Combatant,target:Combatant,amount:number):number {
+/** `bySkill`: a skill's blow, which a monster's damage log does not keep as tanking (`recordDamage`). */
+function takeHp(step:FightStep,source:Combatant,target:Combatant,amount:number,bySkill:boolean):number {
   const taken = Math.min(Math.max(0,Math.trunc(amount)), target.hp)
   if (taken <= 0) return 0
   target.hp -= taken
-  recordDamage(step, source, target, taken)
-  visitHpTakenHandlers(target,(handler,status,name)=>handler.onHpTaken?.({step,self:target,status,name},source,taken))
+  recordDamage(step, source, target, taken, bySkill)
+  if(!noStatuses(target.statuses)) visitHpTakenHandlers(target,(handler,status,name)=>handler.onHpTaken?.({step,self:target,status,name},source,taken))
   breakCast(step, target)
   // Reference status.yml RemoveOnDamaged flags are shared by Freeze, Stone, Sleep and later skills.
-  endStatuses(step,target,Object.keys(target.statuses).filter((name)=>step.data.status(name)?.flags.includes('RemoveOnDamaged')))
+  if(!noStatuses(target.statuses)) endStatuses(step,target,Object.keys(target.statuses).filter((name)=>step.data.status(name)?.flags.includes('RemoveOnDamaged')))
 
   // Endure lasts for 7 hits by anything that is not a player (status.cpp:1583-1589).
   const endure = target.statuses[STATUS.endure]
@@ -67,7 +74,7 @@ function takeHp(step:FightStep,source:Combatant,target:Combatant,amount:number):
 /** battle_fix_damage: redirect/reflect already calculated damage, without recursively applying protections. */
 export function fixedHit(step:FightStep,source:Combatant,target:Combatant,amount:number,skillId:number):number {
   if(target.hp<=0||amount<=0)return 0
-  const taken=takeHp(step,source,target,amount)
+  const taken=takeHp(step,source,target,amount,skillId!==0)
   step.events?.push({kind:'skillDamage',atMs:step.atMs,partyId:step.partyId,sourceId:source.id,targetId:target.id,skillId,outcome:taken>0?'hit':'miss',damage:amount,hits:1,targetHp:target.hp,killed:target.hp<=0})
   if(target.hp<=0)reportDeath(step,target)
   return taken
@@ -127,8 +134,11 @@ function breakCast(step: FightStep, target: Combatant): void {
  * Keeps `damageBy` (players hitting a monster) and `tankedBy` (a monster hitting players), under the key of the
  * reference's damage log (`damageLogKey`): a mercenary's on its owner, a homunculus's on `${owner}:hom`.
  */
-function recordDamage(step: FightStep, source: Combatant, target: Combatant, taken: number): void {
+function recordDamage(step: FightStep, source: Combatant, target: Combatant, taken: number, bySkill: boolean): void {
   const sourceIsPlayerSide = isOnPlayerSide(step.enc, source)
+  // A monster's blow is logged as tanking only when it is a normal attack (`skill_id == 0`, status.cpp:1671);
+  // players' skill damage is logged as any damage (mob_damage).
+  if (!sourceIsPlayerSide && bySkill) return
   const records = sourceIsPlayerSide ? step.enc.damageBy : step.enc.tankedBy
   const monsterId = sourceIsPlayerSide ? target.id : source.id
   const characterId = damageLogKey(sourceIsPlayerSide ? source : target)

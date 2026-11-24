@@ -5,7 +5,17 @@ import { buildPlanPreset } from '@ro-idle/game-core'
 import type { StoreApi } from 'zustand/vanilla'
 import type { GameStore } from '../../store/game-store.ts'
 
-const runtime = vi.hoisted(() => ({ store: null as StoreApi<GameStore> | null, routes: [] as string[] }))
+const runtime = vi.hoisted(() => ({ store: null as StoreApi<GameStore> | null, routes: [] as string[], surfaces: [] as string[] }))
+vi.mock('../../ui/look.tsx', async () => {
+  const actual = await vi.importActual<typeof import('../../ui/look.tsx')>('../../ui/look.tsx')
+  return {
+    ...actual,
+    LookScope: (props: Parameters<typeof actual.LookScope>[0]) => {
+      runtime.surfaces.push(props.surface)
+      return actual.LookScope(props)
+    }
+  }
+})
 vi.mock('../../store/use-game.ts', async () => {
   const { useStore } = await import('zustand')
   return {
@@ -39,6 +49,15 @@ beforeEach(() => {
   runtime.routes.length = 0
 })
 afterEach(cleanup)
+
+describe('character creation: look', () => {
+  it('draws in Look B (the lists look): Look A is for the Fight screen only (review M7)', () => {
+    runtime.surfaces.length = 0
+    render(<CreateCharacter />)
+    expect(runtime.surfaces).toContain('lists')
+    expect(runtime.surfaces).not.toContain('fight')
+  })
+})
 
 describe('character creation: build plan preset picker (owner decision 2026-11-24)', () => {
   it('lists the six presets; Create stays off until one is picked; the character starts with that plan', () => {

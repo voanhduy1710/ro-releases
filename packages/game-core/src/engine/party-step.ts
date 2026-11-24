@@ -262,7 +262,7 @@ function payOldKills(run: Run, partyRun: PartyRun, enc: Encounter, atMs: number)
     if (monster.hp > 0 || enc.livingAtKill?.[monster.id] !== undefined) continue
     const mob = monster.mobId === null ? undefined : run.data.mob(monster.mobId)
     if (mob === undefined) continue
-    payKill(run.draft, run.data, run.rng, partyRun.party, mob, enc.damageBy[monster.id] ?? {}, living, atMs, partyRun.events, monster.expBonusPercent ?? 0)
+    payKill(run.draft, run.data, run.rng, partyRun.party, mob, enc.damageBy[monster.id] ?? {}, enc.tankedBy[monster.id] ?? {}, living, atMs, partyRun.events, monster.expBonusPercent ?? 0)
   }
 }
 

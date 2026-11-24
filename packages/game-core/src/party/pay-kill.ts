@@ -25,12 +25,13 @@ export function payKill(
   party: Party,
   mob: Mob,
   damageBy: Readonly<Record<CharacterId, number>>,
+  tankedBy: Readonly<Record<CharacterId, number>>,
   living: readonly CharacterId[],
   atMs: number,
   events: GameEvent[] | null,
   expBonusPercent = 0
 ): LevelledUp[] {
-  const shares = shareExp({ mob, damageBy, living, ...(expBonusPercent === 0 ? {} : { expBonusPercent }) }, party, draft.state, data)
+  const shares = shareExp({ mob, damageBy, tankedBy, living, ...(expBonusPercent === 0 ? {} : { expBonusPercent }) }, party, draft.state, data)
   const order = [...party.members, ...Object.keys(shares).filter((id) => !party.members.includes(id))]
   const levelled: LevelledUp[] = []
   for (const id of order) {
