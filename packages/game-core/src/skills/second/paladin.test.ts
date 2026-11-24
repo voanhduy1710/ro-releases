@@ -113,6 +113,17 @@ describe('Paladin reference skills',()=>{
     expect(hitChance(f.player,f.monster,{skill:true})).toBe(5)
     expect(hitChance(f.player,f.monster,{skill:true,afterCap:20})).toBe(25)
   })
+  it.each([[24,true],[25,false]])('a Shield Chain cast against Flee 500 rolling %i hits: %s (5% floor + 20 after the cap, battle.cpp:3314-3315, review L5)',(roll,lands)=>{
+    const f=fixed()
+    f.player.hit=1;f.player.baseAtk=30;f.monster.flee=500;f.monster.perfectDodge=0
+    const ctx=f.context('PA_SHIELDCHAIN',5)
+    ctx.rng={...ctx.rng,int:(min:number,max:number)=>min===0&&max===99?roll:min}
+    skillHandler(480)!.use(ctx)
+    const hits=f.step.events!.filter(e=>e.kind==='skillDamage')
+    expect(hits).toHaveLength(1)
+    expect(hits[0]!.outcome==='miss').toBe(!lands)
+    expect(hits[0]!.damage>0).toBe(lands)
+  })
   it.each([[2,'Scresist',100],[3,'Incmhprate',100],[4,'Incmsprate',100],[5,'Incallstatus',20],[6,'Blessing',10],[7,'IncreaseAgi',10],[8,'Aspersio',1],[9,'Benedictio',1],[10,'Incdefrate',25],[11,'Incatkrate',100],[12,'Inchit',50]] as const)('Gospel friendly outcome %i gives reference %s level %i',(effect,name,level)=>{
     const f=gospel(effect);pulse(f)
     expect(Object.entries(f.ally.statuses).find(([key])=>key.toLowerCase()===name.toLowerCase())?.[1].level).toBe(level)
