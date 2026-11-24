@@ -167,7 +167,7 @@ async function start(): Promise<void> {
     autoUpdater: () => electronUpdater.autoUpdater as unknown as AutoUpdaterLike,
     token: UPDATE_TOKEN,
     isPackaged: app.isPackaged,
-    feed: { owner: 'voanhduy1710', repo: 'ro-mobile-game' },
+    feed: { owner: 'voanhduy1710', repo: 'ro-idle-releases' },
     // Saves, then lets the coming quit (quitAndInstall's) through at once: no second flush racing the installer.
     flush: async () => {
       await flushPage()

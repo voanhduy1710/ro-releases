@@ -52,7 +52,7 @@ function rig(options: { token?: string; isPackaged?: boolean } = {}) {
     },
     token: options.token ?? 'github_pat_test',
     isPackaged: options.isPackaged ?? true,
-    feed: { owner: 'voanhduy1710', repo: 'ro-mobile-game' },
+    feed: { owner: 'voanhduy1710', repo: 'ro-idle-releases' },
     flush: async () => {
       order.push('flush')
     },
@@ -72,7 +72,7 @@ describe('updater (electron-updater, stage 7 Task 3)', () => {
     const { auto, updater } = rig()
     await updater.check()
     expect(auto.autoDownload).toBe(false)
-    expect(auto.feed).toEqual({ provider: 'github', owner: 'voanhduy1710', repo: 'ro-mobile-game', private: true, token: 'github_pat_test' })
+    expect(auto.feed).toEqual({ provider: 'github', owner: 'voanhduy1710', repo: 'ro-idle-releases', private: true, token: 'github_pat_test' })
   })
 
   it('update-available → available with the version and notes', async () => {

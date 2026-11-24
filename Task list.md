@@ -4,8 +4,8 @@
 
 - ✅ H1 party exp: count members who were hit / took part (exp-share.ts vs status.cpp:1669 / mob.cpp:2988), not only damage dealers — tankedBy entries count for the bonus and get the 1-exp floor (Knight/Priest test: 31/21 each, was 25/16); L1 dead homunculus entry's part lost too; drift and catch-up tests still pass
 - ✅ H2 devtools guard: also catch Windows '/' prefix and any other Chromium prefix; re-run check:devtools on the real exe — `--`, `-`, `/`, any case, `_` for `-`; L4 TLS / proxy / sandbox / web-security switches refused too; process.exit after app.exit; rebuilt exe, check:devtools all PASS (16 refusals incl. /remote-debugging-port, port never answers, plain start runs)
-- M: update token scoped to releases only, documented
-- M: verify update signature/hash before install
+- ✅ M: update token scoped to releases only, documented — releases move to a separate releases-only repo `ro-idle-releases` (APK feed, exe feed, electron-builder publish, release-android --repo); release-feed.test keeps them equal; checklist: create that repo, token only on it, token is extractable — ⚠️ owner must create the repo; same commit as the next point
+- ✅ M: verify update signature/hash before install — exe: with CSC_LINK + ROIDLE_WIN_PUBLISHER the publisher name goes into app-update.yml and electron-updater refuses an installer not signed by it (sha512 from latest.yml was already checked); APK: Android itself refuses an update not signed with the same key; documented — ⚠️ unsigned exe stays sha512-only until the owner buys a certificate
 - ✅ M: quit/5xx must not raise a false save conflict — fingerprint written before sending (last 3 kept), adopted at the next start and on a refused upload; quit upload limit 2 s inside the shell's 3 s; L6 failed link write logged and recovered the same way; fake server hang / 5xx-after-commit knobs + 4 tests
 - ✅ M: MVP bonus constants from tuning.ts only — mvpExp reads tuning.expBonusAttackerPercent / expBonusMaxAttackers; test changes tuning and sees it
 - ✅ M: notifications show map code — notify.web uses mapDisplayName ("Payon (payon)"); notify.web.test
