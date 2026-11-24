@@ -2,12 +2,12 @@
 
 ## 2026-11-25 — "fix R1-R3 and cheap lows from the s5-fixes-merge review" (coordinator)
 
-- Commit the reviewer's ticked Task list
-- R1 All group aims at an ally meeting every ally condition (skill-rules.ts:120-136); two-ally test
-- R2 setSkillRules copies only validated per-kind condition/action fields; test old/odd data
-- R3 first pulse at the 100 ms pass for Storm Gust, Gravitation, Grand Cross, Gospel, Venom Dust and other ground zones; zone end per reference timers (zones.ts:140)
-- Cheap lows fixed; the rest listed with reasons
-- Typecheck + pnpm test green, per-fix Sonnet review, local commits; report finding -> commit
+- ✅ Commit the reviewer's ticked Task list — 50511c8
+- ✅ R1 All group aims at an ally meeting every ally condition (skill-rules.ts:120-136); two-ally test — 748137e (also L1: "any" aims only through a holding ally branch)
+- ✅ R2 setSkillRules copies only validated per-kind condition/action fields; test old/odd data — 50b65c1
+- ✅ R3 first pulse at the 100 ms pass for Storm Gust, Gravitation, Grand Cross, Gospel, Venom Dust and other ground zones; zone end per reference timers (zones.ts:140) — 1b4cf26 (also Sanctuary, Magnus, interval dances; end exclusive for timed pulses, skill.cpp:12217-12218); ⚠️ Fire Wall left at its 20 ms interval (below the 100 ms timer, count-limited, hits mostly on enter)
+- ⚠️ Cheap lows fixed; the rest listed with reasons — fixed L1 748137e, L12 5ff30ce, L9 6533dd1, L5 5290572, L4 0322962; left: R4 held-out drift seeds (follow-up run), L2 old-build 'invalid' (owner choice, no version bump), L3 rule-draft target/selectedSkillId (mobile editor work), L6 editor reset + JobChangeCard state (UI), L7/L8 bag-scale redraw + tests (rates design), L10 skillup_limit text (UI copy), L11 nested button (stage 4 screen), L13 per-caster failure tracking (no path affected), L14 gemstone suggestion (needs gear bonuses outside a fight)
+- ✅ Typecheck + pnpm test green, per-fix Sonnet review, local commits; report finding -> commit — 2879 passed / 9 skipped
 
 ## 2026-11-25 — "whole-branch Opus review of s5-fixes-merge" (coordinator)
 
