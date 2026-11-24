@@ -1,5 +1,18 @@
 # Task list
 
+## 2026-11-24 — "Codex stage 5 review fixes" (coordinator dispatch; branch codex-fixes from codex-parallel 5a97945)
+
+- ✅ H1 negative skill range -> abs (pipeline.ts:120; skill.cpp:330-334) — Asura 2 cells, Double Strafe 9; evidence doc corrected
+- H2 Shield Chain max(100, rnd(100, 7*weight/100 + (lv+refine)^2)) bonus; fix the test expecting 700
+- H3 after-cast delay: players max(time,0), monsters fixed 100
+- H4 Lord of Vermilion 4 waves (generic.ts:64)
+- H5 Auto Spell rolls on every attack (sage.ts:40; battle.cpp:7489)
+- H6 Dispell on bosses per reference (sage.ts:73)
+- H7 Mistress / Into the Abyss gemstone rule (pipeline.ts:178,301)
+- The 9 mediums (skip any already fixed on stage5-merged: Fog Wall / Spell Breaker / Random element items)
+- Cheap lows
+- One commit per finding with a reference-valued test; Sonnet review; full suite green; report the commit list
+
 ## 2026-11-21 — "Start implementing according to the plan" (stage 2 onward; relayed by Minh Nguyệt, the Lead Dev bot)
 
 Models: Fable for hard tasks, Sonnet for the rest. Branch per stage, local commits, no push. Report to the Lead Dev

@@ -113,11 +113,12 @@ function statusValue(caster:Combatant,name:string,index:number):number|undefined
 
 /**
  * How far the skill reaches, in cells (`skill_get_range2`, skill.cpp:330-346): a negative range in the data is
- * that many cells for a player, never above 14; skills marked for it gain a cell per level of Vulture's Eye.
+ * that many cells (`range *= -1`; the weapon's range is used instead only with `skillrange_from_weapon`, which is
+ * off, conf/battle/skill.conf:83), never above 14; skills marked for it gain a cell per level of Vulture's Eye.
  */
 export function skillReachCells(skill: Skill, level: number, caster: Combatant): number {
   const listed=skillLevel(skill.range,level) ?? 0
-  let reach = Math.min(listed<0?caster.attackRangeCells-listed-1:listed, MAX_SKILL_RANGE)
+  let reach = Math.min(Math.abs(listed), MAX_SKILL_RANGE)
   if (skill.flags.includes('AlterRangeVulture')) reach += caster.skills?.[SKILL.AC_VULTURE] ?? 0
   return reach
 }

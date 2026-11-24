@@ -101,11 +101,16 @@ describe('stage 5 skill pipeline',()=>{
     finishCast(f.step,f.player,f.draft.state.characters.c1!)
     expect(f.player.sp).toBe(sp-40)
   })
-  it('uses the weapon range for a negative skill range (:330-346)',()=>{
+  it('reads a negative skill range as that many cells, whatever the weapon (skill.cpp:330-334, skillrange_from_weapon: 0)',()=>{
     const {player,step}=statusFight()
     const asura=step.data.skillByName('MO_EXTREMITYFIST')!
     player.attackRangeCells=4
-    expect(skillReachCells(asura,1,player)).toBe(5)
+    expect(skillReachCells(asura,1,player)).toBe(2)
+    // Double Strafe: range -9 with a 5-cell bow reaches 9 (+ Vulture's Eye), not 13.
+    const strafe=step.data.skillByName('AC_DOUBLE')!
+    player.attackRangeCells=5
+    player.skills={...player.skills,[step.data.skillByName('AC_VULTURE')!.id]:0}
+    expect(skillReachCells(strafe,1,player)).toBe(9)
   })
   it('pays spheres at cast end and reduces only hard defense during a cast (:9094)',()=>{
     const f=fixture('MO_EXTREMITYFIST')

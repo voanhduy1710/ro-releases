@@ -247,8 +247,8 @@ than embed its 1,024 numbers in each sheet JSON. Do not alter asset code during 
 - Bragi stacks additively with general gear cast reduction; Memorize then status cast adjustments use reference
   order. Suffragium and Memorize uses are consumed at cast start even on interruption. After-cast delay has
   the 100 ms floor; failed cast-end checks also move time forward. Skill buffs now pass through lifecycle metadata.
-- Fixed existing negative-range interpretation: `-n` means weapon attack range plus n minus one, capped at 14;
-  the stage-3 implementation had used the absolute number. Tests pin Asura with a four-cell weapon to five cells.
+- Negative range (corrected after review H1, 2026-11-24): `-n` is plain `n` cells, capped at 14 (`skill.cpp:330-334`
+  `range *= -1`; the weapon range only with `skillrange_from_weapon`, off). Asura with a four-cell weapon reaches 2.
 - Reference correction: Endure is not cast-cancel protection in `unit.cpp:3405-3431`; the existing gear protection
   remains authoritative. The draft's loose "Endure-like" wording did not add a non-reference immunity.
 - ⚠️ Plan defaults centralized in tuning: `rentalsFree=true`, `waterBallNeedsWater=false`.
