@@ -49,13 +49,22 @@ describe('abstract fight areas and zone scheduling',()=>{
     expect(result.encounter.zones).toEqual([])
     expect(result.events.map(e=>e.kind)).toEqual(['zoneEnded'])
   })
-  it('Land Protector removes other zones and blocks new ones, while instances obey the imported cap',()=>{
+  it('Land Protector removes units except traps and songs, refuses only Fire Pillar and Pneuma, and a second one removes both (skill.cpp:11217-11233, review M1)',()=>{
     const f=setup()
+    const id=(name:string)=>f.step.data.skillByName(name)!.id
+    const unit=(name:string)=>({...f.zone,skillId:id(name),tickMs:null,nextTickAtMs:null})
     expect(placeZone(f.step,f.zone)).not.toBeNull()
-    const land=f.step.data.skillByName('SA_LANDPROTECTOR')!
-    expect(placeZone(f.step,{...f.zone,skillId:land.id,side:'both',nextTickAtMs:null,tickMs:null})).not.toBeNull()
-    expect(f.enc.zones).toHaveLength(1)
-    expect(placeZone(f.step,f.zone)).toBeNull()
+    expect(placeZone(f.step,unit('HT_ANKLESNARE'))).not.toBeNull()
+    expect(placeZone(f.step,unit('BA_WHISTLE'))).not.toBeNull()
+    expect(placeZone(f.step,unit('WZ_FIREPILLAR'))).not.toBeNull()
+    const land={...f.zone,skillId:id('SA_LANDPROTECTOR'),side:'both' as const,nextTickAtMs:null,tickMs:null}
+    expect(placeZone(f.step,land)).not.toBeNull()
+    expect(f.enc.zones!.map(z=>f.step.data.skill(z.skillId)!.aegisName)).toEqual(['HT_ANKLESNARE','BA_WHISTLE','SA_LANDPROTECTOR'])
+    expect(placeZone(f.step,unit('WZ_FIREPILLAR'))).toBeNull()
+    expect(placeZone(f.step,unit('AL_PNEUMA'))).toBeNull()
+    expect(placeZone(f.step,f.zone)).not.toBeNull()
+    expect(placeZone(f.step,land)).toBeNull()
+    expect(f.enc.zones!.map(z=>f.step.data.skill(z.skillId)!.aegisName)).toEqual(['HT_ANKLESNARE','BA_WHISTLE','WZ_STORMGUST'])
     f.enc.zones=[]
     const mine=f.step.data.skillByName('WZ_FIREPILLAR')!
     const cap=mine.activeInstances[0]!

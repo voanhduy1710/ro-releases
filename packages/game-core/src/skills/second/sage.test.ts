@@ -187,12 +187,17 @@ describe('Sage reference skills',()=>{
     expect(f.enc.zones!.map(zone=>zone.skillId)).toEqual([286]);expect(hasStatus(f.player,'Volcano')).toBe(false)
     expect(hasStatus(f.player,'Deluge')).toBe(true);expect(refunded).toEqual([715])
   })
-  it.each([[1,165000],[5,345000]])('Land Protector %i removes terrain and blocks replacement ground damage for its duration',(level,duration)=>{
+  it.each([[1,165000],[5,345000]])('Land Protector %i removes terrain; ground magic placed on it does nothing for its duration (skill.cpp:6381, review M1)',(level,duration)=>{
     const f=fixed();f.step.world=null
     skillHandler(285)!.use(f.context('SA_VOLCANO',1));skillHandler(288)!.use(f.context('SA_LANDPROTECTOR',level))
     expect(hasStatus(f.player,'Volcano')).toBe(false)
     skillHandler(89)!.use(f.context('WZ_STORMGUST',10))
-    expect(f.enc.zones!.map(zone=>[zone.skillId,zone.endsAtMs])).toEqual([[288,duration]])
+    expect(f.enc.zones!.map(zone=>zone.skillId)).toEqual([288,89])
+    expect(f.enc.zones![0]!.endsAtMs).toBe(duration)
+    const hp=f.monster.hp
+    for(let ms=0;ms<=5000;ms+=100){f.step.atMs=ms;f.enc.nowMs=ms;tickZonesAt(f.step)}
+    expect(f.monster.hp).toBe(hp)
+    expect(f.step.events!.some(e=>e.kind==='skillDamage')).toBe(false)
   })
   it('Free Cast replays identically through uneven chunks and completes its spell at its original time',()=>{
     const setup=()=>{const f=skillTest({job:'Sage',skills:{SA_FREECAST:1,MG_FIREBOLT:10},target:{mobId:null,hp:100000,maxHp:100000}});beginSkill(f.step,f.player,f.draft.state.characters.c1!,{kind:'skill',skillId:19,level:10});f.enc.next[f.monster.id]=100000;return f}
