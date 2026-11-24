@@ -171,6 +171,10 @@ function partOf(exp: number, per: number): number {
  * True when the party's exp is pooled and split evenly: it has fewer than two members, or its highest and lowest
  * base level differ by `PARTY_SHARE_LEVEL` or less (`party_check_exp_share`, reference/src/char/int_party.cpp:341;
  * `party_share_level: 15`, conf/inter_athena.conf:13).
+ *
+ * Builder's call (review L3): the reference turns even share off when the gap grows past 15 and leaves it off
+ * until the leader turns it on again; here it is worked out at each kill, so it comes back by itself once the
+ * levels are close again. An idle game has no leader to press the button.
  */
 export function evenShare(party: Party, state: GameState): boolean {
   if (party.members.length < 2) return true
