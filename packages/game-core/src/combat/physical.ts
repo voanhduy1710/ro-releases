@@ -125,7 +125,7 @@ export function physicalDamageByHand(
   if(earlyDefense!==undefined)right=applyDefense(right,earlyDefense,'reduce')
 
   // 2. Skill ratio (100% for a normal attack), then gear that raises or lowers this one skill (5465-5489).
-  const ratio=(skill?.ratioPercent ?? 100)+(skill?.skillId===368?0:statusWeaponRatioBonus(attacker.statuses))
+  const ratio=((skill?.ratioPercent ?? 100)+(skill?.skillId===368?0:statusWeaponRatioBonus(attacker.statuses)))*(skill?.ratioTimes ?? 1)
   if(ratio!==100) right=Math.trunc(right*ratio/100)
   if (skill?.constantAddition !== undefined && !missed) right += skill.constantAddition(rng)
   if (skill !== undefined) {

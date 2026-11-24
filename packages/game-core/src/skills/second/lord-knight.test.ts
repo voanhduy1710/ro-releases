@@ -76,6 +76,12 @@ describe('Lord Knight reference skills',()=>{
     expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage:300})
     expect(hasStatus(f.monster,'Bleeding')).toBe(true)
   })
+  it('Joint Beat neck doubles the ratio after Berserk adds 100: level 10 is (150+100)x2 = 500% (battle.cpp:4429-4431, review M5)',()=>{
+    const f=fixed();f.step.rng={next:()=>0,int:(_min,max)=>max===5?5:0,chance:()=>true,state:()=>0}
+    f.player.statuses={Berserk:{level:1,endsAtMs:100000,vals:[100]}}
+    skillHandler(399)!.use({...f.context('LK_JOINTBEAT',10),rng:f.step.rng})
+    expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage:500})
+  })
   it.each([[8,22],[16,33],[24,12]])('Joint Beat flags %i reduce soft DEF in separate integer terms', (bits,expected)=>{
     const f=skillTest({job:'Lord_Knight',stats:{vit:43}}),base=f.player.def2
     expect(base).toBe(43)

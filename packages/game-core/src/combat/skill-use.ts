@@ -42,4 +42,9 @@ export type SkillUse = {
    * (`battle_calc_skill_constant_addition`, battle.cpp:4490-4507, applied at 5468). Shield Chain's shield bonus.
    */
   constantAddition?:(rng:Rng)=>number
+  /**
+   * Multiplies the whole ratio, the statuses' ratio bonus (Berserk, Overthrust) included (`base_skillratio *= 2`
+   * after battle.cpp:4415-4433 added them). Joint Beat's broken neck.
+   */
+  ratioTimes?:number
 }

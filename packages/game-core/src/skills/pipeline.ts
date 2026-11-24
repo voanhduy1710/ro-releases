@@ -417,7 +417,7 @@ export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boo
 export function weaponHit(
   ctx: SkillContext,
   target: Combatant,
-  options: { ratioPercent: number; hitPercent?: number; flatBonus?: number;fixedDamage?:number;defenseBeforeRatio?:boolean;matkBase?:boolean;hitAfterCap?:number;constantAddition?:SkillUse['constantAddition'] }
+  options: { ratioPercent: number; hitPercent?: number; flatBonus?: number;fixedDamage?:number;defenseBeforeRatio?:boolean;matkBase?:boolean;hitAfterCap?:number;constantAddition?:SkillUse['constantAddition'];ratioTimes?:number }
 ): number {
   const hit = rollToHit(ctx.caster, target, ctx.rng, {skill:true,...(options.hitPercent===undefined?{}:{percent:options.hitPercent}),...(options.hitAfterCap===undefined?{}:{afterCap:options.hitAfterCap})})
   const use: SkillUse = {
@@ -430,7 +430,8 @@ export function weaponHit(
     ...(options.fixedDamage===undefined?{}:{fixedDamage:options.fixedDamage}),
     ...(options.defenseBeforeRatio===undefined?{}:{defenseBeforeRatio:options.defenseBeforeRatio}),
     ...(options.matkBase===undefined?{}:{matkBase:options.matkBase}),
-    ...(options.constantAddition===undefined?{}:{constantAddition:options.constantAddition})
+    ...(options.constantAddition===undefined?{}:{constantAddition:options.constantAddition}),
+    ...(options.ratioTimes===undefined?{}:{ratioTimes:options.ratioTimes})
   }
   const dealsOnMiss = options.flatBonus !== undefined
   const result = hit || dealsOnMiss ? physicalDamageByHand(ctx.caster, target, { critical: false, skill: use, missed: !hit }, ctx.rng, ctx.data) : undefined
