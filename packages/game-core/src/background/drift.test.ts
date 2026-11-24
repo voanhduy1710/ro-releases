@@ -18,6 +18,12 @@ const SEEDS = 20
  */
 const LONG_SEEDS = 100
 const BENCH = process.env.RO_IDLE_BENCH === '1'
+/**
+ * The first seed of every run (default 1). The model was fixed against seeds 1-20 (2 h) and 1-100 (8 h); a held-out
+ * check runs other seeds with the same limits, e.g. `RO_IDLE_DRIFT_FIRST_SEED=101` (review R4).
+ */
+const FIRST_SEED = Number(process.env.RO_IDLE_DRIFT_FIRST_SEED || 1)
+if (!Number.isSafeInteger(FIRST_SEED) || FIRST_SEED < 1) throw new Error(`RO_IDLE_DRIFT_FIRST_SEED must be a whole number from 1, got ${process.env.RO_IDLE_DRIFT_FIRST_SEED}`)
 
 /** All the base exp a character has gathered (every level below its own plus its bar). */
 function totalBaseExp(character: Character): number {
@@ -39,7 +45,7 @@ type Means = { exp: number; kills: number; trips: number; wipes: number }
 function compare(map: string, level: number): { blow: Means; rates: Means } {
   const blow: Means = { exp: 0, kills: 0, trips: 0, wipes: 0 }
   const rates: Means = { exp: 0, kills: 0, trips: 0, wipes: 0 }
-  for (let seed = 1; seed <= SEEDS; seed++) {
+  for (let seed = FIRST_SEED; seed < FIRST_SEED + SEEDS; seed++) {
     const start = potionSwordman(data, map, level, 30, seed)
     const before = totalBaseExp(start.characters.c1 as Character)
     const watched = advance(start, data, 2 * HOUR)
@@ -100,7 +106,7 @@ type Long = { exp: number; kills: number; wipes: number; heldShare: number }
 function longRun(level: number, seeds: number): { blow: Long; rates: Long } {
   const blow: Long = { exp: 0, kills: 0, wipes: 0, heldShare: 0 }
   const rates: Long = { exp: 0, kills: 0, wipes: 0, heldShare: 0 }
-  for (let seed = 1; seed <= seeds; seed++) {
+  for (let seed = FIRST_SEED; seed < FIRST_SEED + seeds; seed++) {
     const start = potionSwordman(data, 'pay_dun00', level, 30, seed)
     const before = totalBaseExp(start.characters.c1 as Character)
     const watched = advance(start, data, 8 * HOUR)
