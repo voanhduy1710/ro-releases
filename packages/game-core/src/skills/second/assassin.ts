@@ -1,6 +1,7 @@
 import {registerSkill} from '../registry.ts'
 import {registerPassive} from '../passives.ts'
-import {ratioSkill} from '../generic.ts'
+import {ratioSkill,firstUnitPassAt} from '../generic.ts'
+import {skillLevel} from '../level.ts'
 import {enemiesOf,weaponHit} from '../pipeline.ts'
 import {placeZone,registerZone,type ZoneContext} from '../zones.ts'
 import {applyStatus,hasStatus} from '../../statuses/engine.ts'
@@ -65,9 +66,9 @@ function dust(ctx:ZoneContext,target:Combatant):void {
 }
 registerZone(140,{onEnter:dust,tick(ctx){for(const target of enemiesOf(ctx))dust(ctx,target)}})
 registerSkill(140,{use(ctx){
-  const interval=ctx.skill.unit?.intervalMs ?? 1000
+  const interval=ctx.skill.unit?.intervalMs ?? 1000,duration=skillLevel(ctx.skill.duration1,ctx.level) ?? 0
   placeZone(ctx.step,{skillId:140,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'monsters':'party',covers:'all',targetId:null,row:null,
-    endsAtMs:ctx.nowMs+(ctx.skill.duration1[ctx.level-1] ?? 0),tickMs:interval,nextTickAtMs:ctx.nowMs+interval,hitsLeft:null})
+    endsAtMs:ctx.nowMs+duration,tickMs:interval,nextTickAtMs:firstUnitPassAt(ctx.nowMs,duration),hitsLeft:null})
 }})
 
 // ref: thief/venomsplasher.cpp:27-45: only on a target at 3/4 HP or less that is not status immune; the countdown

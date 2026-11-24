@@ -1,7 +1,7 @@
 import {skillLevel} from '../level.ts'
 import {registerSkill} from '../registry.ts'
 import {registerPassive} from '../passives.ts'
-import {ratioSkill,statusSkill} from '../generic.ts'
+import {ratioSkill,statusSkill,firstUnitPassAt} from '../generic.ts'
 import {weaponHit,enemiesOf,reportSkillDamage} from '../pipeline.ts'
 import {applyStatus} from '../../statuses/engine.ts'
 import {statusEntry} from '../../statuses/registry.ts'
@@ -61,9 +61,9 @@ registerZone(254,{tick(ctx){
   }
 }})
 registerSkill(254,{use(ctx){
-  const interval=ctx.skill.unit?.intervalMs ?? 300
+  const interval=ctx.skill.unit?.intervalMs ?? 300,duration=skillLevel(ctx.skill.duration1,ctx.level) ?? 950
   placeZone(ctx.step,{skillId:254,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'monsters':'party',covers:'all',targetId:null,row:null,
-    endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 950),tickMs:interval,nextTickAtMs:ctx.nowMs+interval,hitsLeft:null})
+    endsAtMs:ctx.nowMs+duration,tickMs:interval,nextTickAtMs:firstUnitPassAt(ctx.nowMs,duration),hitsLeft:null})
 }})
 
 /** Room for this ally under the caster's Devotion: not someone else's, and a free slot unless already the caster's. */

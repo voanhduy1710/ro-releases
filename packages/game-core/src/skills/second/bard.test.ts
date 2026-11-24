@@ -42,8 +42,9 @@ describe('Bard reference skills',()=>{
   it.each([[1,0,40],[1,10,50],[5,10,130]])('Dissonance %i with Lessons %i hits every monster for %i every 3 s (battle.cpp:6399-6400)',(level,lesson,damage)=>{
     const f=band(lesson);cast(f,'BA_DISSONANCE',level)
     expect(f.bard.statuses.Dancing).toBeDefined()
-    f.at(1000);expect(f.step.events!.some(e=>e.kind==='skillDamage')).toBe(false)
-    f.at(3000);f.at(6000)
+    // The first unit timer pass, 100 ms after placement, hits; then every 3 s (skill.cpp:6766-6771).
+    f.at(99);expect(f.step.events!.some(e=>e.kind==='skillDamage')).toBe(false)
+    f.at(100);f.at(3099);f.at(3100)
     expect(f.step.events!.filter(e=>e.kind==='skillDamage').map(e=>e.damage)).toEqual([damage,damage])
   })
   it.each([[1,2000,490],[5,4000,990]])('Frost Joker %i freezes enemies at %i and the party at a quarter after 3 s (unbarringoctave.cpp:12-19)',(level,enemyRate,partyRate)=>{

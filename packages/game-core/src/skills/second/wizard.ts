@@ -1,7 +1,7 @@
 import {tuning} from '../../tuning.ts'
 import {skillLevel} from '../level.ts'
 import {registerSkill} from '../registry.ts'
-import {ratioSkill,groundDamageSkill,statusSkill} from '../generic.ts'
+import {ratioSkill,groundDamageSkill,statusSkill,firstUnitPassAt} from '../generic.ts'
 import {enemiesOf,magicHit} from '../pipeline.ts'
 import {registerZone,placeZone,removeZone,updateZone,knockBack,allowUnitHit,type ZoneContext} from '../zones.ts'
 import {applyStatus,hasStatus} from '../../statuses/engine.ts'
@@ -69,7 +69,7 @@ registerZone(89,{tick(ctx){for(const target of enemiesOf(ctx)){
   if(target.stormGustHits>=3&&applyStatus(ctx.step,target,'Freeze',{source:ctx.caster,level:ctx.level,durationMs:skillLevel(ctx.skill.duration2,ctx.level) ?? 12000,ratePer10000:15000}))target.stormGustHits=0
   else if(target.stormGustHits>250)target.stormGustHits=0
 }}})
-registerSkill(89,{use(ctx){const interval=ctx.skill.unit?.intervalMs ?? 450;placeZone(ctx.step,{skillId:89,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'monsters':'party',covers:'all',targetId:null,row:null,endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 4600),tickMs:interval,nextTickAtMs:ctx.nowMs+interval,hitsLeft:null})}})
+registerSkill(89,{use(ctx){const interval=ctx.skill.unit?.intervalMs ?? 450,duration=skillLevel(ctx.skill.duration1,ctx.level) ?? 4600;placeZone(ctx.step,{skillId:89,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'monsters':'party',covers:'all',targetId:null,row:null,endsAtMs:ctx.nowMs+duration,tickMs:interval,nextTickAtMs:firstUnitPassAt(ctx.nowMs,duration),hitsLeft:null})}})
 // ref: earthspike.cpp:18-25 and heavensdrive.cpp:23-29; pre-renewal ratio remains 100%.
 ratioSkill(90,{ratio:()=>100})
 groundDamageSkill(91,{ratio:()=>100})

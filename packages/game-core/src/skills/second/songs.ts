@@ -2,6 +2,7 @@ import type {Combatant} from '../../state/types.ts'
 import {registerSkill,type SkillContext} from '../registry.ts'
 import {placeZone,registerZone,removeZone,type ZoneContext} from '../zones.ts'
 import {startPerformance} from '../performance.ts'
+import {firstUnitPassAt} from '../generic.ts'
 import {startStatus,endStatuses} from '../../fight/status-changes.ts'
 import {statusEntry} from '../../statuses/registry.ts'
 import {applyStatus,hasStatus} from '../../statuses/engine.ts'
@@ -92,7 +93,7 @@ export function jokeSkill(skillId:number,status:string,extra:number):void {
     removeZone(ctx.step,ctx.zone.id,'used')
   }})
   registerSkill(skillId,{use(ctx){placeZone(ctx.step,{skillId,level:ctx.level,ownerId:ctx.caster.id,side:'both',covers:'all',targetId:null,row:null,
-    endsAtMs:ctx.nowMs+3000,tickMs:3000,nextTickAtMs:ctx.nowMs+3000,hitsLeft:1})}})
+    endsAtMs:ctx.nowMs+3000,tickMs:null,nextTickAtMs:ctx.nowMs+3000,hitsLeft:1})}})
 }
 
 function startSong(ctx:SkillContext,skillId:number,options:SongOptions):void {
@@ -107,5 +108,5 @@ function startSong(ctx:SkillContext,skillId:number,options:SongOptions):void {
   const side=(options.side==='party')===onPlayers?'party':'monsters'
   const interval=options.tick===undefined?null:(ctx.skill.unit?.intervalMs ?? 0)>0?ctx.skill.unit!.intervalMs:null
   placeZone(ctx.step,{skillId,level:dancing.level,ownerId:ctx.caster.id,side,covers:'all',targetId:null,row:null,endsAtMs:dancing.endsAtMs,
-    tickMs:interval,nextTickAtMs:interval===null?null:ctx.nowMs+interval,hitsLeft:null})
+    tickMs:interval,nextTickAtMs:interval===null?null:firstUnitPassAt(ctx.nowMs,dancing.endsAtMs-ctx.nowMs),hitsLeft:null})
 }

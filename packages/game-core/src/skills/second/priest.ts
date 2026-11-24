@@ -2,7 +2,7 @@ import type {Combatant,Encounter} from '../../state/types.ts'
 import type {SkillContext} from '../registry.ts'
 import {registerSkill} from '../registry.ts'
 import {registerPassive} from '../passives.ts'
-import {statusSkill} from '../generic.ts'
+import {statusSkill,firstUnitPassAt} from '../generic.ts'
 import {enemiesOf,giveStatus,healFighter,magicHit} from '../pipeline.ts'
 import {placeZone,registerZone,removeZone,updateZone,allowUnitHit,knockBack} from '../zones.ts'
 import {alliesInArea} from '../area.ts'
@@ -141,7 +141,7 @@ registerZone(70,{tick(ctx){
 }})
 registerSkill(70,{use(ctx){
   placeZone(ctx.step,{skillId:70,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'party':'monsters',covers:'all',targetId:null,row:null,
-    endsAtMs:ctx.nowMs+(ctx.skill.duration1[ctx.level-1] ?? 0),tickMs:ctx.skill.unit?.intervalMs ?? 1000,nextTickAtMs:ctx.nowMs,hitsLeft:ctx.level+3})
+    endsAtMs:ctx.nowMs+(ctx.skill.duration1[ctx.level-1] ?? 0),tickMs:ctx.skill.unit?.intervalMs ?? 1000,nextTickAtMs:firstUnitPassAt(ctx.nowMs,ctx.skill.duration1[ctx.level-1] ?? 0),hitsLeft:ctx.level+3})
 }})
 
 // ref: skill_factory_acolyte.cpp PR_SLOWPOISON StatusSkillImpl; the poison tick reads it.
@@ -198,7 +198,7 @@ registerZone(79,{tick(ctx){
 }})
 registerSkill(79,{use(ctx){
   placeZone(ctx.step,{skillId:79,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'monsters':'party',covers:'all',targetId:null,row:null,
-    endsAtMs:ctx.nowMs+(ctx.skill.duration1[ctx.level-1] ?? 0),tickMs:ctx.skill.unit?.intervalMs ?? 3000,nextTickAtMs:ctx.nowMs,hitsLeft:null})
+    endsAtMs:ctx.nowMs+(ctx.skill.duration1[ctx.level-1] ?? 0),tickMs:ctx.skill.unit?.intervalMs ?? 3000,nextTickAtMs:firstUnitPassAt(ctx.nowMs,ctx.skill.duration1[ctx.level-1] ?? 0),hitsLeft:null})
 }})
 
 /** exp.conf:115-120: exp_cost_redemptio 1 (%), exp_cost_redemptio_limit 5. */

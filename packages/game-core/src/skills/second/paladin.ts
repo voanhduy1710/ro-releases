@@ -1,6 +1,6 @@
 import {skillLevel} from '../level.ts'
 import {registerSkill,type SkillContext} from '../registry.ts'
-import {miscDamage} from '../generic.ts'
+import {miscDamage,firstUnitPassAt} from '../generic.ts'
 import {weaponHit,healFighter} from '../pipeline.ts'
 import {applyStatus,hasStatus} from '../../statuses/engine.ts'
 import {endStatuses} from '../../fight/status-changes.ts'
@@ -79,8 +79,9 @@ registerZone(369,{tick(ctx){
 // ref: battlechant.cpp:17-30; status.cpp:11369-11375 clears the caster's ordinary buffs/debuffs.
 registerSkill(369,{use(ctx){
   if(statusEntry(ctx.caster.statuses,'Gospel')?.[1].vals?.[0]===1){endStatuses(ctx.step,ctx.caster,['Gospel']);return}
+  const duration=skillLevel(ctx.skill.duration1,ctx.level) ?? 60000
   const zone=placeZone(ctx.step,{skillId:369,level:ctx.level,ownerId:ctx.caster.id,side:'both',covers:'all',targetId:null,row:null,
-    endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 60000),tickMs:ctx.skill.unit?.intervalMs ?? 10000,nextTickAtMs:ctx.nowMs+(ctx.skill.unit?.intervalMs ?? 10000),hitsLeft:null})
+    endsAtMs:ctx.nowMs+duration,tickMs:ctx.skill.unit?.intervalMs ?? 10000,nextTickAtMs:firstUnitPassAt(ctx.nowMs,duration),hitsLeft:null})
   if(zone===null)return
   endStatuses(ctx.step,ctx.caster,Object.keys(ctx.caster.statuses).filter(name=>!ctx.data.status(name)?.flags.includes('NoClearbuff')))
   status(ctx,ctx.caster,'Gospel',ctx.level,skillLevel(ctx.skill.duration1,ctx.level) ?? 60000,[1])

@@ -1,6 +1,6 @@
 import {registerSkill} from '../registry.ts'
 import {registerPassive} from '../passives.ts'
-import {statusSkill,miscDamage} from '../generic.ts'
+import {statusSkill,miscDamage,firstUnitPassAt} from '../generic.ts'
 import {weaponHit,magicHit,enemiesOf,itemRequirements} from '../pipeline.ts'
 import {applyStatus} from '../../statuses/engine.ts'
 import {endStatuses} from '../../fight/status-changes.ts'
@@ -40,6 +40,6 @@ registerZone(484,{
 })
 registerSkill(484,{use(ctx){
   const duration=skillLevel(ctx.skill.duration1,ctx.level) ?? 0,interval=ctx.skill.unit?.intervalMs ?? 1000
-  const zone=placeZone(ctx.step,{skillId:484,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'monsters':'party',covers:'all',targetId:null,row:null,endsAtMs:ctx.nowMs+duration,tickMs:interval,nextTickAtMs:ctx.nowMs+interval,hitsLeft:null})
+  const zone=placeZone(ctx.step,{skillId:484,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'monsters':'party',covers:'all',targetId:null,row:null,endsAtMs:ctx.nowMs+duration,tickMs:interval,nextTickAtMs:firstUnitPassAt(ctx.nowMs,duration),hitsLeft:null})
   if(zone!==null)applyStatus(ctx.step,ctx.caster,'Gravitation',{source:ctx.caster,level:ctx.level,durationMs:duration,ratePer10000:10000,vals:[50*ctx.level,1,Number(zone.id.slice(1))],noRateDef:true,noTickDef:true})
 }})

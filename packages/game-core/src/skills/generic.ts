@@ -58,7 +58,17 @@ export function statusSkill(skillId:number,options:{status?:string;on?:'self'|'t
  * (`skill_unitgrouptickset_search`, skill.cpp:6766-6771), then every interval: Lord of Vermilion (1250 ms over
  * 4000 ms) lands 4 waves.
  */
-const SKILL_UNIT_TIMER_MS=100
+export const SKILL_UNIT_TIMER_MS=100
+
+/**
+ * When the skill unit timer first passes a unit placed at `nowMs`: `firstPulseMs` later (one timer pass unless a
+ * skill says otherwise). The real first pass comes under 100 ms after placement, so it lands even in a unit whose
+ * whole life is 100 ms (Thunderstorm): it is kept a millisecond before such a unit's end, since `tickZonesAt` lets no
+ * timed pulse land on the end (expiry is checked first, skill.cpp:12217-12218).
+ */
+export function firstUnitPassAt(nowMs:number,durationMs:number,firstPulseMs=SKILL_UNIT_TIMER_MS):number {
+  return nowMs+Math.max(0,Math.min(firstPulseMs,durationMs-1))
+}
 
 export function groundDamageSkill(skillId:number,options:RatioOptions & {side?:'monsters'|'both';firstPulseMs?:number}):void {
   registerZone(skillId,{tick(ctx){
@@ -70,7 +80,7 @@ export function groundDamageSkill(skillId:number,options:RatioOptions & {side?:'
     if(interval===undefined||interval<=0) return
     const side=options.side==='both'?'both':ctx.enc.players.includes(ctx.caster)?'monsters':'party'
     placeZone(ctx.step,{skillId,level:ctx.level,ownerId:ctx.caster.id,side,covers:'all',targetId:ctx.target?.id ?? null,row:null,
-      endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 0),tickMs:interval,nextTickAtMs:ctx.nowMs+Math.min(options.firstPulseMs ?? SKILL_UNIT_TIMER_MS,skillLevel(ctx.skill.duration1,ctx.level) ?? interval),hitsLeft:null})
+      endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 0),tickMs:interval,nextTickAtMs:firstUnitPassAt(ctx.nowMs,skillLevel(ctx.skill.duration1,ctx.level) ?? interval,options.firstPulseMs),hitsLeft:null})
   }})
 }
 

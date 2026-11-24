@@ -138,7 +138,10 @@ export function tickZonesAt(step:FightStep):void {
   if(nextZoneAt(step.enc)>step.atMs) return
   for(const zone of [...(step.enc.zones ?? [])]){
     if(!step.enc.zones?.some(z=>z.id===zone.id)) continue
-    if(zone.nextTickAtMs!==null && zone.nextTickAtMs<=step.atMs && zone.nextTickAtMs<=zone.endsAtMs){
+    // A unit's expiry is checked before it hits (skill.cpp:12217-12218, 12362-12369), so a timed pulse due on the
+    // end does not land; a one-off burst (no interval) or a count-limited zone ends by itself and may land on it.
+    const due=zone.nextTickAtMs
+    if(due!==null && due<=step.atMs && (due<zone.endsAtMs || (due===zone.endsAtMs && (zone.tickMs===null || zone.hitsLeft!==null)))){
       updateZone(step.enc,zone.id,{nextTickAtMs:zone.tickMs===null?null:step.atMs+zone.tickMs})
       const ctx=context(step,zone)
       if(ctx!==null&&!stoppedByLand(step,zone,'tick')) runSkillHandler(step,zone.skillId,()=>handlers.get(zone.skillId)?.tick?.(ctx))

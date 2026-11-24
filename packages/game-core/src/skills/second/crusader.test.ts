@@ -121,8 +121,9 @@ describe('Crusader reference skills',()=>{
     f.monster.mobId=null
     f.monster.element='Undead';f.monster.elementLevel=1
     skillHandler(254)!.use(f.context('CR_GRANDCROSS',10))
-    expect(f.enc.zones![0]).toMatchObject({nextTickAtMs:300,endsAtMs:950})
-    for(const at of [300,600,900]){f.step.atMs=at;f.enc.nowMs=at;tickZonesAt(f.step)}
+    // First unit timer pass 100 ms after placement, then every 300 ms while the 950 ms unit lasts (skill.cpp:6766-6771).
+    expect(f.enc.zones![0]).toMatchObject({nextTickAtMs:100,endsAtMs:950})
+    for(const at of [100,400,700,950]){f.step.atMs=at;f.enc.nowMs=at;tickZonesAt(f.step)}
     expect(f.step.events!.filter(e=>e.kind==='skillDamage').filter(e=>e.targetId==='m1').map(e=>e.damage)).toEqual([2250,2250,2250])
     expect(f.step.events!.filter(e=>e.kind==='skillDamage').filter(e=>e.targetId==='c1').map(e=>e.damage)).toEqual([500,500,500])
   })

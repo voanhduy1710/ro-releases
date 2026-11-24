@@ -62,7 +62,9 @@ describe('High Wizard reference skills',()=>{
     skillHandler(484)!.use(f.context('HW_GRAVITATION',level))
     expect(canAttack(f.player,f.step.data)).toBe(false)
     expect(statusHandler('Gravitation')!.aspdRate!(f.monster.statuses.Gravitation!)).toEqual({add:50*level})
-    for(let ms=1000;ms<=duration;ms+=1000)at(f,ms)
+    // First unit timer pass 100 ms after placement, then every second; a pulse due on the end does not land (skill.cpp:6766-6771, 12217-12218).
+    for(let ms=100;ms<duration;ms+=1000)at(f,ms)
+    at(f,duration)
     expect(f.step.events!.filter(e=>e.kind==='skillDamage').map(e=>e.damage)).toEqual(Array(duration/1000).fill(damage))
     expect(hasStatus(f.player,'Gravitation')).toBe(false);expect(hasStatus(f.monster,'Gravitation')).toBe(false)
   })

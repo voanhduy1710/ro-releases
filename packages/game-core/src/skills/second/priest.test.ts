@@ -107,11 +107,14 @@ describe('Priest reference skills',()=>{
   it('Sanctuary 1 heals 100 a second to hurt members and hits Undead or Demon monsters for half, at most 4 hits, pushing them 2 cells (skill.cpp:539-540,5817-5819,6919-6942,12414-12417)',()=>{
     const f=fixed({race:'Demon'}),member=ally(f,{hp:100})
     use(f,'PR_SANCTUARY',1,f.player)
-    at(f,0)
+    // The first unit timer pass, 100 ms after placement (skill.cpp:6766-6771).
+    at(f,99)
+    expect(member.hp).toBe(100)
+    at(f,100)
     expect(member.hp).toBe(200)
     expect(f.step.events!.filter(e=>e.kind==='skillDamage').map(e=>e.damage)).toEqual([50])
     expect(f.step.events!.some(e=>e.kind==='knockedBack')).toBe(true)
-    for(const ms of [1000,2000,3000])at(f,ms)
+    for(const ms of [1100,2100,3100])at(f,ms)
     expect(member.hp).toBe(500)
     expect(f.step.events!.filter(e=>e.kind==='skillDamage')).toHaveLength(4)
   })
