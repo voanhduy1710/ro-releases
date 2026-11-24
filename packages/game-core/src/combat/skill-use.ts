@@ -1,4 +1,5 @@
 import type { Element } from '@ro-idle/game-data'
+import type { Rng } from '../rng.ts'
 
 /**
  * One use of a skill, as the damage rules need it. The caller (a skill handler, through `skills/pipeline.ts`) works out the
@@ -40,10 +41,18 @@ export type SkillUse = {
   magicFlatBonus?:number
   /** BF_WEAPON with a MATK base roll (Stave Crasher, battle.cpp:4150). */
   matkBase?:boolean
-  /** Weapon skills: added right after the ratio (`battle_calc_skill_constant_addition`, battle.cpp:5467-5468; Asura Strike). */
-  constantAddition?:number
+  /**
+   * Weapon skills: added right after the ratio and before the skill's gear bonus (`battle_calc_skill_constant_addition`,
+   * battle.cpp:4490-4507, applied at 5467-5468). A number (Asura Strike) or a roll (Shield Chain's shield bonus).
+   */
+  constantAddition?:number|((rng:Rng)=>number)
   /** Weapon skills: defence becomes `factor × (hard + soft)` percent of the damage (`is_attack_piercing`, battle.cpp:3167-3168, 4873-4876; Investigate 2). */
   pierceFactor?:number
   /** Spirit sphere bonus in place of `3 × spheres held` (battle_get_spiritball_damage, battle.cpp:3600-3633; Finger Offensive). */
   sphereDamage?:number
+  /**
+   * Multiplies the whole ratio, the statuses' ratio bonus (Berserk, Overthrust) included (`base_skillratio *= 2`
+   * after battle.cpp:4415-4433 added them). Joint Beat's broken neck.
+   */
+  ratioTimes?:number
 }

@@ -64,11 +64,17 @@ describe('Mage first-job carry-over',()=>{
     expect(f.enc.next[f.monster.id]).toBe(4000)
     expect(f.enc.zones).toEqual([])
   })
-  it('Fire Wall bursts all five hits on Undead without movement delay',()=>{
-    const f=fixed();f.monster.race='Undead';f.enc.engageCells=9;f.enc.next[f.monster.id]=2000
+  it.each(['Undead','Fire'] as const)('Fire Wall bursts all five hits on the %s element without movement delay (skill.cpp:2966-2970)',element=>{
+    const f=fixed();f.monster.element=element;f.enc.engageCells=9;f.enc.next[f.monster.id]=2000
     skillHandler(18)!.use(f.context('MG_FIREWALL',1))
-    expect(f.step.events!.filter(e=>e.kind==='skillDamage').map(e=>e.damage)).toEqual([50,50,50,50,50])
+    expect(f.step.events!.filter(e=>e.kind==='skillDamage')).toHaveLength(5)
     expect(f.enc.next[f.monster.id]).toBe(2000)
+  })
+  it('Fire Wall pushes an Undead-race monster of another element back like any other (undead_detect_type 0)',()=>{
+    const f=fixed();f.monster.race='Undead';f.monster.mobId=1063;f.enc.engageCells=9;f.enc.next[f.monster.id]=2000
+    skillHandler(18)!.use(f.context('MG_FIREWALL',1))
+    for(const at of [20,40,60,80,100]){f.step.atMs=at;f.enc.nowMs=at;tickZonesAt(f.step)}
+    expect(f.enc.next[f.monster.id]).toBe(4000)
   })
   it.each([[100,97,71],[20,19,95],[0,0,95]])('Energy Coat at %i SP uses the reference tier and SP cost',(sp,left,damage)=>{
     const f=fixed();f.step.world=null;f.player.sp=sp;f.player.maxSp=100

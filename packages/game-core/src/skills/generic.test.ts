@@ -43,8 +43,9 @@ describe('generic skill families',()=>{
     const ctx=f.context('WZ_STORMGUST',1)
     groundDamageSkill(ctx.skill.id,{ratio:()=>140})
     skillHandler(ctx.skill.id)!.use(ctx)
-    expect(f.enc.zones![0]).toMatchObject({nextTickAtMs:450,endsAtMs:4600})
-    for(let at=450;at<=4500;at+=450){f.step.atMs=at;f.enc.nowMs=at;tickZonesAt(f.step)}
+    // First pass of the 100 ms unit timer, then every 450 ms (skill.cpp:55, 6766-6771): 100 .. 4150, ten pulses.
+    expect(f.enc.zones![0]).toMatchObject({nextTickAtMs:100,endsAtMs:4600})
+    for(let at=100;at<=4150;at+=450){f.step.atMs=at;f.enc.nowMs=at;tickZonesAt(f.step)}
     const hits=f.step.events!.filter(e=>e.kind==='skillDamage')
     expect(hits).toHaveLength(10)
     expect(hits.map(e=>e.damage)).toEqual(Array(10).fill(140))
@@ -63,6 +64,13 @@ describe('generic skill families',()=>{
     const ctx=f.context('HT_LANDMINE')
     // Earth vs Fire 1 is 50%; the reference floors 123 * 50 / 100 to 61.
     expect(miscDamage(ctx,f.monster,123,{element:'Earth',ignoreFlee:true})).toBe(61)
+  })
+  it('misc damage always hits a frozen target, without rolling Flee (battle.cpp:6602, review M3)',()=>{
+    const f=skillTest({job:'Hunter',target:{flee:10000,hp:10000,maxHp:10000,element:'Neutral',elementLevel:1}})
+    const ctx={...f.context('HT_SHOCKWAVE'),rng:{...f.step.rng,int:(_min:number,max:number)=>max}}
+    expect(miscDamage(ctx,f.monster,100,{element:'Neutral'})).toBe(0)
+    f.monster.statuses={Freeze:{level:1,endsAtMs:10000}}
+    expect(miscDamage(ctx,f.monster,100,{element:'Neutral'})).toBe(100)
   })
   it('conditional support skips ineligible targets before rolling status chance',()=>{
     const f=skillTest({job:'Sage'}),ctx=f.context('SA_FLAMELAUNCHER',1)

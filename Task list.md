@@ -1,5 +1,13 @@
 # Task list
 
+## 2026-11-25 — "merge codex-fixes into s5-fixes-merge from integration-s5" (coordinator)
+
+- ✅ apps/desktop/ leftover: only ignored build output (dist, release, node_modules), no source → moved to rAthena-leftovers/parallel-claude-desktop
+- ✅ Branch s5-fixes-merge from integration-s5 78fc86b (integration-s5 not checked out)
+- ✅ Merge codex-fixes; keep save v4 normalizers, ally targeting, dropped duplicates; re-pin checksums only with a reason — 11 conflicts; no checksum re-pin needed
+- Typecheck + pnpm test green (note load-only timing failures); Sonnet merge review, fix findings
+- Report: merge commit, conflicts and resolution, tests
+
 ## 2026-11-24 — "merge stage5-merged into integration-s5 from integration" (coordinator)
 
 - ✅ Branch integration-s5 from integration tip (bd03eae), merge stage5-merged; do not check out integration
@@ -227,6 +235,21 @@ Plan and results: docs/superpowers/plans/2026-11-23-parallel-claude-work.md. Rul
 - ⚠️ Stage 6 Tasks 4b, 5, 6 companions, upkeep half (Opus) — ⚠️ pets do not fight (plan default, owner to confirm); built: companion types, slicing-independent `upkeep` hooked into `advance`, pets (taming commands, `tryTame`, feeding, bonuses, owner-death penalty wired), mercenary contracts with auto-renew, homunculus create/evolve/level-up/hunger, save migration and shape checks; not built: companion combatants and skills, the taming call at fight start, mercenary death and homunculus exp wiring, Pet/Homunculus/Mercenary windows, food on the restock list
 - ⚠️ Stage 7 Task 2 desktop shell, Node half (Sonnet) — tested modules built; main/preload written but not run (needs web export)
 - ⚠️ Stage 7 Task 5 sync decision table and save summary (Sonnet) — pure decision and summary built; upload/download, dialogs and auto-upload wait for the Supabase project (Task 4)
+
+## 2026-11-24 — "Codex stage 5 review fixes" (coordinator dispatch; branch codex-fixes from codex-parallel 5a97945)
+
+- ✅ H1 negative skill range -> abs (pipeline.ts:120; skill.cpp:330-334) — Asura 2 cells, Double Strafe 9; evidence doc corrected
+- ✅ H2 Shield Chain max(100, rnd(100, 7*weight/100 + (lv+refine)^2)) bonus; fix the test expecting 700 — Buckler +7 lv5: 1200..1630; with M6 +20 hit after the cap (same commit, same code path)
+- ✅ H3 after-cast delay: players max(time,0), monsters fixed 100 — also negative delay + amotion (:10397)
+- ✅ H4 Lord of Vermilion 4 waves (generic.ts:64) — first pulse on the 100 ms unit-timer pass (100/1350/2600/3850); Thunderstorm, Heaven's Drive still 1 pulse, Storm Gust (own placement) still 10; Meteor kept after the interval (lands at unit end)
+- ✅ H5 Auto Spell rolls on every attack (sage.ts:40; battle.cpp:7489)
+- ✅ H6 Dispell on bosses per reference (sage.ts:73)
+- ✅ H7 Mistress / Into the Abyss gemstone rule (pipeline.ts:178,301)
+- ✅ The 9 mediums (skip any already fixed on stage5-merged: Fog Wall / Spell Breaker / Random element items) — none overlapped stage5-merged; M1-M5, M7, M8, M9 one commit each, M6 with H2
+- ✅ Cheap lows — stealth, Fire Pillar arm, Charge Attack tuning key, Gospel recast, Reflect Shield cap, monster Shield Boomerang/Chain/Spiral Pierce, Fire Wall, Meteor timing, cast truncation/Memorize/delay flags, Siegfried, ensemble partner; Ganbantein oldest-zone kept as documented plan choice
+- ✅ Test gap: one uneven-slice replay test per second-job file (skills/second/replay.test.ts)
+- ⚠️ Speed checks (statuses/benchmark, physical 100,000 attacks < 1 s) left as is — plan budget; flakes only under parallel load
+- ✅ One commit per finding with a reference-valued test; Sonnet review; full suite green; report the commit list
 
 ## 2026-11-21 — "Start implementing according to the plan" (stage 2 onward; relayed by Minh Nguyệt, the Lead Dev bot)
 

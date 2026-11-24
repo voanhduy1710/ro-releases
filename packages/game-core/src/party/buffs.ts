@@ -6,7 +6,7 @@ import { grantedSkillLevel } from '../equipment/bonus-set.ts'
 import type { GameEvent } from '../fight/events.ts'
 import { aimedAction, allyFor, allyFound, ruleHolds } from '../rules/skill-rules.ts'
 import { SKILL } from '../skills/ids.ts'
-import { afterCastDelayMs, aimOf, castMsOf, skillCost } from '../skills/pipeline.ts'
+import { afterCastDelayMs, aimOf, castMsOf, MIN_SKILL_DELAY_MS, skillCost } from '../skills/pipeline.ts'
 import { skillHandler } from '../skills/registry.ts'
 import type { CharacterId, Combatant, Encounter, Party, SkillRule } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
@@ -97,8 +97,10 @@ function castOnce(
   putCharacter(draft, paid)
   if (cost.zeny > 0) takeZeny(draft, cost.zeny)
   // The skill lands at the end of its cast; the caster is free again after the after-cast delay.
-  const landsAtMs = clock.atMs + castMsOf(caster, skill, action.level)
-  clock.atMs = landsAtMs + afterCastDelayMs(caster, skill, action.level)
+  // unit_set_castdelay (unit.cpp:1981-1983) also holds the caster at least `min_skill_delay_limit` from cast start.
+  const startsAtMs = clock.atMs
+  const landsAtMs = startsAtMs + castMsOf(caster, skill, action.level)
+  clock.atMs = Math.max(landsAtMs + afterCastDelayMs(caster, skill, action.level), startsAtMs + MIN_SKILL_DELAY_MS)
   events?.push({ kind: 'skillUsed', atMs: landsAtMs, partyId: party.id, sourceId: casterId, targetId: target.id, skillId: skill.id, level: action.level, hp: paid.hp, sp: paid.sp })
 
   // The shape `applyStatus` (statuses/engine.ts) gives these buffs: none has a start hook, a tick or values.

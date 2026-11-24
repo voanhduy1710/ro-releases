@@ -35,6 +35,15 @@ function fixture(name='BD_LULLABY',levels=[1,1]) {
 }
 
 describe('paired performances without coordinates',()=>{
+  it('accepts a zero-SP or silenced partner but refuses a partner who cannot move (skill.cpp:7975-7983)',()=>{
+    const f=fixture()
+    f.dancer.sp=0
+    expect(ensemblePartner(f.step,f.bard,f.skill.id)).toBe(f.dancer)
+    f.dancer.statuses={Silence:{level:1,endsAtMs:10000}}
+    expect(ensemblePartner(f.step,f.bard,f.skill.id)).toBe(f.dancer)
+    f.dancer.statuses={Ankle:{level:1,endsAtMs:10000}}
+    expect(ensemblePartner(f.step,f.bard,f.skill.id)).toBeNull()
+  })
   it('finds the other class across rows, averages levels, and prevents normal attacks',()=>{
     const f=fixture('BD_SIEGFRIED',[5,3])
     expect(ensemblePartner(f.step,f.bard,f.skill.id)).toBe(f.dancer)
@@ -61,12 +70,12 @@ describe('paired performances without coordinates',()=>{
     expect(ended).toHaveLength(2)
     expect(new Set(ended.map(e=>e.atMs)).size).toBe(1)
   })
-  it('requires a living, unsilenced partner who knows the ensemble and holds an instrument',()=>{
+  it('requires a living, mobile partner who knows the ensemble and holds an instrument',()=>{
     const f=fixture()
     f.dancer.weapon={...f.dancer.weapon,type:'Bow'}
     expect(ensemblePartner(f.step,f.bard,f.skill.id)).toBeNull()
     f.dancer.weapon={...f.dancer.weapon,type:'Whip'}
-    f.dancer.statuses={Silence:{endsAtMs:5000,level:1}}
+    f.dancer.statuses={Ankle:{endsAtMs:5000,level:1}}
     expect(startPerformance(f.step,f.bard,f.skill.id,1)).toBe(false)
     f.dancer.statuses={};f.dancer.hp=0
     expect(startPerformance(f.step,f.bard,f.skill.id,1)).toBe(false)

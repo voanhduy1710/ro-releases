@@ -24,7 +24,7 @@ import type { IncomingHit } from '../statuses/registry.ts'
 import { endStatuses } from './status-changes.ts'
 import type { FightStep, FightWorld } from './world.ts'
 import {disableSkill} from '../skills/failure.ts'
-import {noStatuses,visitNormalAttackHandlers,visitAttackReplacements} from '../statuses/registry.ts'
+import {noStatuses,visitNormalAttackHandlers,visitAttackReplacements,visitAfterNormalAttack} from '../statuses/registry.ts'
 import {runAttackReplacements,runNormalHitEffects} from '../skills/passives.ts'
 
 export type StepOptions = {
@@ -340,6 +340,8 @@ function normalAttack(step: FightStep, actor: Combatant, target: Combatant): voi
   })
   // skill_additional_effect (skill.cpp:1290-1360): a connecting normal attack on a living target (auto Blitz Beat).
   if (!killed && actor.hp > 0 && !incoming.blocked && (attack.outcome === 'hit' || attack.outcome === 'critical')) runNormalHitEffects(step, actor, target)
+  // battle.cpp:7489: Auto Spell rolls after every normal attack, a miss included.
+  visitAfterNormalAttack(actor,(handler,status,name)=>handler.afterNormalAttack?.({step,self:actor,name,status},target))
   // Whoever was attacking a dead fighter turns to someone else, and the dead one attacks nobody.
   if (killed) reportDeath(step, target)
 }

@@ -1,4 +1,5 @@
 import {skillLevel} from './level.ts'
+import type { Skill } from '@ro-idle/game-data'
 import type { Combatant, Encounter } from '../state/types.ts'
 import type { FightStep } from '../fight/world.ts'
 import type { SkillContext } from './registry.ts'
@@ -35,20 +36,51 @@ export function zonesCovering(enc:Encounter,fighter:Combatant):Zone[] {
 }
 
 function name(step:FightStep,zone:Zone):string|undefined {return step.data.skill(zone.skillId)?.aegisName}
+
+/** A Land Protector is down; it covers every fighter (side 'both', covers 'all'). */
+function landProtected(step:FightStep):boolean {
+  return (step.enc.zones ?? []).some(z=>z.endsAtMs>step.atMs&&name(step,z)==='SA_LANDPROTECTOR')
+}
+/**
+ * Placing Land Protector deletes every unit except traps and IgnoreLandProtector units (all songs and dances), but
+ * Fire Pillar goes too (skill.cpp:11223-11233).
+ */
+function landProtectorRemoves(skill:Skill):boolean {
+  return skill.unit!==null&&(!skill.flags.includes('IsTrap')&&!skill.flags.includes('IgnoreLandProtector')||skill.aegisName==='WZ_FIREPILLAR')
+}
+/**
+ * Under Land Protector a unit stays but does nothing: on entry unless it is a song, a trap or IgnoreLandProtector
+ * (skill_unit_onplace, skill.cpp:12180), on its timer when it is a magic skill (skill_unit_onplace_timer, :6381).
+ */
+function stoppedByLand(step:FightStep,zone:Zone,on:'enter'|'tick'):boolean {
+  const skill=step.data.skill(zone.skillId)
+  // A zone of a skill without a unit is only a timer (Jupitel Thunder's delayed hit), not a unit on the ground.
+  if(skill===undefined||skill.unit===null||skill.aegisName==='SA_LANDPROTECTOR'||!landProtected(step))return false
+  if(on==='tick')return skill.type==='Magic'
+  return !skill.flags.includes('IsSong')&&!skill.flags.includes('IsTrap')&&!skill.flags.includes('IgnoreLandProtector')
+}
+
 export function placeZone(step:FightStep,input:Omit<Zone,'id'>):Zone|null {
   const skill=step.data.skill(input.skillId)
   if(skill===undefined || skillDisabled(step.enc,input.skillId) || input.endsAtMs<=step.atMs || (input.tickMs!==null&&input.tickMs<=0)) return null
   const active=(step.enc.zones ?? []).filter(z=>z.endsAtMs>step.atMs)
   const land=skill.aegisName==='SA_LANDPROTECTOR'
-  if(!land && skill.unit!==null && active.some(z=>name(step,z)==='SA_LANDPROTECTOR')) return null
+  const underLand=active.some(z=>name(step,z)==='SA_LANDPROTECTOR')
+  // Only Fire Pillar (skill.cpp:5830) and Pneuma (:3369) refuse to go down on Land Protector. A second Land Protector
+  // deletes the first and itself (skill.cpp:11217-11220).
+  if(!land && underLand && (skill.aegisName==='WZ_FIREPILLAR'||skill.aegisName==='AL_PNEUMA')) return null
+  if(land && skill.unit!==null && underLand){
+    for(const zone of active) if(name(step,zone)==='SA_LANDPROTECTOR') removeZone(step,zone.id,'removed')
+    return null
+  }
   const cap=skillLevel(skill.activeInstances,input.level) ?? 0
   if(cap>0 && active.filter(z=>z.ownerId===input.ownerId&&z.skillId===input.skillId).length>=cap) return null
-  // Reference skill.cpp:6103 and battle.cpp:1440: Pneuma and Safety Wall do not cover the same cell.
+  // skill.cpp:3369-3377: no Safety Wall or Pneuma goes down where either one already is (a second of the same kind
+  // included).
   if(skill.aegisName==='AL_PNEUMA'||skill.aegisName==='MG_SAFETYWALL'){
-    const opposite=skill.aegisName==='AL_PNEUMA'?'MG_SAFETYWALL':'AL_PNEUMA'
-    if([...step.enc.players,...step.enc.monsters].some(f=>covers(input,step.enc,f) && zonesCovering(step.enc,f).some(z=>name(step,z)===opposite))) return null
+    if([...step.enc.players,...step.enc.monsters].some(f=>covers(input,step.enc,f) && zonesCovering(step.enc,f).some(z=>{const other=name(step,z);return other==='AL_PNEUMA'||other==='MG_SAFETYWALL'}))) return null
   }
-  if(land) for(const zone of [...(step.enc.zones ?? [])]) if(step.data.skill(zone.skillId)?.unit!==null)removeZone(step,zone.id,'removed')
+  if(land) for(const zone of [...(step.enc.zones ?? [])]){const other=step.data.skill(zone.skillId);if(other!==undefined&&landProtectorRemoves(other))removeZone(step,zone.id,'removed')}
   let serial=(step.enc.zoneSerial ?? 0)+1
   while((step.enc.zones ?? []).some(z=>z.id===`z${serial}`)) serial++
   step.enc.zoneSerial=serial
@@ -93,7 +125,7 @@ function context(step:FightStep,zone:Zone):ZoneContext|null {
 
 function enterZone(step:FightStep,zone:Zone):void {
   const handler=handlers.get(zone.skillId)
-  if(handler?.onEnter===undefined || zone.endsAtMs<=step.atMs) return
+  if(handler?.onEnter===undefined || zone.endsAtMs<=step.atMs || stoppedByLand(step,zone,'enter')) return
   const ctx=context(step,zone)
   if(ctx===null) return
   const members=[...step.enc.players,...step.enc.monsters].filter(f=>f.hp>0 && covers(zone,step.enc,f))
@@ -109,7 +141,7 @@ export function tickZonesAt(step:FightStep):void {
     if(zone.nextTickAtMs!==null && zone.nextTickAtMs<=step.atMs && zone.nextTickAtMs<=zone.endsAtMs){
       updateZone(step.enc,zone.id,{nextTickAtMs:zone.tickMs===null?null:step.atMs+zone.tickMs})
       const ctx=context(step,zone)
-      if(ctx!==null) runSkillHandler(step,zone.skillId,()=>handlers.get(zone.skillId)?.tick?.(ctx))
+      if(ctx!==null&&!stoppedByLand(step,zone,'tick')) runSkillHandler(step,zone.skillId,()=>handlers.get(zone.skillId)?.tick?.(ctx))
     }
     if(zone.endsAtMs<=step.atMs) removeZone(step,zone.id,'expired')
   }

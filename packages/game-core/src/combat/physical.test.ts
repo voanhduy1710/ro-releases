@@ -390,6 +390,15 @@ describe('physicalDamage: monster attacking player', () => {
 describe('physicalDamage: skill slot', () => {
   const bash = (changes: Partial<SkillUse> = {}): SkillUse => ({ skillId: BASH, level: 10, ratioPercent: 400, hits: 1, element: 'Neutral', ...changes })
 
+  it('reads the skill range through the level getter, so a level above 13 is still ranged (skill_get_range, review M9)', () => {
+    const strafe = (level: number): SkillUse => ({ skillId: 46, level, ratioPercent: 100, hits: 1, element: 'Neutral' })
+    const guarded = playerFighter({ bonuses: gearWith({ kind: 'rangedDamageReduction', percent: 50 }) })
+    const plain = physicalDamage(swordsman(), playerFighter(), { critical: false, skill: strafe(1) }, lowRolls, data)
+    const far = physicalDamage(swordsman(), guarded, { critical: false, skill: strafe(1) }, lowRolls, data)
+    expect(far).toBeLessThan(plain)
+    expect(physicalDamage(swordsman(), guarded, { critical: false, skill: strafe(20) }, lowRolls, data)).toBe(far)
+  })
+
   it('applies the ratio to the base damage, before defence', () => {
     // 110 × 400 / 100 = 440 → 330 − 10 = 320
     expect(physicalDamage(swordsman(), target(), { critical: false, skill: bash() }, lowRolls, data)).toBe(320)

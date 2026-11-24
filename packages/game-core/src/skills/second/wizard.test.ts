@@ -1,3 +1,4 @@
+import {tuning} from '../../tuning.ts'
 import {describe,expect,it} from 'vitest'
 import {skillTest} from '../testkit.ts'
 import {skillHandler,hasSkillHandler} from '../registry.ts'
@@ -15,6 +16,11 @@ describe('Wizard reference skills',()=>{
     expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage,hits})
     expect(f.enc.zones).toEqual([])
   })
+  it('Fire Pillar arms after tuning.trapArmMs and lasts its imported Duration1',()=>{
+    const f=fixed()
+    skillHandler(80)!.use(f.context('WZ_FIREPILLAR',1))
+    expect(f.enc.zones![0]).toMatchObject({tickMs:tuning.trapArmMs,nextTickAtMs:tuning.trapArmMs,endsAtMs:f.step.data.skill(80)!.duration1[0]})
+  })
   it('Fire Pillar adds its 600ms level-one walk delay to an approaching melee enemy',()=>{
     const f=fixed();f.monster.mobId=1063;f.enc.engageCells=15;f.enc.next[f.monster.id]=3000
     skillHandler(80)!.use(f.context('WZ_FIREPILLAR',1));at(f,1000)
@@ -29,11 +35,13 @@ describe('Wizard reference skills',()=>{
     expect(hasStatus(f.player,'Sight')).toBe(false)
     expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage})
   })
-  it('Meteor Storm 10 schedules seven meteors with five hits each',()=>{
+  it('Meteor Storm 10 drops seven meteors at 700 + 1000(i-1) ms with five hits each (skill.cpp:12436-12437)',()=>{
     const f=fixed();f.step.rng={...f.step.rng,chance:()=>false}
     skillHandler(83)!.use({...f.context('WZ_METEOR',10),rng:f.step.rng})
-    for(let ms=1000;ms<=7000;ms+=1000)at(f,ms)
-    expect(f.step.events!.filter(e=>e.kind==='skillDamage').map(e=>e.damage)).toEqual(Array(7).fill(500))
+    for(let ms=700;ms<=7000;ms+=100)at(f,ms)
+    const meteors=f.step.events!.filter(e=>e.kind==='skillDamage')
+    expect(meteors.map(e=>e.damage)).toEqual(Array(7).fill(500))
+    expect(meteors.map(e=>e.atMs)).toEqual([700,1700,2700,3700,4700,5700,6700])
     expect(f.enc.zones).toEqual([])
   })
   it('Jupitel Thunder 10 hits twelve times after 150ms, and Land Protector does not cancel that direct hit',()=>{
@@ -44,12 +52,14 @@ describe('Wizard reference skills',()=>{
     at(f,150)
     expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage:1200,hits:12,atMs:150})
   })
-  it('Vermilion 10 retains ten displayed hits per 1250ms wave with a 280-percent total',()=>{
+  it('Vermilion 10 lands four 1250ms waves from the first unit-timer pass, ten displayed hits and 280 percent each (skill.cpp:6766-6771, review H4)',()=>{
     const f=fixed();f.player.matkMin=f.player.matkMax=101;f.step.rng={...f.step.rng,chance:()=>false}
     skillHandler(85)!.use({...f.context('WZ_VERMILION',10),rng:f.step.rng})
-    for(const ms of [1250,2500,3750])at(f,ms)
-    expect(f.step.events!.filter(e=>e.kind==='skillDamage').map(e=>e.damage)).toEqual([280,280,280])
-    expect(f.step.events!.filter(e=>e.kind==='skillDamage').map(e=>e.hits)).toEqual([10,10,10])
+    for(const ms of [100,1350,2600,3850,4000])at(f,ms)
+    const waves=f.step.events!.filter(e=>e.kind==='skillDamage')
+    expect(waves.map(e=>e.atMs)).toEqual([100,1350,2600,3850])
+    expect(waves.map(e=>e.damage)).toEqual([280,280,280,280])
+    expect(waves.map(e=>e.hits)).toEqual([10,10,10,10])
   })
   it.each([[1,1,130],[5,25,250]])('Water Ball %i uses its layout count and 150ms projectile spacing',(level,count,damage)=>{
     const f=fixed();skillHandler(86)!.use(f.context('WZ_WATERBALL',level))

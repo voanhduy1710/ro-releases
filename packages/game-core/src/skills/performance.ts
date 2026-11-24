@@ -4,6 +4,7 @@ import { endStatuses, startStatus } from '../fight/status-changes.ts'
 import { registerStatus } from '../statuses/registry.ts'
 import { removeZone } from './zones.ts'
 import {skillLevel} from './level.ts'
+import {statusBlocks} from '../statuses/engine.ts'
 
 function active(fighter:Combatant,name:string):boolean {return Object.keys(fighter.statuses).some(key=>key.toLowerCase()===name.toLowerCase())}
 const bardJobs=new Set(['Bard','Clown']),dancerJobs=new Set(['Dancer','Gypsy'])
@@ -12,13 +13,17 @@ function able(step:Pick<FightStep,'data'>,fighter:Combatant):boolean {
   return fighter.hp>0 && fighter.sp>0 && !active(fighter,'Dancing') &&
     !Object.keys(fighter.statuses).some(name=>step.data.status(name)?.states.includes('NoCast'))
 }
+function partnerAble(step:Pick<FightStep,'data'>,fighter:Combatant):boolean {
+  // Combatants in an encounter are standing and belong to that encounter's party.
+  return fighter.hp>0&&!active(fighter,'Dancing')&&!statusBlocks(fighter,step.data,'NoMove')
+}
 
 /** Reference skill.cpp:7975-7986; adjacency is the plan's explicit exception. */
 export function ensemblePartner(step:Pick<FightStep,'enc'|'data'>,performer:Combatant,skillId:number):Combatant|null {
   if(!able(step,performer)||!instrument(performer)) return null
   const partners=bardJobs.has(performer.job ?? '')?dancerJobs:dancerJobs.has(performer.job ?? '')?bardJobs:null
   if(partners===null) return null
-  return step.enc.players.find(f=>f!==performer && partners.has(f.job ?? '') && able(step,f) && instrument(f) && (f.skills?.[skillId] ?? 0)>0) ?? null
+  return step.enc.players.find(f=>f!==performer && partners.has(f.job ?? '') && partnerAble(step,f) && instrument(f) && (f.skills?.[skillId] ?? 0)>0) ?? null
 }
 
 /** Costs already belong to the cast pipeline; Dancing's periodic upkeep belongs to the status timer. */

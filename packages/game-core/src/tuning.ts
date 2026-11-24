@@ -28,6 +28,7 @@ export const tuning = {
   /** Plan defaults for position-dependent Knight skills in abstract encounters. */
   bowlingBashDoubleHitAt: 2,
   chargeAttackOpeningCells: 14,
+  chargeAttackLaterCells: 1,
   /** Builder's call: reference Tension Relax +200% recovery translates to +8% max HP per rest tick. */
   tensionRelaxRestBonusBasisPoints: 800,
   /** Builder's call (plan rest-rate rule): Magnificat's +100% SP regeneration (status.cpp:5439-5440) is +4% max SP per rest tick. */

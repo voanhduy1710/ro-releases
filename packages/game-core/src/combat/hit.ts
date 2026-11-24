@@ -38,11 +38,14 @@ export function hitChance(attacker: Combatant, defender: Combatant, change: HitC
   // ref: battle.cpp:3301-3305. Weaponry Research's hidden bonus: + 2% of the chance per level.
   const research = attacker.kind === 'player' ? (attacker.skills?.[107] ?? 0) : 0
   if (research > 0) chance += Math.trunc((chance * 2 * research) / 100)
-  return Math.min(Math.max(chance, MIN_HIT_CHANCE), MAX_HIT_CHANCE)
+  return Math.min(Math.max(chance, MIN_HIT_CHANCE), MAX_HIT_CHANCE) + (change.afterCap ?? 0)
 }
 
-/** What a skill or a double attack does to the hit chance; see `hitChance`. */
-export type HitChange = { percent?: number; points?: number; skill?: boolean; always?: boolean }
+/**
+ * What a skill or a double attack does to the hit chance; see `hitChance`. `afterCap`: points added after the
+ * 5..100 limits (Shield Chain's +20, battle.cpp:3314-3315).
+ */
+export type HitChange = { percent?: number; points?: number; skill?: boolean; always?: boolean; afterCap?: number }
 
 const NO_CHANGE: HitChange = {}
 
@@ -55,15 +58,26 @@ export function rollPerfectDodge(defender: Combatant, rng: Rng): boolean {
 }
 
 /**
+ * The statuses with an `Opt1` effect in db/pre-re/status.yml other than StoneWait and Burning: a fighter under one
+ * cannot dodge, weapon and misc attacks always hit it (battle.cpp:3250, :6602).
+ */
+const HELPLESS = ['Stone', 'Freeze', 'Stun', 'Sleep', 'Whiteimprison', 'Deepsleep'] as const
+export function cannotDodge(defender: Combatant): boolean {
+  return HELPLESS.some(name => defender.statuses[name] !== undefined)
+}
+
+/**
  * Does an attack that was not perfectly dodged and is not a critical land (battle.cpp:3240-3317)? A "perfect hit"
- * bonus is rolled first and skips the Flee check; then the hit chance is rolled.
+ * bonus is rolled first and skips the Flee check; then a stoned, frozen, stunned or sleeping defender is hit without a
+ * roll; then the hit chance is rolled.
  */
 export function rollToHit(attacker: Combatant, defender: Combatant, rng: Rng, change?: HitChange): boolean {
   // The highest `perfectHitPercent` plus every `perfectHitAddPercent` (pc.cpp:4063-4069, status.cpp:4222).
   const perfectHit =
     bonusValue(attacker.bonuses, 'perfectHitPercent') + bonusValue(attacker.bonuses, 'perfectHitAddPercent')
   if (perfectHit > 0 && rng.int(0, 99) < perfectHit) return true
-  // ref: battle.cpp:3252-3253. A skill that ignores Flee (NK_IGNOREFLEE) lands once perfect hit is rolled.
+  // ref: battle.cpp:3250-3253. A helpless defender, then a skill that ignores Flee (NK_IGNOREFLEE), is hit outright.
+  if (cannotDodge(defender)) return true
   if (change?.always === true) return true
   return rng.int(0, 99) < hitChance(attacker, defender, change)
 }

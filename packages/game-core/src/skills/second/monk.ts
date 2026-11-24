@@ -124,7 +124,7 @@ registerSkill(266,{use(ctx){
 // ((hits + spheres left) x 3 sphere damage).
 registerSkill(267,{
   sphereCost:(caster,level,listed)=>spheres(caster)>0?Math.min(level,spheres(caster)):listed,
-  castMs:(caster,level,ms)=>ms+ms*Math.min(level,spheres(caster)),
+  castMs:(caster,level,ms)=>caster.kind==='player'?ms+ms*Math.min(level,spheres(caster)):ms,
   use(ctx){
     const paid=ctx.spheresPaid ?? 0
     if(ctx.target!==null&&paid>0) weaponHit(ctx,ctx.target,{ratioPercent:100+50*ctx.level,hits:paid,extra:{sphereDamage:(paid+spheres(ctx.caster))*3}})
@@ -155,7 +155,8 @@ registerSkill(ASURA,{
     if(combo===CHAIN_CRUSH) return Math.max(spheres(caster),1)
     return listed
   },
-  castMs(caster,_level,ms){const combo=comboOf(caster);return combo===COMBO_FINISH||combo===CHAIN_CRUSH?0:ms},
+  // unit.cpp:2386-2391: casttime = -1 after Combo Finish or Chain Crush Combo (a forced instant cast).
+  castMs(caster,_level,ms){const combo=comboOf(caster);return combo===COMBO_FINISH||combo===CHAIN_CRUSH?-1:ms},
   use(ctx){
     if(ctx.target!==null)
       weaponHit(ctx,ctx.target,{ratioPercent:Math.min(500000,100+700+10*ctx.caster.sp),ignoreFlee:true,extra:{constantAddition:250+150*ctx.level}})

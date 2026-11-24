@@ -1,3 +1,4 @@
+import { skillLevel } from '../skills/level.ts'
 import type { Skill } from '@ro-idle/game-data'
 import type { GameData } from '../data/game-data.ts'
 import { bonusValue, modifierExactly, modifierFor } from '../equipment/bonus-set.ts'
@@ -97,7 +98,7 @@ function defenderRate(
 function attackKind(attacker: Combatant, skill: SkillUse, data: GameData): AttackKind {
   const reach =
     attacker.kind === 'player'
-      ? Math.min(Math.abs(data.skill(skill.skillId)?.range[skill.level - 1] ?? 0), 14)
+      ? Math.min(Math.abs(skillLevel(data.skill(skill.skillId)?.range, skill.level) ?? 0), 14)
       : attacker.attackRangeCells
   return {
     range: reach <= 3 ? 'melee' : 'ranged',

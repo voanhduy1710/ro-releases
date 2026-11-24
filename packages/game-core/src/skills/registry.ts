@@ -45,6 +45,10 @@ export type SkillHandler = {
   /** Spheres this use needs and pays, from the listed cost (skill_get_requirement, skill.cpp:9986-10019). */
   sphereCost?(caster: Combatant, level: number, listed: number): number
   /** The cast after DEX and gear, before statuses (unit.cpp:2380-2393); 0 casts at once. */
+  /**
+   * The skill's own change to the cast time after `skill_castfix` (unit.cpp:2373-2460); a negative result is a forced
+   * instant cast (`casttime = -1`), for which `skill_castfix_sc` returns first (skill.cpp:10207-10208).
+   */
   castMs?(caster: Combatant, level: number, ms: number): number
   /** The after-cast delay before gear and Bragi, from the listed one (skill_delayfix, skill.cpp:10401-10413). */
   delayMs?(caster: Combatant, level: number, listed: number): number

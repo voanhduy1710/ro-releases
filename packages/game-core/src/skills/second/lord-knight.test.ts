@@ -8,6 +8,7 @@ import {regenBasisPoints} from '../../rules/rest.ts'
 import {physicalDamage} from '../../combat/physical.ts'
 import {createRng} from '../../rng.ts'
 import './lord-knight.ts'
+import './crusader.ts'
 
 function fixed(){
   const f=skillTest({job:'Lord_Knight',stats:{str:30,dex:150},target:{hp:100000,maxHp:100000,def:0,def2:0,flee:0,element:'Neutral',size:'Medium'}})
@@ -15,6 +16,15 @@ function fixed(){
   return f
 }
 describe('Lord Knight reference skills',()=>{
+  it('monster Spiral Pierce reuses the base roll and is ranged miscellaneous damage (battle.cpp:4040; spiralpierce.cpp:18-19)',()=>{
+    const f=fixed()
+    f.monster.atkMin=f.monster.atkMax=100;f.monster.baseAtk=30;f.monster.stats.str=30
+    f.player.def=f.player.def2=f.player.flee=0;f.player.size='Small'
+    f.player.statuses={AutoGuard:{level:10,endsAtMs:10000,vals:[100]},Defender:{level:5,endsAtMs:10000,vals:[80]}}
+    skillHandler(397)!.use({...f.context('LK_SPIRALPIERCE',5),caster:f.monster,target:f.player})
+    // floor((100+30+3^2)*125/100)*5 = 865; neither weapon-only protection applies.
+    expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage:865})
+  })
   it.each([[1,140],[5,300]])('Head Crush %i uses its ratio and cannot target bosses',(level,expected)=>{
     const f=fixed(),ctx=f.context('LK_HEADCRUSH',level),handler=skillHandler(ctx.skill.id)!
     handler.use(ctx)
@@ -75,6 +85,12 @@ describe('Lord Knight reference skills',()=>{
     skillHandler(399)!.use({...f.context('LK_JOINTBEAT',10),rng:f.step.rng})
     expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage:300})
     expect(hasStatus(f.monster,'Bleeding')).toBe(true)
+  })
+  it('Joint Beat neck doubles the ratio after Berserk adds 100: level 10 is (150+100)x2 = 500% (battle.cpp:4429-4431, review M5)',()=>{
+    const f=fixed();f.step.rng={next:()=>0,int:(_min,max)=>max===5?5:0,chance:()=>true,state:()=>0}
+    f.player.statuses={Berserk:{level:1,endsAtMs:100000,vals:[100]}}
+    skillHandler(399)!.use({...f.context('LK_JOINTBEAT',10),rng:f.step.rng})
+    expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage:500})
   })
   it.each([[8,22],[16,33],[24,12]])('Joint Beat flags %i reduce soft DEF in separate integer terms', (bits,expected)=>{
     const f=skillTest({job:'Lord_Knight',stats:{vit:43}}),base=f.player.def2

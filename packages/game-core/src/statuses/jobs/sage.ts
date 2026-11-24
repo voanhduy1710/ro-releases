@@ -36,12 +36,12 @@ registerStatus('MagicRod',{priority:-1000,start:({status})=>[status.level*20],on
   self.sp=Math.min(self.maxSp,self.sp+restored)
   return {...hit,amount:0,blocked:true}
 }})
-// vals [chosen spell, maximum spell level, proc percent]. ref: battle.cpp:7489-7529.
-registerStatus('Autospell',{onAttackLanded({step,self,status},hit){
-  if(hit.kind!=='weapon'||hit.skillId!==null||step.rng.int(0,99)>=(status.vals?.[2] ?? 5+2*status.level))return
+// vals [chosen spell, maximum spell level, proc percent]. ref: battle.cpp:7489-7529. Rolled after every normal
+// attack, also one that missed or did no damage (no damage condition there).
+registerStatus('Autospell',{afterNormalAttack({step,self,status},target){
+  if(step.rng.int(0,99)>=(status.vals?.[2] ?? 5+2*status.level))return
   const id=status.vals?.[0],skill=id===undefined?undefined:step.data.skill(id)
-  const target=[...step.enc.players,...step.enc.monsters].find(target=>target.id===hit.targetId)
-  if(skill===undefined||target===undefined||target.hp<=0||skillDisabled(step.enc,skill.id))return
+  if(skill===undefined||target.hp<=0||skillDisabled(step.enc,skill.id))return
   let level=status.vals?.[1] ?? 1
   const roll=step.rng.int(0,99)
   if(level>1){if(roll>=50)level=Math.trunc(level/2);else if(roll>=15)level--}

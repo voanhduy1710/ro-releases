@@ -3,10 +3,12 @@ import {skillTest} from '../testkit.ts'
 import {skillHandler} from '../registry.ts'
 import {stepEncounter} from '../../fight/step.ts'
 import {createRng} from '../../rng.ts'
+import {hitChance} from '../../combat/hit.ts'
 import {placeZone,tickZonesAt} from '../zones.ts'
 import {tickStatusesAt,hasStatus,applyStatus} from '../../statuses/engine.ts'
 import {playerFighter} from '../../engine/fighter.ts'
 import './paladin.ts'
+import {beginSkill} from '../pipeline.ts'
 
 function fixed(){
   const f=skillTest({job:'Paladin',stats:{dex:150},target:{mobId:null,hp:100000,maxHp:100000,def:0,def2:0,mdef:0,mdef2:0,flee:0,element:'Neutral',size:'Medium'}})
@@ -28,6 +30,31 @@ function gospel(positive:number,negative=0){
 function pulse(f:ReturnType<typeof gospel>){f.step.atMs=10000;f.enc.nowMs=10000;tickStatusesAt(f.step);tickZonesAt(f.step)}
 
 describe('Paladin reference skills',()=>{
+  it('monster Shield Chain uses ATK2, without a player shield bonus (battle.cpp:4075-4076)',()=>{
+    const f=fixed()
+    f.monster.baseAtk=30;f.monster.atkMax=200
+    f.player.def=50;f.player.def2=3;f.player.flee=0
+    skillHandler(480)!.use({...f.context('PA_SHIELDCHAIN',5),caster:f.monster,target:f.player})
+    // As Shield Boomerang: (30+200)*250/100 = 575, 50% DEF -> 287, player VIT DEF 3 removes 1 -> 286 per hit, 5 hits.
+    expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage:286*5})
+  })
+  it('cancels the caster Gospel for no SP, even below its casting cost (battlechant.cpp:17-22)',()=>{
+    const f=skillTest({job:'Paladin',stats:{dex:150},skills:{PA_GOSPEL:10}})
+    const ch=f.draft.state.characters.c1!
+    f.player.statuses={Gospel:{level:10,endsAtMs:100000,vals:[1]}}
+    f.player.sp=0
+    beginSkill(f.step,f.player,ch,{kind:'skill',skillId:369,level:10,target:'self'})
+    expect(hasStatus(f.player,'Gospel')).toBe(false)
+    expect(f.player.sp).toBe(0)
+    expect(f.step.events!.find(e=>e.kind==='skillUsed')).toMatchObject({skillId:369,sp:0})
+  })
+  it('replaces enemy Gospel with the caster Gospel instead of toggling off (battlechant.cpp:28-30)',()=>{
+    const f=fixed()
+    f.player.statuses={Gospel:{level:1,endsAtMs:100000,vals:[0]}}
+    skillHandler(369)!.use(f.context('PA_GOSPEL',10))
+    expect(f.player.statuses.Gospel?.vals).toEqual([1])
+    expect(f.enc.zones!.map(z=>z.skillId)).toEqual([369])
+  })
   it.each([[1,800,81],[5,2000,61]])('Pressure %i ignores cell/status protection and drains current SP',(level,expected,sp)=>{
     const f=fixed(),ctx=f.context('PA_PRESSURE',level)
     f.monster.sp=101;f.monster.def=100;f.monster.mdef=100
@@ -66,13 +93,25 @@ describe('Paladin reference skills',()=>{
     expect(result.encounter.next[f.player.id]).toBeUndefined()
     expect(result.encounter.monsters[0]!.hp).toBeLessThan(100000)
   })
-  it('Shield Chain applies the shield formula and 250 percent to each of its five hits',()=>{
-    const f=fixed(),ch=f.draft.state.characters.c1!
-    f.draft.state.account.storage.pieces.shield={id:'shield',itemId:2104,refine:7,cards:[]}
-    f.draft.state.characters.c1={...ch,equipment:{leftHand:'shield'}}
-    f.player.baseAtk=30;f.monster.def=50;f.monster.def2=3
-    skillHandler(480)!.use(f.context('PA_SHIELDCHAIN',5))
-    expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage:700,hits:5})
+  it('Shield Chain: shield base at 250%, plus max(100, rnd(100, 7*weight/100 + (lv+refine)^2)), five hits (battle.cpp:4496-4507, review H2)',()=>{
+    // Buckler (weight 600) +7 at level 5: 140 per hit after the ratio and defense; bonus 42 + 144 = 186.
+    for(const [pick,damage] of [['low',(140+100)*5],['high',(140+186)*5]] as const){
+      const f=fixed(),ch=f.draft.state.characters.c1!
+      f.draft.state.account.storage.pieces.shield={id:'shield',itemId:2104,refine:7,cards:[]}
+      f.draft.state.characters.c1={...ch,equipment:{leftHand:'shield'}}
+      f.player.baseAtk=30;f.monster.def=50;f.monster.def2=3
+      const ctx=f.context('PA_SHIELDCHAIN',5)
+      const rng=ctx.rng
+      ctx.rng={...rng,int:(min:number,max:number)=>pick==='low'?min:max}
+      skillHandler(480)!.use(ctx)
+      expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage,hits:5})
+    }
+  })
+  it('Shield Chain hits with +20 after the hit cap (battle.cpp:3314-3315, review M6)',()=>{
+    const f=fixed()
+    f.player.hit=1;f.monster.flee=500
+    expect(hitChance(f.player,f.monster,{skill:true})).toBe(5)
+    expect(hitChance(f.player,f.monster,{skill:true,afterCap:20})).toBe(25)
   })
   it.each([[2,'Scresist',100],[3,'Incmhprate',100],[4,'Incmsprate',100],[5,'Incallstatus',20],[6,'Blessing',10],[7,'IncreaseAgi',10],[8,'Aspersio',1],[9,'Benedictio',1],[10,'Incdefrate',25],[11,'Incatkrate',100],[12,'Inchit',50]] as const)('Gospel friendly outcome %i gives reference %s level %i',(effect,name,level)=>{
     const f=gospel(effect);pulse(f)

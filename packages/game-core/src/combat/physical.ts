@@ -1,3 +1,4 @@
+import { skillLevel } from '../skills/level.ts'
 import type { GameData } from '../data/game-data.ts'
 import { ELEMENTS, type WeaponType } from '@ro-idle/game-data'
 import { bonusValue, hasBonus, modifierFor, refineBonus } from '../equipment/bonus-set.ts'
@@ -141,11 +142,12 @@ export function physicalDamageByHand(
   if(earlyDefense!==undefined)right=applyDefense(right,earlyDefense,'reduce')
 
   // 2. Skill ratio (100% for a normal attack), then gear that raises or lowers this one skill (5465-5489).
-  const ratio=(skill?.ratioPercent ?? 100)+(skill?.skillId===368?0:statusWeaponRatioBonus(attacker.statuses))
+  const ratio=((skill?.ratioPercent ?? 100)+(skill?.skillId===368?0:statusWeaponRatioBonus(attacker.statuses))
     // Normal attacks and Auto Counter only (battle.cpp:4435-4440: Poison React's boost).
-    +(skill===undefined||skill.skillId===61?statusNormalRatioBonus(attacker.statuses):0)
+    +(skill===undefined||skill.skillId===61?statusNormalRatioBonus(attacker.statuses):0))*(skill?.ratioTimes ?? 1)
   if(ratio!==100) right=Math.trunc(right*ratio/100)
-  if (skill?.constantAddition !== undefined) right += skill.constantAddition
+  if (skill?.constantAddition !== undefined && !missed)
+    right += typeof skill.constantAddition === 'number' ? skill.constantAddition : skill.constantAddition(rng)
   if (skill !== undefined) {
     right = addPercent(right, modifierFor(attacker.bonuses, 'skillDamagePercent', skill.skillId))
     right = addPercent(right, -modifierFor(defender.bonuses, 'damageReductionFromSkill', skill.skillId))
@@ -481,7 +483,7 @@ function damageTaken(damage: number, defender: Combatant, data: GameData): numbe
 function attackRange(attacker: Combatant, skill: SkillUse | undefined, data: GameData): 'melee' | 'ranged' {
   if (skill === undefined) return normalAttackRange(attacker)
   if (attacker.kind !== 'player') return attacker.attackRangeCells > 3 ? 'ranged' : 'melee'
-  const reach = Math.abs(data.skill(skill.skillId)?.range[skill.level - 1] ?? 0)
+  const reach = Math.abs(skillLevel(data.skill(skill.skillId)?.range, skill.level) ?? 0)
   return reach < 4 ? 'melee' : 'ranged'
 }
 

@@ -10,7 +10,7 @@ import {stepEncounter} from '../../fight/step.ts'
 import {attackSpeed} from '../../derive/attack-speed.ts'
 import {passiveAdjustments} from '../../derive/passives.ts'
 import {passiveMastery} from '../passives.ts'
-import {modifierFor} from '../../equipment/bonus-set.ts'
+import {modifierFor,addBonus,emptyBonusSet} from '../../equipment/bonus-set.ts'
 import './sage.ts'
 import '../mage.ts'
 import './lord-knight.ts'
@@ -91,6 +91,27 @@ describe('Sage reference skills',()=>{
     skillHandler(289)!.use(f.context('SA_DISPELL',5))
     expect(Object.keys(f.monster.statuses)).toEqual(['Elementalchange','Assumptio'])
   })
+  it('Dispell works on a status-immune boss monster; only Hermode and Golden Thief Bug resist (dispell.cpp:20-33, review H6)',()=>{
+    const f=fixed();f.step.rng={...f.step.rng,int:()=>0};f.monster.mobId=1039
+    expect(f.step.data.mob(1039)?.immunities.statusEffects).toBe(true)
+    f.monster.statuses={Blessing:{level:10,endsAtMs:10000}}
+    skillHandler(289)!.use({...f.context('SA_DISPELL',1),rng:f.step.rng})
+    expect(f.monster.statuses).toEqual({})
+    const g=fixed();g.step.world=null;g.step.rng={...g.step.rng,int:()=>0}
+    g.player.statuses={Hermode:{level:1,endsAtMs:10000},Blessing:{level:10,endsAtMs:10000}}
+    skillHandler(289)!.use({...g.context('SA_DISPELL',5),target:g.player,rng:g.step.rng})
+    expect(Object.keys(g.player.statuses)).toEqual(['Hermode','Blessing'])
+    g.player.statuses={Blessing:{level:10,endsAtMs:10000}}
+    g.player.bonuses=emptyBonusSet();addBonus(g.player.bonuses,'main',{kind:'magicImmunityPercent',percent:50})
+    skillHandler(289)!.use({...g.context('SA_DISPELL',5),target:g.player,rng:g.step.rng})
+    expect(Object.keys(g.player.statuses)).toEqual(['Blessing'])
+  })
+  it('Dispell never removes the eight songs, even outside their area (dispel_song: no, review M7)',()=>{
+    const f=fixed();f.step.world=null;f.step.rng={...f.step.rng,int:()=>0};f.enc.zones=[]
+    f.player.statuses={Whistle:{level:10,endsAtMs:10000},Appleidun:{level:10,endsAtMs:10000},Blessing:{level:10,endsAtMs:10000}}
+    skillHandler(289)!.use({...f.context('SA_DISPELL',5),target:f.player,rng:f.step.rng})
+    expect(Object.keys(f.player.statuses)).toEqual(['Whistle','Appleidun'])
+  })
   it('Dispell removes Berserk without the usual 100 HP penalty',()=>{
     const f=fixed();f.step.world=null;f.player.statuses={Berserk:{level:1,endsAtMs:10000,vals:[100]}};f.player.hp=500
     skillHandler(289)!.use({...f.context('SA_DISPELL',5),target:f.player});expect(f.player.hp).toBe(500)
@@ -120,9 +141,23 @@ describe('Sage reference skills',()=>{
     const f=fixed();f.step.world=null;f.player.skills={279:10,19:10};f.player.maxSp=1000;f.player.sp=100
     skillHandler(279)!.use({...f.context('SA_AUTOSPELL',10),selectedSkillId:19})
     const entry=statusEntry(f.player.statuses,'Autospell')!;f.step.rng={...f.step.rng,int:()=>0}
-    statusHandler('Autospell')!.onAttackLanded!({step:f.step,self:f.player,name:entry[0],status:entry[1]},{targetId:f.monster.id,amount:1,kind:'weapon',skillId:null})
+    statusHandler('Autospell')!.afterNormalAttack!({step:f.step,self:f.player,name:entry[0],status:entry[1]},f.monster)
     expect(f.player.sp).toBe(90)
     expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage:300,hits:3})
+  })
+  it('Auto Spell also rolls after a normal attack that misses (battle.cpp:7489, review H5)',()=>{
+    const f=fixed();f.step.world=null;f.player.skills={279:10,19:10};f.player.maxSp=1000;f.player.sp=100
+    skillHandler(279)!.use({...f.context('SA_AUTOSPELL',10),selectedSkillId:19})
+    statusEntry(f.player.statuses,'Autospell')![1].vals=[19,3,100]
+    f.player.hit=1;f.monster.flee=10000;f.monster.hp=100000;f.monster.maxHp=100000
+    // Every roll is its highest: the attack misses (99 against the 5% floor), Auto Spell procs (99 < 100) and the
+    // level roll halves level 3 to 1, a 12 SP bolt at two thirds.
+    const rng={...f.step.rng,int:(_min:number,max:number)=>max}
+    f.enc.next={[f.player.id]:0,[f.monster.id]:100000}
+    const result=stepEncounter(f.enc,1,rng,f.step.data)
+    expect(result.events.find(e=>e.kind==='attack'&&e.sourceId===f.player.id)).toMatchObject({outcome:'miss',damage:0})
+    expect(result.events.find(e=>e.kind==='skillDamage')).toMatchObject({skillId:19,hits:1})
+    expect(result.encounter.players[0]!.sp).toBe(92)
   })
   it('Sage exclusions remain unregistered',()=>{for(const id of [275,290,1007])expect(hasSkillHandler(id)).toBe(false)})
   it.each([[3,2,20,2,11],[20,0,15,11,45]])('NPC Auto Spell %i uses its reference automatic choice without learned player skills',(level,roll,id,spellLevel,chance)=>{
@@ -136,7 +171,7 @@ describe('Sage reference skills',()=>{
     const original=skillHandler(19)!,entry=statusEntry(f.player.statuses,'Autospell')!
     registerSkill(19,{use(){throw new Error('automatic spell failure')}})
     f.step.rng={...f.step.rng,int:()=>0}
-    try{for(let i=0;i<3;i++)statusHandler('Autospell')!.onAttackLanded!({step:f.step,self:f.player,name:entry[0],status:entry[1]},{targetId:f.monster.id,amount:1,kind:'weapon',skillId:null})}
+    try{for(let i=0;i<3;i++)statusHandler('Autospell')!.afterNormalAttack!({step:f.step,self:f.player,name:entry[0],status:entry[1]},f.monster)}
     finally{registerSkill(19,original)}
     expect(f.player.sp).toBe(90);expect(f.enc.disabledSkills).toEqual([19]);expect(f.step.events!.filter(e=>e.kind==='engineWarning')).toHaveLength(1)
   })
@@ -157,12 +192,17 @@ describe('Sage reference skills',()=>{
     expect(f.enc.zones!.map(zone=>zone.skillId)).toEqual([286]);expect(hasStatus(f.player,'Volcano')).toBe(false)
     expect(hasStatus(f.player,'Deluge')).toBe(true);expect(refunded).toEqual([715])
   })
-  it.each([[1,165000],[5,345000]])('Land Protector %i removes terrain and blocks replacement ground damage for its duration',(level,duration)=>{
+  it.each([[1,165000],[5,345000]])('Land Protector %i removes terrain; ground magic placed on it does nothing for its duration (skill.cpp:6381, review M1)',(level,duration)=>{
     const f=fixed();f.step.world=null
     skillHandler(285)!.use(f.context('SA_VOLCANO',1));skillHandler(288)!.use(f.context('SA_LANDPROTECTOR',level))
     expect(hasStatus(f.player,'Volcano')).toBe(false)
     skillHandler(89)!.use(f.context('WZ_STORMGUST',10))
-    expect(f.enc.zones!.map(zone=>[zone.skillId,zone.endsAtMs])).toEqual([[288,duration]])
+    expect(f.enc.zones!.map(zone=>zone.skillId)).toEqual([288,89])
+    expect(f.enc.zones![0]!.endsAtMs).toBe(duration)
+    const hp=f.monster.hp
+    for(let ms=0;ms<=5000;ms+=100){f.step.atMs=ms;f.enc.nowMs=ms;tickZonesAt(f.step)}
+    expect(f.monster.hp).toBe(hp)
+    expect(f.step.events!.some(e=>e.kind==='skillDamage')).toBe(false)
   })
   it('Free Cast replays identically through uneven chunks and completes its spell at its original time',()=>{
     const setup=()=>{const f=skillTest({job:'Sage',skills:{SA_FREECAST:1,MG_FIREBOLT:10},target:{mobId:null,hp:100000,maxHp:100000}});beginSkill(f.step,f.player,f.draft.state.characters.c1!,{kind:'skill',skillId:19,level:10});f.enc.next[f.monster.id]=100000;return f}

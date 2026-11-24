@@ -1,6 +1,18 @@
-import { modifierFor } from '../equipment/bonus-set.ts'
+import { bonusValue, modifierFor } from '../equipment/bonus-set.ts'
 import type { Combatant } from '../state/types.ts'
 import {statusEntry} from './registry.ts'
+
+/** `gtb_sc_immunity` (conf/battle/items.conf:76): the magic immunity at which a player counts as status-immune. */
+export const GTB_STATUS_IMMUNITY = 50
+
+/**
+ * `status_isimmune` (status.cpp:9285-9300): under Hermode, or a player whose magic immunity (Golden Thief Bug card,
+ * `bNoMagicDamage`) is at least `gtb_sc_immunity`. Monster status immunity (MD_STATUSIMMUNE) is not this.
+ */
+export function statusImmune(target: Combatant): boolean {
+  if (statusEntry(target.statuses, 'Hermode') !== undefined) return true
+  return target.kind === 'player' && bonusValue(target.bonuses, 'magicImmunityPercent') >= GTB_STATUS_IMMUNITY
+}
 
 export type ResistanceOptions = {
   noRateDef?: boolean
@@ -81,10 +93,11 @@ export function statusResist(
   // battle.cpp:8604-8607: both default defense rates and maximum natural resistance are 100%.
   percentDef = Math.min(percentDef, 10000)
   fixedDef = Math.min(fixedDef, 10000)
-  // ref: status.cpp:9900-9901; Gospel immunity is added after the cap on natural resistance.
-  percentDef+=(statusEntry(target.statuses,'Scresist')?.[1].level ?? 0)*100
-  // ref: status.cpp:9906-9907 (pre-Renewal): otherwise Siegfried's val3 (skill.cpp:5976-5979), every listed status.
-  if(statusEntry(target.statuses,'Scresist')===undefined) percentDef+=(statusEntry(target.statuses,'Siegfried')?.[1].vals?.[1] ?? 0)*100
+  // ref: status.cpp:9900-9907; Gospel immunity, else pre-re Siegfried val3, is added after the cap on natural
+  // resistance. Pre-re Siegfried val3 is the unit's val2 = 10 * skill level (skill.cpp:5976-5979,6556; the
+  // status.cpp:11093 override is renewal only).
+  const gospel=statusEntry(target.statuses,'Scresist')?.[1],siegfried=statusEntry(target.statuses,'Siegfried')?.[1]
+  percentDef+=(gospel!==undefined?gospel.level:siegfried===undefined?0:siegfried.vals?.[1] ?? 10*siegfried.level)*100
   tickDef ??= percentDef
   if (reduced && !options.noRateDef) {
     ratePer10000 -= Math.trunc(ratePer10000 * percentDef / 10000)

@@ -49,13 +49,22 @@ describe('abstract fight areas and zone scheduling',()=>{
     expect(result.encounter.zones).toEqual([])
     expect(result.events.map(e=>e.kind)).toEqual(['zoneEnded'])
   })
-  it('Land Protector removes other zones and blocks new ones, while instances obey the imported cap',()=>{
+  it('Land Protector removes units except traps and songs, refuses only Fire Pillar and Pneuma, and a second one removes both (skill.cpp:11217-11233, review M1)',()=>{
     const f=setup()
+    const id=(name:string)=>f.step.data.skillByName(name)!.id
+    const unit=(name:string)=>({...f.zone,skillId:id(name),tickMs:null,nextTickAtMs:null})
     expect(placeZone(f.step,f.zone)).not.toBeNull()
-    const land=f.step.data.skillByName('SA_LANDPROTECTOR')!
-    expect(placeZone(f.step,{...f.zone,skillId:land.id,side:'both',nextTickAtMs:null,tickMs:null})).not.toBeNull()
-    expect(f.enc.zones).toHaveLength(1)
-    expect(placeZone(f.step,f.zone)).toBeNull()
+    expect(placeZone(f.step,unit('HT_ANKLESNARE'))).not.toBeNull()
+    expect(placeZone(f.step,unit('BA_WHISTLE'))).not.toBeNull()
+    expect(placeZone(f.step,unit('WZ_FIREPILLAR'))).not.toBeNull()
+    const land={...f.zone,skillId:id('SA_LANDPROTECTOR'),side:'both' as const,nextTickAtMs:null,tickMs:null}
+    expect(placeZone(f.step,land)).not.toBeNull()
+    expect(f.enc.zones!.map(z=>f.step.data.skill(z.skillId)!.aegisName)).toEqual(['HT_ANKLESNARE','BA_WHISTLE','SA_LANDPROTECTOR'])
+    expect(placeZone(f.step,unit('WZ_FIREPILLAR'))).toBeNull()
+    expect(placeZone(f.step,unit('AL_PNEUMA'))).toBeNull()
+    expect(placeZone(f.step,f.zone)).not.toBeNull()
+    expect(placeZone(f.step,land)).toBeNull()
+    expect(f.enc.zones!.map(z=>f.step.data.skill(z.skillId)!.aegisName)).toEqual(['HT_ANKLESNARE','BA_WHISTLE','WZ_STORMGUST'])
     f.enc.zones=[]
     const mine=f.step.data.skillByName('WZ_FIREPILLAR')!
     const cap=mine.activeInstances[0]!
@@ -89,6 +98,17 @@ describe('abstract fight areas and zone scheduling',()=>{
     expect(hurt(f.step,f.monster,back,10,{sourceId:f.monster.id,amount:10,kind:'magic',ranged:true,skillId:19,blocked:false})).toBe(10)
     const wall=f.step.data.skillByName('MG_SAFETYWALL')!
     expect(placeZone(f.step,{...f.zone,skillId:wall.id,side:'party',covers:'one',targetId:back.id,tickMs:null,nextTickAtMs:null,hitsLeft:2})).toBeNull()
+  })
+  it('a second Safety Wall or Pneuma does not go down where one of the same kind already is (skill.cpp:3369-3377, review M2)',()=>{
+    const f=setup('AL_PNEUMA')
+    f.player.attackRangeCells=5
+    expect(placeZone(f.step,{...f.zone,side:'party',covers:'row',row:'back',tickMs:null,nextTickAtMs:null})).not.toBeNull()
+    expect(placeZone(f.step,{...f.zone,side:'party',covers:'one',targetId:f.player.id,tickMs:null,nextTickAtMs:null})).toBeNull()
+    const g=setup('MG_SAFETYWALL')
+    const wall={...g.zone,side:'party' as const,covers:'one' as const,targetId:g.player.id,tickMs:null,nextTickAtMs:null,hitsLeft:2}
+    expect(placeZone(g.step,wall)).not.toBeNull()
+    expect(placeZone(g.step,wall)).toBeNull()
+    expect(g.enc.zones).toHaveLength(1)
   })
   it('delays melee movement by cells times walk speed; ranged and immune monsters ignore knockback',()=>{
     const f=setup()

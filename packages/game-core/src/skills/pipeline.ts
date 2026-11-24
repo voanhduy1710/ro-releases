@@ -37,7 +37,7 @@ import {monsterEvent} from './monster-ai.ts'
 /** `castrate_dex_scale` (conf/battle/skill.conf:51): DEX at which every cast is instant. */
 const CAST_DEX_SCALE = 150
 /** `min_skill_delay_limit` (skill.conf:25): the shortest time a skill blocks the next one (unit.cpp:1983). */
-const MIN_SKILL_DELAY_MS = 100
+export const MIN_SKILL_DELAY_MS = 100
 /** A player's swing at the highest attack speed, 190 (unit.cpp:1897: `pc_maxaspd / AMOTION_DIVIDER_PC`). */
 export const FASTEST_SWING_MS = 100
 /** Server-side skill ranges are never above this (skill.cpp:337). */
@@ -66,14 +66,20 @@ export function castMsOf(caster: Combatant, skill: Skill, level: number): number
   const scale = flags.includes('IgnoreDex')?CAST_DEX_SCALE:CAST_DEX_SCALE - caster.stats.dex
   if (scale <= 0) return 0
   let time = ((skillLevel(skill.castTime,level) ?? 0) * scale) / CAST_DEX_SCALE
+  let general=0
   if (caster.kind === 'player') {
     time += (time * modifierExactly(caster.bonuses, 'castTimePercent', skill.id)) / 100
-    const general = (flags.includes('IgnoreItemBonus')?0:modifierExactly(caster.bonuses, 'castTimePercent', 'All')) - (ignoreStatus?0:statusValue(caster,'Poembragi',0) ?? 0)
-    if (general !== 0) time *= Math.fround(1 - Math.fround(-general / 100))
+    general = (flags.includes('IgnoreItemBonus')?0:modifierExactly(caster.bonuses, 'castTimePercent', 'All')) - (ignoreStatus?0:statusValue(caster,'Poembragi',0) ?? 0)
   }
+  if (!ignoreStatus&&memorizeApplies(caster,skill)) time -= time * 50 / 100
+  if (general !== 0) time *= Math.fround(1 - Math.fround(-general / 100))
+  // skill_castfix returns int32; unit_skilluse_id2 then applies the skill's own change (unit.cpp:2373-2460) before
+  // skill_castfix_sc, which returns first for a forced instant cast and for monsters (skill.cpp:10207-10211).
+  time=Math.max(Math.trunc(time),0)
   const own=skillHandler(skill.id)?.castMs
-  if (own !== undefined) time = own(caster, level, Math.trunc(time))
-  if (!ignoreStatus&&hasStatus(caster,'Memorize')) time -= time * 50 / 100
+  if (own !== undefined) time = own(caster, level, time)
+  if(time<0)return 0
+  if(caster.kind==='monster')return time
   const slow=ignoreStatus?undefined:statusValue(caster,'Slowcast',0)
   if (slow !== undefined) time += time * slow / 100
   const suffragium=ignoreStatus?undefined:statusValue(caster,'Suffragium',0)
@@ -81,24 +87,45 @@ export function castMsOf(caster: Combatant, skill: Skill, level: number): number
   return Math.max(Math.trunc(time), 0)
 }
 
+/** The skill's own cast rule forces an instant cast (`casttime = -1`, unit.cpp:2386-2391: Asura Strike in a combo). */
+function forcedInstant(caster:Combatant,skill:Skill,level:number):boolean {
+  return (skillHandler(skill.id)?.castMs?.(caster,level,0) ?? 0)<0
+}
+
+/** skill.cpp:10140,10172: only learned player skills consume Foresight; DEX-instant casts return first. */
+function memorizeApplies(caster:Combatant,skill:Skill):boolean {
+  return hasStatus(caster,'Memorize')&&(caster.kind!=='player'||(caster.skills?.[skill.id] ?? 0)>0)&&
+    (skill.castTimeFlags?.includes('IgnoreDex')===true||caster.stats.dex<CAST_DEX_SCALE)
+}
+
 /**
- * After-cast delay of this caster (`skill_delayfix`, skill.cpp:10385-10486): the skill's own, straight from the
- * data - DEX and AGI do not shorten it (`delay_dependon_dex: no`, skill.conf:20-21) - scaled by the gear's delay
- * bonus, which can take off 100% at most.
+ * After-cast delay of this caster (`skill_delayfix`, skill.cpp:10385-10493). A monster's is always
+ * `min_skill_delay_limit` (100 ms), whatever the data says (`no_skill_delay: 2`, conf/battle/skill.conf:48,
+ * skill.cpp:10392-10393). A player's is the skill's own, straight from the data - DEX and AGI do not shorten it
+ * (`delay_dependon_dex: no`, skill.conf:20-21); a negative value is added to the attack motion (:10397) - scaled by
+ * the gear's delay bonus, which can take off 100% at most, and never below 0 (:10493). The 100 ms floor belongs to
+ * the next cast's start (`freeAt`, unit.cpp:1983), not here.
  */
 export function afterCastDelayMs(caster: Combatant, skill: Skill, level: number): number {
+  if (caster.kind === 'monster') return MIN_SKILL_DELAY_MS
   let time = skillLevel(skill.afterCastDelay,level) ?? 0
+  if (time < 0) time = -time + caster.attackMotionMs
   const own=skillHandler(skill.id)?.delayMs
   if (own !== undefined) time = own(caster, level, time)
-  if (caster.kind === 'player') {
-    const change = bonusValue(caster.bonuses, 'skillDelayPercent') - (statusValue(caster,'Poembragi',1) ?? 0)
-    if (change !== 0) time *= Math.fround(1 - Math.fround(Math.min(-change, 100) / 100))
-  }
-  return Math.max(Math.trunc(time), MIN_SKILL_DELAY_MS)
+  // delaynodex (skill.cpp:10450-10475): IgnoreStatus (2) skips Poem of Bragi, IgnoreItemBonus (4) skips bDelayRate.
+  // IgnoreDex (1) only matters with delay_dependon_dex/agi, both off (conf/battle/skill.conf:20-21). No pre-renewal
+  // item has bSkillDelay, so that bonus has no home.
+  const flags=skill.castDelayFlags ?? []
+  const change = (flags.includes('IgnoreItemBonus')||caster.kind!=='player'?0:bonusValue(caster.bonuses, 'skillDelayPercent')) -
+    (flags.includes('IgnoreStatus')?0:statusValue(caster,'Poembragi',1) ?? 0)
+  if (change !== 0) time *= Math.fround(1 - Math.fround(Math.min(-change, 100) / 100))
+  return Math.max(Math.trunc(time), 0)
 }
 
 /** What one use costs, straight from `skills.json` (`Skill.requires`). */
 export function skillCost(skill: Skill, level: number, caster?: Combatant): { sp: number; hp: number; zeny: number } {
+  // battlechant.cpp:17-22: cancelling one's own Gospel sets SKILL_NOCONSUME_REQ.
+  if(skill.id===369&&caster!==undefined&&statusValue(caster,'Gospel',0)===1)return {sp:0,hp:0,zeny:0}
   // skill_get_requirement caps actual costs, unlike the extrapolating metadata getters (skill.cpp:9757).
   const at = Math.min(level,13) - 1
   let sp=skill.requires.spCost[at] ?? 0,hp=skill.requires.hpCost[at] ?? 0
@@ -159,11 +186,12 @@ function statusValue(caster:Combatant,name:string,index:number):number|undefined
 
 /**
  * How far the skill reaches, in cells (`skill_get_range2`, skill.cpp:330-346): a negative range in the data is
- * that many cells for a player, never above 14; skills marked for it gain a cell per level of Vulture's Eye.
+ * that many cells (`range *= -1`; the weapon's range is used instead only with `skillrange_from_weapon`, which is
+ * off, conf/battle/skill.conf:83), never above 14; skills marked for it gain a cell per level of Vulture's Eye.
  */
 export function skillReachCells(skill: Skill, level: number, caster: Combatant): number {
   const listed=skillLevel(skill.range,level) ?? 0
-  let reach = Math.min(listed<0?caster.attackRangeCells-listed-1:listed, MAX_SKILL_RANGE)
+  let reach = Math.min(Math.abs(listed), MAX_SKILL_RANGE)
   if (skill.flags.includes('AlterRangeVulture')) reach += caster.skills?.[SKILL.AC_VULTURE] ?? 0
   return reach
 }
@@ -184,6 +212,11 @@ export function aimOf(skill: Skill, action: SkillAction): 'self' | 'enemy' | 'al
 /** The level at which the fighter knows a skill: learned, lent by gear or copied by Plagiarism, whichever is highest. */
 function knownLevel(character: Character, caster: Combatant, skillId: number): number {
   return Math.max(character.skills[skillId] ?? 0, grantedSkillLevel(caster.bonuses, skillId), copiedLevel(character, skillId))
+}
+
+/** The items one use really takes at this level, after `itemNeed`'s gem stone waiver; what a refund gives back. */
+export function itemRequirements(skill:Skill,level:number,caster:Combatant):{itemId:number;amount:number}[] {
+  return requiredItems(skill,level).map(item=>({itemId:item.itemId,amount:itemNeed(caster,skill,item.itemId,item.amount)})).filter(item=>item.amount>0)
 }
 
 /**
@@ -291,12 +324,13 @@ export function beginSkill(step: FightStep, caster: Combatant, character: Charac
   const castMs = castMsOf(caster, skill, action.level)
   const cast:PendingCast = { skillId: skill.id, level: action.level, targetId, startedAtMs: step.atMs, defenseReduction:skill.castDefenseReduction,...(action.selectedSkillId===undefined?{}:{selectedSkillId:action.selectedSkillId}) }
   runSkillHandler(step,skill.id,()=>visitStatusHandlers(caster,(handler,status,name)=>handler.onCastStart?.({step,self:caster,status,name},skill)))
-  // The reference consumes these at cast start even if the eventual cast is interrupted.
-  endStatuses(step,caster,['Suffragium'])
+  // The reference consumes these at cast start even if the eventual cast is interrupted; skill_castfix_sc returns
+  // before Suffragium for monsters and for a forced instant cast (skill.cpp:10207-10228).
+  if(caster.kind!=='monster'&&!forcedInstant(caster,skill,action.level))endStatuses(step,caster,['Suffragium'])
   // ref: unit.cpp:2544-2546: starting any other skill ends Cloaking.
   if(skill.aegisName!=='AS_CLOAKING') endStatuses(step,caster,['Cloaking'])
   const memorize=Object.entries(caster.statuses).find(([name])=>name.toLowerCase()==='memorize')
-  if(memorize!==undefined){
+  if(memorize!==undefined&&memorizeApplies(caster,skill)){
     const [name,status]=memorize,left=(status.vals?.[0] ?? 0)-1
     if(left<=0) endStatuses(step,caster,[name])
     else caster.statuses={...caster.statuses,[name]:{...status,vals:[left,...(status.vals?.slice(1) ?? [])]}}
@@ -508,11 +542,15 @@ export function weaponHit(
   options: { ratioPercent: number; hitPercent?: number; flatBonus?: number;fixedDamage?:number;defenseBeforeRatio?:boolean;matkBase?:boolean;ignoreFlee?:boolean;outcome?:{hit:boolean};usesAmmo?:boolean
     /** Hit count in place of the skill's listed one (Finger Offensive: one per sphere paid). */
     hits?: number
-    /** Monk skill parts of the damage rules (`SkillUse`). */
-    extra?: Pick<SkillUse,'constantAddition'|'pierceFactor'|'sphereDamage'> }
+    /** Skill parts of the damage rules (`SkillUse`): Monk skills, Shield Chain's constant addition, Joint Beat's ×2. */
+    extra?: Pick<SkillUse,'constantAddition'|'pierceFactor'|'sphereDamage'|'ratioTimes'>
+    /** Points added to the hit chance after its limits (Shield Chain's +20, battle.cpp:3314-3315). */
+    hitAfterCap?: number
+    /** How the hit counts for the target's protections, in place of the skill type (monster Spiral Pierce: misc). */
+    kind?: IncomingHit['kind'] }
 ): number {
   // An `ignoreFlee` skill lands after the perfect-hit roll (battle.cpp:3242-3253, NK_IGNOREFLEE).
-  const hit = rollToHit(ctx.caster, target, ctx.rng, {skill:true,...(options.hitPercent===undefined?{}:{percent:options.hitPercent}),...(options.ignoreFlee === true ? { always: true } : {})})
+  const hit = rollToHit(ctx.caster, target, ctx.rng, {skill:true,...(options.hitPercent===undefined?{}:{percent:options.hitPercent}),...(options.ignoreFlee === true ? { always: true } : {}),...(options.hitAfterCap===undefined?{}:{afterCap:options.hitAfterCap})})
   if(options.outcome!==undefined) options.outcome.hit=hit
   const use: SkillUse = {
     skillId: ctx.skill.id,
@@ -529,7 +567,7 @@ export function weaponHit(
   }
   const dealsOnMiss = options.flatBonus !== undefined
   const result = hit || dealsOnMiss ? physicalDamageByHand(ctx.caster, target, { critical: false, skill: use, missed: !hit }, ctx.rng, ctx.data) : undefined
-  return reportSkillDamage(ctx, target, hit, result?.right ?? 0,undefined,result?.websConsumed,use.hits)
+  return reportSkillDamage(ctx, target, hit, result?.right ?? 0,options.kind,result?.websConsumed,use.hits)
 }
 
 /** One target takes the skill as magic, which always hits: `magicalDamage` with the skill's ratio, hit count and element. */

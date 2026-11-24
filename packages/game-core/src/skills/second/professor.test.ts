@@ -39,6 +39,16 @@ describe('Professor reference skills',()=>{
     const status=statusEntry(f.monster.statuses,'Mindbreaker')![1];statusHandler('Mindbreaker')!.fighter!(status,f.monster);statusHandler('Mindbreaker')!.modify!(status,f.monster)
     expect([f.monster.matkMin,f.monster.matkMax,f.monster.mdef2]).toEqual([matk,matk,mdef2])
   })
+  it('Mind Breaker refuses the Undead element only, not the Undead race (battle.cpp:7780-7782, review M8)',()=>{
+    const f=fixed();f.step.rng={...f.step.rng,chance:()=>true}
+    f.monster.race='Undead';f.monster.element='Dark'
+    skillHandler(402)!.use({...f.context('PF_MINDBREAKER',5),rng:f.step.rng})
+    expect(statusEntry(f.monster.statuses,'Mindbreaker')).toBeDefined()
+    const g=fixed();g.step.rng={...g.step.rng,chance:()=>true}
+    g.monster.race='Demon';g.monster.element='Undead'
+    skillHandler(402)!.use({...g.context('PF_MINDBREAKER',5),rng:g.step.rng})
+    expect(statusEntry(g.monster.statuses,'Mindbreaker')).toBeUndefined()
+  })
   it('Memorize is infinite, halves five casts and disappears after the fifth starts',()=>{
     const f=skillTest({job:'Professor',skills:{PF_MEMORIZE:1,MG_FIREBOLT:1}})
     skillHandler(403)!.use(f.context('PF_MEMORIZE'))

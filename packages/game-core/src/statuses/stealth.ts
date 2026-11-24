@@ -6,11 +6,10 @@ function charge(ctx:StatusContext,amount:number):boolean {
   if(ctx.self.kind!=='player') return true
   if(ctx.self.sp<amount){endStatuses(ctx.step,ctx.self,[ctx.name]);return false}
   ctx.self.sp-=amount
-  if(ctx.self.sp===0){endStatuses(ctx.step,ctx.self,[ctx.name]);return false}
   return true
 }
 
-// ref: status.cpp:11252-11257,14191-14199; the plan ends hiding immediately at zero SP.
+// ref: status.cpp:11252-11257,14191-14199; the effect ends only when an upkeep charge fails.
 registerStatus('Hiding',{
   tickMs:1000,
   tick(ctx){

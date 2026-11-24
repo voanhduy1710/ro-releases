@@ -35,10 +35,10 @@ registerSkill(62,{use(ctx){
   const enemies=enemiesOf(ctx),hits=enemies.length>=tuning.bowlingBashDoubleHitAt?2:1
   for(const target of enemies) for(let hit=0;hit<hits&&target.hp>0;hit++) weaponHit(ctx,target,{ratioPercent:100+40*ctx.level})
 }})
-// ref: swordman/chargeattack.cpp:46-55; opening distance 14 and later distance 1 are plan defaults.
+// ref: swordman/chargeattack.cpp:46-55; opening and later distances are plan defaults (tuning.ts).
 registerSkill(1001,{use(ctx){
   if(ctx.target===null) return
-  const cells=ctx.caster.attackReadyAtMs===undefined?tuning.chargeAttackOpeningCells:1
+  const cells=ctx.caster.attackReadyAtMs===undefined?tuning.chargeAttackOpeningCells:tuning.chargeAttackLaterCells
   const ratioPercent=100+100*Math.max(0,Math.min(4,Math.trunc((cells-1)/3)))
   if(weaponHit(ctx,ctx.target,{ratioPercent})>0) knockBack(ctx.step,ctx.target,cells)
 }})

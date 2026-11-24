@@ -16,6 +16,15 @@ function fixed(){
   return f
 }
 describe('Crusader reference skills',()=>{
+  it('monster Shield Boomerang uses base ATK + ATK2 and applies DEF after the ratio (battle.cpp:4075-4076)',()=>{
+    const f=fixed()
+    f.monster.baseAtk=30;f.monster.atkMax=200
+    f.player.def=50;f.player.def2=3;f.player.flee=0
+    const ctx={...f.context('CR_SHIELDBOOMERANG',5),caster:f.monster,target:f.player}
+    skillHandler(251)!.use(ctx)
+    // (30+200)*250/100 = 575; 50% DEF -> 287; player VIT DEF 3 -> 3*3/10 + rnd(0,max(0,9/150-0-1)) + 3/2 = 1 (battle.cpp:4808-4811) -> 286.
+    expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage:286})
+  })
   it('Faith 10 adds 2000 flat HP before percentages and 50 percent Holy resistance',()=>{
     const f=skillTest({job:'Crusader',skills:{CR_TRUST:10}}),ch=f.draft.state.characters.c1!,data=f.step.data,state=f.draft.state
     const plain=computeDerived({...ch,skills:{}},state,data),faith=computeDerived(ch,state,data)
@@ -67,6 +76,13 @@ describe('Crusader reference skills',()=>{
     expect(hurt(f.step,f.monster,f.player,100)).toBe(100)
     expect(f.monster.hp).toBe(hp-40)
     expect(f.player.hp).toBe(9900)
+  })
+  it('Reflect Shield returns at most the reflector max HP (battle.cpp:6911)',()=>{
+    const f=fixed();f.step.world=null;f.player.hp=f.player.maxHp=1000
+    skillHandler(252)!.use(f.context('CR_REFLECTSHIELD',10))
+    f.monster.hp=f.monster.maxHp=100000
+    hurt(f.step,f.monster,f.player,5000)
+    expect(f.monster.hp).toBe(100000-1000)
   })
   it('Spear Quicken 1 contributes 210 and level 10 contributes 300 to the shared quicken maximum',()=>{
     const f=skillTest({job:'Crusader'}),plain=f.player.attackMotionMs

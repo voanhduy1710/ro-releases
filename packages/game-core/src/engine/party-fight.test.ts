@@ -117,8 +117,8 @@ describe('support skills on allies', () => {
     const start = of(events, 'encounterStart')[0]
     expect(start).toBeDefined()
     const cast = of(events, 'statusStart').filter((e) => e.status === STATUS.blessing)
-    // The fight starts after the cast's after-cast delay: Blessing has none, so the 100 ms floor of stage 5
-    // (`MIN_SKILL_DELAY_MS`, skills/pipeline.ts).
+    // Blessing has no cast and no after-cast delay (`max((int32)time, 0)`, skill.cpp:10493), but the caster is held
+    // `min_skill_delay_limit` (100 ms) from cast start (unit.cpp:1983), so the fight starts 100 ms after it lands.
     const landsAt = (start?.atMs ?? 0) - 100
     expect(cast[0]).toMatchObject({ id: 'c2', atMs: landsAt, level: 10, endsAtMs: landsAt + 240_000 })
     expect(cast.filter((e) => e.id === 'c1')).toEqual([])

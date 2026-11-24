@@ -1,3 +1,4 @@
+import {tuning} from '../../tuning.ts'
 import {skillLevel} from '../level.ts'
 import {registerSkill} from '../registry.ts'
 import {ratioSkill,groundDamageSkill,statusSkill} from '../generic.ts'
@@ -24,7 +25,7 @@ registerZone(80,{tick(ctx){
   removeZone(ctx.step,ctx.zone.id,'used')
 }})
 registerSkill(80,{use(ctx){placeZone(ctx.step,{skillId:80,level:ctx.level,ownerId:ctx.caster.id,side:ctx.enc.players.includes(ctx.caster)?'monsters':'party',covers:'all',targetId:ctx.target?.id ?? null,row:null,
-  endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 30000),tickMs:1000,nextTickAtMs:ctx.nowMs+1000,hitsLeft:1})}})
+  endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 0),tickMs:tuning.trapArmMs,nextTickAtMs:ctx.nowMs+tuning.trapArmMs,hitsLeft:1})}})
 // ref: sightrasher.cpp:14-20,27-28. Requires Sight and ends it before the area attack. The Sight requirement is a
 // player condition (skill_check_condition_castbegin takes a player, skill.cpp:8237); a monster casts it without one.
 registerSkill(81,{usableOn:caster=>caster.kind!=='player'||hasStatus(caster,'Sight'),use(ctx){
@@ -33,7 +34,9 @@ registerSkill(81,{usableOn:caster=>caster.kind!=='player'||hasStatus(caster,'Sig
   for(const target of enemiesOf(ctx))if(magicHit(ctx,target,{ratioPercent:100+20*ctx.level})>0)knockBack(ctx.step,target,skillLevel(ctx.skill.knockback,ctx.level) ?? 0)
 }})
 // ref: meteorstorm.cpp:16-23,25-34. Abstract meteors cover all enemies, at the imported interval/count.
-groundDamageSkill(83,{ratio:()=>100,inflict:{status:'Stun',ratePer10000:level=>3*level*100}})
+// Each meteor lands 700 ms after its effect starts, regardless of the interval (skill.cpp:12419-12437): at
+// 700 + 1000·(i − 1) ms.
+groundDamageSkill(83,{ratio:()=>100,inflict:{status:'Stun',ratePer10000:level=>3*level*100},firstPulseMs:700})
 // ref: jupitelthunder.cpp:10-13; skill.cpp:3775-3780. Direct delayed hits are not terrain zones for LP.
 registerZone(84,{tick(ctx){
   if(ctx.target!==null&&ctx.target.hp>0&&ctx.caster.hp>0){delayActor(ctx);if(magicHit(ctx,ctx.target,{ratioPercent:100})>0)knockBack(ctx.step,ctx.target,skillLevel(ctx.skill.knockback,ctx.level) ?? 0)}

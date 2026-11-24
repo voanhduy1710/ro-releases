@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { loadTestData } from '../data/test-data.ts'
 import { createRng } from '../rng.ts'
-import { fleeUnderAttack, hitChance, rollHit, rollPerfectDodge, rollToHit } from './hit.ts'
+import { cannotDodge, fleeUnderAttack, hitChance, rollHit, rollPerfectDodge, rollToHit } from './hit.ts'
 import { monsterCombatant } from './monster.ts'
 import { gearWith, highRolls, lowRolls, monsterFighter, noRolls, playerFighter } from './test-kit.ts'
 
@@ -80,6 +80,18 @@ describe('rolling', () => {
     expect(rollToHit(playerFighter({ hit: 120 }), target, highRolls)).toBe(true)
     // 5% floor: the lowest roll still hits
     expect(rollToHit(playerFighter({ hit: 1 }), monsterFighter({ flee: 999 }), lowRolls)).toBe(true)
+  })
+
+  it('always hits a stoned, frozen, stunned or sleeping defender without a roll, but not one in StoneWait (battle.cpp:3250, review M3)', () => {
+    const attacker = playerFighter({ hit: 1 })
+    for (const name of ['Stone', 'Freeze', 'Stun', 'Sleep']) {
+      const target = monsterFighter({ flee: 999, statuses: { [name]: { level: 1, endsAtMs: 10_000 } } })
+      expect(cannotDodge(target)).toBe(true)
+      expect(rollToHit(attacker, target, noRolls)).toBe(true)
+    }
+    const waiting = monsterFighter({ flee: 999, statuses: { StoneWait: { level: 1, endsAtMs: 10_000 } } })
+    expect(cannotDodge(waiting)).toBe(false)
+    expect(rollToHit(attacker, waiting, highRolls)).toBe(false)
   })
 
   it('checks perfect dodge first, in tenths of a percent, and only for a defender who has it', () => {

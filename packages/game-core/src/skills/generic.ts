@@ -1,4 +1,5 @@
 import {skillLevel} from './level.ts'
+import {cannotDodge} from '../combat/hit.ts'
 import type {Element} from '@ro-idle/game-data'
 import type {Combatant} from '../state/types.ts'
 import {registerSkill,type SkillContext} from './registry.ts'
@@ -51,7 +52,15 @@ export function statusSkill(skillId:number,options:{status?:string;on?:'self'|'t
   }})
 }
 
-export function groundDamageSkill(skillId:number,options:RatioOptions & {side?:'monsters'|'both'}):void {
+/**
+ * The skill unit timer runs every 100 ms (`SKILLUNITTIMER_INTERVAL`, skill.cpp:55). A target in a new damage unit
+ * is hit on the first pass after placement, as its tick-set entry starts at the current tick
+ * (`skill_unitgrouptickset_search`, skill.cpp:6766-6771), then every interval: Lord of Vermilion (1250 ms over
+ * 4000 ms) lands 4 waves.
+ */
+const SKILL_UNIT_TIMER_MS=100
+
+export function groundDamageSkill(skillId:number,options:RatioOptions & {side?:'monsters'|'both';firstPulseMs?:number}):void {
   registerZone(skillId,{tick(ctx){
     // A pulse retains its database hit count (Meteor, Vermilion and short Thunderstorm bursts differ).
     for(const target of enemiesOf(ctx)) if(allowUnitHit(ctx,target))ratioHit(ctx,target,options)
@@ -61,7 +70,7 @@ export function groundDamageSkill(skillId:number,options:RatioOptions & {side?:'
     if(interval===undefined||interval<=0) return
     const side=options.side==='both'?'both':ctx.enc.players.includes(ctx.caster)?'monsters':'party'
     placeZone(ctx.step,{skillId,level:ctx.level,ownerId:ctx.caster.id,side,covers:'all',targetId:ctx.target?.id ?? null,row:null,
-      endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 0),tickMs:interval,nextTickAtMs:ctx.nowMs+Math.min(interval,skillLevel(ctx.skill.duration1,ctx.level) ?? interval),hitsLeft:null})
+      endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 0),tickMs:interval,nextTickAtMs:ctx.nowMs+Math.min(options.firstPulseMs ?? SKILL_UNIT_TIMER_MS,skillLevel(ctx.skill.duration1,ctx.level) ?? interval),hitsLeft:null})
   }})
 }
 
@@ -129,7 +138,7 @@ export function miscAmount(ctx:SkillContext,target:Combatant,amount:number,optio
   const element=options.element ?? (listed==='Weapon'||listed==='Endowed'||listed==='Random'||listed===undefined?ctx.caster.weapon.element:listed)
   const ignoreElement=options.ignoreElement===true||flags.includes('IgnoreElement')
   let damage=Math.max(0,Math.trunc(amount))
-  if(!options.ignoreFlee&&!flags.includes('IgnoreFlee') && ctx.rng.int(0,99)>=Math.max(5,Math.min(100,80+ctx.caster.hit-fleeUnderAttack(target)))) damage=0
+  if(!options.ignoreFlee&&!flags.includes('IgnoreFlee') && !cannotDodge(target) && ctx.rng.int(0,99)>=Math.max(5,Math.min(100,80+ctx.caster.hit-fleeUnderAttack(target)))) damage=0
   if(target.kind==='player'&&!flags.includes('IgnoreDefCard')){
     let rate=1000
     const reduce=(value:number)=>{rate=Math.trunc(rate*(100-value)/100)}
