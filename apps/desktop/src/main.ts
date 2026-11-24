@@ -51,6 +51,8 @@ if (devtoolsStart.kind === 'refuse') {
   console.error(`[ro-idle] refusing to start: ${devtoolsStart.switches.map((name) => `--${name}`).join(', ')} is not allowed in this build`)
   for (const name of devtoolsStart.switches) app.commandLine.removeSwitch(name)
   app.exit(3)
+  // app.exit returns; stop here so no later top-level code (paths, the single-instance lock, start) runs.
+  process.exit(3)
 }
 
 // The page plays on once a second while the window is minimised (apps/mobile hidden-ticker.ts). Chromium would

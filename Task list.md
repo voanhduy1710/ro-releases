@@ -3,7 +3,7 @@
 ## 2026-11-24 — "integration review fixes" (coordinator dispatch, review c277cb5)
 
 - ✅ H1 party exp: count members who were hit / took part (exp-share.ts vs status.cpp:1669 / mob.cpp:2988), not only damage dealers — tankedBy entries count for the bonus and get the 1-exp floor (Knight/Priest test: 31/21 each, was 25/16); L1 dead homunculus entry's part lost too; drift and catch-up tests still pass
-- H2 devtools guard: also catch Windows '/' prefix and any other Chromium prefix; re-run check:devtools on the real exe
+- ✅ H2 devtools guard: also catch Windows '/' prefix and any other Chromium prefix; re-run check:devtools on the real exe — `--`, `-`, `/`, any case, `_` for `-`; L4 TLS / proxy / sandbox / web-security switches refused too; process.exit after app.exit; rebuilt exe, check:devtools all PASS (16 refusals incl. /remote-debugging-port, port never answers, plain start runs)
 - M: update token scoped to releases only, documented
 - M: verify update signature/hash before install
 - M: quit/5xx must not raise a false save conflict

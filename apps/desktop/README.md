@@ -101,7 +101,8 @@ without the web export.
 
 A packaged exe refuses to start (exit code 3, before any window or save is touched) when it is given
 `--remote-debugging-port`, `--remote-debugging-pipe`, `--inspect`, `--auto-open-devtools-for-tabs` or another switch
-in `src/devtools-guard.ts`, and its window has devtools off. Chromium may open the debugging port before app code
+in `src/devtools-guard.ts` (with any prefix Chromium takes: `--`, `-` or Windows `/`; also `--ignore-certificate-errors`,
+`--proxy-server`, `--no-sandbox`, `--disable-web-security` and similar), and its window has devtools off. Chromium may open the debugging port before app code
 runs, which is why it exits instead of only removing the switch. To make a build that keeps them (for a play-test
 driven over the debugging port), build with the env var set; never ship that build:
 

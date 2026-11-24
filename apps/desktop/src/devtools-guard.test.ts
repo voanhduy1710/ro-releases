@@ -15,9 +15,23 @@ describe('devtoolsSwitchesIn', () => {
     ])
   })
 
+  it('finds the Windows / prefix and other spellings Chromium accepts (review H2)', () => {
+    expect(devtoolsSwitchesIn([exe, '/remote-debugging-port=9222'])).toEqual(['remote-debugging-port'])
+    expect(devtoolsSwitchesIn([exe, '/Remote-Debugging-Pipe'])).toEqual(['remote-debugging-pipe'])
+    expect(devtoolsSwitchesIn([exe, ' --remote-debugging-port=9222'])).toEqual(['remote-debugging-port'])
+    expect(devtoolsSwitchesIn([exe, '--remote-debugging-port=a\nb'])).toEqual(['remote-debugging-port'])
+    expect(devtoolsSwitchesIn([exe, '--', '--inspect'])).toEqual(['inspect'])
+  })
+
+  it('refuses switches that turn off TLS checks, the sandbox or same-origin rules (review L4)', () => {
+    expect(
+      devtoolsSwitchesIn([exe, '--ignore-certificate-errors', '/proxy-server=127.0.0.1:8080', '--disable-web-security', '--no-sandbox', '--ssl-key-log-file=k.txt'])
+    ).toEqual(['ignore-certificate-errors', 'proxy-server', 'ssl-key-log-file', 'disable-web-security', 'no-sandbox'])
+  })
+
   it('ignores ordinary arguments and look-alikes', () => {
     expect(devtoolsSwitchesIn([exe])).toEqual([])
-    expect(devtoolsSwitchesIn([exe, '--allow-file-access', 'remote-debugging-port=9222', '--remote-debugging-portx=1', 'C:/--inspect'])).toEqual([])
+    expect(devtoolsSwitchesIn([exe, '--allow-file-access', 'remote-debugging-port=9222', '--remote-debugging-portx=1', 'C:/--inspect', '//inspect', '/'])).toEqual([])
   })
 
   it('covers every switch that opens a debugger', () => {

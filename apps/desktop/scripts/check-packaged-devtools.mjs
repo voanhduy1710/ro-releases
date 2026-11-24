@@ -3,6 +3,8 @@
 // For each switch below it starts the exe with a throw-away --user-data-dir, polls the debugging port the whole
 // time, and needs: the process exits by itself with code 3 within 15 s, and the port never answers. Then it starts
 // the exe once with no switch and needs it to keep running (so the refusal is about the switch), and closes it.
+// The plain start runs in the real %APPDATA%\RO Idle (a packaged build ignores --user-data-dir) for 8 s and is then killed;
+// saves are written atomically, so that is safe. Close the game first, or the single-instance lock makes that start exit at once.
 // --expect=allowed checks a build made with RO_IDLE_ALLOW_DEVTOOLS=1 instead: the port must answer.
 import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
@@ -70,7 +72,7 @@ if (expectAllowed) {
   const result = await run([`--remote-debugging-port=${port}`], port, 20_000)
   report(result.answered, `devtools build: --remote-debugging-port=${port} answers (code ${result.code})`)
 } else {
-  for (const make of [(p) => `--remote-debugging-port=${p}`, (p) => `-remote-debugging-port=${p}`, () => '--remote-debugging-pipe', () => '--inspect=9229', () => '--auto-open-devtools-for-tabs']) {
+  for (const make of [(p) => `--remote-debugging-port=${p}`, (p) => `-remote-debugging-port=${p}`, (p) => `/remote-debugging-port=${p}`, (p) => `/REMOTE-DEBUGGING-PORT=${p}`, () => '--remote-debugging-pipe', () => '/remote-debugging-pipe', () => '--inspect=9229', () => '--auto-open-devtools-for-tabs', () => '--ignore-certificate-errors', () => '/proxy-server=127.0.0.1:9', () => '--no-sandbox', () => '--disable-web-security']) {
     const port = await freePort()
     const flag = make(port)
     const result = await run([flag], flag.includes(String(port)) ? port : null, 15_000)
