@@ -1,3 +1,4 @@
+import {statusImmune} from '../../statuses/resistance.ts'
 import type {Combatant} from '../../state/types.ts'
 import {registerSkill,type SkillContext} from '../registry.ts'
 import {registerPassive} from '../passives.ts'
@@ -68,9 +69,10 @@ for(const id of [285,286,287]){
   }})
 }
 registerSkill(288,{use(ctx){placeZone(ctx.step,{skillId:288,level:ctx.level,ownerId:ctx.caster.id,side:'both',covers:'all',targetId:null,row:null,endsAtMs:ctx.nowMs+(skillLevel(ctx.skill.duration1,ctx.level) ?? 0),tickMs:null,nextTickAtMs:null,hitsLeft:null})}})
-// ref: mage/dispell.cpp:31-87. Songs still inside their own field and monster Assumptio survive.
+// ref: mage/dispell.cpp:14-77. Songs still inside their own field and monster Assumptio survive. Boss monsters are
+// not spared: the only immunity is status_isimmune (Hermode, Golden Thief Bug), checked after the success roll.
 registerSkill(289,{use(ctx){
-  const target=ctx.target;if(target===null||ctx.rng.int(0,99)>=50+10*ctx.level||target.mobId!==null&&ctx.data.mob(target.mobId)?.immunities.statusEffects)return
+  const target=ctx.target;if(target===null||ctx.rng.int(0,99)>=50+10*ctx.level||statusImmune(target))return
   const songs=new Set(['whistle','assncros','poembragi','appleidun','humming','dontforgetme','fortune','service4u'])
   endStatuses(ctx.step,target,Object.keys(target.statuses).filter(name=>!ctx.data.status(name)?.flags.includes('NoDispell')&&!(name.toLowerCase()==='assumptio'&&target.kind==='monster')&&!(songs.has(name.toLowerCase())&&(ctx.enc.zones ?? []).some(zone=>zone.endsAtMs>ctx.nowMs&&ctx.data.skill(zone.skillId)?.status?.toLowerCase()===name.toLowerCase()))),'dispelled')
 }})

@@ -10,7 +10,7 @@ import {stepEncounter} from '../../fight/step.ts'
 import {attackSpeed} from '../../derive/attack-speed.ts'
 import {passiveAdjustments} from '../../derive/passives.ts'
 import {passiveMastery} from '../passives.ts'
-import {modifierFor} from '../../equipment/bonus-set.ts'
+import {modifierFor,addBonus,emptyBonusSet} from '../../equipment/bonus-set.ts'
 import './sage.ts'
 import '../mage.ts'
 import './lord-knight.ts'
@@ -85,6 +85,21 @@ describe('Sage reference skills',()=>{
     const f=fixed();f.monster.statuses={Blessing:{level:10,endsAtMs:10000},Poison:{level:1,endsAtMs:10000},Elementalchange:{level:1,endsAtMs:10000,vals:[3]},Assumptio:{level:5,endsAtMs:10000}}
     skillHandler(289)!.use(f.context('SA_DISPELL',5))
     expect(Object.keys(f.monster.statuses)).toEqual(['Elementalchange','Assumptio'])
+  })
+  it('Dispell works on a status-immune boss monster; only Hermode and Golden Thief Bug resist (dispell.cpp:20-33, review H6)',()=>{
+    const f=fixed();f.step.rng={...f.step.rng,int:()=>0};f.monster.mobId=1039
+    expect(f.step.data.mob(1039)?.immunities.statusEffects).toBe(true)
+    f.monster.statuses={Blessing:{level:10,endsAtMs:10000}}
+    skillHandler(289)!.use({...f.context('SA_DISPELL',1),rng:f.step.rng})
+    expect(f.monster.statuses).toEqual({})
+    const g=fixed();g.step.world=null;g.step.rng={...g.step.rng,int:()=>0}
+    g.player.statuses={Hermode:{level:1,endsAtMs:10000},Blessing:{level:10,endsAtMs:10000}}
+    skillHandler(289)!.use({...g.context('SA_DISPELL',5),target:g.player,rng:g.step.rng})
+    expect(Object.keys(g.player.statuses)).toEqual(['Hermode','Blessing'])
+    g.player.statuses={Blessing:{level:10,endsAtMs:10000}}
+    g.player.bonuses=emptyBonusSet();addBonus(g.player.bonuses,'main',{kind:'magicImmunityPercent',percent:50})
+    skillHandler(289)!.use({...g.context('SA_DISPELL',5),target:g.player,rng:g.step.rng})
+    expect(Object.keys(g.player.statuses)).toEqual(['Blessing'])
   })
   it('Dispell removes Berserk without the usual 100 HP penalty',()=>{
     const f=fixed();f.step.world=null;f.player.statuses={Berserk:{level:1,endsAtMs:10000,vals:[100]}};f.player.hp=500

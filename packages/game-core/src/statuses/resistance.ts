@@ -1,6 +1,18 @@
-import { modifierFor } from '../equipment/bonus-set.ts'
+import { bonusValue, modifierFor } from '../equipment/bonus-set.ts'
 import type { Combatant } from '../state/types.ts'
 import {statusEntry} from './registry.ts'
+
+/** `gtb_sc_immunity` (conf/battle/items.conf:76): the magic immunity at which a player counts as status-immune. */
+export const GTB_STATUS_IMMUNITY = 50
+
+/**
+ * `status_isimmune` (status.cpp:9285-9300): under Hermode, or a player whose magic immunity (Golden Thief Bug card,
+ * `bNoMagicDamage`) is at least `gtb_sc_immunity`. Monster status immunity (MD_STATUSIMMUNE) is not this.
+ */
+export function statusImmune(target: Combatant): boolean {
+  if (statusEntry(target.statuses, 'Hermode') !== undefined) return true
+  return target.kind === 'player' && bonusValue(target.bonuses, 'magicImmunityPercent') >= GTB_STATUS_IMMUNITY
+}
 
 export type ResistanceOptions = {
   noRateDef?: boolean
