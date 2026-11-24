@@ -68,6 +68,13 @@ describe('Crusader reference skills',()=>{
     expect(f.monster.hp).toBe(hp-40)
     expect(f.player.hp).toBe(9900)
   })
+  it('Reflect Shield returns at most the reflector max HP (battle.cpp:6911)',()=>{
+    const f=fixed();f.step.world=null;f.player.hp=f.player.maxHp=1000
+    skillHandler(252)!.use(f.context('CR_REFLECTSHIELD',10))
+    f.monster.hp=f.monster.maxHp=100000
+    hurt(f.step,f.monster,f.player,5000)
+    expect(f.monster.hp).toBe(100000-1000)
+  })
   it('Spear Quicken 1 contributes 210 and level 10 contributes 300 to the shared quicken maximum',()=>{
     const f=skillTest({job:'Crusader'}),plain=f.player.attackMotionMs
     skillHandler(258)!.use(f.context('CR_SPEARQUICKEN',1))

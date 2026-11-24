@@ -25,14 +25,15 @@ registerStatus('Defender',{
   started:protectionStarted,end:protectionEnded,
   onDamageTaken({status},hit){return hit.kind==='weapon'&&hit.ranged?{...hit,amount:hit.amount-Math.trunc(hit.amount*(status.vals?.[0] ?? 5+15*status.level)/100)}:hit}
 })
-// ref: status.cpp:10952-10954; battle.cpp:6824-6847. Direct reflected damage cannot reflect again.
+// ref: status.cpp:10952-10954; battle.cpp:6824-6847. Direct reflected damage cannot reflect again, and is at most the
+// reflector's max HP (battle.cpp:6911).
 registerStatus('ReflectShield',{
   priority:20,
   start({status}){return [10+3*status.level]},started:protectionStarted,end:protectionEnded,
   onDamageTaken({step,self,status},hit){
     if(hit.kind!=='weapon'||hit.ranged||hit.skillId===485||(hit.skillId===null&&status.vals?.[1]===1))return hit
     const source=step.enc.players.concat(step.enc.monsters).find(f=>f.id===hit.sourceId)
-    if(source!==undefined&&source!==self)fixedHit(step,self,source,Math.trunc(hit.amount*(status.vals?.[0] ?? 10+3*status.level)/100),252)
+    if(source!==undefined&&source!==self)fixedHit(step,self,source,Math.min(Math.trunc(hit.amount*(status.vals?.[0] ?? 10+3*status.level)/100),self.maxHp),252)
     return hit
   }
 })
