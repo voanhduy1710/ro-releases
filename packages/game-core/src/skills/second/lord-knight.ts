@@ -24,7 +24,8 @@ registerSkill(397,{use(ctx){
   base+=Math.trunc(ctx.caster.stats.str/10)**2
   base=Math.trunc(base*(ctx.target.size==='Small'?125:ctx.target.size==='Large'?75:100)/100)
   const used=ctx.caster.kind==='player'?ctx:{...ctx,skill:{...ctx.skill,element:ctx.skill.element.map(()=>'Neutral' as const)}}
-  if(weaponHit(used,ctx.target,{ratioPercent:100,fixedDamage:base})>0)applyStatus(ctx.step,ctx.target,'Ankle',{source:ctx.caster,level:0,durationMs:skillLevel(ctx.skill.duration2,ctx.level) ?? 1000,ratePer10000:10000})
+  // spiralpierce.cpp:18-19: a monster's hit is BF_LONG|BF_MISC, so weapon-only protections (Auto Guard, Defender) miss it.
+  if(weaponHit(used,ctx.target,{ratioPercent:100,fixedDamage:base,...(ctx.caster.kind==='player'?{}:{kind:'misc' as const})})>0)applyStatus(ctx.step,ctx.target,'Ankle',{source:ctx.caster,level:0,durationMs:skillLevel(ctx.skill.duration2,ctx.level) ?? 1000,ratePer10000:10000})
 }})
 // ref: swordman/traumaticblow.cpp:14,22-25,35-37; Demon and Undead targets do not bleed.
 ratioSkill(398,{usableOn:(_caster,target)=>target.monsterClass!=='Boss',ratio:level=>100+40*level,inflict:{status:'Bleeding',ratePer10000:(_level,ctx)=>ctx.target?.element==='Undead'||ctx.target?.race==='Demon'?0:5000}})

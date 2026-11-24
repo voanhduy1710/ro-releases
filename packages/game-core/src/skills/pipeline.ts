@@ -433,7 +433,7 @@ export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boo
 export function weaponHit(
   ctx: SkillContext,
   target: Combatant,
-  options: { ratioPercent: number; hitPercent?: number; flatBonus?: number;fixedDamage?:number;defenseBeforeRatio?:boolean;matkBase?:boolean;hitAfterCap?:number;constantAddition?:SkillUse['constantAddition'];ratioTimes?:number }
+  options: { ratioPercent: number; hitPercent?: number; flatBonus?: number;fixedDamage?:number;defenseBeforeRatio?:boolean;matkBase?:boolean;hitAfterCap?:number;constantAddition?:SkillUse['constantAddition'];ratioTimes?:number;kind?:IncomingHit['kind'] }
 ): number {
   const hit = rollToHit(ctx.caster, target, ctx.rng, {skill:true,...(options.hitPercent===undefined?{}:{percent:options.hitPercent}),...(options.hitAfterCap===undefined?{}:{afterCap:options.hitAfterCap})})
   const use: SkillUse = {
@@ -451,7 +451,7 @@ export function weaponHit(
   }
   const dealsOnMiss = options.flatBonus !== undefined
   const result = hit || dealsOnMiss ? physicalDamageByHand(ctx.caster, target, { critical: false, skill: use, missed: !hit }, ctx.rng, ctx.data) : undefined
-  return reportSkillDamage(ctx, target, hit, result?.right ?? 0,undefined,result?.websConsumed)
+  return reportSkillDamage(ctx, target, hit, result?.right ?? 0,options.kind,result?.websConsumed)
 }
 
 /** One target takes the skill as magic, which always hits: `magicalDamage` with the skill's ratio, hit count and element. */

@@ -8,6 +8,7 @@ import {regenBasisPoints} from '../../rules/rest.ts'
 import {physicalDamage} from '../../combat/physical.ts'
 import {createRng} from '../../rng.ts'
 import './lord-knight.ts'
+import './crusader.ts'
 
 function fixed(){
   const f=skillTest({job:'Lord_Knight',stats:{str:30,dex:150},target:{hp:100000,maxHp:100000,def:0,def2:0,flee:0,element:'Neutral',size:'Medium'}})
@@ -15,6 +16,15 @@ function fixed(){
   return f
 }
 describe('Lord Knight reference skills',()=>{
+  it('monster Spiral Pierce reuses the base roll and is ranged miscellaneous damage (battle.cpp:4040; spiralpierce.cpp:18-19)',()=>{
+    const f=fixed()
+    f.monster.atkMin=f.monster.atkMax=100;f.monster.baseAtk=30;f.monster.stats.str=30
+    f.player.def=f.player.def2=f.player.flee=0;f.player.size='Small'
+    f.player.statuses={AutoGuard:{level:10,endsAtMs:10000,vals:[100]},Defender:{level:5,endsAtMs:10000,vals:[80]}}
+    skillHandler(397)!.use({...f.context('LK_SPIRALPIERCE',5),caster:f.monster,target:f.player})
+    // floor((100+30+3^2)*125/100)*5 = 865; neither weapon-only protection applies.
+    expect(f.step.events!.find(e=>e.kind==='skillDamage')).toMatchObject({damage:865})
+  })
   it.each([[1,140],[5,300]])('Head Crush %i uses its ratio and cannot target bosses',(level,expected)=>{
     const f=fixed(),ctx=f.context('LK_HEADCRUSH',level),handler=skillHandler(ctx.skill.id)!
     handler.use(ctx)
