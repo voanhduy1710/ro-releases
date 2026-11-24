@@ -299,3 +299,26 @@ Merge risks (shared hub edits in this dispatch):
   `SELF_TEST_EXPECTED` re-pinned in the sim (conflicts if the other side re-pinned it too).
 - Existing tests now ignore monster cast events (`skills.test.ts`, `engine/stage3.test.ts`); `fight/step.test.ts`
   uses `withoutMobSkills` and a 12 s damage-record fight (Anubis's Sonic Blow kills the Knight after 13 s).
+
+## stage5-merged: codex-parallel 5a97945 + opus-skills 47514f0 (2026-11-24)
+
+- Merge commit `3ebac53`, review fixes `f5b3c1f`, on branch `stage5-merged` (codex-parallel itself untouched).
+- 16 conflicted files resolved keeping both sides. Pipeline: Codex's skillLevel getter, IgnoreStatus/IgnoreDex,
+  Gravitation, Spider Web (`websConsumed`), `matkBase`, `skill:true` hit rolls; opus's own castMs/delayMs hooks,
+  sphere cost and refund, required items, Random element, `skillIsRanged`, hit counts, `ignoreFlee`/`outcome`,
+  `usesAmmo`, Combo end. `reportSkillDamage(ctx,target,hit,damage,kind?,websConsumed?,hits?)`.
+  `usableOn(caster,target,enc?,level?,selectedSkillId?,data?)` (Codex's Sage/Professor handlers updated).
+- One `Elementalchange` status (Sage's: vals [element], status level = element level); the monster element-change
+  skills now use it. Monster `skillAtLevel` reads through Codex's `skillLevel` (13 stored levels, extrapolated
+  above); the monster Fire Bolt 11 test now expects 11 hits.
+- Game data regenerated with the merged importer (castTimeFlags, 13 levels); arrow-crafting.json included.
+- Save: written version 2; load chains migrateStatusFields → normalizeCopiedSkills → normalizeJobChanges →
+  detachWaitingCharacters.
+- SELF_TEST_EXPECTED not recomputed: merged output equals the monster-skill pin {972, 3860696695}.
+- ⚠️ Tasks 14/15 kept whole here (the extras depend on them; integration's canonical rules are not on this
+  branch). Drop the duplicate rules when this merges into integration, keeping the extras listed above.
+- Opus review: nothing severe; 4 fixes applied (Fog Wall on Sharp Shooting/Soul Breaker skill rolls, Fog Wall
+  for monster casts, monster cast-break delay from Spell/Mind Breaker, single Random-element roll).
+- ⚠️ Left: a NoCast status that breaks a monster's cast (statuses/engine.ts) does not start the monster's line
+  delay; the stun-resume design relies on there being no `next` entry, so it was left as is.
+- Gates: typecheck 0; 181 files / 1,933 tests passed; status benchmark 1.44-2.09x; sim 8 h under 2 s.
