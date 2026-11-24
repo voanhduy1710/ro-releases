@@ -267,3 +267,104 @@ The weaknesses are R4 and L7–L8 below.
 4. Re-run typecheck, `pnpm test` and `pnpm bench`. No save bump or checksum re-pin is expected; re-pin only if
    self-test numbers move, and give the reason.
 5. Later: R4 held-out drift seeds, then L3–L8 and L10.
+
+## Round 1 re-review — 2026-11-25 (head 5ba9690)
+
+Commits checked:
+- R2: 50b65c1
+- R1 + L1: 748137e
+- R3: 1b4cf26
+- L12: 5ff30ce
+- L9: 6533dd1
+- L5: 5290572
+- L4: 0322962
+- Task list: 50511c8, 5ba9690
+
+### Verdict: READY
+
+R1–R3 are fixed and tested against the reference. One low gap is left from R1, in the between-fight buff path
+(N1 below); it does not block.
+
+### Gates
+
+- `pnpm typecheck`: exit 0.
+- `pnpm test` (`RO_REFERENCE_DIR` set): 274 files passed, 1 skipped; **2,879 tests passed, 9 skipped, 0 failed**;
+  174.5 s.
+  - Exit code 1 comes from one vitest `Timeout calling "onTaskUpdate"` unhandled error under load, the same as in
+    round 0. No test failed.
+- `pnpm bench` was not re-run, since nothing in `background/` or the benches changed.
+
+### Fixes
+
+| | Verdict | Notes |
+|---|---|---|
+| R2 | OK | See below |
+| R1 + L1 | OK in the fight; one low gap (N1) | See below |
+| R3 | OK | See below |
+| L12 | OK | `pipeline.ts`: `spiritSphereCost[Math.min(level,13)-1]` (`skill.cpp:9757`) |
+| L9 | OK | Spiral Pierce Ankle uses the imported `duration2` with no 1000 ms guess. `MIN_SKILL_DELAY_MS` and `SKILL_UNIT_TIMER_MS` already carry reference comments (`skill.conf:25`, `skill.cpp:55`) |
+| L5 | OK | A cast test against Flee 500: a roll of 24 lands and 25 misses, so the +20 after the 5% floor is exercised through the cast. Removing `hitAfterCap` now fails a test |
+| L4 | OK | The rule row uses the larger of the learned level and `copiedLevel`, matching what the engine reads; `copiedLevel` is exported from `@ro-idle/game-core` |
+
+**R2 (50b65c1).**
+- `copySkillRule` (`rules/skill-rules.ts`) rebuilds the action per kind:
+  - skill: `skillId`, `level`, optional `target` and `selectedSkillId`
+  - item: `itemId`, optional `target`
+  - anything else: the kind alone
+- `copyCondition` (`rules/conditions.ts`) keeps the one field each kind owns, taken from the same `STATUS`,
+  `PERCENT`, `COUNT`, `SKILL` and `CHOICES` tables `conditionProblem` checks. Groups are copied recursively.
+- Tests:
+  - stray fields, a cyclic value and action extras are dropped;
+  - the state survives a save round trip;
+  - an older save whose rules carry stray fields still loads.
+
+**R1 + L1 (748137e).**
+- `allyFound` now filters players by `allyMeets` over every ally condition of a plain condition or an "all" group,
+  then orders by the first ally condition (lowest HP share for `allyHpBelow`, otherwise party order).
+- "Any" takes its ally only from a branch that `holds` for the actor. A holding branch about something else is
+  passed over.
+- `chooseTurn` gets `null` when no single ally meets everything and skips the rule. `holds` still judges each ally
+  condition on its own, so the group can hold while `allyFound` returns null, and that case is handled.
+- Three tests cover the all-group, the any-group branch, and passing over a holding non-ally branch.
+
+**R3 (1b4cf26).**
+- `firstUnitPassAt` sets the first pulse 100 ms after placement (`skill.cpp:55`, `:6766-6771`), kept 1 ms inside a
+  100 ms unit. It now applies to Storm Gust, Gravitation, Grand Cross, Gospel, Venom Dust, Sanctuary, Magnus
+  Exorcismus, interval dances and `groundDamageSkill`.
+- `tickZonesAt` no longer lands a timed pulse due on the zone end (`skill.cpp:12217-12218`). One-off bursts and
+  count-limited zones still may, which keeps Meteor's "deal damage before expiration" case (`skill.cpp:12362-12364`).
+- Counts are unchanged: Storm Gust 10 (100 + 450k, nothing at 4,600; `unit-timer.test.ts:68`) and Grand Cross 3
+  (100/400/700). Gravitation, Gospel, Sanctuary and Magnus keep their counts on the shifted grid.
+- Venom Dust reads its duration through `skillLevel`.
+- The Bard/Dancer "joke" units (`tickMs:null`, `hitsLeft:1`) still fire once at their end.
+- Sanctuary and Magnus moved from a pulse at placement to placement + 100. That is consistent with the same
+  reference rule.
+
+### New finding
+
+**N1 (low). The between-fight buff path still falls back to the default ally when no single ally meets an "all"
+rule.**
+- **Where:** `party/buffs.ts:87`, `allyFound(...) ?? undefined`. This turns the new `null` ("no ally meets every
+  condition") into `undefined`, and `allyFor` then picks the lowest-HP living ally.
+- **Scenario:** "All: ally lacks Blessing, ally lacks Increase AGI → Blessing". Ally A lacks only Blessing; ally B
+  lacks only Increase AGI. The rule holds, and Blessing goes to whichever ally has the lowest HP share, although
+  neither meets the rule.
+- **Why low:** the held-status check right after (`buffs.ts:92`) still stops a recast on an ally who already has
+  the buff.
+- **Fix wanted:** `const found = allyFound(...); if (found === null) return false`, with a two-ally test.
+
+### Deferrals
+
+All are acceptable as follow-ups:
+
+| Item | Assessment |
+|---|---|
+| R4 | Needs a held-out seed run, not a code change. Run it before the next offline-model change, and before stage 5 is called done. |
+| L2 | Owner's choice (no save bump). |
+| L3 | Rule edit drops `target` / `selectedSkillId`. This predates the branch, but it is silent data loss on a normal edit, so it should be first in the next mobile UI batch. |
+| L6 | Editor state on character switch, and JobChangeCard partial state. Not reachable while the tab is keyed by the screen. |
+| L7, L8 | Rates design and its tests. Belong with R4. |
+| L10 | UI copy. |
+| L11 | Stage 4 screen. |
+| L13 | No current code path. |
+| L14 | Restock suggestion only. |
