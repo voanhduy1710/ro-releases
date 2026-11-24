@@ -150,12 +150,14 @@ describe('advance stops only where upkeep meets the rest of the game', () => {
   }
 
   const DAY = 24 * HOUR
+/** Wall-clock checks run only in `pnpm bench` (serial, vitest.bench.config.ts); the parallel suite skips them. */
+const BENCH = process.env.RO_IDLE_BENCH === '1'
 
   it('30 days idle with 12 fed pets: under 3 s and few splits', () => {
     const start = withPorings(gameWith(data, 12), 12)
     const run = timed(start, 30 * DAY)
     console.log(`30 days idle, 12 fed pets: ${run.ms.toFixed(0)} ms, ${run.splits} splits`)
-    expect(run.ms).toBeLessThan(3_000)
+    if (BENCH) expect(run.ms).toBeLessThan(3_000)
     expect(run.splits).toBeLessThan(60_000)
     // The pets were really fed all month (Poring: a feeding about every 7 minutes).
     expect(100_000 - (run.state.account.storage.stacks[APPLE_JUICE] ?? 0)).toBeGreaterThan(70_000)
@@ -169,11 +171,11 @@ describe('advance stops only where upkeep meets the rest of the game', () => {
     const start = { ...fed, account: { ...fed.account, storage: { ...fed.account.storage, stacks: {} } } }
     const run = timed(start, 30 * DAY)
     console.log(`30 days idle, 12 starving pets: ${run.ms.toFixed(0)} ms, ${run.splits} splits`)
-    expect(run.ms).toBeLessThan(3_000)
+    if (BENCH) expect(run.ms).toBeLessThan(3_000)
     expect(run.state.account.pets?.pet1?.intimacy).toBe(1)
   })
 
-  it('8 h of a 12-member farming party, each with a pet and an autoRenew mercenary: under 1.5 × the run without + 200 ms', () => {
+  it.skipIf(!BENCH)('8 h of a 12-member farming party, each with a pet and an autoRenew mercenary: under 1.5 × the run without + 200 ms', () => {
     timed(farmingParty(1), HOUR) // warm-up
     const plain = farmingParty(12)
     let companions = withPorings(plain, 12)

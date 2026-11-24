@@ -9,6 +9,8 @@ import type { SkillUse } from './skill-use.ts'
 import { gearWith, highRolls, lowRolls, monsterFighter, noRolls, playerFighter } from './test-kit.ts'
 
 const data = loadTestData()
+/** Wall-clock checks run only in `pnpm bench` (serial, vitest.bench.config.ts); the parallel suite skips them. */
+const BENCH = process.env.RO_IDLE_BENCH === '1'
 const RED_PLANT = 1078
 const BASH = 5
 
@@ -485,7 +487,7 @@ describe('resolveNormalAttack', () => {
       if (result.outcome === 'hit' && (result.damage < 72 || result.damage > 109)) outOfRange++
       if (result.outcome === 'critical' && result.damage !== 160) outOfRange++
     }
-    expect(performance.now() - started).toBeLessThan(1000)
+    if (BENCH) expect(performance.now() - started).toBeLessThan(1000)
     expect(outOfRange).toBe(0)
     // critical: (100 − 2 × 1) / 1000 = 9.8%.  hit: 90.2% × (80 + 150 − 140 = 90%) = 81.18%.  miss: 9.02%
     expect(seen.critical / 1000).toBeGreaterThan(9.3)

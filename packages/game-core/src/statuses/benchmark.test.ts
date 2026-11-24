@@ -8,7 +8,10 @@ import { createRng } from '../rng.ts'
 import type { CombatantStatus } from '../state/types.ts'
 import './engine.ts'
 
-it('runs twelve members with ten statuses against five monsters for an hour within three times the plain fight cost', () => {
+/** Wall-clock checks run only in `pnpm bench` (serial, vitest.bench.config.ts); the parallel suite skips them. */
+const BENCH = process.env.RO_IDLE_BENCH === '1'
+
+it.skipIf(!BENCH)('runs twelve members with ten statuses against five monsters for an hour within three times the plain fight cost', () => {
   const data=loadTestData()
   const base=playerOf(data,'Knight',{}, {baseLevel:90})
   const names=['Blessing','IncreaseAgi','Angelus','Endure','Provoke','Concentrate','Blind','Curse','Poison','Bleeding']

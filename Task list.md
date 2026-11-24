@@ -7,8 +7,10 @@
 - ✅ Save: integration v3; stage 5 normalizers become v3->v4, bump to 4, migration test from v2 and v3 saves (save/migrate-v3.test.ts)
 - ✅ Wire Devotion/Providence and other ally-targeting skills to stage 4 ally targeting (NoTargetSelf support skills, usableOn filter, Resurrection on fallen allies; rules/ally-skills.test.ts)
 - ✅ Recompute pinned checksums only when the change is intended (version 4 + monster skills: self-test 960/2444163362, save proof 36864/1260513644)
-- Merge integration's review fixes bee9df5..3d7d82b (tanked members, devtools guard, update/online save)
-- Typecheck + full suite green, Opus review of the merge
+- ✅ Merge integration's review fixes bee9df5..3d7d82b (tanked members, devtools guard, update/online save) — ca334fd; monster skill damage not tanked via IncomingHit.skillId
+- ✅ Wall-clock benches out of the parallel suite into serial `pnpm bench` (vitest.bench.config.ts, same budgets): 10 files, 153 tests green
+- ⚠️ Catch-up cost: stage 5 makes it ~1.5× integration per action (bench-catchup 540-570 ms vs ~370 ms; 30 days 1517 ms vs plan bound 2000) — for the offline-model follow-up
+- ✅ Typecheck + full suite green (267 files, 2767 passed, 10 bench tests skipped) — Opus review of the merge below
 - Web dev server check: create, fight with a 2nd-job character using skills, no console errors
 - Report when done
 

@@ -10,6 +10,8 @@ const data = loadGameData()
 const ARGS = '--job Swordman --level 30 --stats str=30,agi=20,dex=15 --weapon Blade_ --map pay_dun00 --hours 2 --seed 7'
 /** The Swordman of `ARGS` at level 40, strong enough to farm pay_dun00 with the monsters that join its fights. */
 const STRONGER = ARGS.replace('--level 30', '--level 40')
+/** Wall-clock checks run only in `pnpm bench` (serial, vitest.bench.config.ts); the parallel suite skips them. */
+const BENCH = process.env.RO_IDLE_BENCH === '1'
 const run = (args = ARGS) => simulate(data, parseOptions(args.split(' ')), () => performance.now())
 
 describe('simulator report', () => {
@@ -188,7 +190,7 @@ describe('simulator refusals', () => {
 })
 
 describe('speed benchmark', () => {
-  it('plays 8 hours on prt_fild08 in under 2 seconds', () => {
+  it.skipIf(!BENCH)('plays 8 hours on prt_fild08 in under 2 seconds', () => {
     const { fights, ms } = runBenchmark(data, () => performance.now())
     console.log(`Benchmark: ${fights} fights in 8 game hours took ${Math.round(ms)} ms`)
     expect(fights).toBeGreaterThan(1000)

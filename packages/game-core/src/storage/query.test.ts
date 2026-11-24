@@ -6,6 +6,8 @@ import { queryStorage } from './query.ts'
 import type { StorageQuery } from './query.ts'
 
 const data = loadTestData()
+/** Wall-clock checks run only in `pnpm bench` (serial, vitest.bench.config.ts); the parallel suite skips them. */
+const BENCH = process.env.RO_IDLE_BENCH === '1'
 
 const id = (aegis: string): number => {
   const item = [...Array(30000).keys()].map((n) => data.item(n)).find((entry) => entry?.aegisName === aegis)
@@ -183,6 +185,6 @@ describe('queryStorage on a very large storage', () => {
     console.log(`queryStorage knife over 55,000 entries: ${ms.toFixed(1)} ms, ${rows.length} rows`)
     expect(rows.length).toBeGreaterThanOrEqual(10_000)
     // Plan limit is 150 ms on the owner's PC; the bound has headroom for a busy test run.
-    expect(ms).toBeLessThan(400)
+    if (BENCH) expect(ms).toBeLessThan(400)
   })
 })

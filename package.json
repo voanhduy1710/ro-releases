@@ -8,6 +8,7 @@
   },
   "scripts": {
     "test": "vitest run",
+    "bench": "vitest run --config vitest.bench.config.ts",
     "typecheck": "pnpm -r --parallel typecheck",
     "sim": "pnpm --filter @ro-idle/sim start",
     "data:import": "pnpm --filter @ro-idle/data-import start",

@@ -22,6 +22,8 @@ import { MERCENARY_CONTRACT_MS, mercenaryRow, onMercenaryDied } from './mercenar
 import { gameWith, withCharacter, withStorage } from './test-kit.ts'
 
 const data = loadTestData()
+/** Wall-clock checks run only in `pnpm bench` (serial, vitest.bench.config.ts); the parallel suite skips them. */
+const BENCH = process.env.RO_IDLE_BENCH === '1'
 const HOUR = 3_600_000
 const ZOMBIE = 1015
 const FIRE_IMP = 1837
@@ -367,7 +369,7 @@ describe('speed: 8 h of a 12-member party, each with a mercenary', () => {
     return { state: result.state, ms: performance.now() - t0 }
   }
 
-  it('under 1.5 × the run without companions (+ 200 ms for a loaded machine, as the upkeep bench)', () => {
+  it.skipIf(!BENCH)('under 1.5 × the run without companions (+ 200 ms for a loaded machine, as the upkeep bench)', () => {
     timed(farmingParty(2)) // warm-up
     const plain = withStorage(farmingParty(12), {}, 100_000_000)
     let withMercs = plain

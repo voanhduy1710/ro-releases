@@ -13,6 +13,8 @@ const LEVEL = 99
 const MAX_BASE_EXP = 99_999_999
 /** Room for a PC shared with the rest of the parallel suite in the timing bounds (the figures alone are logged). */
 const PARALLEL_SLACK = 2.5
+/** Wall-clock checks run only in `pnpm bench` (serial, vitest.bench.config.ts); the parallel suite skips them. */
+const BENCH = process.env.RO_IDLE_BENCH === '1'
 
 function total(character: Character, kind: 'base' | 'job', game: GameData): number {
   const table = game.expTable(character.job, kind)?.exp ?? []
@@ -51,6 +53,7 @@ describe('catchUp of the bench state (5 parties of 12; stage 4 Task 7)', () => {
     expect(catchUp(start, data, 8 * HOUR)).toEqual(once)
     // The app's skip path gives the same state.
     expect(advance(start, data, 8 * HOUR, [], { collectEvents: false }).state).toEqual(once.state)
+    if (!BENCH) return
     const { median, runs } = medianMs(() => catchUp(start, data, 8 * HOUR))
     console.log(`catchUp 8 h, bench state: median ${median.toFixed(0)} ms (${runs.map((ms) => ms.toFixed(0)).join(', ')}); measures ${Object.keys(once.state.parties).map((id) => measureCount(once.state, id)).join(', ')}`)
   }, 120_000)
@@ -99,6 +102,7 @@ describe('catchUp of the bench state (5 parties of 12; stage 4 Task 7)', () => {
     expect(run.state).toEqual(once.state)
     expect(run.summary).toEqual(once.summary)
 
+    if (!BENCH) return
     const { median, runs } = medianMs(() => catchUp(start, data, 30 * DAY))
     console.log(
       `catchUp 30 days, bench state: median ${median.toFixed(0)} ms (${runs.map((ms) => ms.toFixed(0)).join(', ')}), budget 2 × ${tuning.catchupPcBudgetMs}; measures per party ${measures.join(', ')}`
@@ -113,6 +117,7 @@ describe('catchUp of the bench state (5 parties of 12; stage 4 Task 7)', () => {
     const text = JSON.stringify(start)
     const alerts = predictAlerts(start, data)
     expect(JSON.stringify(start)).toBe(text)
+    if (!BENCH) return
     const { median, runs } = medianMs(() => predictAlerts(start, data))
     console.log(`predictAlerts 1 day, bench state: median ${median.toFixed(0)} ms (${runs.map((ms) => ms.toFixed(0)).join(', ')}); ${alerts.length} alerts`)
     // Alone about 440 ms; inside the parallel suite about 1,000 ms.

@@ -8,6 +8,8 @@ import type { GameState } from '../state/types.ts'
 import { isRateFighting } from './rates.ts'
 
 const data = loadTestData()
+/** Wall-clock checks run only in `pnpm bench` (serial, vitest.bench.config.ts); the parallel suite skips them. */
+const BENCH = process.env.RO_IDLE_BENCH === '1'
 
 /** A Knight fighting by rates on prt_fild08 for ten minutes: rates, an open chunk, a carry. */
 function running(): GameState {
@@ -68,7 +70,7 @@ describe('damaged background records (review fix 6)', () => {
     state.parties.p1.background.anchorMs = 0
     const started = performance.now()
     const after = advance(state, data, 1_000, []).state
-    expect(performance.now() - started).toBeLessThan(500)
+    if (BENCH) expect(performance.now() - started).toBeLessThan(500)
     expect(after.clockMs).toBe(1e10 + 1_000)
     expect(isRateFighting(after.parties.p1!)).toBe(true)
     expect(after.parties.p1?.background?.chunk?.startMs).toBe(1e10)

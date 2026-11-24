@@ -6,6 +6,8 @@ import { loadGameData } from './load-data.ts'
 
 const data = loadGameData()
 const DAY = 86_400_000
+/** Wall-clock checks run only in `pnpm bench` (serial, vitest.bench.config.ts); the parallel suite skips them. */
+const BENCH = process.env.RO_IDLE_BENCH === '1'
 
 describe('pnpm sim bench-catchup (stage 4 Task 6, risk 1)', () => {
   it('builds five parties of twelve on five maps', () => {
@@ -15,7 +17,7 @@ describe('pnpm sim bench-catchup (stage 4 Task 6, risk 1)', () => {
     expect(parties.map((party) => party.targetMap)).toEqual([...CATCHUP_MAPS])
   })
 
-  it('catches up 8 hours of them through advanceByRates within the PC budget (median of 3 runs)', () => {
+  it.skipIf(!BENCH)('catches up 8 hours of them through advanceByRates within the PC budget (median of 3 runs)', () => {
     const start = catchupBenchState(data)
     // One run first to warm the JIT (the CLI's single run pays for that too, and still is within the budget).
     benchCatchup(data, () => performance.now(), start)

@@ -4,6 +4,8 @@ import { CATCHUP_SLICE_MS } from './catch-up.ts'
 import { createGameStore } from './game-store.ts'
 
 const data = getGameData()
+/** Wall-clock checks run only in `pnpm bench` (serial, vitest.bench.config.ts); the parallel suite skips them. */
+const BENCH = process.env.RO_IDLE_BENCH === '1'
 
 /** A store with three parties farming, as after a few days of play. */
 function farming(seed: number) {
@@ -38,6 +40,6 @@ describe('catchUpSkip (stage 4 Task 7): the away path keeps a summary and the sa
     // Measured on the builder's PC (2026-11-24): skip 434 ms, catchUpSkip 421 ms for these 8 hours - the summary costs
     // nothing noticeable, so the slices stay a minute. Not a bench: only a guard against it becoming several times slower.
     console.info(`8 h away, 3 parties: skip ${skipMs.toFixed(0)} ms, catchUpSkip ${summaryMs.toFixed(0)} ms`)
-    expect(summaryMs).toBeLessThan(skipMs * 3 + 500)
+    if (BENCH) expect(summaryMs).toBeLessThan(skipMs * 3 + 500)
   }, 60_000)
 })
