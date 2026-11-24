@@ -410,10 +410,16 @@ export function enemiesOf(ctx: SkillContext): Combatant[] {
 }
 
 /** The skill's attacking element at the level used; `Weapon` is the element of what the caster holds or shoots. */
+const rolledElements = new WeakMap<SkillContext, Element>()
 function elementOf(ctx: SkillContext): Element {
   const listed = skillLevel(ctx.skill.element,ctx.level)
-  // battle.cpp:3491-3492, 3537-3538: a random element is rolled for each use (NPC_RANDOMATTACK).
-  if (listed === 'Random') return ELEMENTS[ctx.rng.int(0, ELEMENTS.length - 1)]!
+  // battle.cpp:3491-3492, 3537-3538: a random element is rolled for each use (NPC_RANDOMATTACK); the hit then
+  // reports the element its damage used.
+  if (listed === 'Random') {
+    const element = ELEMENTS[ctx.rng.int(0, ELEMENTS.length - 1)]!
+    rolledElements.set(ctx, element)
+    return element
+  }
   return listed === undefined || listed === 'Weapon' || listed === 'Endowed' ? ctx.caster.weapon.element : listed
 }
 
@@ -434,7 +440,8 @@ export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boo
   if(statusEntry(ctx.caster.statuses,'Gravitation')?.[1].vals?.[1]===1&&ctx.skill.id!==484&&ctx.autocast!==true)damage=0
   const area=(skillLevel(ctx.skill.splashArea,ctx.level) ?? 0)!==0 || ctx.skill.unit!==null
   if(area && hit) reveal(ctx.step,target)
-  const incoming:IncomingHit={sourceId:ctx.caster.id,amount:damage,kind:kind ?? (ctx.skill.type==='Magic'?'magic':ctx.skill.type==='Misc'?'misc':'weapon'),ranged:skillIsRanged(ctx),skillId:ctx.skill.id,skillLevel:ctx.level,...(!hit||ctx.skill.damageFlags.includes('IgnoreElement')||ctx.skill.type==='Magic'&&target.mobId!==null&&ctx.data.mob(target.mobId)?.immunities.magic?{}:{element:elementOf(ctx)}),blocked:false}
+  const incoming:IncomingHit={sourceId:ctx.caster.id,amount:damage,kind:kind ?? (ctx.skill.type==='Magic'?'magic':ctx.skill.type==='Misc'?'misc':'weapon'),ranged:skillIsRanged(ctx),skillId:ctx.skill.id,skillLevel:ctx.level,...(!hit||ctx.skill.damageFlags.includes('IgnoreElement')||ctx.skill.type==='Magic'&&target.mobId!==null&&ctx.data.mob(target.mobId)?.immunities.magic?{}:{element:rolledElements.get(ctx) ?? elementOf(ctx)}),blocked:false}
+  rolledElements.delete(ctx)
   if(websConsumed!==undefined){incoming.websConsumed=websConsumed;if(websConsumed>0)incoming.element='Fire'}
   hurt(ctx.step, ctx.caster, target, damage,incoming)
   damage=incoming.amount

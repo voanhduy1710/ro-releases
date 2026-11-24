@@ -35,7 +35,7 @@ function elementOf(ctx:SkillContext):Element {
 function sharpShot(ctx:SkillContext,target:Combatant):void {
   const ratioPercent=ctx.caster.kind==='monster'?140*ctx.level:200+50*ctx.level
   const critical=ctx.caster.critical>0&&ctx.rng.int(0,999)<criticalChance(ctx.caster,target,{bonus:200})
-  const hit=critical||rollToHit(ctx.caster,target,ctx.rng)
+  const hit=critical||rollToHit(ctx.caster,target,ctx.rng,{skill:true})
   const damage=hit?physicalDamage(ctx.caster,target,{critical,skill:{skillId:ctx.skill.id,level:ctx.level,ratioPercent,hits:ctx.skill.hitCount[ctx.level-1] ?? 1,element:elementOf(ctx),plainCriticalRoll:true}},ctx.rng,ctx.data):0
   reportSkillDamage(ctx,target,hit,damage)
 }

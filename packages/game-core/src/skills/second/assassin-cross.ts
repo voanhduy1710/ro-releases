@@ -32,7 +32,7 @@ registerSkill(378,{use(ctx){
 registerSkill(379,{use(ctx){
   const target=ctx.target
   if(target===null) return
-  const hit=rollToHit(ctx.caster,target,ctx.rng)
+  const hit=rollToHit(ctx.caster,target,ctx.rng,{skill:true})
   const weapon=hit?physicalDamage(ctx.caster,target,{critical:false,skill:{skillId:ctx.skill.id,level:ctx.level,ratioPercent:100*ctx.level,
     hits:ctx.skill.hitCount[ctx.level-1] ?? 1,element:ctx.caster.weapon.element}},ctx.rng,ctx.data):0
   const misc=miscAmount(ctx,target,500+ctx.rng.int(0,499)+5*ctx.level*ctx.caster.stats.int,{ignoreFlee:true,ignoreElement:true})

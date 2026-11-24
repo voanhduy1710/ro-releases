@@ -346,6 +346,12 @@ function landMonsterSkill(step: FightStep, monster: Combatant, cast: PendingCast
     afterMonsterCast(step, monster, cast)
     return
   }
+  // skill_castend_id_check (skill.cpp:4828): an attack skill on an enemy in Fog Wall fails 75% of the time.
+  if (listed.targetType === 'Attack' && enc.players.includes(target) && hasStatus(target, 'Fogwall') && step.rng.int(0, 99) < 75) {
+    step.events?.push({ kind: 'castCancel', atMs: step.atMs, partyId: step.partyId, sourceId: monster.id, skillId: cast.skillId })
+    afterMonsterCast(step, monster, cast)
+    return
+  }
   step.events?.push({ kind: 'skillUsed', atMs: step.atMs, partyId: step.partyId, sourceId: monster.id, targetId: target.id, skillId: cast.skillId, level: cast.level, hp: monster.hp, sp: monster.sp })
   const ctx = monsterSkillContext(step, monster, target, listed, cast.level)
   const line = cast.line === undefined ? undefined : linesOf(data, monster)[cast.line]

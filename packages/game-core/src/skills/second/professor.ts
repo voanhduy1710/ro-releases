@@ -6,6 +6,7 @@ import {endStatuses,startStatus,refit} from '../../fight/status-changes.ts'
 import {placeZone,registerZone,removeZone} from '../zones.ts'
 import {castTriggeredSkill} from '../autocast.ts'
 import {skillLevel} from '../level.ts'
+import {monsterCastBroken} from '../monster-ai.ts'
 import '../../statuses/jobs/professor.ts'
 
 // ref: mage/indulge.cpp:16-29. HP is paid by the effect, separately from the database SP cost.
@@ -23,7 +24,9 @@ registerSkill(374,{usableOn:(caster,target)=>caster.id!==target.id&&(target.kind
 // ref: mage/mindbreaker.cpp:26-62. Reapplying fails silently; success cancels the target's cast.
 registerSkill(402,{usableOn:(_caster,target,_enc,_level,_selected,data)=>target.race!=='Undead'&&target.element!=='Undead'&&!hasStatus(target,'Mindbreaker')&&!(target.mobId!==null&&data?.mob(target.mobId)?.immunities.statusEffects),use(ctx){
   const target=ctx.target;if(target===null||target.race==='Undead'||target.element==='Undead'||hasStatus(target,'Mindbreaker')||target.mobId!==null&&ctx.data.mob(target.mobId)?.immunities.statusEffects)return
-  if(applyStatus(ctx.step,target,'Mindbreaker',{source:ctx.caster,level:ctx.level,durationMs:skillLevel(ctx.skill.duration1,ctx.level) ?? 30000,ratePer10000:(55+5*ctx.level)*100})&&target.casting!==undefined){const id=target.casting.skillId;delete target.casting;if((target.skills?.[278] ?? 0)>0)refit(ctx.step,target);ctx.enc.next[target.id]=ctx.nowMs;ctx.emit({kind:'castCancel',atMs:ctx.nowMs,partyId:ctx.step.partyId,sourceId:target.id,skillId:id})}
+  if(applyStatus(ctx.step,target,'Mindbreaker',{source:ctx.caster,level:ctx.level,durationMs:skillLevel(ctx.skill.duration1,ctx.level) ?? 30000,ratePer10000:(55+5*ctx.level)*100})&&target.casting!==undefined){const cast=target.casting;delete target.casting;if((target.skills?.[278] ?? 0)>0)refit(ctx.step,target);ctx.enc.next[target.id]=ctx.nowMs;ctx.emit({kind:'castCancel',atMs:ctx.nowMs,partyId:ctx.step.partyId,sourceId:target.id,skillId:cast.skillId})
+    // unit_skillcastcancel (mindbreaker.cpp:46): a monster waits its attack delay and its line delay starts.
+    if(target.kind==='monster')monsterCastBroken(ctx.step,target,cast)}
 }})
 registerSkill(403,{use(ctx){applyStatus(ctx.step,ctx.caster,'Memorize',{source:ctx.caster,level:ctx.level,durationMs:Number.MAX_SAFE_INTEGER-ctx.nowMs,ratePer10000:10000})}})
 // ref: skill.cpp:6587-6594,6314-6318,7775-7788; mage/blindingmist.cpp:12-22.

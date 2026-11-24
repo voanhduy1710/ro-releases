@@ -9,6 +9,7 @@ import {fixedHit} from '../../fight/damage.ts'
 import {statusEntry} from '../../statuses/registry.ts'
 import {registerZone,placeZone,removeZone} from '../zones.ts'
 import {skillLevel} from '../level.ts'
+import {monsterCastBroken} from '../monster-ai.ts'
 import '../../statuses/jobs/sage.ts'
 
 // ref: battle.cpp:2390-2391 and status.cpp:4625-4626,4279-4282,4682-4691.
@@ -29,6 +30,8 @@ registerSkill(277,{usableOn:(_caster,target)=>target.casting!==undefined||hasSta
   delete target.casting;if((target.skills?.[278] ?? 0)>0)refit(ctx.step,target)
   ctx.enc.next[target.id]=ctx.nowMs
   ctx.emit({kind:'castCancel',atMs:ctx.nowMs,partyId:ctx.step.partyId,sourceId:target.id,skillId:cast.skillId})
+  // unit_skillcastcancel (spellbreaker.cpp:46): a monster waits its attack delay and its line delay starts.
+  if(target.kind==='monster')monsterCastBroken(ctx.step,target,cast)
   target.sp=Math.max(0,target.sp-sp);ctx.caster.sp=Math.min(ctx.caster.maxSp,ctx.caster.sp+Math.trunc(sp*25*(ctx.level-1)/100))
   const hp=target.kind!=='player'&&ctx.level>=5?Math.trunc(target.maxHp/50):0
   if(hp>0&&hp<target.hp){fixedHit(ctx.step,ctx.caster,target,hp,277);healFighter(ctx,ctx.caster,Math.trunc(hp/2))}

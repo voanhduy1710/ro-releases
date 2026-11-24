@@ -77,6 +77,11 @@ describe('Sage reference skills',()=>{
     expect(f.monster.casting).toBeUndefined();expect(f.monster.sp).toBe(970);expect(f.player.sp).toBe(30)
     expect(f.monster.hp).toBe(4800);expect(f.player.hp).toBe(101)
   })
+  it('Spell Breaker makes a monster whose cast it breaks wait its attack delay (unit_skillcastcancel, spellbreaker.cpp:46)',()=>{
+    const f=fixed();f.monster.casting={skillId:19,level:1,targetId:f.player.id,startedAtMs:0}
+    skillHandler(277)!.use(f.context('SA_SPELLBREAKER',1))
+    expect(f.monster.casting).toBeUndefined();expect(f.step.enc.next[f.monster.id]).toBeGreaterThan(f.step.atMs)
+  })
   it('Spell Breaker cannot kill with its HP siphon',()=>{
     const f=fixed();f.monster.casting={skillId:19,level:1,targetId:f.player.id,startedAtMs:0};f.monster.hp=1
     skillHandler(277)!.use(f.context('SA_SPELLBREAKER',5));expect(f.monster.hp).toBe(1)
