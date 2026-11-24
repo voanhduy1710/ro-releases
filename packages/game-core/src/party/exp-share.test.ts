@@ -112,4 +112,37 @@ describe('shareExp (mob.cpp:2986-3229, party.cpp:1238-1295), a Zombie: 534 HP, 5
     // 1 of 50 HP raised by 25%: 2 × 0.025 = 0.05 base, which becomes 1.
     expect(shareExp({ mob: poring, damageBy: { c1: 49, c2: 1 } }, party, state, data)).toEqual({ c1: { base: 2, job: 1 }, c2: { base: 1, job: 1 } })
   })
+
+  it('a member the monster only hit counts as an attacker (status.cpp:1669-1672): Knight deals all, Priest was hit', () => {
+    // count 2: the Knight's part 1 × 1.25 = 62.5 base / 41.25 job → 62 / 41; the Priest's 0 → floor 1 / 1.
+    // Pooled: 63 / 2 = 31 base, 42 / 2 = 21 job each (was 25 / 16 when only damage dealers counted).
+    const { state, party } = partyOf([50, 55])
+    expect(shareExp({ mob: ZOMBIE, damageBy: { c1: 534 }, tankedBy: { c2: 30 } }, party, state, data)).toEqual({
+      c1: { base: 31, job: 21 },
+      c2: { base: 31, job: 21 }
+    })
+    // Without sharing each keeps its own part.
+    const apart = partyOf([50, 70])
+    expect(shareExp({ mob: ZOMBIE, damageBy: { c1: 534 }, tankedBy: { c2: 30 } }, apart.party, apart.state, data)).toEqual({
+      c1: { base: 62, job: 41 },
+      c2: { base: 1, job: 1 }
+    })
+  })
+
+  it('one who both dealt and was hit is one entry, counted once', () => {
+    const { state, party } = partyOf([30])
+    expect(shareExp({ mob: ZOMBIE, damageBy: { c1: 534 }, tankedBy: { c1: 40 } }, party, state, data)).toEqual({ c1: { base: 50, job: 33 } })
+  })
+
+  it('a dead homunculus entry counts for the bonus but its part is lost (hom_is_active, mob.cpp:3013-3018)', () => {
+    const { state, party } = partyOf([50, 55])
+    const c1 = state.characters.c1 as Character
+    const hom = { alive: false } as unknown as NonNullable<Character['homunculus']>
+    const withDead = { ...state, characters: { ...state.characters, c1: { ...c1, homunculus: hom } } }
+    // count 3 (c1, c2, c1:hom): c1 534 → 1 × 1.5 = 75 / 49.5 → 75 / 49; c2 hit only → 1 / 1; the homunculus's 1 is lost.
+    expect(shareExp({ mob: ZOMBIE, damageBy: { c1: 534 }, tankedBy: { c2: 10, 'c1:hom': 10 } }, party, withDead, data)).toEqual({
+      c1: { base: 38, job: 25 },
+      c2: { base: 38, job: 25 }
+    })
+  })
 })

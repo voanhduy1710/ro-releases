@@ -8,10 +8,18 @@ import { tuning } from '../tuning.ts'
 /** Exp each character gets from one kill. */
 export type ExpShares = Record<CharacterId, { base: number; job: number }>
 
-/** One killed monster: what it is, the damage each character dealt it, and who was alive when it died. */
+/**
+ * One killed monster: what it is, the damage each character dealt it, the damage it dealt each character with normal
+ * attacks, and who was alive when it died.
+ */
 export type Kill = {
   mob: Mob
   damageBy: Readonly<Record<CharacterId, number>>
+  /**
+   * Damage the monster dealt to each fighter (`Encounter.tankedBy`), under the same log keys as `damageBy`. Being hit
+   * makes a damage-log entry with 0 dealt (status.cpp:1669-1672, "This counts as exp tap"). Left out: none.
+   */
+  tankedBy?: Readonly<Record<CharacterId, number>>
   /** The characters alive at the moment of the kill; left out: those whose HP in `state` is above 0. */
   living?: readonly CharacterId[]
 }
@@ -21,8 +29,10 @@ export type Kill = {
  * `party_exp_share`, party.cpp:1238-1295). The monster's exp is the rated one (`killExp`, as `md->db->base_exp`
  * is rated when the database loads, mob.cpp:5077).
  *
- * 1. Every character that dealt damage counts as an attacker, dead or alive (`count`, mob.cpp:3005 counts before
- *    the dead are skipped at 3006). Each living attacker's part is `damage ÷ total damage` (a double, at most 1),
+ * 1. Every damage-log entry counts as an attacker, dead or alive (`count`, mob.cpp:3005 counts before the dead are
+ *    skipped at 3006): a character that dealt damage, and one the monster hit (a 0-dealt entry, status.cpp:1669-1672),
+ *    whose part is then 0 raised to the floor of 1 exp. A homunculus entry whose homunculus is dead is skipped after
+ *    it counted (`hom_is_active`, mob.cpp:3013-3018). Each living attacker's part is `damage ÷ total damage` (a double, at most 1),
  *    raised by `per × ((count − 1) × 25) ÷ 100` with `count` at most 12 (3119-3131), times the monster's exp, then
  *    at least 1 and cut to a whole number (`cap_value(exp, 1, MAX_EXP)` then the cast to `t_exp`, 3158-3161). A dead
  *    attacker's part is lost: it still counted in the total damage and in `count`.
@@ -40,10 +50,7 @@ export function shareExp(kill: Kill, party: Party, state: GameState, _data: Game
   const alive = (id: CharacterId): boolean =>
     kill.living !== undefined ? kill.living.includes(id) : (state.characters[id]?.hp ?? 0) > 0
 
-  const attackers = Object.entries(kill.damageBy).filter(([, damage]) => damage > 0)
-  let total = 0
-  for (const [, damage] of attackers) total += damage
-  const count = Math.min(attackers.length, tuning.expBonusMaxAttackers)
+  const { attackers, total, count } = damageLog(kill)
 
   const shares: ExpShares = {}
   const add = (id: CharacterId, base: number, job: number): void => {
@@ -58,7 +65,7 @@ export function shareExp(kill: Kill, party: Party, state: GameState, _data: Game
     // Stage 6 Task 5: a homunculus's entry (`c1:hom`) is its owner's: alive with it, and its share goes to it
     // (mob.cpp:2692-2698, `tmpsd[i]` is the master), its job exp lost in Pre-Renewal (mob.cpp:3166-3168).
     const id = ownerKey(key)
-    if (!alive(id)) continue
+    if (!alive(id) || !entryActive(key, state)) continue
     const base = partOf(exp.base, perOf(damage, total, count))
     const job = isHomunculusKey(key) ? 0 : partOf(exp.job, perOf(damage, total, count))
     if (even && party.members.includes(id)) {
@@ -85,11 +92,41 @@ export function shareExp(kill: Kill, party: Party, state: GameState, _data: Game
 }
 
 /**
+ * The monster's damage log as `mob_dead` reads it (mob.cpp:2986-3005): every entry that dealt damage or was hit by
+ * the monster, each entry's dealt damage, the total dealt, and the attacker `count` (at most
+ * `expBonusMaxAttackers`, mob.cpp:3123-3124).
+ */
+function damageLog(kill: Kill): { attackers: [string, number][]; total: number; count: number } {
+  const attackers: [string, number][] = []
+  const seen = new Set<string>()
+  for (const [key, damage] of Object.entries(kill.damageBy)) {
+    if (!(damage > 0)) continue
+    attackers.push([key, damage])
+    seen.add(key)
+  }
+  for (const [key, tanked] of Object.entries(kill.tankedBy ?? {})) {
+    if (!(tanked > 0) || seen.has(key)) continue
+    attackers.push([key, 0])
+    seen.add(key)
+  }
+  let total = 0
+  for (const [, damage] of attackers) total += damage
+  return { attackers, total, count: Math.min(attackers.length, tuning.expBonusMaxAttackers) }
+}
+
+/** False for a homunculus entry whose homunculus is not alive (`hom_is_active`, mob.cpp:3013-3018). */
+function entryActive(key: string, state: GameState): boolean {
+  if (!isHomunculusKey(key)) return true
+  return state.characters[ownerKey(key)]?.homunculus?.alive === true
+}
+
+/**
  * One damage-log entry's part of the monster (mob.cpp:3113-3131): its damage ÷ the total, at most 1, raised by
- * `expBonusAttackerPercent` for each attacker after the first.
+ * `expBonusAttackerPercent` for each attacker after the first. A total of 0 gives 0 (the reference then divides by
+ * the monster's max HP, mob.cpp:3115, which is also 0 for 0 dealt).
  */
 function perOf(damage: number, total: number, count: number): number {
-  let per = damage / total
+  let per = total > 0 ? damage / total : 0
   if (per > 1) per = 1
   if (count > 1 && tuning.expBonusAttackerPercent > 0) per += (per * ((count - 1) * tuning.expBonusAttackerPercent)) / 100
   return per
@@ -102,18 +139,15 @@ function perOf(damage: number, total: number, count: number): number {
  */
 export function homunculusExpShares(kill: Kill, state: GameState): Record<CharacterId, number> | null {
   let shares: Record<CharacterId, number> | null = null
-  for (const key in kill.damageBy) {
+  for (const key of [...Object.keys(kill.damageBy), ...Object.keys(kill.tankedBy ?? {})]) {
     if (!isHomunculusKey(key)) continue
     const exp = killExp(kill.mob, state.settings)
     const alive = (id: CharacterId): boolean =>
       kill.living !== undefined ? kill.living.includes(id) : (state.characters[id]?.hp ?? 0) > 0
-    const attackers = Object.entries(kill.damageBy).filter(([, damage]) => damage > 0)
-    let total = 0
-    for (const [, damage] of attackers) total += damage
-    const count = Math.min(attackers.length, tuning.expBonusMaxAttackers)
+    const { attackers, total, count } = damageLog(kill)
     for (const [entry, damage] of attackers) {
       const owner = ownerKey(entry)
-      if (!isHomunculusKey(entry) || !alive(owner)) continue
+      if (!isHomunculusKey(entry) || !alive(owner) || !entryActive(entry, state)) continue
       const base = partOf(exp.base, perOf(damage, total, count))
       if (base > 0) (shares ??= {})[owner] = (shares[owner] ?? 0) + base
     }

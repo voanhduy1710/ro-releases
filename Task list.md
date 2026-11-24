@@ -1,5 +1,19 @@
 # Task list
 
+## 2026-11-24 — "integration review fixes" (coordinator dispatch, review c277cb5)
+
+- ✅ H1 party exp: count members who were hit / took part (exp-share.ts vs status.cpp:1669 / mob.cpp:2988), not only damage dealers — tankedBy entries count for the bonus and get the 1-exp floor (Knight/Priest test: 31/21 each, was 25/16); L1 dead homunculus entry's part lost too; drift and catch-up tests still pass
+- H2 devtools guard: also catch Windows '/' prefix and any other Chromium prefix; re-run check:devtools on the real exe
+- M: update token scoped to releases only, documented
+- M: verify update signature/hash before install
+- M: quit/5xx must not raise a false save conflict
+- M: MVP bonus constants from tuning.ts only
+- M: notifications show map code
+- M: creation screen to Look B
+- M: tests for the conflict dialogs
+- Lows where cheap
+- Typecheck + full suite green; one commit each with tests; list fix commits for integration-s5
+
 ## 2026-11-24 — "devtools off in exe, stage 5 mockups, owner checklist" (coordinator dispatch)
 
 - ✅ Packaged exe must not honour --remote-debugging-port or any devtools switch unless a build-time dev flag is set; test or smoke check proving it is off — src/devtools-guard.ts: packaged build exits with code 3 on any devtools switch unless built with RO_IDLE_ALLOW_DEVTOOLS=1; unit tests + build test; `pnpm --filter @ro-idle/desktop check:devtools` on the real exe: all PASS (exit 3, port never answers, plain start keeps running); devtools build with --expect=allowed answers; commit ca3f301

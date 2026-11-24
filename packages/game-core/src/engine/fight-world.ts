@@ -80,9 +80,10 @@ export function worldOver(draft: Draft, data: GameData, hooks: WorldHooks = {}):
       // Stage 6 Task 5: a homunculus that damaged the monster gets the base exp of its own entry first, as `mob_dead`
       // does inside its loop over the damage log, before the party's share (mob.cpp:3205-3206, 3226-3227).
       const damageBy = step.enc.damageBy[monster.id] ?? {}
-      const homShares = homunculusExpShares({ mob, damageBy, living }, draft.state)
+      const tankedBy = step.enc.tankedBy[monster.id] ?? {}
+      const homShares = homunculusExpShares({ mob, damageBy, tankedBy, living }, draft.state)
       if (homShares !== null) payHomunculusExp(draft, data, step, homShares)
-      const levelled = payKill(draft, data, step.rng, party, mob, step.enc.damageBy[monster.id] ?? {}, living, step.atMs, step.events)
+      const levelled = payKill(draft, data, step.rng, party, mob, damageBy, tankedBy, living, step.atMs, step.events)
       refitLevelled(step, levelled)
       // Stage 6 Task 3: the boss of a hunt also gives the MVP award and starts its timer, after the ordinary rewards
       // (mob_dead gives the exp and drops, then the MVP award, then sets the respawn: mob.cpp:2986-3652).
