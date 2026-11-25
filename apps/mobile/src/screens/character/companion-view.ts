@@ -1,12 +1,15 @@
 import {
   PET_INTIMACY_LOYAL,
   gradeRule,
+  learnableHomunculusSkills,
+  skippedSkills,
   mercenaryRow,
   priceToBuy,
   tameChance,
   type Character,
   type GameData,
   type GameState,
+  type Homunculus,
   type MercenaryLoyalty,
   type MercenaryType,
   type Pet,
@@ -130,4 +133,48 @@ export function homunculusStatsText(stats: Record<string, number>): string {
 /** Homunculus intimacy is kept times 100 (2100 = 21.00). */
 export function homunculusIntimacyText(intimacy: number): string {
   return (intimacy / 100).toFixed(2)
+}
+
+/** One skill of the homunculus's tree as the Homunculus window lists it. */
+export type HomunculusSkillLine = {
+  skillId: number
+  aegisName: string
+  name: string
+  passive: boolean
+  level: number
+  maxLevel: number
+  /** One more level can be learned now with a skill point. */
+  canLearn: boolean
+  /** What stands in the way, or what the skill does not do in this version; null for nothing to say. */
+  note: string | null
+}
+
+/** The homunculus's skill tree, in the data's order, with what blocks each skill (engine: `learnableHomunculusSkills`). */
+export function homunculusSkillLines(h: Homunculus, data: GameData): HomunculusSkillLine[] {
+  return learnableHomunculusSkills(h, data).map((row) => {
+    const skill = data.skill(row.skillId)
+    const aegisName = skill?.aegisName ?? ''
+    const skipped = skippedSkills[aegisName]
+    let note: string | null = null
+    if (skipped !== undefined) note = `Not used in fights: ${skipped.reason}`
+    else if (row.problem === 'needsEvolution') note = 'Needs the homunculus evolved'
+    else if (row.problem === 'intimacyTooLow') note = `Needs intimacy ${row.entry.minIntimacy.toFixed(2)}`
+    else if (row.problem === 'levelTooLow') note = `Needs homunculus level ${row.entry.minLevel}`
+    else if (row.problem === 'prerequisite') {
+      note = `Needs ${row.entry.requires
+        .filter((need) => (h.skills[need.skillId] ?? 0) < need.level)
+        .map((need) => `${data.skill(need.skillId)?.name ?? `skill ${need.skillId}`} ${need.level}`)
+        .join(', ')}`
+    }
+    return {
+      skillId: row.skillId,
+      aegisName,
+      name: skill?.name ?? `Skill ${row.skillId}`,
+      passive: skill?.targetType === 'Passive',
+      level: row.level,
+      maxLevel: row.maxLevel,
+      canLearn: row.problem === null,
+      note
+    }
+  })
 }

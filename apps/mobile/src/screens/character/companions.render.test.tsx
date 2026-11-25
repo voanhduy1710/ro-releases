@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EMBRYO_ITEM_ID, type Command } from '@ro-idle/game-core'
+import { EMBRYO_ITEM_ID, newHomunculus, type Command } from '@ro-idle/game-core'
 import type { StoreApi } from 'zustand/vanilla'
 import type { GameStore } from '../../store/game-store.ts'
 
@@ -119,7 +119,7 @@ describe('Character screen: Allies (pet, homunculus, mercenary)', () => {
 
   it('an Alchemist with the skills creates a homunculus (createHomunculus); Evolve shows the refusal', () => {
     give({ kind: 'debugSetLevel', characterId: 'c1', baseLevel: 50, jobLevel: 30, job: 'Alchemist' })
-    // Bioethics (238) and Call Homunculus (243) have no handler in this version, so the debug command refuses them.
+    // Bioethics (238) and Call Homunculus (243) are quest skills: put straight into the state.
     const before = store().state
     const c1 = before.characters.c1!
     store().replaceState({ ...before, characters: { ...before.characters, c1: { ...c1, skills: { ...c1.skills, 238: 1, 243: 1 } } } })
@@ -134,5 +134,24 @@ describe('Character screen: Allies (pet, homunculus, mercenary)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Yes, evolve' }))
     expect(runtime.commands[1]).toEqual({ kind: 'evolveHomunculus', characterId: 'c1' })
     expect(store().state.characters.c1?.homunculus?.evolved).toBe(false)
+  })
+
+  it('lists the homunculus skill tree and learns a level with Learn (learnHomunculusSkill)', () => {
+    const before = store().state
+    const c1 = before.characters.c1!
+    const lif = data.homunculus.kinds.find((kind) => kind.class === 'Lif')!
+    const h = newHomunculus(lif, 0)
+    store().replaceState({ ...before, characters: { ...before.characters, c1: { ...c1, job: 'Alchemist', homunculus: { ...h, skillPoints: 1 } } } })
+    openAllies()
+    expect(screen.getByTestId('homunculus').textContent).toMatch(/Skills · 1 skill point/)
+    // Healing Touch first; Mental Charge needs evolution; Urgent Escape says why it does nothing in fights.
+    expect(screen.getByTestId('homunculus-skill-8004').textContent).toMatch(/Needs the homunculus evolved/)
+    expect(screen.getByTestId('homunculus-skill-8002').textContent).toMatch(/Not used in fights/)
+    expect(screen.getByTestId('homunculus-skill-8003').textContent).toMatch(/Needs Healing Touch 5/)
+    fireEvent.click(screen.getByTestId('homunculus-learn-8001'))
+    expect(runtime.commands).toEqual([{ kind: 'learnHomunculusSkill', characterId: 'c1', skillId: 8001 }])
+    expect(store().state.characters.c1?.homunculus).toMatchObject({ skills: { 8001: 1 }, skillPoints: 0 })
+    expect(screen.getByTestId('homunculus-skill-8001').textContent).toMatch(/1 \/ 5/)
+    expect(screen.getByTestId('homunculus').textContent).toMatch(/Skills · 0 skill points/)
   })
 })
