@@ -289,7 +289,7 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
  * the noise alone made background parties held far more often than watched ones (10 seeds of 20 against 7, exp 21.6%
  * short). Starting the replays earlier lets the fights before the run-out differ too.
  */
-function replayRunOut(state: GameState, data: GameData, party: Party, seed: number): { runs: number; wipes: number } {
+export function replayRunOut(state: GameState, data: GameData, party: Party, seed: number): { runs: number; wipes: number } {
   const enc = party.encounter
   const frozen = enc === null ? null : structuredClone(enc)
   const storage = state.account.storage
