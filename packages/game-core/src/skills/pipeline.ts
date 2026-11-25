@@ -263,7 +263,8 @@ export function skillProblem(
   if (skill.flags.includes('IsEnsemble') && skill.aegisName!=='PR_BENEDICTIO' && ensemblePartner({enc,data},caster,skill.id)===null) return 'state'
 
   const cost = skillCost(skill, level, caster)
-  if (caster.sp < cost.sp) return 'sp'
+  // A homunculus or mercenary needs SP strictly above the cost (skill.cpp:3605-3609, re-run at the cast end :5063).
+  if (caster.kind === 'homunculus' || caster.kind === 'mercenary' ? cost.sp > 0 && caster.sp <= cost.sp : caster.sp < cost.sp) return 'sp'
   // The reference refuses a skill whose HP cost would leave nothing (skill.cpp:9496).
   if (cost.hp > 0 && caster.hp <= cost.hp) return 'hp'
   if (zeny < cost.zeny) return 'zeny'

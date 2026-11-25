@@ -4,7 +4,7 @@ import type { FightStep } from '../fight/world.ts'
 import { isHidden } from '../skills/hiding.ts'
 import { MERCENARY_CURES, MERCENARY_SKILL as M } from '../skills/mercenary-ids.ts'
 import { hasSkillHandler, skillHandler } from '../skills/registry.ts'
-import { hasStatus } from '../statuses/engine.ts'
+import { bossRefuses, hasStatus } from '../statuses/engine.ts'
 import type { Character, Combatant, RuleAction } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { mercenarySkills } from './combatant.ts'
@@ -80,6 +80,15 @@ export function mercenaryTurnSkills(data: GameData, m: Mercenary): { skillId: nu
 const percentOf = (fighter: Combatant): number => Math.trunc((fighter.hp * 100) / Math.max(fighter.maxHp, 1))
 const lacks = (fighter: Combatant, status: string | null): boolean => status !== null && !hasStatus(fighter, status)
 
+/**
+ * Whether the status can never land on this target: the same BossResist / MvpResist refusals `applyStatus` makes
+ * (`bossRefuses`, statuses/engine.ts), so a mercenary does not recast Decrease AGI or Lex Divina on a boss every turn.
+ */
+function statusRefused(step: FightStep, target: Combatant, status: string | null): boolean {
+  if (status === null) return false
+  return bossRefuses(step.data, target, step.data.status(status)?.flags ?? [])
+}
+
 /** The action for this skill now, or null when the mercenary does not want it. */
 function wanted(step: FightStep, actor: Combatant, owner: Combatant | undefined, skillId: number, level: number): CompanionChoice | null {
   const action: SkillAction = { kind: 'skill', skillId, level }
@@ -102,7 +111,7 @@ function wanted(step: FightStep, actor: Combatant, owner: Combatant | undefined,
       return lacks(actor, status) ? { action, allyId: null } : null
     case 5: {
       const target = pickTarget(step.enc, actor, step.data)
-      return target !== null && lacks(target, status) ? { action, allyId: null } : null
+      return target !== null && !statusRefused(step, target, status) && lacks(target, status) ? { action, allyId: null } : null
     }
     default:
       return { action, allyId: null }

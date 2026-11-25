@@ -37,13 +37,20 @@ function blockedByMagicImmunity(step: FightStep, source: Combatant, target: Comb
     (skill.targetType === 'Self' && source !== target)
 }
 
+/**
+ * True when the monster can never get a status with these flags: a status-immune monster refuses `BossResist`, an
+ * MVP refuses `MvpResist` (the first refusals of `applyStatus`). Also read by the mercenary's turn (batch L-3).
+ */
+export function bossRefuses(data: GameData, target: Combatant, flags: readonly string[]): boolean {
+  const mob = target.kind === 'monster' && target.mobId !== null ? data.mob(target.mobId) : undefined
+  return (mob?.immunities.statusEffects === true && flags.includes('BossResist')) || (mob?.isMvp === true && flags.includes('MvpResist'))
+}
+
 /** Reference status_change_start: database immune/fail/cure lists precede allocation and stat rebuilding. */
 export function applyStatus(step: FightStep, target: Combatant, name: string, options: ApplyStatusOptions): boolean {
   const definition = step.data.status(name)
   if (target.hp <= 0 || definition === undefined || !hasStatusHandler(name)) return false
-  const mob = target.kind === 'monster' && target.mobId !== null ? step.data.mob(target.mobId) : undefined
-  if (mob?.immunities.statusEffects && definition.flags.includes('BossResist')) return false
-  if (mob?.isMvp && definition.flags.includes('MvpResist')) return false
+  if (bossRefuses(step.data, target, definition.flags)) return false
   const cured = definition.endReturn.filter((other)=>hasStatus(target,other))
   if (cured.length > 0) { endStatuses(step,target,cured); return true }
   if (definition.fail.some((other)=>hasStatus(target,other))) return false
