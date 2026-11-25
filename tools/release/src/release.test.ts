@@ -52,7 +52,8 @@ function fakeDeps(overrides = {}) {
     ['/repo/apps/mobile/app.json', JSON.stringify(mobile)],
     ['/repo/apps/mobile/package.json', JSON.stringify(mobilePkg)],
     ['/repo/apps/desktop/package.json', JSON.stringify(desktop)],
-    ['/repo/secrets', 'dir']
+    ['/repo/secrets', 'dir'],
+    ['/repo/secrets/update-token.txt', 'ghp_x']
   ])
   const calls: string[] = []
   const deps = {
@@ -71,7 +72,7 @@ function fakeDeps(overrides = {}) {
   }
   return deps
 }
-const paths = { mobile: '/repo/apps/mobile/app.json', mobilePackage: '/repo/apps/mobile/package.json', desktop: '/repo/apps/desktop/package.json', mobileRel: 'a', mobilePackageRel: 'c', desktopRel: 'b' }
+const paths = { token: '/repo/secrets/update-token.txt', mobile: '/repo/apps/mobile/app.json', mobilePackage: '/repo/apps/mobile/package.json', desktop: '/repo/apps/desktop/package.json', mobileRel: 'a', mobilePackageRel: 'c', desktopRel: 'b' }
 const names = artifactNames('0.2.0')
 const yml = (sha = 'SHA', version = '0.2.0') => `version: ${version}\nfiles:\n  - url: ${names.setup}\n    sha512: ${sha}\n    size: 1\npath: ${names.setup}\nsha512: ${sha}\n`
 
@@ -102,6 +103,46 @@ describe('three-file version bump', () => {
     const read = (rel: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`../../../${rel}`, import.meta.url)), 'utf8'))
     const versions = { 'app.json': read('apps/mobile/app.json').expo.version, 'mobile package.json': read('apps/mobile/package.json').version, 'desktop package.json': read('apps/desktop/package.json').version }
     expect(new Set(Object.values(versions)).size, JSON.stringify(versions)).toBe(1)
+  })
+})
+
+describe('update token gate', () => {
+  const completing = (deps) => {
+    deps.run = (cmd, args) => {
+      deps.calls.push([cmd, ...args].join(' '))
+      if (args.some((a) => String(a).endsWith('build-android.mjs'))) deps.files.set('/ro/apps/mobile/android/app/build/outputs/apk/release/app-release.apk', 'apk')
+      if (args.some((a) => String(a).endsWith('build-desktop.mjs'))) {
+        for (const n of [names.setup, names.blockmap]) deps.files.set(`/repo/apps/desktop/release/${n}`, 'x')
+        deps.files.set('/repo/apps/desktop/release/latest.yml', yml())
+      }
+      return ''
+    }
+  }
+  it('refuses a missing or empty token before any write or run', () => {
+    for (const content of [null, '  \n']) {
+      const deps = fakeDeps()
+      if (content === null) deps.files.delete('/repo/secrets/update-token.txt'); else deps.files.set('/repo/secrets/update-token.txt', content)
+      const writes: string[] = []
+      const write = deps.writeText
+      deps.writeText = (p, t) => { writes.push(p); write(p, t) }
+      expect(() => executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro']), root, node, feed, paths, deps })).toThrow('secrets/update-token.txt is missing')
+      expect(writes).toEqual([])
+      expect(deps.calls).toEqual(['git status --porcelain'])
+    }
+  })
+  it('--no-update-token proceeds and passes the flag to build-android; a token passes none', () => {
+    const without = fakeDeps(); without.files.delete('/repo/secrets/update-token.txt'); completing(without)
+    executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro', '--no-update-token']), root, node, feed, paths, deps: without })
+    expect(without.calls.some((c) => c.endsWith('build-android.mjs --no-update-token'))).toBe(true)
+    const withToken = fakeDeps(); completing(withToken)
+    executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro']), root, node, feed, paths, deps: withToken })
+    expect(withToken.calls.some((c) => c.endsWith('build-android.mjs'))).toBe(true)
+    expect(withToken.calls.some((c) => c.includes('--no-update-token'))).toBe(false)
+  })
+  it('the dry run reports the token status without failing', () => {
+    const deps = fakeDeps(); deps.files.delete('/repo/secrets/update-token.txt')
+    executeRelease({ options: parseArgs(['0.2.0', '--dry-run']), root, node, feed, paths, deps })
+    expect(deps.calls.join('\n')).toContain('MISSING (a real run would refuse')
   })
 })
 

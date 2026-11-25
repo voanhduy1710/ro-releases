@@ -44,6 +44,9 @@ two version files); a failed run restores them instead. It prints the `git tag` 
 `gh release create` command and never pushes. `--dry-run` lists every step, path and command and only reads git
 status and the two version files. After you tag the commit, `--publish --notes-file <reviewed-notes>` reuses
 `release-out/<v>/`, verifies it again, checks the tag is HEAD and runs `gh release create`.
+A real run refuses at once, before any bump, test or build, when `secrets/update-token.txt` is missing or empty, unless
+`--no-update-token` is given (the APK and exe are then built without self-update). Online save (Supabase values in
+`app.json`) is not needed by any step.
 `release-android.mjs` stays as the older Android-only script; it no longer bumps versions and refuses unless all three files already hold the version.
 
 ## Release preparation and publication

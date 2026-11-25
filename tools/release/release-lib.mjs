@@ -20,11 +20,12 @@ export function compareVersions(a, b) {
 export function parseArgs(argv) {
   const [version, ...rest] = argv
   parseVersion(version)
-  const options = { version, publish: false, dryRun: false, notesFile: null, buildDir: defaultBuildDir }
+  const options = { version, publish: false, dryRun: false, notesFile: null, buildDir: defaultBuildDir, noUpdateToken: false }
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i]
     if (arg === '--publish') options.publish = true
     else if (arg === '--dry-run') options.dryRun = true
+    else if (arg === '--no-update-token') options.noUpdateToken = true
     else if (arg === '--notes-file') { options.notesFile = rest[++i]; if (!options.notesFile) throw new Error('--notes-file needs a file') }
     else if (arg === '--build-dir') { options.buildDir = rest[++i]; if (!options.buildDir) throw new Error('--build-dir needs a folder') }
     else throw new Error(`Unknown release option ${arg}`)
@@ -113,7 +114,7 @@ export function planSteps({ options, root, node, feed }) {
     { id: 'verify', title: 'Typecheck and tests', command: 'pnpm typecheck && pnpm test' },
     { id: 'worktree', title: `Detached worktree at ${buildDir}; copy ${untrackedInputs.join(', ')} and the bumped version files into it`, command: `git worktree add --detach ${buildDir} HEAD` },
     { id: 'install', title: 'Install dependencies in the worktree', command: `pnpm install --frozen-lockfile (in ${buildDir})` },
-    { id: 'apk', title: `Build and sign the APK, copy it to ${path.join(out, names.apk)}`, command: `${node} ${path.join(buildDir, 'tools/release/build-android.mjs')}` },
+    { id: 'apk', title: `Build and sign the APK, copy it to ${path.join(out, names.apk)}`, command: `${node} ${path.join(buildDir, 'tools/release/build-android.mjs')}${options.noUpdateToken ? ' --no-update-token' : ''}` },
     { id: 'cleanup', title: 'Always remove the worktree and its copied secrets (even when the build fails)', command: `git worktree remove --force ${buildDir}` },
     { id: 'exe', title: `Build the exe here and copy setup, blockmap and latest.yml to ${out}`, command: `${node} ${path.join(root, 'tools/release/build-desktop.mjs')}` },
     { id: 'check', title: 'All four files present, APK fingerprint re-verified, latest.yml version and sha512 match the setup exe', command: null },
@@ -145,7 +146,7 @@ export function cleanupWorktree({ buildDir, root, added, deps }) {
 }
 
 /** Build the APK in a short-path worktree; the worktree and the copied secrets are removed whatever happens. */
-export function buildApkInWorktree({ buildDir, root, outDir, version, node, files, deps }) {
+export function buildApkInWorktree({ buildDir, root, outDir, version, node, files, deps, noUpdateToken = false }) {
   if (deps.exists(buildDir)) throw new Error(`${buildDir} already exists; remove it or pass --build-dir`)
   let added = false
   let cleaned = false
@@ -160,7 +161,7 @@ export function buildApkInWorktree({ buildDir, root, outDir, version, node, file
     }
     for (const [rel, text] of Object.entries(files)) deps.writeText(path.join(buildDir, rel), text)
     deps.run('pnpm', ['install', '--frozen-lockfile'], { cwd: buildDir })
-    deps.run(node, [path.join(buildDir, 'tools/release/build-android.mjs')], { cwd: buildDir })
+    deps.run(node, [path.join(buildDir, 'tools/release/build-android.mjs'), ...(noUpdateToken ? ['--no-update-token'] : [])], { cwd: buildDir })
     const built = path.join(buildDir, 'apps/mobile/android/app/build/outputs/apk/release/app-release.apk')
     if (!deps.exists(built)) throw new Error('The worktree build finished without a release APK')
     deps.mkdirp(outDir)
@@ -184,6 +185,7 @@ export function executeRelease({ options, root, node, feed, paths, deps }) {
   const mobilePackage = JSON.parse(deps.readText(paths.mobilePackage))
   const desktopPackage = JSON.parse(deps.readText(paths.desktop))
   const next = nextVersions({ mobileConfig, mobilePackage, desktopPackage, target: version })
+  const hasToken = deps.exists(paths.token) && deps.readText(paths.token).trim() !== ''
   const files = Object.values(names).map((name) => path.join(out, name))
   const [gh, ghArgs] = ghCommand({ version, files, notesFile: options.notesFile ?? '<notes-file>', feed })
 
@@ -191,12 +193,16 @@ export function executeRelease({ options, root, node, feed, paths, deps }) {
     deps.log(`DRY RUN: release ${version}; nothing is built, written or published.`)
     deps.log(`Working tree: ${dirty ? 'DIRTY (a real run would refuse)' : 'clean'}`)
     deps.log(`Versions: app.json ${mobileConfig.expo.version} -> ${version} (versionCode ${mobileConfig.expo.android.versionCode} -> ${next.versionCode}), mobile package.json ${mobilePackage.version} -> ${version}, desktop package.json ${desktopPackage.version} -> ${version}`)
+    deps.log(`Update token secrets/update-token.txt: ${hasToken ? 'present' : options.noUpdateToken ? 'MISSING (--no-update-token given: no self-update)' : 'MISSING (a real run would refuse; create it or pass --no-update-token)'}`)
     deps.log(`Build dir ${options.buildDir}: ${deps.exists(options.buildDir) ? 'ALREADY EXISTS (a real run would refuse)' : 'free'}`)
     planSteps({ options, root, node, feed }).forEach((step, i) => deps.log(`${i + 1}. ${step.title}${step.command ? `\n     ${step.command}` : ''}`))
     return { ghCommand: show(gh, ghArgs) }
   }
 
   if (dirty) throw new Error('Release requires a clean working tree, including untracked files')
+  if (!publish && !hasToken && !options.noUpdateToken) {
+    throw new Error(`secrets/update-token.txt is missing: the APK and exe could not self-update. Create it (read-only token for ${feed.owner}/${feed.repo}) or pass --no-update-token to release without self-update.`)
+  }
   if (publish) {
     if (next.mobileChanges || next.desktopChanges) throw new Error('Prepare this version first (run without --publish), then commit and tag it')
     if (!deps.exists(path.resolve(root, options.notesFile))) throw new Error('--notes-file does not exist')
@@ -219,7 +225,7 @@ export function executeRelease({ options, root, node, feed, paths, deps }) {
       deps.run('pnpm', ['typecheck'], { cwd: root })
       deps.run('pnpm', ['test'], { cwd: root })
       deps.mkdirp(out)
-      buildApkInWorktree({ buildDir: options.buildDir, root, outDir: out, version, node, deps, files: { 'apps/mobile/app.json': mobileText, 'apps/mobile/package.json': mobilePackageText, 'apps/desktop/package.json': desktopText } })
+      buildApkInWorktree({ buildDir: options.buildDir, root, outDir: out, version, node, deps, noUpdateToken: options.noUpdateToken, files: { 'apps/mobile/app.json': mobileText, 'apps/mobile/package.json': mobilePackageText, 'apps/desktop/package.json': desktopText } })
       deps.run(node, [path.join(root, 'tools/release/build-desktop.mjs')], { cwd: root })
       const release = path.join(root, 'apps/desktop/release')
       for (const name of [names.setup, names.blockmap, names.latest]) {
