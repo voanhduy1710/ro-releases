@@ -2,8 +2,9 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { isMainModule } from '../shared.mjs'
 import { buildEnv } from '../build-android.mjs'
-import { artifactNames, buildApkInWorktree, checkArtifacts, checkLatestYml, executeRelease, ghCommand, nextVersions, parseArgs, planSteps } from '../release-lib.mjs'
+import { artifactNames, buildApkInWorktree, cleanupWorktree, checkArtifacts, checkLatestYml, executeRelease, ghCommand, nextVersions, parseArgs, planSteps } from '../release-lib.mjs'
 
 const feed = { owner: 'o', repo: 'r' }
 const root = '/repo'
@@ -153,6 +154,53 @@ describe('real run with fakes', () => {
     expect(deps.calls.some((c) => c.startsWith('gh '))).toBe(false)
     expect(JSON.parse(deps.files.get(paths.mobile)).expo.android.versionCode).toBe(5)
     expect(deps.calls).toContain('git worktree remove --force /ro')
+  })
+})
+
+describe('cleanup of the temporary worktree', () => {
+  it('removes secrets first, runs every step even when one throws, and surfaces the original build error', () => {
+    const deps = fakeDeps({
+      run: (cmd, args) => {
+        deps.calls.push([cmd, ...args].join(' '))
+        if (args.some((a) => String(a).endsWith('build-android.mjs'))) throw new Error('original build error')
+        if (args[0] === 'worktree' && args[1] === 'remove') throw new Error('remove failed')
+        return ''
+      },
+      remove: (p) => { deps.calls.push(`remove ${p}`); if (p === '/ro/secrets') throw new Error('secrets busy') }
+    })
+    deps.files.set('/repo/assets-out', 'dir')
+    let thrown
+    try { buildApkInWorktree({ buildDir: '/ro', root, outDir: '/o', version: '0.2.0', node, files: {}, deps }) } catch (e) { thrown = e }
+    expect(thrown.message).toBe('original build error')
+    const calls = deps.calls
+    expect(calls.indexOf('remove /ro/secrets')).toBeLessThan(calls.indexOf('git worktree remove --force /ro'))
+    expect(calls).toContain('remove /ro')
+    expect(calls).toContain('git worktree prune')
+  })
+  it('stops gradle in the worktree when its android folder exists, ignoring failure', () => {
+    const deps = fakeDeps({ run: (cmd, args) => { deps.calls.push([cmd, ...args].join(' ')); if (args[0] === '--stop') throw new Error('no daemon'); return '' } })
+    deps.files.set('/ro/apps/mobile/android', 'dir')
+    const errors = cleanupWorktree({ buildDir: '/ro', root, added: true, deps })
+    expect(errors).toHaveLength(1)
+    expect(deps.calls.some((c) => c.includes('--stop'))).toBe(true)
+    expect(deps.calls).toContain('git worktree prune')
+  })
+  it('runs the cleanup from a termination signal handler only once', () => {
+    let handler
+    const deps = fakeDeps({ onSignal: (fn) => { handler = fn; return () => {} } })
+    deps.run = (cmd, args) => { deps.calls.push([cmd, ...args].join(' ')); if (args[0] === 'worktree' && args[1] === 'add') handler(); return '' }
+    deps.files.set('/repo/assets-out', 'x')
+    try { buildApkInWorktree({ buildDir: '/ro', root, outDir: '/o', version: '0.2.0', node, files: {}, deps }) } catch {}
+    expect(deps.calls.filter((c) => c === 'git worktree prune')).toHaveLength(1)
+  })
+})
+
+describe('isMainModule', () => {
+  it('matches the module path case-insensitively on Windows and rejects others', () => {
+    const file = fileURLToPath(new URL('../release.mjs', import.meta.url))
+    expect(isMainModule(new URL('../release.mjs', import.meta.url).href, file)).toBe(true)
+    if (process.platform === 'win32') expect(isMainModule(new URL('../release.mjs', import.meta.url).href, file.toUpperCase())).toBe(true)
+    expect(isMainModule(new URL('../release.mjs', import.meta.url).href, file + 'x')).toBe(false)
   })
 })
 

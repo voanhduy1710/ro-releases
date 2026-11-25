@@ -3,8 +3,7 @@
 import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { fail, fingerprintFile, releaseFeed, root, run, signingEnv } from './shared.mjs'
+import { fail, fingerprintFile, isMainModule, releaseFeed, root, run, signingEnv } from './shared.mjs'
 import { verifyFingerprint } from './fingerprint.mjs'
 import { executeRelease, parseArgs } from './release-lib.mjs'
 
@@ -18,7 +17,7 @@ export function productionDeps() {
     writeText: (file, text) => writeFileSync(file, text),
     copy: (from, to) => { mkdirSync(path.dirname(to), { recursive: true }); cpSync(from, to, { recursive: true }) },
     mkdirp: (dir) => mkdirSync(dir, { recursive: true }),
-    remove: (dir) => rmSync(dir, { recursive: true, force: true }),
+    remove: (dir) => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }),
     sha512: (file) => createHash('sha512').update(readFileSync(file)).digest('base64'),
     // Re-check the copied APK's signer against the stored fingerprint (build-android checked the original).
     verifyApk: (file) => {
@@ -31,11 +30,19 @@ export function productionDeps() {
       if (!signer) throw new Error('Android SDK build-tools apksigner is unavailable')
       verifyFingerprint(readFileSync(fingerprintFile, 'utf8').trim(), run(signer, ['verify', '--print-certs', file], { stdio: 'pipe', env }))
     },
+    gradlew: process.platform === 'win32' ? 'gradlew.bat' : 'gradlew',
+    // Ctrl+C or a kill during the worktree phase: clean up synchronously, then exit non-zero.
+    onSignal: (cleanup) => {
+      const handler = () => { try { cleanup() } finally { process.exit(1) } }
+      process.on('SIGINT', handler)
+      process.on('SIGTERM', handler)
+      return () => { process.off('SIGINT', handler); process.off('SIGTERM', handler) }
+    },
     log: (line) => console.log(line)
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMainModule(import.meta.url)) {
   try {
     const options = parseArgs(process.argv.slice(2))
     executeRelease({

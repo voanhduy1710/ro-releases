@@ -1,8 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { apk, fail, mobile, run, signingEnv, fingerprintFile } from './shared.mjs'
+import { apk, fail, isMainModule, mobile, run, signingEnv, fingerprintFile } from './shared.mjs'
 import { verifyFingerprint } from './fingerprint.mjs'
 
 /** The build's environment from the parsed arguments: only --no-update-token may enable ROIDLE_ALLOW_NO_UPDATE_TOKEN. */
@@ -14,7 +13,7 @@ export function buildEnv(args, base) {
   return env
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) try {
+if (isMainModule(import.meta.url)) try {
   const args = process.argv.slice(2)
   if (args.some((arg) => arg !== '--dry-run' && arg !== '--no-update-token')) throw new Error('Usage: node tools/release/build-android.mjs [--dry-run] [--no-update-token]')
   if (args.includes('--dry-run')) console.log('Would load android-signing.env and android-signing.sha256, copy assets, expo prebuild --clean --platform android, gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a, apksigner verify --print-certs against the stored fingerprint, then print APK size. No SDK commands run.')

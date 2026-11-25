@@ -105,10 +105,32 @@ export function planSteps({ options, root, node, feed }) {
   return steps
 }
 
+/**
+ * Remove the temporary worktree. Every step runs on its own, so one failing does not skip the others; errors are
+ * logged and returned, never thrown (a cleanup error must not replace the build error).
+ */
+export function cleanupWorktree({ buildDir, root, added, deps }) {
+  const errors = []
+  const step = (name, fn) => { try { fn() } catch (error) { errors.push(error); deps.log(`Cleanup step "${name}" failed: ${error instanceof Error ? error.message : error}`) } }
+  // The copied secrets go first, before anything that could hang or fail.
+  step('remove secrets', () => deps.remove(path.join(buildDir, 'secrets')))
+  step('stop gradle', () => {
+    const android = path.join(buildDir, 'apps/mobile/android')
+    if (deps.exists(android)) deps.run(path.join(android, deps.gradlew ?? 'gradlew'), ['--stop'], { cwd: android })
+  })
+  if (added) step('worktree remove', () => deps.run('git', ['worktree', 'remove', '--force', buildDir], { cwd: root }))
+  step('remove folder', () => deps.remove(buildDir))
+  step('worktree prune', () => deps.run('git', ['worktree', 'prune'], { cwd: root }))
+  return errors
+}
+
 /** Build the APK in a short-path worktree; the worktree and the copied secrets are removed whatever happens. */
 export function buildApkInWorktree({ buildDir, root, outDir, version, node, files, deps }) {
   if (deps.exists(buildDir)) throw new Error(`${buildDir} already exists; remove it or pass --build-dir`)
   let added = false
+  let cleaned = false
+  const cleanup = () => { if (!cleaned) { cleaned = true; cleanupWorktree({ buildDir, root, added, deps }) } }
+  const stopListening = deps.onSignal?.(cleanup) ?? (() => {})
   try {
     deps.run('git', ['worktree', 'add', '--detach', buildDir, 'HEAD'], { cwd: root })
     added = true
@@ -124,10 +146,8 @@ export function buildApkInWorktree({ buildDir, root, outDir, version, node, file
     deps.mkdirp(outDir)
     deps.copy(built, path.join(outDir, artifactNames(version).apk))
   } finally {
-    try { if (added) deps.run('git', ['worktree', 'remove', '--force', buildDir], { cwd: root }) } finally {
-      deps.remove(buildDir)
-      deps.run('git', ['worktree', 'prune'], { cwd: root })
-    }
+    stopListening()
+    cleanup()
   }
 }
 

@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -50,4 +50,12 @@ export function signingEnv() {
 export function fail(error) {
   console.error(error instanceof Error ? error.message : 'Release command failed')
   process.exitCode = 1
+}
+
+/** True when this module is the one node was started with; compares real paths so junctions and 8.3 names still match. */
+export function isMainModule(metaUrl, argv1 = process.argv[1]) {
+  if (!argv1) return false
+  const real = (file) => { try { return realpathSync.native(file) } catch { return path.resolve(file) } }
+  const norm = (file) => (process.platform === 'win32' ? real(file).toLowerCase() : real(file))
+  return norm(fileURLToPath(metaUrl)) === norm(argv1)
 }
