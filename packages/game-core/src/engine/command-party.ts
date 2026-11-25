@@ -39,7 +39,7 @@ export function setPartyMap(state: GameState, data: GameData, command: Extract<C
     return refuse(state, { kind: 'unknownParty', partyId: String(partyId), message: `There is no party ${String(partyId)}.` })
   }
   // An empty party has no one to travel (and would arrive for free; final review F10).
-  if (party.members.length === 0) return refuse(state, { kind: 'rule', rule: 'emptyParty', message: `${party.name} has no members.` })
+  if (command.map !== null && party.members.length === 0) return refuse(state, { kind: 'rule', rule: 'emptyParty', message: `${party.name} has no members.` })
   const map = command.map
   const here = placeOf(party, state.clockMs)
   let plan: RoutePlan | null = null

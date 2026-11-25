@@ -135,6 +135,24 @@ describe('huntBoss and cancelBossHunt (stage 6 Task 3)', () => {
     const hunting = play(start, data, { kind: 'huntBoss', partyId: 'p1', key: PHREEONI_KEY, auto: false }, { kind: 'assignToParty', characterId: 'c1', partyId: null })
     expect(party(hunting).members).toEqual([])
     expect(bossOrderOf(party(hunting))).toBeNull()
+    expect(party(hunting).targetMap).toBe('prt_fild08')
+    expect(party(hunting).activity).toEqual({ kind: 'idle' })
+  })
+
+  it('cancelBossHunt on an empty party with an old order drops it without a free trip (F9/F10)', () => {
+    const hunting = play(start, data, { kind: 'huntBoss', partyId: 'p1', key: PHREEONI_KEY, auto: false })
+    const emptied = play(hunting, data, { kind: 'assignToParty', characterId: 'c1', partyId: null })
+    // A save made before F9: the empty party still holds its order.
+    const old = { ...emptied, parties: { ...emptied.parties, p1: { ...party(emptied), bossOrder: party(hunting).bossOrder } } }
+    const cancelled = play(old, data, { kind: 'cancelBossHunt', partyId: 'p1' })
+    expect(bossOrderOf(party(cancelled))).toBeNull()
+    expect(party(cancelled).targetMap).toBe('prt_fild08')
+    expect(party(cancelled).activity).toEqual({ kind: 'idle' })
+  })
+
+  it('an empty party may still be told to stop (setPartyMap to no map)', () => {
+    const made = play(start, data, { kind: 'createParty', name: 'Empty' })
+    expect(applyCommand(made, data, { kind: 'setPartyMap', partyId: 'p2', map: null }).error).toBeNull()
   })
 
   it('sent again for the same boss only changes auto; cancelBossHunt sends it back to the map it came from', () => {

@@ -64,7 +64,9 @@ export function putPartyWithout(draft: Draft, data: GameData, party: Party, char
     putParty(draft, { ...ended, members })
     return
   }
-  putParty(draft, { ...ended, members, location: placeOf(party, draft.state.clockMs), activity: { kind: 'idle' }, encounter: null, bossOrder: null })
+  // A dropped boss hunt points the party back at the map it was sent out from, as cancelBossHunt would.
+  const targetMap = party.bossOrder != null ? party.bossOrder.thenMap : ended.targetMap
+  putParty(draft, { ...ended, members, targetMap, location: placeOf(party, draft.state.clockMs), activity: { kind: 'idle' }, encounter: null, bossOrder: null })
 }
 
 export function createParty(state: GameState, command: CreateParty): CommandResult {

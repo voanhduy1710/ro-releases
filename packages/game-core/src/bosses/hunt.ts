@@ -255,8 +255,9 @@ export function cancelBossHunt(state: GameState, data: GameData, command: Extrac
   const order = bossOrderOf(party)
   if (order === null) return refuse(state, { kind: 'rule', rule: 'notHunting', message: `${party.name} is not hunting a boss.` })
   const draft = openDraft(state)
-  if (party.targetMap === order.thenMap) {
-    putParty(draft, { ...party, bossOrder: null })
+  // An empty party (an order saved before final review F9) is not sent anywhere: no one travels, and no free trip.
+  if (party.targetMap === order.thenMap || party.members.length === 0) {
+    putParty(draft, { ...party, targetMap: order.thenMap, bossOrder: null })
     return { state: draft.state, error: null }
   }
   const sent = sendParty(draft, data, party, order.thenMap)
