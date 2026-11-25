@@ -210,6 +210,55 @@ describe('Filir', () => {
   })
 })
 
+describe('Filir exact numbers (L-12)', () => {
+  /** A Filir against a Zombie with DEF 0, an exact base attack of 100 + 33 = 133, and a hit that cannot miss. */
+  function filir(skillId: number, level: number): Fight {
+    const f = fight(kind('Filir', { evolved: true, intimacy: 50_000, skills: { [skillId]: level } }), ZOMBIE, 3)
+    Object.assign(f.monster, { def: 0, def2: 0, hp: 10_000_000, maxHp: 10_000_000, flee: 1 })
+    Object.assign(f.hom, { atkMin: 100, atkMax: 100, hit: 9_999 })
+    return f
+  }
+  const damageOf = (f: Fight) => f.step.events?.find((e) => e.kind === 'skillDamage')
+
+  it('Moonlight: base 100 + 33 (str 29 + (29 / 10)^2 = 33, status.cpp:2475-2477) x (110 + 110 x level)%, shared among its hits (battle.cpp:4254)', () => {
+    // homunculus_moonlight.cpp:11 `base_skillratio += 10 + 110 * skill_lv` on a 100% base. skill_db.yml HFLI_MOON
+    // HitCount -1, -2, -2, -2, -3: a negative count shares the total between the hits (battle.cpp:4247-4256).
+    const cases = [
+      { level: 1, hits: 1, reported: 292 }, // 133 x 220% = 292.6 -> 292
+      { level: 2, hits: 2, reported: 438 }, // 133 x 330% = 438.9 -> 438, 219 a hit
+      { level: 3, hits: 2, reported: 584 }, // 133 x 440% = 585.2 -> 585, 292 a hit
+      { level: 5, hits: 3, reported: 876 } // 133 x 660% = 877.8 -> 877, 292 a hit
+    ]
+    for (const c of cases) {
+      const f = filir(H.HFLI_MOON, c.level)
+      expect(f.hom.baseAtk).toBe(33)
+      use(f, H.HFLI_MOON, c.level)
+      expect(damageOf(f)).toMatchObject({ hits: c.hits, damage: c.reported })
+    }
+  })
+
+  it('S.B.R.44 above level 1: intimacy x (100 + 100 x (level - 1))%, 50 000 x 3 = 150 000 at level 3 (homunculus_sbr44.cpp:25-27)', () => {
+    for (const level of [2, 3, 5]) {
+      const f = filir(H.HFLI_SBR44, level)
+      use(f, H.HFLI_SBR44, level)
+      expect(damageOf(f)).toMatchObject({ hits: 1, damage: 50_000 * level })
+      expect(f.draft.state.characters.c1?.homunculus?.intimacy).toBe(100)
+    }
+  })
+
+  it('S.B.R.44 against DEF: ratio first, then hard DEF as a percentage and DEF2 as a flat part (battle.cpp:4130-4132, 5625)', () => {
+    // DEF 50: x (100 - 50) / 100; DEF2 20 (spread (20 / 20)^2 - 1 = 0, so no roll): - 20.
+    const three = filir(H.HFLI_SBR44, 3)
+    Object.assign(three.monster, { def: 50, def2: 20 })
+    use(three, H.HFLI_SBR44, 3)
+    expect(damageOf(three)).toMatchObject({ damage: 74_980 }) // 50 000 x 300% = 150 000 x 50% - 20
+    const one = filir(H.HFLI_SBR44, 1)
+    Object.assign(one.monster, { def: 50, def2: 20 })
+    use(one, H.HFLI_SBR44, 1)
+    expect(damageOf(one)).toMatchObject({ damage: 24_980 }) // 50 000 x 50% - 20
+  })
+})
+
 describe('Vanilmirth', () => {
   it('Caprice 3: one of the four bolts at random, dealt as that bolt at level 3 (3 hits)', () => {
     const names = new Set<number>()
@@ -243,6 +292,33 @@ describe('Vanilmirth', () => {
     }
     expect([...seen].sort()).toEqual(['c1', 'c1:hom', 'm1'])
   })
+
+  it.each([2, 3, 4, 5])('Chaotic Blessings %i: the table of chances picks the target, then a Heal of level 1 to the skill level', (level) => {
+    // homunculus_benedictionofchaos.cpp:18-32: itself 20/50/25/50/34, the owner up to 50/60/75/54/67 (+30/+10/+50/+4/+33).
+    const self = [20, 50, 25, 50, 34][level - 1] as number
+    const owner = [50, 60, 75, 54, 67][level - 1] as number
+    const seen = new Set<string>()
+    for (let seed = 1; seed <= 300; seed++) {
+      const f = fight(kind('Vanilmirth', { skills: { [H.HVAN_CHAOTIC]: level } }), ZOMBIE, seed)
+      f.monster.targetId = 'c1'
+      for (const fighter of [f.hom, f.owner, f.monster]) fighter.hp = 1
+      // The reference's draws: the roll, one monster out of those going for the owner (battle.cpp:126, one draw even
+      // for a single monster), then the level of the Heal (cpp:52, rnd_value(1, skill_lv)).
+      const rng = createRng(seed)
+      const roll = rng.int(1, 100)
+      const expected = roll <= self ? f.hom : roll <= owner ? f.owner : f.monster
+      if (expected === f.monster) rng.int(0, 0)
+      const healLevel = rng.int(1, level)
+      // skill.cpp:586-596 (non-renewal): (caster level + INT) / 8 x (4 + 8 x heal level).
+      const heal = Math.trunc((f.hom.level + f.hom.stats.int) / 8) * (4 + 8 * healLevel)
+      use(f, H.HVAN_CHAOTIC, level, f.hom)
+      const healed = [f.hom, f.owner, f.monster].filter((fighter) => fighter.hp > 1)
+      expect(healed).toEqual([expected])
+      expect(expected.hp).toBe(1 + heal)
+      seen.add(expected.id)
+    }
+    expect([...seen].sort()).toEqual(['c1', 'c1:hom', 'm1'])
+  }, 60_000)
 
   it('Self-Destruction 1: every monster takes max HP × 100% as misc damage, intimacy 1.00, the homunculus dies', () => {
     const f = fight(kind('Vanilmirth', { evolved: true, intimacy: 50_000, skills: { [H.HVAN_EXPLOSION]: 1 } }), ZOMBIE)
