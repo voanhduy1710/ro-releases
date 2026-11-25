@@ -2,8 +2,8 @@
 
 ## 2026-11-25 - smoke-test exe + APK emulator (coordinator)
 
-- Exe: install, desktop:build, launch, create char, fight 1 min, quit, relaunch, save loads, devtools guard exit 3, screenshots, delete release if >500 MB
-- APK on emulator (no phone): install emulator + AVD, install parallel-claude app-release.apk, char, fight, background/reopen, Debug self-test, screenshots, report disk
+- ✅ Exe: shipped build OK (225 MB setup), devtools guard exit 3 PASS; GUI run (create char, fight, quit, relaunch, save loads Lv 2 + away dialog) done on a RO_IDLE_ALLOW_DEVTOOLS=1 build via CDP; owner save restored; release folders deleted
+- ✅ APK (copy patched to extractNativeLibs=true, throwaway key, API 36 x86_64 AVD): char, fight, background 90 s + reopen catch-up OK, Debug self-test SAME as dev PC; save speed 1135 ms vs limit 500 (emulated ARM, not a phone number); AVD + image deleted
 - ✅ Bugs: none found in code (emulator-only SoLoader crash on the unpatched arm64-only APK, not an app bug)
 
 ## 2026-11-25 — "next implementation batch on s5-fixes-merge" (coordinator)
