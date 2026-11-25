@@ -247,9 +247,11 @@ homunculusSkill(HOMUNCULUS_SKILL.HVAN_CHAOTIC, {
     if (chance <= (CHAOTIC_SELF[ctx.level - 1] ?? 0)) target = ctx.caster
     else if (chance <= (CHAOTIC_OWNER[ctx.level - 1] ?? 0)) target = owner ?? null
     else target = owner === undefined ? null : oneAtRandom(ctx, targetingMonsters(ctx, owner))
-    if (target === null || target.hp <= 0) target = ctx.caster
+    // Only a missing target falls back to itself (homunculus_benedictionofchaos.cpp:47-50); a dead owner is still
+    // picked, and status_heal does nothing to the dead (status.cpp:1812), so the roll is spent for nothing.
+    if (target === null) target = ctx.caster
     const level = ctx.rng.int(1, ctx.level)
-    healFighter(ctx, target, healAmount({ ...ctx, level }, target, false))
+    if (target.hp > 0) healFighter(ctx, target, healAmount({ ...ctx, level }, target, false))
   }
 })
 
