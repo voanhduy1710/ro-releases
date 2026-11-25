@@ -9,6 +9,12 @@
 - ⚠️ Wait on B3 (mercenary Berserk) and learn-while-dead (L-2): owner deciding; companion turn orders unchanged
 - ✅ Parallel subagents (4 Sonnet), Sonnet reviews 0 blockers, typecheck green, pnpm test 2991 passed / 9 skipped (exit 1 only from one onTaskUpdate timeout); RO_CLIENT_DIR default F:/ro-client 0fedb7a
 
+## 2026-11-25 - smoke-test exe + APK emulator (coordinator)
+
+- ✅ Exe: shipped build OK (225 MB setup), devtools guard exit 3 PASS; GUI run (create char, fight, quit, relaunch, save loads Lv 2 + away dialog) done on a RO_IDLE_ALLOW_DEVTOOLS=1 build via CDP; owner save restored; release folders deleted
+- ✅ APK (copy patched to extractNativeLibs=true, throwaway key, API 36 x86_64 AVD): char, fight, background 90 s + reopen catch-up OK, Debug self-test SAME as dev PC; save speed 1135 ms vs limit 500 (emulated ARM, not a phone number); AVD + image deleted
+- ✅ Bugs: none found in code (emulator-only SoLoader crash on the unpatched arm64-only APK, not an app bug)
+
 ## 2026-11-25 — "next implementation batch on s5-fixes-merge" (coordinator)
 
 - ✅ Stage 5 screens leftovers — Tank / Front row / Back row aims a531e76 (✅ owner decision 2026-11-25: definitions approved as built — rows = reach split, tank = most monsters on it else first front-row member, enemy row pick = focus if in row else first in row; recorded in design 6.2); skill description text from the client's English skilldescript (Trinity.grf) via `pnpm assets:extract tables`, not committed 8d784d4; "Done while you were away" job changes in the away dialog bd93d74 (⚠️ no "Back into Party N" button: the party left is not recorded)
