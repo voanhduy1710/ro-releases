@@ -168,3 +168,6 @@ work) that the new skills now reach. None needs a save bump.
 
 1. **Companion turn orders** (`homunculus-turn.ts`, `mercenary-turn.ts`) and the four tunables in `tuning.ts:295-314`: are the builder's orders OK? In particular, where should Berserk go (B3), and should damage skills rotate (L-4)?
 2. **Learning while dead:** should a dead homunculus be able to learn skills, as in the reference (L-2)?
+
+**Owner answers, 2026-11-25:** (1) orders approved as built; (B3) mercenary Berserk off by default (`tuning.mercenaryUsesBerserk`); (L-4) a mercenary lays a trap only when none of its traps is active, no rotation of damage skills; (2/L-2) a dead homunculus cannot learn: Learn disabled with the reason, engine refusal kept.
+**L-7 (owner, 2026-11-25):** done — homunculus rest regen now follows Adamantium Skin (HP × (100 + 5·lv)%) and Brain Surgery (SP × (100 + 3·lv)%), `restCompanions`, status.cpp:5346-5355. L-11 stays documented (needs a save change).

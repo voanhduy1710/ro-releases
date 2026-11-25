@@ -1,12 +1,21 @@
 # Task list
 
+## 2026-11-25 — companion owner decisions on s5-fixes-merge (Sonnet worker)
+
+- ✅ Keep homunculus and mercenary skill-choice orders as built — marked approved (owner 2026-11-25) in homunculus-turn.ts, mercenary-turn.ts, tuning.ts, design 6.2; no code change
+- ✅ Mercenary Berserk off by default: `tuning.mercenaryUsesBerserk` (false), group 4 skips MS_BERSERK unless on; test both (mercenary-turn.test.ts)
+- ✅ Learn homunculus skill blocked while dead: Learn disabled + note "Cannot learn while dead" (companion-view.ts), engine refusal `homunculusDead` kept; render test + existing engine test
+- ✅ Mercenary lays a trap only when none of its traps is active (mercenary-turn.ts group 6: own zone with IsTrap skill); test lays / holds / other owner's trap / gone
+- ✅ Closes B3, L-2, L-4 of the batch review; save stays v4 (no persisted field, tuning only)
+- ✅ L-7 homunculus Adamantium Skin / Brain Surgery rest regen (restCompanions, status.cpp:5346-5355: HP × (100+5·lv)%, SP × (100+3·lv)%); test companions/rest-regen.test.ts; L-11 stays documented (needs a save change)
+
 ## 2026-11-25 — "batch review fixes: merge batch-review, B1, B2, cheap lows" (coordinator)
 
 - ✅ Merge batch-review (8c8e429) into s5-fixes-merge — fast-forward
 - ✅ B1 homunculus matkMin = matkMax (hom_setting 0x3D HOMSET_SAME_MATK) — ab02a7f
 - ✅ B2 Devotion level gap 10 (devotion_level_difference), Crusaders and Devotion mercenaries — c23c41d
 - ⚠️ The 12 lows where cheap — L-1 a/an, L-6 comment (kept as safety net), L-8, L-9 comments e0cb6db; L-3, L-5 44354b7; L-10 fingerprint dedupe + limiter test 136459b (⚠️ no --no-update-token test: build-android.mjs runs at import, would need a restructure); L-12 tests 4aeb3a7; left: L-2 (owner), L-4 (owner question with B3), L-7 homunculus passives' regen not modelled (companion rest share is generic), L-11 4th-skill unlock re-checked at learn (left as builder's choice, matters only right after evolution)
-- ⚠️ Wait on B3 (mercenary Berserk) and learn-while-dead (L-2): owner deciding; companion turn orders unchanged
+- ✅ B3 (mercenary Berserk) and learn-while-dead (L-2), L-4: owner decided 2026-11-25, done (see the companion owner decisions entry above)
 - ✅ Parallel subagents (4 Sonnet), Sonnet reviews 0 blockers, typecheck green, pnpm test 2991 passed / 9 skipped (exit 1 only from one onTaskUpdate timeout); RO_CLIENT_DIR default F:/ro-client 0fedb7a
 
 ## 2026-11-25 - smoke-test exe + APK emulator (coordinator)
