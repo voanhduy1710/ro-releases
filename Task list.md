@@ -1,5 +1,17 @@
 # Task list
 
+## 2026-11-25 — final-review fix round 1 of 2 (coordinator 'fixes' worker)
+
+- ✅ Merge voanhduy1710/final-review (ccd74c2) into s5-fixes-merge — 147651f
+- ✅ Checks: typecheck green; pnpm test 2967 passed / 72 skipped, only failures = 9 data-import files needing reference/ (absent in this worktree; with RO_REFERENCE_DIR 95/95 pass) + vitest onTaskUpdate timeouts; pnpm bench 155 passed / 1 failed (bench-catchup 8 h median 1082 ms vs 1000 at ~32% CPU; alone 853-1201 ms, passes; was 2.1-3.3 s at review)
+- ✅ F2 HIGH save write never replaces good copies with one that fails parse/validate; tests corrupt write + newest valid recovery — c216093 (pre-write loader check, NaN/Infinity/undefined × 40 bad saves keep every copy)
+- ✅ F6/F7 save set-aside gaps — fc00efd (New game after blocked start moves every skipped file to set-aside-&lt;n&gt;-&lt;file&gt;, popup text aligned; invalid current.tmp no longer promoted), 4bb0954 (load from previous/backup copies current aside first); review follow-up 1647f1e (loader check on current at write, invalid current.tmp set aside, retries bounded to 3 then save anyway + log, set-asides rotate newest-first keeping 3 per file, honest refusal text; pre-write check +~50% of save cost: 21 ms on 366 KB proof state); L6 not done (online-loaded saves carry old times, unsafe)
+- ✅ F3 HIGH homunculus exp in background/offline catch-up; consistency test vs step-by-step — 194ac10 (rates measure hom exp/h + deaths, paid per chunk, chunk ends at hom level-up; drift +1.7% prt_fild08 / +1.3% pay_dun00 vs watched; split-independent; no save version bump); review follow-up 524ca73 (death rate over ≥1 s, chunk ≥1 s, death marks rates stale, evidence capped in shape check, first-death time 4.7 vs 4.9 min); away summary does not show hom exp yet
+- ✅ F4 HIGH mercenaries make fights 4.4-4.9x slower: profile, fix root cause, results unchanged — 4d39968 (caster/skill-list caching, no delete on hot object: 7.25× → 5.25× in vitest, 27 state hashes identical); rest is genuine behaviour (each merc starts one 1 s Decrease AGI cast per fight, no retry bug); catch-up 6 Knights + mercs 8 h 352 ms / 24 h 568 ms (loaded PC, budget 8 s) → coordinator option B: limits re-based to 8× with reason — 4f64c60
+- ✅ F5 MEDIUM katar crit not doubled — 67d790c ((base + status bonuses) × 2 with katar, status.cpp:6146-6150; LUK 30 katar = 220)
+- ✅ F9/F10 empty-party boss lock, free travel — d97bb7c (huntBoss refuses empty party, bossOrder cleared on last leave), fccaa5f (setPartyMap refuses empty party); review follow-up 5260bc6 (emptied party points back at thenMap, cancel on empty party sends no one, stop allowed); joining an arrived party unchanged (owner call); old saves with an empty party holding a boss: not cleaned on load (Cancel recovers)
+- ⚠️ Other cheap lows in the doc — L1 65dcd8b (0-share pool counts as full), L2 2f56b22 (refund what was paid), L10 e2583be (comments: string order, order unchanged), L11 f4dbf86 (purity list); skipped: L7 (needs Combatant field + companions edit), L9 (needs counter threading), L3/L15 owner calls, L8/L12/L16 not cheap; L4/L5/L13/L14 release lows + F1 left to leftovers worker
+
 ## 2026-11-25 — companion owner decisions on s5-fixes-merge (Sonnet worker)
 
 - ✅ Keep homunculus and mercenary skill-choice orders as built — marked approved (owner 2026-11-25) in homunculus-turn.ts, mercenary-turn.ts, tuning.ts, design 6.2; no code change
