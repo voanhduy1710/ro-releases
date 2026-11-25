@@ -369,7 +369,7 @@ Rules:
   goes 32 → 25 in 7 minutes, then one feeding makes it 35 and intimacy +1.00; a Lif that hit a Zombie gets 50 base
   exp from its death; `evolveHomunculus` at intimacy 900.00 is refused, at 911.00 with a Stone of Sage it works and
   intimacy is 10.00; the fourth skill cannot be learned before evolution.
-- [ ] Implement; window after mockup approval.
+- [x] Implement; window after mockup approval. [Built 2026-11-25: learnHomunculusSkill 8ea74f6, skills in fights 92b3d26, window 8379f83. Urgent Escape skipped (walk speed), Castling keeps only its taunt, Summon Flora / Marine Sphere not built (need a party-side fighter kind). Skill choice is a builder's call (`companions/homunculus-turn.ts`).]
 
 ### Task 6: Mercenaries
 
@@ -403,7 +403,7 @@ Rules, from the reference's hiring NPC (`npc/other/mercenary_rent.txt:48–87`) 
   loyalty 300; a contract started at clock 0 ends at 1,800,000 and, with `autoRenew` and enough zeny, a new one
   runs to 3,600,000 with loyalty +1; 8 hours of `catchUp` with `autoRenew` cost 16 fees; `MS_BASH` level 5 deals
   the same ratio as Bash level 5.
-- [ ] Implement; window after mockup approval.
+- [x] Implement; window after mockup approval. [Built 2026-11-25: handlers 1406e8a, turn 55bf7b7, window ba5dc00. MER_ESTIMATION and MA_REMOVETRAP skipped. Skill choice is a builder's call (`companions/mercenary-turn.ts`).]
 
 ### Task 7: Item groups (boxes)
 
