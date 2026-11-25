@@ -323,6 +323,14 @@ describe('sitting (the owner rule: 10 seconds, then 4% of the maximum every seco
     expect(characterIn(after.state, 'c1')).toMatchObject({ hp: 1, sp: 0 })
   })
 
+  it('a pool with no regeneration share (Berserk) is not waited for: the rest ends at its first tick (L1)', () => {
+    const sat = sitting()
+    const berserk = deepFreeze(withCharacter(sat, { statuses: { Berserk: { level: 1, endsAtMs: 3_600_000 } } }))
+    const after = at(berserk, 11_000)
+    expect(of(after.events, 'stood')).toEqual([{ kind: 'stood', atMs: 11_000, partyId: 'p1', characterId: 'c1', hp: 1, sp: 0 }])
+    expect(after.state.parties.p1?.activity.kind).toBe('fighting')
+  })
+
   it('a party sits down after a fight when a rule says so, and stands up full', () => {
     // Level 50 (was 30): with the monster skills of stage 5 on top of the joiners of stage 4, a level 30 Swordman
     // wipes too often on pay_dun00 to sit twice in ten minutes.

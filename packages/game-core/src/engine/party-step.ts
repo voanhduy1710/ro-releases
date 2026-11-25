@@ -345,7 +345,8 @@ function restTick(run: Run, partyRun: PartyRun): void {
           sp: character.sp
         })
       }
-      if (character.hp < fighter.maxHp || character.sp < fighter.maxSp) allFull = false
+      // A pool whose share is 0 (Berserk, Fury/Asura, a Regeneration lock) never fills, so it is not waited for.
+      if ((share.hp > 0 && character.hp < fighter.maxHp) || (share.sp > 0 && character.sp < fighter.maxSp)) allFull = false
     }
     if (character !== known) putCharacter(run.draft, character)
     // Stage 6 Task 4: its companions rest with it (they do not keep the party sitting).
