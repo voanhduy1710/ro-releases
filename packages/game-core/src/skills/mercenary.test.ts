@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { companionFighters, mercenaryCombatant } from '../companions/combatant.ts'
+import { companionFighters, mercenaryCombatant, mercenarySkills } from '../companions/combatant.ts'
 import { MERCENARY_CONTRACT_MS, mercenaryRow } from '../companions/mercenary.ts'
 import { chooseMercenarySkill, mercenaryCaster, mercenaryTurn, mercenaryTurnSkills } from '../companions/mercenary-turn.ts'
 import { gameWith, withCharacter, withStorage } from '../companions/test-kit.ts'
@@ -315,5 +315,20 @@ describe('mercenary skills in the game loop', () => {
     let stepped = state
     for (let n = 0; n < 30; n++) stepped = advance(stepped, data, 60_000, [], { collectEvents: false }).state
     expect(stepped).toEqual(advance(state, data, 30 * 60_000, [], { collectEvents: false }).state)
+  })
+})
+
+describe('a cast mercenary trap blocks the next trap (owner decision 2026-11-25, L-4)', () => {
+  it('Sandman cast through its handler leaves a zone the mercenary owns, and it does not lay another', () => {
+    const f = fight(merc('Archer', 8))
+    on(f, f.merc, data.skill(M.MER_QUICKEN)?.status ?? '')
+    on(f, f.monster, data.skill(M.MER_PROVOKE)?.status ?? '')
+    const caster = mercenaryCaster(f.draft.state.characters.c1!, mercenarySkills(data.mercenary(f.m.mercId)!))
+    expect(chooseMercenarySkill(f.step, f.merc, caster, f.m)?.action.skillId).toBe(M.MA_SANDMAN)
+    use(f, M.MA_SANDMAN, 3)
+    const zone = f.step.enc.zones?.[0]
+    expect(zone).toMatchObject({ ownerId: 'c1:merc' })
+    expect(data.skill(zone!.skillId)?.flags).toContain('IsTrap')
+    expect(chooseMercenarySkill(f.step, f.merc, caster, f.m)).toBeNull()
   })
 })
