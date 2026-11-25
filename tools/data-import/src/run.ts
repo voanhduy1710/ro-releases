@@ -1,6 +1,7 @@
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { GameDataFiles, Meta } from '@ro-idle/game-data'
+import { removeArtless } from './art-exclusions.ts'
 import { importCombos } from './combos.ts'
 import { importHomunculus, importMercenaries, importPets } from './companions.ts'
 import { importArrowCrafting } from './arrows.ts'
@@ -72,6 +73,8 @@ export function runImport(ref: Reference, now: Date = new Date()): ImportResult 
     'mercenaries.json': importMercenaries(ref, report, ctx.skills),
     'statuses.json': importStatuses(ref)
   }
+
+  removeArtless(data, report)
 
   const counts: Record<string, number> = {}
   for (const [file, content] of Object.entries(data)) if (Array.isArray(content)) counts[file] = content.length

@@ -98,6 +98,7 @@ export function createSaveFile(storage: SaveStorage, appVersion: string): SaveFi
     const opened = readEnvelope(text)
     if ('problem' in opened) return opened.problem === 'newer' ? { kind: 'newer' } : { kind: 'bad', why: 'damaged', detail: opened.detail }
     const parsed = parseSave(opened.envelope.save)
+    if ('state' in parsed && parsed.repairs !== undefined) console.warn(`[save] ${name}: content that left the game was taken out: ${parsed.repairs.join('; ')}`)
     if ('state' in parsed) return { kind: 'good', state: parsed.state, savedAtWallMs: opened.envelope.savedAtWallMs, online: opened.envelope.online }
     return parsed.error === 'newerVersion' ? { kind: 'newer' } : { kind: 'bad', why: 'invalid', detail: `${parsed.error}: ${parsed.detail}` }
   }
