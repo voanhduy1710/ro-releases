@@ -47,7 +47,8 @@ if (isMainModule(import.meta.url)) {
     const options = parseArgs(process.argv.slice(2))
     executeRelease({
       options, root, node: process.execPath, feed: releaseFeed, deps: productionDeps(),
-      paths: { mobile: path.join(root, 'apps/mobile/app.json'), desktop: path.join(root, 'apps/desktop/package.json'), mobileRel: 'apps/mobile/app.json', desktopRel: 'apps/desktop/package.json' }
+      paths: { mobile: path.join(root, 'apps/mobile/app.json'), mobilePackage: path.join(root, 'apps/mobile/package.json'), desktop: path.join(root, 'apps/desktop/package.json'),
+        mobileRel: 'apps/mobile/app.json', mobilePackageRel: 'apps/mobile/package.json', desktopRel: 'apps/desktop/package.json' }
     })
   } catch (error) { fail(error) }
 }

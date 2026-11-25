@@ -33,7 +33,7 @@ native build tools.
 
 `node tools/release/release.mjs 0.2.0` does the whole release for both apps: refuses a dirty tree (untracked files
 included) and a version older than the current one; sets the version in `apps/mobile/app.json` (+ `versionCode` +1)
-and `apps/desktop/package.json`; runs `pnpm typecheck` and `pnpm test`; builds the APK in a temporary detached
+`apps/mobile/package.json` and `apps/desktop/package.json` (all three are kept equal; a test checks it); runs `pnpm typecheck` and `pnpm test`; builds the APK in a temporary detached
 worktree at a short path (default `C:o`, `--build-dir` to change; refused if it exists; it gets `secrets/`,
 `assets-out/`, `packages/game-data/data` and the bumped version files copied in, then
 `pnpm install --frozen-lockfile`; it is always removed afterwards, secrets included); builds the exe here with
@@ -44,7 +44,7 @@ two version files); a failed run restores them instead. It prints the `git tag` 
 `gh release create` command and never pushes. `--dry-run` lists every step, path and command and only reads git
 status and the two version files. After you tag the commit, `--publish --notes-file <reviewed-notes>` reuses
 `release-out/<v>/`, verifies it again, checks the tag is HEAD and runs `gh release create`.
-`release-android.mjs` stays as the older Android-only script.
+`release-android.mjs` stays as the older Android-only script; it no longer bumps versions and refuses unless all three files already hold the version.
 
 ## Release preparation and publication
 

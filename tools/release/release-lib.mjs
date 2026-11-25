@@ -34,22 +34,42 @@ export function parseArgs(argv) {
 }
 
 /**
- * Versions after the bump. The current version is the higher of the two files; a target below it is refused. A file
- * that lags behind (the two disagree) is brought up to the target; versionCode rises only when the mobile version
- * actually changes, so re-running on an already prepared tree changes nothing.
+ * Versions after the bump, for the three files that carry one: apps/mobile/app.json (expo.version + versionCode),
+ * apps/mobile/package.json and apps/desktop/package.json. The current version is the highest of the three; a target
+ * below it is refused. A file that lags behind (they disagree) is brought up to the target; versionCode rises only
+ * when the app.json version actually changes, so re-running on an already prepared tree changes nothing.
  */
-export function nextVersions({ mobileConfig, desktopPackage, target }) {
+export function nextVersions({ mobileConfig, mobilePackage, desktopPackage, target }) {
   parseVersion(target)
-  const mobileVersion = mobileConfig.expo.version
-  const desktopVersion = desktopPackage.version
-  const current = compareVersions(mobileVersion, desktopVersion) >= 0 ? mobileVersion : desktopVersion
+  const found = [mobileConfig.expo.version, mobilePackage.version, desktopPackage.version]
+  const current = found.reduce((a, b) => (compareVersions(a, b) >= 0 ? a : b))
   if (compareVersions(target, current) < 0) throw new Error(`Cannot prepare an older version (current is ${current})`)
-  const mobileChanges = mobileVersion !== target
+  const mobileChanges = mobileConfig.expo.version !== target
   const mobile = structuredClone(mobileConfig)
   mobile.expo.version = target
   if (mobileChanges) mobile.expo.android.versionCode += 1
-  const desktop = { ...desktopPackage, version: target }
-  return { mobile, desktop, mobileChanges, desktopChanges: desktopVersion !== target, versionCode: mobile.expo.android.versionCode }
+  return {
+    mobile, mobilePackage: { ...mobilePackage, version: target }, desktop: { ...desktopPackage, version: target },
+    mobileChanges, desktopChanges: found.some((v) => v !== target), versionCode: mobile.expo.android.versionCode
+  }
+}
+
+/**
+ * Edit the version (and versionCode) in the file's own text, so nothing else in it is reformatted. The result is
+ * parsed again and must hold exactly the wanted values.
+ */
+export function patchVersionText(text, { version, versionCode }) {
+  const field = /("version"\s*:\s*)"[^"]*"/
+  if (!field.test(text)) throw new Error('No "version" field to update')
+  let out = text.replace(field, (_, key) => `${key}"${version}"`)
+  if (versionCode !== undefined) {
+    if (!/"versionCode"\s*:\s*\d+/.test(out)) throw new Error('No "versionCode" field to update')
+    out = out.replace(/("versionCode"\s*:\s*)\d+/, (_, key) => `${key}${versionCode}`)
+  }
+  const parsed = JSON.parse(out)
+  const got = parsed.expo?.version ?? parsed.version
+  if (got !== version || (versionCode !== undefined && parsed.expo.android.versionCode !== versionCode)) throw new Error('Version update did not take effect')
+  return out
 }
 
 export function artifactNames(version) {
@@ -89,7 +109,7 @@ export function planSteps({ options, root, node, feed }) {
   const files = Object.values(names).map((name) => path.join(out, name))
   const steps = [
     { id: 'clean', title: 'Check the working tree is clean (untracked files included)', command: 'git status --porcelain' },
-    { id: 'bump', title: `Set ${version} in apps/mobile/app.json (+ versionCode) and apps/desktop/package.json`, command: null },
+    { id: 'bump', title: `Set ${version} in apps/mobile/app.json (+ versionCode), apps/mobile/package.json and apps/desktop/package.json`, command: null },
     { id: 'verify', title: 'Typecheck and tests', command: 'pnpm typecheck && pnpm test' },
     { id: 'worktree', title: `Detached worktree at ${buildDir}; copy ${untrackedInputs.join(', ')} and the bumped version files into it`, command: `git worktree add --detach ${buildDir} HEAD` },
     { id: 'install', title: 'Install dependencies in the worktree', command: `pnpm install --frozen-lockfile (in ${buildDir})` },
@@ -97,7 +117,7 @@ export function planSteps({ options, root, node, feed }) {
     { id: 'cleanup', title: 'Always remove the worktree and its copied secrets (even when the build fails)', command: `git worktree remove --force ${buildDir}` },
     { id: 'exe', title: `Build the exe here and copy setup, blockmap and latest.yml to ${out}`, command: `${node} ${path.join(root, 'tools/release/build-desktop.mjs')}` },
     { id: 'check', title: 'All four files present, APK fingerprint re-verified, latest.yml version and sha512 match the setup exe', command: null },
-    { id: 'commit', title: `Local commit "Release ${version}" (never pushed)`, command: `git commit -m "Release ${version}" -- apps/mobile/app.json apps/desktop/package.json` }
+    { id: 'commit', title: `Local commit "Release ${version}" (never pushed)`, command: `git commit -m "Release ${version}" -- apps/mobile/app.json apps/mobile/package.json apps/desktop/package.json` }
   ]
   const [gh, ghArgs] = ghCommand({ version, files, notesFile: notesFile ?? '<notes-file>', feed })
   steps.push({ id: 'publish', title: publish ? 'Publish after checking the tag points at HEAD:' : 'Not run (publishing needs --publish --notes-file). The command for the owner:', command: show(gh, ghArgs) })
@@ -161,15 +181,16 @@ export function executeRelease({ options, root, node, feed, paths, deps }) {
   const names = artifactNames(version)
   const dirty = deps.run('git', ['status', '--porcelain'], { cwd: root, capture: true })
   const mobileConfig = JSON.parse(deps.readText(paths.mobile))
+  const mobilePackage = JSON.parse(deps.readText(paths.mobilePackage))
   const desktopPackage = JSON.parse(deps.readText(paths.desktop))
-  const next = nextVersions({ mobileConfig, desktopPackage, target: version })
+  const next = nextVersions({ mobileConfig, mobilePackage, desktopPackage, target: version })
   const files = Object.values(names).map((name) => path.join(out, name))
   const [gh, ghArgs] = ghCommand({ version, files, notesFile: options.notesFile ?? '<notes-file>', feed })
 
   if (dryRun) {
     deps.log(`DRY RUN: release ${version}; nothing is built, written or published.`)
     deps.log(`Working tree: ${dirty ? 'DIRTY (a real run would refuse)' : 'clean'}`)
-    deps.log(`Versions: mobile ${mobileConfig.expo.version} -> ${version} (versionCode ${mobileConfig.expo.android.versionCode} -> ${next.versionCode}), desktop ${desktopPackage.version} -> ${version}`)
+    deps.log(`Versions: app.json ${mobileConfig.expo.version} -> ${version} (versionCode ${mobileConfig.expo.android.versionCode} -> ${next.versionCode}), mobile package.json ${mobilePackage.version} -> ${version}, desktop package.json ${desktopPackage.version} -> ${version}`)
     deps.log(`Build dir ${options.buildDir}: ${deps.exists(options.buildDir) ? 'ALREADY EXISTS (a real run would refuse)' : 'free'}`)
     planSteps({ options, root, node, feed }).forEach((step, i) => deps.log(`${i + 1}. ${step.title}${step.command ? `\n     ${step.command}` : ''}`))
     return { ghCommand: show(gh, ghArgs) }
@@ -186,17 +207,19 @@ export function executeRelease({ options, root, node, feed, paths, deps }) {
     checkArtifacts(out, version, deps.exists)
   } else {
     if (deps.exists(options.buildDir)) throw new Error(`${options.buildDir} already exists; remove it or pass --build-dir`)
-    const originals = { mobile: deps.readText(paths.mobile), desktop: deps.readText(paths.desktop) }
-    const mobileText = JSON.stringify(next.mobile, null, 2) + '\n'
-    const desktopText = JSON.stringify(next.desktop, null, 2) + '\n'
+    const originals = { mobile: deps.readText(paths.mobile), mobilePackage: deps.readText(paths.mobilePackage), desktop: deps.readText(paths.desktop) }
+    const mobileText = patchVersionText(originals.mobile, { version, versionCode: next.versionCode })
+    const mobilePackageText = patchVersionText(originals.mobilePackage, { version })
+    const desktopText = patchVersionText(originals.desktop, { version })
     let done = false
     try {
       deps.writeText(paths.mobile, mobileText)
+      deps.writeText(paths.mobilePackage, mobilePackageText)
       deps.writeText(paths.desktop, desktopText)
       deps.run('pnpm', ['typecheck'], { cwd: root })
       deps.run('pnpm', ['test'], { cwd: root })
       deps.mkdirp(out)
-      buildApkInWorktree({ buildDir: options.buildDir, root, outDir: out, version, node, deps, files: { 'apps/mobile/app.json': mobileText, 'apps/desktop/package.json': desktopText } })
+      buildApkInWorktree({ buildDir: options.buildDir, root, outDir: out, version, node, deps, files: { 'apps/mobile/app.json': mobileText, 'apps/mobile/package.json': mobilePackageText, 'apps/desktop/package.json': desktopText } })
       deps.run(node, [path.join(root, 'tools/release/build-desktop.mjs')], { cwd: root })
       const release = path.join(root, 'apps/desktop/release')
       for (const name of [names.setup, names.blockmap, names.latest]) {
@@ -205,11 +228,11 @@ export function executeRelease({ options, root, node, feed, paths, deps }) {
       }
       checkArtifacts(out, version, deps.exists)
       verifyAll(out, version, deps)
-      deps.run('git', ['commit', '-m', `Release ${version}`, '--', paths.mobileRel, paths.desktopRel], { cwd: root })
+      deps.run('git', ['commit', '-m', `Release ${version}`, '--', paths.mobileRel, paths.mobilePackageRel, paths.desktopRel], { cwd: root })
       done = true
     } finally {
       // A failed run leaves the tree as it was found (it was clean, so only the two version files can have changed).
-      if (!done) { deps.writeText(paths.mobile, originals.mobile); deps.writeText(paths.desktop, originals.desktop) }
+      if (!done) { deps.writeText(paths.mobile, originals.mobile); deps.writeText(paths.mobilePackage, originals.mobilePackage); deps.writeText(paths.desktop, originals.desktop) }
     }
   }
   if (publish) verifyAll(out, version, deps)

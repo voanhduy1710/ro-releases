@@ -4,13 +4,15 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { isMainModule } from '../shared.mjs'
 import { buildEnv } from '../build-android.mjs'
-import { artifactNames, buildApkInWorktree, cleanupWorktree, checkArtifacts, checkLatestYml, executeRelease, ghCommand, nextVersions, parseArgs, planSteps } from '../release-lib.mjs'
+import { readFileSync } from 'node:fs'
+import { artifactNames, buildApkInWorktree, cleanupWorktree, checkArtifacts, checkLatestYml, executeRelease, ghCommand, nextVersions, parseArgs, patchVersionText, planSteps } from '../release-lib.mjs'
 
 const feed = { owner: 'o', repo: 'r' }
 const root = '/repo'
 const node = 'node'
 const mobile = { expo: { version: '0.1.0', android: { versionCode: 4 } } }
 const desktop = { name: 'd', version: '0.1.0' }
+const mobilePkg = { name: 'm', version: '0.1.0' }
 
 describe('parseArgs', () => {
   it('accepts a plain version with options', () => {
@@ -28,18 +30,19 @@ describe('parseArgs', () => {
 
 describe('nextVersions', () => {
   it('bumps both files and versionCode by one', () => {
-    const next = nextVersions({ mobileConfig: mobile, desktopPackage: desktop, target: '0.2.0' })
+    const next = nextVersions({ mobileConfig: mobile, mobilePackage: mobilePkg, desktopPackage: desktop, target: '0.2.0' })
     expect(next.mobile.expo.version).toBe('0.2.0')
     expect(next.mobile.expo.android.versionCode).toBe(5)
     expect(next.desktop.version).toBe('0.2.0')
     expect(mobile.expo.android.versionCode).toBe(4)
   })
   it('refuses an older version than either file', () => {
-    expect(() => nextVersions({ mobileConfig: mobile, desktopPackage: { ...desktop, version: '0.3.0' }, target: '0.2.0' })).toThrow('older')
+    expect(() => nextVersions({ mobileConfig: mobile, mobilePackage: mobilePkg, desktopPackage: { ...desktop, version: '0.3.0' }, target: '0.2.0' })).toThrow('older')
   })
   it('syncs a lagging file without raising versionCode again', () => {
-    const next = nextVersions({ mobileConfig: { expo: { version: '0.2.0', android: { versionCode: 5 } } }, desktopPackage: desktop, target: '0.2.0' })
+    const next = nextVersions({ mobileConfig: { expo: { version: '0.2.0', android: { versionCode: 5 } } }, mobilePackage: mobilePkg, desktopPackage: desktop, target: '0.2.0' })
     expect(next.mobile.expo.android.versionCode).toBe(5)
+    expect(next.mobilePackage.version).toBe('0.2.0')
     expect(next.desktop.version).toBe('0.2.0')
   })
 })
@@ -47,6 +50,7 @@ describe('nextVersions', () => {
 function fakeDeps(overrides = {}) {
   const files = new Map<string, string>([
     ['/repo/apps/mobile/app.json', JSON.stringify(mobile)],
+    ['/repo/apps/mobile/package.json', JSON.stringify(mobilePkg)],
     ['/repo/apps/desktop/package.json', JSON.stringify(desktop)],
     ['/repo/secrets', 'dir']
   ])
@@ -67,9 +71,39 @@ function fakeDeps(overrides = {}) {
   }
   return deps
 }
-const paths = { mobile: '/repo/apps/mobile/app.json', desktop: '/repo/apps/desktop/package.json', mobileRel: 'a', desktopRel: 'b' }
+const paths = { mobile: '/repo/apps/mobile/app.json', mobilePackage: '/repo/apps/mobile/package.json', desktop: '/repo/apps/desktop/package.json', mobileRel: 'a', mobilePackageRel: 'c', desktopRel: 'b' }
 const names = artifactNames('0.2.0')
 const yml = (sha = 'SHA', version = '0.2.0') => `version: ${version}\nfiles:\n  - url: ${names.setup}\n    sha512: ${sha}\n    size: 1\npath: ${names.setup}\nsha512: ${sha}\n`
+
+describe('three-file version bump', () => {
+  it('bumps the first, brings a lagging mobile package.json up, and keeps formatting', () => {
+    const next = nextVersions({ mobileConfig: { expo: { version: '0.2.0', android: { versionCode: 5 } } }, mobilePackage: { version: '0.1.0' }, desktopPackage: { version: '0.2.0' }, target: '0.2.0' })
+    expect(next.mobilePackage.version).toBe('0.2.0')
+    expect(next.mobile.expo.android.versionCode).toBe(5)
+    expect(() => nextVersions({ mobileConfig: mobile, mobilePackage: { version: '0.5.0' }, desktopPackage: desktop, target: '0.2.0' })).toThrow('older')
+    const text = '{\n  "expo": {\n    "version": "0.1.0",\n    "tags": ["a", "b"],\n    "android": { "versionCode": 4 }\n  }\n}\n'
+    expect(patchVersionText(text, { version: '0.2.0', versionCode: 5 })).toBe(text.replace('0.1.0', '0.2.0').replace('4', '5'))
+    expect(() => patchVersionText('{}', { version: '1.0.0' })).toThrow('version')
+  })
+  it('a real run writes all three files, commits all three paths and copies all three into the worktree', () => {
+    const deps = fakeDeps()
+    deps.files.set(paths.mobile, '{\n  "expo": { "version": "0.1.0", "android": { "versionCode": 4 } }\n}\n')
+    deps.files.set(paths.mobilePackage, '{\n  "version": "0.1.0"\n}\n')
+    deps.files.set(paths.desktop, '{\n  "version": "0.1.0"\n}\n')
+    deps.run = (cmd, args) => { deps.calls.push([cmd, ...args].join(' ')); if (args.some((a) => String(a).endsWith('build-android.mjs'))) throw new Error('stop'); return '' }
+    expect(() => executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro']), root, node, feed, paths, deps })).toThrow('stop')
+    // the worktree got all three bumped files, then a failure restored the originals
+    expect(deps.files.get('/ro/apps/mobile/package.json')).toContain('0.2.0')
+    expect(deps.files.get('/ro/apps/mobile/app.json')).toContain('"versionCode": 5')
+    expect(deps.files.get(paths.mobilePackage)).toContain('0.1.0')
+    expect(deps.files.get(paths.mobile)).toContain('0.1.0')
+  })
+  it('the real repo files carry one and the same version', () => {
+    const read = (rel: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`../../../${rel}`, import.meta.url)), 'utf8'))
+    const versions = { 'app.json': read('apps/mobile/app.json').expo.version, 'mobile package.json': read('apps/mobile/package.json').version, 'desktop package.json': read('apps/desktop/package.json').version }
+    expect(new Set(Object.values(versions)).size, JSON.stringify(versions)).toBe(1)
+  })
+})
 
 describe('dry run', () => {
   it('prints the plan and the gh command, runs nothing but git status and writes nothing', () => {
