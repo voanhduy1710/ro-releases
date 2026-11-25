@@ -16,5 +16,5 @@ export function runSkillHandler<T>(step:FightStep,skillId:number,use:()=>T):T|un
   const outer=step.skillId
   step.skillId=skillId
   try {return use()} catch {disableSkill(step,skillId);return undefined}
-  finally {if(outer===undefined)delete step.skillId;else step.skillId=outer}
+  finally {step.skillId=outer}
 }

@@ -91,5 +91,5 @@ export type FightStep = {
    */
   companionsChanged?: boolean
   /** The skill whose handler is running (`battle_getcurrentskill`); set by `runSkillHandler`. */
-  skillId?: number
+  skillId?: number | undefined
 }

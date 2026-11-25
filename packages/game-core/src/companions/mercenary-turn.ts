@@ -1,3 +1,4 @@
+import type { Mercenary as MercenaryRow } from '@ro-idle/game-data'
 import type { GameData } from '../data/game-data.ts'
 import { pickTarget } from '../fight/targeting.ts'
 import type { FightStep } from '../fight/world.ts'
@@ -73,15 +74,43 @@ export function mercenaryCaster(owner: Character, skills: Readonly<Record<number
   return { ...owner, skills: { ...skills }, skillRules: [], equipment: {}, ammo: null, copiedSkill: null }
 }
 
+/**
+ * `mercenaryCaster`, made once per owner record (F4 speed fix: it was copied on every turn). A character is never
+ * changed in place (a change puts a new record, engine/draft.ts), and nothing writes to the stand-in, so one owner
+ * object always gives the same stand-in.
+ */
+const casters = new WeakMap<Character, { skills: Readonly<Record<number, number>>; caster: Character }>()
+function casterFor(owner: Character, skills: Readonly<Record<number, number>>): Character {
+  const known = casters.get(owner)
+  if (known !== undefined && known.skills === skills) return known.caster
+  const caster = mercenaryCaster(owner, skills)
+  casters.set(owner, { skills, caster })
+  return caster
+}
+
 /** The mercenary's skills that do something in a fight, in its turn's order (group, then the data row's order). */
-export function mercenaryTurnSkills(data: GameData, m: Mercenary): { skillId: number; level: number }[] {
+export function mercenaryTurnSkills(data: GameData, m: Mercenary): readonly TurnSkill[] {
   const row = data.mercenary(m.mercId)
-  if (row === undefined) return []
-  return row.skills
-    .filter((entry) => skillHandler(entry.skillId) !== undefined)
-    .map((entry, index) => ({ skillId: entry.skillId, level: entry.maxLevel, group: mercenarySkillGroup(entry.skillId), index }))
-    .sort((a, b) => a.group - b.group || a.index - b.index)
-    .map(({ skillId, level }) => ({ skillId, level }))
+  return row === undefined ? [] : rowTurnSkills(row)
+}
+
+type TurnSkill = { readonly skillId: number; readonly level: number }
+
+/** `mercenaryTurnSkills` of a data row, worked out once per row (F4 speed fix: it was rebuilt twice every turn). */
+const turnSkills = new WeakMap<MercenaryRow, readonly TurnSkill[]>()
+function rowTurnSkills(row: MercenaryRow): readonly TurnSkill[] {
+  let skills = turnSkills.get(row)
+  if (skills === undefined) {
+    skills = Object.freeze(
+      row.skills
+        .filter((entry) => skillHandler(entry.skillId) !== undefined)
+        .map((entry, index) => ({ skillId: entry.skillId, level: entry.maxLevel, group: mercenarySkillGroup(entry.skillId), index }))
+        .sort((a, b) => a.group - b.group || a.index - b.index)
+        .map(({ skillId, level }) => Object.freeze({ skillId, level }))
+    )
+    turnSkills.set(row, skills)
+  }
+  return skills
 }
 
 const percentOf = (fighter: Combatant): number => Math.trunc((fighter.hp * 100) / Math.max(fighter.maxHp, 1))
@@ -130,8 +159,12 @@ function wanted(step: FightStep, actor: Combatant, owner: Combatant | undefined,
 
 /** The skill the mercenary uses now, or null for a normal attack. */
 export function chooseMercenarySkill(step: FightStep, actor: Combatant, caster: Character, m: Mercenary): CompanionChoice | null {
+  return chooseFrom(step, actor, caster, mercenaryTurnSkills(step.data, m))
+}
+
+function chooseFrom(step: FightStep, actor: Combatant, caster: Character, skills: readonly TurnSkill[]): CompanionChoice | null {
   const owner = step.enc.players.find((player) => player.id === ownerKey(actor.id))
-  for (const { skillId, level } of mercenaryTurnSkills(step.data, m)) {
+  for (const { skillId, level } of skills) {
     if (!hasSkillHandler(skillId)) continue
     const choice = wanted(step, actor, owner, skillId, level)
     if (choice !== null && companionCanUse(step, actor, caster, choice.action, choice.allyId)) return choice
@@ -148,6 +181,7 @@ export function mercenaryTurn(step: FightStep, actor: Combatant): { acted: boole
   const m = owner === undefined ? null : mercenaryOf(owner)
   const row = m === null ? undefined : step.data.mercenary(m.mercId)
   if (owner === undefined || m === null || row === undefined) return { acted: false, skills: false }
-  const caster = mercenaryCaster(owner, mercenarySkills(row))
-  return companionTurn(step, actor, caster, () => chooseMercenarySkill(step, actor, caster, m), mercenaryTurnSkills(step.data, m).length > 0)
+  const caster = casterFor(owner, mercenarySkills(row))
+  const skills = rowTurnSkills(row)
+  return companionTurn(step, actor, caster, () => chooseFrom(step, actor, caster, skills), skills.length > 0)
 }
