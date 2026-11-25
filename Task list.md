@@ -1,5 +1,12 @@
 # Task list
 
+## 2026-11-25 — "2 h L30 pay_dun00 held-out drift over 15%" (coordinator)
+
+- ✅ Root cause: sampling noise, not a model fault — 2 h L30 pay_dun00 over seeds 1-1000: exp -1.8% (SE 1.3%), kills -0.2%; a 20-seed block has SE ~9%, 4 of 50 blocks past 15% (41-60 is one)
+- ⚠️ measureFirstRunOuts 8 not adopted (not shown principled): shift 2 h L30 +2.3% (SE 1.2), 8 h L30 +4.0% (SE 3.8), L40 / prt_fild08 none; catch-up time under 8-process load mean 2.3 s vs 2.1 s per 8 h, max 12.3 vs 7.8 s; 24 h not measured (not adopted)
+- ✅ Other sets: 2 h L40 300 seeds +0.3% (SE 0.7); prt_fild08 300 seeds +2.8% (SE 0.6, small real over-payment, unexplained, inside 10%); ⚠️ 8 h L30 500 seeds -8.7% (SE 4.5), kills -6.8%: borderline under-payment, not cleared; stale-rates-at-once diagnostic +5.6% (SE 3.8), not shown as cause
+- ✅ No model change, limits unchanged; finding recorded in drift.test.ts comment (Sonnet-reviewed, numbers re-computed)
+- ✅ drift.test.ts green (4 passed); no code change so pnpm test / bench as last run; local commit, no push
 ## 2026-11-25 — "review leftovers + one-command release script" (coordinator)
 
 - ⚠️ Fix safe open review lows: L7 bag-scale redraw mid-bag (rates.ts:93, apply.ts:199) + drift on held-out seeds, limits unchanged — f6eed35 + c01ff08 (watched refill in serveInTown clears it): scale kept through withoutRates / leaveBackground / forgetRates / repair (cleared only by trip or wipe); cut bags (plain wipe, sample end) kept as cutBagMs, scale drawn by Kaplan-Meier; held-out before→after exp/kills: 8 h L30 seeds 201-300 −11.9/−9.7% → −11.2/−8.9%, 8 h L40 41-100 −2.7/−0.5% → −4.9/−2.4% (noise), 2 h L40 41-60 +2.6/+5.8% → −1.3/+1.9%, prt_fild08 unchanged; ⚠️ 2 h L30 pay_dun00 seeds 41-60 −15.2% before and −15.5% after (over 15%, not caused by L7); bench 8 h L30 seeds 1-100 −12.6/−10.6% pass; 4 wall-clock benches over budget under load
