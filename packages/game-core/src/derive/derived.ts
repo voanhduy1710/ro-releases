@@ -176,7 +176,8 @@ export function computeDerived(character: Character, state: GameState, data: Gam
       passives.flee,
     // The gear's `crit` and `perfectDodge` are in percent; the reference stores both times 10 (pc.cpp:3830-3841),
     // and so does `Derived`. Then status.cpp:2729-2738.
-    critical: clamp(bonusValue(bonuses, 'crit') * 10 + 10 + Math.trunc((stats.luk * 10) / 3), 1, SHORT_MAX),
+    // A katar doubles it (status.cpp:6146-6150); a status bonus is doubled the same way in applyFinalStatusModifiers.
+    critical: katarCritical(hands.right.type, clamp(bonusValue(bonuses, 'crit') * 10 + 10 + Math.trunc((stats.luk * 10) / 3), 1, SHORT_MAX)),
     perfectDodge: clamp(bonusValue(bonuses, 'perfectDodge') * 10 + stats.luk + 10, 0, SHORT_MAX),
     def: hardDefense(
       worn.reduce((sum, w) => (w.source === 'ammo' ? sum : sum + w.item.defense), 0) + bonusValue(bonuses, 'def'),
@@ -252,4 +253,9 @@ function hardDefense(flat: number, refine: number, percent: number): number {
   const rate = Math.max(100 + percent, 0)
   const value = rate === 100 ? beforePercent : clamp(Math.trunc((beforePercent * rate) / 100), DEF_MIN, DEF_MAX)
   return Math.min(value, MAX_DEF)
+}
+
+/** Critical times 10 with a katar in the right hand: doubled, after everything else (status.cpp:6146-6150). */
+export function katarCritical(weaponType: string, critical: number): number {
+  return weaponType === 'Katar' ? critical * 2 : critical
 }

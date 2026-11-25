@@ -4,6 +4,7 @@ import { computeDerived } from '../derive/derived.ts'
 import { dressed } from '../equipment/test-kit.ts'
 import type { Gear } from '../equipment/test-kit.ts'
 import type { Character } from '../state/types.ts'
+import '../statuses/jobs/monk.ts'
 import { toCombatant } from './combatant.ts'
 import { monsterCombatant } from './monster.ts'
 import { physicalDamage } from './physical.ts'
@@ -73,5 +74,23 @@ describe('toCombatant', () => {
     expect(physicalDamage(combatant, poring, { critical: false }, highRolls, data)).toBe(12)
     // critical: 17 × 75 / 100 = 12 (12.75), + 1 = 13, defence ignored
     expect(physicalDamage(combatant, poring, { critical: true }, lowRolls, data)).toBe(13)
+  })
+
+  describe('katar critical (status.cpp:6146-6150)', () => {
+    const stats = { str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 30 }
+    it('doubles the critical: LUK 30 gives 110, a katar 220', () => {
+      const katar = fighter('Assassin', { rightHand: { item: item('Jur') } }, { stats })
+      const knife = fighter('Assassin', { rightHand: { item: item('Knife') } }, { stats })
+      expect(knife.derived.critical).toBe(110)
+      expect(katar.derived.critical).toBe(220)
+      expect(katar.combatant.critical).toBe(220)
+    })
+    it('doubles a status bonus too: Explosion Spirits level 1 (+100) gives (110 + 100) x 2', () => {
+      const statuses = { Explosionspirits: { level: 1, endsAtMs: 10_000 } }
+      const katar = fighter('Assassin', { rightHand: { item: item('Jur') } }, { stats, statuses })
+      const knife = fighter('Assassin', { rightHand: { item: item('Knife') } }, { stats, statuses })
+      expect(katar.combatant.critical).toBe(420)
+      expect(knife.combatant.critical).toBe(210)
+    })
   })
 })
