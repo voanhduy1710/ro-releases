@@ -10,6 +10,7 @@ function normalizeFingerprint(value) {
   return digest
 }
 export function verifyFingerprint(expected, output) {
-  const signers = [...output.matchAll(/Signer #\d+ certificate SHA-256 digest:\s*([a-fA-F0-9]+)/g)]
+  // build-tools <= 36 print "Signer #1 certificate ..."; build-tools 37 print "V3.0 Signer: certificate ..." instead.
+  const signers = [...output.matchAll(/(?:Signer #\d+|V\d+(?:\.\d+)? Signer(?: #\d+)?:) certificate SHA-256 digest:\s*([a-fA-F0-9]+)/g)]
   if (signers.length !== 1 || normalizeFingerprint(signers[0][1]) !== normalizeFingerprint(expected)) throw new Error('APK signing certificate does not match the stored release fingerprint')
 }
