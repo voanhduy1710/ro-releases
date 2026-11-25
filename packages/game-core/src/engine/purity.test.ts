@@ -18,7 +18,13 @@ const FORBIDDEN: [string, RegExp][] = [
   ['setInterval', /\bsetInterval\b/],
   ['performance.now', /\bperformance\s*\.\s*now\b/],
   ['an import of node:, fs or path', /\b(?:from|import)\s*\(?\s*['"](?:node:[^'"]*|fs|fs\/promises|path)['"]/],
-  ['require', /\brequire\s*\(/]
+  ['require', /\brequire\s*\(/],
+  ['Date()', /\bDate\s*\(/],
+  ['globalThis.crypto', /\bglobalThis\s*\.\s*crypto\b/],
+  ['crypto.getRandomValues or randomUUID', /\bcrypto\s*\.\s*(?:getRandomValues|randomUUID|subtle)\b/],
+  ['queueMicrotask', /\bqueueMicrotask\b/],
+  ['Intl', /\bIntl\b/],
+  ['an import of react', /\b(?:from|import)\s*\(?\s*['"]react(?:\/[^'"]*)?['"]/]
 ]
 
 const isExempt = (file: string): boolean =>
@@ -71,7 +77,13 @@ describe('game-core purity', () => {
       "import fs from 'fs'",
       "import { join } from 'path'",
       "const fs = await import('node:fs')",
-      "const fs = require('fs')"
+      "const fs = require('fs')",
+      'const s = Date()',
+      'const c = globalThis.crypto',
+      'const id = crypto.randomUUID()',
+      'queueMicrotask(run)',
+      "const f = new Intl.NumberFormat('en')",
+      "import { useState } from 'react'"
     ]
     for (const sample of samples) {
       expect(FORBIDDEN.some(([, pattern]) => pattern.test(sample)), sample).toBe(true)
