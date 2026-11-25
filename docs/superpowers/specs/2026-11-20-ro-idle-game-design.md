@@ -141,6 +141,11 @@ Unless a rule below says otherwise, the game follows Pre-Renewal rAthena behavio
 - Each character has an ordered list of skill rules with conditions, for example "Heal when an ally's HP is under
   50%", "Storm Gust when 3 or more monsters", "use a White Potion when own HP is under 30%". The first rule whose
   condition holds is used.
+- A skill rule may aim at the **tank**, the **front row** or the **back row** (owner decision, 2026-11-25). The tank
+  is the member the most monsters are going for; while no monster goes for anyone it is the first front-row member.
+  Rows are the reach split: a fighter whose reach is at most 3 cells (`frontLineMaxCells`) stands in front. A
+  support skill aimed at a row picks among the allies of that row; an attack aimed at a row goes at the party's
+  focus target if it stands in that row, else at the first monster of that row.
 - Monsters use their real skills from the reference.
 - The rule list exists from stage 3 in a small form (potion and basic skill rules) with the same interface that
   stage 5 extends, so nothing is rebuilt later. **(my call)**

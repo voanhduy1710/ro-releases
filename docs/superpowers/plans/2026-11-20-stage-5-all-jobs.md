@@ -707,7 +707,7 @@ Rules:
   `inCombo` (skill id), `targetCasting`, `partnerAvailable` (ensembles), `zoneAbsent` (skill id), `fightStart`,
   and `all` (a list of conditions that must all hold).
 - `RuleAction` of kind `skill` gains an optional `target: TargetSelector` — `'focus'` (default for attacks),
-  `'self'`, `'lowestHpAlly'`, `'deadAlly'`, `'allyWithoutStatus'`, `'tank'` (the member most monsters target),
+  `'self'`, `'lowestHpAlly'`, `'deadAlly'`, `'allyWithoutStatus'`, `'tank'` (the member most monsters target), [built as `RuleAction.pick` on the skill action, `fight/row-pick.ts`; definitions approved by the owner 2026-11-25, design 6.2]
   `'frontRow'`, `'backRow'`. A rule saved without it behaves as before.
 - Skill tree screen in RO's layout: learned level, max level, prerequisites, points left, "not in this version"
   with the skip reason, reset (free, design 6.1).
