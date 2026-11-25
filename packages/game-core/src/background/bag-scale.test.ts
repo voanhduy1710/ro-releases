@@ -157,6 +157,28 @@ describe('the bag scale is kept while the party carries the same bag (review L7)
     expect(watched.state.parties.p1?.background?.rates).toBeNull()
     expect(watched.state.parties.p1?.background?.bagScale).toBe(0.4)
   })
+
+  it('is cleared when a watched party fills its bag in town, so the background draws a new one for the new bag', () => {
+    const early = advance(midBag(), data, 5 * MINUTE, [])
+    const watched = advance(early.state, data, 1_000, ['p1'])
+    // Watched, the party is sent to town (a restock trip or a wipe ends there) and served blow by blow.
+    const party = watched.state.parties.p1!
+    const inTown: GameState = {
+      ...watched.state,
+      parties: { ...watched.state.parties, p1: { ...party, location: party.town, encounter: null, activity: { kind: 'restocking', doneAtMs: watched.state.clockMs + 1_000 } } }
+    }
+    expect(inTown.parties.p1?.background?.bagScale).toBe(0.4)
+    const served = advance(inTown, data, 2_000, ['p1'])
+    expect(served.events.some((e) => e.kind === 'restocked')).toBe(true)
+    expect(served.state.parties.p1?.background?.bagScale).toBeNull()
+    // Back in the background on its map it measures again and draws the new bag's own scale (not the old 0.4).
+    const back = advance(served.state, data, 30 * MINUTE, [])
+    const bg = back.state.parties.p1?.background
+    expect(bg?.rates).not.toBeNull()
+    const drawn = bg?.rates === null || bg?.rates === undefined ? null : drawBagScale(bg.rates, 0)
+    expect(bg?.bagScale ?? null).not.toBe(0.4)
+    if (drawn === null) expect(bg?.bagScale ?? null).toBeNull()
+  })
 })
 
 describe('replayRunOut with no fight open', () => {

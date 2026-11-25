@@ -134,6 +134,9 @@ export function serveInTown(run: Run, partyRun: PartyRun): void {
   const atMs = party.activity.doneAtMs
   healInTown(run, partyRun, atMs)
   const stock = restockParty(run.draft, run.data, party, townShops(run.data, party.location))
+  // The bag is filled again: a background party draws a new bag scale for it (review L7). Watched or not, every
+  // trip to town and every wipe ends here; in the background the scale was already cleared when the bag ran out.
+  if (party.background !== undefined && (party.background.bagScale ?? null) !== null) party.background = { ...party.background, bagScale: null }
   partyRun.events?.push({ kind: 'restocked', atMs, partyId: party.id, town: party.location, bought: stock.lines, zenySpent: stock.zenySpent })
 
   // A failed restock is always reported, with what is missing, even when the wipes hold wins below.
