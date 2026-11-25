@@ -12,6 +12,8 @@ import { ImportError } from './reference.ts'
 import type { Report } from './report.ts'
 
 const FILE = 'art-exclusions'
+/** NPC_SUMMONSLAVE: the one monster skill whose params name monsters. */
+const NPC_SUMMONSLAVE = 196
 
 /** The ids of the rows whose id and aegis name both match something the import made; the rest are reported. */
 function matched(rows: readonly RemovedRow[], have: Map<number, string>, kind: string, report: Report): Set<number> {
@@ -91,7 +93,7 @@ export function removeArtless(data: GameDataFiles, report: Report): GameDataFile
       ...set,
       skills: set.skills.flatMap((line) => {
         // A summon names the monsters it calls in `params`; it keeps the ones that are left, or goes when none is.
-        if (!line.params.some((p) => typeof p === 'number' && mobs.has(p))) return [line]
+        if (line.skillId !== NPC_SUMMONSLAVE || !line.params.some((p) => typeof p === 'number' && mobs.has(p))) return [line]
         const left = line.params.filter((p) => !(typeof p === 'number' && mobs.has(p)))
         return left.length === 0 ? [] : [{ ...line, params: left }]
       })

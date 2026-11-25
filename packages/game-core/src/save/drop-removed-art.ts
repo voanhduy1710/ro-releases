@@ -118,6 +118,28 @@ export function dropRemovedArt(raw: unknown): DropResult {
 
   let fights = 0
   let orders = 0
+  let background = 0
+  /** Counts of removed monsters and items are cleared from the background bookkeeping; rates that name any are thrown away (re-measured). */
+  const dropFromBackground = (bg: Json): boolean => {
+    let changed = false
+    const clearMobs = (rec: unknown): void => {
+      if (isObject(rec)) for (const k of Object.keys(rec)) if (removedMonster(Number(k))) (delete rec[k], (changed = true))
+    }
+    const clearItems = (rec: unknown): void => {
+      if (!isObject(rec)) return
+      for (const owner of Object.values(rec)) if (isObject(owner)) for (const k of Object.keys(owner)) if (removedItem(Number(k))) (delete owner[k], (changed = true))
+    }
+    clearMobs(bg.unrolledKills)
+    if (isObject(bg.carry)) (clearMobs(bg.carry.kills), clearItems(bg.carry.used))
+    const rates = bg.rates
+    if (isObject(rates)) {
+      const before = JSON.stringify([rates.killsPerHour, rates.usedPerHour])
+      clearMobs(rates.killsPerHour)
+      clearItems(rates.usedPerHour)
+      if (JSON.stringify([rates.killsPerHour, rates.usedPerHour]) !== before) (bg.rates = null, bg.stale = true)
+    }
+    return changed
+  }
   if (isObject(save.parties)) {
     for (const party of Object.values(save.parties)) {
       if (!isObject(party)) continue
@@ -127,6 +149,7 @@ export function dropRemovedArt(raw: unknown): DropResult {
         if (isObject(party.activity) && party.activity.kind === 'fighting') party.activity = { kind: 'fighting', nextEncounterAtMs: typeof save.clockMs === 'number' ? save.clockMs : 0 }
         fights++
       }
+      if (isObject(party.background) && dropFromBackground(party.background)) background++
       if (isObject(party.bossOrder) && typeof party.bossOrder.key === 'string' && removedMonster(Number(party.bossOrder.key.split(':').at(-1)))) {
         party.bossOrder = null
         orders++
@@ -135,6 +158,7 @@ export function dropRemovedArt(raw: unknown): DropResult {
   }
   note(fights, 'ended fights against a removed monster')
   note(orders, 'dropped boss hunts of a removed monster')
+  note(background, 'cleared removed monsters and items from party background rates')
 
   if (isObject(save.bosses)) {
     let n = 0

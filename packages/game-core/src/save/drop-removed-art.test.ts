@@ -164,3 +164,28 @@ describe('a fight against a removed monster', () => {
     expect(later.clockMs).toBeGreaterThan(parsed.state.clockMs)
   })
 })
+
+describe('party background bookkeeping', () => {
+  it('clears removed monsters and items, and throws away rates that name them', () => {
+    const raw = oldSave()
+    raw.parties = {
+      p1: {
+        id: 'p1',
+        encounter: null,
+        background: {
+          rates: { killsPerHour: { 1829: 3, 1002: 5 }, usedPerHour: {}, expPerHour: {} },
+          stale: false,
+          carry: { kills: { 1829: 0.5 }, used: { c1: { 6293: 1, [KEPT_ITEM]: 2 } }, exp: {}, zeny: 0, deaths: 0 },
+          unrolledKills: { 1829: 2, 1002: 1 }
+        }
+      }
+    }
+    const { value } = dropRemovedArt(raw) as { value: Record<string, any> }
+    const bg = value.parties.p1.background
+    expect(bg.rates).toBeNull()
+    expect(bg.stale).toBe(true)
+    expect(bg.unrolledKills).toEqual({ 1002: 1 })
+    expect(bg.carry.kills).toEqual({})
+    expect(bg.carry.used.c1).toEqual({ [KEPT_ITEM]: 2 })
+  })
+})
