@@ -170,7 +170,7 @@ export function advance(
 
   const run = openRun()
   for (;;) {
-    // The earliest party; `runs` is in id order, so of several due at the same moment the lowest id goes first.
+    // The earliest party; `runs` is in plain string order of the party ids (so 'p10' comes before 'p2'), and of several due at the same moment the first of them goes first.
     let first: PartyRun | undefined
     for (const candidate of runs) {
       if (candidate.dueAt <= stopAtMs && (first === undefined || candidate.dueAt < first.dueAt)) first = candidate

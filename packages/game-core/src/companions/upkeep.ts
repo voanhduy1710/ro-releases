@@ -80,7 +80,7 @@ function upkeepUpTo(
   return { state: run.draft.state, events, capped: cappedOwners.size > 0 }
 }
 
-/** The companions that have ticks, in the order ties are taken: by character id, then pet, homunculus, mercenary. */
+/** The companions that have ticks, in the order ties are taken: by character id in plain string order ('c10' before 'c2'), then pet, homunculus, mercenary. */
 function actorsOf(state: GameState): { characterId: string; actor: UpkeepActor }[] {
   const actors: { characterId: string; actor: UpkeepActor }[] = []
   const pets = petsOf(state)
