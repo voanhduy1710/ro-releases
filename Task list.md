@@ -1,5 +1,11 @@
 # Task list
 
+## 2026-11-25 - smoke-test exe + APK emulator (coordinator)
+
+- Exe: install, desktop:build, launch, create char, fight 1 min, quit, relaunch, save loads, devtools guard exit 3, screenshots, delete release if >500 MB
+- APK on emulator (no phone): install emulator + AVD, install parallel-claude app-release.apk, char, fight, background/reopen, Debug self-test, screenshots, report disk
+- Bugs: root cause, small fix with tests + commit, big ones report only
+
 ## 2026-11-25 — "next implementation batch on s5-fixes-merge" (coordinator)
 
 - ✅ Stage 5 screens leftovers — Tank / Front row / Back row aims a531e76 (✅ owner decision 2026-11-25: definitions approved as built — rows = reach split, tank = most monsters on it else first front-row member, enemy row pick = focus if in row else first in row; recorded in design 6.2); skill description text from the client's English skilldescript (Trinity.grf) via `pnpm assets:extract tables`, not committed 8d784d4; "Done while you were away" job changes in the away dialog bd93d74 (⚠️ no "Back into Party N" button: the party left is not recorded)
