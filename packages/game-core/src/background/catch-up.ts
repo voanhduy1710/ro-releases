@@ -64,12 +64,14 @@ export type PartySummary = {
 /**
  * The time away worked out (`elapsedMs`, whole ms) and, for every party there was at its start, its summary.
  * `bossesUp` (stage 6 Task 3): every boss that came back in the span, by key and exact game time, in time order;
- * left out when none did.
+ * left out when none did. `jobChanges` (stage 5 Task 13, "Done while you were away"): every job change or Rebirth
+ * that finished in the span, in time order; left out when none did.
  */
 export type CatchUpSummary = {
   elapsedMs: number
   parties: Record<PartyId, PartySummary>
   bossesUp?: { key: string; atMs: number }[]
+  jobChanges?: { characterId: CharacterId; job: string; atMs: number }[]
 }
 
 /** A catch-up under way: `state` is at `doneMs` of `totalMs`; `summary.elapsedMs` is the whole `totalMs`. */
@@ -138,6 +140,7 @@ function copySummary(summary: CatchUpSummary): CatchUpSummary {
   }
   const copy: CatchUpSummary = { elapsedMs: summary.elapsedMs, parties }
   if (summary.bossesUp !== undefined) copy.bossesUp = summary.bossesUp.map((up) => ({ ...up }))
+  if (summary.jobChanges !== undefined) copy.jobChanges = summary.jobChanges.map((change) => ({ ...change }))
   return copy
 }
 
@@ -197,6 +200,7 @@ function addEvents(summary: CatchUpSummary, before: GameState, events: readonly 
         ;(summary.bossesUp ??= []).push({ key: event.key, atMs: event.atMs })
         break
       case 'jobChanged': {
+        ;(summary.jobChanges ??= []).push({ characterId: event.characterId, job: event.job, atMs: event.atMs })
         const known = levelsOf(event.characterId)
         if (known === undefined) break
         known.job = 1

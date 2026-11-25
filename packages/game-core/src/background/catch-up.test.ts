@@ -122,6 +122,8 @@ describe('catchUp (contract A4, stage 4 Task 7)', () => {
       state = { ...state, characters: { ...state.characters, c1: { ...characterIn(state, 'c1'), jobChange: { toJob, readyAtMs: 40 * MINUTE } } } }
       const { state: after, summary } = catchUp(state, data, 2 * HOUR)
       expect(characterIn(after, 'c1').job).toBe(toJob)
+      // "Done while you were away" (stage 5 Task 13): the change, at its moment.
+      expect(summary.jobChanges).toEqual([{ characterId: 'c1', job: toJob, atMs: 40 * MINUTE }])
       // The state just before the change, at its moment.
       const atChange = characterIn(advance(state, data, 40 * MINUTE, [], { jobChangesHandled: true }).state, 'c1')
       const before = characterIn(state, 'c1')

@@ -73,6 +73,19 @@ describe('away summary dialog (stage 4 Task 7)', () => {
   })
 })
 
+describe('job changes done while away (stage 5 Task 13)', () => {
+  it('shows "Done while you were away" with the change, and no "No party gained anything"', () => {
+    const summary: CatchUpSummary = { elapsedMs: 3_600_000, parties: { p1: emptyPartySummary() }, jobChanges: [{ characterId: 'c2', job: 'Swordman', atMs: 1_000 }] }
+    runtime.store!.setState({ awaySummary: summary })
+    runtime.store!.getState().setAway({ awayMs: 3_600_000, coveredMs: 3_600_000, done: true })
+    render(<AwaySummary />)
+    const block = screen.getByTestId('away-job-changes')
+    expect(block.textContent).toContain('Done while you were away')
+    expect(block.textContent).toContain('Bob is now a Swordman')
+    expect(screen.queryByText('No party gained anything.')).toBeNull()
+  })
+})
+
 describe('a party with only job exp', () => {
   it('is listed, and "No party gained anything" is not said', () => {
     const p1 = { ...emptyPartySummary(), exp: { c1: { base: 0, job: 250 } } }

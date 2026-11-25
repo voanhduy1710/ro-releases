@@ -2,7 +2,7 @@ import { applyCommand, createNewGame, emptyPartySummary, type CatchUpSummary, ty
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
 import { readableMapName } from '../../data/map-name-table.ts'
-import { AWAY_TOP_DROPS, awaySummaryRows, topDrops } from './summary-text.ts'
+import { AWAY_TOP_DROPS, awayJobChangeLines, awaySummaryRows, topDrops } from './summary-text.ts'
 
 const data = getGameData()
 const placeName = (map: string): string => readableMapName(map) ?? map
@@ -76,5 +76,22 @@ describe('awaySummaryRows (stage 4 Task 7)', () => {
     for (let itemId = 501; itemId < 700; itemId++) if (data.item(itemId) !== undefined) many[itemId] = 1
     expect(Object.keys(many).length).toBeGreaterThan(AWAY_TOP_DROPS)
     expect(topDrops(many, data)).toHaveLength(AWAY_TOP_DROPS)
+  })
+})
+
+describe('awayJobChangeLines (stage 5 Task 13, "Done while you were away")', () => {
+  it('one line per finished change in order; a character with no party is said to be', () => {
+    const state = game()
+    const out: GameState = { ...state, characters: { c1: { ...state.characters.c1!, partyId: null }, c2: { ...state.characters.c2!, partyId: 'p2' } } }
+    const summary: CatchUpSummary = {
+      elapsedMs: 1,
+      parties: {},
+      jobChanges: [
+        { characterId: 'c1', job: 'Knight', atMs: 10 },
+        { characterId: 'c2', job: 'Novice_High', atMs: 20 }
+      ]
+    }
+    expect(awayJobChangeLines(summary, out, data)).toEqual(['Ann is now a Knight · not in a party yet', `Bob is reborn as a ${data.job('Novice_High')?.displayName}`])
+    expect(awayJobChangeLines({ elapsedMs: 1, parties: {} }, out, data)).toEqual([])
   })
 })

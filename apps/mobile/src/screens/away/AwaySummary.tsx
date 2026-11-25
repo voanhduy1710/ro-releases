@@ -7,7 +7,7 @@ import { Popup } from '../../ui/Popup.tsx'
 import { Scroller } from '../../ui/Scroller.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { colors } from '../../ui/theme.ts'
-import { awaySummaryRows, type AwayPartyRow } from './summary-text.ts'
+import { awayJobChangeLines, awaySummaryRows, type AwayPartyRow } from './summary-text.ts'
 
 /** Whether a party's row has anything to say: any exp (base or job, gained or lost), level, kill, drop, trip, death, zeny or alert. */
 export function didSomething(row: AwayPartyRow): boolean {
@@ -58,6 +58,10 @@ export function AwaySummary() {
     () => (done && summary !== null ? awaySummaryRows(summary, gameStore.getState().state, gameStore.getState().data, mapDisplayName) : []),
     [done, summary]
   )
+  const jobChanges = useMemo(
+    () => (done && summary !== null ? awayJobChangeLines(summary, gameStore.getState().state, gameStore.getState().data) : []),
+    [done, summary]
+  )
   if (away === null) return null
   const close = (): void => {
     if (away.done) gameStore.getState().setAway(null)
@@ -68,7 +72,20 @@ export function AwaySummary() {
       <Text>{awayText(away)}</Text>
       {done && summary !== null ? (
         <Scroller style={{ flexGrow: 0, flexShrink: 1, flexBasis: 'auto', maxHeight: 380, marginTop: 6 }}>
-          {busy.length === 0 ? (
+          {jobChanges.length > 0 ? (
+            <View testID="away-job-changes" style={{ paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+              <Text kind="heading">Done while you were away</Text>
+              {jobChanges.map((line, index) => (
+                <Text key={index} kind="small">
+                  {line}
+                </Text>
+              ))}
+              <Text kind="small" tone="muted">
+                Put them back into a party on the Party tab.
+              </Text>
+            </View>
+          ) : null}
+          {busy.length === 0 && jobChanges.length === 0 ? (
             <Text kind="small" tone="muted">
               No party gained anything.
             </Text>

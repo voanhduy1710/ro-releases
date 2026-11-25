@@ -1,4 +1,5 @@
 import type { CatchUpAlertKind, CatchUpSummary, CharacterId, GameData, GameState, LevelUpLine, PartyId, PartySummary } from '@ro-idle/game-core'
+import { REBIRTH_JOB } from '@ro-idle/game-core'
 import { alertSentence } from '../../notify/schedule.ts'
 
 /**
@@ -115,4 +116,18 @@ export function awaySummaryRows(summary: CatchUpSummary, state: GameState, data:
   return Object.keys(summary.parties)
     .sort()
     .map((partyId) => partyRow(partyId, summary.parties[partyId] as PartySummary, state, data, placeName))
+}
+
+/**
+ * "Done while you were away" (stage 5 Task 13 mockup): one line per job change or Rebirth that finished in the time
+ * away, in time order. A character still in no party (it left for the wait, `jobChangeAwayDuringWait`) is said to be.
+ */
+export function awayJobChangeLines(summary: CatchUpSummary, state: GameState, data: GameData): string[] {
+  return (summary.jobChanges ?? []).map((change) => {
+    const character = state.characters[change.characterId]
+    const name = character?.name ?? change.characterId
+    const job = data.job(change.job)?.displayName ?? change.job
+    const now = change.job === REBIRTH_JOB ? `${name} is reborn as a ${job}` : `${name} is now a ${job}`
+    return character?.partyId === null ? `${now} · not in a party yet` : now
+  })
 }
