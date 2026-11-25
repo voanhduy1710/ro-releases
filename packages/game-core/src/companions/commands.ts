@@ -3,6 +3,7 @@ import type { CommandResult } from '../engine/command-types.ts'
 import type { GameState } from '../state/types.ts'
 import type { CompanionCommand } from './command-types.ts'
 import { createHomunculus, evolveHomunculus } from './homunculus.ts'
+import { learnHomunculusSkill } from './homunculus-skills.ts'
 import { dismissMercenary, hireMercenary } from './mercenary.ts'
 import { assignPet, cancelTame, equipPetAccessory, orderTame } from './pets.ts'
 
@@ -25,5 +26,7 @@ export function applyCompanionCommand(state: GameState, data: GameData, command:
       return createHomunculus(state, data, command)
     case 'evolveHomunculus':
       return evolveHomunculus(state, data, command)
+    case 'learnHomunculusSkill':
+      return learnHomunculusSkill(state, data, command)
   }
 }

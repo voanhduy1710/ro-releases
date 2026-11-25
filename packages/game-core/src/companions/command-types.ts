@@ -41,3 +41,11 @@ export type CompanionCommand =
    * `intimacyTooLow`.
    */
   | { kind: 'evolveHomunculus'; characterId: CharacterId }
+  /**
+   * Raises one skill of the homunculus's tree by one level for one of its skill points (`hom_skillup`,
+   * homunculus.cpp:448-475). A skill not known yet must be available first: evolution and intimacy 910.00 for the
+   * 4th skill of each kind, the prerequisite levels for the 2nd and 3rd (homunculus_db.yml). Refused with
+   * `unknownCharacter`, or `rule`: `noHomunculus`, `homunculusDead`, `notInTree`, `maxLevel`, `needsEvolution`,
+   * `intimacyTooLow`, `levelTooLow`, `prerequisite`, `noSkillPoints`.
+   */
+  | { kind: 'learnHomunculusSkill'; characterId: CharacterId; skillId: number }

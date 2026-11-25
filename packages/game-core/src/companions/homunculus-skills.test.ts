@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest'
+import { loadTestData } from '../data/test-data.ts'
+import { applyCommand } from '../engine/commands.ts'
+import { homunculusRow, newHomunculus } from './homunculus.ts'
+import { LEARN_INTIMACY_SCALE, learnableHomunculusSkills } from './homunculus-skills.ts'
+import { gameWith, withCharacter } from './test-kit.ts'
+import type { Homunculus } from './types.ts'
+
+const data = loadTestData()
+const HEALING_TOUCH = 8001
+const URGENT_ESCAPE = 8002
+const BRAIN_SURGERY = 8003
+const MENTAL_CHARGE = 8004
+const CAPRICE = 8013
+
+function lif(change: Partial<Homunculus> = {}): Homunculus {
+  const row = homunculusRow(data, 'Lif')
+  if (row === undefined) throw new Error('no Lif')
+  return { ...newHomunculus(row, 0), ...change }
+}
+const owning = (h: Homunculus | null) => withCharacter(gameWith(data), 'c1', { job: 'Alchemist', baseLevel: 50, homunculus: h })
+const learn = (h: Homunculus | null, skillId: number) => applyCommand(owning(h), data, { kind: 'learnHomunculusSkill', characterId: 'c1', skillId })
+
+describe('learnHomunculusSkill (hom_skillup, homunculus.cpp:448-475; hom_calc_skilltree_sub, 319-358)', () => {
+  it('spends a point for one level of a skill of its tree', () => {
+    const result = learn(lif({ skillPoints: 2 }), HEALING_TOUCH)
+    expect(result.error).toBeNull()
+    expect(result.state.characters.c1?.homunculus).toMatchObject({ skills: { [HEALING_TOUCH]: 1 }, skillPoints: 1 })
+    const again = applyCommand(result.state, data, { kind: 'learnHomunculusSkill', characterId: 'c1', skillId: HEALING_TOUCH })
+    expect(again.state.characters.c1?.homunculus).toMatchObject({ skills: { [HEALING_TOUCH]: 2 }, skillPoints: 0 })
+  })
+
+  it('is refused without a skill point', () => {
+    expect(learn(lif({ skillPoints: 0 }), HEALING_TOUCH).error).toMatchObject({ kind: 'rule', rule: 'noSkillPoints' })
+  })
+
+  it('is refused before the prerequisite: Urgent Escape needs Healing Touch 3, Brain Surgery needs it at 5 (homunculus_db.yml:113-124)', () => {
+    expect(learn(lif({ skillPoints: 5, skills: { [HEALING_TOUCH]: 2 } }), URGENT_ESCAPE).error).toMatchObject({ rule: 'prerequisite' })
+    expect(learn(lif({ skillPoints: 5, skills: { [HEALING_TOUCH]: 3 } }), URGENT_ESCAPE).error).toBeNull()
+    expect(learn(lif({ skillPoints: 5, skills: { [HEALING_TOUCH]: 4 } }), BRAIN_SURGERY).error).toMatchObject({ rule: 'prerequisite' })
+    expect(learn(lif({ skillPoints: 5, skills: { [HEALING_TOUCH]: 5 } }), BRAIN_SURGERY).error).toBeNull()
+  })
+
+  it('refuses the 4th skill before evolution, then below intimacy 910.00 (91,000), and learns it at 910.00 evolved', () => {
+    expect(learn(lif({ skillPoints: 5, intimacy: 100_000 }), MENTAL_CHARGE).error).toMatchObject({ rule: 'needsEvolution' })
+    // RequiredIntimacy 910 is kept times 100 (homunculus.cpp:1926) and compared with `<` (homunculus.cpp:337).
+    expect(LEARN_INTIMACY_SCALE).toBe(100)
+    expect(learn(lif({ skillPoints: 5, evolved: true, intimacy: 90_999 }), MENTAL_CHARGE).error).toMatchObject({ rule: 'intimacyTooLow' })
+    const ok = learn(lif({ skillPoints: 5, evolved: true, intimacy: 91_000 }), MENTAL_CHARGE)
+    expect(ok.error).toBeNull()
+    expect(ok.state.characters.c1?.homunculus?.skills).toEqual({ [MENTAL_CHARGE]: 1 })
+  })
+
+  it('a skill once known is raised without the tree checks again (hom_skillup reads only the known skill)', () => {
+    const known = lif({ skillPoints: 1, evolved: true, intimacy: 1000, skills: { [MENTAL_CHARGE]: 1 } })
+    expect(learn(known, MENTAL_CHARGE).state.characters.c1?.homunculus?.skills).toEqual({ [MENTAL_CHARGE]: 2 })
+  })
+
+  it('stops at the tree maximum and refuses a skill of another kind', () => {
+    expect(learn(lif({ skillPoints: 1, skills: { [HEALING_TOUCH]: 5 } }), HEALING_TOUCH).error).toMatchObject({ rule: 'maxLevel' })
+    expect(learn(lif({ skillPoints: 1 }), CAPRICE).error).toMatchObject({ rule: 'notInTree' })
+  })
+
+  it('is refused with no homunculus, a dead one or an unknown character', () => {
+    expect(learn(null, HEALING_TOUCH).error).toMatchObject({ rule: 'noHomunculus' })
+    expect(learn(lif({ skillPoints: 1, alive: false }), HEALING_TOUCH).error).toMatchObject({ rule: 'homunculusDead' })
+    expect(applyCommand(owning(lif()), data, { kind: 'learnHomunculusSkill', characterId: 'nobody', skillId: HEALING_TOUCH }).error).toMatchObject({ kind: 'unknownCharacter' })
+  })
+
+  it('lists the tree with what blocks each skill', () => {
+    const rows = learnableHomunculusSkills(lif({ skillPoints: 1, skills: { [HEALING_TOUCH]: 3 } }), data)
+    expect(rows.map((row) => [row.skillId, row.level, row.maxLevel, row.problem])).toEqual([
+      [HEALING_TOUCH, 3, 5, null],
+      [URGENT_ESCAPE, 0, 5, null],
+      [BRAIN_SURGERY, 0, 5, 'prerequisite'],
+      [MENTAL_CHARGE, 0, 3, 'needsEvolution']
+    ])
+  })
+})

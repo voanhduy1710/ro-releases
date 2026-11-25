@@ -159,6 +159,7 @@ function dispatch(state: GameState, data: GameData, command: Command): CommandRe
     case 'dismissMercenary':
     case 'createHomunculus':
     case 'evolveHomunculus':
+    case 'learnHomunculusSkill':
       return applyCompanionCommand(state, data, command)
     default:
       return refuse(state, { kind: 'unknownCommand', message: `There is no command "${String(kind)}".` })
