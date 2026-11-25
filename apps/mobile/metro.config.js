@@ -1,5 +1,6 @@
 const { getDefaultConfig } = require('expo/metro-config')
 const { limitCache } = require('./plugins/limited-cache.js')
+const { limitReadFile } = require('./plugins/limited-read-file.js')
 
 // Expo's default config already knows a pnpm workspace: it watches the repo root and follows the links to
 // @ro-idle/game-core and @ro-idle/game-data, which are bundled straight from their TypeScript sources.
@@ -8,5 +9,6 @@ if (process.platform === 'win32') {
   // The whole sprite manifest's cache reads fan out concurrently (>9,000 modules). Bound I/O on Windows.
   config.cacheStores = config.cacheStores.map((store) => limitCache(store))
   config.maxWorkers = 2
+  limitReadFile()
 }
 module.exports = config
