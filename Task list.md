@@ -4,7 +4,7 @@
 
 - Exe: install, desktop:build, launch, create char, fight 1 min, quit, relaunch, save loads, devtools guard exit 3, screenshots, delete release if >500 MB
 - APK on emulator (no phone): install emulator + AVD, install parallel-claude app-release.apk, char, fight, background/reopen, Debug self-test, screenshots, report disk
-- Bugs: root cause, small fix with tests + commit, big ones report only
+- ✅ Bugs: none found in code (emulator-only SoLoader crash on the unpatched arm64-only APK, not an app bug)
 
 ## 2026-11-25 — "next implementation batch on s5-fixes-merge" (coordinator)
 
