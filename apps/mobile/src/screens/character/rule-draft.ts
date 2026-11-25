@@ -13,8 +13,12 @@ import {
 /** How the conditions of a rule combine: every one must hold, or one is enough. */
 export type GroupMode = 'all' | 'any'
 
-/** Whom a skill goes at, as the editor offers it. `default` leaves it to the engine. */
-export type Aim = 'default' | 'self' | 'enemy' | 'ally'
+/**
+ * Whom a skill goes at, as the editor offers it. `default` leaves it to the engine. `tank`, `frontRow` and `backRow`
+ * are the rule's `pick` (game-core fight/row-pick.ts): the tank is an ally; a row is allies for a support skill and
+ * monsters for an attack (`RuleDraft.rowAt`).
+ */
+export type Aim = 'default' | 'self' | 'enemy' | 'ally' | 'tank' | 'frontRow' | 'backRow'
 
 /**
  * The rule being built or edited: its conditions as a flat list (none means "always"), how they combine, and every
@@ -30,6 +34,8 @@ export interface RuleDraft {
   skillId: number | null
   level: number
   aim: Aim
+  /** For a row aim: whether the row is of allies or of monsters (set with the aim, from the skill's own aims). */
+  rowAt?: 'ally' | 'enemy'
   itemId: number | null
   /** The loaded item rule's target, kept while the same item stays chosen (the editor has no picker for it). */
   itemTarget?: { itemId: number; target: 'self' | 'ally' }
@@ -105,7 +111,8 @@ export function draftOf(rule: SkillRule): RuleDraft {
   if (then.kind === 'skill') {
     draft.skillId = then.skillId
     draft.level = then.level
-    draft.aim = then.target ?? 'default'
+    draft.aim = then.pick === undefined ? (then.target ?? 'default') : then.pick
+    if (then.pick === 'frontRow' || then.pick === 'backRow') draft.rowAt = then.target === 'enemy' ? 'enemy' : 'ally'
     if (then.selectedSkillId !== undefined) draft.selectedSkill = { skillId: then.skillId, selectedSkillId: then.selectedSkillId }
   }
   if (then.kind === 'item') {
@@ -142,13 +149,28 @@ export function buildRule(draft: RuleDraft, id: string): { rule: SkillRule } | {
         kind: 'skill',
         skillId: draft.skillId,
         level: Math.max(1, draft.level),
-        ...(draft.aim === 'default' ? {} : { target: draft.aim }),
+        ...aimFields(draft),
         ...(draft.selectedSkill?.skillId === draft.skillId ? { selectedSkillId: draft.selectedSkill.selectedSkillId } : {})
       }
       break
   }
   const when = draftCondition(draft)
   return { rule: draft.enabled === undefined ? { id, when, then } : { id, enabled: draft.enabled, when, then } }
+}
+
+/** The action's `target` and `pick` for the draft's aim. */
+function aimFields(draft: RuleDraft): { target?: 'self' | 'enemy' | 'ally'; pick?: 'tank' | 'frontRow' | 'backRow' } {
+  switch (draft.aim) {
+    case 'default':
+      return {}
+    case 'tank':
+      return { target: 'ally', pick: 'tank' }
+    case 'frontRow':
+    case 'backRow':
+      return { target: draft.rowAt ?? 'ally', pick: draft.aim }
+    default:
+      return { target: draft.aim }
+  }
 }
 
 /** A new condition of this kind with its usual value, ready to be adjusted. */
@@ -227,16 +249,19 @@ export interface SkillChoice {
   aims: Aim[]
 }
 
-/** Whom a skill can be aimed at, from its target type: attacks at the enemy, self skills at oneself, support at either. */
+/**
+ * Whom a skill can be aimed at, from its target type: attacks at the enemy or a row of monsters, self skills at
+ * oneself, support at anyone, the tank or a row of allies.
+ */
 export function skillAims(targetType: string): Aim[] {
   switch (targetType) {
     case 'Attack':
     case 'Ground':
-      return ['enemy']
+      return ['enemy', 'frontRow', 'backRow']
     case 'Self':
       return ['self']
     case 'Support':
-      return ['self', 'ally', 'enemy']
+      return ['self', 'ally', 'enemy', 'tank', 'frontRow', 'backRow']
     default:
       return ['self']
   }

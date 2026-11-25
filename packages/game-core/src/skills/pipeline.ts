@@ -12,6 +12,7 @@ import { onCastStart, onMonsterHit } from '../fight/monster-target.ts'
 import { endStatuses,refit,startStatus } from '../fight/status-changes.ts'
 import { hasArrived } from '../fight/focus.ts'
 import { isOnPlayerSide, pickTarget } from '../fight/targeting.ts'
+import { enemyPicked } from '../fight/row-pick.ts'
 import type { FightStep } from '../fight/world.ts'
 import type { Character, Combatant, CombatantStatus, Encounter, RuleAction,PendingCast } from '../state/types.ts'
 import { SKILL } from './ids.ts'
@@ -301,7 +302,7 @@ export function skillProblem(
     try{return handler.usableOn?.(caster,ally,enc,level,action.selectedSkillId,data)===false?'wrongTarget':null}
     catch{onFailure?.(skill.id);return 'handlerFailed'}
   }
-  const target = castTarget ?? pickTarget(enc, caster, data, isArea(skill,level))
+  const target = castTarget ?? enemyTarget(enc, caster, action, data, isArea(skill,level))
   if (target === null) return 'noTarget'
   if(!canBeTargeted(enc,caster,target,(skillLevel(skill.splashArea,level) ?? 0)!==0 || skill.unit!==null,data)) return 'noTarget'
   if(handler.usableOn!==undefined){
@@ -323,7 +324,7 @@ export function beginSkill(step: FightStep, caster: Combatant, character: Charac
     return
   }
   const aim = aimOf(skill, action)
-  const targetId = aim === 'self' ? caster.id : aim === 'ally' ? (allyId ?? caster.id) : (pickTarget(step.enc, caster,step.data,isArea(skill,action.level))?.id ?? caster.id)
+  const targetId = aim === 'self' ? caster.id : aim === 'ally' ? (allyId ?? caster.id) : (enemyTarget(step.enc, caster, action, step.data, isArea(skill,action.level))?.id ?? caster.id)
   const castMs = castMsOf(caster, skill, action.level)
   const cast:PendingCast = { skillId: skill.id, level: action.level, targetId, startedAtMs: step.atMs, defenseReduction:skill.castDefenseReduction,...(action.selectedSkillId===undefined?{}:{selectedSkillId:action.selectedSkillId}) }
   runSkillHandler(step,skill.id,()=>visitStatusHandlers(caster,(handler,status,name)=>handler.onCastStart?.({step,self:caster,status,name},skill)))
@@ -461,6 +462,11 @@ function landSkill(
 }
 
 // --- What handlers build their effects from -----------------------------------------------------------------------
+
+/** The monster a skill aimed at the enemy goes at: the usual target, or one of the row the rule picks (fight/row-pick.ts). */
+function enemyTarget(enc: Encounter, caster: Combatant, action: SkillAction, data: GameData, area: boolean): Combatant | null {
+  return enemyPicked(action.pick, enc, caster, area, data, () => pickTarget(enc, caster, data, area))
+}
 
 function isArea(skill:Skill,level:number):boolean {return (skillLevel(skill.splashArea,level) ?? 0)!==0 || skill.unit!==null}
 

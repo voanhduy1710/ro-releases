@@ -84,7 +84,7 @@ describe('picker choices', () => {
     const names = skillChoices(swordman, data).map((choice) => choice.name)
     expect(names).toContain('Bash')
     expect(names).not.toContain('Sword Mastery')
-    expect(skillChoices(swordman, data).find((choice) => choice.name === 'Bash')).toMatchObject({ learned: 4, aims: ['enemy'] })
+    expect(skillChoices(swordman, data).find((choice) => choice.name === 'Bash')).toMatchObject({ learned: 4, aims: ['enemy', 'frontRow', 'backRow'] })
   })
 
   it('offers healing items the character carries and buffs its skills give', () => {
@@ -184,5 +184,28 @@ describe('copying a rule list (owner: same job line only; missing skills arrive 
     expect(copiedRules(priest, acolyte).map((one) => one.enabled)).toEqual([false, false])
     const full = copiedRules(priest, { ...acolyte, skills: { [SKILL.AL_HEAL]: 10, [SKILL.SM_BASH]: 10 } })
     expect(full).toEqual(priest.skillRules)
+  })
+})
+
+describe('Tank / Front row / Back row aims (stage 5 Task 13)', () => {
+  const heal = (pick: 'tank' | 'frontRow' | 'backRow', target: 'ally' | 'enemy' = 'ally'): SkillRule => ({
+    id: 'r1',
+    when: { kind: 'always' },
+    then: { kind: 'skill', skillId: SKILL.AL_HEAL, level: 10, target, pick }
+  })
+  it('a loaded pick survives an edit and a row keeps its side', () => {
+    for (const original of [heal('tank'), heal('frontRow'), heal('backRow', 'enemy')]) expect(buildRule(draftOf(original), 'r1')).toEqual({ rule: original })
+    expect(draftOf(heal('backRow', 'enemy'))).toMatchObject({ aim: 'backRow', rowAt: 'enemy' })
+  })
+  it('the row chip and the rule line name the pick', () => {
+    expect(aimText(heal('tank'), data)).toBe('tank')
+    expect(aimText(heal('frontRow'), data)).toBe('front row')
+    expect(ruleText(heal('backRow', 'enemy'), data)).toContain("on the back row's monsters")
+    expect(ruleText(heal('tank'), data)).toContain('on the tank')
+  })
+  it('the engine accepts a rule the editor builds with a pick', () => {
+    const built = buildRule({ ...newDraft(), action: 'skill', skillId: SKILL.AL_HEAL, level: 1, aim: 'frontRow', rowAt: 'ally' }, 'r1')
+    expect(built).toEqual({ rule: { id: 'r1', when: { kind: 'always' }, then: { kind: 'skill', skillId: SKILL.AL_HEAL, level: 1, target: 'ally', pick: 'frontRow' } } })
+    expect(applyCommand(made, data, { kind: 'setSkillRules', characterId: 'c1', rules: [(built as { rule: SkillRule }).rule] }).error).toBeNull()
   })
 })

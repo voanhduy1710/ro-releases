@@ -4,6 +4,7 @@ import type { Draft } from '../engine/draft.ts'
 import { playerFighter } from '../engine/fighter.ts'
 import { grantedSkillLevel } from '../equipment/bonus-set.ts'
 import type { GameEvent } from '../fight/events.ts'
+import { allyPicked } from '../fight/row-pick.ts'
 import { aimedAction, allyFor, allyFound, ruleHolds } from '../rules/skill-rules.ts'
 import { SKILL } from '../skills/ids.ts'
 import { afterCastDelayMs, aimOf, castMsOf, MIN_SKILL_DELAY_MS, skillCost } from '../skills/pipeline.ts'
@@ -85,9 +86,11 @@ function castOnce(
   const aim = aimOf(skill, action)
   if (aim === 'enemy') return false
   // null: the rule's ally conditions hold, but no single ally meets them all; cast nothing (review N1).
-  const found = allyFound(rule.when, scene, undefined, caster, data)
+  // A Tank / row pick limits the allies as in a fight (fight/row-pick.ts); between fights the tank is the front row's first.
+  const picked = (ally: Combatant): boolean => aim !== 'ally' || allyPicked(action.pick, ally, scene)
+  const found = allyFound(rule.when, scene, picked, caster, data)
   if (found === null) return false
-  const targetId = aim === 'self' ? casterId : allyFor(action, found, scene, data)
+  const targetId = aim === 'self' ? casterId : allyFor(action, found, scene, data, picked)
   const target = fighters.find((fighter) => fighter.id === targetId)
   if (target === undefined || buffed.has(target.id)) return false
   if (handlerRefuses(action.skillId, caster, target)) return false

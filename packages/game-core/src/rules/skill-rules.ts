@@ -1,6 +1,7 @@
 import type { Item } from '@ro-idle/game-data'
 import type { GameData } from '../data/game-data.ts'
 import { hasArrived } from '../fight/focus.ts'
+import { allyPicked } from '../fight/row-pick.ts'
 import { isUsableItem, itemHealing } from '../items/consumables.ts'
 import { revivePercent } from '../items/revive.ts'
 import type { Rng } from '../rng.ts'
@@ -65,7 +66,8 @@ export type RuleChoice = { action: RuleAction; allyId: string | null }
  * without an ally condition goes at the living ally with the lowest HP share (a reviving item: the first dead one).
  * The character itself is one of its allies, except for a skill that cannot target its user (`NoTargetSelf`:
  * Devotion, Providence, Suffragium...), and an ally the skill's handler refuses (`usableOn`: a Crusader for
- * Providence, a level gap above 15 for Devotion) is passed over (`allyFits`).
+ * Providence, a level gap above 15 for Devotion) or the rule's `pick` leaves out (not the tank, another row) is
+ * passed over (`allyFits`).
  */
 export function chooseTurn(
   character: Character,
@@ -100,9 +102,14 @@ export function allyFits(action: RuleAction, caster: Combatant, data: GameData, 
   if (action.kind !== 'skill' || action.target !== 'ally') return ANY_ALLY
   const noSelf = data.skill(action.skillId)?.flags.includes('NoTargetSelf') ?? false
   const usableOn = skillHandler(action.skillId)?.usableOn
-  if (!noSelf && usableOn === undefined) return ANY_ALLY
+  // A self skill aimed at an ally still goes at its user (`aimOf`), so the pick means nothing there.
+  const pick = data.skill(action.skillId)?.targetType === 'Self' ? undefined : action.pick
+  if (!noSelf && usableOn === undefined && pick === undefined) return ANY_ALLY
   const enc = encounter ?? undefined
-  return (ally) => !(noSelf && ally.id === caster.id) && (usableOn === undefined || handlerAllows(() => usableOn(caster, ally, enc, action.level, action.selectedSkillId, data)))
+  return (ally) =>
+    !(noSelf && ally.id === caster.id) &&
+    allyPicked(pick, ally, encounter) &&
+    (usableOn === undefined || handlerAllows(() => usableOn(caster, ally, enc, action.level, action.selectedSkillId, data)))
 }
 
 /** A throwing `usableOn` lets the ally through: `skillProblem` then meets the throw and disables the skill once. */
@@ -323,7 +330,14 @@ export function copySkillRule(rule: SkillRule): SkillRule {
   const then = rule.then
   const action: RuleAction =
     then.kind === 'skill'
-      ? { kind: 'skill', skillId: then.skillId, level: then.level, ...(then.target === undefined ? {} : { target: then.target }), ...(then.selectedSkillId === undefined ? {} : { selectedSkillId: then.selectedSkillId }) }
+      ? {
+          kind: 'skill',
+          skillId: then.skillId,
+          level: then.level,
+          ...(then.target === undefined ? {} : { target: then.target }),
+          ...(then.selectedSkillId === undefined ? {} : { selectedSkillId: then.selectedSkillId }),
+          ...(then.pick === undefined ? {} : { pick: then.pick })
+        }
       : then.kind === 'item'
         ? { kind: 'item', itemId: then.itemId, ...(then.target === undefined ? {} : { target: then.target }) }
         : { kind: then.kind }
@@ -364,6 +378,13 @@ export function skillRulesProblem(rules: unknown): string | null {
         if(then?.selectedSkillId!==undefined&&!whole(then.selectedSkillId))return `${at} must select a whole skill id.`
         if (then?.target !== undefined && then.target !== 'self' && then.target !== 'enemy' && then.target !== 'ally') {
           return `${at}: the target is self, ally or enemy.`
+        }
+        if (then?.pick !== undefined) {
+          if (then.pick !== 'tank' && then.pick !== 'frontRow' && then.pick !== 'backRow') return `${at}: the pick is tank, frontRow or backRow.`
+          // The tank is an ally; a row is of allies or of monsters, so the aim must say which.
+          if (then.pick === 'tank' ? then.target !== 'ally' : then.target !== 'ally' && then.target !== 'enemy') {
+            return `${at}: a ${then.pick} pick needs ${then.pick === 'tank' ? 'an ally' : 'an ally or enemy'} target.`
+          }
         }
         break
       default:

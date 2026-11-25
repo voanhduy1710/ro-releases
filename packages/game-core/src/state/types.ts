@@ -227,6 +227,14 @@ export type RuleCondition =
   /** An ally in the fight is dead; the ally aimed at is the first such in the party's order. */
   | { kind: 'allyDead' }
 
+/**
+ * Which ally or monster a skill rule picks (stage 5 Task 13, `fight/row-pick.ts`); left out, the usual one.
+ * `tank`: the member the most monsters go for (an ally aim only). `frontRow` / `backRow`: an ally aim picks among
+ * the members of that row, an enemy aim goes at a monster of that row. A self aim ignores it. `tank` needs
+ * `target: 'ally'`, a row `target: 'ally'` or `'enemy'` (`skillRulesProblem`).
+ */
+export type RulePick = 'tank' | 'frontRow' | 'backRow'
+
 export type RuleAction =
   /**
    * Use a learned skill at `level` (its learned level or lower). `target` is whom to aim it at; left out, attack
@@ -234,7 +242,7 @@ export type RuleAction =
    * itself. Naming `enemy` for Heal uses it against Undead; `ally` (stage 4) aims it at the ally the rule's
    * condition found, else at the living ally with the lowest HP share.
    */
-  | { kind: 'skill'; skillId: number; level: number; target?: 'self' | 'enemy' | 'ally'; selectedSkillId?: number }
+  | { kind: 'skill'; skillId: number; level: number; target?: 'self' | 'enemy' | 'ally'; selectedSkillId?: number; pick?: RulePick }
   /**
    * Use one carried item. `target` (stage 4): left out, a reviving item (Yggdrasil Leaf) goes at a dead ally and
    * everything else at the character itself.

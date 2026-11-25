@@ -76,7 +76,18 @@ export function actionText(then: RuleAction, data: GameData): string {
     case 'skill': {
       const skill = data.skill(then.skillId)
       const level = skill !== undefined && then.level < skill.maxLevel ? ` Lv ${then.level}` : ''
-      const aim = then.target === 'enemy' ? ' on the enemy' : then.target === 'self' ? ' on self' : then.target === 'ally' ? ' on an ally' : ''
+      const aim =
+        then.pick === 'tank'
+          ? ' on the tank'
+          : then.pick !== undefined
+            ? ` on the ${then.pick === 'frontRow' ? 'front' : 'back'} row${then.target === 'enemy' ? "'s monsters" : ''}`
+            : then.target === 'enemy'
+              ? ' on the enemy'
+              : then.target === 'self'
+                ? ' on self'
+                : then.target === 'ally'
+                  ? ' on an ally'
+                  : ''
       return `use ${skill?.name ?? `skill ${then.skillId}`}${level}${aim}`
     }
   }
@@ -133,10 +144,16 @@ export function aimText(rule: SkillRule, data: GameData): string | null {
   const then = aimedAction(rule, data)
   if (then.kind === 'item') return then.target === 'ally' ? 'ally' : 'self'
   if (then.kind !== 'skill') return null
-  const target = then.target ?? (data.skill(then.skillId)?.targetType === 'Attack' || data.skill(then.skillId)?.targetType === 'Ground' ? 'enemy' : 'self')
+  const target = aimTarget(then, data)
+  if (then.pick !== undefined && target !== 'self') return then.pick === 'tank' ? 'tank' : then.pick === 'frontRow' ? 'front row' : 'back row'
   if (target === 'enemy') return 'focus'
   if (target === 'self') return 'self'
   return allyAimText(rule.when, data, then.skillId)
+}
+
+function aimTarget(then: Extract<RuleAction, { kind: 'skill' }>, data: GameData): 'self' | 'enemy' | 'ally' {
+  const type = data.skill(then.skillId)?.targetType
+  return then.target ?? (type === 'Attack' || type === 'Ground' ? 'enemy' : 'self')
 }
 
 /**

@@ -54,8 +54,13 @@ export function RuleEditor({ character, draft, onChange, number, problem, onSubm
   const aims: { key: Aim; label: string }[] = [
     { key: 'self', label: 'Self' },
     { key: 'ally', label: allyLabel.charAt(0).toUpperCase() + allyLabel.slice(1) },
-    { key: 'enemy', label: 'Focus target' }
+    { key: 'tank', label: 'Tank (most monsters on it)' },
+    { key: 'enemy', label: 'Focus target' },
+    { key: 'frontRow', label: 'Front row' },
+    { key: 'backRow', label: 'Back row' }
   ]
+  /** A row is of allies for a skill that can go at an ally, else of monsters. */
+  const rowAt: 'ally' | 'enemy' = skill?.aims.includes('ally') === true ? 'ally' : 'enemy'
 
   return (
     <ScrollView style={{ maxHeight: Math.max(320, height * 0.72) }} keyboardShouldPersistTaps="handled" testID="rule-editor">
@@ -133,7 +138,7 @@ export function RuleEditor({ character, draft, onChange, number, problem, onSubm
                     label={one.label}
                     selected={aim === one.key}
                     disabled={!skill.aims.includes(one.key)}
-                    onPress={() => set({ aim: one.key === usualAim ? 'default' : one.key })}
+                    onPress={() => set(one.key === 'frontRow' || one.key === 'backRow' ? { aim: one.key, rowAt } : { aim: one.key === usualAim ? 'default' : one.key })}
                     minWidth={64}
                     testID={`aim-${one.key}`}
                   />
