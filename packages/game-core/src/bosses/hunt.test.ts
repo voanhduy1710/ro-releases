@@ -114,13 +114,27 @@ describe('huntBoss and cancelBossHunt (stage 6 Task 3)', () => {
     expect(kinds(start, { kind: 'huntBoss', partyId: 'p1', key: 'abbey03:1873', auto: false })).toBe('unknownBoss')
     expect(kinds(start, { kind: 'huntBoss', partyId: 'p1', key: 'prt_fild08:1002', auto: false })).toBe('unknownBoss')
     expect(kinds(start, { kind: 'huntBoss', partyId: 'p1', key: PHREEONI_KEY, auto: 'yes' as unknown as boolean })).toBe('invalidInput')
-    const two = play(start, data, { kind: 'createParty', name: 'Second' }, { kind: 'huntBoss', partyId: 'p1', key: PHREEONI_KEY, auto: false })
+    const two = play(start, data, { kind: 'createParty', name: 'Second' }, { kind: 'createCharacter', name: 'Other', gender: 'Male', hair: { style: 1, color: 1 } }, { kind: 'assignToParty', characterId: 'c2', partyId: 'p2' }, { kind: 'huntBoss', partyId: 'p1', key: PHREEONI_KEY, auto: false })
     const second = Object.keys(two.parties).find((id) => id !== 'p1') as string
     const refused = applyCommand(two, data, { kind: 'huntBoss', partyId: second, key: PHREEONI_KEY, auto: false })
     expect(refused.error).toMatchObject({ kind: 'rule', rule: 'bossHunted' })
     expect(refused.state).toBe(two)
     expect(kinds(start, { kind: 'cancelBossHunt', partyId: 'p9' })).toBe('unknownParty')
     expect(applyCommand(start, data, { kind: 'cancelBossHunt', partyId: 'p1' }).error).toMatchObject({ kind: 'rule', rule: 'notHunting' })
+  })
+
+  it('refuses an empty party for huntBoss (F9), and the real party can still hunt', () => {
+    const made = play(start, data, { kind: 'createParty', name: 'Empty' })
+    const refused = applyCommand(made, data, { kind: 'huntBoss', partyId: 'p2', key: PHREEONI_KEY, auto: false })
+    expect(refused.error).toMatchObject({ kind: 'rule', rule: 'emptyParty' })
+    expect(refused.state).toBe(made)
+    expect(applyCommand(made, data, { kind: 'huntBoss', partyId: 'p1', key: PHREEONI_KEY, auto: false }).error).toBeNull()
+  })
+
+  it('clears the boss order when the last member leaves the party (F9)', () => {
+    const hunting = play(start, data, { kind: 'huntBoss', partyId: 'p1', key: PHREEONI_KEY, auto: false }, { kind: 'assignToParty', characterId: 'c1', partyId: null })
+    expect(party(hunting).members).toEqual([])
+    expect(bossOrderOf(party(hunting))).toBeNull()
   })
 
   it('sent again for the same boss only changes auto; cancelBossHunt sends it back to the map it came from', () => {

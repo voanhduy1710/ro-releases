@@ -55,7 +55,7 @@ function withoutEncounter(draft: Draft, data: GameData, party: Party): Party {
 
 /**
  * Stores a party that just lost `characterId`. Its fight is given up; a party left with no member does nothing:
- * idle, standing on the map it had reached.
+ * idle, standing on the map it had reached, with no boss hunt (it would lock the boss from other parties).
  */
 export function putPartyWithout(draft: Draft, data: GameData, party: Party, characterId: string): void {
   const ended = withoutEncounter(draft, data, party)
@@ -64,7 +64,7 @@ export function putPartyWithout(draft: Draft, data: GameData, party: Party, char
     putParty(draft, { ...ended, members })
     return
   }
-  putParty(draft, { ...ended, members, location: placeOf(party, draft.state.clockMs), activity: { kind: 'idle' }, encounter: null })
+  putParty(draft, { ...ended, members, location: placeOf(party, draft.state.clockMs), activity: { kind: 'idle' }, encounter: null, bossOrder: null })
 }
 
 export function createParty(state: GameState, command: CreateParty): CommandResult {

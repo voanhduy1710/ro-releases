@@ -208,6 +208,7 @@ function unknownParty(state: GameState, partyId: unknown): CommandResult {
 export function huntBoss(state: GameState, data: GameData, command: Extract<Command, { kind: 'huntBoss' }>): CommandResult {
   const party = partyOf(state, command.partyId)
   if (party === undefined) return unknownParty(state, command.partyId)
+  if (party.members.length === 0) return refuse(state, { kind: 'rule', rule: 'emptyParty', message: `${party.name} has no members.` })
   const key: unknown = command.key
   const spawn = typeof key === 'string' ? bossSpawns(data).get(key) : undefined
   if (spawn === undefined) {
