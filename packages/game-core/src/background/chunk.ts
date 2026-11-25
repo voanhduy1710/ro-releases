@@ -139,7 +139,7 @@ export function chunkEnd(state: GameState, data: GameData, party: Party, bg: Par
     const homExp = rates.homunculusExpPerHour?.[id]
     if (homExp !== undefined) end = Math.min(end, timeToReach(homunculusExpToNext(character, data), bg.carry.homunculusExp?.[id] ?? 0, homExp, startMs))
     const homDeaths = homunculusDeathsPerMs(character, bg)
-    if (homDeaths > 0) end = Math.min(end, startMs + Math.max(1, Math.floor(1 / homDeaths)))
+    if (homDeaths > 0) end = Math.min(end, startMs + Math.max(HOMUNCULUS_MIN_CHUNK_MS, Math.floor(1 / homDeaths)))
     const used = rates.usedPerHour[id] ?? {}
     for (const key of Object.keys(used)) {
       const itemId = Number(key)
@@ -179,15 +179,23 @@ export function drawWipe(bg: PartyBackground, rates: PartyRates, startMs: number
 }
 
 /**
+ * Review of the F3 fix: the shortest chunk a homunculus's chance of dying makes, and the least time out its evidence
+ * is read over, so that evidence of a homunculus out for a few ms (or a damaged save) cannot cut the time into
+ * ms-long chunks. A homunculus that dies within its first second out is then seen to live about a second.
+ */
+const HOMUNCULUS_MIN_CHUNK_MS = 1_000
+const HOMUNCULUS_MIN_OUT_MS = 1_000
+
+/**
  * Final review F3: expected deaths per ms of the character's homunculus while it is out, from the pooled evidence
- * (`deaths ÷ outMs`, the deaths including the wear of `homunculusWear`, background/measure.ts); 0 with none out or none
- * seen.
+ * (`deaths ÷ outMs`, the deaths including the wear of `homunculusWear`, background/measure.ts; `outMs` at least
+ * `HOMUNCULUS_MIN_OUT_MS`); 0 with none out or none seen.
  */
 function homunculusDeathsPerMs(character: Character, bg: PartyBackground): number {
   const h = character.homunculus ?? null
   const evidence = bg.homunculusEvidence?.[character.id]
   if (character.hp <= 0 || h === null || !h.alive || evidence === undefined || !(evidence.outMs > 0)) return 0
-  return evidence.deaths / evidence.outMs
+  return evidence.deaths / Math.max(evidence.outMs, HOMUNCULUS_MIN_OUT_MS)
 }
 
 /**

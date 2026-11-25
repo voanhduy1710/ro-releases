@@ -5,9 +5,12 @@ import { loadTestData } from '../data/test-data.ts'
 import { advance } from '../engine/advance.ts'
 import { addCharacter, debugGame, farmAt, KNIGHT } from '../engine/test-kit.ts'
 import type { Character, GameState } from '../state/types.ts'
+import type { GameEvent } from '../fight/events.ts'
 import { advanceByRates } from './apply.ts'
+import { chunkEnd } from './chunk.ts'
 import { measureRates } from './measure.ts'
 import { backgroundProblem } from './shape.ts'
+import { potionSwordman } from './test-kit.ts'
 
 /**
  * Final review F3: a homunculus earns its exp while its party is unwatched or offline, from the measured rates
@@ -141,4 +144,179 @@ describe('homunculus exp drift: rates against blow by blow, 2 hours', () => {
       expect(Math.abs(blowDown - ratesDown)).toBeLessThanOrEqual(seeds / 5)
     }, 600_000)
   }
+})
+
+/** The state with party p1's background record changed. */
+function withBackground(state: GameState, change: (bg: NonNullable<GameState['parties'][string]['background']>) => object): GameState {
+  const party = state.parties.p1
+  if (party?.background === undefined) throw new Error('no background record')
+  return { ...state, parties: { ...state.parties, p1: { ...party, background: { ...party.background, ...change(party.background) } } } }
+}
+
+/** Minute by minute in the background (the same result as one call): the first minute at whose end the homunculus is down, or null. */
+function firstDownMinute(start: GameState, minutes: number): { minute: number | null; state: GameState } {
+  let state = start
+  for (let minute = 1; minute <= minutes; minute++) {
+    state = advance(state, data, 60_000, [], { collectEvents: false }).state
+    if (state.characters.c1?.homunculus?.alive !== true) return { minute, state }
+  }
+  return { minute: null, state }
+}
+
+describe('homunculus by rates: review of 194ac10', () => {
+  it('item 1: a call ending exactly where the homunculus reaches its next level (and is healed) gives what one call gives, several seeds', () => {
+    const table = data.homunculus.expTable.exp
+    let hits = 0
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const fresh = knightWithLif(seed)
+      const h = fresh.characters.c1?.homunculus
+      if (h == null) throw new Error('no homunculus')
+      // Wounded, so the heal at `exp == next` (gainHomunculusExp) shows in the record.
+      const start = withCharacter(fresh, 'c1', { homunculus: { ...h, hp: 1 } })
+      const target = table[0] ?? 0
+      const at = (t: number): GameState => advance(start, data, t, [], { collectEvents: false }).state
+      // The first moment its exp reaches `next` of level 1.
+      let lo = 1
+      let hi = 30 * 60_000
+      if (homTotal(at(hi).characters.c1) < target) continue
+      while (lo < hi) {
+        const mid = Math.floor((lo + hi) / 2)
+        if (homTotal(at(mid).characters.c1) >= target) hi = mid
+        else lo = mid + 1
+      }
+      const split = at(lo)
+      const hs = split.characters.c1?.homunculus
+      if (hs?.level !== 1 || hs.exp !== target || !hs.alive) continue
+      hits++
+      const rest = 10 * 60_000
+      const twice = advance(split, data, rest, [], { collectEvents: false }).state
+      const once = advance(start, data, lo + rest, [], { collectEvents: false }).state
+      expect(twice).toEqual(once)
+    }
+    expect(hits).toBeGreaterThanOrEqual(2)
+  }, 300_000)
+
+  it('items 2 and 6: tiny or tampered homunculus evidence never makes chunks shorter than a second', () => {
+    const state = advance(knightWithLif(), data, 60_000, [], { collectEvents: false }).state
+    const party = state.parties.p1!
+    const bg = party.background!
+    expect(state.characters.c1?.homunculus?.alive).toBe(true)
+    for (const evidence of [{ outMs: 1, deaths: 1 }, { outMs: 500, deaths: 3 }, { outMs: 1, deaths: 1_000_000 }]) {
+      const tampered = { ...bg, homunculusEvidence: { c1: evidence } }
+      expect(backgroundProblem(tampered, 'bg')).toBeNull()
+      expect(chunkEnd(state, data, party, tampered, bg.rates!, state.clockMs) - state.clockMs).toBeGreaterThanOrEqual(1_000)
+    }
+    expect(backgroundProblem({ ...bg, homunculusEvidence: { c1: { outMs: 1_000, deaths: 2_000_000 } } }, 'bg')).toContain('homunculusEvidence')
+  })
+
+  it('item 4: a homunculus dying by rates makes the rates stale; they are measured again without it', () => {
+    let checked = 0
+    for (const seed of [1, 2, 3, 4]) {
+      const { minute, state } = firstDownMinute(knightWithLif(seed), 120)
+      if (minute === null) continue
+      const bg = state.parties.p1?.background
+      expect(bg?.stale).toBe(true)
+      const measures = bg?.measures ?? 0
+      const later = advance(state, data, HOUR, [], { collectEvents: false }).state.parties.p1?.background
+      expect(later?.measures).toBeGreaterThan(measures)
+      // Down and no town trip (the Knight drinks nothing): the new rates have no homunculus in them.
+      expect(later?.rates?.homunculusExpPerHour?.c1).toBeUndefined()
+      checked++
+    }
+    expect(checked).toBeGreaterThanOrEqual(2)
+  }, 300_000)
+
+  it('items 7 and 8: a homunculus down stands up only at a town service; it is then measured, earns exp, and is not measured over and over', () => {
+    let revived = 0
+    for (const seed of [1, 2, 3]) {
+      const base = potionSwordman(data, 'pay_dun00', 30, 30, seed)
+      const down = withCharacter(base, 'c1', { homunculus: { ...newHomunculus(lif(), 0), alive: false, hp: 0 } })
+      // Its sample: down at the start; no entry unless the sample's town trip brought it back onto the map.
+      const sample = measureRates(down, data, 'p1')
+      if (sample.homunculusExpPerHour?.c1 === undefined) expect(sample.homunculusSample?.c1).toBeUndefined()
+      let state = down
+      let wasAlive = false
+      let standsAt: number | null = null
+      for (let minute = 1; minute <= 120; minute++) {
+        const step = advance(state, data, 60_000, [], {})
+        const alive = step.state.characters.c1?.homunculus?.alive === true
+        if (alive && !wasAlive) {
+          expect(step.events.some((event: GameEvent) => event.kind === 'restocked')).toBe(true)
+          revived++
+          standsAt ??= minute
+        }
+        wasAlive = alive
+        state = step.state
+      }
+      expect(state.parties.p1?.background?.measures ?? 0).toBeLessThan(60)
+      if (standsAt !== null) expect(homTotal(state.characters.c1)).toBeGreaterThan(0)
+    }
+    expect(revived).toBeGreaterThan(0)
+  }, 300_000)
+
+  it('item 8: a wipe and a homunculus death at the same chunk end both happen', () => {
+    const state = advance(knightWithLif(), data, 60_000, [], { collectEvents: false }).state
+    expect(state.characters.c1?.homunculus?.alive).toBe(true)
+    const chunk = state.parties.p1?.background?.chunk
+    if (chunk == null) throw new Error('no chunk')
+    const endMs = state.clockMs + 1_000
+    const both = withBackground(state, () => ({ chunk: { ...chunk, paidToMs: state.clockMs, endMs, wipeAtMs: endMs, homunculusDeath: { ownerId: 'c1', atMs: endMs } } }))
+    expect(backgroundProblem(both.parties.p1?.background, 'bg')).toBeNull()
+    const after = advance(both, data, 2_000, [], {})
+    expect(after.events.some((event) => event.kind === 'partyWiped')).toBe(true)
+    expect(after.state.characters.c1?.homunculus?.alive).toBe(false)
+    expect(after.state.characters.c1?.hp).toBe(0)
+  })
+
+  it('item 8: the shape of chunk.homunculusDeath', () => {
+    const state = advance(knightWithLif(), data, 60_000, [], { collectEvents: false }).state
+    const bg = state.parties.p1!.background!
+    const chunk = bg.chunk!
+    expect(backgroundProblem({ ...bg, chunk: { ...chunk, homunculusDeath: { ownerId: 'c1', atMs: chunk.endMs } } }, 'bg')).toBeNull()
+    expect(backgroundProblem({ ...bg, chunk: { ...chunk, homunculusDeath: { ownerId: 'c1', atMs: chunk.endMs - 1 } } }, 'bg')).toContain('homunculusDeath')
+    expect(backgroundProblem({ ...bg, chunk: { ...chunk, homunculusDeath: { ownerId: 5, atMs: chunk.endMs } } }, 'bg')).toContain('homunculusDeath')
+    expect(backgroundProblem({ ...bg, chunk: { ...chunk, homunculusDeath: null } }, 'bg')).toContain('homunculusDeath')
+  })
+
+  it('item 8: a homunculus at level 99 gains nothing by rates (its exp stays 0)', () => {
+    const start = knightWithLif()
+    const top = { ...start.characters.c1!.homunculus!, level: 99, exp: 0 }
+    const after = advanceByRates(withCharacter(start, 'c1', { homunculus: top }), data, 'p1', HOUR).state
+    expect(after.characters.c1?.homunculus?.level).toBe(99)
+    expect(after.characters.c1?.homunculus?.exp).toBe(0)
+  })
+
+  it('item 8: the state given is not changed (copy on write)', () => {
+    const start = advance(knightWithLif(), data, 60_000, [], { collectEvents: false }).state
+    const copy = structuredClone(start)
+    advanceByRates(start, data, 'p1', HOUR)
+    advance(start, data, HOUR, [])
+    expect(start).toEqual(copy)
+  })
+
+  it('item 8: when the homunculus first dies, by rates against blow by blow, 30 seeds', () => {
+    const SEEDS = 30
+    let blow = 0
+    let rates = 0
+    let blowSeen = 0
+    let ratesSeen = 0
+    for (let seed = 1; seed <= SEEDS; seed++) {
+      const start = knightWithLif(seed)
+      const watched = advance(start, data, 2 * HOUR).events.find((event) => event.kind === 'death' && event.id === 'c1:hom')
+      if (watched !== undefined) {
+        blow += Math.ceil((watched.atMs - start.clockMs) / 60_000)
+        blowSeen++
+      }
+      const byRates = firstDownMinute(start, 120).minute
+      if (byRates !== null) {
+        rates += byRates
+        ratesSeen++
+      }
+    }
+    const blowMean = blow / blowSeen
+    const ratesMean = rates / ratesSeen
+    console.log(`homunculus first death: blow ${blowMean.toFixed(1)} min (${blowSeen} of ${SEEDS}) | rates ${ratesMean.toFixed(1)} min (${ratesSeen} of ${SEEDS})`)
+    expect(Math.abs(blowSeen - ratesSeen)).toBeLessThanOrEqual(SEEDS / 5)
+    expect(Math.abs(ratesMean - blowMean) / blowMean).toBeLessThan(0.5)
+  }, 600_000)
 })

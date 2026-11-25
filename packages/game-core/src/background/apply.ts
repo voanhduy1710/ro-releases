@@ -471,6 +471,10 @@ function startChunk(run: Run, partyRun: PartyRun, startMs: number): void {
       },
       ...pooledHomunculusEvidence(bg, rates)
     }
+    // Review of the F3 fix: a homunculus out now that the new sample still has no rate for gets 0, so that these
+    // rates are measured once for it, never at every chunk (`lacksHomunculusExp`).
+    const filled = withHomunculusEntries(run, party, rates)
+    if (filled !== rates) bg = { ...bg, rates: filled }
   }
   const rates = bg.rates
   if (rates === null) return
@@ -507,6 +511,18 @@ function lacksHomunculusExp(run: Run, party: Party, rates: NonNullable<PartyBack
   })
 }
 
+/** `rates` with a 0 homunculus exp for every member that `lacksHomunculusExp` would measure again for (the same object when none). */
+function withHomunculusEntries(run: Run, party: Party, rates: NonNullable<PartyBackground['rates']>): NonNullable<PartyBackground['rates']> {
+  let entries: Record<CharacterId, number> | null = null
+  for (const id of party.members) {
+    const member = run.draft.state.characters[id]
+    if (member === undefined || member.hp <= 0 || member.homunculus?.alive !== true || rates.homunculusExpPerHour?.[id] !== undefined) continue
+    entries ??= { ...(rates.homunculusExpPerHour ?? {}) }
+    entries[id] = 0
+  }
+  return entries === null ? rates : { ...rates, homunculusExpPerHour: entries }
+}
+
 /** Final review F3: the background's homunculus evidence with a new sample's added (nothing when it has none). */
 function pooledHomunculusEvidence(bg: PartyBackground, rates: NonNullable<PartyBackground['rates']>): Pick<PartyBackground, 'homunculusEvidence'> {
   const sample = rates.homunculusSample
@@ -514,7 +530,8 @@ function pooledHomunculusEvidence(bg: PartyBackground, rates: NonNullable<PartyB
   const pooled = { ...(bg.homunculusEvidence ?? {}) }
   for (const [id, seen] of Object.entries(sample)) {
     const held = pooled[id] ?? { outMs: 0, deaths: 0 }
-    pooled[id] = { outMs: held.outMs + seen.outMs, deaths: held.deaths + seen.deaths }
+    // Within the bounds of the save's shape check (background/shape.ts).
+    pooled[id] = { outMs: Math.min(Number.MAX_SAFE_INTEGER, held.outMs + seen.outMs), deaths: Math.min(tuning.maxCountPerHour, held.deaths + seen.deaths) }
   }
   return { homunculusEvidence: pooled }
 }
@@ -522,9 +539,9 @@ function pooledHomunculusEvidence(bg: PartyBackground, rates: NonNullable<PartyB
 /**
  * Final review F3: the homunculus of `ownerId` dies by rates at `atMs`, as one dying in a watched fight does
  * (`companionDied`, companions/combatant.ts): its hunger ticks due up to then are worked out first, and it is down
- * (no HP) until its owner's next town service.
+ * (no HP) until its owner's next town service. True when it died (it was out).
  */
-function homunculusDiesByRates(run: Run, ownerId: CharacterId, atMs: number): void {
+function homunculusDiesByRates(run: Run, ownerId: CharacterId, atMs: number): boolean {
   const upkeep: UpkeepRun = { draft: run.draft, data: run.data, toMs: atMs, events: null }
   const actor = homunculusActor(ownerId)
   for (let guard = 0; guard < tuning.maxUpkeepEventsPerCall; guard++) {
@@ -534,8 +551,9 @@ function homunculusDiesByRates(run: Run, ownerId: CharacterId, atMs: number): vo
   }
   const owner = run.draft.state.characters[ownerId]
   const h = owner?.homunculus ?? null
-  if (owner === undefined || h === null || !h.alive) return
+  if (owner === undefined || h === null || !h.alive) return false
   putCharacter(run.draft, { ...owner, homunculus: { ...h, alive: false, hp: 0 } })
+  return true
 }
 
 /** Exp of one track gained from `before` to `after` (levels counted; below 0 for a loss). */
@@ -728,10 +746,12 @@ function finishChunk(run: Run, partyRun: PartyRun): void {
     }
   }
   const death = chunk.homunculusDeath
-  if (death !== undefined && death.atMs === endMs) homunculusDiesByRates(run, death.ownerId, endMs)
+  // Review of the F3 fix: the party fights weaker without its homunculus, as a watched one loses its damage: the
+  // rates measured with it are stale from then on.
+  const homunculusDied = death !== undefined && death.atMs === endMs && homunculusDiesByRates(run, death.ownerId, endMs)
   const wiped = chunk.wipeAtMs !== null && endMs === chunk.wipeAtMs
   if (!wiped) countWipeFreeFight(party, Math.round((endMs - chunk.startMs) * rates.fightShare))
-  party.background = { ...backgroundOf(party), stale: before.stale || levelled || ranOutUnlisted || stood }
+  party.background = { ...backgroundOf(party), stale: before.stale || levelled || ranOutUnlisted || stood || homunculusDied }
 
   // The chunk's `backgroundProgress` event comes once what ended it was acted on, so it holds the wipe's deaths or
   // the trip to town it led to (stage 4 Task 7).

@@ -136,7 +136,7 @@ export function backgroundProblem(background: unknown, path: string): string | n
     numbers(carry.kills, `${path}.carry.kills`, 0, CARRY) ??
     nested(carry.used, `${path}.carry.used`, 0, CARRY) ??
     numbers(background.unrolledKills, `${path}.unrolledKills`, 0, tuning.maxUnrolledKills, true) ??
-    (background.homunculusEvidence === undefined ? null : homunculusEvidenceProblem(background.homunculusEvidence, `${path}.homunculusEvidence`, Number.MAX_SAFE_INTEGER, Number.MAX_VALUE)) ??
+    (background.homunculusEvidence === undefined ? null : homunculusEvidenceProblem(background.homunculusEvidence, `${path}.homunculusEvidence`, Number.MAX_SAFE_INTEGER, tuning.maxCountPerHour)) ??
     ratesProblem(background.rates, `${path}.rates`) ??
     chunkProblem(background.chunk, `${path}.chunk`)
   if (problem !== null) return problem
