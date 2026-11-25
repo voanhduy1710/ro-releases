@@ -1,5 +1,7 @@
 import type { GameData } from '../data/game-data.ts'
 import { withFullCompanions } from '../companions/combatant.ts'
+import { homunculusMaxPools } from '../companions/homunculus.ts'
+import { homunculusFighterId } from '../companions/ids.ts'
 import { withFullHpSp } from '../derive/hp-sp.ts'
 import { openDraft } from '../engine/draft.ts'
 import { worldOver } from '../engine/fight-world.ts'
@@ -162,6 +164,21 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
   let trips = 0
   let standsAfterMs: number | null = null
   let stopAt = atMs
+  // Final review F3: time on the map each homunculus was out (alive, its owner standing), and its deaths.
+  const homOutMs: Record<CharacterId, number> = {}
+  const homDeaths: Record<CharacterId, number> = {}
+  const homOut = (id: CharacterId): boolean => {
+    const owner = draft.state.characters[id]
+    const h = owner?.homunculus ?? null
+    return owner !== undefined && owner.hp > 0 && h !== null && h.alive
+  }
+  // Out as the sample began: such a homunculus has a rate even when the sample spent no time on the map (else the
+  // background would measure again at every chunk, apply.ts `lacksHomunculusExp`).
+  const outAtStart = new Set(party.members.filter(homOut))
+  const countHomOut = (ms: number): void => {
+    if (!(ms > 0)) return
+    for (const id of party.members) if (homOut(id)) homOutMs[id] = (homOutMs[id] ?? 0) + ms
+  }
   for (;;) {
     const party = partyRun.party
     const due = dueAtOf(party)
@@ -173,17 +190,23 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
       break
     }
     if (onMap && onMapMs + (due - lastMs) >= tuning.measureMaxSimMs) {
+      countHomOut(tuning.measureMaxSimMs - onMapMs)
       stopAt = lastMs + (tuning.measureMaxSimMs - onMapMs)
       onMapMs = tuning.measureMaxSimMs
       break
     }
-    if (onMap) onMapMs += due - lastMs
+    if (onMap) {
+      onMapMs += due - lastMs
+      countHomOut(due - lastMs)
+    }
     lastMs = due
     const enc = party.encounter
     const streak = party.wipeStreak
     ranOutNow = false
     branchNow = false
+    const homAlive = party.members.filter((id) => draft.state.characters[id]?.homunculus?.alive === true)
     doNext(run, partyRun)
+    for (const id of homAlive) if (draft.state.characters[id]?.homunculus?.alive !== true) homDeaths[id] = (homDeaths[id] ?? 0) + 1
     const after = partyRun.party
     if (branchNow && !replayed) {
       // The bag of this cycle is down to its last part: from this very moment the party's life up to the end of the
@@ -248,6 +271,20 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
       job: perHour(totalExp(after, 'job', data) - totalExp(before, 'job', data))
     }
   }
+  // Final review F3: the exp each homunculus gained (it never loses exp) and its deaths, per hour it was out.
+  let homunculusExpPerHour: Record<CharacterId, number> | undefined
+  let homunculusSample: Record<CharacterId, { outMs: number; deaths: number }> | undefined
+  for (const [id, before] of Object.entries(start)) {
+    const outMs = Math.round(homOutMs[id] ?? 0)
+    if (!(outMs >= 1) && !outAtStart.has(id)) continue
+    const after = draft.state.characters[id] ?? before
+    const gained = Math.max(0, homunculusTotalExp(after, data) - homunculusTotalExp(before, data))
+    // Within the bounds of the save's shape check (background/shape.ts), however short the time out.
+    ;(homunculusExpPerHour ??= {})[id] = gained === 0 || !(outMs >= 1) ? 0 : Math.min(tuning.maxExpPerHour, (gained * HOUR_MS) / outMs)
+    if (!(outMs >= 1)) continue
+    const died = (homDeaths[id] ?? 0) + homunculusWear(after, partyRun.party.encounter)
+    ;(homunculusSample ??= {})[id] = { outMs, deaths: Math.min(tuning.maxCountPerHour, died) }
+  }
   const usedPerHour: Record<CharacterId, Record<number, number>> = {}
   for (const [id, items] of Object.entries(used)) {
     const own: Record<number, number> = {}
@@ -260,6 +297,7 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     sampleMs,
     killsPerHour,
     expPerHour,
+    ...(homunculusExpPerHour === undefined ? {} : { homunculusExpPerHour, homunculusSample: homunculusSample ?? {} }),
     usedPerHour,
     zenyPerHour: -perHour(zenySpent) + 0,
     deathsPerHour: perHour(Math.max(0, deaths - wipeDeaths)),
@@ -373,5 +411,30 @@ export function totalExp(character: Character, kind: 'base' | 'job', data: GameD
   const level = kind === 'base' ? character.baseLevel : character.jobLevel
   let sum = kind === 'base' ? character.baseExp : character.jobExp
   for (let below = 1; below < level; below++) sum += table[below - 1] ?? 0
+  return sum
+}
+
+/**
+ * Final review F3: how near to dying the homunculus is at the end of the sample, as part of a death: the share of its
+ * maximum HP it has lost (its HP in the fight still open, else its record's), 0 when it is down. A sample is a few
+ * minutes long; a homunculus that is hit hard but did not happen to die in it then still counts as likely to.
+ */
+function homunculusWear(owner: Character, enc: Party['encounter']): number {
+  const h = owner.homunculus ?? null
+  if (h === null || !h.alive) return 0
+  const { maxHp } = homunculusMaxPools(h)
+  if (!(maxHp > 0)) return 0
+  const fighter = enc?.players.find((player) => player.id === homunculusFighterId(owner.id))
+  const hp = Math.min(maxHp, Math.max(0, fighter === undefined ? h.hp : fighter.hp))
+  return (maxHp - hp) / maxHp
+}
+
+/** All the exp a character's homunculus has gathered: the exp of every level below its own plus its bar (0 with none). */
+export function homunculusTotalExp(character: Character, data: GameData): number {
+  const h = character.homunculus ?? null
+  if (h === null) return 0
+  const table = data.homunculus.expTable.exp
+  let sum = h.exp
+  for (let below = 1; below < h.level; below++) sum += table[below - 1] ?? 0
   return sum
 }

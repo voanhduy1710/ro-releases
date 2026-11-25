@@ -48,7 +48,11 @@ export const SEED_PURPOSE = {
   wipe: 0x77697065,
   finishFight: 0x66696768,
   runOut: 0x72756e6f,
-  bag: 0x62616773
+  bag: 0x62616773,
+  /** Final review F3: the level-up rolls of a homunculus paid by rates. */
+  homunculus: 0x686f6d75,
+  /** Final review F3: the draw of a homunculus death in a chunk. */
+  homunculusDeath: 0x686f6d64
 } as const
 
 /** The seed of one use of a background party's random source: its own seed, its id, the moment and the purpose. */
@@ -87,10 +91,12 @@ export function withoutRates(party: Party): Party {
   const bg = party.background
   if (bg === undefined) return party
   const evidence = bg.wipeEvidence
-  const noEvidenceYet = evidence.wipes === 0 && evidence.sampledFightMs === 0 && evidence.runOuts === 0 && evidence.runOutWipes === 0
+  const noEvidenceYet = evidence.wipes === 0 && evidence.sampledFightMs === 0 && evidence.runOuts === 0 && evidence.runOutWipes === 0 && bg.homunculusEvidence === undefined
   if (bg.rates === null && bg.chunk === null && bg.anchorMs === null && (bg.bagScale ?? null) === null && noEvidenceYet) return party
   const carry = bg.chunk !== null && bg.rates !== null ? carryAt(bg.carry, bg.rates, bg.chunk, bg.chunk.paidToMs, bagScaleOf(bg)) : bg.carry
-  return { ...party, background: { ...bg, rates: null, stale: false, chunk: null, carry, anchorMs: null, wipeEvidence: noEvidence(), bagScale: null } }
+  // Final review F3: the homunculi's evidence goes with the wipes'.
+  const { homunculusEvidence: _thrown, ...kept } = bg
+  return { ...party, background: { ...kept, rates: null, stale: false, chunk: null, carry, anchorMs: null, wipeEvidence: noEvidence(), bagScale: null } }
 }
 
 /**

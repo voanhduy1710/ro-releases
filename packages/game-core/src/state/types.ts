@@ -322,6 +322,21 @@ export type PartyRates = {
   killsPerHour: Record<number, number>
   /** Exp each member gained, net of what its deaths cost (the deaths of the sample's wipes included; it may be below 0). */
   expPerHour: Record<CharacterId, ExpPair>
+  /**
+   * Final review F3: exp each homunculus gained in the sample (0 or more), by its owner's id, per hour that it was
+   * alive and out on the map with its owner standing: paid to it while it is so in the background (background/apply.ts).
+   * An entry for every homunculus that was out in the sample; left out when none was (the record is then as before
+   * it), and in saves from before it. A homunculus alive in the background with no entry has its rates measured again
+   * at the next chunk.
+   */
+  homunculusExpPerHour?: Record<CharacterId, number>
+  /**
+   * Final review F3: for each key of `homunculusExpPerHour`, the sample's time on the map that homunculus was out and
+   * its deaths in it, plus its wear at the sample's end (the share of its max HP lost, background/measure.ts
+   * `homunculusWear`: a sample lasts a few minutes, and one hit hard that happened not to die in it would otherwise
+   * count as never dying). They are pooled into `PartyBackground.homunculusEvidence`, from which it dies in the background.
+   */
+  homunculusSample?: Record<CharacterId, HomunculusEvidence>
   /** Carried items each member used (really taken out of what it carried in the sample): item id to amount. */
   usedPerHour: Record<CharacterId, Record<number, number>>
   /**
@@ -375,6 +390,11 @@ export type RateChunk = {
    * when none was drawn. Kept in the state, so the draw does not depend on how the time is cut into calls.
    */
   wipeAtMs: number | null
+  /**
+   * Final review F3: the homunculus death drawn for this chunk when it began (background/chunk.ts
+   * `drawHomunculusDeath`), whose moment is then its `endMs`; left out when none was drawn.
+   */
+  homunculusDeath?: { ownerId: CharacterId; atMs: number }
 }
 
 /** The wipes of a party's samples since its rates were last thrown away by a command, pooled. */
@@ -388,9 +408,14 @@ export type WipeEvidence = {
   runOutWipes: number
 }
 
+/** Final review F3: time on the map a homunculus was out (alive, its owner standing, whole ms) and its deaths in it (a number, 0 or more). */
+export type HomunculusEvidence = { outMs: number; deaths: number }
+
 /** The fractions not yet paid out (at the start of the open chunk, or now when none is open). */
 export type RateCarry = {
   exp: Record<CharacterId, ExpPair>
+  /** Final review F3: the homunculi's exp fractions, by owner id (left out when none, and in saves from before it). */
+  homunculusExp?: Record<CharacterId, number>
   kills: Record<number, number>
   used: Record<CharacterId, Record<number, number>>
   zeny: number
@@ -412,6 +437,12 @@ export type PartyBackground = {
   anchorMs: number | null
   /** The wipes of its samples, from which its chance of a wipe in the background is drawn (background/chunk.ts). */
   wipeEvidence: WipeEvidence
+  /**
+   * Final review F3: the homunculi's `PartyRates.homunculusSample`s pooled, by owner id, as `wipeEvidence` is (and
+   * thrown away with it): each dies in the background at `deaths ÷ outMs` per ms it is out (background/chunk.ts),
+   * drawn per chunk as wipes are, and stays down until its owner's next town service, as in a watched fight. Left out when no sample had a homunculus out, and in saves from before it.
+   */
+  homunculusEvidence?: Record<CharacterId, HomunculusEvidence>
   /** The party's own random seed for its samples, wipe draws and drop rolls, fixed when the record is made. */
   seed: number
   /** How many times its rates were measured (for tests and the time-away budget). */

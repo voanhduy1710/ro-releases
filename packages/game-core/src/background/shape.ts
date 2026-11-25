@@ -72,8 +72,21 @@ function ratesProblem(rates: unknown, path: string): string | null {
   return (
     numbers(rates.killsPerHour, `${path}.killsPerHour`, 0, count) ??
     pairs(rates.expPerHour, `${path}.expPerHour`, -exp, exp) ??
+    (rates.homunculusExpPerHour === undefined ? null : numbers(rates.homunculusExpPerHour, `${path}.homunculusExpPerHour`, 0, exp)) ??
+    (rates.homunculusSample === undefined ? null : homunculusEvidenceProblem(rates.homunculusSample, `${path}.homunculusSample`, rates.sampleMs as number, count)) ??
     nested(rates.usedPerHour, `${path}.usedPerHour`, 0, count)
   )
+}
+
+/** Final review F3: owner id to a whole `outMs` (1 to `maxOutMs`) and `deaths` (a number from 0 to `maxDeaths`). */
+function homunculusEvidenceProblem(record: unknown, path: string, maxOutMs: number, maxDeaths: number): string | null {
+  if (!isObject(record)) return `${path}: expected an object`
+  for (const [key, value] of Object.entries(record)) {
+    if (!isObject(value) || !isWholeMs(value.outMs) || value.outMs < 1 || value.outMs > maxOutMs || !isNumber(value.deaths) || value.deaths < 0 || value.deaths > maxDeaths) {
+      return `${path}.${key}: expected whole outMs from 1 to ${maxOutMs} and deaths from 0 to ${maxDeaths}`
+    }
+  }
+  return null
 }
 
 function chunkProblem(chunk: unknown, path: string): string | null {
@@ -90,6 +103,10 @@ function chunkProblem(chunk: unknown, path: string): string | null {
   }
   const wipeAtMs = chunk.wipeAtMs
   if (wipeAtMs !== null && (!isWholeMs(wipeAtMs) || wipeAtMs !== endMs)) return `${path}.wipeAtMs: expected null or endMs`
+  const death = chunk.homunculusDeath
+  if (death !== undefined && (!isObject(death) || typeof death.ownerId !== 'string' || death.atMs !== endMs)) {
+    return `${path}.homunculusDeath: expected an owner id and atMs equal to endMs`
+  }
   return null
 }
 
@@ -115,9 +132,11 @@ export function backgroundProblem(background: unknown, path: string): string | n
   if (!isNumber(carry.deaths) || carry.deaths < 0 || carry.deaths >= CARRY) return `${path}.carry.deaths: expected a fraction from 0 to below 1`
   const problem =
     pairs(carry.exp, `${path}.carry.exp`, -CARRY, CARRY) ??
+    (carry.homunculusExp === undefined ? null : numbers(carry.homunculusExp, `${path}.carry.homunculusExp`, 0, CARRY)) ??
     numbers(carry.kills, `${path}.carry.kills`, 0, CARRY) ??
     nested(carry.used, `${path}.carry.used`, 0, CARRY) ??
     numbers(background.unrolledKills, `${path}.unrolledKills`, 0, tuning.maxUnrolledKills, true) ??
+    (background.homunculusEvidence === undefined ? null : homunculusEvidenceProblem(background.homunculusEvidence, `${path}.homunculusEvidence`, Number.MAX_SAFE_INTEGER, Number.MAX_VALUE)) ??
     ratesProblem(background.rates, `${path}.rates`) ??
     chunkProblem(background.chunk, `${path}.chunk`)
   if (problem !== null) return problem

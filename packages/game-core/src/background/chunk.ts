@@ -1,5 +1,6 @@
 import type { GameData } from '../data/game-data.ts'
 import type { Character, CharacterId, ExpPair, GameState, Party, PartyBackground, PartyRates, RateCarry, RateChunk } from '../state/types.ts'
+import { HOMUNCULUS_MAX_LEVEL } from '../companions/homunculus.ts'
 import { tuning } from '../tuning.ts'
 
 /**
@@ -52,6 +53,18 @@ function expToNext(character: Character, kind: 'base' | 'job', data: GameData): 
   const next = table.exp[level - 1]
   if (level >= max || next === undefined || next <= 0) return Infinity
   return Math.max(1, next - (kind === 'base' ? character.baseExp : character.jobExp))
+}
+
+/**
+ * Final review F3: exp the character's homunculus still needs to level (`gainHomunculusExp`: it levels while its exp
+ * is MORE than the next level's), or Infinity with none, one that is down, or one at its highest level.
+ */
+function homunculusExpToNext(character: Character, data: GameData): number {
+  const h = character.homunculus ?? null
+  if (h === null || !h.alive || h.level >= HOMUNCULUS_MAX_LEVEL) return Infinity
+  const next = data.homunculus.expTable.exp[h.level - 1]
+  if (next === undefined || next <= 0) return Infinity
+  return Math.max(1, next + 1 - h.exp)
 }
 
 const NO_EXP: ExpPair = { base: 0, job: 0 }
@@ -123,6 +136,10 @@ export function chunkEnd(state: GameState, data: GameData, party: Party, bg: Par
       end = Math.min(end, timeToReach(expToNext(character, 'base', data), carry.base, exp.base, startMs))
       end = Math.min(end, timeToReach(expToNext(character, 'job', data), carry.job, exp.job, startMs))
     }
+    const homExp = rates.homunculusExpPerHour?.[id]
+    if (homExp !== undefined) end = Math.min(end, timeToReach(homunculusExpToNext(character, data), bg.carry.homunculusExp?.[id] ?? 0, homExp, startMs))
+    const homDeaths = homunculusDeathsPerMs(character, bg)
+    if (homDeaths > 0) end = Math.min(end, startMs + Math.max(1, Math.floor(1 / homDeaths)))
     const used = rates.usedPerHour[id] ?? {}
     for (const key of Object.keys(used)) {
       const itemId = Number(key)
@@ -162,6 +179,48 @@ export function drawWipe(bg: PartyBackground, rates: PartyRates, startMs: number
 }
 
 /**
+ * Final review F3: expected deaths per ms of the character's homunculus while it is out, from the pooled evidence
+ * (`deaths ÷ outMs`, the deaths including the wear of `homunculusWear`, background/measure.ts); 0 with none out or none
+ * seen.
+ */
+function homunculusDeathsPerMs(character: Character, bg: PartyBackground): number {
+  const h = character.homunculus ?? null
+  const evidence = bg.homunculusEvidence?.[character.id]
+  if (character.hp <= 0 || h === null || !h.alive || evidence === undefined || !(evidence.outMs > 0)) return 0
+  return evidence.deaths / evidence.outMs
+}
+
+/**
+ * Final review F3: the homunculus death of a chunk from `startMs` to `endMs`, drawn as `drawWipe` draws a wipe (the
+ * same rule, one draw of `next` for each member in the party's order whose homunculus is out and can die). The
+ * first of them, or null when none dies. The chunk is never longer than one expected death (`chunkEnd`).
+ */
+export function drawHomunculusDeath(
+  state: GameState,
+  party: Party,
+  bg: PartyBackground,
+  startMs: number,
+  endMs: number,
+  next: () => number
+): { ownerId: CharacterId; atMs: number } | null {
+  const span = endMs - startMs
+  if (span < 2 || bg.homunculusEvidence === undefined) return null
+  let first: { ownerId: CharacterId; atMs: number } | null = null
+  for (const id of party.members) {
+    const character = state.characters[id]
+    if (character === undefined) continue
+    const x = span * homunculusDeathsPerMs(character, bg)
+    if (!(x > 0)) continue
+    const p = x / (1 + x / 2)
+    const u = next()
+    if (!(u < p)) continue
+    const atMs = Math.min(endMs - 1, startMs + 1 + Math.floor(((span - 1) * u) / p))
+    if (first === null || atMs < first.atMs) first = { ownerId: id, atMs }
+  }
+  return first
+}
+
+/**
  * The carry when the chunk is closed at `atMs`: every fraction owed by then and not paid (items at their rate over
  * the bag's `bagScale`, as they were paid). `zeny` is the whole sum
  * owed (whole part included): zeny is only paid when a chunk ends, by the caller.
@@ -172,6 +231,11 @@ export function carryAt(carry: RateCarry, rates: PartyRates, chunk: RateChunk, a
   for (const [id, rate] of Object.entries(rates.expPerHour)) {
     const c = carry.exp[id] ?? NO_EXP
     exp[id] = { base: leftAt(c.base, rate.base, start, atMs), job: leftAt(c.job, rate.job, start, atMs) }
+  }
+  let homunculusExp = carry.homunculusExp
+  if (rates.homunculusExpPerHour !== undefined) {
+    homunculusExp = { ...(carry.homunculusExp ?? {}) }
+    for (const [id, rate] of Object.entries(rates.homunculusExpPerHour)) homunculusExp[id] = leftAt(homunculusExp[id] ?? 0, rate, start, atMs)
   }
   const kills: Record<number, number> = { ...carry.kills }
   for (const [key, rate] of Object.entries(rates.killsPerHour)) {
@@ -185,6 +249,7 @@ export function carryAt(carry: RateCarry, rates: PartyRates, chunk: RateChunk, a
   }
   return {
     exp,
+    ...(homunculusExp === undefined ? {} : { homunculusExp }),
     kills,
     used,
     zeny: owedAt(carry.zeny, rates.zenyPerHour, start, atMs) + 0,

@@ -1,3 +1,6 @@
+import { gainHomunculusExp } from '../companions/combatant.ts'
+import { homunculusActor } from '../companions/homunculus.ts'
+import type { UpkeepRun } from '../companions/upkeep-kit.ts'
 import type { GameData } from '../data/game-data.ts'
 import { withFullHpSp } from '../derive/hp-sp.ts'
 import { giveZeny, openDraft, putCharacter, putParty, storeItem, takeZeny } from '../engine/draft.ts'
@@ -12,13 +15,13 @@ import type { GameEvent } from '../fight/events.ts'
 import { outOfStock } from '../party/activity.ts'
 import { countWipeFreeFight, wipeParty } from '../party/wipe.ts'
 import { dropChance } from '../rewards/drops.ts'
-import { createRng, mixSeed } from '../rng.ts'
+import { createRng, mixSeed, type Rng } from '../rng.ts'
 import { regenBasisPoints, restGain, restTickNumber } from '../rules/rest.ts'
 import type { Character, CharacterId, ExpPair, GameState, ItemInstanceId, Party, PartyBackground, PartyId } from '../state/types.ts'
 import { applyAutoSell } from '../storage/auto-sell.ts'
 import { tuning } from '../tuning.ts'
 import { searchMs } from '../world/crowding.ts'
-import { bagScaleOf, carryAt, chunkEnd, drawBagScale, drawWipe, paidAt, reuseWindowMs } from './chunk.ts'
+import { bagScaleOf, carryAt, chunkEnd, drawBagScale, drawHomunculusDeath, drawWipe, paidAt, reuseWindowMs } from './chunk.ts'
 import { measureAt } from './measure.ts'
 import { backgroundSeed, emptyBackground, isRateFighting, partyHash, SEED_PURPOSE } from './rates.ts'
 import { huntIsDue } from '../bosses/hunt.ts'
@@ -451,7 +454,7 @@ function startChunk(run: Run, partyRun: PartyRun, startMs: number): void {
     return
   }
   let bg = backgroundOf(party)
-  if (bg.rates === null || (bg.stale && startMs >= bg.rates.measuredAtMs + reuseWindowMs(bg, bg.rates))) {
+  if (bg.rates === null || (bg.stale && startMs >= bg.rates.measuredAtMs + reuseWindowMs(bg, bg.rates)) || lacksHomunculusExp(run, party, bg.rates)) {
     const rates = measureAt(run.draft.state, run.data, party, startMs, bg.wipeEvidence.runOuts === 0 ? tuning.measureFirstRunOuts : tuning.measureRunOuts)
     const evidence = bg.wipeEvidence
     bg = {
@@ -465,7 +468,8 @@ function startChunk(run: Run, partyRun: PartyRun, startMs: number): void {
         wipes: evidence.wipes + rates.wipes,
         runOuts: evidence.runOuts + rates.runOuts,
         runOutWipes: evidence.runOutWipes + rates.runOutWipes
-      }
+      },
+      ...pooledHomunculusEvidence(bg, rates)
     }
   }
   const rates = bg.rates
@@ -479,9 +483,59 @@ function startChunk(run: Run, partyRun: PartyRun, startMs: number): void {
   }
   let endMs = chunkEnd(run.draft.state, run.data, party, bg, rates, startMs)
   const u = createRng(backgroundSeed(bg.seed, party.id, startMs, SEED_PURPOSE.wipe)).next()
-  const wipeAtMs = drawWipe(bg, rates, startMs, endMs, u)
+  let wipeAtMs = drawWipe(bg, rates, startMs, endMs, u)
   if (wipeAtMs !== null) endMs = wipeAtMs
-  party.background = { ...bg, chunk: { startMs, endMs, paidToMs: startMs, wipeAtMs } }
+  // Final review F3: a homunculus may die in the chunk; the chunk then ends there (a wipe drawn after it is dropped).
+  const homRng = bg.homunculusEvidence === undefined ? null : createRng(backgroundSeed(bg.seed, party.id, startMs, SEED_PURPOSE.homunculusDeath))
+  const homunculusDeath = homRng === null ? null : drawHomunculusDeath(run.draft.state, party, bg, startMs, endMs, () => homRng.next())
+  if (homunculusDeath !== null && homunculusDeath.atMs < endMs) {
+    endMs = homunculusDeath.atMs
+    wipeAtMs = null
+  }
+  party.background = { ...bg, chunk: { startMs, endMs, paidToMs: startMs, wipeAtMs, ...(homunculusDeath === null ? {} : { homunculusDeath }) } }
+}
+
+/**
+ * Final review F3: a standing member's homunculus is out but the rates have no exp for it (it was down all through
+ * their sample and has stood up in town since, or the rates come from a save made before homunculus exp was
+ * measured): they are measured again, so it is paid from then on.
+ */
+function lacksHomunculusExp(run: Run, party: Party, rates: NonNullable<PartyBackground['rates']>): boolean {
+  return party.members.some((id) => {
+    const member = run.draft.state.characters[id]
+    return member !== undefined && member.hp > 0 && member.homunculus?.alive === true && rates.homunculusExpPerHour?.[id] === undefined
+  })
+}
+
+/** Final review F3: the background's homunculus evidence with a new sample's added (nothing when it has none). */
+function pooledHomunculusEvidence(bg: PartyBackground, rates: NonNullable<PartyBackground['rates']>): Pick<PartyBackground, 'homunculusEvidence'> {
+  const sample = rates.homunculusSample
+  if (sample === undefined || Object.keys(sample).length === 0) return {}
+  const pooled = { ...(bg.homunculusEvidence ?? {}) }
+  for (const [id, seen] of Object.entries(sample)) {
+    const held = pooled[id] ?? { outMs: 0, deaths: 0 }
+    pooled[id] = { outMs: held.outMs + seen.outMs, deaths: held.deaths + seen.deaths }
+  }
+  return { homunculusEvidence: pooled }
+}
+
+/**
+ * Final review F3: the homunculus of `ownerId` dies by rates at `atMs`, as one dying in a watched fight does
+ * (`companionDied`, companions/combatant.ts): its hunger ticks due up to then are worked out first, and it is down
+ * (no HP) until its owner's next town service.
+ */
+function homunculusDiesByRates(run: Run, ownerId: CharacterId, atMs: number): void {
+  const upkeep: UpkeepRun = { draft: run.draft, data: run.data, toMs: atMs, events: null }
+  const actor = homunculusActor(ownerId)
+  for (let guard = 0; guard < tuning.maxUpkeepEventsPerCall; guard++) {
+    const due = actor.dueAt(upkeep)
+    if (!(due <= atMs)) break
+    actor.step(upkeep, due)
+  }
+  const owner = run.draft.state.characters[ownerId]
+  const h = owner?.homunculus ?? null
+  if (owner === undefined || h === null || !h.alive) return
+  putCharacter(run.draft, { ...owner, homunculus: { ...h, alive: false, hp: 0 } })
 }
 
 /** Exp of one track gained from `before` to `after` (levels counted; below 0 for a loss). */
@@ -554,6 +608,25 @@ function payTo(run: Run, partyRun: PartyRun, atMs: number): void {
     }
   }
 
+  // Final review F3: each homunculus its exp, as `payHomunculusExp` gives it in a watched fight: none to one that is
+  // down or whose owner is down. A level up rolls from the party's own random source at this moment; it only comes
+  // at a chunk's end (`chunkEnd`), so it does not depend on how the time is cut into calls.
+  const homRates = rates.homunculusExpPerHour
+  if (homRates !== undefined) {
+    let rng: Rng | null = null
+    for (const id of party.members) {
+      const rate = homRates[id]
+      if (rate === undefined) continue
+      const owner = draft.state.characters[id]
+      const h = owner?.homunculus ?? null
+      if (owner === undefined || owner.hp <= 0 || h === null || !h.alive) continue
+      const exp = delta(bg.carry.homunculusExp?.[id] ?? 0, rate)
+      if (exp <= 0) continue
+      rng ??= createRng(backgroundSeed(bg.seed, party.id, to, SEED_PURPOSE.homunculus))
+      putCharacter(draft, { ...owner, homunculus: gainHomunculusExp(h, exp, run.data, rng).homunculus })
+    }
+  }
+
   for (const [id, items] of Object.entries(rates.usedPerHour)) {
     const member = draft.state.characters[id]
     if (member === undefined || member.hp <= 0) continue
@@ -621,7 +694,7 @@ function finishChunk(run: Run, partyRun: PartyRun): void {
   const endMs = chunk.endMs
   const levels = party.members.map((id) => {
     const member = run.draft.state.characters[id]
-    return member === undefined ? '' : `${member.baseLevel}/${member.jobLevel}`
+    return member === undefined ? '' : `${member.baseLevel}/${member.jobLevel}/${member.homunculus?.level ?? ''}`
   })
   payTo(run, partyRun, endMs)
   closeChunk(run, partyRun, endMs)
@@ -630,7 +703,7 @@ function finishChunk(run: Run, partyRun: PartyRun): void {
   const state = run.draft.state
   const levelled = party.members.some((id, index) => {
     const member = state.characters[id]
-    return member !== undefined && `${member.baseLevel}/${member.jobLevel}` !== levels[index]
+    return member !== undefined && `${member.baseLevel}/${member.jobLevel}/${member.homunculus?.level ?? ''}` !== levels[index]
   })
   // An item without a restock rule that ran out in this chunk: the rates counted on it, so they are stale now.
   const ranOutUnlisted = Object.entries(rates.usedPerHour).some(([id, items]) => {
@@ -654,6 +727,8 @@ function finishChunk(run: Run, partyRun: PartyRun): void {
       stood = true
     }
   }
+  const death = chunk.homunculusDeath
+  if (death !== undefined && death.atMs === endMs) homunculusDiesByRates(run, death.ownerId, endMs)
   const wiped = chunk.wipeAtMs !== null && endMs === chunk.wipeAtMs
   if (!wiped) countWipeFreeFight(party, Math.round((endMs - chunk.startMs) * rates.fightShare))
   party.background = { ...backgroundOf(party), stale: before.stale || levelled || ranOutUnlisted || stood }
