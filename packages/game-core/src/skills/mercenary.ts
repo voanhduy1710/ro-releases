@@ -169,8 +169,8 @@ companionSkill(M.MER_SCAPEGOAT, {
   use(ctx) {
     const self = ctx.caster
     const owner = ownerFighter(ctx.enc, self)
-    if (owner === undefined || owner.hp <= 0) return
-    healFighter(ctx, owner, self.hp)
+    // A dead owner gets nothing (status_heal, status.cpp:1812), but the mercenary still dies.
+    if (owner !== undefined && owner.hp > 0) healFighter(ctx, owner, self.hp)
     self.hp = 0
     reportDeath(ctx.step, self)
   }

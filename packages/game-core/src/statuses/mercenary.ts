@@ -14,6 +14,9 @@ const MERC_QUICKEN_RATE = 300
  * family off the attack speed rate (status.cpp:8425-8427). A non-player's attack motion goes through the rate as
  * `amotion × rate / 1000`, and its attack delay with it, as Two-Hand Quicken's (statuses/jobs/knight.ts).
  */
+/** MAX_ASPD_NOPC / AMOTION_DIVIDER_NOPC (status.hpp:55, :63): the shortest attack motion a non-player has. */
+const MIN_NOPC_MOTION_MS = 100
+
 registerStatus('Merc_Quicken', {
   start() {
     return [MERC_QUICKEN_RATE]
@@ -23,7 +26,9 @@ registerStatus('Merc_Quicken', {
   },
   fighter(status, self) {
     const rate = 1000 - (status.vals?.[0] ?? MERC_QUICKEN_RATE)
-    self.attackMotionMs = Math.max(1, Math.trunc((self.attackMotionMs * rate) / 1000))
-    self.attackDelayMs = Math.max(1, Math.trunc((self.attackDelayMs * rate) / 1000))
+    // ref: status.cpp:6422-6430: amotion is capped at MAX_ASPD_NOPC / AMOTION_DIVIDER_NOPC (100 / 1, status.hpp:55,63)
+    // and adelay at AMOTION_DIVIDER_NOPC × amotion at least.
+    self.attackMotionMs = Math.max(MIN_NOPC_MOTION_MS, Math.trunc((self.attackMotionMs * rate) / 1000))
+    self.attackDelayMs = Math.max(self.attackMotionMs, Math.trunc((self.attackDelayMs * rate) / 1000))
   }
 })
