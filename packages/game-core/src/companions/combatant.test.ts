@@ -19,6 +19,7 @@ import type { Combatant, Encounter, GameState } from '../state/types.ts'
 import { companionFighters, gainHomunculusExp, homunculusCombatant, mercenaryCombatant } from './combatant.ts'
 import { homunculusRow, newHomunculus } from './homunculus.ts'
 import { MERCENARY_CONTRACT_MS, mercenaryRow, onMercenaryDied } from './mercenary.ts'
+import { statusHandler } from '../statuses/registry.ts'
 import { gameWith, withCharacter, withStorage } from './test-kit.ts'
 
 const data = loadTestData()
@@ -104,6 +105,19 @@ describe('companionCombatant (stage 6 Task 4)', () => {
       mdef: 7,
       critical: 0
     })
+  })
+
+  it('a homunculus has the same minimum and maximum MATK, at creation and under Mental Charge (HOMSET_SAME_MATK)', () => {
+    const hom = homunculusCombatant('c1', newHomunculus(lif(), 0), data)!
+    // 35 + (35 / 5)²
+    expect(hom.matkMin).toBe(84)
+    expect(hom.matkMax).toBe(84)
+    const charged = { ...hom }
+    // Mental Charge 1: INT 35 → 55
+    statusHandler('Change')!.fighter!({ level: 1 } as never, charged)
+    // 55 + (55 / 5)²
+    expect(charged.matkMin).toBe(176)
+    expect(charged.matkMax).toBe(176)
   })
 
   it('stands in its owner row: a companion of an archer is back line, of a knight front line', () => {

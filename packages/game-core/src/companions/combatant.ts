@@ -12,6 +12,7 @@ import { canAttack, countAttackers } from '../fight/targeting.ts'
 import type { FightStep } from '../fight/world.ts'
 import type { Rng } from '../rng.ts'
 import type { Character, CharacterId, Combatant } from '../state/types.ts'
+import { homunculusMatk } from '../statuses/homunculus.ts'
 import { applyStatusesToFighter } from '../statuses/registry.ts'
 import { tuning } from '../tuning.ts'
 import { homunculusOf, mercenaryOf } from './fields.ts'
@@ -107,8 +108,9 @@ export function homunculusCombatant(ownerId: CharacterId, h: Homunculus, data: G
     atkMax,
     // ref: src/map/status.cpp:2466-2472 (BL_HOM: str + (str / 10)²)
     baseAtk: str + Math.trunc(str / 10) * Math.trunc(str / 10),
-    matkMin: int + Math.trunc(int / 7) * Math.trunc(int / 7),
-    matkMax: int + Math.trunc(int / 5) * Math.trunc(int / 5),
+    // HOMSET_SAME_MATK: min MATK = max MATK
+    matkMin: homunculusMatk(int),
+    matkMax: homunculusMatk(int),
     weapon: { atk: atkMax, level: 0, type: 'Fist', element: 'Neutral', refine: 0 },
     leftWeapon: null,
     // ref: src/map/status.cpp:5068-5073

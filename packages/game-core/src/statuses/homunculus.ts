@@ -71,7 +71,7 @@ registerStatus('Speed', {
  * Mental Charge (`SC_CHANGE`, Pre-Renewal): VIT + 30 × level and INT + 20 × level (val2, val3; status.cpp:11729-11732,
  * 6911-6912, 6972-6973). For a homunculus the defences follow the new VIT and INT as status_calc_bl_main works them
  * out from the change (DEF + VIT / 5, MDEF + INT / 5, soft DEF + VIT, soft MDEF + INT + VIT / 2;
- * status.cpp:6033-6079) and MATK is worked out again from INT (`int + (int/7)²` to `int + (int/5)²`). While it lasts
+ * status.cpp:6033-6079) and MATK is worked out again from INT (`homunculusMatk`, min = max). While it lasts
  * a non-player's base damage is its maximum MATK, with no base attack (battle.cpp:2526-2529). When it runs out by
  * itself, HP and SP are set to 10 (status.cpp:13773-13778).
  */
@@ -92,6 +92,14 @@ registerStatus('Change', {
   }
 })
 
+/**
+ * A homunculus's MATK from INT, `int + (int / 5)²`. Its minimum equals its maximum: `hom_setting` 0x3D (conf/battle/
+ * homunc.conf:20) includes HOMSET_SAME_MATK 0x20 (homunculus.hpp:169), which status.cpp:6259 and :6321 apply to BL_HOM.
+ */
+export function homunculusMatk(int: number): number {
+  return int + Math.trunc(int / 5) * Math.trunc(int / 5)
+}
+
 /** A homunculus's VIT and INT raised, with what follows from them (status.cpp:6033-6079, 6255-6330, Pre-Renewal). */
 function changeHomunculusStats(fighter: Combatant, vitAdd: number, intAdd: number): void {
   const before = fighter.stats
@@ -101,7 +109,8 @@ function changeHomunculusStats(fighter: Combatant, vitAdd: number, intAdd: numbe
   fighter.def2 = Math.min(fighter.def2 + vitAdd, SHORT_MAX)
   fighter.mdef += Math.trunc(int / 5) - Math.trunc(before.int / 5)
   fighter.mdef2 = Math.min(fighter.mdef2 + intAdd + Math.trunc(vitAdd / 2), SHORT_MAX)
-  fighter.matkMin = int + Math.trunc(int / 7) * Math.trunc(int / 7)
-  fighter.matkMax = int + Math.trunc(int / 5) * Math.trunc(int / 5)
+  // HOMSET_SAME_MATK (homunc.conf:20, status.cpp:6259, 6321): min MATK = max MATK
+  fighter.matkMin = homunculusMatk(int)
+  fighter.matkMax = homunculusMatk(int)
   fighter.stats = { ...before, vit, int }
 }
