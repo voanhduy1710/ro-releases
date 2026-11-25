@@ -1,5 +1,15 @@
 # Task list
 
+## 2026-11-25 — "review leftovers + one-command release script" (coordinator)
+
+- ⚠️ Fix safe open review lows: L7 bag-scale redraw mid-bag (rates.ts:93, apply.ts:199) + drift on held-out seeds, limits unchanged — f6eed35 + c01ff08 (watched refill in serveInTown clears it): scale kept through withoutRates / leaveBackground / forgetRates / repair (cleared only by trip or wipe); cut bags (plain wipe, sample end) kept as cutBagMs, scale drawn by Kaplan-Meier; held-out before→after exp/kills: 8 h L30 seeds 201-300 −11.9/−9.7% → −11.2/−8.9%, 8 h L40 41-100 −2.7/−0.5% → −4.9/−2.4% (noise), 2 h L40 41-60 +2.6/+5.8% → −1.3/+1.9%, prt_fild08 unchanged; ⚠️ 2 h L30 pay_dun00 seeds 41-60 −15.2% before and −15.5% after (over 15%, not caused by L7); bench 8 h L30 seeds 1-100 −12.6/−10.6% pass; 4 wall-clock benches over budget under load
+- ⚠️ Fix L11, L13, L14, L-7, L-11 and any other open low — L14 15b918f + test ade8933; L-10 --no-update-token test f0be603; L11 already fixed in 6b1e1c5 (no nested-button warning now); left: L13 (per-caster needs ~12 call sites, no path affected), L-7 + L-11 (companion files; coordinator gives L-7 to the companion worker; L-11 needs a saved unlock set), L2 / L-2 / L-4 / B3 (owner)
+- ✅ tools/release/release.mjs <version> (f0be603, review risks e319549, 3-file versions 179a696, token gate 1eb66cd; dry-run exits 0; 35 release tests): bump app.json + desktop package.json, typecheck + tests, APK via temp short-path worktree (copy secrets/), exe, signature/fingerprint checks, print gh commands; --publish only, never run; --dry-run end to end; tests
+- ✅ Owner decision D1 (2026-11-25): releases repo stays private, apps use the read-only update token secrets/update-token.txt; a real release refuses without it unless --no-update-token is passed — 1eb66cd (exe build has no gate of its own; release.mjs covers it)
+- ✅ Owner decision D2 (2026-11-25): v0.2.0 ships with online save off (app.json without Supabase values); release.mjs must not require Supabase
+- ✅ F1 (final review): release.mjs writes one version to app.json (+versionCode), apps/mobile/package.json, apps/desktop/package.json; test fails when they differ — 179a696 (version stays 0.1.0, owner tags v0.2.0)
+- ✅ Per-task Sonnet review (release: 3 risks fixed e319549; L14: test gap ade8933; L7: watched-refill bug c01ff08), typecheck green, pnpm test 3031 passed / 9 skipped (2 onTaskUpdate timeouts, known), bench drift pass (4 wall-clock over budget under load), local commits, no push; report sent
+
 ## 2026-11-25 — "batch review fixes: merge batch-review, B1, B2, cheap lows" (coordinator)
 
 - ✅ Merge batch-review (8c8e429) into s5-fixes-merge — fast-forward
