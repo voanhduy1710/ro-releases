@@ -167,7 +167,13 @@ const GEMSTONES = new Set([715, 716, 717])
  * or a no-gemstone card, except that Abracadabra and Ganbantein still need one less, at least one.
  */
 export function itemNeed(caster: Combatant, skill: Skill, itemId: number, amount: number): number {
-  if (!GEMSTONES.has(itemId) || caster.kind !== 'player' || !(hasStatus(caster, 'Intoabyss') || hasBonus(caster.bonuses, 'noGemstones'))) return amount
+  if (caster.kind !== 'player') return amount
+  return gemstoneNeed(hasStatus(caster, 'Intoabyss') || hasBonus(caster.bonuses, 'noGemstones'), skill, itemId, amount)
+}
+
+/** `itemNeed` once it is known whether the caster's gemstones are free (Into the Abyss or a no-gemstone card). */
+export function gemstoneNeed(free: boolean, skill: Skill, itemId: number, amount: number): number {
+  if (!free || !GEMSTONES.has(itemId)) return amount
   return skill.aegisName === 'SA_ABRACADABRA' || skill.aegisName === 'HW_GANBANTEIN' ? Math.max(1, amount - 1) : 0
 }
 

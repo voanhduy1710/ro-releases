@@ -65,12 +65,13 @@ export function restockCandidates(character: Character, data: GameData): StockRo
 
 /**
  * "What this character's rules use": items its skill and item rules consume (catalysts such as Blue Gemstone,
- * potions) that are not on the restock list yet, in the order the rules name them.
+ * potions) that are not on the restock list yet, in the order the rules name them. Gemstones are left out when the
+ * worn gear makes them free (Mistress card).
  */
-export function ruleSuggestions(character: Character, data: GameData): StockRow[] {
+export function ruleSuggestions(character: Character, data: GameData, state?: GameState): StockRow[] {
   const listed = new Set(character.restock.map((line) => line.itemId))
   const rows: StockRow[] = []
-  for (const itemId of ruleSupplies(character, data)) {
+  for (const itemId of ruleSupplies(character, data, state)) {
     const item = data.item(itemId)
     if (item === undefined || listed.has(itemId) || item.type === 'Weapon' || item.type === 'Armor' || item.type === 'Ammo') continue
     rows.push({ itemId, name: item.name, amount: 0 })

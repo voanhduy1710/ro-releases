@@ -30,12 +30,13 @@ export function RestockWindow({ character }: { character: Character }) {
  */
 export function RestockEditor({ character }: { character: Character }) {
   const data = useGame((store) => store.data)
+  const state = useStateView()
   const { send, say } = useNotice()
   const [adding, setAdding] = useState(false)
   const rows = restockRows(character, data)
   const save = (rules: Character['restock']): boolean => send({ kind: 'setRestock', characterId: character.id, rules })
   const candidates = restockCandidates(character, data)
-  const suggestions = ruleSuggestions(character, data)
+  const suggestions = ruleSuggestions(character, data, state)
   return (
     <View>
       {rows.length === 0 ? (
