@@ -1,7 +1,7 @@
 # asset-extract
 
 Turns the RO client's archives into PNG sprite sheets and JSON for the game. Reads `RO_CLIENT_DIR`
-(default `F:/TrinityRO`), writes `assets-out/` (git-ignored). Nothing here may ever be committed as art.
+(default `F:/ro-client`), writes `assets-out/` (git-ignored). Nothing here may ever be committed as art.
 
 ## Commands
 

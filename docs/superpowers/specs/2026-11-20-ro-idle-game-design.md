@@ -24,7 +24,7 @@ managing storage.
 - Progress while the app is closed (offline calculation) with no cap on time away.
 - Android APK, portrait only, installed directly (no Play Store), with an in-app update popup.
 - A Windows exe of the same game.
-- Real RO sprites, sounds and window art, extracted from the owner's client at `F:\TrinityRO`.
+- Real RO sprites, sounds and window art, extracted from the owner's client at `F:\ro-client`.
 - A save that is one text blob: local file, export/import, and later online save through Supabase.
 
 **Non-goals (not in this design)**
@@ -51,7 +51,7 @@ managing storage.
 - Reference data is the rAthena clone (read-only). Pre-Renewal files live in `db/pre-re/` and `npc/pre-re/`, shared
   ones in `db/` and `npc/`. Formulas are C++ in `src/map/` (`battle.cpp`, `status.cpp`, `pc.cpp`, `skill.cpp`,
   `mob.cpp`), inside the non-`RENEWAL` branches.
-- Art source is `F:\TrinityRO`: `data.grf` (2.6 GB, 97,395 files) and `rdata.grf`. Both were opened and test files
+- Art source is `F:\ro-client`: `data.grf` (2.6 GB, 97,395 files) and `rdata.grf`. Both were opened and test files
   extracted on 2026-11-20; they are standard GRF version 0x200, not encrypted. `data.grf` is larger than 2 GB, so file
   offsets must be read as unsigned 32-bit. File names inside are Korean in code page 949.
 - This PC has Node 22 and pnpm 11. It has no Java and no Android SDK yet; both are needed to build an APK locally.
@@ -83,7 +83,7 @@ A pnpm workspace in `C:\rAthena` with these parts:
 | `packages/game-core` | All game rules as pure TypeScript. No screen code, no file access, no clock of its own. Given a state, a time step and a seeded random source, it returns the next state and a list of events. | `game-data` types |
 | `packages/game-data` | Game data as JSON, generated from the reference. Never edited by hand. | — |
 | `tools/data-import` | Reads rAthena YAML / txt / scripts and writes `game-data`. | reference clone |
-| `tools/asset-extract` | Reads the GRF archives and writes PNG sprite sheets, animation timing JSON, UI images and sounds. | `F:\TrinityRO` |
+| `tools/asset-extract` | Reads the GRF archives and writes PNG sprite sheets, animation timing JSON, UI images and sounds. | `F:\ro-client` |
 | `apps/mobile` | Expo / React Native app: screens, fight scene, save files, updater. | `game-core`, `game-data`, extracted assets |
 | `apps/desktop` | Electron shell that shows the same UI and adds the exe updater. | `apps/mobile` web build |
 

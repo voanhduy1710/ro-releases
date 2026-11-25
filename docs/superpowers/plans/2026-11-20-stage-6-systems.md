@@ -64,7 +64,7 @@ From `packages/game-data/data/` and the reference, 2026-11-20.
   minutes a day; feeding, renewing and returning from a boss are automatic.
 - A game that needs no server: boss timers, contracts and hunger run on game time in the save and are caught up
   offline.
-- Art never enters git; `F:\TrinityRO` and `reference/` are read-only. A missing picture is reported, never fatal.
+- Art never enters git; `F:\ro-client` and `reference/` are read-only. A missing picture is reported, never fatal.
 - Pre-Renewal only. Out: pet evolution, Homunculus S, enriched ores and Blacksmith Blessing (cash-shop items),
   instance and quest bosses.
 - New state fields come with a save version bump and a migration. No Claude / AI attribution in commits. Parallel

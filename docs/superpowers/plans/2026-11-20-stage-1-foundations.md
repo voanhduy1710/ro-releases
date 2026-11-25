@@ -22,7 +22,7 @@ Tasks 2–5 (data) go to subagent A, tasks 6–8 (assets) to subagent B, in para
 
 - TypeScript everywhere. Pre-Renewal only: read `db/pre-re/`, `npc/pre-re/` and the shared `db/`, `npc/` files;
   never `db/re/` or `npc/re/`.
-- `reference/` and `F:\TrinityRO` are read-only. Never write into either.
+- `reference/` and `F:\ro-client` are read-only. Never write into either.
 - Generated output is never committed: `packages/game-data/data/`, `assets-out/` are git-ignored. No art in git.
 - Game rules never parse rAthena script text: the importer translates it and reports what it could not translate.
 - `data.grf` is larger than 2 GB: every GRF offset is unsigned 32-bit. File names inside are code page 949.
@@ -57,7 +57,7 @@ Tasks 2–5 (data) go to subagent A, tasks 6–8 (assets) to subagent B, in para
 - Root scripts: `pnpm test` (all), `pnpm typecheck` (all), `pnpm data:import`, `pnpm assets:extract`.
 - `createRng(seed: number): Rng` with `next(): number` (0 ≤ x < 1), `int(min: number, max: number): number`
   (inclusive), `chance(perTenThousand: number): boolean`, `state(): number`; same seed → same sequence.
-- Environment overrides: `RO_REFERENCE_DIR` (default `<repo>/reference`), `RO_CLIENT_DIR` (default `F:/TrinityRO`).
+- Environment overrides: `RO_REFERENCE_DIR` (default `<repo>/reference`), `RO_CLIENT_DIR` (default `F:/ro-client`).
 
 - [ ] Write `rng.test.ts`: same seed gives the same 1,000 numbers; `int(1,3)` only yields 1, 2, 3; `chance(10000)`
   always true, `chance(0)` always false; restoring `state()` continues the sequence.

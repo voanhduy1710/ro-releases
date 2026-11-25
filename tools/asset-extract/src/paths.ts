@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 
 export const repoRoot = resolve(here, '../../..')
-export const clientDir = process.env['RO_CLIENT_DIR'] ?? 'F:/TrinityRO'
+export const clientDir = process.env['RO_CLIENT_DIR'] ?? 'F:/ro-client'
 export const referenceDir = process.env['RO_REFERENCE_DIR'] ?? join(repoRoot, 'reference')
 export const gameDataDir = join(repoRoot, 'packages/game-data/data')
 export const defaultOutDir = join(repoRoot, 'assets-out')

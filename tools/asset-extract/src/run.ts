@@ -20,7 +20,7 @@ const USAGE = `Usage: pnpm assets:extract <monsters|items|players|ui|palettes|ba
   --fallback none    use standard archives only (default: optional Trinity.grf after standard archives)
   --palette-archives none  omit optional pal.grf and hair-dyes.grf (default: all; palette extraction only)
 
-The client folder is read from RO_CLIENT_DIR (default F:/TrinityRO) and is never written to.`
+The client folder is read from RO_CLIENT_DIR (default F:/ro-client) and is never written to.`
 
 const SECTIONS: readonly SectionName[] = ['monsters', 'items', 'players', 'ui', 'palettes', 'backgrounds', 'tables']
 
