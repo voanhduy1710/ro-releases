@@ -55,7 +55,7 @@ the token reaches only that one. The apps and the release script already point t
       (a JSON list, `[]` when there are no releases yet; not "Bad credentials"). And that it reaches nothing else:
       the same command with `ro-mobile-game` instead must say "Not Found".
 
-Builds without this file still work, but cannot update themselves ("no update token in this build" in More).
+Debug builds without this file still work, and a release APK goes without it only with `node tools/release/build-android.mjs --no-update-token`; such builds cannot update themselves ("no update token in this build" in More).
 The token ends up inside the APK and the exe; that is why it must be read-only and limited to the releases-only
 repository.
 

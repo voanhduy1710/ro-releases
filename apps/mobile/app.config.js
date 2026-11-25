@@ -3,7 +3,7 @@ const path = require('node:path')
 
 function configureApp(config, { readToken, env }) {
   const token = readToken().trim()
-  if (env.ROIDLE_REQUIRE_RELEASE === 'true' && !token) throw new Error('Release build requires secrets/update-token.txt with a read-only release token')
+  if (env.ROIDLE_REQUIRE_RELEASE === 'true' && env.ROIDLE_ALLOW_NO_UPDATE_TOKEN !== 'true' && !token) throw new Error('Release build requires secrets/update-token.txt with a read-only release token (or ROIDLE_ALLOW_NO_UPDATE_TOKEN=true for a build that cannot self-update)')
   return {
     ...config,
     extra: {

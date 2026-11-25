@@ -21,7 +21,7 @@ Put a fine-grained read-only GitHub token into `secrets/update-token.txt`, scope
 repository `voanhduy1710/ro-idle-releases` (no code in it), never to this source repository: the native build
 bundles the token in Expo extras and anyone can read it out of the APK or the exe. Releases are published there
 (`tools/release/shared.mjs` `releaseFeed`). Override with `ROIDLE_UPDATE_OWNER` / `ROIDLE_UPDATE_REPO` for another
-repository. `ROIDLE_REQUIRE_RELEASE=true` refuses a build without a token. Web export scripts set
+repository. `ROIDLE_REQUIRE_RELEASE=true` refuses a build without a token unless `ROIDLE_ALLOW_NO_UPDATE_TOKEN=true` (the Android release script sets it for `--no-update-token`). Web export scripts set
 `ROIDLE_WEB_BUILD=true` and strip it; use those wrappers for web builds.
 
 `node tools/release/build-android.mjs` checks signing credentials and SDK configuration, copies art, runs Expo
