@@ -12,7 +12,7 @@ const CRAFTING = 'Crafting is not part of this game; an NPC sells what it would 
 const SOUL_LINK = 'Needs a Soul Linker, which is not in this game.'
 
 export const skippedSkills: Record<string, SkippedSkill> = {
-  // Travel and movement (7)
+  // Travel and movement (8)
   AL_TELEPORT: { group: 'travel', reason: TRAVEL },
   AL_WARP: { group: 'travel', reason: TRAVEL },
   MO_BODYRELOCATION: { group: 'travel', reason: TRAVEL },
@@ -20,6 +20,8 @@ export const skippedSkills: Record<string, SkippedSkill> = {
   RG_TUNNELDRIVE: { group: 'travel', reason: TRAVEL },
   WZ_ICEWALL: { group: 'travel', reason: 'There is no map to block; the party fights where it stands.' },
   CG_MOONLIT: { group: 'travel', reason: 'There is no map to move on, so there is nothing to shelter on.' },
+  // Stage 6 Task 5: Urgent Escape (`SC_AVOID`) only raises walking speed (status.cpp:8163-8164, 11672-11678).
+  HLIF_AVOID: { group: 'travel', reason: 'It only makes the homunculus and its owner walk faster, and nobody walks here.' },
 
   // Shops and other players (5)
   MC_VENDING: { group: 'shops', reason: SHOPS },
@@ -71,7 +73,7 @@ export const skippedSkills: Record<string, SkippedSkill> = {
   BD_ADAPTATION: { group: 'nothingToActOn', reason: 'Songs stop by themselves.' },
   PF_SOULBURN: { group: 'nothingToActOn', reason: 'Monsters do not spend SP.' },
   SM_MOVINGRECOVERY: { group: 'nothingToActOn', reason: 'Nothing regenerates while moving, because nobody moves.' },
-  AM_REST: { group: 'nothingToActOn', reason: 'There is no homunculus to rest.' },
+  AM_REST: { group: 'nothingToActOn', reason: 'The homunculus is always out; Call Homunculus is automatic.' },
 
   // Owner decides (3)
   SA_ABRACADABRA: { group: 'ownerDecides', reason: 'Half of its outcomes (class change, summons) are outside this game.' },

@@ -113,8 +113,10 @@ export function takeNextAction(
     return settle(step)
   }
   // Stage 6 Task 4: a homunculus or mercenary fights like a member with no rule list: normal attacks at the focus.
+  // Stage 6 Task 5: a homunculus first looks at its own skills (`FightWorld.homunculusTurn`).
   if (world !== null && (actor.kind === 'homunculus' || actor.kind === 'mercenary')) {
-    attackTurn(step, actor, false)
+    const turn = actor.kind === 'homunculus' ? world.homunculusTurn?.(step, actor) : undefined
+    if (turn?.acted !== true) attackTurn(step, actor, turn?.skills === true)
     return settle(step)
   }
 

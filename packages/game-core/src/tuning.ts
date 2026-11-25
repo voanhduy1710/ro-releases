@@ -293,6 +293,18 @@ export const tuning = {
    */
   homunculusFeedAtHunger: 25,
   /**
+   * Builder's call, OWNER TO CONFIRM (stage 6 Task 5; the reference's homunculus AI is a client-side script): a
+   * homunculus uses its healing skills (Healing Touch, Chaotic Blessings) when its owner's HP is below this percent,
+   * and Mental Charge (a full heal of itself) when its own HP is. Its other learned skills follow a fixed order in
+   * companions/homunculus-turn.ts.
+   */
+  homunculusHealBelowPercent: 50,
+  /**
+   * Builder's call, OWNER TO CONFIRM: whether a homunculus uses S.B.R.44 and Self-Destruction by itself. Both drop its
+   * intimacy to 1.00 (homunculus_sbr44.cpp:12-22, homunculus_bioexplosion.cpp:21-22), so they stay unused by default.
+   */
+  homunculusUsesSacrificeSkills: false,
+  /**
    * Builder's call, OWNER DECISION OPEN: whether a pet's script bonuses need its accessory. False follows the
    * reference, which runs the pet's script with no accessory check (status.cpp:4205-4210); `pet_equip_required: yes`
    * (conf/battle/pet.conf) only holds back the old support bonus and the support skills (status.cpp:4211, pet.cpp:711,

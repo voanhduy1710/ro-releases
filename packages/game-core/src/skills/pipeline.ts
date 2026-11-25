@@ -291,7 +291,7 @@ export function skillProblem(
 
   const aim = aimOf(skill, action)
   if (aim === 'self') {
-    try{return handler.usableOn?.(caster,caster,enc,level,action.selectedSkillId,data)===false?'wrongTarget':null}
+    try{return handler.usableOn?.(caster,caster,enc,level,action.selectedSkillId,data,character)===false?'wrongTarget':null}
     catch{onFailure?.(skill.id);return 'handlerFailed'}
   }
   if (aim === 'ally') {
@@ -299,14 +299,14 @@ export function skillProblem(
     if (ally === undefined || (ally.hp <= 0 && handler.fallenAllies !== true)) return 'noTarget'
     // ref: unit.cpp:2214-2215: a NoTargetSelf skill (Devotion, Providence) is never cast on its user.
     if (ally.id === caster.id && skill.flags.includes('NoTargetSelf')) return 'wrongTarget'
-    try{return handler.usableOn?.(caster,ally,enc,level,action.selectedSkillId,data)===false?'wrongTarget':null}
+    try{return handler.usableOn?.(caster,ally,enc,level,action.selectedSkillId,data,character)===false?'wrongTarget':null}
     catch{onFailure?.(skill.id);return 'handlerFailed'}
   }
   const target = castTarget ?? enemyTarget(enc, caster, action, data, isArea(skill,level))
   if (target === null) return 'noTarget'
   if(!canBeTargeted(enc,caster,target,(skillLevel(skill.splashArea,level) ?? 0)!==0 || skill.unit!==null,data)) return 'noTarget'
   if(handler.usableOn!==undefined){
-    try {if(!handler.usableOn(caster,target,enc,level,action.selectedSkillId,data)) return 'wrongTarget'}
+    try {if(!handler.usableOn(caster,target,enc,level,action.selectedSkillId,data,character)) return 'wrongTarget'}
     catch {onFailure?.(skill.id);return 'handlerFailed'}
   }
   return inReach(enc, target, skillReachCells(skill, level, caster), enc.nowMs, data) ? null : 'outOfReach'

@@ -39,7 +39,8 @@ describe('job skill coverage contract',()=>{
       BS_IRON:{},BS_STEEL:{},BS_ENCHANTEDSTONE:{},BS_ORIDEOCON:{},BS_DAGGER:{},BS_SWORD:{},BS_TWOHANDSWORD:{},BS_AXE:{},BS_MACE:{},BS_KNUCKLE:{},BS_SPEAR:{},
       BS_REPAIRWEAPON:{},BS_GREED:{},BS_ADRENALINE2:{},
       AM_PHARMACY:{},AM_TWILIGHT1:{},AM_TWILIGHT2:{},AM_TWILIGHT3:{},AM_BERSERKPITCHER:{},AM_REST:{},CR_CULTIVATION:{}}
-    const stage6=['AM_CALLHOMUN','AM_RESURRECTHOMUN','AM_BIOETHICS','AM_CANNIBALIZE','AM_SPHEREMINE','BS_FINDINGORE'] // WS_WEAPONREFINE is registered (gear/refine.ts)
+    // WS_WEAPONREFINE is registered (gear/refine.ts); AM_CALLHOMUN, AM_RESURRECTHOMUN and AM_BIOETHICS too (skills/homunculus.ts).
+    const stage6=['AM_CANNIBALIZE','AM_SPHEREMINE','BS_FINDINGORE']
     expect(skillCoverage(loadTestData(),['Blacksmith','Alchemist','Whitesmith','Creator'],skipped,stage6)).toEqual([])
   })
   it('Thief: all four jobs covered exactly once',()=>{

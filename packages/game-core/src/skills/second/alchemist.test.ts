@@ -98,11 +98,11 @@ describe('Alchemist reference skills',()=>{
     expect(f.player.statuses.Cp_Weapon).toBeUndefined()
     expect(refunds).toEqual([[7139,1]])
   })
-  it('keeps the crafting, homunculus and stage-6 skills unregistered',()=>{
+  it('keeps the crafting and plant-summon skills unregistered; the homunculus skills are built in stage 6',()=>{
     const f=fixed()
-    for(const name of ['AM_PHARMACY','AM_TWILIGHT1','AM_TWILIGHT2','AM_TWILIGHT3','AM_BERSERKPITCHER','AM_REST','AM_CALLHOMUN','AM_RESURRECTHOMUN','AM_BIOETHICS','AM_CANNIBALIZE','AM_SPHEREMINE'])
+    for(const name of ['AM_PHARMACY','AM_TWILIGHT1','AM_TWILIGHT2','AM_TWILIGHT3','AM_BERSERKPITCHER','AM_REST','AM_CANNIBALIZE','AM_SPHEREMINE'])
       expect(hasSkillHandler(f.step.data.skillByName(name)!.id)).toBe(false)
-    for(const name of ['AM_AXEMASTERY','AM_LEARNINGPOTION','AM_DEMONSTRATION','AM_ACIDTERROR','AM_POTIONPITCHER','AM_CP_WEAPON','AM_CP_SHIELD','AM_CP_ARMOR','AM_CP_HELM'])
+    for(const name of ['AM_AXEMASTERY','AM_LEARNINGPOTION','AM_DEMONSTRATION','AM_ACIDTERROR','AM_POTIONPITCHER','AM_CP_WEAPON','AM_CP_SHIELD','AM_CP_ARMOR','AM_CP_HELM','AM_CALLHOMUN','AM_RESURRECTHOMUN','AM_BIOETHICS'])
       expect(hasSkillHandler(f.step.data.skillByName(name)!.id)).toBe(true)
   })
 })

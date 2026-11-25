@@ -15,7 +15,7 @@ import type { Character, CharacterId, Combatant } from '../state/types.ts'
 import { applyStatusesToFighter } from '../statuses/registry.ts'
 import { tuning } from '../tuning.ts'
 import { homunculusOf, mercenaryOf } from './fields.ts'
-import { HOMUNCULUS_MAX_LEVEL, homunculusActor, homunculusRow, levelUpHomunculus } from './homunculus.ts'
+import { HAMI_SKIN, HOMUNCULUS_MAX_LEVEL, HVAN_INSTRUCT, homunculusActor, homunculusMaxPools, homunculusRow, INSTRUCT_INT, INSTRUCT_STR, levelUpHomunculus } from './homunculus.ts'
 import { homunculusFighterId, isCompanionFighter, mercenaryFighterId, ownerKey } from './ids.ts'
 import { onMercenaryDied } from './mercenary.ts'
 import type { Homunculus, Mercenary } from './types.ts'
@@ -56,20 +56,32 @@ const SIZE_INDEX: Record<Size, number> = { Small: 0, Medium: 1, Large: 2 }
  * to STR + level (battle.cpp lowers a minimum above the maximum to it); base attack STR + (STR / 10)²
  * (`enable_baseatk` has homunculi); no critical (`enable_critical` is players and mercenaries); reach 1 + size.
  * HP and SP are the record's. Undefined when the data no longer has its kind.
+ *
+ * Its passive skills come in where the reference adds them (status.cpp:5107-5121), after DEF, MDEF and the motion
+ * and before `status_calc_misc`: Adamantium Skin DEF + 4 × level and max HP + 2 × level %, Instruction Change INT
+ * and STR + its table, Brain Surgery max SP + level % (`homunculusMaxPools`). Its skills are on the fighter
+ * (`Combatant.skills`) for the skill pipeline and the handlers.
  */
 export function homunculusCombatant(ownerId: CharacterId, h: Homunculus, data: GameData): Combatant | undefined {
   const row = homunculusRow(data, h.kind)
   if (row === undefined) return undefined
   const whole = (tenths: number): number => Math.trunc(tenths / 10)
-  const str = whole(h.stats.str)
   const agi = whole(h.stats.agi)
   const vit = whole(h.stats.vit)
-  const int = whole(h.stats.int)
   const dex = whole(h.stats.dex)
   const luk = whole(h.stats.luk)
   const level = h.level
-  // ref: src/map/status.cpp:5086-5094 (Pre-Renewal DEF, MDEF and attack motion)
+  // ref: src/map/status.cpp:5086-5094 (Pre-Renewal DEF, MDEF and attack motion, before the passives)
   const amotion = clamp(Math.trunc(((1000 - 4 * agi - dex) * row.attackDelay) / 1000), AMOTION_MIN, AMOTION_MAX)
+  const skin = h.skills[HAMI_SKIN] ?? 0
+  // ref: src/map/status.cpp:5107-5108 (Adamantium Skin, after the cap of 99)
+  const def = clamp(Math.trunc(level / 10) + Math.trunc(vit / 5), 0, 99) + 4 * skin
+  const mdef = clamp(Math.trunc(level / 10) + Math.trunc(whole(h.stats.int) / 5), 0, 99)
+  // ref: src/map/status.cpp:5110-5115 (Instruction Change)
+  const instruct = h.skills[HVAN_INSTRUCT] ?? 0
+  const str = whole(h.stats.str) + (instruct > 0 ? (INSTRUCT_STR[instruct - 1] ?? 0) : 0)
+  const int = whole(h.stats.int) + (instruct > 0 ? (INSTRUCT_INT[instruct - 1] ?? 0) : 0)
+  const pools = homunculusMaxPools(h)
   const size = h.evolved ? row.evolutionSize : row.size
   // ref: src/map/status.cpp:5159-5160 (`rhw.atk = dex`, `rhw.atk2 = str + level`)
   const atkMax = str + level
@@ -78,18 +90,18 @@ export function homunculusCombatant(ownerId: CharacterId, h: Homunculus, data: G
     id: homunculusFighterId(ownerId),
     mobId: null,
     level,
-    hp: clamp(h.hp, 0, h.maxHp),
-    sp: clamp(h.sp, 0, h.maxSp),
-    maxHp: h.maxHp,
-    maxSp: h.maxSp,
+    hp: clamp(h.hp, 0, pools.maxHp),
+    sp: clamp(h.sp, 0, pools.maxSp),
+    maxHp: pools.maxHp,
+    maxSp: pools.maxSp,
     stats: { str, agi, vit, int, dex, luk },
     hit: clamp(level + dex, 1, SHORT_MAX),
     flee: clamp(level + agi, 1, SHORT_MAX),
     critical: 0,
     perfectDodge: 0,
-    def: clamp(Math.trunc(level / 10) + Math.trunc(vit / 5), 0, 99),
+    def,
     def2: clamp(vit, 0, SHORT_MAX),
-    mdef: clamp(Math.trunc(level / 10) + Math.trunc(int / 5), 0, 99),
+    mdef,
     mdef2: clamp(int + Math.trunc(vit / 2), 0, SHORT_MAX),
     atkMin: Math.min(dex, atkMax),
     atkMax,
@@ -110,7 +122,8 @@ export function homunculusCombatant(ownerId: CharacterId, h: Homunculus, data: G
     attackRangeCells: 1 + SIZE_INDEX[size],
     bonuses: emptyBonusSet(),
     statuses: {},
-    attackersCount: 0
+    attackersCount: 0,
+    skills: h.skills
   }
 }
 
@@ -214,7 +227,8 @@ export function writeBackCompanion(draft: Draft, fighter: Combatant): void {
   if (fighter.kind === 'homunculus') {
     const h = homunculusOf(owner)
     if (h === null || !h.alive || (h.hp === fighter.hp && h.sp === fighter.sp)) return
-    putCharacter(draft, { ...owner, homunculus: { ...h, hp: clamp(fighter.hp, 0, h.maxHp), sp: clamp(fighter.sp, 0, h.maxSp) } })
+    const pools = homunculusMaxPools(h)
+    putCharacter(draft, { ...owner, homunculus: { ...h, hp: clamp(fighter.hp, 0, pools.maxHp), sp: clamp(fighter.sp, 0, pools.maxSp) } })
   } else if (fighter.kind === 'mercenary') {
     const m = mercenaryOf(owner)
     if (m === null || (m.hp === fighter.hp && m.sp === fighter.sp)) return
@@ -245,7 +259,7 @@ function companionDied(draft: Draft, data: GameData, fighter: Combatant, atMs: n
   const owner = draft.state.characters[ownerId]
   const h = owner === undefined ? null : homunculusOf(owner)
   if (owner === undefined || h === null || !h.alive) return
-  putCharacter(draft, { ...owner, homunculus: { ...h, alive: false, hp: 0, sp: clamp(fighter.sp, 0, h.maxSp) } })
+  putCharacter(draft, { ...owner, homunculus: { ...h, alive: false, hp: 0, sp: clamp(fighter.sp, 0, homunculusMaxPools(h).maxSp) } })
 }
 
 /**
@@ -297,9 +311,10 @@ export function restCompanions(draft: Draft, data: GameData, owner: Character, t
   const share = tuning.sitRegenBasisPoints
   let changed: Character | null = null
   const h = homunculusOf(owner)
-  if (h !== null && h.alive && h.hp > 0 && (h.hp < h.maxHp || h.sp < h.maxSp)) {
-    const hp = Math.min(h.hp + restGainOf(h.maxHp, share, tick), h.maxHp)
-    const sp = Math.min(h.sp + restGainOf(h.maxSp, share, tick), h.maxSp)
+  const pools = h === null ? null : homunculusMaxPools(h)
+  if (h !== null && pools !== null && h.alive && h.hp > 0 && (h.hp < pools.maxHp || h.sp < pools.maxSp)) {
+    const hp = Math.min(h.hp + restGainOf(pools.maxHp, share, tick), pools.maxHp)
+    const sp = Math.min(h.sp + restGainOf(pools.maxSp, share, tick), pools.maxSp)
     changed = { ...owner, homunculus: { ...h, hp, sp } }
   }
   const m = mercenaryOf(owner)
@@ -328,10 +343,11 @@ export function healCompanionsInTown(draft: Draft, data: GameData, owner: Charac
   let revived = false
   const h = homunculusOf(owner)
   const row = h === null ? undefined : homunculusRow(data, h.kind)
-  if (h !== null && row !== undefined && (!h.alive || h.hp < h.maxHp || h.sp < h.maxSp)) {
+  const pools = h === null ? null : homunculusMaxPools(h)
+  if (h !== null && pools !== null && row !== undefined && (!h.alive || h.hp < pools.maxHp || h.sp < pools.maxSp)) {
     revived = !h.alive
     const nextHungerAtMs = h.alive ? h.nextHungerAtMs : atMs + Math.max(row.hungryDelay, 1)
-    changed = { ...owner, homunculus: { ...h, alive: true, hp: h.maxHp, sp: h.maxSp, nextHungerAtMs } }
+    changed = { ...owner, homunculus: { ...h, alive: true, hp: pools.maxHp, sp: pools.maxSp, nextHungerAtMs } }
   }
   const m = mercenaryOf(owner)
   const mercRow = m === null ? undefined : data.mercenary(m.mercId)
@@ -340,6 +356,20 @@ export function healCompanionsInTown(draft: Draft, data: GameData, owner: Charac
   }
   if (changed !== null) putCharacter(draft, changed)
   return revived
+}
+
+/**
+ * The owner's dead homunculus standing up at `atMs` (Resurrect Homunculus, `hom_ressurect` → `status_revive`,
+ * homunculus.cpp:1288-1330, status.cpp:1983-2013): HP `max HP × percent / 100`, at least 1; SP as it was; its hunger
+ * ticks start again one delay later, as after a town service. Null when it has none, it is alive or its kind is gone.
+ */
+export function revivedHomunculus(owner: Character, data: GameData, hpPercent: number, atMs: number): Homunculus | null {
+  const h = homunculusOf(owner)
+  const row = h === null ? undefined : homunculusRow(data, h.kind)
+  if (h === null || row === undefined || h.alive) return null
+  const { maxHp } = homunculusMaxPools(h)
+  const hp = clamp(Math.trunc((maxHp * hpPercent) / 100), hpPercent > 0 ? 1 : 0, maxHp)
+  return { ...h, alive: true, hp, nextHungerAtMs: atMs + Math.max(row.hungryDelay, 1) }
 }
 
 /**
@@ -363,7 +393,8 @@ export function gainHomunculusExp(h: Homunculus, exp: number, data: GameData, rn
   // ref: src/map/homunculus.cpp:741-742
   if (nextOf(current.level) === 0) current = { ...current, exp: 0 }
   // ref: src/map/homunculus.cpp:744-745
-  return { homunculus: { ...current, hp: current.maxHp, sp: current.maxSp }, healed: true }
+  const pools = homunculusMaxPools(current)
+  return { homunculus: { ...current, hp: pools.maxHp, sp: pools.maxSp }, healed: true }
 }
 
 /**
@@ -404,7 +435,8 @@ export function withFullCompanions(character: Character, data: GameData): Charac
   const m = mercenaryOf(character)
   if (h === null && m === null) return character
   let full = character
-  if (h !== null && h.alive && (h.hp !== h.maxHp || h.sp !== h.maxSp)) full = { ...full, homunculus: { ...h, hp: h.maxHp, sp: h.maxSp } }
+  const pools = h === null ? null : homunculusMaxPools(h)
+  if (h !== null && pools !== null && h.alive && (h.hp !== pools.maxHp || h.sp !== pools.maxSp)) full = { ...full, homunculus: { ...h, hp: pools.maxHp, sp: pools.maxSp } }
   const row = m === null ? undefined : data.mercenary(m.mercId)
   if (m !== null && row !== undefined && (m.hp !== row.hp || m.sp !== row.sp)) full = { ...full, mercenary: { ...m, hp: row.hp, sp: row.sp } }
   return full

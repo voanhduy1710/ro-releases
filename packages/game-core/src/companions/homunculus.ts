@@ -48,6 +48,28 @@ const EVOLUTION_ORDER: readonly ('hp' | 'sp' | Stat)[] = ['hp', 'sp', 'str', 'ag
 const AM_BIOETHICS = 238
 const AM_CALLHOMUN = 243
 
+/** Homunculus passive skills read by the rules (skills.json ids, `HM_SKILLBASE` 8001 on). */
+export const HLIF_BRAIN = 8003
+export const HAMI_SKIN = 8007
+export const HVAN_INSTRUCT = 8015
+/** Instruction Change's INT and STR by level (status.cpp:5110-5115). */
+export const INSTRUCT_INT: readonly number[] = [1, 2, 2, 4, 5]
+export const INSTRUCT_STR: readonly number[] = [1, 1, 3, 4, 4]
+
+/**
+ * The homunculus's HP and SP maximums with its passive skills (status.cpp:5117-5121): Adamantium Skin adds
+ * 2 x level % of max HP and Brain Surgery level % of max SP, each cut to a whole number. The record keeps the grown
+ * maximums (`maxHp`, `maxSp`), as `hom.max_hp`; its HP and SP may go up to these.
+ */
+export function homunculusMaxPools(h: Homunculus): { maxHp: number; maxSp: number } {
+  const skin = h.skills[HAMI_SKIN] ?? 0
+  const brain = h.skills[HLIF_BRAIN] ?? 0
+  return {
+    maxHp: h.maxHp + Math.trunc((skin * 2 * h.maxHp) / 100),
+    maxSp: h.maxSp + Math.trunc((brain * h.maxSp) / 100)
+  }
+}
+
 /** The data row of a homunculus's kind. */
 export function homunculusRow(data: GameData, kind: string): HomunculusRow | undefined {
   return data.homunculus.kinds.find((row) => row.class === kind)

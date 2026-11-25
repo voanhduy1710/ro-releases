@@ -1,5 +1,7 @@
-import { payHomunculusExp, rebuiltCompanion, syncCompanions } from '../companions/combatant.ts'
-import { isCompanionFighter } from '../companions/ids.ts'
+import { payHomunculusExp, rebuiltCompanion, revivedHomunculus, syncCompanions } from '../companions/combatant.ts'
+import { homunculusOf } from '../companions/fields.ts'
+import { homunculusTurn } from '../companions/homunculus-turn.ts'
+import { isCompanionFighter, ownerKey } from '../companions/ids.ts'
 import { onOwnerDied } from '../companions/pets.ts'
 import { homunculusExpShares } from '../party/exp-share.ts'
 import type { GameData } from '../data/game-data.ts'
@@ -61,7 +63,8 @@ export function worldOver(draft: Draft, data: GameData, hooks: WorldHooks = {}):
     zeny: () => draft.state.account.zeny,
     spendZeny: (amount) => takeZeny(draft, amount),
     takeCarried(characterId, itemId, amount) {
-      const character = draft.state.characters[characterId]
+      // Stage 6 Task 5: a homunculus's skill takes its items from its owner's bag (skill.cpp:3561-3564, 3626-3640).
+      const character = draft.state.characters[ownerKey(characterId)]
       if (character === undefined) return
       const carried = { ...character.carried }
       const left = (carried[itemId] ?? 0) - amount
@@ -70,7 +73,7 @@ export function worldOver(draft: Draft, data: GameData, hooks: WorldHooks = {}):
       putCharacter(draft, { ...character, carried })
     },
     giveCarried(characterId,itemId,amount){
-      const character=draft.state.characters[characterId]
+      const character=draft.state.characters[ownerKey(characterId)]
       if(character!==undefined&&amount>0)putCharacter(draft,{...character,carried:{...character.carried,[itemId]:(character.carried[itemId] ?? 0)+amount}})
     },
     giveZeny:(amount)=>{if(amount>0)giveZeny(draft,amount)},
@@ -134,6 +137,20 @@ export function worldOver(draft: Draft, data: GameData, hooks: WorldHooks = {}):
     },
     companions(step) {
       syncCompanions(draft, data, step)
+    },
+    homunculusTurn: (step, actor) => homunculusTurn(step, actor),
+    setHomunculusIntimacy(ownerId, intimacy) {
+      const owner = draft.state.characters[ownerId]
+      const h = owner === undefined ? null : homunculusOf(owner)
+      if (owner !== undefined && h !== null && h.intimacy !== intimacy) putCharacter(draft, { ...owner, homunculus: { ...h, intimacy } })
+    },
+    reviveHomunculus(ownerId, hpPercent, atMs) {
+      const owner = draft.state.characters[ownerId]
+      const revived = owner === undefined ? null : revivedHomunculus(owner, data, hpPercent, atMs)
+      if (owner === undefined || revived === null) return false
+      putCharacter(draft, { ...owner, homunculus: revived })
+      hooks.upkeepChanged?.()
+      return true
     },
     upkeepChanged() {
       hooks.upkeepChanged?.()

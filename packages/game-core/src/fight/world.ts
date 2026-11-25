@@ -57,6 +57,18 @@ export type FightWorld = {
    * homunculus back in town, a pet tamed), so `advance` stops there to work it out at its moment. Left out: nothing.
    */
   upkeepChanged?(): void
+  /**
+   * Stage 6 Task 5 (companions/homunculus-turn.ts): a homunculus's turn: its cast lands or it uses a skill
+   * (`acted`); otherwise it makes a normal attack, its next turn early for a skill when `skills`. Left out: it attacks.
+   */
+  homunculusTurn?(step: FightStep, actor: Combatant): { acted: boolean; skills: boolean }
+  /** Stage 6 Task 5: sets the intimacy of the owner's homunculus (S.B.R.44 and Self-Destruction drop it to 1.00). */
+  setHomunculusIntimacy?(ownerId: string, intimacy: number): void
+  /**
+   * Stage 6 Task 5 (Resurrect Homunculus): the owner's dead homunculus stands up at `atMs` with `hpPercent` % of its
+   * max HP (at least 1) and its SP as it was. Returns false when it has no dead homunculus.
+   */
+  reviveHomunculus?(ownerId: string, hpPercent: number, atMs: number): boolean
 }
 
 /** Everything one action of a fight works with. `enc` is the engine's own copy and is changed in place. */

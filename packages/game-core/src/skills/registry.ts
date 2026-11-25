@@ -3,7 +3,7 @@ import type { GameData } from '../data/game-data.ts'
 import type { GameEvent } from '../fight/events.ts'
 import type { FightStep } from '../fight/world.ts'
 import type { Rng } from '../rng.ts'
-import type { Combatant, Encounter } from '../state/types.ts'
+import type { Character, Combatant, Encounter } from '../state/types.ts'
 
 /**
  * What a skill handler is given (contract A9). `caster` and `target` are the fighters inside `enc`, which is the
@@ -41,7 +41,7 @@ export type SkillHandler = {
    * `enc` lets a skill look at the rest of the fight (Resurrection needs a fallen member); `level`, the chosen
    * `selectedSkillId` (Auto Spell) and `data` (monster immunities) come after it.
    */
-  usableOn?(caster: Combatant, target: Combatant, enc?: Encounter, level?: number, selectedSkillId?: number, data?: GameData): boolean
+  usableOn?(caster: Combatant, target: Combatant, enc?: Encounter, level?: number, selectedSkillId?: number, data?: GameData, character?: Character): boolean
   /** Spheres this use needs and pays, from the listed cost (skill_get_requirement, skill.cpp:9986-10019). */
   sphereCost?(caster: Combatant, level: number, listed: number): number
   /** The cast after DEX and gear, before statuses (unit.cpp:2380-2393); 0 casts at once. */

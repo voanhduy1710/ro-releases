@@ -104,6 +104,16 @@ function heldByProvoke(enc: Encounter, monster: Combatant): boolean {
  * it stands and cannot move keeps its place and schedule. Changes the encounter given; the attackers are counted
  * again for the Flee and defence penalties.
  */
+/**
+ * The monster goes for this fighter of the players' side from now on, whatever its flags say (`unit_changetarget_sub`:
+ * Castling, homunculus_castling.cpp:15-21). A provoked monster is turned too, as in the reference.
+ */
+export function changeTarget(ctx: TargetContext, monster: Combatant, fighterId: string): void {
+  if (monster.hp <= 0) return
+  turnTo(ctx, monster, fighterId)
+  countAttackers(ctx.enc, ctx.data, ctx.atMs)
+}
+
 function turnTo(ctx: TargetContext, monster: Combatant, characterId: CharacterId): void {
   const { enc, data, atMs } = ctx
   const target = livingPlayer(enc, characterId)
