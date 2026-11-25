@@ -2,7 +2,7 @@ import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 
 const require = createRequire(import.meta.url)
-const { signing } = require('../electron-builder.config.cjs') as { signing: (env: Record<string, string | undefined>) => object }
+const { signing } = require('../builder-signing.cjs') as { signing: (env: Record<string, string | undefined>) => object }
 
 describe('update signature check (review M2)', () => {
   it('a signed build names its publisher, so electron-updater checks the installer signature', () => {

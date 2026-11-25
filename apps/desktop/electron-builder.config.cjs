@@ -3,17 +3,9 @@
 // Output in apps/desktop/release/: RO-Idle-Setup-<version>.exe, its .blockmap, latest.yml, and win-unpacked/.
 const path = require('node:path')
 
-/**
- * Review M2: with a code-signing certificate (CSC_LINK) and its subject name in ROIDLE_WIN_PUBLISHER, the publisher
- * name goes into the exe's app-update.yml and electron-updater refuses a downloaded installer that is not signed by
- * that publisher (on top of the sha512 from latest.yml, which comes from the same release). Without a certificate
- * the field stays out: an unsigned build could otherwise never update. docs/owner-setup-checklist.md section 5.
- */
-function signing(env) {
-  const publisher = (env.ROIDLE_WIN_PUBLISHER || '').trim()
-  if (!env.CSC_LINK || publisher === '') return {}
-  return { signtoolOptions: { publisherName: [publisher] } }
-}
+// Review M2: the publisher check for signed builds (builder-signing.cjs). It lives in its own file because
+// electron-builder rejects any key on this object that is not a configuration option.
+const { signing } = require('./builder-signing.cjs')
 
 /** @type {import('electron-builder').Configuration} */
 module.exports = {
@@ -57,4 +49,3 @@ module.exports = {
   // scripts/build.mjs, which can be read out of the exe, so it must reach nothing else.
   publish: { provider: 'github', owner: 'voanhduy1710', repo: 'ro-idle-releases', private: true, releaseType: 'release' }
 }
-module.exports.signing = signing
