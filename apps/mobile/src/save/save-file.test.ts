@@ -62,6 +62,50 @@ describe('save and load', () => {
   })
 })
 
+describe('a game that would not load again is never saved (F2)', () => {
+  const unloadable: [string, (state: GameState) => GameState][] = [
+    ['NaN', (state) => ({ ...state, rngState: Number.NaN })],
+    ['Infinity', (state) => ({ ...state, rngState: Number.POSITIVE_INFINITY })],
+    ['undefined', (state) => ({ ...state, characters: undefined }) as unknown as GameState]
+  ]
+
+  for (const [what, spoil] of unloadable) {
+    it(`a game holding ${what} in a checked field is refused before anything is written`, async () => {
+      const fake = createFakeStorage()
+      const file = createSaveFile(fake.storage, '0.1.0')
+      for (let n = 1; n <= 2 * SAVES_PER_BACKUP + 2; n++) await file.write(game(n), n)
+      const filesBefore = new Map(fake.files)
+      const callsBefore = fake.calls.length
+      // Many times over: enough bad saves to push every copy out if any of them got written.
+      for (let n = 1; n <= 4 * SAVES_PER_BACKUP; n++) {
+        await expect(file.write(spoil(game(100 + n)), 100 + n)).rejects.toThrow(/would not load/)
+      }
+      expect(fake.calls.slice(callsBefore).filter((call) => call.kind !== 'read')).toEqual([])
+      expect(fake.files).toEqual(filesBefore)
+      expect(numberOf(await restart(fake))).toBe(2 * SAVES_PER_BACKUP + 2)
+    })
+  }
+
+  it('saving goes on as before once the game can be saved again, and loading picks the newest good save', async () => {
+    const fake = createFakeStorage()
+    const file = createSaveFile(fake.storage, '0.1.0')
+    for (let n = 1; n <= 30; n++) {
+      const state = n % 3 === 0 ? game(n) : { ...game(n), rngState: Number.NaN }
+      await file.write(state, n).catch(() => undefined)
+    }
+    // The good saves were 3, 6, … 30: `current`, `previous` and the backups hold only those.
+    expect(numberOf(await restart(fake))).toBe(30)
+    for (const name of ['current', 'previous', ...SAVE_FILES.backups]) {
+      const text = fake.files.get(name)
+      if (text === undefined) continue
+      expect((JSON.parse(text) as { savedAtWallMs: number }).savedAtWallMs % 3, name).toBe(0)
+    }
+    fake.files.delete('current')
+    fake.files.delete('current.tmp')
+    expect(numberOf(await restart(fake))).toBe(27)
+  })
+})
+
 describe('a write that goes wrong (Review Focus 3)', () => {
   it('a write that fails after the temporary file leaves the old save loading', async () => {
     const fake = createFakeStorage()

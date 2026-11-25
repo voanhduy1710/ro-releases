@@ -214,6 +214,17 @@ describe('saving', () => {
     expect(await run.save.saveNow()).toMatchObject({ kind: 'saved' })
     expect(run.status.getState()).toMatchObject({ lastProblem: null, lastSavedAtWallMs: 1_000_000 })
   })
+
+  it('a game that would not load again is not saved: the save fails, says why in the log, and the file is kept (F2)', async () => {
+    const run = await playing()
+    expect(await run.save.saveNow()).toMatchObject({ kind: 'saved' })
+    const filesBefore = new Map(run.fake.files)
+    run.store.getState().replaceState({ ...run.state(), rngState: Number.NaN })
+    expect(await run.save.saveNow()).toMatchObject({ kind: 'failed' })
+    expect(run.status.getState()).toMatchObject({ lastProblem: expect.stringContaining('could not be saved') })
+    expect(run.log.at(-1)).toMatch(/^save failed: the save would not load again, so nothing was written: .*rngState/)
+    expect(run.fake.files).toEqual(filesBefore)
+  })
 })
 
 describe('export and import', () => {

@@ -56,7 +56,8 @@ export interface SaveFile {
   /** Finds the newest save that can be used. Never throws and never writes. */
   load(): Promise<LoadOutcome>
   /**
-   * Saves the game. Resolves with the save text when the main file holds it for certain; rejects otherwise.
+   * Saves the game. Resolves with the save text when the main file holds it for certain; rejects otherwise,
+   * and rejects without writing anything when the game would not load again from what it would write.
    * `online`: the online save the game descends from, kept in the file (null: never synced).
    */
   write(state: GameState, savedAtWallMs: number, mode?: WriteMode, online?: OnlineLink | null): Promise<string>
@@ -73,6 +74,15 @@ type Judged =
   | { kind: 'bad'; why: PassedOver['why']; detail: string }
 
 const messageOf = (thrown: unknown): string => (thrown instanceof Error ? thrown.message : String(thrown))
+
+/** What loading would make of a file holding `text`: the one test both for loading and before writing. */
+function judgeText(text: string): Judged {
+  const opened = readEnvelope(text)
+  if ('problem' in opened) return opened.problem === 'newer' ? { kind: 'newer' } : { kind: 'bad', why: 'damaged', detail: opened.detail }
+  const parsed = parseSave(opened.envelope.save)
+  if ('state' in parsed) return { kind: 'good', state: parsed.state, savedAtWallMs: opened.envelope.savedAtWallMs, online: opened.envelope.online }
+  return parsed.error === 'newerVersion' ? { kind: 'newer' } : { kind: 'bad', why: 'invalid', detail: `${parsed.error}: ${parsed.detail}` }
+}
 
 /**
  * Reading and writing the save so that a write stopped at any point (the app killed, the disk full, a file cut
@@ -94,12 +104,7 @@ export function createSaveFile(storage: SaveStorage, appVersion: string): SaveFi
     } catch (thrown) {
       return { kind: 'bad', why: 'unreadable', detail: messageOf(thrown) }
     }
-    if (text === null) return { kind: 'missing' }
-    const opened = readEnvelope(text)
-    if ('problem' in opened) return opened.problem === 'newer' ? { kind: 'newer' } : { kind: 'bad', why: 'damaged', detail: opened.detail }
-    const parsed = parseSave(opened.envelope.save)
-    if ('state' in parsed) return { kind: 'good', state: parsed.state, savedAtWallMs: opened.envelope.savedAtWallMs, online: opened.envelope.online }
-    return parsed.error === 'newerVersion' ? { kind: 'newer' } : { kind: 'bad', why: 'invalid', detail: `${parsed.error}: ${parsed.detail}` }
+    return text === null ? { kind: 'missing' } : judgeText(text)
   }
 
   /** Writes a file and reads it back: a write that was cut short without an error is caught here. */
@@ -161,6 +166,12 @@ export function createSaveFile(storage: SaveStorage, appVersion: string): SaveFi
     async write(state, savedAtWallMs, mode = 'normal', online = null) {
       const save = serializeSave(state)
       const text = wrapSave(save, savedAtWallMs, appVersion, online)
+      // A game that would not load again (a NaN or a missing field, from a bug in the game) is never written: one
+      // such save would push a good copy out, and every later one the next. The save fails instead; nothing changed.
+      const check = judgeText(text)
+      if (check.kind !== 'good') {
+        throw new Error(`the save would not load again, so nothing was written: ${check.kind === 'bad' ? check.detail : check.kind}`)
+      }
 
       if (setAsideDue) {
         await storage.move(SAVE_FILES.current, SAVE_FILES.setAside)
