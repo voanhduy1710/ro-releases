@@ -82,15 +82,24 @@ export function measureCount(state: GameState, partyId: PartyId): number {
  * the carry, the kills not yet rolled stay to be rolled at the next chunk's end), and the next chunk measures them
  * again. The party changed, so the wipes its old samples saw no longer count, and the reuse window starts again
  * from the next measurement (`anchorMs`). The very same object when it had nothing of that.
+ *
+ * The bag's scale (`bagScale`) is kept (review L7): the party still carries the same, partly used bag, which is only
+ * filled again by a trip to town or a wipe in the background (background/apply.ts clears the scale there). A bag of
+ * scale s uses its items at `usedPerHour ÷ s` and lasts s times the mean bag, so the items come out at `usedPerHour`
+ * on average only while the time spent at a scale grows with that scale. A scale drawn afresh after every change
+ * holds for a stretch of time that does not depend on it, and the items then average `usedPerHour` × the mean of
+ * 1 ÷ s, above `usedPerHour` for any spread of bag lengths (about 1.1 times for the 4 to 12 minute bags of a level 30
+ * Swordman on pay_dun00): a party changed often used more items than one left alone. The scale is a share of the
+ * rates' mean bag, so it holds for the rates measured next as well.
  */
 export function withoutRates(party: Party): Party {
   const bg = party.background
   if (bg === undefined) return party
   const evidence = bg.wipeEvidence
   const noEvidenceYet = evidence.wipes === 0 && evidence.sampledFightMs === 0 && evidence.runOuts === 0 && evidence.runOutWipes === 0
-  if (bg.rates === null && bg.chunk === null && bg.anchorMs === null && (bg.bagScale ?? null) === null && noEvidenceYet) return party
+  if (bg.rates === null && bg.chunk === null && bg.anchorMs === null && noEvidenceYet) return party
   const carry = bg.chunk !== null && bg.rates !== null ? carryAt(bg.carry, bg.rates, bg.chunk, bg.chunk.paidToMs, bagScaleOf(bg)) : bg.carry
-  return { ...party, background: { ...bg, rates: null, stale: false, chunk: null, carry, anchorMs: null, wipeEvidence: noEvidence(), bagScale: null } }
+  return { ...party, background: { ...bg, rates: null, stale: false, chunk: null, carry, anchorMs: null, wipeEvidence: noEvidence() } }
 }
 
 /**
@@ -175,6 +184,7 @@ export function zeroRates(atMs: number, sampleMs: number): PartyRates {
     fightMs: 0,
     tripsPerHour: 0,
     standsAfterMs: null,
-    bagMs: []
+    bagMs: [],
+    cutBagMs: []
   }
 }

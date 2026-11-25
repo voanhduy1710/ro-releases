@@ -69,6 +69,10 @@ function ratesProblem(rates: unknown, path: string): string | null {
   if (bags !== undefined && (!Array.isArray(bags) || bags.length > MAX_BAGS || !bags.every((ms) => isWholeMs(ms) && (ms as number) >= 1 && (ms as number) <= (rates.sampleMs as number)))) {
     return `${path}.bagMs: expected at most ${MAX_BAGS} whole numbers from 1 to sampleMs`
   }
+  const cut = rates.cutBagMs
+  if (cut !== undefined && (!Array.isArray(cut) || cut.length > MAX_BAGS || !cut.every((ms) => isWholeMs(ms) && (ms as number) >= 1 && (ms as number) <= (rates.sampleMs as number)))) {
+    return `${path}.cutBagMs: expected at most ${MAX_BAGS} whole numbers from 1 to sampleMs`
+  }
   return (
     numbers(rates.killsPerHour, `${path}.killsPerHour`, 0, count) ??
     pairs(rates.expPerHour, `${path}.expPerHour`, -exp, exp) ??

@@ -45,7 +45,12 @@ const HOSTILE: Record<string, Hostile> = {
   fractionWipes: (b) => void (b.rates.wipes = 0.5),
   moreRunOutWipesThanRunOuts: (b) => void (b.wipeEvidence = { sampledFightMs: 0, wipes: 0, runOuts: 1, runOutWipes: 2 }),
   negativeAnchor: (b) => void (b.anchorMs = -1),
-  fightLongerThanSample: (b) => void (b.rates.fightMs = b.rates.sampleMs + 1)
+  fightLongerThanSample: (b) => void (b.rates.fightMs = b.rates.sampleMs + 1),
+  // Review L7: the bags cut short are whole milliseconds from 1 to the sample's length, like the whole bags.
+  cutBagNotAList: (b) => void (b.rates.cutBagMs = 5),
+  cutBagZero: (b) => void (b.rates.cutBagMs = [0]),
+  cutBagFraction: (b) => void (b.rates.cutBagMs = [1.5]),
+  cutBagLongerThanSample: (b) => void (b.rates.cutBagMs = [b.rates.sampleMs + 1])
 }
 
 describe('damaged background records (review fix 6)', () => {

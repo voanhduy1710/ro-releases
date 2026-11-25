@@ -357,6 +357,13 @@ export type PartyRates = {
    * scaled to the rates (`PartyBackground.bagScale`). Absent in saves from before it (read as none).
    */
   bagMs?: number[]
+  /**
+   * Review L7: time on the map of each bag of the sample cut short before it ran out, by a plain wipe (the town
+   * filled it again) or by the sample's end: each lasted at least that long. The bag scale is drawn from the whole
+   * and the cut bags together (background/chunk.ts `drawBagScale`), so that long bags, the ones most often cut short,
+   * are not under-counted. Empty when the sample has no whole bag; absent in saves from before it (read as none).
+   */
+  cutBagMs?: number[]
 }
 
 /**
@@ -418,8 +425,10 @@ export type PartyBackground = {
   measures: number
   /**
    * The length of the bag being used now over the mean bag of the rates' sample (`PartyRates.bagMs`): the items are
-   * used at `usedPerHour ÷ bagScale` until the bag is filled again. Drawn when the first chunk of a bag begins; null
-   * (or absent, in saves from before it) when no bag is drawn, which counts as 1.
+   * used at `usedPerHour ÷ bagScale` until the bag is filled again. Drawn when the first chunk of a bag begins and
+   * cleared when the bag is filled again in the background (a trip to town, a wipe); kept when the rates are dropped
+   * or the party is watched for a while (review L7). Null (or absent, in saves from before it) when no bag is drawn,
+   * which counts as 1.
    */
   bagScale?: number | null
 }
