@@ -1,5 +1,5 @@
 import type { FightStep } from '../fight/world.ts'
-import { HOMUNCULUS_SKILL, homunculusSkillLanded } from '../skills/homunculus.ts'
+import { companionSkillLanded, HOMUNCULUS_SKILL } from '../skills/homunculus.ts'
 import { beginSkill, finishCast, skillCost, skillProblem } from '../skills/pipeline.ts'
 import { hasSkillHandler, skillHandler } from '../skills/registry.ts'
 import type { Character, Combatant, RuleAction } from '../state/types.ts'
@@ -80,28 +80,61 @@ function wants(step: FightStep, actor: Combatant, skillId: number): boolean {
   }
 }
 
+/**
+ * True when the companion can use the skill now: the pipeline's checks (`skillProblem`), and more SP than the cost,
+ * which a homunculus and a mercenary need (`status->sp <= sp` fails, skill_check_condition_mercenary,
+ * skill.cpp:3605-3609). Shared by the homunculus's and the mercenary's turns.
+ */
+export function companionCanUse(step: FightStep, actor: Combatant, caster: Character, action: SkillAction, allyId: string | null): boolean {
+  if (skillProblem(caster, actor, action, step.enc, step.data, step.world?.zeny() ?? 0, allyId) !== null) return false
+  const skill = step.data.skill(action.skillId)
+  if (skill === undefined) return false
+  const cost = skillCost(skill, action.level, actor)
+  return !(cost.sp > 0 && actor.sp <= cost.sp)
+}
+
 /** The skill the homunculus uses now, or null for a normal attack. */
 export function chooseHomunculusSkill(step: FightStep, actor: Combatant, caster: Character, h: Homunculus): SkillAction | null {
-  const zeny = step.world?.zeny() ?? 0
   for (const skillId of ORDER) {
     const level = h.skills[skillId] ?? 0
     if (level < 1 || !hasSkillHandler(skillId) || !wants(step, actor, skillId)) continue
     const action: SkillAction = { kind: 'skill', skillId, level }
-    if (skillProblem(caster, actor, action, step.enc, step.data, zeny, null) !== null) continue
-    const skill = step.data.skill(skillId)
-    if (skill === undefined) continue
-    const cost = skillCost(skill, level, actor)
-    // ref: src/map/skill.cpp:3605-3609 (a homunculus needs more SP than the cost)
-    if (cost.sp > 0 && actor.sp <= cost.sp) continue
-    return action
+    if (companionCanUse(step, actor, caster, action, null)) return action
   }
   return null
 }
 
-/** After a skill of the homunculus landed: its skills wait for the delay, its attacks do not (skills/homunculus.ts). */
+/** After a skill of the companion landed: its skills wait for the delay, its attacks do not (skills/homunculus.ts). */
 function holdSkills(actor: Combatant): void {
-  const until = homunculusSkillLanded(actor)
+  const until = companionSkillLanded(actor)
   if (until !== undefined) actor.skillReadyAtMs = Math.max(actor.skillReadyAtMs ?? 0, until)
+}
+
+/** A companion's choice of skill: the action, and the ally it goes at (null: itself or the enemy). */
+export type CompanionChoice = { action: SkillAction; allyId: string | null }
+
+/**
+ * A companion's turn, for the homunculus and the mercenary alike: the cast under way lands, or the skill `choose`
+ * picks is begun through the pipeline with `caster` as the stand-in character; `acted` false leaves a normal attack
+ * to the fight, coming back early for a skill when `knowsSkills` (as for a member with skills in its list).
+ */
+export function companionTurn(
+  step: FightStep,
+  actor: Combatant,
+  caster: Character,
+  choose: () => CompanionChoice | null,
+  knowsSkills: boolean
+): { acted: boolean; skills: boolean } {
+  if (actor.casting !== undefined) {
+    finishCast(step, actor, caster)
+    holdSkills(actor)
+    return { acted: true, skills: true }
+  }
+  const choice = choose()
+  if (choice === null) return { acted: false, skills: knowsSkills }
+  beginSkill(step, actor, caster, choice.action, choice.allyId)
+  holdSkills(actor)
+  return { acted: true, skills: true }
 }
 
 /**
@@ -113,14 +146,14 @@ export function homunculusTurn(step: FightStep, actor: Combatant): { acted: bool
   const h = owner === undefined ? null : homunculusOf(owner)
   if (owner === undefined || h === null) return { acted: false, skills: false }
   const caster = homunculusCaster(owner, h)
-  if (actor.casting !== undefined) {
-    finishCast(step, actor, caster)
-    holdSkills(actor)
-    return { acted: true, skills: true }
-  }
-  const action = chooseHomunculusSkill(step, actor, caster, h)
-  if (action === null) return { acted: false, skills: hasActiveHomunculusSkill(h) }
-  beginSkill(step, actor, caster, action, null)
-  holdSkills(actor)
-  return { acted: true, skills: true }
+  return companionTurn(
+    step,
+    actor,
+    caster,
+    () => {
+      const action = chooseHomunculusSkill(step, actor, caster, h)
+      return action === null ? null : { action, allyId: null }
+    },
+    hasActiveHomunculusSkill(h)
+  )
 }

@@ -283,7 +283,8 @@ describe('mercenary death (mercenary.cpp:313-315) and its replacement at the nex
     expect(run.events).toContainEqual(expect.objectContaining({ kind: 'mercenaryHired', atMs: startEvent.atMs, characterId: 'c1', fee: 7_000 }))
     expect(run.state.characters.c1?.mercenary?.contractEndsAtMs).toBe(startEvent.atMs + MERCENARY_CONTRACT_MS)
     expect(run.state.account.zeny).toBeLessThanOrEqual(zenyBefore - 7_000 + 1_000_000)
-    expect(run.events).toContainEqual(expect.objectContaining({ kind: 'attack', sourceId: 'c1:merc' }))
+    // It fights there: Double Strafe (its row's skill, stage 6 Task 6), then normal attacks once its SP is low.
+    expect(run.events).toContainEqual(expect.objectContaining({ kind: 'skillUsed', sourceId: 'c1:merc', skillId: 8207 }))
   })
 
   it('without the zeny the order stays and one upkeepStopped is raised, nothing else', () => {

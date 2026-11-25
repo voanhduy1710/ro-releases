@@ -62,6 +62,8 @@ export type FightWorld = {
    * (`acted`); otherwise it makes a normal attack, its next turn early for a skill when `skills`. Left out: it attacks.
    */
   homunculusTurn?(step: FightStep, actor: Combatant): { acted: boolean; skills: boolean }
+  /** Stage 6 Task 6 (companions/mercenary-turn.ts): a mercenary's turn, as `homunculusTurn`. Left out: it attacks. */
+  mercenaryTurn?(step: FightStep, actor: Combatant): { acted: boolean; skills: boolean }
   /** Stage 6 Task 5: sets the intimacy of the owner's homunculus (S.B.R.44 and Self-Destruction drop it to 1.00). */
   setHomunculusIntimacy?(ownerId: string, intimacy: number): void
   /**

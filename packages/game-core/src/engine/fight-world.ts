@@ -1,6 +1,7 @@
 import { payHomunculusExp, rebuiltCompanion, revivedHomunculus, syncCompanions } from '../companions/combatant.ts'
 import { homunculusOf } from '../companions/fields.ts'
 import { homunculusTurn } from '../companions/homunculus-turn.ts'
+import { mercenaryTurn } from '../companions/mercenary-turn.ts'
 import { isCompanionFighter, ownerKey } from '../companions/ids.ts'
 import { onOwnerDied } from '../companions/pets.ts'
 import { homunculusExpShares } from '../party/exp-share.ts'
@@ -139,6 +140,7 @@ export function worldOver(draft: Draft, data: GameData, hooks: WorldHooks = {}):
       syncCompanions(draft, data, step)
     },
     homunculusTurn: (step, actor) => homunculusTurn(step, actor),
+    mercenaryTurn: (step, actor) => mercenaryTurn(step, actor),
     setHomunculusIntimacy(ownerId, intimacy) {
       const owner = draft.state.characters[ownerId]
       const h = owner === undefined ? null : homunculusOf(owner)

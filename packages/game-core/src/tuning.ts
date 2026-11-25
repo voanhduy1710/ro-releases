@@ -305,6 +305,14 @@ export const tuning = {
    */
   homunculusUsesSacrificeSkills: false,
   /**
+   * Builder's call, OWNER TO CONFIRM (stage 6 Task 6; the reference's mercenary AI is a client-side script): whether a
+   * mercenary uses Scapegoat by itself. It heals the owner by the mercenary's HP and kills the mercenary
+   * (mercenary_scapegoat.cpp:12-18), which costs 1 loyalty (mercenary.cpp:313-315), so it stays unused by default.
+   */
+  mercenaryUsesScapegoat: false,
+  /** With `mercenaryUsesScapegoat`: the owner's HP percent below which the mercenary uses Scapegoat (builder's call). */
+  mercenaryScapegoatBelowPercent: 25,
+  /**
    * Builder's call, OWNER DECISION OPEN: whether a pet's script bonuses need its accessory. False follows the
    * reference, which runs the pet's script with no accessory check (status.cpp:4205-4210); `pet_equip_required: yes`
    * (conf/battle/pet.conf) only holds back the old support bonus and the support skills (status.cpp:4211, pet.cpp:711,

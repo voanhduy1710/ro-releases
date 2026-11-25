@@ -1,4 +1,4 @@
-import type { Size } from '@ro-idle/game-data'
+import type { Mercenary as MercenaryRow, Size } from '@ro-idle/game-data'
 import type { GameData } from '../data/game-data.ts'
 import { putCharacter } from '../engine/draft.ts'
 import type { Draft } from '../engine/draft.ts'
@@ -23,8 +23,8 @@ import type { UpkeepRun } from './upkeep-kit.ts'
 
 /**
  * Companions as fighters (stage 6 Tasks 4, 5, 6): the homunculus and the mercenary of a living party member fight
- * beside it, with normal attacks only (their skills need the stage 5 skill pipeline and are not built here). Pets do
- * not fight (`tuning.petsFight`).
+ * beside it (their skills go through the stage 5 skill pipeline: companions/homunculus-turn.ts and
+ * companions/mercenary-turn.ts). Pets do not fight (`tuning.petsFight`).
  *
  * - A companion joins every fight of its owner's party next to its owner (`companionFighters`, after the members in
  *   `Encounter.players`), attacks the party's focus target, and stands in its owner's row: monsters go for it and
@@ -133,6 +133,7 @@ export function homunculusCombatant(ownerId: CharacterId, h: Homunculus, data: G
  * (mercenary.cpp:585-606); no base attack (`enable_baseatk` is players and homunculi); critical `10 + LUK × 10 / 3`
  * (`enable_critical: 17` has mercenaries); hit level + DEX, flee level + AGI, soft DEF VIT, soft MDEF INT + VIT / 2;
  * the row's attack delay, motion and reach. HP and SP are the record's. Undefined when the data has no such row.
+ * Its skills are its row's, each at the row's level (`Combatant.skills`, for the skill pipeline; stage 6 Task 6).
  */
 export function mercenaryCombatant(ownerId: CharacterId, m: Mercenary, data: GameData): Combatant | undefined {
   const row = data.mercenary(m.mercId)
@@ -175,8 +176,21 @@ export function mercenaryCombatant(ownerId: CharacterId, m: Mercenary, data: Gam
     attackRangeCells: row.attackRange,
     bonuses: emptyBonusSet(),
     statuses: {},
-    attackersCount: 0
+    attackersCount: 0,
+    skills: mercenarySkills(row)
   }
+}
+
+const rowSkills = new WeakMap<MercenaryRow, Readonly<Record<number, number>>>()
+
+/** The skills a mercenary knows, skill id to level: its data row's list, each at its `MaxLevel` (mercenary_db.yml). */
+export function mercenarySkills(row: MercenaryRow): Readonly<Record<number, number>> {
+  let skills = rowSkills.get(row)
+  if (skills === undefined) {
+    skills = Object.freeze(Object.fromEntries(row.skills.map((entry) => [entry.skillId, entry.maxLevel])))
+    rowSkills.set(row, skills)
+  }
+  return skills
 }
 
 /** The companion as a fighter (stage 6 plan, Task 4 "Produces"): a homunculus or a mercenary. */
