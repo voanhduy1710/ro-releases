@@ -11,7 +11,7 @@ import type { SaveStorage } from './save-storage.ts'
  *
  * And some that loading never tries by itself:
  * - `set-aside-<n>-<file>` (e.g. `set-aside-1-current`): a save file that could not be loaded, kept instead of being
- *   written over. `n` is the lowest number not yet used for that file, so a file set aside is never replaced.
+ *   written over; also a copy of `current` made when the game was started from an older file. `n` is the lowest number not yet used for that file, so a file set aside is never replaced.
  *   (Builds before 0.2.0 kept one `set-aside` file, written over each time; it is left where it is.)
  * - `before-import`: the game an import replaced.
  * - `before-online-load`: the game a "Load online" replaced (stage 7).
@@ -104,6 +104,9 @@ export function createSaveFile(storage: SaveStorage, appVersion: string): SaveFi
   let setAsideDue: string[] = []
   // The files the last load passed over when it was blocked by them: what a new game sets aside.
   let blockedBy: string[] = []
+  // True when the game was loaded from an older file than `current`: whatever `current` holds now (it may be the
+  // newer game, which only failed to open at the start) is copied aside before the first write moves it on.
+  let copyMainDue = false
   // Saves since the backups were last shifted; null until the first save after a start.
   let sinceBackup: number | null = null
 
@@ -177,12 +180,14 @@ export function createSaveFile(storage: SaveStorage, appVersion: string): SaveFi
       mainGood = false
       setAsideDue = []
       blockedBy = []
+      copyMainDue = false
       for (const file of LOAD_ORDER) {
         const judged = await judge(file)
         if (judged.kind === 'missing') continue
         if (judged.kind === 'newer') return { kind: 'blocked', reason: 'newerVersion', passedOver }
         if (judged.kind === 'good') {
           mainGood = file === SAVE_FILES.current
+          copyMainDue = file !== SAVE_FILES.current && file !== SAVE_FILES.temp
           return { kind: 'loaded', state: judged.state, savedAtWallMs: judged.savedAtWallMs, from: file, passedOver, online: judged.online }
         }
         // Set aside only what was read and found broken; a file that would not open may be fine the next time.
@@ -206,6 +211,12 @@ export function createSaveFile(storage: SaveStorage, appVersion: string): SaveFi
       }
 
       await setAsideFiles()
+      if (copyMainDue) {
+        // A copy, not a move: `current` may be the newest whole save there is, and stays in its place.
+        const main = await storage.read(SAVE_FILES.current)
+        if (main !== null) await writeChecked(await freeSetAsideName(SAVE_FILES.current), main)
+        copyMainDue = false
+      }
       if (!mainGood) await finishEarlierWrite()
 
       // 1. The new save goes to the temporary file. `current` is untouched, so stopping here costs nothing.

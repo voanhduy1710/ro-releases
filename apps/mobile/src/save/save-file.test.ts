@@ -180,18 +180,63 @@ describe('a write that goes wrong (Review Focus 3)', () => {
     }
   })
 
-  it('a main file that would not open at the start is not set aside: it may be fine', async () => {
+  it('a main file that would not open at the start is kept: copied aside before the first save, and moved on as usual (F7)', async () => {
     const fake = createFakeStorage()
     let file = createSaveFile(fake.storage, '0.1.0')
     await file.write(game(1), 1)
     await file.write(game(2), 2)
+    const newest = fake.files.get('current')
     fake.setFaults((call) => (call.kind === 'read' && call.name !== 'previous' ? 'refuse' : null))
     file = createSaveFile(fake.storage, '0.1.0')
     expect(await file.load()).toMatchObject({ kind: 'loaded', from: 'previous' })
     fake.setFaults(() => null)
     await file.write(game(3), 3)
-    expect(fake.files.has('set-aside')).toBe(false)
-    expect(fake.files.get('previous')).toBe(wrapSave(serializeSave(game(2)), 2, '0.1.0'))
+    expect(fake.files.get('set-aside-1-current')).toBe(newest)
+    expect(fake.files.get('previous')).toBe(newest)
+    // Long after `previous` and the backups have moved past it, the newer game is still there.
+    for (let n = 4; n <= 4 * SAVES_PER_BACKUP; n++) await file.write(game(n), n)
+    expect(fake.files.get('set-aside-1-current')).toBe(newest)
+    expect([...fake.files.keys()].filter((name) => name.startsWith('set-aside'))).toEqual(['set-aside-1-current'])
+  })
+
+  it('a copy aside that fails stops the save before anything changes; the next save makes it (F7)', async () => {
+    const fake = createFakeStorage()
+    let file = createSaveFile(fake.storage, '0.1.0')
+    await file.write(game(1), 1)
+    await file.write(game(2), 2)
+    const newest = fake.files.get('current')
+    fake.setFaults((call) => (call.kind === 'read' && call.name === 'current' ? 'refuse' : null))
+    file = createSaveFile(fake.storage, '0.1.0')
+    expect(await file.load()).toMatchObject({ kind: 'loaded', from: 'current.tmp' })
+    // `current.tmp` holds the same save as `current`: a start from it needs no copy.
+    fake.files.delete('current.tmp')
+    file = createSaveFile(fake.storage, '0.1.0')
+    expect(await file.load()).toMatchObject({ kind: 'loaded', from: 'previous' })
+    const filesBefore = new Map(fake.files)
+    fake.setFaults((call) => (call.kind === 'write' && call.name.startsWith('set-aside') ? 'torn' : null))
+    await expect(file.write(game(3), 3)).rejects.toThrow('set-aside-1-current')
+    expect(new Map([...fake.files].filter(([name]) => !name.startsWith('set-aside')))).toEqual(filesBefore)
+    fake.setFaults(() => null)
+    await file.write(game(4), 4)
+    // The torn copy keeps its name; the whole one gets the next.
+    expect(fake.files.get('set-aside-2-current')).toBe(newest)
+    expect(numberOf(await restart(fake))).toBe(4)
+  })
+
+  it('a start from `current` or `current.tmp` copies nothing aside', async () => {
+    const fake = createFakeStorage()
+    let file = createSaveFile(fake.storage, '0.1.0')
+    await file.write(game(1), 1)
+    await file.write(game(2), 2)
+    file = createSaveFile(fake.storage, '0.1.0')
+    expect(await file.load()).toMatchObject({ from: 'current' })
+    await file.write(game(3), 3)
+    fake.setFaults((call) => (call.kind === 'read' && call.name === 'current' ? 'refuse' : null))
+    file = createSaveFile(fake.storage, '0.1.0')
+    expect(await file.load()).toMatchObject({ from: 'current.tmp' })
+    fake.setFaults(() => null)
+    await file.write(game(4), 4)
+    expect([...fake.files.keys()].filter((name) => name.startsWith('set-aside'))).toEqual([])
   })
 })
 
