@@ -1,5 +1,14 @@
 # Task list
 
+## 2026-11-25 — "batch review fixes: merge batch-review, B1, B2, cheap lows" (coordinator)
+
+- ✅ Merge batch-review (8c8e429) into s5-fixes-merge — fast-forward
+- ✅ B1 homunculus matkMin = matkMax (hom_setting 0x3D HOMSET_SAME_MATK) — ab02a7f
+- ✅ B2 Devotion level gap 10 (devotion_level_difference), Crusaders and Devotion mercenaries — c23c41d
+- ⚠️ The 12 lows where cheap — L-1 a/an, L-6 comment (kept as safety net), L-8, L-9 comments e0cb6db; L-3, L-5 44354b7; L-10 fingerprint dedupe + limiter test 136459b (⚠️ no --no-update-token test: build-android.mjs runs at import, would need a restructure); L-12 tests 4aeb3a7; left: L-2 (owner), L-4 (owner question with B3), L-7 homunculus passives' regen not modelled (companion rest share is generic), L-11 4th-skill unlock re-checked at learn (left as builder's choice, matters only right after evolution)
+- ⚠️ Wait on B3 (mercenary Berserk) and learn-while-dead (L-2): owner deciding; companion turn orders unchanged
+- ✅ Parallel subagents (4 Sonnet), Sonnet reviews 0 blockers, typecheck green, pnpm test 2991 passed / 9 skipped (exit 1 only from one onTaskUpdate timeout); RO_CLIENT_DIR default F:/ro-client 0fedb7a
+
 ## 2026-11-25 — "next implementation batch on s5-fixes-merge" (coordinator)
 
 - ✅ Stage 5 screens leftovers — Tank / Front row / Back row aims a531e76 (✅ owner decision 2026-11-25: definitions approved as built — rows = reach split, tank = most monsters on it else first front-row member, enemy row pick = focus if in row else first in row; recorded in design 6.2); skill description text from the client's English skilldescript (Trinity.grf) via `pnpm assets:extract tables`, not committed 8d784d4; "Done while you were away" job changes in the away dialog bd93d74 (⚠️ no "Back into Party N" button: the party left is not recorded)
