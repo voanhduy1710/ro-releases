@@ -1,6 +1,7 @@
 import {
   PET_INTIMACY_LOYAL,
   gradeRule,
+  hasSkillHandler,
   learnableHomunculusSkills,
   skippedSkills,
   mercenaryRow,
@@ -177,4 +178,33 @@ export function homunculusSkillLines(h: Homunculus, data: GameData): HomunculusS
       note
     }
   })
+}
+
+/** One skill of a mercenary as the Mercenary window lists it (read only: a mercenary knows its skills at one level). */
+export type MercenarySkillLine = {
+  skillId: number
+  aegisName: string
+  name: string
+  level: number
+  /** What the skill does not do in this version; null when it is used in fights. */
+  note: string | null
+}
+
+/** The skills of a mercenary's data row, in the row's order, at the row's level (mercenary_db.yml). */
+export function mercenarySkillLines(data: GameData, mercId: number): MercenarySkillLine[] {
+  return (data.mercenary(mercId)?.skills ?? []).map((entry) => {
+    const skill = data.skill(entry.skillId)
+    const aegisName = skill?.aegisName ?? ''
+    const skipped = skippedSkills[aegisName]
+    const note = skipped !== undefined ? `Not used in fights: ${skipped.reason}` : hasSkillHandler(entry.skillId) ? null : 'Not in this version.'
+    // The data names mercenary skills with underscores (`Double_Strafe`, skills.json).
+    return { skillId: entry.skillId, aegisName, name: (skill?.name ?? `Skill ${entry.skillId}`).replaceAll('_', ' '), level: entry.maxLevel, note }
+  })
+}
+
+/** "Double Strafe 2 · Auto Berserk 1", for the hire picker. */
+export function mercenarySkillsText(data: GameData, mercId: number): string {
+  return mercenarySkillLines(data, mercId)
+    .map((line) => `${line.name} ${line.level}`)
+    .join(' · ')
 }

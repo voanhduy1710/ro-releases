@@ -71,6 +71,10 @@ describe('Character screen: Allies (pet, homunculus, mercenary)', () => {
     expect(runtime.commands).toEqual([{ kind: 'hireMercenary', characterId: 'c1', type: 'Archer', grade: 1, autoRenew: true }])
     expect(store().state.characters.c1?.mercenary).not.toBeNull()
     expect(screen.getByTestId('mercenary').textContent).toMatch(/30 min left/)
+    // Its skills, read only, at its row's level: Archer 1 knows Double Strafe 2 and Auto Berserk 1 (mercenary_db.yml).
+    expect(screen.getByTestId('mercenary-skill-8207').textContent).toMatch(/Double Strafe.*Level 2/)
+    expect(screen.getByTestId('mercenary-skill-8233').textContent).toMatch(/Level 1/)
+    expect(screen.queryByTestId('mercenary-learn-8207')).toBeNull()
 
     fireEvent.click(screen.getByTestId('mercenary-dismiss'))
     expect(runtime.commands).toHaveLength(1)
@@ -85,6 +89,8 @@ describe('Character screen: Allies (pet, homunculus, mercenary)', () => {
     fireEvent.click(screen.getByRole('button', { name: '9' }))
     fireEvent.click(screen.getByLabelText('Renew by itself'))
     expect(screen.getByText(/Needs base level 90 · 63,000 zeny · 300 loyalty/)).toBeTruthy()
+    // The grade's skills before hiring (MER_LANCER09: Brandish Spear 10, Auto Guard 7, Defending Aura 3).
+    expect(screen.getByTestId('mercenary-offer-skills').textContent).toMatch(/^Skills: .+ 10 · .+ 7 · .+ 3$/)
     fireEvent.click(screen.getByTestId('mercenary-hire'))
     expect(runtime.commands).toEqual([{ kind: 'hireMercenary', characterId: 'c1', type: 'Lancer', grade: 9, autoRenew: false }])
     expect(store().state.characters.c1?.mercenary ?? null).toBeNull()

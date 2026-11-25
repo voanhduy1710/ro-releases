@@ -1,24 +1,26 @@
-import { MERCENARY_CONTRACT_MS, MERCENARY_TYPES, type Character, type MercenaryType } from '@ro-idle/game-core'
+import { MERCENARY_CONTRACT_MS, MERCENARY_TYPES, mercenaryRow, type Character, type MercenaryType } from '@ro-idle/game-core'
 import { useState } from 'react'
-import { Switch, View } from 'react-native'
+import { StyleSheet, Switch, View } from 'react-native'
 import { durationText } from '../../store/away.ts'
 import { useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Popup } from '../../ui/Popup.tsx'
+import { SkillIcon } from '../../ui/SkillIcon.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { Window } from '../../ui/Window.tsx'
 import { colors, minTouch } from '../../ui/theme.ts'
 import { FactLine } from '../storage/refine-parts.tsx'
 import { ChoiceRow } from './ChoiceRow.tsx'
-import { gradeText, loyaltyText, stopText } from './companion-view.ts'
+import { gradeText, loyaltyText, mercenarySkillLines, mercenarySkillsText, stopText } from './companion-view.ts'
 import { useNotice } from './notice.tsx'
 
 const GRADES = Array.from({ length: 10 }, (_, index) => ({ key: index + 1, label: String(index + 1) }))
 const TYPES = MERCENARY_TYPES.map((type) => ({ key: type, label: type }))
 
 /**
- * Mercenary (stage 6 Task 6): the one under contract — HP, SP, time left, kills, whether it renews itself — with
- * Dismiss; the guild loyalty; and the hire picker (type, grade, renew) that shows what a grade asks. The engine
+ * Mercenary (stage 6 Task 6): the one under contract — HP, SP, time left, kills, whether it renews itself, its skills
+ * (read only: it knows them at its row's level and uses them in fights by itself) — with Dismiss; the guild loyalty;
+ * and the hire picker (type, grade, renew) that shows what a grade asks and the skills it hires. The engine
  * refuses a hire the character cannot make (base level, zeny, loyalty) and its words show on the message line.
  */
 export function MercenaryWindow({ character }: { character: Character }) {
@@ -33,6 +35,8 @@ export function MercenaryWindow({ character }: { character: Character }) {
   const order = character.mercenaryOrder ?? null
   const row = merc === null ? undefined : data.mercenary(merc.mercId)
   const offer = gradeText(data, type, grade)
+  const skills = merc === null ? [] : mercenarySkillLines(data, merc.mercId)
+  const offered = mercenaryRow(data, type, grade)
   const stop = stopText(order?.upkeepStopped ?? null)
 
   return (
@@ -45,6 +49,32 @@ export function MercenaryWindow({ character }: { character: Character }) {
           <FactLine label="Contract" value={`${durationText(Math.max(0, merc.contractEndsAtMs - clockMs))} left`} />
           <FactLine label="Kills" value={String(merc.kills)} />
           <FactLine label="Renews itself" value={order?.autoRenew === true ? 'yes, at the end of each contract' : 'no'} />
+          {skills.length > 0 ? (
+            <>
+              <Text kind="heading" style={{ marginTop: 10 }}>
+                Skills
+              </Text>
+              <Text kind="small" tone="muted">
+                It uses them in fights by itself.
+              </Text>
+              {skills.map((line, index) => (
+                <View key={line.skillId} style={[styles.row, index < skills.length - 1 && styles.line, line.note !== null && { opacity: 0.55 }]} testID={`mercenary-skill-${line.skillId}`}>
+                  <SkillIcon aegisName={line.aegisName} name={line.name} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text kind="heading" numberOfLines={2}>
+                      {line.name}
+                    </Text>
+                    {line.note !== null ? (
+                      <Text kind="small" tone="muted">
+                        {line.note}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Text kind="number">{`Level ${line.level}`}</Text>
+                </View>
+              ))}
+            </>
+          ) : null}
         </View>
       ) : order !== null ? (
         <View testID="mercenary-order">
@@ -83,6 +113,13 @@ export function MercenaryWindow({ character }: { character: Character }) {
             <Switch value={autoRenew} onValueChange={setAutoRenew} accessibilityLabel="Renew by itself" trackColor={{ false: '#c4cce4', true: colors.accent }} />
           </View>
           <Text kind="small">{offer.hires}</Text>
+          {offered !== undefined && offered.skills.length > 0 ? (
+            <View testID="mercenary-offer-skills">
+              <Text kind="small" tone="muted">
+                {`Skills: ${mercenarySkillsText(data, offered.id)}`}
+              </Text>
+            </View>
+          ) : null}
           <Text kind="small" tone="muted">
             {offer.needs}
           </Text>
@@ -110,3 +147,8 @@ export function MercenaryWindow({ character }: { character: Character }) {
     </Window>
   )
 }
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56, paddingVertical: 4 },
+  line: { borderBottomWidth: 1, borderBottomColor: colors.line }
+})
