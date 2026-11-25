@@ -30,8 +30,9 @@ function jobChain(job: Job, data: GameData): Job[] {
  * conf/battle/player.conf:35) pc_calc_skilltree_normalize_job_sub (pc.cpp:2893) makes a character whose spent points
  * are fewer than each earlier job's points (job level maximum minus 1: 9 for Novice, 49 for a 1st job) use that
  * earlier job's tree. So a 1st job must finish Basic Skill's 9 points first, a 2nd job must also finish the 1st job.
+ * Also says which earlier job's points are not all spent yet and how many are left.
  */
-function effectiveTree(character: Character, job: Job, data: GameData): SkillTree | undefined {
+function effectiveTree(character: Character, job: Job, data: GameData): { tree: SkillTree | undefined; earlier: Job | null; left: number } {
   let spent = 0
   for (const [id, level] of Object.entries(character.skills)) {
     if (countsAsSpent(data.skill(Number(id)))) spent += level
@@ -39,10 +40,10 @@ function effectiveTree(character: Character, job: Job, data: GameData): SkillTre
   const chain = jobChain(job, data)
   for (const earlier of chain.slice(0, -1)) {
     const needed = earlier.maxJobLevel - 1
-    if (spent < needed) return data.skillTree(earlier.name)
+    if (spent < needed) return { tree: data.skillTree(earlier.name), earlier, left: needed - spent }
     spent -= needed
   }
-  return data.skillTree(job.name)
+  return { tree: data.skillTree(job.name), earlier: null, left: 0 }
 }
 
 function missingRequirement(character: Character, entry: SkillTreeEntry): string | null {
@@ -66,8 +67,17 @@ export function learnSkill(character: Character, skillId: number, data: GameData
   if (skill === undefined) return ruleError('unknown-skill', `Unknown skill ${skillId}`)
   if (character.skillPoints <= 0) return ruleError('no-skill-points', 'No skill points left')
 
-  const entry = effectiveTree(character, job, data)?.skills.find((e) => e.skillId === skillId)
-  if (entry === undefined) return ruleError('not-on-tree', `${skill.name} is not available to ${character.job} yet`)
+  const inUse = effectiveTree(character, job, data)
+  const entry = inUse.tree?.skills.find((e) => e.skillId === skillId)
+  if (entry === undefined) {
+    // The skill is on the job's own tree, held back by player_skillup_limit (review L10): say which points come first.
+    const own = inUse.earlier !== null && data.skillTree(job.name)?.skills.some((e) => e.skillId === skillId) === true
+    if (own && inUse.earlier !== null) {
+      const points = inUse.left === 1 ? '1 more point' : `${inUse.left} more points`
+      return ruleError('not-on-tree', `${skill.name} opens once the ${inUse.earlier.displayName} skills are done: spend ${points} on them first`)
+    }
+    return ruleError('not-on-tree', `${skill.name} is not available to ${character.job} yet`)
+  }
 
   const current = character.skills[skillId] ?? 0
   // pc_calc_skilltree (pc.cpp:2740): quest and wedding skills cannot be learned by normal means.

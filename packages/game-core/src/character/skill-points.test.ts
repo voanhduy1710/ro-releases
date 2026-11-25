@@ -79,6 +79,9 @@ describe('learnSkill', () => {
     }
     expect(knightSkill).toBeGreaterThan(0)
     expect(learn(knight(48), knightSkill)).toMatchObject({ kind: 'not-on-tree' })
+    // Review L10: the refusal says the Swordman points come first, and how many are left.
+    expect(learn(knight(48), knightSkill)).toMatchObject({ message: expect.stringMatching(/once the Swordman skills are done: spend 1 more point on them first$/) })
+    expect(learn(knight(45), knightSkill)).toMatchObject({ message: expect.stringContaining('spend 4 more points') })
     expect(learn(knight(49), knightSkill)).toMatchObject({ skills: { [knightSkill]: 1 } })
   })
 
