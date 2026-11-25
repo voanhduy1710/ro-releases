@@ -35,3 +35,6 @@ secrets/
 .env
 .env.*
 !.env.example
+
+# Output of tools/release/release.mjs (APK, setup exe, latest.yml)
+release-out/

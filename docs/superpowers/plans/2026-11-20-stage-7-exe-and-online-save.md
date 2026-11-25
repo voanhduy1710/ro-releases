@@ -187,7 +187,7 @@ root scripts `pnpm desktop:dev`, `pnpm desktop:build`.
 - `tools/release/release.mjs <version>` replaces stage 3's Android-only script: refuses a dirty tree; sets the
   version in `apps/mobile/app.json` (+ `versionCode`) and `apps/desktop/package.json`; tests and typecheck;
   builds the APK (stage 3's `build-android.mjs`) and the exe (`build-desktop.mjs`); refuses to continue unless
-  all four files exist; `gh release create v<version> <apk> <setup.exe> <setup.exe.blockmap> <latest.yml>`.
+  all four files exist (APK built in a temporary short-path worktree; see `docs/dev-setup.md`); `--dry-run`; publishes only with `--publish`; `gh release create v<version> <apk> <setup.exe> <setup.exe.blockmap> <latest.yml>`.
 - Where this differs from Orca: Orca publishes from CI to a public repository with a signed installer. Here the
   build is local, the repository is private (so the exe carries the same read-only token as the APK), and the
   installer is unsigned.
