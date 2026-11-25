@@ -143,7 +143,7 @@ describe('huntBoss and cancelBossHunt (stage 6 Task 3)', () => {
     const hunting = play(start, data, { kind: 'huntBoss', partyId: 'p1', key: PHREEONI_KEY, auto: false })
     const emptied = play(hunting, data, { kind: 'assignToParty', characterId: 'c1', partyId: null })
     // A save made before F9: the empty party still holds its order.
-    const old = { ...emptied, parties: { ...emptied.parties, p1: { ...party(emptied), bossOrder: party(hunting).bossOrder } } }
+    const old = { ...emptied, parties: { ...emptied.parties, p1: { ...party(emptied), bossOrder: bossOrderOf(party(hunting)) } } }
     const cancelled = play(old, data, { kind: 'cancelBossHunt', partyId: 'p1' })
     expect(bossOrderOf(party(cancelled))).toBeNull()
     expect(party(cancelled).targetMap).toBe('prt_fild08')
