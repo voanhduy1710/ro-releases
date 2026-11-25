@@ -37,7 +37,9 @@ describe('ruleSupplies', () => {
     const without = ruleSupplies(bare.character, data, bare.state)
     expect(without).toContain(715 /* any gemstone */ ) // sanity: the rules do use gemstones
     const withCard = ruleSupplies(worn.character, data, worn.state)
+    expect(without).toContain(717 /* Blue Gemstone: Safety Wall */)
     expect(withCard.filter((id) => [716, 717].includes(id))).toEqual([])
+    expect(withCard).toContain(715 /* Hocus Pocus keeps its Yellow Gemstone */)
     expect(withCard.length).toBeLessThan(without.length)
     // Without the state nothing is known about the gear: the old list.
     expect(ruleSupplies(worn.character, data)).toEqual(without)
