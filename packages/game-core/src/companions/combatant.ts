@@ -16,7 +16,7 @@ import { homunculusMatk } from '../statuses/homunculus.ts'
 import { applyStatusesToFighter } from '../statuses/registry.ts'
 import { tuning } from '../tuning.ts'
 import { homunculusOf, mercenaryOf } from './fields.ts'
-import { HAMI_SKIN, HOMUNCULUS_MAX_LEVEL, HVAN_INSTRUCT, homunculusActor, homunculusMaxPools, homunculusRow, INSTRUCT_INT, INSTRUCT_STR, levelUpHomunculus } from './homunculus.ts'
+import { HAMI_SKIN, HLIF_BRAIN, HOMUNCULUS_MAX_LEVEL, HVAN_INSTRUCT, homunculusActor, homunculusMaxPools, homunculusRow, INSTRUCT_INT, INSTRUCT_STR, levelUpHomunculus } from './homunculus.ts'
 import { homunculusFighterId, isCompanionFighter, mercenaryFighterId, ownerKey } from './ids.ts'
 import { onMercenaryDied } from './mercenary.ts'
 import type { Homunculus, Mercenary } from './types.ts'
@@ -322,15 +322,21 @@ export function syncCompanions(draft: Draft, data: GameData, step: FightStep): v
   countAttackers(enc, data, atMs)
 }
 
-/** One tick of a rest of the owner's party: its companions regain HP and SP at the rest's plain rate (builder's call). */
+/**
+ * One tick of a rest of the owner's party: its companions regain HP and SP at the rest's plain rate (builder's call).
+ * A homunculus's passives raise it as in the reference (`status_calc_regen_rate`, status.cpp:5346-5355): Adamantium Skin
+ * HP regen × (100 + 5 × level) %, Brain Surgery SP regen × (100 + 3 × level) %.
+ */
 export function restCompanions(draft: Draft, data: GameData, owner: Character, tick: number): void {
   const share = tuning.sitRegenBasisPoints
   let changed: Character | null = null
   const h = homunculusOf(owner)
   const pools = h === null ? null : homunculusMaxPools(h)
   if (h !== null && pools !== null && h.alive && h.hp > 0 && (h.hp < pools.maxHp || h.sp < pools.maxSp)) {
-    const hp = Math.min(h.hp + restGainOf(pools.maxHp, share, tick), pools.maxHp)
-    const sp = Math.min(h.sp + restGainOf(pools.maxSp, share, tick), pools.maxSp)
+    const hpPercent = 100 + 5 * (h.skills[HAMI_SKIN] ?? 0)
+    const spPercent = 100 + 3 * (h.skills[HLIF_BRAIN] ?? 0)
+    const hp = Math.min(h.hp + restGainOf(pools.maxHp, share, tick, hpPercent), pools.maxHp)
+    const sp = Math.min(h.sp + restGainOf(pools.maxSp, share, tick, spPercent), pools.maxSp)
     changed = { ...owner, homunculus: { ...h, hp, sp } }
   }
   const m = mercenaryOf(owner)
@@ -344,9 +350,10 @@ export function restCompanions(draft: Draft, data: GameData, owner: Character, t
 }
 
 /** The same sum as `restGain` (rules/rest.ts): the ticks of a rest add up to exactly `max × share × ticks`. */
-function restGainOf(max: number, basisPoints: number, tick: number): number {
+function restGainOf(max: number, basisPoints: number, tick: number, percent = 100): number {
   if (tick < 1) return 0
-  return Math.floor((max * basisPoints * tick) / 10_000) - Math.floor((max * basisPoints * (tick - 1)) / 10_000)
+  const rate = basisPoints * percent
+  return Math.floor((max * rate * tick) / 1_000_000) - Math.floor((max * rate * (tick - 1)) / 1_000_000)
 }
 
 /**
