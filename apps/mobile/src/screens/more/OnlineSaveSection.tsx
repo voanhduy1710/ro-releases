@@ -71,6 +71,7 @@ export function OnlineSaveSection({ online }: { online: OnlineSave }) {
             testID="online-account"
             title="Signed in"
             subtitle={status.signedIn.email}
+            rightIsAction
             right={<Button variant="b" label="Sign out" onPress={() => void online.signOut()} disabled={status.busy} testID="online-sign-out" />}
           />
           <ListRow

@@ -87,6 +87,7 @@ export function AutoSellRules({ visible, onClose, candidates, filterLabel }: Pro
                 setPicked(rule.itemId)
                 setKeepText(String(rule.keep))
               }}
+              rightIsAction
               right={<Button label="Remove" minWidth={80} onPress={() => save(dropRule(rules, rule.itemId), 'Rule removed.')} testID={`drop-rule-${rule.itemId}`} />}
             />
           ))}

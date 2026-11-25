@@ -35,6 +35,7 @@ function MemberLine({ characterId, last, onRemove }: { characterId: string; last
       title={character.name}
       subtitle={characterLine(character, data)}
       last={last}
+      rightIsAction
       right={<Button label="Remove" onPress={onRemove} minWidth={80} testID={`remove-${characterId}`} />}
     />
   )

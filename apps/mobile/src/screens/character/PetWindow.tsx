@@ -69,6 +69,7 @@ export function PetWindow({ character }: { character: Character }) {
                 key={one.id}
                 title={`${one.name} (${data.mob(one.mobId)?.name ?? `monster ${one.mobId}`})`}
                 subtitle={`${with_ === null ? 'in its egg' : `out with ${with_.name}`} · intimacy ${one.intimacy}`}
+                rightIsAction
                 right={<Button label="Take out" minWidth={80} onPress={() => send({ kind: 'assignPet', characterId: character.id, petId: one.id })} testID={`pet-take-${one.id}`} />}
                 last={index === others.length - 1}
               />
@@ -88,6 +89,7 @@ export function PetWindow({ character }: { character: Character }) {
           key={order.mobId}
           title={`${data.mob(order.mobId)?.name ?? `monster ${order.mobId}`}: waiting`}
           subtitle={`for ${characters[order.characterId]?.name ?? order.characterId}'s party`}
+          rightIsAction
           right={<Button label="Cancel" minWidth={72} onPress={() => send({ kind: 'cancelTame', mobId: order.mobId })} testID={`tame-cancel-${order.mobId}`} />}
         />
       ))}
@@ -101,6 +103,7 @@ export function PetWindow({ character }: { character: Character }) {
             key={one.mobId}
             title={one.name}
             subtitle={`${one.itemName} ×${one.amount} · ${one.chanceText}`}
+            rightIsAction
             right={<Button label="Tame" minWidth={72} onPress={() => send({ kind: 'orderTame', characterId: character.id, mobId: one.mobId })} testID={`tame-${one.mobId}`} />}
             last={index === tames.length - 1}
           />
