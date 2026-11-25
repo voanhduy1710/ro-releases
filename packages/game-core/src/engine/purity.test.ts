@@ -17,7 +17,7 @@ const FORBIDDEN: [string, RegExp][] = [
   ['setTimeout', /\bsetTimeout\b/],
   ['setInterval', /\bsetInterval\b/],
   ['performance.now', /\bperformance\s*\.\s*now\b/],
-  ['an import of node:, fs or path', /\b(?:from|import)\s*\(?\s*['"](?:node:[^'"]*|fs|fs\/promises|path)['"]/],
+  ['an import of node:, fs, path, crypto, os or child_process', /\b(?:from|import)\s*\(?\s*['"](?:node:[^'"]*|fs|fs\/promises|path|crypto|os|child_process)['"]/],
   ['require', /\brequire\s*\(/],
   ['Date()', /\bDate\s*\(/],
   ['globalThis.crypto', /\bglobalThis\s*\.\s*crypto\b/],

@@ -196,7 +196,7 @@ export function applyFinalStatusModifiers(fighter: Combatant): void {
   forEachActive(fighter.statuses, (handler,status)=>handler.modify?.(status,fighter))
   // The player's critical is already doubled by a katar (derived.ts); the status bonuses come before the doubling in
   // the reference (status.cpp:6146-6150), so the change they made counts twice.
-  if(fighter.kind==='player'&&fighter.weapon.type==='Katar')fighter.critical+=fighter.critical-criticalBefore
+  if(fighter.kind==='player'&&fighter.weapon.type==='Katar')fighter.critical=Math.min(32767,fighter.critical+fighter.critical-criticalBefore)
   fighter.hit=Math.max(1,Math.min(32767,fighter.hit))
   fighter.flee=Math.max(1,Math.min(32767,fighter.flee))
   fighter.def=Math.max(-128,Math.min(127,fighter.def))
