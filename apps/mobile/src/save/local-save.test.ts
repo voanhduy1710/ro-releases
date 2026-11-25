@@ -176,18 +176,24 @@ describe('the start of the app', () => {
     expect(await run.save.blockedSaveText()).toBe(newer)
   })
 
-  it('files that cannot be read: blocked until the player starts a new game, and the old file is set aside', async () => {
+  it('files that cannot be read: blocked until the player starts a new game, and every old file is set aside', async () => {
     const fake = createFakeStorage()
     fake.files.set('current', 'what is left of a save')
+    fake.files.set('previous', 'what is left of the save before')
+    fake.files.set('backup-1', 'a file the device will not open')
+    fake.setFaults((call) => (call.kind === 'read' && call.name === 'backup-1' ? 'refuse' : null))
     const run = app(fake)
     await run.save.loadOnStart()
     expect(run.status.getState()).toMatchObject({ phase: 'blocked', blocked: 'unreadable' })
     expect(await run.save.saveNow()).toMatchObject({ kind: 'notNow' })
 
+    fake.setFaults(() => null)
     run.save.startNewGame()
     expect(run.status.getState()).toMatchObject({ phase: 'ready', blocked: null })
     expect(await run.save.saveNow()).toMatchObject({ kind: 'saved' })
-    expect(fake.files.get('set-aside')).toBe('what is left of a save')
+    expect(fake.files.get('set-aside-1-current')).toBe('what is left of a save')
+    expect(fake.files.get('set-aside-1-previous')).toBe('what is left of the save before')
+    expect(fake.files.get('set-aside-1-backup-1')).toBe('a file the device will not open')
   })
 })
 

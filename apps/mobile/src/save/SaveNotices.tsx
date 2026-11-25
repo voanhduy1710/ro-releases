@@ -9,7 +9,7 @@ const BLOCKED_TEXT = {
   newerVersion:
     'The save on this device was made by a newer version of the game, which this version cannot read. It has not been changed, and nothing will be saved over it. Install the newest version of the game to play on.',
   unreadable:
-    'The save on this device could not be read, and neither could its backups. Nothing has been changed. You can copy the save text to keep it somewhere safe. Starting a new game sets the old save aside; it is not deleted.'
+    'The save on this device could not be read, and neither could its backups. Nothing has been changed. You can copy the save text to keep it somewhere safe. Starting a new game moves the old save and its backups aside, each to a file of its own; none of them is deleted or written over.'
 } as const
 
 /**

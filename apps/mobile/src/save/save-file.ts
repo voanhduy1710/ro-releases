@@ -9,8 +9,10 @@ import type { SaveStorage } from './save-storage.ts'
  * - `backup-1` … `backup-3`: older saves, shifted one place on the first save after each start of the app and
  *   then every `SAVES_PER_BACKUP` saves.
  *
- * And two that loading never tries by itself:
- * - `set-aside`: a main file that could not be loaded, kept instead of being written over.
+ * And some that loading never tries by itself:
+ * - `set-aside-<n>-<file>` (e.g. `set-aside-1-current`): a save file that could not be loaded, kept instead of being
+ *   written over. `n` is the lowest number not yet used for that file, so a file set aside is never replaced.
+ *   (Builds before 0.2.0 kept one `set-aside` file, written over each time; it is left where it is.)
  * - `before-import`: the game an import replaced.
  * - `before-online-load`: the game a "Load online" replaced (stage 7).
  */
@@ -61,6 +63,11 @@ export interface SaveFile {
    * `online`: the online save the game descends from, kept in the file (null: never synced).
    */
   write(state: GameState, savedAtWallMs: number, mode?: WriteMode, online?: OnlineLink | null): Promise<string>
+  /**
+   * The player chose a new game after the last `load` was blocked by files that cannot be used: every one of them
+   * (even one that would not open) is moved to a set-aside name of its own before the next write. Writes nothing.
+   */
+  newGameAfterBlock(): void
   /** The game an import replaced, if it is still there and can be used. */
   loadBeforeImport(): Promise<GameState | null>
   /** The text of the newest save file as it lies on the device, for the player to copy when it cannot be loaded. */
@@ -92,8 +99,11 @@ function judgeText(text: string): Judged {
 export function createSaveFile(storage: SaveStorage, appVersion: string): SaveFile {
   // True while `current` is known to hold a whole save: only then may it be moved on to `previous`.
   let mainGood = false
-  // True when `current` was read and could not be loaded: the next write moves it out of the way first.
-  let setAsideDue = false
+  // Files the next write moves out of the way, each to a set-aside name of its own, before it changes anything.
+  // Always `current` when it was read and could not be loaded; every file passed over after `newGameAfterBlock`.
+  let setAsideDue: string[] = []
+  // The files the last load passed over when it was blocked by them: what a new game sets aside.
+  let blockedBy: string[] = []
   // Saves since the backups were last shifted; null until the first save after a start.
   let sinceBackup: number | null = null
 
@@ -121,7 +131,7 @@ export function createSaveFile(storage: SaveStorage, appVersion: string): SaveFi
 
   /**
    * After a write that stopped half-way (or a start from another file than `current`): makes `current` good
-   * again from what is there. A whole `current.tmp` is the newest save there is; it is copied, not moved, so it
+   * again from what is there. A `current.tmp` that loads is the newest save there is; it is copied, not moved, so it
    * stays the fallback until `current` has been read back.
    */
   async function finishEarlierWrite(): Promise<void> {
@@ -129,10 +139,29 @@ export function createSaveFile(storage: SaveStorage, appVersion: string): SaveFi
       mainGood = true
       return
     }
-    const newest = await wholeText(SAVE_FILES.temp)
-    if (newest === null) return
+    const newest = await storage.read(SAVE_FILES.temp)
+    // Only a save that loads: a whole file the rules refuse would otherwise be moved on to `previous`.
+    if (newest === null || judgeText(newest).kind !== 'good') return
     await writeChecked(SAVE_FILES.current, newest)
     mainGood = true
+  }
+
+  /** The lowest `set-aside-<n>-<file>` that is surely free: a name that will not even open counts as taken. */
+  async function freeSetAsideName(file: string): Promise<string> {
+    for (let n = 1; n <= 1000; n++) {
+      const name = `${SAVE_FILES.setAside}-${n}-${file}`
+      if ((await storage.read(name).catch(() => '')) === null) return name
+    }
+    throw new Error(`no free name to set ${file} aside`)
+  }
+
+  /** Moves the files due to be set aside, one by one; one that fails stays due, and the write stops there. */
+  async function setAsideFiles(): Promise<void> {
+    while (setAsideDue.length > 0) {
+      const file = setAsideDue[0] as string
+      await storage.move(file, await freeSetAsideName(file))
+      setAsideDue = setAsideDue.slice(1)
+    }
   }
 
   async function shiftBackups(): Promise<void> {
@@ -146,7 +175,8 @@ export function createSaveFile(storage: SaveStorage, appVersion: string): SaveFi
     async load() {
       const passedOver: PassedOver[] = []
       mainGood = false
-      setAsideDue = false
+      setAsideDue = []
+      blockedBy = []
       for (const file of LOAD_ORDER) {
         const judged = await judge(file)
         if (judged.kind === 'missing') continue
@@ -156,11 +186,13 @@ export function createSaveFile(storage: SaveStorage, appVersion: string): SaveFi
           return { kind: 'loaded', state: judged.state, savedAtWallMs: judged.savedAtWallMs, from: file, passedOver, online: judged.online }
         }
         // Set aside only what was read and found broken; a file that would not open may be fine the next time.
-        if (file === SAVE_FILES.current && judged.why !== 'unreadable') setAsideDue = true
+        if (file === SAVE_FILES.current && judged.why !== 'unreadable') setAsideDue = [SAVE_FILES.current]
         // A broken temporary file is only a write that never finished; it is no save that was lost.
         if (file !== SAVE_FILES.temp) passedOver.push({ file, why: judged.why, detail: judged.detail })
       }
-      return passedOver.length > 0 ? { kind: 'blocked', reason: 'unreadable', passedOver } : { kind: 'none' }
+      if (passedOver.length === 0) return { kind: 'none' }
+      blockedBy = passedOver.map((passed) => passed.file)
+      return { kind: 'blocked', reason: 'unreadable', passedOver }
     },
 
     async write(state, savedAtWallMs, mode = 'normal', online = null) {
@@ -173,10 +205,7 @@ export function createSaveFile(storage: SaveStorage, appVersion: string): SaveFi
         throw new Error(`the save would not load again, so nothing was written: ${check.kind === 'bad' ? check.detail : check.kind}`)
       }
 
-      if (setAsideDue) {
-        await storage.move(SAVE_FILES.current, SAVE_FILES.setAside)
-        setAsideDue = false
-      }
+      await setAsideFiles()
       if (!mainGood) await finishEarlierWrite()
 
       // 1. The new save goes to the temporary file. `current` is untouched, so stopping here costs nothing.
@@ -199,6 +228,11 @@ export function createSaveFile(storage: SaveStorage, appVersion: string): SaveFi
       mainGood = true
       sinceBackup = (sinceBackup ?? 0) + 1
       return save
+    },
+
+    newGameAfterBlock() {
+      setAsideDue = [...new Set([...setAsideDue, ...blockedBy])]
+      blockedBy = []
     },
 
     async loadBeforeImport() {

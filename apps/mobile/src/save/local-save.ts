@@ -49,7 +49,10 @@ export interface LocalSave {
   undoImport(): Promise<Done>
   /** While the start is blocked: the newest save file as it lies on the device, for the player to copy. */
   blockedSaveText(): Promise<string | null>
-  /** Blocked by unreadable files only: the player gives them up. The main file is set aside, not deleted. */
+  /**
+   * Blocked by unreadable files only: the player gives them up. Before the first save every one of them is moved
+   * to a set-aside file of its own (see `SAVE_FILES`); none is deleted or written over.
+   */
   startNewGame(): void
   /** The app came to the front, or left it. */
   foreground(): void
@@ -195,7 +198,9 @@ export function createLocalSave(deps: LocalSaveDeps): LocalSave {
     blockedSaveText: () => file.rawText(),
 
     startNewGame() {
-      if (status.getState().blocked === 'unreadable') status.setState({ phase: 'ready', blocked: null })
+      if (status.getState().blocked !== 'unreadable') return
+      file.newGameAfterBlock()
+      status.setState({ phase: 'ready', blocked: null })
     },
 
     foreground: () => saver.foreground(),
