@@ -1,7 +1,7 @@
 import type { Item } from '@ro-idle/game-data'
 import { registerSkill, type SkillContext } from '../registry.ts'
 import { registerPassive } from '../passives.ts'
-import { healFighter, requiredItems, weaponHit } from '../pipeline.ts'
+import { healFighter, itemRequirements, requiredItems, weaponHit } from '../pipeline.ts'
 import { groundDamageSkill } from '../generic.ts'
 import { SKILL } from '../ids.ts'
 import { applyStatus } from '../../statuses/engine.ts'
@@ -124,9 +124,9 @@ registerSkill(AM_POTIONPITCHER, {
   }
 })
 
-/** Gives back the items a failed cast paid (`SKILL_NOCONSUME_REQ`). */
+/** Gives back the items a failed cast really paid (`SKILL_NOCONSUME_REQ`), after any gemstone waiver. */
 export function refundCast(ctx: SkillContext): void {
-  for (const item of requiredItems(ctx.skill, ctx.level)) ctx.refundItem?.(item.itemId, item.amount)
+  for (const item of itemRequirements(ctx.skill, ctx.level, ctx.caster)) ctx.refundItem?.(item.itemId, item.amount)
 }
 
 export const PROTECTION: Record<GearPart, string> = { weapon: 'Cp_Weapon', shield: 'Cp_Shield', armor: 'Cp_Armor', helm: 'Cp_Helm' }

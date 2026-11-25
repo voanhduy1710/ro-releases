@@ -6,6 +6,8 @@ import {tickZonesAt} from '../zones.ts'
 import {itemHealing} from '../../items/consumables.ts'
 import {createRng,type Rng} from '../../rng.ts'
 import {breakEquip} from '../../statuses/gear-break.ts'
+import {addBonus,emptyBonusSet} from '../../equipment/bonus-set.ts'
+import {refundCast} from './alchemist.ts'
 import '../all.ts'
 
 type Fight=ReturnType<typeof skillTest>
@@ -91,6 +93,15 @@ describe('Alchemist reference skills',()=>{
     g.player.weapon={atk:100,level:1,type:'Dagger',element:'Neutral',refine:0}
     g.player.leftWeapon={atk:100,level:1,type:'1hAxe',element:'Neutral',refine:0}
     expect(breakEquip(g.step,g.monster,g.player,['weapon'],10000)).toEqual([])
+  })
+  it('a refund gives back what the cast paid: a waived gemstone is not refunded',()=>{
+    const f=fixed(),refunds:number[][]=[],ctx=onSelf(f,'MG_SAFETYWALL',1,refunds)
+    refundCast(ctx)
+    expect(refunds).toEqual([[717,1]])
+    refunds.length=0
+    f.player.bonuses=emptyBonusSet();addBonus(f.player.bonuses,'main',{kind:'noGemstones'})
+    refundCast(ctx)
+    expect(refunds).toEqual([])
   })
   it('Chemical Protection Weapon fails on bare hands',()=>{
     const f=fixed(),refunds:number[][]=[];f.player.weapon={...f.player.weapon,type:'Fist'}
