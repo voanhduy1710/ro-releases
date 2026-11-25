@@ -1,5 +1,6 @@
 import {registerStatus} from '../registry.ts'
 import {endStatuses} from '../../fight/status-changes.ts'
+import {MERC_SUFFIX} from '../../companions/ids.ts'
 import '../jobs/paladin.ts'
 
 /**
@@ -42,13 +43,15 @@ registerStatus('Kyrie',{
   }
 })
 // ref: battle.cpp:1743-1750: the next damage of any kind is doubled, then the status ends. status.cpp:10816-10832
-// gives it no time limit; Freeze and Stone keep it off (status.yml Fail, status.cpp:2224).
+// gives it no time limit; Freeze and Stone keep it off (status.yml Fail, status.cpp:2224). A mercenary's skill ends it
+// without the doubling: only a mercenary's normal attacks are doubled (battle.cpp:1744-1745, stage 6 Task 6).
 registerStatus('Aeterna',{
   priority:-40,
   beforeCellProtection:true,
   onDamageTaken({step,self,name},hit){
     if(hit.amount<=0)return hit
     endStatuses(step,self,[name])
+    if(hit.skillId!==null&&hit.sourceId.endsWith(MERC_SUFFIX))return hit
     return {...hit,amount:hit.amount*2}
   }
 })

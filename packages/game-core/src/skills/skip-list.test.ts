@@ -8,8 +8,8 @@ import { stage6Skills } from './stage6-list.ts'
 const data = loadTestData()
 
 describe('skip list', () => {
-  it('names real skills and counts 55 and 7', () => {
-    expect(Object.keys(skippedSkills)).toHaveLength(55)
+  it('names real skills and counts 57 and 7', () => {
+    expect(Object.keys(skippedSkills)).toHaveLength(57)
     expect(stage6Skills).toHaveLength(7)
     expect(new Set(stage6Skills).size).toBe(7)
     for (const name of [...Object.keys(skippedSkills), ...stage6Skills]) expect(data.skillByName(name), name).toBeDefined()
@@ -21,7 +21,7 @@ describe('skip list', () => {
       counts[s.group] = (counts[s.group] ?? 0) + 1
       expect(s.reason.length).toBeGreaterThan(0)
     }
-    expect(counts).toEqual({ travel: 8, shops: 5, crafting: 20, soulLink: 4, nothingToActOn: 15, ownerDecides: 3 })
+    expect(counts).toEqual({ travel: 8, shops: 5, crafting: 20, soulLink: 4, nothingToActOn: 17, ownerDecides: 3 })
   })
 
   it('keeps the two lists apart', () => {

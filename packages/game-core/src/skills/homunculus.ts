@@ -1,6 +1,6 @@
 import { homunculusOf } from '../companions/fields.ts'
 import { HLIF_BRAIN } from '../companions/homunculus.ts'
-import { ownerKey } from '../companions/ids.ts'
+import { isCompanionFighter, ownerKey } from '../companions/ids.ts'
 import { reportDeath } from '../fight/damage.ts'
 import { changeTarget } from '../fight/monster-target.ts'
 import { endStatuses } from '../fight/status-changes.ts'
@@ -25,7 +25,8 @@ import type { SkillContext, SkillHandler } from './registry.ts'
  * A homunculus's after-cast delay is kept apart from its attacks, as the reference does: the delay blocks its skills
  * (`skill_blockhomun_start` with the delay, skill.cpp:5091-5095, and `canact_tick`, 5075-5076) but not its normal
  * attacks (`skill_delay_attack_enable: yes`, conf/battle/skill.conf:64; unit.cpp:3233). So `delayMs` is 0 for a
- * homunculus and the delay goes into `Combatant.skillReadyAtMs` when the skill lands (`homunculusSkillLanded`).
+ * homunculus and the delay goes into `Combatant.skillReadyAtMs` when the skill lands (`companionSkillLanded`). A
+ * mercenary's delay works the same way (`skill_delayfix` into `canact_tick`, skill.cpp:5075-5076).
  */
 
 export const HOMUNCULUS_SKILL = {
@@ -57,32 +58,41 @@ const HATE = 400
 /** `hvan_explosion_intimate: 45000` (conf/battle/homunc.conf:45; skill.cpp:1016-1020). */
 const EXPLOSION_INTIMACY = 45_000
 
-/** Delays to block a homunculus's skills with once its skill has landed (read by the homunculus turn). */
+/** Delays to block a companion's skills with once its skill has landed (read by the companion's turn). */
 const landed = new WeakMap<Combatant, number>()
 
 /**
- * The homunculus's skill landed now: until when its skills are blocked by the skill's delay (`skill_get_delay`, no
- * DEX or gear for a homunculus; skill.cpp:5094). Undefined when none of its skills landed since the last call.
+ * The companion's skill landed now: until when its skills are blocked by the skill's delay (`skill_get_delay`, no
+ * DEX or gear for a homunculus or a mercenary; skill.cpp:5075-5076, 5094). Undefined when none of its skills landed
+ * since the last call.
  */
-export function homunculusSkillLanded(caster: Combatant): number | undefined {
+export function companionSkillLanded(caster: Combatant): number | undefined {
   const until = landed.get(caster)
   landed.delete(caster)
   return until
 }
 
-/** A homunculus skill: its handler, with the delay kept for the skills only (see above). */
-function homunculusSkill(skillId: number, handler: SkillHandler): void {
+/** The homunculus's name for `companionSkillLanded`. */
+export const homunculusSkillLanded = companionSkillLanded
+
+/**
+ * A skill a companion (a homunculus, or a mercenary: stage 6 Task 6, skills/mercenary.ts) uses: its handler, with the
+ * delay kept for the skills only (see above). Anyone else's delay is the handler's own.
+ */
+export function companionSkill(skillId: number, handler: SkillHandler): void {
   registerSkill(skillId, {
     ...handler,
-    delayMs: (caster, level, listed) => (caster.kind === 'homunculus' ? 0 : (handler.delayMs?.(caster, level, listed) ?? listed)),
+    delayMs: (caster, level, listed) => (isCompanionFighter(caster) ? 0 : (handler.delayMs?.(caster, level, listed) ?? listed)),
     use(ctx) {
-      if (ctx.caster.kind === 'homunculus') {
+      if (isCompanionFighter(ctx.caster)) {
         landed.set(ctx.caster, ctx.nowMs + Math.max(skillLevel(ctx.skill.afterCastDelay, ctx.level) ?? 0, 0))
       }
       handler.use(ctx)
     }
   })
 }
+
+const homunculusSkill = companionSkill
 
 /** The owner of a homunculus caster as a fighter in this fight (alive or not); undefined for anyone else. */
 function ownerFighter(ctx: SkillContext): Combatant | undefined {

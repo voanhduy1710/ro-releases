@@ -19,6 +19,8 @@ export type ZoneContext=SkillContext & {zone:Readonly<Zone>}
 export type ZoneHandler={tick?(ctx:ZoneContext):void;onEnter?(ctx:ZoneContext,target:Combatant):void;end?(ctx:ZoneContext,reason:'expired'|'used'|'removed'):void;onHit?(ctx:ZoneContext,target:Combatant,hit:IncomingHit):IncomingHit}
 const handlers=new Map<number,ZoneHandler>()
 export function registerZone(skillId:number,handler:ZoneHandler):void {handlers.set(skillId,handler)}
+/** The zone handler registered for a skill, if any (a mercenary's copy of a player skill takes it too). */
+export function zoneHandler(skillId:number):ZoneHandler|undefined {return handlers.get(skillId)}
 
 /** ref: skill.cpp:12120-12157; NoOverlap uses skill id, rather than group id, for each target's interval. */
 export function allowUnitHit(ctx:Pick<SkillContext,'skill'|'nowMs'>,target:Combatant):boolean {

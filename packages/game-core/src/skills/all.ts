@@ -37,3 +37,5 @@ import './second/monk.ts'
 import './second/champion.ts'
 import './homunculus.ts'
 import './monster.ts'
+// Last: the mercenary's copies of player skills take the handlers registered above (skills/mercenary.ts).
+import './mercenary.ts'

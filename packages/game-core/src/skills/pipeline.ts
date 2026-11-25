@@ -276,6 +276,9 @@ export function skillProblem(
   if (requiredItems(skill,level).some(item=>(character.carried[item.itemId] ?? 0)<itemNeed(caster,skill,item.itemId,item.amount))) return 'item'
   const hpLimit=requires.maxHpTrigger[Math.min(level,13)-1] ?? 0
   if (hpLimit>0 && Math.trunc(caster.hp*100/caster.maxHp)>hpLimit) return 'hp'
+  // A homunculus's or mercenary's skill asks HP, SP and items only (`skill_check_condition_mercenary`,
+  // skill.cpp:3552-3640: no weapon, ammunition or state such as a shield; ST_MOVE_ENABLE has no meaning here).
+  if (caster.kind === 'homunculus' || caster.kind === 'mercenary') return targetProblem(skill, handler, character, caster, action, enc, data, level, allyId, castTarget, onFailure)
   // A stripped or broken shield is unequipped in the reference (status.cpp:10396-10410, skill.cpp:2014-2040), so the
   // ST_SHIELD check (sd.status.shield, skill.cpp:9062-9066) no longer finds it.
   if (requires.state==='Shield' && (character.equipment.leftHand===undefined || character.equipment.leftHand===character.equipment.rightHand || caster.leftWeapon!==null
@@ -288,7 +291,23 @@ export function skillProblem(
     const ammo = character.ammo === null ? undefined : data.item(character.ammo)
     if (ammo === undefined || ammo.ammoType === null || !requires.ammo.includes(ammo.ammoType)) return 'ammo'
   }
+  return targetProblem(skill, handler, character, caster, action, enc, data, level, allyId, castTarget, onFailure)
+}
 
+/** The target checks of `skillProblem`: who the skill goes at, whether its handler takes it, and reach. */
+function targetProblem(
+  skill: Skill,
+  handler: NonNullable<ReturnType<typeof skillHandler>>,
+  character: Character,
+  caster: Combatant,
+  action: SkillAction,
+  enc: Encounter,
+  data: GameData,
+  level: number,
+  allyId: string | null,
+  castTarget: Combatant | undefined,
+  onFailure: ((skillId: number) => void) | undefined
+): string | null {
   const aim = aimOf(skill, action)
   if (aim === 'self') {
     try{return handler.usableOn?.(caster,caster,enc,level,action.selectedSkillId,data,character)===false?'wrongTarget':null}
@@ -416,7 +435,8 @@ function landSkill(
 
   const cost = skillCost(skill, cast.level, caster)
   caster.sp -= cost.sp
-  caster.hp -= cost.hp
+  // ref: skill.cpp:3531-3541 (`skill_consume_hpspap`): a mercenary's Magnum Break asks its HP but does not take it.
+  if (skill.aegisName !== 'MS_MAGNUM') caster.hp -= cost.hp
   if (cost.zeny > 0) world.spendZeny(cost.zeny)
   const spheres=sphereCost(caster,skill,cast.level),heldSpheres=caster.spheres ?? 0
   const paidSpheres=spheres<0?heldSpheres:Math.min(spheres,heldSpheres),paidEnds=(caster.sphereEndsAtMs ?? []).slice(0,paidSpheres)

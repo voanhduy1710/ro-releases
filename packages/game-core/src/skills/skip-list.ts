@@ -58,7 +58,7 @@ export const skippedSkills: Record<string, SkippedSkill> = {
   BS_ADRENALINE2: { group: 'soulLink', reason: SOUL_LINK },
   AM_BERSERKPITCHER: { group: 'soulLink', reason: SOUL_LINK },
 
-  // Nothing to act on (15)
+  // Nothing to act on (17)
   HT_REMOVETRAP: { group: 'nothingToActOn', reason: 'Traps go off at once, so there is none to remove.' },
   HT_SPRINGTRAP: { group: 'nothingToActOn', reason: 'Traps go off at once, so there is none to spring.' },
   HT_TALKIEBOX: { group: 'nothingToActOn', reason: 'Traps go off at once, so there is none to trigger.' },
@@ -73,6 +73,9 @@ export const skippedSkills: Record<string, SkippedSkill> = {
   BD_ADAPTATION: { group: 'nothingToActOn', reason: 'Songs stop by themselves.' },
   PF_SOULBURN: { group: 'nothingToActOn', reason: 'Monsters do not spend SP.' },
   SM_MOVINGRECOVERY: { group: 'nothingToActOn', reason: 'Nothing regenerates while moving, because nobody moves.' },
+  // Stage 6 Task 6: the mercenary's copies of Remove Trap and Sense (mercenary_removetrap.cpp, mercenary_sense.cpp).
+  MA_REMOVETRAP: { group: 'nothingToActOn', reason: 'Traps go off at once, so there is none to remove.' },
+  MER_ESTIMATION: { group: 'nothingToActOn', reason: 'It only shows the details of a monster, and monster data is always shown.' },
   AM_REST: { group: 'nothingToActOn', reason: 'The homunculus is always out; Call Homunculus is automatic.' },
 
   // Owner decides (3)
