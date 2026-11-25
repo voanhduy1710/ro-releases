@@ -216,12 +216,12 @@ describe('using skills in a fight', () => {
     expect((of(events, 'skillUsed')[1]?.atMs ?? 0) - (of(events, 'skillUsed')[0]?.atMs ?? 0)).toBeGreaterThanOrEqual(10_000)
   })
 
-  it('Magnum Break hits, costs HP as well as SP, and leaves its fire bonus for 10 seconds', () => {
+  it('Magnum Break hits, asks HP but takes only SP (skill.cpp:3537-3540, :9627), and leaves its fire bonus for 10 seconds', () => {
     const state = made({ job: 'Swordman', baseLevel: 50, jobLevel: 1, skills: { SM_MAGNUM: 10 } }, [always(SKILL.SM_MAGNUM, 10)])
     const swordman = playerFighter(characterIn(state, 'c1'), state, data)
     const { events } = duel(state, data, GOLEM, 1_000)
     const used = of(events, 'skillUsed')[0]
-    expect(used).toMatchObject({ skillId: SKILL.SM_MAGNUM, hp: swordman.maxHp - 16, sp: swordman.maxSp - 30 })
+    expect(used).toMatchObject({ skillId: SKILL.SM_MAGNUM, hp: swordman.maxHp, sp: swordman.maxSp - 30 })
     expect(of(events, 'skillDamage')[0]).toMatchObject({ targetId: 'm1' })
     expect(of(events, 'statusStart')[0]).toMatchObject({ id: 'c1', status: STATUS.weaponElement, endsAtMs: (used?.atMs ?? 0) + 10_000 })
   })

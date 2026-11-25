@@ -435,8 +435,9 @@ function landSkill(
 
   const cost = skillCost(skill, cast.level, caster)
   caster.sp -= cost.sp
-  // ref: skill.cpp:3531-3541 (`skill_consume_hpspap`): a mercenary's Magnum Break asks its HP but does not take it.
-  if (skill.aegisName !== 'MS_MAGNUM') caster.hp -= cost.hp
+  // ref: skill.cpp:3531-3541 (`skill_consume_hpspap`, also the player path at :9627): Magnum Break, the player's and
+  // the mercenary's, asks its HP but does not take it.
+  if (skill.aegisName !== 'MS_MAGNUM' && skill.aegisName !== 'SM_MAGNUM') caster.hp -= cost.hp
   if (cost.zeny > 0) world.spendZeny(cost.zeny)
   const spheres=sphereCost(caster,skill,cast.level),heldSpheres=caster.spheres ?? 0
   const paidSpheres=spheres<0?heldSpheres:Math.min(spheres,heldSpheres),paidEnds=(caster.sphereEndsAtMs ?? []).slice(0,paidSpheres)
