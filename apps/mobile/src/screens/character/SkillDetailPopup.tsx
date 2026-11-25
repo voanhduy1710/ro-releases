@@ -1,5 +1,6 @@
-import { StyleSheet, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 import type { Character } from '@ro-idle/game-core'
+import { assetIndex } from '../../data/asset-index.ts'
 import { useGame } from '../../store/use-game.ts'
 import { Popup, type PopupButton } from '../../ui/Popup.tsx'
 import { SkillIcon } from '../../ui/SkillIcon.tsx'
@@ -8,7 +9,7 @@ import { colors } from '../../ui/theme.ts'
 import { NeedChips } from './NeedChips.tsx'
 import { useNotice } from './notice.tsx'
 import type { SkillRow } from './skill-rows.ts'
-import { detailSubtitle, levelCost, rulesUsing } from './skill-tiers.ts'
+import { descriptionLines, detailSubtitle, levelCost, rulesUsing } from './skill-tiers.ts'
 
 interface Props {
   character: Character
@@ -24,6 +25,7 @@ export function SkillDetailPopup({ character, row, onClose }: Props) {
   const next = row === undefined ? 0 : row.level + 1
   const atMax = row !== undefined && row.level >= row.maxLevel
   const rules = row === undefined ? [] : rulesUsing(character, row.skillId, data)
+  const description = row === undefined ? [] : descriptionLines(assetIndex.skillDescription(row.aegisName), row.level, atMax ? 0 : next)
   const buttons: PopupButton[] = [{ label: 'Close', onPress: onClose }]
   if (row !== undefined && !row.notInVersion && !atMax) {
     buttons.push({
@@ -45,6 +47,15 @@ export function SkillDetailPopup({ character, row, onClose }: Props) {
               </Text>
             </View>
           </View>
+          {description.length > 0 ? (
+            <ScrollView style={styles.description} testID="skill-description">
+              {description.map((line, index) => (
+                <Text key={index} kind="small">
+                  {line}
+                </Text>
+              ))}
+            </ScrollView>
+          ) : null}
           {row.notInVersion ? (
             <Text kind="body" tone="muted">
               Not in this version.
@@ -98,6 +109,7 @@ export function SkillDetailPopup({ character, row, onClose }: Props) {
 }
 
 const styles = StyleSheet.create({
+  description: { maxHeight: 180 },
   head: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   level: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 4 }
 })

@@ -8,9 +8,10 @@ import { extractPlayers } from './players.ts'
 import { extractUi } from './ui.ts'
 import { extractPalettes } from './palettes.ts'
 import { extractBackgrounds } from './backgrounds/extract.ts'
+import { extractTables } from './tables.ts'
 import type { ExtractContext } from './write-sprite.ts'
 
-const USAGE = `Usage: pnpm assets:extract <monsters|items|players|ui|palettes|backgrounds|all> [options]
+const USAGE = `Usage: pnpm assets:extract <monsters|items|players|ui|palettes|backgrounds|tables|all> [options]
 
   --names a,b,c      with monsters, items or backgrounds: extract only these (internal names; for items also ids;
                      for backgrounds map names)
@@ -21,7 +22,7 @@ const USAGE = `Usage: pnpm assets:extract <monsters|items|players|ui|palettes|ba
 
 The client folder is read from RO_CLIENT_DIR (default F:/TrinityRO) and is never written to.`
 
-const SECTIONS: readonly SectionName[] = ['monsters', 'items', 'players', 'ui', 'palettes', 'backgrounds']
+const SECTIONS: readonly SectionName[] = ['monsters', 'items', 'players', 'ui', 'palettes', 'backgrounds', 'tables']
 
 /**
  * Runs the command line and returns the process exit code. Missing art is not an error: it is listed in
@@ -50,6 +51,8 @@ export function run(args: readonly string[], log: (line: string) => void = conso
       if (section === 'palettes') {
         if(options.paletteArchives)grf.includeOptionalArchives(clientDir,['pal.grf','hair-dyes.grf'],archiveNames.length)
         result=extractPalettes({grf,outDir})
+      } else if (section === 'tables') {
+        result = extractTables(grf, outDir)
       } else if (section === 'backgrounds') {
         result = options.names ? extractBackgrounds({ grf, outDir }, options.names) : extractBackgrounds({ grf, outDir })
       } else {
@@ -70,7 +73,7 @@ export function run(args: readonly string[], log: (line: string) => void = conso
   }
 }
 
-function extractSection(section: Exclude<SectionName, 'palettes' | 'backgrounds'>, context: ExtractContext, names: string[] | undefined): SectionResult {
+function extractSection(section: Exclude<SectionName, 'palettes' | 'backgrounds' | 'tables'>, context: ExtractContext, names: string[] | undefined): SectionResult {
   switch (section) {
     case 'monsters':
       return extractMonsters(context, names)

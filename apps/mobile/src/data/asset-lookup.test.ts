@@ -127,4 +127,11 @@ describe('fight backdrops (stage 6 Task 9)', () => {
     expect(index.background('constructor')).toBeNull()
     expect(createAssetIndex(assets).background('prt_fild08')).toBeNull()
   })
+
+  it('gives a skill description from the client table, and nothing for an unknown or inherited name', () => {
+    const withText = createAssetIndex({ ...assets, skillDescriptions: { SM_BASH: ['Type: Offensive'] } })
+    expect(withText.skillDescription('SM_BASH')).toEqual(['Type: Offensive'])
+    expect(withText.skillDescription('constructor')).toEqual([])
+    expect(index.skillDescription('SM_BASH')).toEqual([])
+  })
 })

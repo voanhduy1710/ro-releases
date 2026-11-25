@@ -82,3 +82,17 @@ export function rulesUsing(character: Character, skillId: number, data: GameData
   })
   return lines
 }
+
+/**
+ * The client's description of a skill as the detail shows it: every line but the per-level ones ("[Lv 3]: ..."),
+ * of which only the current and the next level are kept. The text is the client's own (fan-translated) words, not
+ * this game's numbers.
+ */
+export function descriptionLines(lines: readonly string[], now: number, next: number): string[] {
+  return lines.filter((line) => {
+    const level = /^\[\s*(?:lv|level)\.?\s*(\d+)\s*\]/i.exec(line)
+    if (level === null) return true
+    const at = Number(level[1])
+    return at === now || at === next
+  })
+}

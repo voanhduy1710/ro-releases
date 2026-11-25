@@ -24,7 +24,7 @@ vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ t
 vi.mock('../../data/asset-index.ts', () => ({
   assetIndex: {
     bodySheet: () => null, headSheet: () => null, bodyColors: () => [0, 1, 2], hairColors: () => [0, 1], monsterSheet: () => null, itemIcon: () => null, skillIcon: () => null,
-    uiPiece: (name: string) => ({ source: { uri: `https://assets.invalid/${name}.png` }, width: 4, height: 4 }), background: () => null, mapDisplayName: (map: string) => map
+    uiPiece: (name: string) => ({ source: { uri: `https://assets.invalid/${name}.png` }, width: 4, height: 4 }), background: () => null, mapDisplayName: (map: string) => map, skillDescription: (aegis: string) => (aegis === 'KN_PIERCE' ? ['Type: Passive', 'Effect: More damage with spears.', '[Lv 1]: ATK +4', '[Lv 2]: ATK +8', '[Lv 3]: ATK +12'] : [])
   }
 }))
 vi.mock('../../render/SpriteCanvas.tsx', () => ({ SpriteCanvas: () => null, spriteNowMs: () => 0 }))
@@ -90,6 +90,10 @@ describe('Character screen: skill tree', () => {
     fireEvent.click(screen.getByLabelText('Details: Pierce'))
     expect(screen.getByText('Needs')).toBeTruthy()
     expect(screen.getByText('Level 1 (next)')).toBeTruthy()
+    // The client's description, with only the next level's line (nothing learned yet).
+    expect(screen.getByText('Effect: More damage with spears.')).toBeTruthy()
+    expect(screen.getByText('[Lv 1]: ATK +4')).toBeTruthy()
+    expect(screen.queryByText('[Lv 2]: ATK +8')).toBeNull()
     const learn = screen.getByRole('button', { name: 'Learn level 1 (1 point)' })
     expect(learn).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))

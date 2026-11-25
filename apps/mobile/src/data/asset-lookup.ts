@@ -46,6 +46,8 @@ export interface GeneratedAssets {
   mapNames: Record<string, string>
   /** The fight backdrop (480 × 336 JPEG of the map's ground) by map, as a function giving its Metro asset id. */
   backgrounds?: Record<string, () => number>
+  /** The client's English skill description lines by AegisName (`pnpm assets:extract tables`; empty until then). */
+  skillDescriptions?: Record<string, string[]>
 }
 
 /** A sheet as the renderer uses it: `image` goes to the image loader, `json` says where each frame is. */
@@ -74,6 +76,8 @@ export interface AssetIndex {
   mapDisplayName(map: string): string
   /** The fight backdrop of a map, or null: the scene then shows its plain colour. */
   background(map: string): number | null
+  /** The client's description of a skill, line by line; empty when the client table has none. */
+  skillDescription(aegisName: string): readonly string[]
 }
 
 const genderLetter = (gender: Gender): 'm' | 'f' => (gender === 'Male' ? 'm' : 'f')
@@ -139,6 +143,7 @@ export function createAssetIndex(assets: GeneratedAssets): AssetIndex {
     uiPiece: (name) => find(assets.ui, name),
     skillIcon: (aegisName) => find(assets.skillIcons, aegisName),
     mapDisplayName: (map) => find(assets.mapNames, map) ?? readableMapName(map) ?? map,
-    background: (map) => find(assets.backgrounds ?? {}, map)?.() ?? null
+    background: (map) => find(assets.backgrounds ?? {}, map)?.() ?? null,
+    skillDescription: (aegisName) => find(assets.skillDescriptions ?? {}, aegisName) ?? []
   }
 }
