@@ -101,10 +101,11 @@ type Judged =
 const messageOf = (thrown: unknown): string => (thrown instanceof Error ? thrown.message : String(thrown))
 
 /** What loading would make of a file holding `text`: the one test both for loading and before writing. */
-function judgeText(text: string): Judged {
+function judgeText(text: string, onRepairs?: (repairs: readonly string[]) => void): Judged {
   const opened = readEnvelope(text)
   if ('problem' in opened) return opened.problem === 'newer' ? { kind: 'newer' } : { kind: 'bad', why: 'damaged', detail: opened.detail }
   const parsed = parseSave(opened.envelope.save)
+  if ('state' in parsed && parsed.repairs !== undefined) onRepairs?.(parsed.repairs)
   if ('state' in parsed) return { kind: 'good', state: parsed.state, savedAtWallMs: opened.envelope.savedAtWallMs, online: opened.envelope.online }
   return parsed.error === 'newerVersion' ? { kind: 'newer' } : { kind: 'bad', why: 'invalid', detail: `${parsed.error}: ${parsed.detail}` }
 }
@@ -139,7 +140,8 @@ export function createSaveFile(storage: SaveStorage, appVersion: string, log: (l
     } catch (thrown) {
       return { kind: 'bad', why: 'unreadable', detail: messageOf(thrown) }
     }
-    return text === null ? { kind: 'missing' } : judgeText(text)
+    if (text === null) return { kind: 'missing' }
+    return judgeText(text, (repairs) => console.warn(`[save] ${name}: content that left the game was taken out: ${repairs.join('; ')}`))
   }
 
   /** Writes a file and reads it back: a write that was cut short without an error is caught here. */

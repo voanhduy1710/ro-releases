@@ -1,4 +1,4 @@
-import { STATS } from '@ro-idle/game-data'
+import { isHairStyleRemoved, STATS } from '@ro-idle/game-data'
 import type { Stat } from '@ro-idle/game-data'
 import { createCharacter as newCharacter } from '../character/create.ts'
 import { checkBuildPlan } from '../character/build-plan.ts'
@@ -180,6 +180,7 @@ function createCharacter(state: GameState, data: GameData, command: Extract<Comm
   if (typeof hair !== 'object' || hair === null || !isWhole(hair.style, 0, 999) || !isWhole(hair.color, 0, 999)) {
     return invalid(state, 'hair', 'Hair style and colour are whole numbers.')
   }
+  if (isHairStyleRemoved(hair.style, command.gender)) return invalid(state, 'hair', 'That hair style has no art and is not in the game.')
   // Owner decision of 2026-11-23: a chosen build plan (preset id or own plan) is checked before anything is created.
   let chosenPlan: BuildPlan | undefined
   if (command.buildPlan !== undefined) {

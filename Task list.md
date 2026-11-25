@@ -21,6 +21,13 @@
 - ✅ Closes B3, L-2, L-4 of the batch review; save stays v4 (no persisted field, tuning only)
 - ✅ L-7 homunculus Adamantium Skin / Brain Surgery rest regen (restCompanions, status.cpp:5346-5355: HP × (100+5·lv)%, SP × (100+3·lv)%); test companions/rest-regen.test.ts; L-11 stays documented (needs a save change)
 
+## 2026-11-25 - "remove content that has no art" (coordinator)
+
+- ✅ Committed exclusion list (65 monsters, 356 items + 5 boxes, 22 hair styles, 1 pet) in packages/game-data/src/art-exclusions.ts, applied by the importer (removeArtless: spawns, skills, drops, shops, groups, combos, arrows, pets, cards)
+- ✅ Dependency check: no removed item is a drop, skill/quest need or arrow; only Thor guardians in spawns/summons (boss 1839 loses its guardian summon), Traditional Cookie shop line + Bacsojin pet removed, 5 hat boxes removed with their hats
+- ✅ Old saves: dropRemovedArt on every load (save stays v4), tests; hair picker already offers styles 1-31 only, createCharacter/setLook refuse removed styles
+- ✅ Import re-run, typecheck + pnpm test green; pins changed with reasons (mobs 1004 to 939, items 6169 to 5808, shop items 294 to 293); web screenshots assets-out/remove-art-*.png
+
 ## 2026-11-25 — "batch review fixes: merge batch-review, B1, B2, cheap lows" (coordinator)
 
 - ✅ Merge batch-review (8c8e429) into s5-fixes-merge — fast-forward

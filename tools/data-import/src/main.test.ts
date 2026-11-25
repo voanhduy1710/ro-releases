@@ -112,13 +112,14 @@ describe('a full import of the real reference', () => {
     expect(main(['--out', outDir], out)).toBe(0)
 
     expect(readdirSync(outDir).sort()).toEqual([...DATA_FILES, 'import-report.json', 'meta.json'].sort())
-    expect(loadMobs(outDir)).toHaveLength(1004)
-    expect(loadItems(outDir)).toHaveLength(6169)
+    // 1004 monsters and 6169 items in the reference, less the 65 monsters and 361 items without client art (art-exclusions.ts).
+    expect(loadMobs(outDir)).toHaveLength(939)
+    expect(loadItems(outDir)).toHaveLength(5808)
     for (const file of DATA_FILES) expect(loadDataFile(file, outDir), file).toBeTruthy()
 
     const meta = loadMeta(outDir)
     expect(meta.referenceCommit).toMatch(/^[0-9a-f]{40}$/)
-    expect(meta.counts['mobs.json']).toBe(1004)
+    expect(meta.counts['mobs.json']).toBe(939)
     expect(Number.isNaN(Date.parse(meta.importedAt))).toBe(false)
 
     // The summary fits one screen and states the coverage.

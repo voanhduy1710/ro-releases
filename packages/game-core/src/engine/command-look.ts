@@ -1,3 +1,4 @@
+import { isHairStyleRemoved } from '@ro-idle/game-data'
 import { openDraft, putCharacter } from './draft.ts'
 import { characterOf, invalid, isWhole, unknownCharacter } from './command-kit.ts'
 import type { Command, CommandResult } from './command-types.ts'
@@ -17,6 +18,9 @@ export function setLook(state: GameState, command: SetLook): CommandResult {
   for (const field of ['hairStyle', 'hairColor', 'clothesColor'] as const) {
     const value = command[field]
     if (value !== undefined && !isWhole(value, 0, 999)) return invalid(state, field, 'A look is a whole number from 0 to 999.')
+  }
+  if (command.hairStyle !== undefined && isHairStyleRemoved(command.hairStyle, character.gender)) {
+    return invalid(state, 'hairStyle', 'That hair style has no art and is not in the game.')
   }
   const draft = openDraft(state)
   putCharacter(draft, {

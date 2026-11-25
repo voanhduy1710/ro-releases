@@ -40,3 +40,19 @@ describe('setLook (stage 6 Task 8)', () => {
     expect(shapeProblem(bad)).toContain('clothesColor')
   })
 })
+
+describe('hair styles that were removed (no client art)', () => {
+  it('a new character cannot be made with one, for that gender', () => {
+    const made = (gender: 'Male' | 'Female') => applyCommand(debugGame(), data, { kind: 'createCharacter', name: 'Hair', gender, hair: { style: 108, color: 0 } })
+    expect(made('Female').error).toMatchObject({ kind: 'invalidInput', field: 'hair' })
+    expect(made('Male').error).toBeNull()
+  })
+
+  it('setLook refuses one and changes nothing', () => {
+    const girl = play(debugGame(), data, { kind: 'createCharacter', name: 'Hair', gender: 'Female', hair: { style: 5, color: 0 } })
+    const id = Object.keys(girl.characters)[0]!
+    const result = applyCommand(girl, data, { kind: 'setLook', characterId: id, hairStyle: 108 })
+    expect(result.error).toMatchObject({ kind: 'invalidInput', field: 'hairStyle' })
+    expect(result.state).toBe(girl)
+  })
+})

@@ -5,7 +5,7 @@ import { getGameData } from './game-data.ts'
 
 describe('bundled game data', () => {
   it('holds every generated file with real content', () => {
-    expect(gameDataFiles['mobs.json']).toHaveLength(1004)
+    expect(gameDataFiles['mobs.json']).toHaveLength(939)
     expect(gameDataFiles['statuses.json'].length).toBeGreaterThan(0)
   })
 
