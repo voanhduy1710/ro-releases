@@ -85,7 +85,8 @@ export const COPIES: Readonly<Record<number, number>> = {
   [M.ML_BRANDISH]: 57,
   // mercenary_sacrifice.cpp:12-41: the Crusader's Devotion, on its owner only (`DEVOTION_OWNER_ONLY`).
   [M.ML_DEVOTION]: 255,
-  // mercenary_magnificat.cpp:12-24: itself and its owner's party.
+  // mercenary_magnificat.cpp:12-24: itself and its owner's party. The player handler gives it to every ally in the
+  // fight, which here is the same set: a fight's allies are the owner's party and its companions (batch review L-9).
   [M.MER_MAGNIFICAT]: 74,
   // mercenary_sight.cpp:12-16: `SC_SIGHT` on itself, as Sight.
   [M.MER_SIGHT]: 10,
@@ -105,7 +106,8 @@ export const COPIES: Readonly<Record<number, number>> = {
 
 /**
  * Magnum Break's after-effect for a mercenary: the data names the Renewal status (`Sub_Weaponproperty`), the
- * Pre-Renewal code starts `SC_WATK_ELEMENT` (mercenary_magnumbreak.cpp:33-38), which the damage rules read.
+ * Pre-Renewal code starts `SC_WATK_ELEMENT` (mercenary_magnumbreak.cpp:33-38). The damage rules read it for players
+ * only (combat/physical.ts, battle.cpp:3754-3764), so on a mercenary it changes nothing, as in the reference.
  */
 const MAGNUM_STATUS = 'Watk_Element'
 

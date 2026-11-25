@@ -23,7 +23,8 @@ export function SkillsTab({ character }: { character: Character }) {
   const tiers = skillTiers(character, data)
   const [picked, setPicked] = useState<string | null>(null)
   const [detailId, setDetailId] = useState<number | null>(null)
-  // Another character on the same tab starts on its own tier, with no detail or reset question open (review L6).
+  // Another character on the same tab starts on its own tier, with no detail or reset question open (review L6). A
+  // safety net: CharacterScreen keys the tab body by the character id, so today the tab remounts anyway (batch L-6).
   useEffect(() => {
     setPicked(null)
     setDetailId(null)

@@ -34,7 +34,8 @@ export function RulesTab({ character }: { character: Character }) {
   const [drag, setDrag] = useState<{ index: number; dy: number } | null>(null)
   const rows = useRef<({ y: number; height: number } | undefined)[]>([])
   const rules = character.skillRules
-  // Another character on the same tab starts with the editor, copy dialog and drag closed (review L6).
+  // Another character on the same tab starts with the editor, copy dialog and drag closed (review L6). A safety net:
+  // CharacterScreen keys the tab body by the character id, so today the tab remounts anyway (batch review L-6).
   useEffect(() => {
     setEditing(null)
     setDraft(newDraft())

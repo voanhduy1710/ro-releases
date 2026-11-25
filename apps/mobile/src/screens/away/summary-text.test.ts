@@ -93,5 +93,8 @@ describe('awayJobChangeLines (stage 5 Task 13, "Done while you were away")', () 
     }
     expect(awayJobChangeLines(summary, out, data)).toEqual(['Ann is now a Knight · not in a party yet', `Bob is reborn as a ${data.job('Novice_High')?.displayName}`])
     expect(awayJobChangeLines({ elapsedMs: 1, parties: {} }, out, data)).toEqual([])
+    // "an" before a vowel (batch review L-1).
+    const acolyte: CatchUpSummary = { elapsedMs: 1, parties: {}, jobChanges: [{ characterId: 'c1', job: 'Acolyte', atMs: 5 }] }
+    expect(awayJobChangeLines(acolyte, out, data)).toEqual(['Ann is now an Acolyte · not in a party yet'])
   })
 })
