@@ -384,7 +384,7 @@ describe('speed: 8 h of a 12-member party, each with a mercenary', () => {
     return { state: result.state, ms: performance.now() - t0 }
   }
 
-  it.skipIf(!BENCH)('under 1.5 × the run without companions (+ 200 ms for a loaded machine, as the upkeep bench)', () => {
+  it.skipIf(!BENCH)('under 8 × the run without companions (+ 200 ms for a loaded machine, as the upkeep bench)', () => {
     timed(farmingParty(2)) // warm-up
     const plain = withStorage(farmingParty(12), {}, 100_000_000)
     let withMercs = plain
@@ -400,8 +400,13 @@ describe('speed: 8 h of a 12-member party, each with a mercenary', () => {
     }
     const ratio = withThem.ms / without.ms
     console.log(`8 h, 12 Knights: without mercenaries ${without.ms.toFixed(0)} ms; with 12 fighting mercenaries ${withThem.ms.toFixed(0)} ms (${ratio.toFixed(2)}×)`)
-    // Twice the fighters in every fight (24, not 12): measured alone 1.2 to 1.5 ×, spread over the bigger encounters.
-    expect(withThem.ms).toBeLessThan(1.5 * without.ms + 200)
+    // Re-based (F4, 2026-11-25). The 1.2-1.5 × measured when this was written was before mercenaries used skills
+    // (stage 6 Task 6). Now each of the 12 starts a 1 s Decrease AGI cast at the start of every fight, before the
+    // first Knight's one-hit kill ends it: about 13.7 actions per fight instead of 1.6, each among 25 fighters.
+    // That is the game working as built, not slow code. Measured after the F4 speed fix: 4.6-5.3 × on a loaded PC.
+    // Away-time is not hurt: catch-up runs by rates, and 8 h / 24 h with a 6-member party, each with a mercenary,
+    // took 0.35 s / 0.57 s of the 8 s budget on this PC.
+    expect(withThem.ms).toBeLessThan(8 * without.ms + 200)
     expect(withThem.state.characters.c12?.mercenary).not.toBeNull()
   })
 })

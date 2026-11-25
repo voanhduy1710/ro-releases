@@ -175,7 +175,7 @@ const BENCH = process.env.RO_IDLE_BENCH === '1'
     expect(run.state.account.pets?.pet1?.intimacy).toBe(1)
   })
 
-  it.skipIf(!BENCH)('8 h of a 12-member farming party, each with a pet and an autoRenew mercenary: under 1.5 × the run without + 200 ms', () => {
+  it.skipIf(!BENCH)('8 h of a 12-member farming party, each with a pet and an autoRenew mercenary: under 8 × the run without + 200 ms', () => {
     timed(farmingParty(1), HOUR) // warm-up
     const plain = farmingParty(12)
     let companions = withPorings(plain, 12)
@@ -183,7 +183,10 @@ const BENCH = process.env.RO_IDLE_BENCH === '1'
     const without = timed(plain, 8 * HOUR)
     const withThem = timed(companions, 8 * HOUR)
     console.log(`8 h party of 12: without companions ${without.ms.toFixed(0)} ms; with 12 pets + 12 mercenaries ${withThem.ms.toFixed(0)} ms, ${withThem.splits} splits`)
-    expect(withThem.ms).toBeLessThan(1.5 * without.ms + 200)
+    // Re-based from 1.5 × (F4, 2026-11-25): since stage 6 Task 6 each mercenary starts a Decrease AGI cast in every
+    // fight, so a fight has about 8 × the actions (companions/combatant.test.ts, speed). Measured 2.6-5.1 × (one run each) on a
+    // loaded PC; catch-up by rates is not hurt (8 h with 6 mercenaries: 0.35 s of the 8 s budget).
+    expect(withThem.ms).toBeLessThan(8 * without.ms + 200)
     expect(withThem.state.characters.c12?.mercenary).not.toBeNull()
   })
 
