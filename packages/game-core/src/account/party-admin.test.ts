@@ -39,6 +39,13 @@ describe('party administration', () => {
     expect(applyCommand(state, data, { kind: 'disbandParty', partyId: 'p9' }).error?.kind).toBe('unknownParty')
   })
 
+  it('refuses setPartyMap for an empty party, so it cannot travel for free (F10)', () => {
+    const made = play(createNewGame(1), data, { kind: 'createParty', name: 'Empty' })
+    const refused = applyCommand(made, data, { kind: 'setPartyMap', partyId: 'p1', map: 'prt_fild08' })
+    expect(refused.error).toMatchObject({ kind: 'rule', rule: 'emptyParty' })
+    expect(refused.state).toBe(made)
+  })
+
   it('refuses a 13th member with partyFull', () => {
     let state: GameState = createNewGame(1)
     state = { ...state, account: { ...state.account, slots: 13 } }
