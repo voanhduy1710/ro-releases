@@ -4,7 +4,7 @@ import { elapsedSince } from '../store/elapsed.ts'
 import { createSaver, type SaveResult } from './autosave.ts'
 import type { OnlineLink } from './envelope.ts'
 import { importSave } from './export-import.ts'
-import { SAVE_FILES, createSaveFile, type PassedOver } from './save-file.ts'
+import { SAVE_FILES, UNLOADABLE_SAVE, createSaveFile, type PassedOver } from './save-file.ts'
 import type { SaveStatus } from './save-status.ts'
 import type { SaveStorage } from './save-storage.ts'
 
@@ -82,7 +82,7 @@ const WHY: Record<PassedOver['why'], string> = {
 /** The local save of the app: loading at the start, saving by timer, button and on leaving, export and import. */
 export function createLocalSave(deps: LocalSaveDeps): LocalSave {
   const { status, game } = deps
-  const file = createSaveFile(deps.storage, deps.appVersion)
+  const file = createSaveFile(deps.storage, deps.appVersion, (line) => deps.log(`save file: ${line}`))
   // How the game stands to the online save (stage 7). Read from the file at the start, set by online save.
   let link: OnlineLink | null = null
 
@@ -101,7 +101,11 @@ export function createLocalSave(deps: LocalSaveDeps): LocalSave {
     onResult(result) {
       if (result.kind === 'saved') status.setState({ lastSavedAtWallMs: result.atWallMs, lastProblem: null })
       if (result.kind === 'failed') {
-        status.setState({ lastProblem: 'The game could not be saved. It will be tried again in a minute.' })
+        status.setState({
+          lastProblem: result.message.startsWith(UNLOADABLE_SAVE)
+            ? 'The game has a problem that stops it from being saved, so it was not written. Your last good save on this device is kept as it was; progress since then may be lost.'
+            : 'The game could not be saved. It will be tried again in a minute.'
+        })
         deps.log(`save failed: ${result.message}`)
       }
     }

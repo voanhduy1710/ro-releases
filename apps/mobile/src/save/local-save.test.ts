@@ -227,7 +227,10 @@ describe('saving', () => {
     const filesBefore = new Map(run.fake.files)
     run.store.getState().replaceState({ ...run.state(), rngState: Number.NaN })
     expect(await run.save.saveNow()).toMatchObject({ kind: 'failed' })
-    expect(run.status.getState()).toMatchObject({ lastProblem: expect.stringContaining('could not be saved') })
+    // Honest: trying again a minute later will not help this game.
+    expect(run.status.getState().lastProblem).toBe(
+      'The game has a problem that stops it from being saved, so it was not written. Your last good save on this device is kept as it was; progress since then may be lost.'
+    )
     expect(run.log.at(-1)).toMatch(/^save failed: the save would not load again, so nothing was written: .*rngState/)
     expect(run.fake.files).toEqual(filesBefore)
   })

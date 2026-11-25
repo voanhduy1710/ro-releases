@@ -218,9 +218,31 @@ describe('a write that goes wrong (Review Focus 3)', () => {
     expect(new Map([...fake.files].filter(([name]) => !name.startsWith('set-aside')))).toEqual(filesBefore)
     fake.setFaults(() => null)
     await file.write(game(4), 4)
-    // The torn copy keeps its name; the whole one gets the next.
-    expect(fake.files.get('set-aside-2-current')).toBe(newest)
+    // The torn copy is written over by the whole one: a retry does not push the older set-aside files on again.
+    expect(fake.files.get('set-aside-1-current')).toBe(newest)
+    expect(fake.files.has('set-aside-2-current')).toBe(false)
     expect(numberOf(await restart(fake))).toBe(4)
+  })
+
+  it('a copy aside that keeps failing gives way after three saves: the game is saved without it, and that is logged', async () => {
+    const fake = createFakeStorage()
+    let file = createSaveFile(fake.storage, '0.1.0')
+    await file.write(game(1), 1)
+    await file.write(game(2), 2)
+    fake.files.delete('current.tmp')
+    fake.setFaults((call) => (call.kind === 'read' && call.name === 'current' ? 'refuse' : null))
+    const log: string[] = []
+    file = createSaveFile(fake.storage, '0.1.0', (line) => void log.push(line))
+    expect(await file.load()).toMatchObject({ from: 'previous' })
+    fake.setFaults((call) => (call.kind === 'write' && call.name.startsWith('set-aside') ? 'refuse' : null))
+    for (let n = 3; n <= 5; n++) await expect(file.write(game(n), n)).rejects.toThrow('set-aside-1-current')
+    expect(log).toEqual([])
+    await file.write(game(6), 6)
+    expect(log).toEqual([expect.stringMatching(/^could not copy current aside .*; saved without it$/)])
+    // The newer game was not copied, but it still moved on as usual.
+    expect(fake.files.get('previous')).toBe(wrapSave(serializeSave(game(2)), 2, '0.1.0'))
+    fake.setFaults(() => null)
+    expect(numberOf(await restart(fake))).toBe(6)
   })
 
   it('a start from `current` or `current.tmp` copies nothing aside', async () => {
@@ -308,6 +330,17 @@ describe('a save file that cannot be used', () => {
     expect(numberOf(await restart(fake))).toBe(3)
   })
 
+  it('a whole main file the rules refuse, found at a write, is set aside and not moved on to `previous`', async () => {
+    const fake = await twoSaves()
+    const invalid = wrapSave(serializeSave({ ...game(3), characters: 'none' } as unknown as GameState), 3, '0.1.0')
+    fake.files.set('current', invalid)
+    // No load first: the file is judged by the write itself, as after a write that stopped half-way.
+    await createSaveFile(fake.storage, '0.1.0').write(game(4), 4)
+    expect(fake.files.get('previous')).toBe(wrapSave(serializeSave(game(1)), 1, '0.1.0'))
+    expect(fake.files.get('set-aside-1-current')).toBe(invalid)
+    expect(numberOf(await restart(fake))).toBe(4)
+  })
+
   it('a whole temporary file the rules refuse is not made the main file, nor moved on to `previous`', async () => {
     const fake = await twoSaves()
     const invalid = wrapSave(serializeSave({ ...game(3), characters: 'none' } as unknown as GameState), 3, '0.1.0')
@@ -367,6 +400,7 @@ describe('a save file that cannot be used', () => {
 
 describe('a new game after a blocked start (F6)', () => {
   /** Every save file broken in its own way, `backup-1` one the device will not open. */
+  const invalidSave = (n: number): string => wrapSave(serializeSave({ ...game(n), characters: 'none' } as unknown as GameState), n, '0.1.0')
   const allBroken = (fake: FakeStorage, n: number): Map<string, string> => {
     fake.files.set('current', `current ${n}, cut sho`)
     fake.files.set('previous', wrapSave(serializeSave({ ...game(n), characters: 'none' } as unknown as GameState), n, '0.1.0'))
@@ -402,8 +436,55 @@ describe('a new game after a blocked start (F6)', () => {
     const second = allBroken(fake, 2)
     file = await blockedStart(fake)
     for (let n = 1; n <= 4 * SAVES_PER_BACKUP; n++) await file.write(game(n), n)
-    for (const [name, text] of first) expect(fake.files.get(`set-aside-1-${name}`), name).toBe(text)
-    for (const [name, text] of second) expect(fake.files.get(`set-aside-2-${name}`), name).toBe(text)
+    // Newest first: the second start's files are `set-aside-1-…`, the first one's moved on to `set-aside-2-…`.
+    for (const [name, text] of second) expect(fake.files.get(`set-aside-1-${name}`), name).toBe(text)
+    for (const [name, text] of first) expect(fake.files.get(`set-aside-2-${name}`), name).toBe(text)
+  })
+
+  it('a temporary file the rules refuse is set aside too; a cut-off one is only a write that never finished', async () => {
+    const fake = createFakeStorage()
+    const broken = allBroken(fake, 1)
+    fake.files.set('current.tmp', invalidSave(7))
+    let file = await blockedStart(fake)
+    await file.write(game(50), 50)
+    for (const [name, text] of broken) expect(fake.files.get(`set-aside-1-${name}`), name).toBe(text)
+    expect(fake.files.get('set-aside-1-current.tmp')).toBe(invalidSave(7))
+
+    allBroken(fake, 2)
+    fake.files.set('current.tmp', '{"format":1,"cut')
+    file = await blockedStart(fake)
+    await file.write(game(51), 51)
+    expect(fake.files.get('set-aside-1-current.tmp')).toBe(invalidSave(7))
+  })
+
+  it('keeps the three newest set-aside copies of each file, and never reads them to find a free name', async () => {
+    const fake = createFakeStorage()
+    for (let n = 1; n <= 5; n++) {
+      allBroken(fake, n)
+      const file = await blockedStart(fake)
+      await file.write(game(n), n)
+    }
+    const kept = [...fake.files.keys()].filter((name) => name.startsWith('set-aside')).sort()
+    expect(kept).toEqual(['current', 'previous', 'backup-1', 'backup-2'].flatMap((file) => [1, 2, 3].map((k) => `set-aside-${k}-${file}`)).sort())
+    expect(fake.files.get('set-aside-1-current')).toBe('current 5, cut sho')
+    expect(fake.files.get('set-aside-3-current')).toBe('current 3, cut sho')
+    expect(fake.calls.filter((call) => call.kind === 'read' && call.name.startsWith('set-aside'))).toEqual([])
+  })
+
+  it('a move that keeps failing gives way after three saves: the new game is saved over that file, and that is logged', async () => {
+    const fake = createFakeStorage()
+    allBroken(fake, 1)
+    const log: string[] = []
+    const file = createSaveFile(fake.storage, '0.1.0', (line) => void log.push(line))
+    expect(await file.load()).toMatchObject({ kind: 'blocked' })
+    file.newGameAfterBlock()
+    fake.setFaults((call) => (call.kind === 'move' && call.name === 'current' ? 'refuse' : null))
+    for (let n = 1; n <= 3; n++) await expect(file.write(game(n), n)).rejects.toThrow('move current')
+    await file.write(game(4), 4)
+    expect(log).toEqual([expect.stringMatching(/^could not set current aside .*; saved without it$/)])
+    expect(fake.files.has('set-aside-1-previous')).toBe(true)
+    fake.setFaults(() => null)
+    expect(numberOf(await restart(fake))).toBe(4)
   })
 
   it('a move that fails stops the save before anything is written; the next save moves the rest', async () => {
