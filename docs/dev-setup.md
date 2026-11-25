@@ -32,9 +32,9 @@ native build tools.
 ## One-command release (APK + exe)
 
 `node tools/release/release.mjs 0.2.0` does the whole release for both apps: refuses a dirty tree (untracked files
-included) and a version older than the current one; sets the version in `apps/mobile/app.json` (+ `versionCode` +1)
+included) and a version older than the current one; sets the version in `apps/mobile/app.json` (+ `versionCode` +1),
 `apps/mobile/package.json` and `apps/desktop/package.json` (all three are kept equal; a test checks it); runs `pnpm typecheck` and `pnpm test`; builds the APK in a temporary detached
-worktree at a short path (default `C:o`, `--build-dir` to change; refused if it exists; it gets `secrets/`,
+worktree at a short path (default `C:\ro`, `--build-dir` to change; refused if it exists; it gets `secrets/`,
 `assets-out/`, `packages/game-data/data` and the bumped version files copied in, then
 `pnpm install --frozen-lockfile`; it is always removed afterwards, secrets included); builds the exe here with
 `build-desktop.mjs`; collects `RO-Idle-<v>.apk`, `RO-Idle-Setup-<v>.exe`, `.blockmap` and `latest.yml` in
