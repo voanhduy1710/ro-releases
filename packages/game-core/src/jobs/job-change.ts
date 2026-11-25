@@ -67,7 +67,10 @@ const REBIRTH_SKILLS: readonly string[] = ['NV_FIRSTAID', 'NV_TRICKDEAD']
  * character waiting for a change is offered nothing. Without `state` the shared storage and the purse are not
  * looked at, so item and zeny lines are left out.
  */
-export function jobChangeRows(character: Character, data: GameData, state?: GameState): JobChangeOffer[] {
+/** The parts of the state a job change offer reads: the purse and storage, and who wears which piece (review L6). */
+export type JobChangeView = Pick<GameState, 'account' | 'characters'>
+
+export function jobChangeRows(character: Character, data: GameData, state?: JobChangeView): JobChangeOffer[] {
   if ((character.jobChange ?? null) !== null) return []
   const table = jobChangeTable(data)
   return table.filter((row) => startsFrom(row, character, data)).map((row) => ({ row, missing: shortfalls(row, character, data, table, state) }))
@@ -108,7 +111,7 @@ function shortfalls(
   character: Character,
   data: GameData,
   table: readonly JobChangeRow[],
-  state: GameState | undefined
+  state: JobChangeView | undefined
 ): JobChangeShortfall[] {
   const missing: JobChangeShortfall[] = []
   const path = pathShortfall(row, character, data, table)
@@ -132,7 +135,7 @@ function shortfalls(
 }
 
 /** Ids of the pieces any character wears. */
-function wornPieceIds(state: GameState): Set<string> {
+function wornPieceIds(state: JobChangeView): Set<string> {
   const worn = new Set<string>()
   for (const character of Object.values(state.characters)) {
     for (const pieceId of Object.values(character.equipment)) if (pieceId !== undefined) worn.add(pieceId)
@@ -144,7 +147,7 @@ function wornPieceIds(state: GameState): Set<string> {
  * The pieces of an item nobody wears, plainest first (fewest cards, then lowest refine, then oldest), as a hand-in
  * takes them: a carded piece is never handed in while a plain one is there.
  */
-function freePieces(state: GameState, itemId: number): EquipmentPiece[] {
+function freePieces(state: JobChangeView, itemId: number): EquipmentPiece[] {
   const worn = wornPieceIds(state)
   return Object.values(state.account.storage.pieces)
     .filter((piece) => piece.itemId === itemId && !worn.has(piece.id))
@@ -152,7 +155,7 @@ function freePieces(state: GameState, itemId: number): EquipmentPiece[] {
 }
 
 /** How many of an item the shared storage holds for a hand-in: the stack, or the pieces nobody wears. */
-function amountInStorage(state: GameState, itemId: number): number {
+function amountInStorage(state: JobChangeView, itemId: number): number {
   return (state.account.storage.stacks[itemId] ?? 0) + freePieces(state, itemId).length
 }
 

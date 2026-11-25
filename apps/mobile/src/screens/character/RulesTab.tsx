@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Pressable, StyleSheet, Switch, View } from 'react-native'
 import { skillRulesProblem, tuning, type Character, type SkillRule } from '@ro-idle/game-core'
 import { useGame } from '../../store/use-game.ts'
@@ -34,6 +34,14 @@ export function RulesTab({ character }: { character: Character }) {
   const [drag, setDrag] = useState<{ index: number; dy: number } | null>(null)
   const rows = useRef<({ y: number; height: number } | undefined)[]>([])
   const rules = character.skillRules
+  // Another character on the same tab starts with the editor, copy dialog and drag closed (review L6).
+  useEffect(() => {
+    setEditing(null)
+    setDraft(newDraft())
+    setProblem(null)
+    setCopyOpen(false)
+    setDrag(null)
+  }, [character.id])
 
   const save = (next: SkillRule[]): boolean => send({ kind: 'setSkillRules', characterId: character.id, rules: next })
   const close = (): void => {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
-import { jobChangeRows, jobChangeTable, REBIRTH_JOB, type Character, type GameState } from '@ro-idle/game-core'
+import { jobChangeRows, jobChangeTable, REBIRTH_JOB, type Character, type JobChangeView } from '@ro-idle/game-core'
 import { useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Gauge } from '../../ui/Gauge.tsx'
@@ -30,7 +30,7 @@ export function JobChangeCard({ character }: { character: Character }) {
   const [asking, setAsking] = useState<string | null>(null)
   // Another character on the same tab starts with no question open.
   useEffect(() => setAsking(null), [character.id])
-  const state = { account, characters } as GameState
+  const state: JobChangeView = { account, characters }
   const job = data.job(character.job)
   const jobLine = `${character.name} · ${job?.displayName ?? character.job} · base level ${character.baseLevel} · job level ${character.jobLevel} / ${job?.maxJobLevel ?? '?'}`
   const nowMs = minute * 60_000

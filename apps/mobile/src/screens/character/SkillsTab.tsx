@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import type { Character } from '@ro-idle/game-core'
 import { useGame } from '../../store/use-game.ts'
@@ -23,6 +23,12 @@ export function SkillsTab({ character }: { character: Character }) {
   const tiers = skillTiers(character, data)
   const [picked, setPicked] = useState<string | null>(null)
   const [detailId, setDetailId] = useState<number | null>(null)
+  // Another character on the same tab starts on its own tier, with no detail or reset question open (review L6).
+  useEffect(() => {
+    setPicked(null)
+    setDetailId(null)
+    setConfirmReset(false)
+  }, [character.id])
   const active = picked !== null && tiers.some(tab => tab.key === picked) ? picked : defaultTier(character, tiers)
   const all = skillRows(character, data)
   const rows = all.filter(row => row.fromJob === active)
