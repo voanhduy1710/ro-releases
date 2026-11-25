@@ -1,5 +1,14 @@
 # Task list
 
+## 2026-11-25 — "next implementation batch on s5-fixes-merge" (coordinator)
+
+- ✅ Stage 5 screens leftovers — Tank / Front row / Back row aims a531e76 (⚠️ builder's calls for owner OK: rows = reach split, tank = most monsters on it else first front-row member, enemy row pick = focus if in row else first in row); skill description text from the client's English skilldescript (Trinity.grf) via `pnpm assets:extract tables`, not committed 8d784d4; "Done while you were away" job changes in the away dialog bd93d74 (⚠️ no "Back into Party N" button: the party left is not recorded)
+- ⚠️ Deferred lows: fixed L10 c122148, L6 8a39994, L11 6b1e1c5, L8 tests c1e131e (12 tests, replayRunOut exported); left: L2 old-build 'invalid' (owner's choice, no version bump; the new `pick` field falls under it too), L7 bag-scale redraw / wipe-cut bags (rates model change, needs drift re-run), L13 per-caster failure tracking (no path affected), L14 gemstone suggestion (needs gear bonuses outside a fight)
+- Remaining non-release plan tasks in stages 4-7 shown unbuilt (check code first, correct plans); skip release / phone tasks
+- Rebuild Windows exe, launch, new character, fight ~1 min, quit, relaunch, save loads; delete release folder if > 500 MB
+- ✅ Per task: Sonnet review, own local commit, typecheck + pnpm test green, web screenshots for UI into assets-out — task 1: assets-out/batch-1-rules-tank-rows.png, batch-1-rule-editor-aims.png, batch-1-skill-description.png, 0 console errors
+- Report after task 2 (✅ sent; 2930 passed / 9 skipped, typecheck green) and at the end: commits, tests, screenshots, defaults needing the owner's OK
+
 ## 2026-11-25 — "N1, L3, R4, stage 6 Tasks 8-9" (coordinator)
 
 - ✅ N1 buffs.ts:87 null -> no cast between fights; two-ally test — cd9a1f1
