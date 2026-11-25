@@ -104,7 +104,8 @@ describe('Crusader reference skills',()=>{
     const ally={...f.player,id:'c2',job:'Wizard',statuses:{}},handler=skillHandler(255)!
     f.enc.players.push(ally)
     expect(handler.usableOn!(f.player,f.player)).toBe(false)
-    expect(handler.usableOn!(f.player,{...ally,level:f.player.level+16})).toBe(false)
+    expect(handler.usableOn!(f.player,{...ally,level:f.player.level+11})).toBe(false)
+    expect(handler.usableOn!(f.player,{...ally,level:f.player.level+10})).toBe(true)
     handler.use({...f.context('CR_DEVOTION',1),target:ally})
     const hp=ally.hp
     expect(hurt(f.step,f.monster,ally,100)).toBe(0)

@@ -66,7 +66,7 @@ export type RuleChoice = { action: RuleAction; allyId: string | null }
  * without an ally condition goes at the living ally with the lowest HP share (a reviving item: the first dead one).
  * The character itself is one of its allies, except for a skill that cannot target its user (`NoTargetSelf`:
  * Devotion, Providence, Suffragium...), and an ally the skill's handler refuses (`usableOn`: a Crusader for
- * Providence, a level gap above 15 for Devotion) or the rule's `pick` leaves out (not the tank, another row) is
+ * Providence, a level gap above 10 for Devotion) or the rule's `pick` leaves out (not the tank, another row) is
  * passed over (`allyFits`).
  */
 export function chooseTurn(

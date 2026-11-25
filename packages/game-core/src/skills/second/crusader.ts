@@ -38,12 +38,14 @@ const crusader=(fighter:Combatant)=>fighter.job==='Crusader'||fighter.job==='Pal
 registerSkill(256,{usableOn:(_caster,target)=>target.kind==='player'&&!crusader(target),use(ctx){
   if(ctx.target!==null&&ctx.target.kind==='player'&&!crusader(ctx.target))applyStatus(ctx.step,ctx.target,'Providence',{source:ctx.caster,level:ctx.level,durationMs:skillLevel(ctx.skill.duration1,ctx.level) ?? 0,ratePer10000:10000})
 }})
-// ref: swordman/sacrifice.cpp:24-72; devotion_level_difference=15 (battle.cpp defaults).
+/** Max base-level gap between Devotion's caster and target. ref: conf/battle/skill.conf:206, battle.cpp:8469 (default 10), used by swordman/sacrifice.cpp:32 and mercenary/mercenary_sacrifice.cpp:29. */
+const DEVOTION_LEVEL_DIFFERENCE=10
+// ref: swordman/sacrifice.cpp:24-72.
 // usableOn also refuses an ally devoted by another Crusader, and a new ally once min(level, 5) are devoted, so a rule
 // does not spend SP on a cast that does nothing (sacrifice.cpp:30-53).
-registerSkill(255,{usableOn:(caster,target,enc,level)=>target.kind==='player'&&target.id!==caster.id&&!crusader(target)&&Math.abs(caster.level-target.level)<=15&&devotionSlotFor(caster,target,enc,level),use(ctx){
+registerSkill(255,{usableOn:(caster,target,enc,level)=>target.kind==='player'&&target.id!==caster.id&&!crusader(target)&&Math.abs(caster.level-target.level)<=DEVOTION_LEVEL_DIFFERENCE&&devotionSlotFor(caster,target,enc,level),use(ctx){
   const target=ctx.target
-  if(target===null||target.kind!=='player'||target.id===ctx.caster.id||crusader(target)||Math.abs(target.level-ctx.caster.level)>15)return
+  if(target===null||target.kind!=='player'||target.id===ctx.caster.id||crusader(target)||Math.abs(target.level-ctx.caster.level)>DEVOTION_LEVEL_DIFFERENCE)return
   const old=statusEntry(target.statuses,'Devotion')?.[1]
   if(old!==undefined&&old.sourceId!==ctx.caster.id)return
   const devoted=ctx.enc.players.filter(f=>statusEntry(f.statuses,'Devotion')?.[1].sourceId===ctx.caster.id)
