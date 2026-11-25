@@ -293,25 +293,31 @@ export const tuning = {
    */
   homunculusFeedAtHunger: 25,
   /**
-   * Builder's call, OWNER TO CONFIRM (stage 6 Task 5; the reference's homunculus AI is a client-side script): a
+   * Builder's call, OWNER APPROVED 2026-11-25 as built (stage 6 Task 5; the reference's homunculus AI is a client-side script): a
    * homunculus uses its healing skills (Healing Touch, Chaotic Blessings) when its owner's HP is below this percent,
    * and Mental Charge (a full heal of itself) when its own HP is. Its other learned skills follow a fixed order in
    * companions/homunculus-turn.ts.
    */
   homunculusHealBelowPercent: 50,
   /**
-   * Builder's call, OWNER TO CONFIRM: whether a homunculus uses S.B.R.44 and Self-Destruction by itself. Both drop its
+   * Builder's call, OWNER APPROVED 2026-11-25 as built: whether a homunculus uses S.B.R.44 and Self-Destruction by itself. Both drop its
    * intimacy to 1.00 (homunculus_sbr44.cpp:12-22, homunculus_bioexplosion.cpp:21-22), so they stay unused by default.
    */
   homunculusUsesSacrificeSkills: false,
   /**
-   * Builder's call, OWNER TO CONFIRM (stage 6 Task 6; the reference's mercenary AI is a client-side script): whether a
+   * Builder's call, OWNER APPROVED 2026-11-25 as built (stage 6 Task 6; the reference's mercenary AI is a client-side script): whether a
    * mercenary uses Scapegoat by itself. It heals the owner by the mercenary's HP and kills the mercenary
    * (mercenary_scapegoat.cpp:12-18), which costs 1 loyalty (mercenary.cpp:313-315), so it stays unused by default.
    */
   mercenaryUsesScapegoat: false,
   /** With `mercenaryUsesScapegoat`: the owner's HP percent below which the mercenary uses Scapegoat (builder's call). */
   mercenaryScapegoatBelowPercent: 25,
+  /**
+   * Owner decision 2026-11-25 (batch review B3): whether a mercenary uses Berserk by itself. Berserk empties its SP
+   * when it starts (status.cpp:13248-13252) and a Swordman mercenary would then spend 5 minutes with no SP for Bowling
+   * Bash or Bash, so it stays unused by default, as Scapegoat.
+   */
+  mercenaryUsesBerserk: false,
   /**
    * Builder's call, OWNER DECISION OPEN: whether a pet's script bonuses need its accessory. False follows the
    * reference, which runs the pet's script with no accessory check (status.cpp:4205-4210); `pet_equip_required: yes`

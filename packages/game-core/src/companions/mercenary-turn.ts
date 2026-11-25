@@ -19,8 +19,8 @@ import type { Mercenary } from './types.ts'
  * makes a normal attack (fight/step.ts). Its skills go through the stage 5 pipeline with the mercenary as the caster
  * and a stand-in character (`mercenaryCaster`), the same turn as a homunculus's (`companionTurn`).
  *
- * Builder's call, OWNER TO CONFIRM: the reference leaves the choice to the client's mercenary AI script, so the order
- * here is the builder's. The first skill of the first group that it wants and can use now is used; inside a group
+ * Builder's call, OWNER APPROVED 2026-11-25 as built: the reference leaves the choice to the client's mercenary AI
+ * script, so the order here is the builder's. The first skill of the first group that it wants and can use now is used; inside a group
  * the skills go in the order of its data row (mercenary_db.yml), each at the row's level:
  * 1. Cures (Regain, Tender, Benediction, Recuperate, Mental Cure, Compress): on its owner, else on itself, when that
  *    one has a status the skill ends.
@@ -28,9 +28,10 @@ import type { Mercenary } from './types.ts'
  *    `tuning.mercenaryScapegoatBelowPercent` (the mercenary dies of it: loyalty −1).
  * 3. Skills for its owner (Devotion, Kyrie Eleison, Blessing, Increase AGI): when the owner lacks that status.
  * 4. Skills on itself (Weapon Quicken, Auto Berserk, Parrying, Reflect Shield, Berserk, Defender, Auto Guard,
- *    Magnificat): when it lacks that status; Sight only when a monster is hidden.
+ *    Magnificat): when it lacks that status; Sight only when a monster is hidden; Berserk only with
+ *    `tuning.mercenaryUsesBerserk` (off by default: it empties the mercenary's SP, batch review B3).
  * 5. Skills on the enemy it would hit (Provoke, Decrease AGI, Lex Divina): when that one lacks the status.
- * 6. Everything else (damage skills and traps): whenever it can.
+ * 6. Everything else (damage skills and traps): whenever it can; a trap only when none of its own is on the field.
  * A skill needs more SP than it costs (skill.cpp:3605-3609, `companionCanUse`).
  */
 
@@ -50,6 +51,12 @@ const ON_SELF = new Set<number>([
   M.MER_SIGHT
 ])
 const ON_ENEMY = new Set<number>([M.MER_PROVOKE, M.MER_DECAGI, M.MER_LEXDIVINA])
+const TRAPS = new Set<number>([M.MA_SKIDTRAP, M.MA_LANDMINE, M.MA_SANDMAN, M.MA_FREEZINGTRAP])
+
+/** Whether a trap laid by this fighter is still waiting on the field (a zone it owns whose skill is a trap). */
+function hasActiveTrap(step: FightStep, actor: Combatant): boolean {
+  return (step.enc.zones ?? []).some((zone) => zone.ownerId === actor.id && (step.data.skill(zone.skillId)?.flags.includes('IsTrap') ?? false))
+}
 
 /** The group a mercenary skill is in for the turn's order (1 to 6, see above). */
 export function mercenarySkillGroup(skillId: number): number {
@@ -107,6 +114,7 @@ function wanted(step: FightStep, actor: Combatant, owner: Combatant | undefined,
     case 3:
       return owner !== undefined && owner.hp > 0 && lacks(owner, status) ? { action: { ...action, target: 'ally' }, allyId: owner.id } : null
     case 4:
+      if (skillId === M.MS_BERSERK && !tuning.mercenaryUsesBerserk) return null
       if (skillId === M.MER_SIGHT && !step.enc.monsters.some((monster) => monster.hp > 0 && isHidden(monster))) return null
       return lacks(actor, status) ? { action, allyId: null } : null
     case 5: {
@@ -114,6 +122,8 @@ function wanted(step: FightStep, actor: Combatant, owner: Combatant | undefined,
       return target !== null && !statusRefused(step, target, status) && lacks(target, status) ? { action, allyId: null } : null
     }
     default:
+      // A trap only when none of its own traps is still on the field (owner decision 2026-11-25, batch review L-4).
+      if (TRAPS.has(skillId) && hasActiveTrap(step, actor)) return null
       return { action, allyId: null }
   }
 }

@@ -160,4 +160,16 @@ describe('Character screen: Allies (pet, homunculus, mercenary)', () => {
     expect(screen.getByTestId('homunculus-skill-8001').textContent).toMatch(/1 \/ 5/)
     expect(screen.getByTestId('homunculus').textContent).toMatch(/Skills · 0 skill points/)
   })
+  it('a dead homunculus cannot learn: Learn is disabled with the reason, and the engine refuses too', () => {
+    const before = store().state
+    const c1 = before.characters.c1!
+    const lif = data.homunculus.kinds.find((kind) => kind.class === 'Lif')!
+    const h = newHomunculus(lif, 0)
+    store().replaceState({ ...before, characters: { ...before.characters, c1: { ...c1, job: 'Alchemist', homunculus: { ...h, skillPoints: 1, alive: false } } } })
+    openAllies()
+    expect(screen.getByTestId('homunculus-skill-8001').textContent).toMatch(/Cannot learn while dead/)
+    expect((screen.getByTestId('homunculus-learn-8001') as HTMLButtonElement).disabled).toBe(true)
+    expect(store().dispatch({ kind: 'learnHomunculusSkill', characterId: 'c1', skillId: 8001 })).not.toBeNull()
+    expect(store().state.characters.c1?.homunculus).toMatchObject({ skills: {}, skillPoints: 1 })
+  })
 })

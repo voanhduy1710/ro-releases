@@ -13,7 +13,7 @@ import type { Homunculus } from './types.ts'
  * skills, or it makes a normal attack (fight/step.ts). Its skills go through the stage 5 pipeline with the homunculus
  * as the caster and a stand-in character (`homunculusCaster`).
  *
- * Builder's call, OWNER TO CONFIRM: the reference leaves the choice to the client's homunculus AI script, so the
+ * Builder's call, OWNER APPROVED 2026-11-25 as built: the reference leaves the choice to the client's homunculus AI script, so the
  * order here is the builder's. The first learned skill in this order that it wants and can use now is used:
  * 1. Healing Touch, then Chaotic Blessings: when its owner's HP is below `tuning.homunculusHealBelowPercent`.
  * 2. Mental Charge: when its own HP is below that percent.

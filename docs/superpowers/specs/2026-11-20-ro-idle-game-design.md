@@ -146,6 +146,12 @@ Unless a rule below says otherwise, the game follows Pre-Renewal rAthena behavio
   Rows are the reach split: a fighter whose reach is at most 3 cells (`frontLineMaxCells`) stands in front. A
   support skill aimed at a row picks among the allies of that row; an attack aimed at a row goes at the party's
   focus target if it stands in that row, else at the first monster of that row.
+- Homunculus and mercenary skills (owner decisions, 2026-11-25): the reference leaves their use to a client-side AI
+  script, so the choice orders are ours and are approved as built (`companions/homunculus-turn.ts`,
+  `companions/mercenary-turn.ts`; tunables in `tuning.ts`). A mercenary does not use Berserk by itself
+  (`mercenaryUsesBerserk`, off by default; it empties the mercenary's SP), nor Scapegoat (`mercenaryUsesScapegoat`, off),
+  and it lays a trap only when none of its own traps is on the field. A dead homunculus cannot learn skills: the Learn
+  button is disabled with the reason and the engine refuses the command.
 - Monsters use their real skills from the reference.
 - The rule list exists from stage 3 in a small form (potion and basic skill rules) with the same interface that
   stage 5 extends, so nothing is rebuilt later. **(my call)**

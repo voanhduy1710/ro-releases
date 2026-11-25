@@ -167,6 +167,9 @@ export function homunculusSkillLines(h: Homunculus, data: GameData): HomunculusS
         .map((need) => `${data.skill(need.skillId)?.name ?? `skill ${need.skillId}`} ${need.level}`)
         .join(', ')}`
     }
+    // Owner decision 2026-11-25: no learning while it is dead (the engine refuses too, homunculus-skills.ts).
+    const dead = !h.alive && row.problem === null && row.level < row.maxLevel
+    if (dead && note === null) note = 'Cannot learn while dead'
     return {
       skillId: row.skillId,
       aegisName,
@@ -174,7 +177,7 @@ export function homunculusSkillLines(h: Homunculus, data: GameData): HomunculusS
       passive: skill?.targetType === 'Passive',
       level: row.level,
       maxLevel: row.maxLevel,
-      canLearn: row.problem === null,
+      canLearn: row.problem === null && h.alive,
       note
     }
   })
