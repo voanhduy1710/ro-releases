@@ -18,6 +18,19 @@ const SEEDS = 20
  */
 const LONG_SEEDS = 100
 const BENCH = process.env.RO_IDLE_BENCH === '1'
+/*
+ * Noise check (2026-11-25, after review L7): a 20-seed block of the level 30 pay_dun00 2-hour case has a standard
+ * error of about 9% on exp, so the 15% limit is under 2 standard errors there and about 1 block in 12 fails by chance
+ * (seeds 41-60 gave -15.5%; 4 of 50 blocks went past 15%). Over seeds 1-1000 the same case is exp -1.8% (SE 1.3%),
+ * kills -0.2%: no bias to fix. Other cases, seeds from 1:
+ * - level 40, 300 seeds: exp +0.3% (SE 0.7%);
+ * - prt_fild08, 300 seeds: exp +2.8% (SE 0.6%), kills +2.4%: a small but real over-payment, not explained yet, well
+ *   inside its 10% limit;
+ * - the level 30 8-hour case, 500 seeds (1-100 among them, the fitted ones): exp -8.7% (SE 4.5%), kills -6.8%: a
+ *   borderline under-payment, not cleared. Six vs eight first bags (`measureFirstRunOuts`) moved it +4.0% (SE 3.8%),
+ *   measuring stale rates at once +5.6% (SE 3.8%): neither shown to be the cause.
+ * One held-out block past its limit is therefore not by itself a model fault; check a few hundred seeds first.
+ */
 /**
  * The first seed of every run (default 1). The model was fixed against seeds 1-20 (2 h) and 1-100 (8 h); a held-out
  * check runs other seeds with the same limits, e.g. `RO_IDLE_DRIFT_FIRST_SEED=101` (review R4).

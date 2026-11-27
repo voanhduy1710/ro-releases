@@ -6,7 +6,7 @@ import type { GameState, PartyRates } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { drawBagScale } from './chunk.ts'
 import { measureRates, replayRunOut } from './measure.ts'
-import { emptyBackground, zeroRates } from './rates.ts'
+import { emptyBackground, invalidateRates, zeroRates } from './rates.ts'
 import { potionSwordman } from './test-kit.ts'
 
 const data = loadTestData()
@@ -47,6 +47,49 @@ describe('drawBagScale: the scale of a new bag', () => {
   })
 })
 
+describe('drawBagScale with bags cut short (review L7: product-limit shares)', () => {
+  const rates = (bagMs: number[], cutBagMs: number[]): PartyRates => ({ ...zeroRates(0, 1), bagMs, cutBagMs })
+
+  it('is null with fewer than two whole bags, however many were cut', () => {
+    expect(drawBagScale(rates([100], [200, 300]), 0.5)).toBeNull()
+  })
+
+  it('draws as with no cut bag when every cut bag is shorter than every whole one', () => {
+    expect(drawBagScale(rates([100, 300], [50]), 0.2)).toBe(0.5)
+    expect(drawBagScale(rates([100, 300], [50]), 0.7)).toBe(1.5)
+  })
+
+  it('gives the share of a bag cut short to the whole bags longer than it', () => {
+    // 100 takes 1/3; the bag cut at 200 leaves one bag not passed, so 300 takes the 2/3 left. Mean 100/3 + 200.
+    const mean = 100 / 3 + 200
+    expect(drawBagScale(rates([100, 300], [200]), 0)).toBeCloseTo(100 / mean, 12)
+    expect(drawBagScale(rates([100, 300], [200]), 0.3)).toBeCloseTo(100 / mean, 12)
+    expect(drawBagScale(rates([100, 300], [200]), 0.34)).toBeCloseTo(300 / mean, 12)
+    expect(drawBagScale(rates([100, 300], [200]), 1 - Number.EPSILON)).toBeCloseTo(300 / mean, 12)
+  })
+
+  it('gives what is left to the longest bag when it was cut short', () => {
+    // 100 and 300 take 1/3 each; the 1/3 left goes to the bag cut at 500. Mean (100 + 300 + 500) / 3 = 300.
+    expect(drawBagScale(rates([100, 300], [500]), 0.1)).toBeCloseTo(1 / 3, 12)
+    expect(drawBagScale(rates([100, 300], [500]), 0.5)).toBeCloseTo(1, 12)
+    expect(drawBagScale(rates([100, 300], [500]), 0.9)).toBeCloseTo(5 / 3, 12)
+  })
+
+  it('counts a whole bag before a cut one of the same length, in any order given', () => {
+    // 200 (whole) takes 1/3, the cut 200 leaves one bag, 400 takes 2/3: mean 200/3 + 800/3 = 1000/3.
+    expect(drawBagScale(rates([400, 200], [200]), 0.2)).toBeCloseTo(0.6, 12)
+    expect(drawBagScale(rates([200, 400], [200]), 0.5)).toBeCloseTo(1.2, 12)
+  })
+
+  it('has a mean scale of 1 over its shares, so the items are used at the measured rate on average', () => {
+    const r = rates([90, 120, 240, 400], [60, 150, 500, 30])
+    let mean = 0
+    const steps = 100_000
+    for (let i = 0; i < steps; i++) mean += drawBagScale(r, (i + 0.5) / steps) ?? 0
+    expect(mean / steps).toBeCloseTo(1, 3)
+  })
+})
+
 /** A Knight with 10 Red Potions drinking 20 an hour by rates whose bags all last 100 ms (scale 1 whichever is drawn). */
 function potionKnight(): GameState {
   let state = addCharacter(debugGame(), data, { ...KNIGHT, carried: { Red_Potion: 10 } }).state
@@ -84,6 +127,57 @@ describe('the bag scale is cleared when the bag is filled again', () => {
     const after = advance(before.state, data, 1, [])
     expect(after.events.some((e) => e.kind === 'partyWiped')).toBe(true)
     expect(after.state.parties.p1?.background?.bagScale).toBeNull()
+  })
+})
+
+describe('the bag scale is kept while the party carries the same bag (review L7)', () => {
+  /** potionKnight fighting by rates with a scale of its bag already drawn, other than 1. */
+  function midBag(): GameState {
+    const state = potionKnight()
+    const party = state.parties.p1!
+    return { ...state, parties: { ...state.parties, p1: { ...party, background: { ...party.background!, bagScale: 0.4 } } } }
+  }
+
+  it('is kept when a change drops the rates: the next chunk measures again but draws no new scale', () => {
+    const early = advance(midBag(), data, 5 * MINUTE, [])
+    expect(early.state.parties.p1?.background?.bagScale).toBe(0.4)
+    const changed = invalidateRates(early.state, 'p1')
+    expect(changed.parties.p1?.background?.rates).toBeNull()
+    expect(changed.parties.p1?.background?.bagScale).toBe(0.4)
+    const later = advance(changed, data, 5 * MINUTE, [])
+    const bg = later.state.parties.p1?.background
+    expect(bg?.measures).toBe((early.state.parties.p1?.background?.measures ?? 0) + 1)
+    expect(bg?.chunk).not.toBeNull()
+    expect(bg?.bagScale).toBe(0.4)
+  })
+
+  it('is kept when the party is watched for a while and then goes back to the background', () => {
+    const early = advance(midBag(), data, 5 * MINUTE, [])
+    const watched = advance(early.state, data, 1_000, ['p1'])
+    expect(watched.state.parties.p1?.background?.rates).toBeNull()
+    expect(watched.state.parties.p1?.background?.bagScale).toBe(0.4)
+  })
+
+  it('is cleared when a watched party fills its bag in town, so the background draws a new one for the new bag', () => {
+    const early = advance(midBag(), data, 5 * MINUTE, [])
+    const watched = advance(early.state, data, 1_000, ['p1'])
+    // Watched, the party is sent to town (a restock trip or a wipe ends there) and served blow by blow.
+    const party = watched.state.parties.p1!
+    const inTown: GameState = {
+      ...watched.state,
+      parties: { ...watched.state.parties, p1: { ...party, location: party.town, encounter: null, activity: { kind: 'restocking', doneAtMs: watched.state.clockMs + 1_000 } } }
+    }
+    expect(inTown.parties.p1?.background?.bagScale).toBe(0.4)
+    const served = advance(inTown, data, 2_000, ['p1'])
+    expect(served.events.some((e) => e.kind === 'restocked')).toBe(true)
+    expect(served.state.parties.p1?.background?.bagScale).toBeNull()
+    // Back in the background on its map it measures again and draws the new bag's own scale (not the old 0.4).
+    const back = advance(served.state, data, 30 * MINUTE, [])
+    const bg = back.state.parties.p1?.background
+    expect(bg?.rates).not.toBeNull()
+    const drawn = bg?.rates === null || bg?.rates === undefined ? null : drawBagScale(bg.rates, 0)
+    expect(bg?.bagScale ?? null).not.toBe(0.4)
+    if (drawn === null) expect(bg?.bagScale ?? null).toBeNull()
   })
 })
 
@@ -144,5 +238,11 @@ describe('a wipe in the last part of a replayed bag is a run-out, not also a pla
     expect(rates.runOutWipes).toBeGreaterThan(0)
     expect(rates.runOuts).toBe(trips + rates.runOutWipes)
     expect(rates.bagMs).toHaveLength(rates.runOuts)
+    // Review L7: the bags the plain wipes cut short are kept apart, and with the whole ones they cover the sample.
+    const cut = rates.cutBagMs ?? []
+    expect(cut.length).toBeGreaterThan(0)
+    expect(cut.length).toBeLessThanOrEqual(rates.wipes + 1)
+    const sum = (list: number[]): number => list.reduce((a, b) => a + b, 0)
+    expect(sum(rates.bagMs ?? []) + sum(cut)).toBe(rates.sampleMs)
   })
 })

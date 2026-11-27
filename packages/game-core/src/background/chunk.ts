@@ -84,15 +84,57 @@ export function bagScaleOf(bg: PartyBackground): number {
  * party that fights 3.3 minutes a bag need four bags with no wipe to reset its streak where a watched one often needs
  * two or three, so it was held earlier and far more often. Weighted by time, the items are still used at
  * `usedPerHour` on average: a bag of scale s lasts s times the mean and uses its items at `usedPerHour ÷ s`.
+ *
+ * Review L7: bags of the sample cut short (`cutBagMs`: a plain wipe, or the sample's end) are not whole bags, but
+ * leaving them out under-counts long bags, which are the most likely to be cut short (on pay_dun01 at level 30 as
+ * many bags are cut by a plain wipe as run out). Counting them as whole bags would be worse: their lengths are too
+ * short, and the background cuts its bags by its own drawn wipes once more. So the bags' lengths are taken as the
+ * product-limit (Kaplan-Meier) estimate over both kinds: going from the shortest up, each whole bag takes the share
+ * still unspent over the bags not yet passed, a cut bag only leaves the count of those. A share left over when the
+ * longest bag was cut goes to that bag (it lasted at least that long). The pick and the mean are over those shares,
+ * with + − × ÷ only. With no cut bag every bag's share is the same, and the pick is the one above.
  */
 export function drawBagScale(rates: PartyRates, u: number): number | null {
   const bags = rates.bagMs ?? []
   if (bags.length < 2) return null
+  const cut = rates.cutBagMs ?? []
+  if (cut.length === 0) {
+    let sum = 0
+    for (const ms of bags) sum += ms
+    if (!(sum > 0)) return null
+    const pick = bags[Math.min(bags.length - 1, Math.floor(u * bags.length))] ?? 0
+    return pick > 0 ? (pick * bags.length) / sum : null
+  }
+  // Shortest first; of the same length, a whole bag before a cut one (the cut one lasted at least as long).
+  const all = [...bags.map((ms) => ({ ms, whole: true })), ...cut.map((ms) => ({ ms, whole: false }))]
+  all.sort((a, b) => a.ms - b.ms || Number(b.whole) - Number(a.whole))
+  const shares: number[] = []
+  let left = 1
+  let notPassed = all.length
+  for (const bag of all) {
+    const share = bag.whole ? left / notPassed : 0
+    shares.push(share)
+    left -= share
+    notPassed--
+  }
+  shares[shares.length - 1] = (shares[shares.length - 1] ?? 0) + left
+  let total = 0
   let sum = 0
-  for (const ms of bags) sum += ms
-  if (!(sum > 0)) return null
-  const pick = bags[Math.min(bags.length - 1, Math.floor(u * bags.length))] ?? 0
-  return pick > 0 ? (pick * bags.length) / sum : null
+  for (let at = 0; at < all.length; at++) {
+    total += shares[at] ?? 0
+    sum += (shares[at] ?? 0) * (all[at]?.ms ?? 0)
+  }
+  if (!(sum > 0) || !(total > 0)) return null
+  let target = u * total
+  let pick = 0
+  for (let at = 0; at < all.length; at++) {
+    const share = shares[at] ?? 0
+    if (!(share > 0)) continue
+    pick = all[at]?.ms ?? 0
+    if (target < share) break
+    target -= share
+  }
+  return pick > 0 ? (pick * total) / sum : null
 }
 
 /**

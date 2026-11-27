@@ -29,6 +29,26 @@ prebuild, then Gradle `assembleRelease`. Release signing is mandatory; the publi
 replace the real key. All three release tools support `--dry-run`, which neither reads credentials nor invokes
 native build tools.
 
+## One-command release (APK + exe)
+
+`node tools/release/release.mjs 0.2.0` does the whole release for both apps: refuses a dirty tree (untracked files
+included) and a version older than the current one; sets the version in `apps/mobile/app.json` (+ `versionCode` +1),
+`apps/mobile/package.json` and `apps/desktop/package.json` (all three are kept equal; a test checks it); runs `pnpm typecheck` and `pnpm test`; builds the APK in a temporary detached
+worktree at a short path (default `C:\ro`, `--build-dir` to change; refused if it exists; it gets `secrets/`,
+`assets-out/`, `packages/game-data/data` and the bumped version files copied in, then
+`pnpm install --frozen-lockfile`; it is always removed afterwards, secrets included); builds the exe here with
+`build-desktop.mjs`; collects `RO-Idle-<v>.apk`, `RO-Idle-Setup-<v>.exe`, `.blockmap` and `latest.yml` in
+`release-out/<v>/` (git-ignored); refuses unless all four exist, the APK signer matches the stored fingerprint and
+`latest.yml` has this version and the setup exe's sha512. Only then it makes the local commit "Release 0.2.0" (the
+two version files); a failed run restores them instead. It prints the `git tag` / `git push` commands and the exact
+`gh release create` command and never pushes. `--dry-run` lists every step, path and command and only reads git
+status and the two version files. After you tag the commit, `--publish --notes-file <reviewed-notes>` reuses
+`release-out/<v>/`, verifies it again, checks the tag is HEAD and runs `gh release create`.
+A real run refuses at once, before any bump, test or build, when `secrets/update-token.txt` is missing or empty, unless
+`--no-update-token` is given (the APK and exe are then built without self-update). Online save (Supabase values in
+`app.json`) is not needed by any step.
+`release-android.mjs` stays as the older Android-only script; it no longer bumps versions and refuses unless all three files already hold the version.
+
 ## Release preparation and publication
 
 `node tools/release/release-android.mjs 0.2.0` requires a clean tree, updates `app.json` and increments Android's

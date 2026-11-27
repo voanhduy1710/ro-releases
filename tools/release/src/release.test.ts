@@ -1,0 +1,289 @@
+// @ts-nocheck -- plain .mjs modules; tools/release has no tsconfig
+import { execFileSync, spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { isMainModule } from '../shared.mjs'
+import { buildEnv } from '../build-android.mjs'
+import { readFileSync } from 'node:fs'
+import { artifactNames, buildApkInWorktree, cleanupWorktree, checkArtifacts, checkLatestYml, executeRelease, ghCommand, nextVersions, parseArgs, patchVersionText, planSteps } from '../release-lib.mjs'
+
+const feed = { owner: 'o', repo: 'r' }
+const root = '/repo'
+const node = 'node'
+const mobile = { expo: { version: '0.1.0', android: { versionCode: 4 } } }
+const desktop = { name: 'd', version: '0.1.0' }
+const mobilePkg = { name: 'm', version: '0.1.0' }
+
+describe('parseArgs', () => {
+  it('accepts a plain version with options', () => {
+    expect(parseArgs(['1.2.3', '--dry-run', '--build-dir', 'D:\\x'])).toMatchObject({ version: '1.2.3', dryRun: true, publish: false, buildDir: 'D:\\x' })
+  })
+  it('rejects bad versions, unknown flags and --publish without notes', () => {
+    expect(() => parseArgs(['1.2'])).toThrow('plain x.y.z')
+    expect(() => parseArgs(['1.2.3-beta'])).toThrow('plain x.y.z')
+    expect(() => parseArgs([])).toThrow('plain x.y.z')
+    expect(() => parseArgs(['1.2.3', '--nope'])).toThrow('Unknown release option')
+    expect(() => parseArgs(['1.2.3', '--publish'])).toThrow('--notes-file')
+    expect(parseArgs(['1.2.3', '--publish', '--notes-file', 'n.md']).publish).toBe(true)
+  })
+})
+
+describe('nextVersions', () => {
+  it('bumps both files and versionCode by one', () => {
+    const next = nextVersions({ mobileConfig: mobile, mobilePackage: mobilePkg, desktopPackage: desktop, target: '0.2.0' })
+    expect(next.mobile.expo.version).toBe('0.2.0')
+    expect(next.mobile.expo.android.versionCode).toBe(5)
+    expect(next.desktop.version).toBe('0.2.0')
+    expect(mobile.expo.android.versionCode).toBe(4)
+  })
+  it('refuses an older version than either file', () => {
+    expect(() => nextVersions({ mobileConfig: mobile, mobilePackage: mobilePkg, desktopPackage: { ...desktop, version: '0.3.0' }, target: '0.2.0' })).toThrow('older')
+  })
+  it('syncs a lagging file without raising versionCode again', () => {
+    const next = nextVersions({ mobileConfig: { expo: { version: '0.2.0', android: { versionCode: 5 } } }, mobilePackage: mobilePkg, desktopPackage: desktop, target: '0.2.0' })
+    expect(next.mobile.expo.android.versionCode).toBe(5)
+    expect(next.mobilePackage.version).toBe('0.2.0')
+    expect(next.desktop.version).toBe('0.2.0')
+  })
+})
+
+function fakeDeps(overrides = {}) {
+  const files = new Map<string, string>([
+    ['/repo/apps/mobile/app.json', JSON.stringify(mobile)],
+    ['/repo/apps/mobile/package.json', JSON.stringify(mobilePkg)],
+    ['/repo/apps/desktop/package.json', JSON.stringify(desktop)],
+    ['/repo/secrets', 'dir'],
+    ['/repo/secrets/update-token.txt', 'ghp_x']
+  ])
+  const calls: string[] = []
+  const deps = {
+    files, calls,
+    run: (cmd, args) => { calls.push([cmd, ...args].join(' ')); return '' },
+    exists: (p) => files.has(p.replaceAll('\\', '/')),
+    readText: (p) => files.get(p.replaceAll('\\', '/')) ?? '',
+    writeText: (p, t) => { files.set(p.replaceAll('\\', '/'), t) },
+    copy: (a, b) => { files.set(b.replaceAll('\\', '/'), files.get(a.replaceAll('\\', '/')) ?? 'x') },
+    mkdirp: () => {},
+    remove: (p) => { calls.push(`remove ${p}`) },
+    sha512: () => 'SHA',
+    verifyApk: () => {},
+    log: (l) => { calls.push(`log ${l}`) },
+    ...overrides
+  }
+  return deps
+}
+const paths = { token: '/repo/secrets/update-token.txt', mobile: '/repo/apps/mobile/app.json', mobilePackage: '/repo/apps/mobile/package.json', desktop: '/repo/apps/desktop/package.json', mobileRel: 'a', mobilePackageRel: 'c', desktopRel: 'b' }
+const names = artifactNames('0.2.0')
+const yml = (sha = 'SHA', version = '0.2.0') => `version: ${version}\nfiles:\n  - url: ${names.setup}\n    sha512: ${sha}\n    size: 1\npath: ${names.setup}\nsha512: ${sha}\n`
+
+describe('three-file version bump', () => {
+  it('bumps the first, brings a lagging mobile package.json up, and keeps formatting', () => {
+    const next = nextVersions({ mobileConfig: { expo: { version: '0.2.0', android: { versionCode: 5 } } }, mobilePackage: { version: '0.1.0' }, desktopPackage: { version: '0.2.0' }, target: '0.2.0' })
+    expect(next.mobilePackage.version).toBe('0.2.0')
+    expect(next.mobile.expo.android.versionCode).toBe(5)
+    expect(() => nextVersions({ mobileConfig: mobile, mobilePackage: { version: '0.5.0' }, desktopPackage: desktop, target: '0.2.0' })).toThrow('older')
+    const text = '{\n  "expo": {\n    "version": "0.1.0",\n    "tags": ["a", "b"],\n    "android": { "versionCode": 4 }\n  }\n}\n'
+    expect(patchVersionText(text, { version: '0.2.0', versionCode: 5 })).toBe(text.replace('0.1.0', '0.2.0').replace('4', '5'))
+    expect(() => patchVersionText('{}', { version: '1.0.0' })).toThrow('version')
+  })
+  it('a real run writes all three files, commits all three paths and copies all three into the worktree', () => {
+    const deps = fakeDeps()
+    deps.files.set(paths.mobile, '{\n  "expo": { "version": "0.1.0", "android": { "versionCode": 4 } }\n}\n')
+    deps.files.set(paths.mobilePackage, '{\n  "version": "0.1.0"\n}\n')
+    deps.files.set(paths.desktop, '{\n  "version": "0.1.0"\n}\n')
+    deps.run = (cmd, args) => { deps.calls.push([cmd, ...args].join(' ')); if (args.some((a) => String(a).endsWith('build-android.mjs'))) throw new Error('stop'); return '' }
+    expect(() => executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro']), root, node, feed, paths, deps })).toThrow('stop')
+    // the worktree got all three bumped files, then a failure restored the originals
+    expect(deps.files.get('/ro/apps/mobile/package.json')).toContain('0.2.0')
+    expect(deps.files.get('/ro/apps/mobile/app.json')).toContain('"versionCode": 5')
+    expect(deps.files.get(paths.mobilePackage)).toContain('0.1.0')
+    expect(deps.files.get(paths.mobile)).toContain('0.1.0')
+  })
+  it('the real repo files carry one and the same version', () => {
+    const read = (rel: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`../../../${rel}`, import.meta.url)), 'utf8'))
+    const versions = { 'app.json': read('apps/mobile/app.json').expo.version, 'mobile package.json': read('apps/mobile/package.json').version, 'desktop package.json': read('apps/desktop/package.json').version }
+    expect(new Set(Object.values(versions)).size, JSON.stringify(versions)).toBe(1)
+  })
+})
+
+describe('update token gate', () => {
+  const completing = (deps) => {
+    deps.run = (cmd, args) => {
+      deps.calls.push([cmd, ...args].join(' '))
+      if (args.some((a) => String(a).endsWith('build-android.mjs'))) deps.files.set('/ro/apps/mobile/android/app/build/outputs/apk/release/app-release.apk', 'apk')
+      if (args.some((a) => String(a).endsWith('build-desktop.mjs'))) {
+        for (const n of [names.setup, names.blockmap]) deps.files.set(`/repo/apps/desktop/release/${n}`, 'x')
+        deps.files.set('/repo/apps/desktop/release/latest.yml', yml())
+      }
+      return ''
+    }
+  }
+  it('refuses a missing or empty token before any write or run', () => {
+    for (const content of [null, '  \n']) {
+      const deps = fakeDeps()
+      if (content === null) deps.files.delete('/repo/secrets/update-token.txt'); else deps.files.set('/repo/secrets/update-token.txt', content)
+      const writes: string[] = []
+      const write = deps.writeText
+      deps.writeText = (p, t) => { writes.push(p); write(p, t) }
+      expect(() => executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro']), root, node, feed, paths, deps })).toThrow('secrets/update-token.txt is missing')
+      expect(writes).toEqual([])
+      expect(deps.calls).toEqual(['git status --porcelain'])
+    }
+  })
+  it('--no-update-token proceeds and passes the flag to build-android; a token passes none', () => {
+    const without = fakeDeps(); without.files.delete('/repo/secrets/update-token.txt'); completing(without)
+    executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro', '--no-update-token']), root, node, feed, paths, deps: without })
+    expect(without.calls.some((c) => c.endsWith('build-android.mjs --no-update-token'))).toBe(true)
+    const withToken = fakeDeps(); completing(withToken)
+    executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro']), root, node, feed, paths, deps: withToken })
+    expect(withToken.calls.some((c) => c.endsWith('build-android.mjs'))).toBe(true)
+    expect(withToken.calls.some((c) => c.includes('--no-update-token'))).toBe(false)
+  })
+  it('the dry run reports the token status without failing', () => {
+    const deps = fakeDeps(); deps.files.delete('/repo/secrets/update-token.txt')
+    executeRelease({ options: parseArgs(['0.2.0', '--dry-run']), root, node, feed, paths, deps })
+    expect(deps.calls.join('\n')).toContain('MISSING (a real run would refuse')
+  })
+})
+
+describe('dry run', () => {
+  it('prints the plan and the gh command, runs nothing but git status and writes nothing', () => {
+    const deps = fakeDeps()
+    const result = executeRelease({ options: parseArgs(['0.2.0', '--dry-run']), root, node, feed, paths, deps })
+    const text = deps.calls.join('\n')
+    expect(result.ghCommand).toContain('gh release create v0.2.0')
+    expect(result.ghCommand).toContain('--repo o/r')
+    expect(text).toContain('build-android.mjs')
+    expect(deps.calls.filter((c) => !c.startsWith('log '))).toEqual(['git status --porcelain'])
+    expect(JSON.parse(deps.files.get(paths.mobile)).expo.version).toBe('0.1.0')
+  })
+  it('lists no publish run without --publish', () => {
+    const steps = planSteps({ options: parseArgs(['0.2.0']), root, node, feed })
+    expect(steps.find((s) => s.id === 'publish').title).toContain('Not run')
+  })
+  it('exits 0 from the real CLI', () => {
+    const script = fileURLToPath(new URL('../release.mjs', import.meta.url))
+    const out = execFileSync(process.execPath, [script, '9.9.9', '--dry-run'], { cwd: fileURLToPath(new URL('../../../', import.meta.url)), encoding: 'utf8' })
+    expect(out).toContain('gh release create v9.9.9')
+    const bad = spawnSync(process.execPath, [script, '9.9.9', '--publish'], { encoding: 'utf8' })
+    expect(bad.status).not.toBe(0)
+  })
+})
+
+describe('checks', () => {
+  it('refuses when a file is missing', () => {
+    expect(() => checkArtifacts('/o', '0.2.0', (p) => !p.endsWith('latest.yml'))).toThrow('latest.yml')
+    expect(checkArtifacts('/o', '0.2.0', () => true)).toHaveLength(4)
+  })
+  it('accepts a matching latest.yml and refuses wrong version or sha512', () => {
+    expect(() => checkLatestYml(yml(), '0.2.0', 'SHA')).not.toThrow()
+    expect(() => checkLatestYml(yml('OTHER'), '0.2.0', 'SHA')).toThrow('sha512')
+    expect(() => checkLatestYml(yml('SHA', '0.1.0'), '0.2.0', 'SHA')).toThrow('version')
+  })
+  it('builds the gh command with all four files and the feed repo', () => {
+    const [cmd, args] = ghCommand({ version: '0.2.0', files: ['a', 'b', 'c', 'd'], notesFile: 'n.md', feed })
+    expect(cmd).toBe('gh')
+    expect(args).toEqual(['release', 'create', 'v0.2.0', 'a', 'b', 'c', 'd', '--repo', 'o/r', '--title', 'v0.2.0', '--notes-file', 'n.md'])
+  })
+})
+
+describe('real run with fakes', () => {
+  it('removes the temporary worktree and restores the version files when the APK build fails', () => {
+    const deps = fakeDeps({
+      run: (cmd, args) => {
+        deps.calls.push([cmd, ...args].join(' '))
+        if (args.some((a) => String(a).endsWith('build-android.mjs'))) throw new Error('build failed')
+        return ''
+      }
+    })
+    expect(() => executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro']), root, node, feed, paths, deps })).toThrow('build failed')
+    expect(deps.calls).toContain('git worktree remove --force /ro')
+    expect(deps.calls).toContain('remove /ro')
+    expect(deps.calls.some((c) => c.startsWith('git commit'))).toBe(false)
+    expect(JSON.parse(deps.files.get(paths.mobile)).expo.version).toBe('0.1.0')
+    expect(deps.calls.some((c) => c.startsWith('gh '))).toBe(false)
+  })
+  it('refuses a dirty tree, an existing build dir and a missing secrets folder', () => {
+    expect(() => executeRelease({ options: parseArgs(['0.2.0']), root, node, feed, paths, deps: fakeDeps({ run: (c, a) => (a[0] === 'status' ? ' M x' : '') }) })).toThrow('clean')
+    const deps = fakeDeps()
+    deps.files.set('/ro', 'dir')
+    expect(() => executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro']), root, node, feed, paths, deps })).toThrow('already exists')
+    const noSecrets = fakeDeps()
+    noSecrets.files.delete('/repo/secrets')
+    expect(() => buildApkInWorktree({ buildDir: '/ro', root, outDir: '/o', version: '0.2.0', node, files: {}, deps: noSecrets })).toThrow('secrets/')
+    expect(noSecrets.calls).toContain('remove /ro')
+  })
+  it('completes: builds, checks, commits locally and never runs gh without --publish', () => {
+    const deps = fakeDeps()
+    deps.run = (cmd, args) => {
+      deps.calls.push([cmd, ...args].join(' '))
+      if (args.some((a) => String(a).endsWith('build-android.mjs'))) deps.files.set('/ro/apps/mobile/android/app/build/outputs/apk/release/app-release.apk', 'apk')
+      if (args.some((a) => String(a).endsWith('build-desktop.mjs'))) {
+        for (const n of [names.setup, names.blockmap]) deps.files.set(`/repo/apps/desktop/release/${n}`, 'x')
+        deps.files.set('/repo/apps/desktop/release/latest.yml', yml())
+      }
+      return ''
+    }
+    executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro']), root, node, feed, paths, deps })
+    expect(deps.calls.some((c) => c.startsWith('git commit -m Release 0.2.0'))).toBe(true)
+    expect(deps.calls.some((c) => c.startsWith('gh '))).toBe(false)
+    expect(JSON.parse(deps.files.get(paths.mobile)).expo.android.versionCode).toBe(5)
+    expect(deps.calls).toContain('git worktree remove --force /ro')
+  })
+})
+
+describe('cleanup of the temporary worktree', () => {
+  it('removes secrets first, runs every step even when one throws, and surfaces the original build error', () => {
+    const deps = fakeDeps({
+      run: (cmd, args) => {
+        deps.calls.push([cmd, ...args].join(' '))
+        if (args.some((a) => String(a).endsWith('build-android.mjs'))) throw new Error('original build error')
+        if (args[0] === 'worktree' && args[1] === 'remove') throw new Error('remove failed')
+        return ''
+      },
+      remove: (p) => { deps.calls.push(`remove ${p}`); if (p === '/ro/secrets') throw new Error('secrets busy') }
+    })
+    deps.files.set('/repo/assets-out', 'dir')
+    let thrown
+    try { buildApkInWorktree({ buildDir: '/ro', root, outDir: '/o', version: '0.2.0', node, files: {}, deps }) } catch (e) { thrown = e }
+    expect(thrown.message).toBe('original build error')
+    const calls = deps.calls
+    expect(calls.indexOf('remove /ro/secrets')).toBeLessThan(calls.indexOf('git worktree remove --force /ro'))
+    expect(calls).toContain('remove /ro')
+    expect(calls).toContain('git worktree prune')
+  })
+  it('stops gradle in the worktree when its android folder exists, ignoring failure', () => {
+    const deps = fakeDeps({ run: (cmd, args) => { deps.calls.push([cmd, ...args].join(' ')); if (args[0] === '--stop') throw new Error('no daemon'); return '' } })
+    deps.files.set('/ro/apps/mobile/android', 'dir')
+    const errors = cleanupWorktree({ buildDir: '/ro', root, added: true, deps })
+    expect(errors).toHaveLength(1)
+    expect(deps.calls.some((c) => c.includes('--stop'))).toBe(true)
+    expect(deps.calls).toContain('git worktree prune')
+  })
+  it('runs the cleanup from a termination signal handler only once', () => {
+    let handler
+    const deps = fakeDeps({ onSignal: (fn) => { handler = fn; return () => {} } })
+    deps.run = (cmd, args) => { deps.calls.push([cmd, ...args].join(' ')); if (args[0] === 'worktree' && args[1] === 'add') handler(); return '' }
+    deps.files.set('/repo/assets-out', 'x')
+    try { buildApkInWorktree({ buildDir: '/ro', root, outDir: '/o', version: '0.2.0', node, files: {}, deps }) } catch {}
+    expect(deps.calls.filter((c) => c === 'git worktree prune')).toHaveLength(1)
+  })
+})
+
+describe('isMainModule', () => {
+  it('matches the module path case-insensitively on Windows and rejects others', () => {
+    const file = fileURLToPath(new URL('../release.mjs', import.meta.url))
+    expect(isMainModule(new URL('../release.mjs', import.meta.url).href, file)).toBe(true)
+    if (process.platform === 'win32') expect(isMainModule(new URL('../release.mjs', import.meta.url).href, file.toUpperCase())).toBe(true)
+    expect(isMainModule(new URL('../release.mjs', import.meta.url).href, file + 'x')).toBe(false)
+  })
+})
+
+describe('build-android --no-update-token gate', () => {
+  it('deletes a stray ROIDLE_ALLOW_NO_UPDATE_TOKEN without the flag and sets it with the flag', () => {
+    const base = { ROIDLE_ALLOW_NO_UPDATE_TOKEN: 'true', X: '1' }
+    expect(buildEnv([], base).ROIDLE_ALLOW_NO_UPDATE_TOKEN).toBeUndefined()
+    expect(buildEnv(['--no-update-token'], base).ROIDLE_ALLOW_NO_UPDATE_TOKEN).toBe('true')
+    expect(buildEnv([], base)).toMatchObject({ X: '1', ROIDLE_REQUIRE_RELEASE: 'true' })
+  })
+})

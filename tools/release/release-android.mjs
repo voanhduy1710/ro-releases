@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { apk, fail, mobile, releaseFeed, root, run } from './shared.mjs'
 
@@ -13,25 +13,19 @@ try {
     if (args[i] !== '--publish' && args[i] !== '--dry-run') throw new Error('Unknown release option')
   }
   if (dryRun) {
-    console.log(`Release ${version}; publish: ${publish}\nCheck clean tree; prepare version; pnpm typecheck; pnpm test; build-android.mjs${publish ? `; verify the local tag is HEAD; gh release create --repo ${releaseFeed.owner}/${releaseFeed.repo}` : '; report APK (no publish)'}`)
+    console.log(`Release ${version}; publish: ${publish}\nCheck clean tree; all three versions equal (no bump here, use release.mjs); pnpm typecheck; pnpm test; build-android.mjs${publish ? `; verify the local tag is HEAD; gh release create --repo ${releaseFeed.owner}/${releaseFeed.repo}` : '; report APK (no publish)'}`)
   } else {
     if (run('git', ['status', '--porcelain'], { stdio: 'pipe' })) throw new Error('Release requires a clean working tree, including untracked files')
     const configFile = path.join(mobile, 'app.json')
     const config = JSON.parse(readFileSync(configFile, 'utf8'))
+    // The version lives in three files; this older script no longer bumps them (release.mjs does, all together).
+    const versions = [config.expo.version, JSON.parse(readFileSync(path.join(mobile, 'package.json'), 'utf8')).version, JSON.parse(readFileSync(path.join(root, 'apps/desktop/package.json'), 'utf8')).version]
+    if (versions.some((v) => v !== version)) throw new Error(`app.json, apps/mobile/package.json and apps/desktop/package.json must all be ${version}; bump them together with tools/release/release.mjs`)
     if (publish) {
-      if (config.expo.version !== version) throw new Error('Prepare this version first, then commit and tag it before publishing')
       if (!notesFile || !existsSync(path.resolve(root, notesFile))) throw new Error('Publishing requires --notes-file pointing to reviewed release notes')
       const head = run('git', ['rev-parse', 'HEAD'], { stdio: 'pipe' })
       const tagged = run('git', ['rev-parse', `v${version}^{commit}`], { stdio: 'pipe' })
       if (tagged !== head) throw new Error('The release tag must point at the current commit')
-    } else if (config.expo.version !== version) {
-      const a = version.split('.').map(Number)
-      const b = config.expo.version.split('.').map(Number)
-      const first = a.findIndex((part, index) => part !== b[index])
-      if (first < 0 || a[first] < b[first]) throw new Error('Cannot prepare an older version')
-      config.expo.version = version
-      config.expo.android.versionCode += 1
-      writeFileSync(configFile, JSON.stringify(config, null, 2) + '\n')
     }
     run('pnpm', ['typecheck'])
     run('pnpm', ['test'])

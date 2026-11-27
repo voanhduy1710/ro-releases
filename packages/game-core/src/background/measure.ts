@@ -160,6 +160,8 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
   let bagsEmptied = 0
   /** Time on the map of each whole bag (`PartyRates.bagMs`), and the time on the map when the bag in use was full. */
   const bagMs: number[] = []
+  /** Time on the map of each bag cut short by a plain wipe or by the sample's end (`PartyRates.cutBagMs`). */
+  const cutBagMs: number[] = []
   let bagFromMs = 0
   let trips = 0
   let standsAfterMs: number | null = null
@@ -228,7 +230,11 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
         runOutWipes++
         bagsEmptied++
         if (onMapMs > bagFromMs) bagMs.push(onMapMs - bagFromMs)
-      } else wipes++
+      } else {
+        // A plain wipe: the town fills the bag before it ran out. It lasted at least this long (review L7).
+        wipes++
+        if (onMapMs > bagFromMs) cutBagMs.push(onMapMs - bagFromMs)
+      }
       bagFromMs = onMapMs
       after.wipeStreak = 0
       replayed = false
@@ -258,6 +264,8 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
   }
   const open = partyRun.party.encounter
   if (open !== null) fightMs += Math.max(0, Math.min(stopAt, open.nowMs) - open.startedAtMs)
+  // The bag in use when the sample ends (its time on the map ran out first) was cut short too.
+  if (onMapMs > bagFromMs) cutBagMs.push(onMapMs - bagFromMs)
 
   const sampleMs = Math.max(1, onMapMs)
   const perHour = (amount: number): number => (amount === 0 ? 0 : (amount * HOUR_MS) / sampleMs)
@@ -308,7 +316,9 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     fightMs: wholeFightMs,
     tripsPerHour: perHour(trips),
     standsAfterMs,
-    bagMs
+    bagMs,
+    // With no whole bag the cut ones say nothing (no bag scale is drawn): left out, to keep the save small.
+    cutBagMs: bagMs.length > 0 ? cutBagMs : []
   }
 }
 

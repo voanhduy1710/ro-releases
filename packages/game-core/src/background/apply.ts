@@ -199,7 +199,8 @@ function repairChunk(run: Run, partyRun: PartyRun, atMs: number): void {
   // further ahead than a chunk can reach is damage.
   const ahead = atMs + tuning.rateChunkMaxMs
   if (bg.rates !== null && bg.rates.measuredAtMs > ahead) {
-    party.background = bg = { ...bg, rates: null, chunk: null, stale: false, bagScale: null }
+    // The party carries the same bag: its scale is kept, as everywhere but a trip or a wipe (review L7, `withoutRates`).
+    party.background = bg = { ...bg, rates: null, chunk: null, stale: false }
   }
   if (bg.anchorMs !== null && bg.anchorMs > ahead) party.background = bg = { ...bg, anchorMs: null }
   const chunk = bg.chunk
@@ -235,7 +236,9 @@ export function leaveBackground(run: Run, party: Party, atMs: number, out: GameE
   flush(partyRun)
   const left = partyRun.party
   const map = left.targetMap
-  left.background = { ...backgroundOf(left), rates: null, stale: false, chunk: null, anchorMs: null, bagScale: null }
+  // The bag's scale is kept (review L7, `withoutRates`): the party goes on with the same, partly used bag, and a new
+  // scale drawn each time it goes back to the background would make a party watched now and then use more items.
+  left.background = { ...backgroundOf(left), rates: null, stale: false, chunk: null, anchorMs: null }
   left.activity = map === null ? { kind: 'idle' } : { kind: 'fighting', nextEncounterAtMs: atMs + searchMs(run.data, map) }
   return left
 }
@@ -243,12 +246,13 @@ export function leaveBackground(run: Run, party: Party, atMs: number, out: GameE
 /**
  * A watched party that still holds rates (it went to town in the background and is watched now): they are thrown
  * away, so that it is measured afresh the next time it fights by rates (it may level up while watched). The wipes
- * its samples saw are kept. The very same object when it holds none.
+ * its samples saw are kept, and so is the bag's scale (review L7, `withoutRates`). The very same object when it
+ * holds none.
  */
 export function forgetRates(party: Party): Party {
   const bg = party.background
-  if (bg === undefined || (bg.rates === null && bg.chunk === null && bg.anchorMs === null && (bg.bagScale ?? null) === null)) return party
-  return { ...party, background: { ...bg, rates: null, stale: false, chunk: null, anchorMs: null, bagScale: null } }
+  if (bg === undefined || (bg.rates === null && bg.chunk === null && bg.anchorMs === null)) return party
+  return { ...party, background: { ...bg, rates: null, stale: false, chunk: null, anchorMs: null } }
 }
 
 /** Game time of the next thing a party nobody watches does. */
@@ -478,9 +482,10 @@ function startChunk(run: Run, partyRun: PartyRun, startMs: number): void {
   }
   const rates = bg.rates
   if (rates === null) return
-  // The bag's scale is drawn once per bag. A trip or a wipe clears it, and so does dropping the rates (`withoutRates`,
-  // after a command that changes the party, its gear or its restock list): the next chunk then draws a new one. A
-  // stale re-measure in the middle of a bag keeps it, as the bag the party carries has not changed.
+  // The bag's scale is drawn once per bag: a trip or a wipe (the bag filled again) clears it, and the next chunk draws
+  // a new one. Everything else keeps it, as the party carries the same partly used bag: a stale re-measure, the rates
+  // dropped after a command (`withoutRates`), a party that was watched for a while (`leaveBackground`). Review L7: a
+  // new draw in the middle of a bag made parties changed often use more items (rates.ts, `withoutRates`).
   if ((bg.bagScale ?? null) === null) {
     const scale = drawBagScale(rates, createRng(backgroundSeed(bg.seed, party.id, startMs, SEED_PURPOSE.bag)).next())
     if (scale !== null) bg = { ...bg, bagScale: scale }
