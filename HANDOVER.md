@@ -1,0 +1,85 @@
+# Handover — RO Idle (2026-11-27)
+
+Read this first, then `Task list.md`, before you change anything.
+
+## What the project is
+
+RO Idle is a single-player **Ragnarok Online idle game**. It runs on Android phones (Expo / React Native) and as a Windows exe (Electron).
+It is **not** a game server. rAthena is used only as the reference for data and formulas: Pre-Renewal, jobs up to transcendent.
+Real RO sprites come from the owner's own RO client. They are extracted locally and never committed.
+
+## Where things stand
+
+- **Branch to work from: `s5-fixes-merge`.** It holds stages 1–7 combined. `main` only has the initial commit, so do not use it.
+- **Stages built** (as written in the design doc): 1 foundations, 2 rules core, 3 first playable APK, 4 roster and parties, 5 all jobs, 6 systems, 7 exe and online save.
+  - Online save works against a fake server only. The owner has not created the Supabase project yet, and v0.2.0 ships with online save off.
+- **Last checks:**
+  - typecheck clean;
+  - about 3,030 tests pass;
+  - smoke test of the exe and the APK on an emulator passed;
+  - the final whole-branch review's fix round 1 is done (`docs/superpowers/plans/2026-11-25-final-review.md`).
+- **Release:** `tools/release/release.mjs <version>` (try `--dry-run` first). It is waiting on the owner's update token and a phone test. Never publish.
+
+## Read, in this order
+
+1. `CLAUDE.md`: the rules for agents. Keep `Task list.md` current: ✅ when done, ⚠️ or ❌ with a reason.
+2. `Task list.md`: the running record of all work and of the owner's decisions. Newest is at the top.
+3. `docs/superpowers/specs/2026-11-20-ro-idle-game-design.md`: the design, game rules and non-goals.
+4. `docs/superpowers/plans/2026-11-20-roadmap-and-contract.md`: **Part A is the shared contract.** Obey it, and change it in the same commit if you must.
+5. The stage plans in `docs/superpowers/plans/` and the latest review docs (`2026-11-25-*.md`).
+6. `docs/dev-setup.md`, `docs/online-save.md`, `docs/owner-setup-checklist.md`.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `packages/game-core` | Rules engine. **Pure and deterministic**: no file access, clock, timers or `Math.random()`. Integer maths in the same order as rAthena so the numbers match real RO. |
+| `packages/game-data` | Generated game data (from `tools/data-import`). The generated `data/` folder is git-ignored. |
+| `tools/data-import` | Reads the rAthena reference (`RO_REFERENCE_DIR`, by default `C:/rAthena/reference`, not in git; if missing, clone github.com/rathena/rathena there). |
+| `tools/asset-extract` | Extracts sprites from the RO client `.grf` files (`RO_CLIENT_DIR=F:/ro-client`). The output goes to `assets-out/` (git-ignored). |
+| `tools/sim` | Simulator. |
+| `apps/mobile` | Expo SDK 58 / React Native 0.88 app (also runs on the web for checks). |
+| `apps/desktop` | Electron exe (electron-builder 26). |
+| `tools/release` | Android and desktop builds, `release.mjs`. |
+| `supabase/` | Online-save migration (not applied yet). |
+
+## Commands
+
+```
+pnpm install
+pnpm typecheck
+RO_REFERENCE_DIR=C:/rAthena/reference pnpm test -- --maxWorkers=4
+pnpm bench                 # serial wall-clock benches; budgets are sensitive to machine load
+pnpm data:import           # regenerate game data
+pnpm mobile:web            # web check of the app
+pnpm desktop:build         # Windows exe
+```
+
+Two things you will see that are not failures:
+
+- vitest "onTaskUpdate" RPC timeouts appear only under load. They are not test failures.
+- data-import tests need the reference folder.
+
+Android builds fail in long paths because of the Windows 260-character limit. Build from a short-path worktree such as `C:\ro`, copy `secrets/` into it, and remove the worktree afterwards.
+
+## Hard rules
+
+- **Save format v4.** Old saves must always load. Normalizers are idempotent. Any new saved field is optional and has a safe default. Add migration tests.
+- **Pinned checksums.** The self-test and save-proof checksums are pinned. Change a pin only with a written reason.
+- **Numbers come from the reference.** Numbers, names and formulas come from `C:\rAthena\reference`; cite file:line in comments. Never invent them.
+- **Game rules belong to the owner.** Rules, balance and rates are the owner's decisions. Where you must choose, take the plan's default and list it in your report as needing the owner's OK.
+- **Never commit:**
+  - `secrets/` (keystore, signing env, update token);
+  - `assets-out/`;
+  - RO client files or sprites;
+  - `.env`;
+  - logs.
+- **Git:** local commits on a feature branch from `s5-fixes-merge`. Plain commit messages with **no AI attribution or co-author trailers**. Never push to `main`, never force push, never publish a release.
+- **Done means verified:** typecheck plus tests pass, and the change is seen working (simulator, web check or exe). Say plainly what was not tested.
+
+## Known open items (from the reviews)
+
+- **Offline catch-up, 8 h at level 30 on pay_dun00:** −8.7% exp versus watched fights over 500 seeds (SE 4.5). Borderline under-payment, not cleared. The 2 h gaps were noise.
+- **Away summary** does not show homunculus exp yet.
+- **Final-review lows L7, L9, L13, L-11:** reasons are in `Task list.md`.
+- **Phone USB test and the v0.2.0 release:** these are owner steps.
