@@ -100,7 +100,7 @@ export function EquipStatusWindow({ character, derived, state, data, rows, onRai
                         { alignItems: layout.side === 'left' ? 'flex-start' : 'flex-end' }
                       ]}
                     >
-                      <Text numberOfLines={2} style={[font(10), { color: NAVY, textAlign: layout.side === 'left' ? 'left' : 'right' }]}>
+                      <Text numberOfLines={2} style={[font(11), { lineHeight: 12 * scale, color: NAVY, textAlign: layout.side === 'left' ? 'left' : 'right' }]}>
                         {name}
                       </Text>
                     </View>
@@ -121,10 +121,10 @@ export function EquipStatusWindow({ character, derived, state, data, rows, onRai
               if (row === undefined) return null
               return (
                 <View key={layout.stat} style={StyleSheet.absoluteFill} pointerEvents="box-none">
-                  <Text numberOfLines={1} style={[at(layout.value, scale), font(10), styles.center]}>
+                  <Text numberOfLines={1} style={[at(layout.value, scale), font(10), styles.left, { paddingLeft: 2 * scale }]}>
                     {statText(row)}
                   </Text>
-                  <Text numberOfLines={1} style={[at(layout.cost, scale), font(10), styles.center]}>
+                  <Text numberOfLines={1} style={[at(layout.cost, scale), font(10), styles.right, { paddingRight: 2 * scale }]}>
                     {row.cost === null ? '' : String(row.cost)}
                   </Text>
                   {row.canRaise ? (
@@ -143,7 +143,7 @@ export function EquipStatusWindow({ character, derived, state, data, rows, onRai
               )
             })}
             {STATUS_NUMBERS.map(({ key, rect }) => (
-              <Text key={key} numberOfLines={1} style={[at(rect, scale), font(10), styles.center]}>
+              <Text key={key} numberOfLines={1} style={[at(rect, scale), font(10), styles.right]}>
                 {numbers[key]}
               </Text>
             ))}
@@ -160,5 +160,6 @@ const styles = StyleSheet.create({
   nameBox: { position: 'absolute', justifyContent: 'center', backgroundColor: '#ffffff' },
   statusBar: { justifyContent: 'center', backgroundColor: '#e3e9f6', borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#c3c3c3' },
   statusTitle: { color: NAVY, fontWeight: '700' },
-  center: { color: INK, textAlign: 'center' }
+  left: { color: INK, textAlign: 'left' },
+  right: { color: INK, textAlign: 'right' }
 })
