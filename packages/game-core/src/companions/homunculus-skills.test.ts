@@ -5,6 +5,8 @@ import { homunculusRow, newHomunculus } from './homunculus.ts'
 import { LEARN_INTIMACY_SCALE, learnableHomunculusSkills } from './homunculus-skills.ts'
 import { gameWith, withCharacter } from './test-kit.ts'
 import type { Homunculus } from './types.ts'
+import { upkeep } from './upkeep.ts'
+import { parseSave, serializeSave } from '../save/serialize.ts'
 
 const data = loadTestData()
 const HEALING_TOUCH = 8001
@@ -22,6 +24,31 @@ const owning = (h: Homunculus | null) => withCharacter(gameWith(data), 'c1', { j
 const learn = (h: Homunculus | null, skillId: number) => applyCommand(owning(h), data, { kind: 'learnHomunculusSkill', characterId: 'c1', skillId })
 
 describe('learnHomunculusSkill (hom_skillup, homunculus.cpp:448-475; hom_calc_skilltree_sub, 319-358)', () => {
+  it('keeps an unlearned fourth skill earned without points after intimacy falls and a v4 save reload', () => {
+    const h = lif({ evolved: true, intimacy: 91_000, skillPoints: 0, nextHungerAtMs: 1000 })
+    const recorded = upkeep(owning(h), data, 0, 1000).state
+    expect(recorded.characters.c1!.homunculus!.unlockedSkills).toContain(MENTAL_CHARGE)
+    const fallen = withCharacter(recorded, 'c1', { homunculus: { ...recorded.characters.c1!.homunculus!, intimacy: 1000, skillPoints: 1 } })
+    const loaded = parseSave(serializeSave(fallen))
+    if (!('state' in loaded)) throw new Error('save failed')
+    expect(loaded.state.version).toBe(4)
+    expect(applyCommand(loaded.state, data, { kind: 'learnHomunculusSkill', characterId: 'c1', skillId: MENTAL_CHARGE }).error).toBeNull()
+    expect(h.unlockedSkills).toBeUndefined()
+  })
+
+  it('loads old v4 saves without an unlock marker and derives safe current gates', () => {
+    const old = owning(lif({ evolved: true, intimacy: 1000, skillPoints: 1 }))
+    const loaded = parseSave(serializeSave(old))
+    if (!('state' in loaded)) throw new Error('save failed')
+    expect(loaded.state.characters.c1!.homunculus!.unlockedSkills).toBeUndefined()
+    expect(applyCommand(loaded.state, data, { kind: 'learnHomunculusSkill', characterId: 'c1', skillId: MENTAL_CHARGE }).error).toMatchObject({ rule: 'intimacyTooLow' })
+  })
+
+  it.each([null, [0], [1.5], [8004, 8004], ['8004']])('rejects invalid saved unlock markers %j', value => {
+    const state = owning(lif())
+    Object.assign(state.characters.c1!.homunculus!, { unlockedSkills: value })
+    expect(parseSave(serializeSave(state))).toMatchObject({ error: 'invalid' })
+  })
   it('spends a point for one level of a skill of its tree', () => {
     const result = learn(lif({ skillPoints: 2 }), HEALING_TOUCH)
     expect(result.error).toBeNull()

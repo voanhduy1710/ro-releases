@@ -6,6 +6,7 @@ import { isCompanionFighter, ownerKey } from '../companions/ids.ts'
 import { onOwnerDied } from '../companions/pets.ts'
 import { homunculusExpShares, partyInFight } from '../party/exp-share.ts'
 import type { GameData } from '../data/game-data.ts'
+import { withHomunculusUnlocks } from '../companions/homunculus-unlocks.ts'
 import { refit } from '../fight/status-changes.ts'
 import type { FightStep, FightWorld } from '../fight/world.ts'
 import { payKill, type LevelledUp } from '../party/pay-kill.ts'
@@ -144,7 +145,7 @@ export function worldOver(draft: Draft, data: GameData, hooks: WorldHooks = {}):
     setHomunculusIntimacy(ownerId, intimacy) {
       const owner = draft.state.characters[ownerId]
       const h = owner === undefined ? null : homunculusOf(owner)
-      if (owner !== undefined && h !== null && h.intimacy !== intimacy) putCharacter(draft, { ...owner, homunculus: { ...h, intimacy } })
+      if (owner !== undefined && h !== null && h.intimacy !== intimacy) putCharacter(draft, { ...owner, homunculus: { ...withHomunculusUnlocks(h, data), intimacy } })
     },
     reviveHomunculus(ownerId, hpPercent, atMs) {
       const owner = draft.state.characters[ownerId]
