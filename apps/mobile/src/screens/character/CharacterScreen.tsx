@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import type { WornSlot } from '@ro-idle/game-core'
 import { useCharacter, useGame } from '../../store/use-game.ts'
 import { LookScope } from '../../ui/look.tsx'
 import { Scroller } from '../../ui/Scroller.tsx'
@@ -43,6 +44,8 @@ function CharacterScreenBody() {
   const ids = useGame((store) => Object.keys(store.state.characters).sort(byNumber).join(','))
   const [chosen, setChosen] = useState<string | null>(null)
   const [tab, setTab] = useState<TabKey>('status')
+  // A place pressed in the Status tab's Equip window opens the Equipment tab on it.
+  const [slot, setSlot] = useState<WornSlot | null>(null)
   const { say } = useNotice()
   const list = ids === '' ? [] : ids.split(',')
   const id = chosen !== null && list.includes(chosen) ? chosen : (list[0] ?? null)
@@ -72,7 +75,16 @@ function CharacterScreenBody() {
               <NoticeLine />
             </View>
             <Scroller contentStyle={styles.content}>
-              <TabBody key={id} tab={tab} characterId={id} />
+              <TabBody
+                key={id}
+                tab={tab}
+                characterId={id}
+                slot={slot}
+                onOpenSlot={(next) => {
+                  setSlot(next)
+                  setTab('equipment')
+                }}
+              />
             </Scroller>
           </>
         )}
@@ -81,14 +93,14 @@ function CharacterScreenBody() {
   )
 }
 
-function TabBody({ tab, characterId }: { tab: TabKey; characterId: string }) {
+function TabBody({ tab, characterId, slot, onOpenSlot }: { tab: TabKey; characterId: string; slot: WornSlot | null; onOpenSlot: (slot: WornSlot) => void }) {
   const character = useCharacter(characterId)
   if (character === undefined) return null
   switch (tab) {
     case 'status':
-      return <StatusTab character={character} />
+      return <StatusTab character={character} onOpenSlot={onOpenSlot} />
     case 'equipment':
-      return <EquipmentTab character={character} />
+      return <EquipmentTab key={slot ?? 'none'} character={character} initialSlot={slot ?? undefined} />
     case 'skills':
       return <SkillsTab character={character} />
     case 'rules':

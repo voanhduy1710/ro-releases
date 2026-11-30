@@ -106,6 +106,16 @@ describe('rendered screens dispatch to the real store', () => {
     expect(runtime.commands).toEqual([{ kind: 'raiseStat', characterId: 'c1', stat: 'str' }])
     expect(runtime.store!.getState().state.characters.c1!.stats.str).toBe(2)
   })
+  it('draws the Equip and Status windows: worn pieces by name, Pre-Renewal Atk split; a place opens the Equipment tab on it', () => {
+    render(<CharacterScreen />)
+    expect(screen.getByRole('button', { name: 'Right hand: Knife' })).toBeTruthy()
+    expect(screen.getByText('Knife')).toBeTruthy()
+    // Knife 17 + status attack 1 (STR 1) on the left; no refine on the right (pc.hpp:1255-1256).
+    expect(screen.getByText('18 + 0')).toBeTruthy()
+    expect(screen.getByText('48')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('ro-slot-armor'))
+    expect(screen.getByText('Body armour: choose')).toBeTruthy()
+  })
   it('adds, switches off and deletes rules with one setSkillRules per edit', () => {
     const tab = () => render(<NoticeProvider><RulesTab character={runtime.store!.getState().state.characters.c1!} /></NoticeProvider>)
     tab()

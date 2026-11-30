@@ -29,11 +29,13 @@ vi.mock('expo-router', () => ({
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
 vi.mock('../../data/asset-index.ts', () => ({
   assetIndex: {
-    bodySheet: () => null, headSheet: () => null, monsterSheet: () => null, itemIcon: () => null, skillIcon: () => null,
+    bodySheet: () => null, headSheet: () => null, hairColors: () => [0, 3, 5], bodyColors: () => [0], monsterSheet: () => null, itemIcon: () => null, skillIcon: () => null,
     uiPiece: (name: string) => ({ source: { uri: `https://assets.invalid/${name}.png` }, width: 4, height: 4 }), background: () => null, mapDisplayName: (map: string) => map
   }
 }))
 vi.mock('../../render/SpriteCanvas.tsx', () => ({ SpriteCanvas: () => null, spriteNowMs: () => 0 }))
+// Skia draws the hexagon; the test reads the same numbers from the stat table and the hexagon's label.
+vi.mock('./StatHexagon.tsx', () => ({ StatHexagon: ({ stats }: { stats: Record<string, number> }) => <div data-testid="hexagon" data-str={stats.str} data-int={stats.int} /> }))
 vi.mock('../../ui/art.tsx', async () => ({
   ...(await vi.importActual('../../ui/art.tsx')),
   useBoxSize: () => ({ size: { width: 200, height: 20 }, onLayout: () => {} })
@@ -56,6 +58,35 @@ describe('character creation: look', () => {
     render(<CreateCharacter />)
     expect(runtime.surfaces).toContain('lists')
     expect(runtime.surfaces).not.toContain('fight')
+  })
+})
+
+describe('character creation: the Make Your Character window', () => {
+  it('shows every stat at 1 until a plan is picked, then what the plan spends the starting points on', () => {
+    render(<CreateCharacter />)
+    expect(screen.getByTestId('start-str').textContent).toBe('1')
+    expect(screen.getByTestId('hexagon').getAttribute('data-int')).toBe('1')
+    fireEvent.click(screen.getByTestId('preset-mage'))
+    const int = Number(screen.getByTestId('start-int').textContent)
+    expect(int).toBeGreaterThan(1)
+    expect(screen.getByTestId('hexagon').getAttribute('data-int')).toBe(String(int))
+    // The preview is played on a copy: nothing was created.
+    expect(Object.keys(runtime.store!.getState().state.characters)).toHaveLength(0)
+    fireEvent.change(screen.getByTestId('name'), { target: { value: 'Mage' } })
+    fireEvent.click(screen.getByTestId('create'))
+    expect(runtime.store!.getState().state.characters.c1?.stats.int).toBe(int)
+  })
+
+  it('changes the hair style with the side arrows and the dye with the arrow above, and creates with both', () => {
+    render(<CreateCharacter />)
+    fireEvent.click(screen.getByTestId('style-next'))
+    fireEvent.click(screen.getByTestId('style-next'))
+    fireEvent.click(screen.getByTestId('style-previous'))
+    fireEvent.click(screen.getByTestId('hair-color-next'))
+    fireEvent.click(screen.getByTestId('preset-thief'))
+    fireEvent.change(screen.getByTestId('name'), { target: { value: 'Dyed' } })
+    fireEvent.click(screen.getByTestId('create'))
+    expect(runtime.store!.getState().state.characters.c1?.hair).toEqual({ style: 2, color: 3 })
   })
 })
 

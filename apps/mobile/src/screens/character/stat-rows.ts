@@ -48,31 +48,53 @@ export function affordableRaises(character: Character, stat: Stat, wanted: numbe
   return done
 }
 
-/** A label and a value of the derived-numbers block. */
-export interface DerivedLine {
-  label: string
-  value: string
+/** "10+3" as the status window prints a stat: what was raised, then what the job, skills and gear add. */
+export function statText(row: Pick<StatRow, 'base' | 'bonus'>): string {
+  if (row.bonus === 0) return String(row.base)
+  return `${row.base}${row.bonus > 0 ? '+' : ''}${row.bonus}`
 }
 
-const tenths = (value: number): string => (value / 10).toFixed(1)
+/** The right-hand column of the client's status window, each value as it prints it. */
+export interface StatusNumbers {
+  atk: string
+  matk: string
+  hit: string
+  critical: string
+  def: string
+  mdef: string
+  flee: string
+  aspd: string
+  statusPoint: string
+  /** No guilds in this game: always empty. */
+  guild: string
+}
 
 /**
- * The numbers under the stats as the Ragnarok status window prints them: ATK and DEF as "status + equipment",
- * MATK as a range, Flee with perfect dodge after the plus, critical in percent. The engine keeps critical and
- * perfect dodge times 10 and weights in tenths.
+ * The numbers beside the stats as a Pre-Renewal client shows them. The split around each "+" is rAthena's
+ * (reference/src/map/pc.hpp:1254-1272, the `#else` of `RENEWAL`, sent by clif.cpp:4142-4161 and 3698-3731):
+ * - Atk: `batk + rhw.atk + lhw.atk` + `rhw.atk2 + lhw.atk2` (atk2 is the refine attack, status.cpp:3957).
+ *   The arrow's attack is `bonus.arrow_atk` (status.cpp:4045), in neither side.
+ * - Matk: `matk_min ~ matk_max`.
+ * - Def: hard `def` + soft `def2`. Mdef: hard `mdef` + `mdef2 - VIT/2`, never below 0 (clif.cpp:3713-3722).
+ * - Flee: `flee` + `flee2 / 10` (perfect dodge, kept times 10). Critical: `cri / 10`. Both cut off, not rounded.
+ * - Aspd: what the window shows for the attack motion (`(2000 - amotion) / 10`).
  */
-export function derivedLines(derived: Derived): DerivedLine[] {
-  const weapon = derived.weaponAtk + refineBonus(derived.bonuses).weaponAtk + derived.arrowAtk
-  return [
-    { label: 'Atk', value: `${derived.baseAtk} + ${weapon}` },
-    { label: 'Matk', value: `${derived.matkMin} ~ ${derived.matkMax}` },
-    { label: 'Def', value: `${derived.def} + ${derived.def2}` },
-    { label: 'Mdef', value: `${derived.mdef} + ${derived.mdef2}` },
-    { label: 'Hit', value: String(derived.hit) },
-    { label: 'Flee', value: `${derived.flee} + ${tenths(derived.perfectDodge)}` },
-    { label: 'Critical', value: tenths(derived.critical) },
-    { label: 'Aspd', value: String(derived.aspd) }
-  ]
+export function statusNumbers(character: Pick<Character, 'statPoints'>, derived: Derived): StatusNumbers {
+  const refine = refineBonus(derived.bonuses)
+  const leftAtk = derived.leftWeapon?.atk ?? 0
+  const leftRefine = derived.leftWeapon === null ? 0 : refine.leftWeaponAtk
+  return {
+    atk: `${derived.baseAtk + derived.weaponAtk + leftAtk} + ${refine.weaponAtk + leftRefine}`,
+    matk: `${derived.matkMin} ~ ${derived.matkMax}`,
+    hit: String(derived.hit),
+    critical: String(Math.trunc(derived.critical / 10)),
+    def: `${derived.def} + ${derived.def2}`,
+    mdef: `${derived.mdef} + ${Math.max(0, derived.mdef2 - Math.trunc(derived.stats.vit / 2))}`,
+    flee: `${derived.flee} + ${Math.trunc(derived.perfectDodge / 10)}`,
+    aspd: String(derived.aspd),
+    statusPoint: String(character.statPoints),
+    guild: ''
+  }
 }
 
 /** "110 / 3520": weight carried and the limit, in whole weight units. */
