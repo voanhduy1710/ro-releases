@@ -245,6 +245,13 @@ export function createSaveFile(storage: SaveStorage, appVersion: string, log: (l
         if (judged.kind === 'newer') return { kind: 'blocked', reason: 'newerVersion', passedOver }
         if (judged.kind === 'good') {
           mainGood = file === SAVE_FILES.current
+          // A whole temp the rules refused, passed over for an older file: it is the newest game there was, and the
+          // first write would overwrite it. Set aside like `current` (a cut-off one is only a write that never finished).
+          // Not when `current` is set aside with the very same text: that copy already keeps it.
+          if (tempInvalid && file !== SAVE_FILES.current && file !== SAVE_FILES.temp) {
+            const same = setAsideDue.includes(SAVE_FILES.current) && (await storage.read(SAVE_FILES.temp).catch(() => null)) === (await storage.read(SAVE_FILES.current).catch(() => undefined))
+            if (!same) setAsideDue = [...new Set([...setAsideDue, SAVE_FILES.temp])]
+          }
           copyMainDue = file !== SAVE_FILES.current && file !== SAVE_FILES.temp
           return { kind: 'loaded', state: judged.state, savedAtWallMs: judged.savedAtWallMs, from: file, passedOver, online: judged.online }
         }

@@ -457,6 +457,34 @@ describe('a new game after a blocked start (F6)', () => {
     expect(fake.files.get('set-aside-1-current.tmp')).toBe(invalidSave(7))
   })
 
+  it('L2: a whole current.tmp the rules refuse, passed over for previous, is set aside before the first write', async () => {
+    const fake = createFakeStorage()
+    const file0 = createSaveFile(fake.storage, '0.1.0')
+    await file0.write(game(1), 1)
+    await file0.write(game(2), 2)
+    // A crash between moving current to previous and writing current, the newest game failing validation.
+    fake.files.delete('current')
+    fake.files.set('current.tmp', invalidSave(7))
+    const file = createSaveFile(fake.storage, '0.1.0')
+    expect(await file.load()).toMatchObject({ from: 'previous', passedOver: [] })
+    await file.write(game(50), 50)
+    expect(fake.files.get('set-aside-1-current.tmp')).toBe(invalidSave(7))
+    expect(numberOf(await restart(fake))).toBe(50)
+  })
+
+  it('L2: a cut-off current.tmp passed over for previous is only written over, not set aside', async () => {
+    const fake = createFakeStorage()
+    const file0 = createSaveFile(fake.storage, '0.1.0')
+    await file0.write(game(1), 1)
+    await file0.write(game(2), 2)
+    fake.files.delete('current')
+    fake.files.set('current.tmp', '{"format":1,"cut')
+    const file = createSaveFile(fake.storage, '0.1.0')
+    expect(await file.load()).toMatchObject({ from: 'previous' })
+    await file.write(game(50), 50)
+    expect(fake.files.has('set-aside-1-current.tmp')).toBe(false)
+  })
+
   it('keeps the three newest set-aside copies of each file, and never reads them to find a free name', async () => {
     const fake = createFakeStorage()
     for (let n = 1; n <= 5; n++) {
