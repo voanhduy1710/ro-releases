@@ -10,7 +10,7 @@ the Supabase project URL and its publishable (anon) key.
 
 | File / place | What | Secret? | Read by |
 |---|---|---|---|
-| `secrets/update-token.txt` | GitHub read-only token for app updates (one line), scoped to `ro-idle-releases` only | yes | `tools/release/build-android.mjs` (APK), `apps/desktop/scripts/build.mjs` (exe) at build time |
+| `secrets/update-token.txt` (optional) | Read-only GitHub token; public updates work without it | yes, if used | Native app builds only; omitted from web exports |
 | `secrets/ro-idle-release.keystore` | Android signing key | yes, back it up | `build-android.mjs` |
 | `secrets/android-signing.env` | keystore path, alias and passwords | yes, back it up | `build-android.mjs` |
 | `secrets/android-signing.sha256` | the key's fingerprint, to check every APK | no, but keep with the key | `build-android.mjs` |
@@ -31,33 +31,20 @@ the Supabase project URL and its publishable (anon) key.
 - [ ] The game data and client art are already extracted on this PC (`pnpm data:import`, `pnpm assets:extract`);
       both stay out of git.
 
-## 2. Releases repository and update token (APK and exe self-update)
+## 2. Public releases and self-update (APK and exe)
 
-The token is baked into the APK and the exe, and **anyone who has either file can read it out** (`npx asar extract`
-on the exe, unzip on the APK). GitHub has no "releases only" permission: *Contents: Read-only* on a repository also
-lets the token clone all its code and history. So releases go to a **separate repository that holds no code**, and
-the token reaches only that one. The apps and the release script already point there
-(`tools/release/shared.mjs` `releaseFeed`: `voanhduy1710/ro-idle-releases`).
+The owner made the repository public and renamed it to **`voanhduy1710/ro-releases`** (2026-11-30).
+All app feeds and release tools point there. `voanhduy1710/ro-idle-releases` is retired.
+No read-only update token is required for development builds, release builds, update checks or downloads.
 
-- [ ] **Releases repository**: GitHub → *New repository*: name `ro-idle-releases`, **Private**, tick *Add a README*
-      (a release needs one commit to hang its tag on). Never push code to it. (Making it public would let the apps
-      update with no token at all; then leave `secrets/update-token.txt` out.)
-- [ ] **Token**: GitHub → *Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new
-      token*. Name `ro-idle-updates`; Resource owner: you; *Only select repositories*: **`ro-idle-releases`** (never
-      `ro-mobile-game`); Repository permissions: **Contents: Read-only** (Metadata: Read-only is added by itself).
-      Nothing else. Pick an expiry you will remember (the app's update check fails quietly after it; renew and
-      rebuild).
-- [ ] Save it as the only line of `secrets/update-token.txt`:
-      ```sh
-      mkdir -p secrets && printf '%s\n' '<paste the token>' > secrets/update-token.txt
-      ```
-- [ ] Check it reads the releases: `curl -s -H "Authorization: Bearer $(cat secrets/update-token.txt)" https://api.github.com/repos/voanhduy1710/ro-idle-releases/releases | head -5`
-      (a JSON list, `[]` when there are no releases yet; not "Bad credentials"). And that it reaches nothing else:
-      the same command with `ro-mobile-game` instead must say "Not Found".
+- [ ] Verify public access: `curl -s https://api.github.com/repos/voanhduy1710/ro-releases/releases`
+      returns a JSON list (`[]` before the first release).
+- [ ] Check More → Check for updates on the installed APK and exe without `secrets/update-token.txt`.
+- [ ] Keep `gh auth login` configured for publishing. This owner's write credential never goes in the apps.
 
-Debug builds without this file still work, and a release APK goes without it only with `node tools/release/build-android.mjs --no-update-token`; such builds cannot update themselves ("no update token in this build" in More).
-The token ends up inside the APK and the exe; that is why it must be read-only and limited to the releases-only
-repository.
+Unauthenticated GitHub API checks are limited to 60 requests/hour. Rate-limit responses show retry advice.
+An optional read-only token can still be supplied in `secrets/update-token.txt`; it is embedded in native builds
+and anyone with the APK/exe can read it, so limit its permissions. Web exports omit it.
 
 ## 3. Supabase: online save
 
@@ -129,7 +116,7 @@ dashboard (*Restore project*).
 
 ## 5. Windows exe: build, optional code signing
 
-- [ ] **Build** (needs `secrets/update-token.txt` for self-update; about 8 minutes with the web export):
+- [ ] **Build** (public self-update needs no token; about 8 minutes with the web export):
       ```sh
       pnpm desktop:build
       pnpm --filter @ro-idle/desktop smoke                                  # all PASS (dev shell on the web build)
@@ -140,7 +127,7 @@ dashboard (*Restore project*).
 - [ ] **Code signing (optional, but the only real check on exe updates)**. Without it, the first install shows
       *Windows protected your PC*: click *More info → Run anyway*; later self-updates install silently. An unsigned
       exe checks a downloaded update only against the sha512 in `latest.yml`, which comes from the same release: anyone
-      who can write releases to `ro-idle-releases` (your GitHub account) could ship code to every PC. With a
+      who can write releases to `ro-releases` (your GitHub account) could ship code to every PC. With a
       certificate and `ROIDLE_WIN_PUBLISHER`, the exe refuses an update not signed by you. (The APK is safe either
       way: Android installs an update only if it is signed with the same key as the installed app.) To remove the warning you need a Windows
       code-signing certificate (OV or EV, from a certificate authority, or Azure Trusted Signing); this costs money
@@ -160,33 +147,30 @@ dashboard (*Restore project*).
 
 ## 6. GitHub release (both apps, one tag)
 
-Releases (in `voanhduy1710/ro-idle-releases`, not the source repository) carry the APK and the three exe files under one tag `v<version>`. The apps only look at the **latest**
+Releases in public `voanhduy1710/ro-releases` carry the APK and the three exe files under one tag `v<version>`. The apps only look at the **latest**
 release, so every release must carry all four files.
 
-- [ ] Prepare the version (Android side; refuses a dirty tree, runs typecheck, tests, builds the APK):
+- [ ] Prepare both apps (refuses a dirty tree, runs typecheck/tests, builds APK + exe and creates a local version commit):
       ```sh
-      node tools/release/release-android.mjs 0.2.0
+      node tools/release/release.mjs 0.2.0 --dry-run
+      node tools/release/release.mjs 0.2.0
       ```
-      Set the same version in `apps/desktop/package.json` → `"version"` (the exe's update check compares it), then
-      build the exe: `pnpm desktop:build`.
-- [ ] Review, commit, tag and push (only you push):
+      It keeps all three version files equal and collects the four assets under `release-out/0.2.0/`.
+- [ ] Review the version commit, then tag and push (only you push):
       ```sh
-      git add apps/mobile/app.json apps/desktop/package.json && git commit -m "Release 0.2.0"
       git tag v0.2.0 && git push && git push origin v0.2.0
       ```
-- [ ] Publish the APK to the releases-only repository (writes the release with your notes), then add the exe files to
-      the same release:
+- [ ] Publish all four assets to the public repository with reviewed release notes:
       ```sh
-      node tools/release/release-android.mjs 0.2.0 --publish --notes-file <your reviewed notes.md>
-      gh release upload v0.2.0 --repo voanhduy1710/ro-idle-releases apps/desktop/release/RO-Idle-Setup-0.2.0.exe apps/desktop/release/RO-Idle-Setup-0.2.0.exe.blockmap apps/desktop/release/latest.yml
-      gh release view v0.2.0 --repo voanhduy1710/ro-idle-releases          # four files listed
+      node tools/release/release.mjs 0.2.0 --publish --notes-file <your reviewed notes.md>
+      gh release view v0.2.0 --repo voanhduy1710/ro-releases          # four files listed
       ```
 - [ ] **Update round trip** (stage 7 Task 3): install the previous version on the PC and the phone, publish the next
       one, and check that both offer it, install it, and keep the save. Then delete throw-away test releases:
-      `gh release delete v0.9.x --cleanup-tag --repo voanhduy1710/ro-idle-releases`.
+      `gh release delete v0.9.x --cleanup-tag --repo voanhduy1710/ro-releases`.
 
-(The plan's one-command `tools/release/release.mjs <version>` for both apps is not written yet: it waits for the
-first real round trip above.)
+The one-command `node tools/release/release.mjs <version>` prepares both apps; use `--dry-run` to inspect its
+steps. Publication requires explicit `--publish --notes-file <reviewed-notes>` and the owner's GitHub login.
 
 ## 7. Final checks before 1.0.0
 

@@ -2,12 +2,13 @@
 
 ## 2026-11-30 — remaining review lows (Codex worker)
 
-- ✅ L7: pending companion skill delay saved/copied on combatant, consumed after scheduling attacks; 38 save-field + 46 companion skill tests pass; deterministic whole/sliced fights unchanged, no pins changed
-- ✅ L9: removed global upkeep counter; caller-owned diagnostics threaded through advance; isolation + identical-state test passes, upkeep 13 passed / 1 bench skipped
-- ✅ L12: importer retains yes/no/default and duplicate shop flags; prices compared after eligible discounts (reference src/map/npc.cpp:2875,4092-4098,4251-4258); importer + Discount/Compulsion/order tests pass
-- ✅ L13: 403 remaining=0 and 429 report rate limits with retry advice and unauthenticated 60/hour limit; ordinary 401/403 retain token error; 9 tests pass
-- ✅ L-11: optional unlockedSkills keeps earned fourth-skill access through intimacy loss, feeding, evolution, learning, level-up and sacrifice; no-points unlock + v4 old/new save + malformed-field tests pass (15 skill-tree tests); old saves derive current eligibility, cannot recover unrecorded past intimacy
-- ✅ Public release code (owner 2026-11-30): feeds/targets now voanhduy1710/ro-releases, private:false; tokenless startup/check/download + release preparation; optional auth only when present; 86 updater/release tests pass; documentation update follows
+- ✅ L7 — 68e0c49: pending companion skill delay saved/copied on combatant, consumed after scheduling attacks; 38 save-field + 46 companion skill tests pass; deterministic whole/sliced fights unchanged, no pins changed
+- ✅ L9 — 3c4df65: removed global upkeep counter; caller-owned diagnostics threaded through advance; isolation + identical-state test passes, upkeep 13 passed / 1 bench skipped
+- ✅ L12 — 8cc065a: importer retains yes/no/default and duplicate shop flags; prices compared after eligible discounts (reference src/map/npc.cpp:2875,4092-4098,4251-4258); importer + Discount/Compulsion/order tests pass
+- ✅ L13 — 4465180: 403 remaining=0 and 429 report rate limits with retry advice and unauthenticated 60/hour limit; ordinary authenticated 401/403 retain token error; 9 initial tests pass
+- ✅ L-11 — 41968c5: optional unlockedSkills keeps earned fourth-skill access through intimacy loss, feeding, evolution, learning, level-up and sacrifice; no-points unlock + v4 old/new save + malformed-field tests pass (15 skill-tree tests); old saves derive current eligibility, cannot recover unrecorded past intimacy
+- ✅ Public releases (owner 2026-11-30) — 9a7fa67 code: feeds/targets now voanhduy1710/ro-releases, private:false; tokenless startup/check/download + release preparation; optional auth only when present; 86 updater/release tests pass; actual anonymous update-source check returns current; README/setup/desktop/HANDOVER docs refreshed, docs/ai-test-prompt.md removed
+- ✅ Checks: typecheck green (7 projects); final RO_REFERENCE_DIR=C:/rAthena/reference pnpm test -- --maxWorkers=3: 299 files passed / 1 skipped, 3166 tests passed / 9 skipped, 0 failed (335.65 s); exit 1 only from 1 known onTaskUpdate timeout; purity, self-test and save-proof pins pass unchanged; ignored art/data only linked/generated locally; no native release built, no push/publication; report docs/superpowers/plans/2026-11-30-review-lows-results.md
 
 ## 2026-11-30 — owner L3 answers: joining a fighting party no longer loses its fight (Sonnet worker)
 
