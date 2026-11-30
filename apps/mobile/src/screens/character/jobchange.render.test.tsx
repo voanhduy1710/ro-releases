@@ -114,6 +114,26 @@ describe('Status: job change card', () => {
   })
 })
 
+describe('Status: choose a job (owner 2026-11-30)', () => {
+  it('lets a Novice choose Archer: the party is warped to Payon and only the Archer checklist stays, with where to farm', () => {
+    render(<CharacterScreen />)
+    expect(screen.getByTestId('choose-job')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('choose-Archer'))
+    expect(runtime.commands.at(-1)).toEqual({ kind: 'chooseJob', characterId: 'c1', toJob: 'Archer' })
+    expect(store().state.parties.p1).toMatchObject({ town: 'payon', location: 'payon', targetMap: null })
+    expect(screen.queryByTestId('choose-job')).toBeNull()
+    expect(screen.getByText('Job change: Archer')).toBeTruthy()
+    expect(screen.queryByText('Job change: Mage')).toBeNull()
+    const trunk = data.itemByName('Tree_Of_Archer_3')!.id
+    expect(screen.getByTestId(`hint-${trunk}`).textContent).toMatch(/Farm /)
+    fireEvent.click(screen.getByTestId(`farm-${trunk}-pay_fild08`))
+    expect(runtime.commands.at(-1)).toEqual({ kind: 'setPartyMap', partyId: 'p1', map: 'pay_fild08' })
+    fireEvent.click(screen.getByTestId('choose-again'))
+    expect(store().state.characters.c1?.jobGoal).toBeNull()
+    expect(screen.getByTestId('choose-job')).toBeTruthy()
+  })
+})
+
 describe('Status: look card (stage 6 Task 8)', () => {
   it('offers the dyes the art has and sends setLook for a hair dye, a clothes dye and a style', () => {
     render(<CharacterScreen />)

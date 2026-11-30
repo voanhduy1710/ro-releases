@@ -5,6 +5,7 @@ import { gameStore, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { NewCharacterButton } from '../create/NewCharacterButton.tsx'
+import { CityWarp } from '../travel/CityWarp.tsx'
 
 /** The party ids in order, as one string so the header draws again only when parties come or go. */
 function usePartyIds(): string[] {
@@ -12,7 +13,7 @@ function usePartyIds(): string[] {
   return joined === '' ? [] : joined.split(',')
 }
 
-/** The party's name and map with the buttons that change which party is watched, and the way to a new character. */
+/** The party's name and map with the buttons that change which party is watched, the city list, and the way to a new character. */
 export function FightHeader({ party }: { party: Party }) {
   const ids = usePartyIds()
   const at = ids.indexOf(party.id)
@@ -33,6 +34,7 @@ export function FightHeader({ party }: { party: Party }) {
         </Text>
       </View>
       <Button label="›" minWidth={44} disabled={at < 0 || at >= ids.length - 1} onPress={() => watch(1)} testID="party-next" />
+      <CityWarp partyId={party.id} />
       <NewCharacterButton label="+ New" minWidth={64} />
     </View>
   )

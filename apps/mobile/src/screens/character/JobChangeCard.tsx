@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
-import { jobChangeRows, jobChangeTable, REBIRTH_JOB, tuning, type Character, type JobChangeView } from '@ro-idle/game-core'
+import { jobChangeRows, jobChangeTable, jobGuild, placeOf, REBIRTH_JOB, tuning, type Character, type JobChangeView } from '@ro-idle/game-core'
+import { mapDisplayName } from '../../data/map-names.ts'
 import { gameStore, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Gauge } from '../../ui/Gauge.tsx'
@@ -10,8 +11,8 @@ import { Text } from '../../ui/Text.tsx'
 import { Window } from '../../ui/Window.tsx'
 import { colors } from '../../ui/theme.ts'
 import { CharacterPreview } from './CharacterCard.tsx'
-import { checklist, gameTimeText, missingText, startCommand, waitText } from './job-change-view.ts'
-import { lossText, partiesFightRisk } from '../party/party-rows.ts'
+import { checklist, gameTimeText, itemHint, jobChoices, missingText, startCommand, waitText } from './job-change-view.ts'
+import { lossText, partiesFightRisk, sendLosesFight } from '../party/party-rows.ts'
 import { NoticeLine, useNotice } from './notice.tsx'
 
 const REBIRTH_TEXT =
@@ -70,6 +71,13 @@ export function JobChangeCard({ character }: { character: Character }) {
 
   const offers = jobChangeRows(character, data, state)
   if (offers.length === 0) return lineText
+  // Owner's start of the game (2026-11-30): a chosen job shows only its own card, with where to get each item.
+  const goal = character.jobGoal ?? null
+  const goalOffer = goal === null ? undefined : offers.find((offer) => offer.row.toJob === goal)
+  const shown = goalOffer === undefined ? offers : [goalOffer]
+  const party = character.partyId === null ? undefined : gameStore.getState().state.parties[character.partyId]
+  const from = party === undefined ? undefined : placeOf(party, gameStore.getState().state.clockMs)
+  const chooseLoss = lossText('Choosing a job', sendLosesFight(party, null))
   // The question goes away with its offer: one that is no longer offered or can no longer be paid is not asked.
   const asked = offers.find((offer) => offer.row.toJob === asking && offer.missing.length === 0)
   if (asking !== null && asked === undefined) setAsking(null)
@@ -84,10 +92,31 @@ export function JobChangeCard({ character }: { character: Character }) {
   return (
     <>
       {lineText}
-      {offers.map((offer) => {
+      {goalOffer !== undefined ? null : (
+        <View style={{ marginBottom: 6 }} testID="choose-job">
+          <Window title="Choose a job">
+            <Text kind="small" tone="muted">{`Choosing sends ${party?.name ?? 'the party'} to the town of the job's guild at once, for free. Then meet the checklist and start the change there.`}</Text>
+            {chooseLoss === '' ? null : <Text kind="small" tone="bad">{chooseLoss}</Text>}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+              {jobChoices(character, data, mapDisplayName).map((choice) => (
+                <Button
+                  key={choice.toJob}
+                  label={`${choice.name} · ${choice.townName}`}
+                  onPress={() => send({ kind: 'chooseJob', characterId: character.id, toJob: choice.toJob })}
+                  testID={`choose-${choice.toJob}`}
+                />
+              ))}
+            </View>
+            <NoticeLine />
+          </Window>
+        </View>
+      )}
+      {shown.map((offer) => {
         const rebirth = offer.row.toJob === REBIRTH_JOB
         const name = data.job(offer.row.toJob)?.displayName ?? offer.row.toJob
         const missing = missingText(offer, data)
+        const guild = jobGuild(offer.row.toJob, data)
+        const chosen = offer === goalOffer
         return (
           <View key={offer.row.toJob} style={{ marginBottom: 6 }} testID={`offer-${offer.row.toJob}`}>
             <Window title={rebirth ? 'Rebirth' : `Job change: ${name}`}>
@@ -96,18 +125,42 @@ export function JobChangeCard({ character }: { character: Character }) {
                 <View style={{ flex: 1 }}>
                   <Text kind="heading">{rebirth ? 'Rebirth → High Novice' : name}</Text>
                   <Text kind="small" tone="muted">{`from ${job?.displayName ?? character.job} · wait ${waitText(offer.row.waitMs)}`}</Text>
+                  {guild === undefined ? null : <Text kind="small" tone={chosen ? 'good' : 'muted'}>{`${chosen ? 'Your goal · ' : ''}guild in ${mapDisplayName(guild.town)}`}</Text>}
                 </View>
               </View>
-              {checklist(character, offer, data, state).map((row) => (
-                <View key={row.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 34, borderBottomWidth: 1, borderBottomColor: colors.line }}>
-                  <View style={{ width: 28, alignItems: 'center' }}>
-                    {row.itemId !== undefined ? <ItemIcon itemId={row.itemId} name={row.label} scale={1} /> : <Text kind="heading" tone={row.ok ? 'good' : 'bad'}>{row.ok ? '✓' : '✗'}</Text>}
+              {checklist(character, offer, data, state).map((row) => {
+                const hint = chosen && row.itemId !== undefined && !row.ok ? itemHint(data, row.itemId, from, mapDisplayName) : null
+                return (
+                  <View key={row.key} style={{ borderBottomWidth: 1, borderBottomColor: colors.line, paddingBottom: hint === null ? 0 : 4 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 34 }}>
+                      <View style={{ width: 28, alignItems: 'center' }}>
+                        {row.itemId !== undefined ? <ItemIcon itemId={row.itemId} name={row.label} scale={1} /> : <Text kind="heading" tone={row.ok ? 'good' : 'bad'}>{row.ok ? '✓' : '✗'}</Text>}
+                      </View>
+                      <Text kind="body" style={{ flex: 1 }}>{row.label}</Text>
+                      <Text kind="number" tone={row.ok ? 'good' : 'bad'}>{`${row.have} / ${row.need}`}</Text>
+                    </View>
+                    {hint === null ? null : (
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingLeft: 34 }} testID={`hint-${row.itemId}`}>
+                        {hint.farm.map((spot) => (
+                          <Button
+                            key={spot.map}
+                            label={`Farm ${spot.name} (${spot.chance})`}
+                            disabled={party === undefined}
+                            onPress={() => party !== undefined && send({ kind: 'setPartyMap', partyId: party.id, map: spot.map })}
+                            testID={`farm-${row.itemId}-${spot.map}`}
+                          />
+                        ))}
+                        {hint.shops.length === 0 ? null : <Text kind="small" tone="muted">{`Sold in ${hint.shops.slice(0, 3).join(', ')}`}</Text>}
+                        {hint.farm.length === 0 && hint.shops.length === 0 ? <Text kind="small" tone="muted">No monster or shop the party can reach has it.</Text> : null}
+                      </View>
+                    )}
                   </View>
-                  <Text kind="body" style={{ flex: 1 }}>{row.label}</Text>
-                  <Text kind="number" tone={row.ok ? 'good' : 'bad'}>{`${row.have} / ${row.need}`}</Text>
-                </View>
-              ))}
+                )
+              })}
               {missing === null ? null : <Text kind="small" tone="bad" style={{ marginTop: 6 }}>{missing}</Text>}
+              {chosen ? (
+                <Button label="Choose another job" onPress={() => send({ kind: 'chooseJob', characterId: character.id, toJob: null })} testID="choose-again" style={{ marginTop: 8 }} />
+              ) : null}
               {rebirth ? <Text kind="small" style={{ marginTop: 6 }}>{`After the wait: ${REBIRTH_TEXT}`}</Text> : null}
               <Button
                 label={rebirth ? `Start Rebirth (${waitText(offer.row.waitMs)})` : 'Start job change'}

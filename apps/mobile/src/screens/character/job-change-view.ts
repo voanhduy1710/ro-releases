@@ -1,4 +1,4 @@
-import { REBIRTH_JOB, jobChangeRows, jobChangeTable, type Character, type Command, type GameData, type GameState, type JobChangeOffer, type JobChangeShortfall } from '@ro-idle/game-core'
+import { REBIRTH_JOB, farmSpots, jobChangeRows, jobChangeTable, jobGuild, shopTowns, type Character, type Command, type GameData, type GameState, type JobChangeOffer, type JobChangeShortfall } from '@ro-idle/game-core'
 
 /** Game time as "3 h 12 min" (whole minutes, rounded up so "0 min" is never shown before the end). */
 export function waitText(ms: number): string {
@@ -85,6 +85,39 @@ export function missingText(offer: JobChangeOffer, data: GameData): string | nul
     else if (line.kind === 'zeny') parts.push(`${(line.need - line.have).toLocaleString('en-US')} zeny`)
   }
   return parts.length === 0 ? null : `Missing: ${parts.join(', ')}`
+}
+
+/** Where to get one hand-in item (owner 2026-11-30, point 7): the best maps to farm, then the towns that sell it. */
+export interface ItemHint {
+  farm: { map: string; name: string; chance: string }[]
+  shops: string[]
+}
+
+/** The chance per monster met, out of 10,000, as "12.5%" (at most two decimals, none when whole). */
+export function chanceText(perTenThousand: number): string {
+  const whole = Math.floor(perTenThousand / 100)
+  const rest = perTenThousand % 100
+  if (rest === 0) return `${whole}%`
+  return `${whole}.${String(rest).padStart(2, '0').replace(/0$/, '')}%`
+}
+
+/** The hint for an item, the maps a party standing on `from` can reach only (`farmSpots`). */
+export function itemHint(data: GameData, itemId: number, from: string | undefined, mapName: (map: string) => string, maps = 2): ItemHint {
+  return {
+    farm: farmSpots(data, itemId, from, maps).map((spot) => ({ map: spot.map, name: mapName(spot.map), chance: chanceText(spot.perTenThousand) })),
+    shops: shopTowns(data, itemId).map(mapName)
+  }
+}
+
+/** The jobs a character can choose to work toward, with the town of each guild (`chooseJob`). */
+export function jobChoices(character: Character, data: GameData, mapName: (map: string) => string): { toJob: string; name: string; town: string; townName: string }[] {
+  return jobChangeRows(character, data)
+    .filter((offer) => !offer.missing.some((line) => line.kind === 'gender' || line.kind === 'rebirthPath'))
+    .flatMap((offer) => {
+      const guild = jobGuild(offer.row.toJob, data)
+      if (guild === undefined) return []
+      return [{ toJob: offer.row.toJob, name: data.job(offer.row.toJob)?.displayName ?? offer.row.toJob, town: guild.town, townName: mapName(guild.town) }]
+    })
 }
 
 /** Game time of day for a clock value, as "day 3, 18:02". */

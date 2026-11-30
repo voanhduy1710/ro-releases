@@ -79,9 +79,12 @@ export function presetProblem(preset: BuildPlanPresetId | null): string | null {
   return preset === null ? 'Pick a build plan.' : null
 }
 
-/** The command that makes the character, with the chosen build plan preset (left out: the engine's empty plan). */
+/**
+ * The command that makes the character, with the chosen build plan preset (left out: the engine's empty plan). The
+ * owner's start of the game (2026-11-30): every new character starts in the Novice Training Grounds.
+ */
 export function createCommand(typedName: string, gender: Gender, hairStyle: number, preset?: BuildPlanPresetId | null): Command {
-  const command: Command = { kind: 'createCharacter', name: cleanName(typedName), gender, hair: { style: hairStyle, color: HAIR_COLOR } }
+  const command: Command = { kind: 'createCharacter', name: cleanName(typedName), gender, hair: { style: hairStyle, color: HAIR_COLOR }, start: 'trainingGround' }
   return preset === undefined || preset === null ? command : { ...command, buildPlan: preset }
 }
 

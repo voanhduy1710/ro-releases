@@ -86,7 +86,10 @@ const rules: readonly Rule[] = [
 
 /** Maps whose code has no number, or whose name does not follow its prefix: towns, single rooms, training grounds. */
 const exceptions: Readonly<Record<string, string>> = {
+  'new_1-1': 'Training Grounds Entrance',
+  'new_1-2': 'Training Grounds Academy',
   'new_1-3': 'Training Ground 1',
+  'new_1-4': 'Training Grounds Exit',
   'new_2-3': 'Training Ground 2',
   'new_3-3': 'Training Ground 3',
   'new_4-3': 'Training Ground 4',

@@ -72,8 +72,8 @@ describe('preview', () => {
 })
 
 describe('command and routes', () => {
-  it('sends the cleaned name, the style and colour 0', () => {
-    expect(createCommand('  Aya ', 'Female', 3)).toEqual({ kind: 'createCharacter', name: 'Aya', gender: 'Female', hair: { style: 3, color: HAIR_COLOR } })
+  it('sends the cleaned name, the style, colour 0 and the training grounds start', () => {
+    expect(createCommand('  Aya ', 'Female', 3)).toEqual({ kind: 'createCharacter', name: 'Aya', gender: 'Female', hair: { style: 3, color: HAIR_COLOR }, start: 'trainingGround' })
   })
   it('opens Fight after creation, including before a map is chosen', () => {
     expect(routeAfterCreate(null)).toBe('/fight')
@@ -92,7 +92,7 @@ describe('build plan presets at creation (owner decision 2026-11-24)', () => {
     expect(presetProblem(null)).toBe('Pick a build plan.')
     expect(presetProblem('archer')).toBeNull()
     expect(createCommand(' Ana ', 'Female', 3, 'archer')).toEqual({
-      kind: 'createCharacter', name: 'Ana', gender: 'Female', hair: { style: 3, color: 0 }, buildPlan: 'archer'
+      kind: 'createCharacter', name: 'Ana', gender: 'Female', hair: { style: 3, color: 0 }, start: 'trainingGround', buildPlan: 'archer'
     })
     expect(createCommand('Ana', 'Female', 3)).not.toHaveProperty('buildPlan')
   })
