@@ -72,6 +72,13 @@ export function catchupBenchState(data: GameData): GameState {
  */
 export const MAX_MEASURES_30_DAYS = 15
 
+/**
+ * The 8 h PC budget of this bench: 1,200 ms, owner 2026-11-30, after the middle reuse setting (`tuning.rateReuseGrowth`
+ * 1 re-measures stale rates after level-ups, measured 1026-1060 ms on a loaded PC, 876-911 ms alone). Raised from
+ * `tuning.catchupPcBudgetMs` (1,000 ms), which still sets the other catch-up bounds (30 days, predictAlerts).
+ */
+export const CATCHUP_8H_BUDGET_MS = 1200
+
 export type CatchupBench = { ms: number; budgetMs: number; measures: number; parties: number; state: GameState }
 
 /**
@@ -85,7 +92,7 @@ export function benchCatchup(data: GameData, nowMs: () => number, start: GameSta
   for (const id of ids) state = advanceByRates(state, data, id, CATCHUP_MS).state
   const ms = nowMs() - startedAt
   const measures = ids.reduce((sum, id) => sum + measureCount(state, id), 0)
-  return { ms, budgetMs: tuning.catchupPcBudgetMs, measures, parties: ids.length, state }
+  return { ms, budgetMs: CATCHUP_8H_BUDGET_MS, measures, parties: ids.length, state }
 }
 
 export function formatCatchup(bench: CatchupBench): string {

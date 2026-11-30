@@ -26,6 +26,8 @@ describe('pnpm sim bench-catchup (stage 4 Task 6, risk 1)', () => {
     for (const run of runs) console.log(formatCatchup(run))
     const median = runs.map((run) => run.ms).sort((a, b) => a - b)[1] as number
     expect(bench.parties).toBe(5)
+    // Budget 1,200 ms (CATCHUP_8H_BUDGET_MS): owner 2026-11-30, after the middle reuse setting (was 1,000 ms).
+    expect(bench.budgetMs).toBe(1200)
     expect(median).toBeLessThanOrEqual(bench.budgetMs)
     // The same every time; every party was measured at least once, and some again after level ups; the clock is the caller's.
     expect(runs[1]?.state).toEqual(bench.state)
