@@ -52,7 +52,9 @@ export const SEED_PURPOSE = {
   /** Final review F3: the level-up rolls of a homunculus paid by rates. */
   homunculus: 0x686f6d75,
   /** Final review F3: the draw of a homunculus death in a chunk. */
-  homunculusDeath: 0x686f6d64
+  homunculusDeath: 0x686f6d64,
+  /** Owner decision L3: whether a party fighting by rates is inside a fight when its membership changes. */
+  membership: 0x6d656d62
 } as const
 
 /** The seed of one use of a background party's random source: its own seed, its id, the moment and the purpose. */

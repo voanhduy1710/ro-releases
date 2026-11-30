@@ -118,7 +118,7 @@ function dispatch(state: GameState, data: GameData, command: Command): CommandRe
     case 'setLook':
       return setLook(state, command)
     case 'disbandParty':
-      return disbandParty(state, command)
+      return disbandParty(state, data, command)
     case 'assignToParty':
       return assignToParty(state, data, command)
     case 'setAutoSellRules':

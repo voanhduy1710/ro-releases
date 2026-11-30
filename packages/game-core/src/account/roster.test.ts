@@ -134,7 +134,7 @@ describe('deleting a character', () => {
     expectConsistent(result.state)
   })
 
-  it('keeps the live HP of a fighter that stays and ends the fight with no reward', () => {
+  it('loses the fight for a fighter that stays (owner decision L3)', () => {
     let state = play(createNewGame(7), data, make('A'), make('B'))
     state = play(state, data, { kind: 'assignToParty', characterId: 'c2', partyId: 'p1' })
     state = farmAt(state, data, 'prt_fild08')
@@ -144,8 +144,8 @@ describe('deleting a character', () => {
     state = { ...state, parties: { ...state.parties, p1 } }
     const result = applyCommand(deepFreeze(state), data, { kind: 'deleteCharacter', characterId: 'c2' })
     expect(result.error).toBeNull()
-    expect(result.state.parties.p1).toMatchObject({ members: ['c1'], encounter: null, activity: { kind: 'fighting' } })
-    expect(result.state.characters.c1!.hp).toBe(9)
+    expect(result.state.parties.p1).toMatchObject({ members: ['c1'], encounter: null, activity: { kind: 'restocking' }, location: p1.town, wipeStreak: 1 })
+    expect(result.state.characters.c1!.hp).toBe(0)
     expectConsistent(result.state)
   })
 })

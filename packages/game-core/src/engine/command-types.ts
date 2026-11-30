@@ -123,8 +123,8 @@ export type Command =
   | { kind: 'buySlot' }
   /**
    * Deletes a character for good. Worn pieces stay in the shared storage (they were never anywhere else) and the
-   * carried items go into it. The party loses the member; a fight it was in ends with no reward (HP and SP of its
-   * fighters are kept); a party left with no member becomes idle. Ids are not reused.
+   * carried items go into it. The party loses the member; a fight it was in is lost (owner decision L3,
+   * `loseFightOnChange`); a party left with no member becomes idle. Ids are not reused.
    */
   | { kind: 'deleteCharacter'; characterId: CharacterId }
   /** Makes an empty idle party in Prontera. Any number of parties may exist. */
@@ -136,11 +136,15 @@ export type Command =
    * without art is drawn with the sheet's own colours.
    */
   | { kind: 'setLook'; characterId: CharacterId; hairStyle?: number; hairColor?: number; clothesColor?: number }
-  /** Removes a party; its members are left without a party. Its fight ends with no reward. */
+  /**
+   * Removes a party; its members are left without a party. A fight it is in is lost first (owner decision L3,
+   * `loseFightOnChange`): its standing members die and pay the death penalty.
+   */
   | { kind: 'disbandParty'; partyId: PartyId }
   /**
-   * Moves a character to a party (`null`: to none, where it does nothing). Works at any time; the fights of both
-   * parties end with no reward. Refused with `partyFull` at 12 members.
+   * Moves a character to a party (`null`: to none, where it does nothing). Works at any time; a fight either party
+   * is in is lost (owner decision L3, `loseFightOnChange`: the standing members die, pay the death penalty, and the
+   * party wipes to its town). Refused with `partyFull` at 12 members.
    * Refused with `rule: changingJob` for a character waiting for its job change (stage 5 Task 14).
    */
   | { kind: 'assignToParty'; characterId: CharacterId; partyId: PartyId | null }
@@ -193,7 +197,8 @@ export type Command =
   | { kind: 'openBoxes'; itemId: number; amount: number }
   /**
    * Starts a job change by the table of `jobs/job-change-table.ts` (stage 5 Task 14): the items are taken from the
-   * shared storage and the zeny from the purse at once, the character leaves its party, and after the row's wait
+   * shared storage and the zeny from the purse at once, the character leaves its party (a fight the party is in is
+   * lost, owner decision L3, `loseFightOnChange`), and after the row's wait
    * (game time) it is `toJob` at job level 1; `advance` finishes it. A row with no wait (the transcendent path) is
    * finished at once. The `jobChangeStarted` (and then `jobChanged`) events come back in `CommandResult.events`.
    * Refused with `unknownJob`, `alreadyChanging`, `jobLevelTooLow`, `unspentSkillPoints`, `notEnoughZeny`,

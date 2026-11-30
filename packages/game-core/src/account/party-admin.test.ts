@@ -70,22 +70,24 @@ describe('party administration', () => {
     expect(applyCommand(state, data, { kind: 'assignToParty', characterId: 'c1', partyId: 'p9' }).error?.kind).toBe('unknownParty')
   })
 
-  it('assigning away the last member of a fighting party leaves it idle, keeps HP, and gives no reward', () => {
+  // Owner decision L3: a membership change in a fight loses it (more cases in lose-fight-on-change.test.ts). The
+  // Novice of midFight pays no death penalty, so its exp stays 0.
+  it('assigning away the last member of a fighting party loses the fight: it dies, the party is idle in its town', () => {
     const state = play(midFight(), data, make('B'))
     const before = deepFreeze(state)
     const result = applyCommand(before, data, { kind: 'assignToParty', characterId: 'c1', partyId: 'p2' })
     expect(result.error).toBeNull()
-    expect(result.state.parties.p1).toMatchObject({ members: [], activity: { kind: 'idle' }, encounter: null, location: 'prt_fild08' })
-    expect(result.state.characters.c1).toMatchObject({ hp: 9, partyId: 'p2', baseExp: 0 })
+    expect(result.state.parties.p1).toMatchObject({ members: [], activity: { kind: 'idle' }, encounter: null, location: state.parties.p1!.town })
+    expect(result.state.characters.c1).toMatchObject({ hp: 0, partyId: 'p2', baseExp: 0 })
     expectConsistent(result.state)
   })
 
-  it('ends the fight of the receiving party too', () => {
+  it('loses the fight of the receiving party too', () => {
     const state = play(midFight(), data, make('B'))
     const result = applyCommand(deepFreeze(state), data, { kind: 'assignToParty', characterId: 'c2', partyId: 'p1' })
     expect(result.error).toBeNull()
-    expect(result.state.parties.p1).toMatchObject({ members: ['c1', 'c2'], encounter: null, activity: { kind: 'fighting' } })
-    expect(result.state.characters.c1!.hp).toBe(9)
+    expect(result.state.parties.p1).toMatchObject({ members: ['c1', 'c2'], encounter: null, activity: { kind: 'restocking' }, location: state.parties.p1!.town, wipeStreak: 1 })
+    expect(result.state.characters.c1!.hp).toBe(0)
     expect(result.state.parties.p2).toMatchObject({ members: [], activity: { kind: 'idle' } })
     expectConsistent(result.state)
   })
@@ -98,11 +100,11 @@ describe('party administration', () => {
     expectConsistent(result.state)
   })
 
-  it('disbanding frees the members with their live HP', () => {
+  it('disbanding a party in a fight loses it first: the members are freed dead', () => {
     const result = applyCommand(deepFreeze(midFight()), data, { kind: 'disbandParty', partyId: 'p1' })
     expect(result.error).toBeNull()
     expect(result.state.parties.p1).toBeUndefined()
-    expect(result.state.characters.c1).toMatchObject({ partyId: null, hp: 9 })
+    expect(result.state.characters.c1).toMatchObject({ partyId: null, hp: 0 })
     expectConsistent(result.state)
   })
 

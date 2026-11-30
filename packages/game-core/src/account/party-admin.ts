@@ -4,10 +4,19 @@ import type { Command, CommandResult } from '../engine/command-types.ts'
 import { openDraft, putCharacter, putParty } from '../engine/draft.ts'
 import type { Draft } from '../engine/draft.ts'
 import { writeBackPlayers } from '../engine/write-back.ts'
+import { backgroundSeed, isRateFighting, SEED_PURPOSE, withoutRates } from '../background/rates.ts'
+import { afterBossFight } from '../bosses/hunt.ts'
+import { worldOver } from '../engine/fight-world.ts'
+import { playerFighter } from '../engine/fighter.ts'
+import type { PartyRun } from '../engine/party-run.ts'
+import { reportDeath } from '../fight/damage.ts'
+import { openEncounter, startEncounter } from '../fight/encounter.ts'
+import type { FightStep } from '../fight/world.ts'
 import { placeOf } from '../party/activity.ts'
-import type { GameState, Party } from '../state/types.ts'
+import { wipeParty } from '../party/wipe.ts'
+import { createRng } from '../rng.ts'
+import type { Combatant, GameState, Party } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
-import { searchMs } from '../world/crowding.ts'
 
 /** Commands that make, name, fill and break up parties. A character is in at most one party. */
 
@@ -39,26 +48,78 @@ function removeParty(draft: Draft, partyId: string): void {
 }
 
 /**
- * The party after its fight was given up with no reward: the fighters' live HP, SP and statuses are written back
- * to their characters first (leaving a fight heals nobody). A party that was looking for its next fight keeps
- * looking. Its measured rates (stage 4 Task 6) are thrown away by applyCommand, which sees the membership change.
+ * Owner decision L3 (2026-11-25): a membership change while the party is in a fight loses that fight, with the very
+ * result of losing it: every member still standing dies (death penalty, pet intimacy, the statuses death ends, its
+ * companions leave as for any dead owner: `reportDeath`, `FightWorld.died`, `FightWorld.companions`), the fighters
+ * go back to their characters, a boss already killed in the fight still ends the hunt (`afterBossFight`), and the
+ * party wipes (`wipeParty`: in its town at once, served there, the wipe streak grows). Kills already paid stay paid;
+ * nothing else is paid. Before this a change gave the fight up with no reward and no death, a free way out of a fight
+ * going badly.
+ *
+ * In a fight means a live encounter (a watched party, or one finished blow by blow in the background), or a party
+ * fighting by measured rates at a moment the rates put it inside a fight: it is in one for the share `fightShare` of
+ * its time on the map, so one draw of the party's own random source for this moment (`SEED_PURPOSE.membership`)
+ * says whether it is, as a watched party may be between fights. A party looking for its next monster, or one with no
+ * rates (thrown away by a change at this same moment, which already settled it), is not in a fight and is given back
+ * as it was; `applyCommand` throws its rates away as before.
+ *
+ * Rates: what the open chunk paid up to now stays (`withoutRates` closes it where it was paid to, with the bag's old
+ * scale), and the bag's scale is dropped because the town fills the bags again, as a background wipe does
+ * (background/apply.ts `finishChunk`). The wipe is not counted in the wipe evidence or the rates' deaths:
+ * `withoutRates` drops both for the changed party, as `applyCommand` would.
  */
-function withoutEncounter(draft: Draft, data: GameData, party: Party): Party {
-  if (party.encounter === null) return party
-  writeBackPlayers(draft, party.encounter)
-  const activity =
-    party.activity.kind === 'fighting'
-      ? { kind: 'fighting' as const, nextEncounterAtMs: draft.state.clockMs + searchMs(data, party.location) }
-      : party.activity
-  return { ...party, activity, encounter: null }
+export function loseFightOnChange(draft: Draft, data: GameData, party: Party): Party {
+  const atMs = draft.state.clockMs
+  if (party.encounter === null && !(isRateFighting(party) && inFightByRates(party, atMs))) return party
+  let lost: Party = party
+  if (party.background !== undefined) {
+    const settled = withoutRates(party)
+    lost = { ...settled, background: { ...(settled.background ?? party.background), bagScale: null } }
+  }
+  const enc = party.encounter !== null ? openEncounter(party.encounter) : startEncounter(standingFighters(draft, data, party), [], atMs, data)
+  enc.nowMs = atMs
+  const rng = createRng(draft.state.rngState)
+  const world = worldOver(draft, data)
+  const step: FightStep = { enc, rng, data, atMs, partyId: party.id, events: null, world }
+  for (const fighter of enc.players) {
+    if (fighter.kind !== 'player' || fighter.hp <= 0) continue
+    fighter.hp = 0
+    reportDeath(step, fighter)
+  }
+  if (step.companionsChanged === true) world.companions?.(step)
+  writeBackPlayers(draft, enc)
+  draft.state.rngState = rng.state()
+  const partyRun: PartyRun = { party: { ...lost, encounter: null }, dueAt: atMs, events: null }
+  afterBossFight({ draft, data, rng, world }, partyRun, enc, false, atMs)
+  wipeParty(partyRun, atMs)
+  return partyRun.party
+}
+
+/** Whether a party fighting by rates is inside a fight at `atMs` (see `loseFightOnChange`). Exported for tests. */
+export function inFightByRates(party: Party, atMs: number): boolean {
+  const bg = party.background
+  const share = bg?.rates?.fightShare ?? 0
+  if (bg === undefined || !(share > 0)) return false
+  return createRng(backgroundSeed(bg.seed, party.id, atMs, SEED_PURPOSE.membership)).next() < share
+}
+
+/** The standing members of a party fighting by rates as fighters, for the fight it loses. */
+function standingFighters(draft: Draft, data: GameData, party: Party): Combatant[] {
+  const fighters: Combatant[] = []
+  for (const id of party.members) {
+    const character = draft.state.characters[id]
+    if (character !== undefined && character.hp > 0) fighters.push(playerFighter(character, draft.state, data))
+  }
+  return fighters
 }
 
 /**
- * Stores a party that just lost `characterId`. Its fight is given up; a party left with no member does nothing:
- * idle, standing on the map it had reached, with no boss hunt (it would lock the boss from other parties).
+ * Stores a party that just lost `characterId`. A fight it was in is lost (`loseFightOnChange`, owner decision L3);
+ * a party left with no member does nothing: idle where it is (its town after a lost fight, otherwise the map it had
+ * reached), with no boss hunt (it would lock the boss from other parties).
  */
 export function putPartyWithout(draft: Draft, data: GameData, party: Party, characterId: string): void {
-  const ended = withoutEncounter(draft, data, party)
+  const ended = loseFightOnChange(draft, data, party)
   const members = ended.members.filter((id) => id !== characterId)
   if (members.length > 0) {
     putParty(draft, { ...ended, members })
@@ -66,7 +127,7 @@ export function putPartyWithout(draft: Draft, data: GameData, party: Party, char
   }
   // A dropped boss hunt points the party back at the map it was sent out from, as cancelBossHunt would.
   const targetMap = party.bossOrder != null ? party.bossOrder.thenMap : ended.targetMap
-  putParty(draft, { ...ended, members, targetMap, location: placeOf(party, draft.state.clockMs), activity: { kind: 'idle' }, encounter: null, bossOrder: null })
+  putParty(draft, { ...ended, members, targetMap, location: placeOf(ended, draft.state.clockMs), activity: { kind: 'idle' }, encounter: null, bossOrder: null })
 }
 
 export function createParty(state: GameState, command: CreateParty): CommandResult {
@@ -100,12 +161,13 @@ export function renameParty(state: GameState, command: RenameParty): CommandResu
   return { state: draft.state, error: null }
 }
 
-export function disbandParty(state: GameState, command: DisbandParty): CommandResult {
+export function disbandParty(state: GameState, data: GameData, command: DisbandParty): CommandResult {
   const party = partyOf(state, command.partyId)
   if (party === undefined) return unknownParty(state, command.partyId)
   const draft = openDraft(state)
-  // Write back first so the members are stored with the HP and SP they had in the fight.
-  if (party.encounter !== null) writeBackPlayers(draft, party.encounter)
+  // Owner decision L3: breaking up a party in a fight loses the fight like any other membership change (otherwise
+  // disbanding would be the free way out); the members are freed with what the loss left them (dead, penalty paid).
+  loseFightOnChange(draft, data, party)
   for (const id of party.members) {
     const member = draft.state.characters[id]
     if (member !== undefined) putCharacter(draft, { ...member, partyId: null })
@@ -137,10 +199,12 @@ export function assignToParty(state: GameState, data: GameData, command: AssignT
   const from = character.partyId === null ? undefined : state.parties[character.partyId]
   if (from !== undefined) putPartyWithout(draft, data, from, character.id)
   if (target !== null) {
-    const ended = withoutEncounter(draft, data, target)
+    // Owner decision L3: joining a party in a fight changes its membership too, so that fight is lost as well
+    // (otherwise moving a spare character in would end a losing fight for free). The newcomer was not in it.
+    const ended = loseFightOnChange(draft, data, target)
     putParty(draft, { ...ended, members: [...ended.members, character.id] })
   }
-  // Read after the write-backs: they may have changed the character's HP.
+  // Read after the lost fights: they may have changed the character's HP and exp.
   const current = draft.state.characters[character.id] ?? character
   putCharacter(draft, { ...current, partyId: target === null ? null : target.id })
   return { state: draft.state, error: null }
