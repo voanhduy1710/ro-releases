@@ -120,7 +120,7 @@ export function partyHasRoom(party: Party): boolean {
   return party.members.length < tuning.maxPartyMembers
 }
 
-/** Parties whose fight a membership change would lose: `sure` (a watched fight is on) and `maybe` (fights by rates). */
+/** Parties whose fight a member leaving (or a disband) would lose: `sure` (a watched fight is on) and `maybe` (fights by rates). */
 export interface FightRisk {
   sure: string[]
   maybe: string[]
@@ -147,13 +147,13 @@ export function partiesFightRisk(state: GameState, partyIds: readonly (PartyId |
 }
 
 /**
- * The fights lost if `characterId` moves to `targetPartyId` (null: to no party): its own party and the target.
- * Empty when it stays in the same party.
+ * The fight lost if `characterId` moves to `targetPartyId` (null: to no party): that of the party it leaves. The
+ * target loses nothing (a newcomer fights from the next fight). Empty when it stays in the same party.
  */
 export function fightsLostBy(state: GameState, characterId: string, targetPartyId: PartyId | null): FightRisk {
   const from = state.characters[characterId]?.partyId ?? null
   if (from === targetPartyId) return { sure: [], maybe: [] }
-  return partiesFightRisk(state, [from, targetPartyId])
+  return partiesFightRisk(state, [from])
 }
 
 /** The warning for a change (`what`: "Moving Ann", "Deleting Ann", ...); '' when no fight is at risk. */

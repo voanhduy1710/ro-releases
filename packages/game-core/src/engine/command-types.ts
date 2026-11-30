@@ -142,9 +142,10 @@ export type Command =
    */
   | { kind: 'disbandParty'; partyId: PartyId }
   /**
-   * Moves a character to a party (`null`: to none, where it does nothing). Works at any time; a fight either party
-   * is in is lost (owner decision L3, `loseFightOnChange`: the standing members die, pay the death penalty, and the
-   * party wipes to its town). Refused with `partyFull` at 12 members.
+   * Moves a character to a party (`null`: to none, where it does nothing). Works at any time; a fight the party it
+   * leaves is in is lost (owner decision L3, `loseFightOnChange`: the standing members die, pay the death penalty, and
+   * the party wipes to its town). The party it joins loses nothing (owner answer 2026-11-30): a fight there runs on and
+   * the newcomer fights from the next one. Refused with `partyFull` at 12 members.
    * Refused with `rule: changingJob` for a character waiting for its job change (stage 5 Task 14).
    */
   | { kind: 'assignToParty'; characterId: CharacterId; partyId: PartyId | null }

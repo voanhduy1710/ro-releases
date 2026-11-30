@@ -42,6 +42,11 @@ export function actionText(character: Character, party: Party, scene: Scene, dat
       return 'Resting'
     case 'fighting': {
       if (member?.dead === true) return 'Defeated'
+      // A member who joined while the fight was on is not in it (it fights from the next one); the scene knows nothing
+      // of it, so a dead one is told from the character.
+      if (party.encounter !== null && !party.encounter.players.some((one) => one.id === character.id)) {
+        return character.hp <= 0 ? 'Defeated' : 'Joins the next fight'
+      }
       if (member?.pose?.group === 'cast' && member.pose.untilMs > nowMs) {
         const skill = member.skillId === null ? undefined : data.skill(member.skillId)
         return `Casting ${skill?.name ?? 'a skill'}`

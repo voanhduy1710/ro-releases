@@ -19,8 +19,8 @@ import { routeForParty, travelling } from './travel.ts'
  *
  * The streak returns to 0 after `wipeStreakResetMs` of fighting time (time inside fights) with no wipe, and when
  * the player does something about it: `resumeParty`, `setPartyMap`, or any change to a member's gear, skills,
- * rules or the party's membership (`resetStreakAfterCommand`, called by `applyCommand`) - except that a change of
- * membership in a fight loses it (owner decision L3) and that wipe is counted.
+ * rules or the party's membership (`resetStreakAfterCommand`, called by `applyCommand`) - except that a member
+ * leaving in a fight loses it (owner decision L3) and that wipe is counted.
  */
 
 /** Every member died: the party is in its town at once and is served; the streak grows. Changes the party given. */
@@ -140,8 +140,8 @@ export function resetStreakAfterCommand(before: GameState, after: GameState, com
     if (party.wipeStreak === 0 && (party.wipeFreeFightMs ?? 0) === 0) continue
     const old = before.parties[id]
     if (old === undefined) continue
-    // Owner decision L3: a membership change that lost a fight counts that loss as a wipe ("the same result as
-    // losing"), so the streak it just grew is kept rather than reset by the same change. Only such a lost fight
+    // Owner decision L3: a member leaving that lost a fight counts that loss as a wipe ("the same result as
+    // losing"), so the streak it just grew is kept rather than reset by the same change (approved 2026-11-30). Only such a lost fight
     // (account/party-admin.ts `loseFightOnChange`) makes a command grow a streak.
     if (party.wipeStreak > old.wipeStreak) continue
     const acted =

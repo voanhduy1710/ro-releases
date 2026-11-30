@@ -6,7 +6,7 @@ import { loadTestData } from '../data/test-data.ts'
 import { advance } from '../engine/advance.ts'
 import { applyCommand } from '../engine/commands.ts'
 import type { Command } from '../engine/command-types.ts'
-import { addCharacter, characterIn, play, skillId } from '../engine/test-kit.ts'
+import { addCharacter, characterIn, farmAt, play, skillId } from '../engine/test-kit.ts'
 import { deepFreeze, itemId } from '../fight/test-kit.ts'
 import { deathPenalty } from '../rewards/exp.ts'
 import { parseSave, serializeSave } from '../save/serialize.ts'
@@ -14,7 +14,10 @@ import type { Character, GameState } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { inFightByRates } from './party-admin.ts'
 
-/** Owner decision L3 (2026-11-25): a membership change in a fight loses that fight (account/party-admin.ts). */
+/**
+ * Owner decision L3 (2026-11-25): a member leaving a party in a fight loses that fight (account/party-admin.ts).
+ * Owner answer 2026-11-30: joining a party in a fight loses nothing; the newcomer fights from the next fight.
+ */
 
 const data = loadTestData()
 const make = (name: string): Command => ({ kind: 'createCharacter', name, gender: 'Male', hair: { style: 1, color: 1 } })
@@ -60,7 +63,7 @@ function expectWiped(after: GameState, before: GameState): void {
   })
 }
 
-describe('L3: a membership change in a watched fight loses it', () => {
+describe('L3: a member leaving a watched fight loses it', () => {
   it('a member leaving: both the one leaving and the one staying die and pay once; the party wipes to town', () => {
     const before = watchedFight(1)
     const after = play(deepFreeze(before), data, { kind: 'assignToParty', characterId: 'c2', partyId: null })
@@ -77,20 +80,6 @@ describe('L3: a membership change in a watched fight loses it', () => {
     const after = play(deepFreeze(before), data, { kind: 'assignToParty', characterId: 'c1', partyId: null })
     expectPaidOnce(after, before, 'c1')
     expect(after.parties.p1).toMatchObject({ members: [], encounter: null, location: before.parties.p1!.town, activity: { kind: 'idle' }, wipeStreak: 1 })
-    expectConsistent(after)
-  })
-
-  it('a character joining a party in a fight loses that fight; the newcomer was not in it and keeps its HP and exp', () => {
-    let before = watchedFight()
-    before = play(before, data, make('New'))
-    const newcomer = before.parties.p2!.members[0]!
-    before = change(before, newcomer, { baseExp: 30, hp: 20 })
-    const after = play(deepFreeze(before), data, { kind: 'assignToParty', characterId: newcomer, partyId: 'p1' })
-    expectPaidOnce(after, before, 'c1')
-    expectWiped(after, before)
-    expect(after.parties.p1!.members).toEqual(['c1', newcomer])
-    expect(characterIn(after, newcomer)).toMatchObject({ hp: 20, baseExp: 30, partyId: 'p1' })
-    expect(after.parties.p2).toMatchObject({ members: [], activity: { kind: 'idle' } })
     expectConsistent(after)
   })
 
@@ -183,6 +172,161 @@ describe('L3: a membership change in a watched fight loses it', () => {
   })
 })
 
+/** watchedFight(extra) plus a level 30 Swordman in a party of its own (even share with c1: same level), not yet moved. */
+function fightAndSpare(extra = 0, changes: Partial<Character> = {}): { state: GameState; id: string } {
+  const live = watchedFight(extra)
+  const made = addCharacter(live, data, { job: 'Swordman', baseLevel: 30, jobLevel: 20, stats: { str: 30, agi: 20, dex: 15 }, gear: ['Blade_'] })
+  return { state: change(made.state, made.id, { baseExp: 30, jobExp: 20, ...changes }), id: made.id }
+}
+
+const fightersOf = (state: GameState): string[] => state.parties.p1!.encounter?.players.map((f) => f.id) ?? []
+
+describe('L3: a character joining a party in a watched fight (owner answer 2026-11-30)', () => {
+  it('loses nothing: the fight runs on unchanged without the newcomer', () => {
+    const { state: before, id } = fightAndSpare(1, { hp: 20 })
+    const from = characterIn(before, id).partyId!
+    const after = play(deepFreeze(before), data, { kind: 'assignToParty', characterId: id, partyId: 'p1' })
+    expect(after.parties.p1!.members).toEqual(['c1', 'c2', id])
+    expect(after.parties.p1!.encounter).toEqual(before.parties.p1!.encounter)
+    expect(after.parties.p1).toMatchObject({ activity: before.parties.p1!.activity, location: before.parties.p1!.location, wipeStreak: 0 })
+    for (const member of ['c1', 'c2']) expect(characterIn(after, member)).toBe(characterIn(before, member))
+    expect(characterIn(after, id)).toMatchObject({ hp: 20, baseExp: 30, jobExp: 20, partyId: 'p1' })
+    expect(after.parties[from]).toMatchObject({ members: [], activity: { kind: 'idle' } })
+    expect(after.rngState).toBe(before.rngState)
+    expectConsistent(after)
+  })
+
+  it('the newcomer takes no part and no exp until the fight ends, and is in the next one', () => {
+    const spare = fightAndSpare()
+    // c1 well below its level's need, so what a kill pays shows.
+    const before = change(spare.state, 'c1', { baseExp: 100 })
+    const id = spare.id
+    let state = play(before, data, { kind: 'assignToParty', characterId: id, partyId: 'p1' })
+    const startedAtMs = state.parties.p1!.encounter!.startedAtMs
+    for (let n = 0; n < 2_000 && state.parties.p1!.encounter?.startedAtMs === startedAtMs; n++) {
+      expect(fightersOf(state)).not.toContain(id)
+      state = advance(state, data, 100, ['p1']).state
+    }
+    // The first fight was won (c1 earned from it); the newcomer, a living member at c1's level, did not.
+    expect(characterIn(state, 'c1').baseExp).toBeGreaterThan(100)
+    expect(characterIn(state, id)).toMatchObject({ baseExp: 30, jobExp: 20 })
+    expect(state.parties.p1!.wipeStreak).toBe(0)
+    for (let n = 0; n < 2_000 && state.parties.p1!.encounter === null; n++) state = advance(state, data, 100, ['p1']).state
+    expect(fightersOf(state)).toEqual(['c1', id])
+  })
+
+  it('a status of the newcomer runs out on time during the fight, however the time is sliced', () => {
+    const live = fightAndSpare()
+    const endsAtMs = live.state.clockMs + 200
+    const before = change(live.state, live.id, { statuses: { Blessing: { endsAtMs, level: 10 } } })
+    const joined = play(before, data, { kind: 'assignToParty', characterId: live.id, partyId: 'p1' })
+    const soon = advance(joined, data, 300, ['p1']).state
+    expect(soon.parties.p1!.encounter).not.toBeNull()
+    expect(characterIn(soon, live.id).statuses).toEqual({})
+    const whole = advance(joined, data, 60_000, ['p1']).state
+    let sliced = joined
+    for (let n = 0; n < 600; n++) sliced = advance(sliced, data, 100, ['p1']).state
+    expect(sliced).toEqual(whole)
+  })
+
+  it('a newcomer far from the fighters in level does not change how the running fight pays them', () => {
+    // c2 never acts (out of the schedule), so it deals nothing: it earns only through even share.
+    const live = watchedFight(1)
+    const idle = change(live, 'c1', { baseExp: 100 })
+    const enc = idle.parties.p1!.encounter!
+    const before: GameState = {
+      ...change(idle, 'c2', { baseExp: 100 }),
+      parties: { ...idle.parties, p1: { ...idle.parties.p1!, encounter: { ...enc, next: Object.fromEntries(Object.entries(enc.next).filter(([id]) => id !== 'c2')) } } }
+    }
+    const made = addCharacter(before, data, { job: 'Swordman', baseLevel: 1, jobLevel: 1 })
+    const joined = play(made.state, data, { kind: 'assignToParty', characterId: made.id, partyId: 'p1' })
+    const startedAtMs = enc.startedAtMs
+    let without = made.state
+    let withIt = joined
+    for (let n = 0; n < 2_000 && without.parties.p1!.encounter?.startedAtMs === startedAtMs; n++) {
+      without = advance(without, data, 100, ['p1']).state
+      withIt = advance(withIt, data, 100, ['p1']).state
+    }
+    expect(characterIn(without, 'c2').baseExp).toBeGreaterThan(100)
+    for (const id of ['c1', 'c2']) expect(characterIn(withIt, id)).toEqual(characterIn(without, id))
+    expect(characterIn(withIt, made.id)).toMatchObject({ baseExp: 0, jobExp: 0 })
+  })
+
+  it('a periodic status of the newcomer ticks during the fight, the same however the time is sliced', () => {
+    const live = fightAndSpare()
+    const now = live.state.clockMs
+    const before = change(live.state, live.id, { statuses: { Poison: { endsAtMs: now + 20_000, level: 1, nextTickAtMs: now + 100 } } })
+    const joined = play(before, data, { kind: 'assignToParty', characterId: live.id, partyId: 'p1' })
+    const hp = characterIn(joined, live.id).hp
+    const soon = advance(joined, data, 300, ['p1']).state
+    expect(soon.parties.p1!.encounter).not.toBeNull()
+    expect(characterIn(soon, live.id).hp).toBeLessThan(hp)
+    const whole = advance(joined, data, 60_000, ['p1']).state
+    let sliced = joined
+    for (let n = 0; n < 600; n++) sliced = advance(sliced, data, 100, ['p1']).state
+    expect(sliced).toEqual(whole)
+  })
+
+  it('unwatched, the running fight is finished without the newcomer; slicing and a switch back to watched agree', () => {
+    const live = fightAndSpare()
+    const c1 = change(live.state, 'c1', { baseExp: 100 })
+    const before = change(c1, live.id, { statuses: { Blessing: { endsAtMs: c1.clockMs + 200, level: 10 } } })
+    const joined = play(before, data, { kind: 'assignToParty', characterId: live.id, partyId: 'p1' })
+    const run = (state: GameState, ms: number, step: number, watch: string[]): GameState => {
+      for (let at = 0; at < ms; at += step) state = advance(state, data, step, watch).state
+      return state
+    }
+    const away = run(joined, 60_000, 60_000, [])
+    expect(characterIn(away, 'c1').baseExp).toBeGreaterThan(100)
+    expect(run(joined, 60_000, 100, [])).toEqual(away)
+    // Unwatched for the first 300 ms (the fight still on), then watched again.
+    const part = run(joined, 300, 100, [])
+    expect(part.parties.p1!.encounter).not.toBeNull()
+    expect(run(part, 30_000, 100, ['p1'])).toEqual(run(part, 30_000, 30_000, ['p1']))
+  })
+
+  it('a member of the old fight leaving afterwards loses it: the newcomer pays nothing and goes to town with the party', () => {
+    const { state: spare, id } = fightAndSpare(1, { hp: 20 })
+    const before = play(spare, data, { kind: 'assignToParty', characterId: id, partyId: 'p1' })
+    const after = play(deepFreeze(before), data, { kind: 'assignToParty', characterId: 'c2', partyId: null })
+    expectPaidOnce(after, before, 'c1')
+    expectPaidOnce(after, before, 'c2')
+    expectWiped(after, before)
+    expect(characterIn(after, id)).toMatchObject({ hp: 20, baseExp: 30, jobExp: 20, partyId: 'p1' })
+    expectConsistent(after)
+  })
+
+  it('the newcomer leaving again is a member leaving: the fighters lose, the newcomer pays nothing', () => {
+    const { state: spare, id } = fightAndSpare(0, { hp: 20 })
+    const before = play(spare, data, { kind: 'assignToParty', characterId: id, partyId: 'p1' })
+    const after = play(deepFreeze(before), data, { kind: 'assignToParty', characterId: id, partyId: null })
+    expectPaidOnce(after, before, 'c1')
+    expectWiped(after, before)
+    expect(characterIn(after, id)).toMatchObject({ hp: 20, baseExp: 30, jobExp: 20, partyId: null })
+  })
+
+  it('moving between two parties in fights loses only the one left', () => {
+    const live = watchedFight(1)
+    const made = addCharacter(live, data, { job: 'Swordman', baseLevel: 30, jobLevel: 20, stats: { str: 30, agi: 20, dex: 15 }, gear: ['Blade_'] })
+    const other = characterIn(made.state, made.id).partyId!
+    let state = farmAt(made.state, data, 'prt_fild08', other)
+    for (let n = 0; n < 2_000 && (state.parties.p1!.encounter === null || state.parties[other]!.encounter === null); n++) {
+      state = advance(state, data, 100, ['p1', other]).state
+    }
+    expect(state.parties.p1!.encounter).not.toBeNull()
+    expect(state.parties[other]!.encounter).not.toBeNull()
+    const before = change(state, 'c2', { baseExp: 20_000, jobExp: 8_000 })
+    const after = play(deepFreeze(before), data, { kind: 'assignToParty', characterId: 'c2', partyId: other })
+    expectPaidOnce(after, before, 'c1')
+    expectPaidOnce(after, before, 'c2')
+    expectWiped(after, before)
+    expect(after.parties[other]!.encounter).toEqual(before.parties[other]!.encounter)
+    expect(after.parties[other]!.wipeStreak).toBe(0)
+    expect(characterIn(after, made.id)).toBe(characterIn(before, made.id))
+    expectConsistent(after)
+  })
+})
+
 describe('L3: a membership change of a party fighting by rates (background)', () => {
   /** The level 40 Swordman on pay_dun00 after 30 minutes nobody watched (fighting by rates), plus a spare c2. */
   function rated(): GameState {
@@ -214,17 +358,31 @@ describe('L3: a membership change of a party fighting by rates (background)', ()
     expect(Math.abs(inside / n - share)).toBeLessThan(0.05)
   })
 
-  it('inside a fight: a newcomer loses it; the member pays once, earned exp fractions stay, rates, evidence and bag scale go', () => {
+  it('inside a fight: a newcomer costs nothing; the party fights on and its rates are measured again with it', () => {
+    const before = at(rated(), true)
+    const settled = withoutRates(before.parties.p1!).background!
+    const after = play(deepFreeze(before), data, { kind: 'assignToParty', characterId: 'c2', partyId: 'p1' })
+    expect(characterIn(after, 'c1')).toBe(characterIn(before, 'c1'))
+    expect(characterIn(after, 'c2').hp).toBe(characterIn(before, 'c2').hp)
+    expect(isRateFighting(after.parties.p1!)).toBe(true)
+    expect(after.parties.p1!).toMatchObject({ members: ['c1', 'c2'], location: before.parties.p1!.location, wipeStreak: before.parties.p1!.wipeStreak })
+    expect(after.parties.p1!.background).toEqual(settled)
+    expect(after.rngState).toBe(before.rngState)
+    const later = advance(after, data, 1_000, []).state
+    expect(later.parties.p1!.background!.measures).toBe(settled.measures + 1)
+    expectConsistent(after)
+  })
+
+  it('inside a fight: the member leaving loses it and pays once; earned exp fractions stay, rates, evidence and bag scale go', () => {
     const before = at(rated(), true)
     const party = before.parties.p1!
     const settled = withoutRates(party).background!
     // Not vacuous: the bag had a scale, the chunk had paid fractions into the carry.
     expect(party.background!.bagScale).not.toBeNull()
     expect(party.background!.chunk).not.toBeNull()
-    const after = play(deepFreeze(before), data, { kind: 'assignToParty', characterId: 'c2', partyId: 'p1' })
+    const after = play(deepFreeze(before), data, { kind: 'assignToParty', characterId: 'c1', partyId: null })
     expectPaidOnce(after, before, 'c1')
-    expectWiped(after, before)
-    expect(characterIn(after, 'c2').hp).toBe(characterIn(before, 'c2').hp)
+    expect(after.parties.p1).toMatchObject({ members: [], activity: { kind: 'idle' }, location: party.town, wipeStreak: party.wipeStreak + 1 })
     expect(after.parties.p1!.background).toMatchObject({ rates: null, chunk: null, bagScale: null, carry: settled.carry, wipeEvidence: noEvidence(), unrolledKills: settled.unrolledKills })
     expect(after.parties.p1!.background!.homunculusEvidence).toBeUndefined()
     expectConsistent(after)
@@ -256,8 +414,12 @@ describe('L3: a membership change of a party fighting by rates (background)', ()
   })
 
   it('offline catch-up after the loss: the party is served in town, goes back and earns again', () => {
-    const before = at(rated(), true)
-    const lost = play(before, data, { kind: 'assignToParty', characterId: 'c2', partyId: 'p1' })
+    // c2 joins (no loss), the rates are measured with both, then c2 leaves inside a fight.
+    const two = play(rated(), data, { kind: 'assignToParty', characterId: 'c2', partyId: 'p1' })
+    const before = at(advance(two, data, 1_000, []).state, true)
+    const lost = play(before, data, { kind: 'assignToParty', characterId: 'c2', partyId: null })
+    expectPaidOnce(lost, before, 'c1')
+    expectWiped(lost, before)
     const parsed = parseSave(serializeSave(lost))
     if ('error' in parsed) throw new Error(parsed.error)
     const { state } = catchUp(parsed.state, data, 2 * 3_600_000)
