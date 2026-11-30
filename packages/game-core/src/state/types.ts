@@ -604,6 +604,8 @@ export type Combatant = {
   attackReadyAtMs?: number
   /** Global skill-only delay from an automatic spell; normal attacks can continue. */
   skillReadyAtMs?:number
+  /** Pending companion skill-only delay; consumed after the pipeline schedules its normal attack. */
+  companionSkillDelayUntilMs?: number
   soulChanged?:boolean
   /** Spirit spheres held for Monk skills. Absent on older saves means zero. */
   spheres?: number

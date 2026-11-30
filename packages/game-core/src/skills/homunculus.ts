@@ -58,17 +58,14 @@ const HATE = 400
 /** `hvan_explosion_intimate: 45000` (conf/battle/homunc.conf:45; skill.cpp:1016-1020). */
 const EXPLOSION_INTIMACY = 45_000
 
-/** Delays to block a companion's skills with once its skill has landed (read by the companion's turn). */
-const landed = new WeakMap<Combatant, number>()
-
 /**
  * The companion's skill landed now: until when its skills are blocked by the skill's delay (`skill_get_delay`, no
  * DEX or gear for a homunculus or a mercenary; skill.cpp:5075-5076, 5094). Undefined when none of its skills landed
  * since the last call.
  */
 export function companionSkillLanded(caster: Combatant): number | undefined {
-  const until = landed.get(caster)
-  landed.delete(caster)
+  const until = caster.companionSkillDelayUntilMs
+  delete caster.companionSkillDelayUntilMs
   return until
 }
 
@@ -85,7 +82,7 @@ export function companionSkill(skillId: number, handler: SkillHandler): void {
     delayMs: (caster, level, listed) => (isCompanionFighter(caster) ? 0 : (handler.delayMs?.(caster, level, listed) ?? listed)),
     use(ctx) {
       if (isCompanionFighter(ctx.caster)) {
-        landed.set(ctx.caster, ctx.nowMs + Math.max(skillLevel(ctx.skill.afterCastDelay, ctx.level) ?? 0, 0))
+        ctx.caster.companionSkillDelayUntilMs = ctx.nowMs + Math.max(skillLevel(ctx.skill.afterCastDelay, ctx.level) ?? 0, 0)
       }
       handler.use(ctx)
     }
