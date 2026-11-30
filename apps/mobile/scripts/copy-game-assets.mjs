@@ -70,7 +70,10 @@ const uiPieces = [
   ...['l', 'm', 'r'].flatMap((part) => [`tab_${part}`, `tab_a_${part}`]),
   ...['left', 'mid', 'right'].flatMap((part) => [`gze_bg_${part}`, `gzeblue_${part}`, `gzered_${part}`]),
   ...['battle', 'party', 'status', 'equip', 'item', 'option', 'shop', 'map', 'skill'].flatMap((name) => [`menu_bt_${name}`, `menu_bt_${name}_press`]),
-  'sys_close_a', 'sys_close_b', 'sys_close_c', 'no_skill', 'checkbox_0', 'checkbox_1'
+  'sys_close_a', 'sys_close_b', 'sys_close_c', 'no_skill', 'checkbox_0', 'checkbox_1',
+  // The Equip and Status windows of the Character tab, and the arrows of the creation window.
+  'equipwin_bg', 'statwin_bg', 'arw_up', 'arw_down', 'arw_left', 'arw_right',
+  'equip_preview_chr_arrow_rotate_l_out', 'equip_preview_chr_arrow_rotate_r_out'
 ]
 const uiEntry = (piece) => `{ source: ${req(piece.file)}, width: ${piece.width}, height: ${piece.height} }`
 const ui = uiPieces.map((name) => {

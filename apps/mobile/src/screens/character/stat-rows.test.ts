@@ -1,7 +1,7 @@
 import { applyCommand, computeDerived, createNewGame, type Command, type GameState } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
-import { affordableRaises, derivedLines, statRows, weightText } from './stat-rows.ts'
+import { affordableRaises, statRows, statText, statusNumbers, weightText } from './stat-rows.ts'
 
 const data = getGameData()
 
@@ -48,15 +48,49 @@ describe('affordableRaises', () => {
   })
 })
 
-describe('derivedLines', () => {
-  it('prints critical and perfect dodge from tenths and the weights in whole units', () => {
+describe('statText', () => {
+  it('prints base and bonus as the client does', () => {
+    expect(statText({ base: 10, bonus: 3 })).toBe('10+3')
+    expect(statText({ base: 10, bonus: 0 })).toBe('10')
+    expect(statText({ base: 10, bonus: -2 })).toBe('10-2')
+  })
+})
+
+describe('statusNumbers (Pre-Renewal split, pc.hpp:1254-1272)', () => {
+  it('cuts critical and perfect dodge to whole numbers and prints weights in whole units', () => {
+    const state = game()
+    const character = state.characters.c1!
+    const derived = computeDerived(character, state, data)
+    const numbers = statusNumbers(character, { ...derived, critical: 119, perfectDodge: 19 })
+    expect(numbers.critical).toBe('11')
+    expect(numbers.flee).toBe(`${derived.flee} + 1`)
+    expect(numbers.matk).toBe(`${derived.matkMin} ~ ${derived.matkMax}`)
+    expect(numbers.aspd).toBe(String(derived.aspd))
+    expect(numbers.statusPoint).toBe(String(character.statPoints))
+    expect(numbers.guild).toBe('')
+    expect(weightText({ weightCarried: 1105, weightLimit: 35200 })).toBe('110 / 3520')
+  })
+
+  it('puts weapon attack on the left of Atk and only the refine attack on the right; the arrow is in neither', () => {
     const state = game()
     const derived = computeDerived(state.characters.c1!, state, data)
-    const lines = Object.fromEntries(derivedLines(derived).map((line) => [line.label, line.value]))
-    expect(lines.Critical).toBe((derived.critical / 10).toFixed(1))
-    expect(lines.Flee).toBe(`${derived.flee} + ${(derived.perfectDodge / 10).toFixed(1)}`)
-    expect(lines.Matk).toBe(`${derived.matkMin} ~ ${derived.matkMax}`)
-    expect(lines.Aspd).toBe(String(derived.aspd))
-    expect(weightText({ weightCarried: 1105, weightLimit: 35200 })).toBe('110 / 3520')
+    const fake = {
+      ...derived,
+      baseAtk: 52,
+      weaponAtk: 100,
+      arrowAtk: 30,
+      leftWeapon: { atk: 43, level: 1, type: 'Dagger' as const, element: 'Neutral' as const, refine: 4 },
+      bonuses: { ...derived.bonuses, refine: { weaponAtk: 14, weaponOverRefine: 0, leftWeaponAtk: 8, leftWeaponOverRefine: 0, armorDef: 0 } }
+    }
+    expect(statusNumbers({ statPoints: 0 }, fake).atk).toBe('195 + 22')
+  })
+
+  it('shows hard + soft defence, and soft magic defence without the VIT half, never below 0', () => {
+    const state = game()
+    const derived = computeDerived(state.characters.c1!, state, data)
+    const fake = { ...derived, def: 26, def2: 95, mdef: 29, mdef2: 5 + 30, stats: { ...derived.stats, vit: 61 } }
+    expect(statusNumbers({ statPoints: 0 }, fake).def).toBe('26 + 95')
+    expect(statusNumbers({ statPoints: 0 }, fake).mdef).toBe('29 + 5')
+    expect(statusNumbers({ statPoints: 0 }, { ...fake, mdef2: 10 }).mdef).toBe('29 + 0')
   })
 })
