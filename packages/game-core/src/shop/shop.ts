@@ -11,8 +11,8 @@ import { supplyItemIds, supplyPrice } from './supply-shop.ts'
  */
 
 /**
- * The lowest price these shops or the supply shop (every town has it) ask for the item, before Discount; undefined
- * when none of them sells it.
+ * The lowest price these shops or the supply shop (every town has it) list for the item, before Discount; undefined
+ * when none of them sells it. Not what is charged: after Discount another offer can be cheaper (`priceAt`).
  */
 export function shopPrice(shops: readonly Shop[], itemId: number): number | undefined {
   let lowest = supplyPrice(itemId)
