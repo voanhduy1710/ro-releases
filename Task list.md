@@ -1,5 +1,13 @@
 # Task list
 
+## 2026-11-30 — build and publish RO Idle v0.2.0 (worker)
+
+- Dry run release.mjs 0.2.0, fix real problems at the root
+- Real run without --publish: bump 0.2.0, typecheck + tests, signed APK (short path), exe + update files; fingerprint check; no token/secret in APK or exe
+- Exe smoke: new game, fight ~1 min, quit, relaunch, save loads; restore owner save; APK not installed on a device
+- Commit bump on main, push main, tag + push v0.2.0, GitHub release on voanhduy1710/ro-releases with APK, exe, latest.yml, blockmap, notes
+- Delete apps/desktop/release and APK output if large; remove C:\ro
+
 ## 2026-11-30 — last owner rules before v0.2.0, then merge to main (Opus worker)
 
 - ✅ O2/M1: setPartyMap (incl. home) and huntBoss / cancelBossHunt mid-fight = loss like leaving (loseFightOnChange), watched + offline, app warnings; tests each command both ways — setPartyMap + bosses/hunt.ts sendParty call loseFightOnChange after refusals; no-op orders (already farming that map, cancel when on thenMap) lose nothing; party served in its town then sets out; streak +1 kept (huntBoss no longer zeroes it on a loss); a 3rd loss in a row holds the party in town as for a leave (order kept, resumeParty sends it); app: Lose the fight? confirm on Go here / Send party / Cancel hunt + PartyDetail note; tests send-loses-fight.test.ts (watched + rates, each command both ways), party-rows/bosses render tests; 3 old tests rewritten for the new rule (retreat, trips, hunt)
