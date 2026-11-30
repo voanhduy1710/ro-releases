@@ -5,7 +5,7 @@
 - ✅ Find every icon source: app.json/app.config.js (icon, adaptive icon, splash, favicon), desktop (builder .ico, BrowserWindow icon), release copy steps — app.json had no icon/adaptiveIcon/favicon (Expo defaults) and no splash; desktop: electron-builder win.icon = build/icon.ico, BrowserWindow sets no icon (Windows uses the exe's embedded icon); no release step copies icons
 - ✅ Make icon files: transparent bg, crop + padding, square, nearest-neighbour; 1024 Expo icon, adaptive foreground (safe zone) + soft bg colour, .ico 16-256, favicon — apps/mobile/assets/icon.png (1024, slime 88%), adaptive-icon.png (1024, slime 62%) on #FCE4EC, favicon.png (48), apps/desktop/build/icon.ico (16/24/32/48/64/128/256 PNG entries); white removed by flood fill from the edges + halo peel; nearest-neighbour up, box down; Python one-off, not committed
 - ✅ Check sizes; typecheck + pnpm test green; web export shows favicon; exe icon build check only if cheap; no APK, no release; preview PNG in assets-out — sizes checked; typecheck clean; 3204 passed / 9 skipped; web export dist/favicon.ico is the slime (16/32/48), check:web-export PASS; ⚠️ no exe build (not cheap), .ico read back with all 7 sizes; preview C:/rAthena/assets-out/icon-preview.png
-- Merge into main, push main (voanhduy1710 then back to cntt-atino); no tag, no release
+- ✅ Merge into main, push main (voanhduy1710 then back to cntt-atino); no tag, no release — fast-forwarded main, pushed; no tag, no release
 
 ## 2026-11-30 — build and publish RO Idle v0.2.0 (worker)
 
