@@ -326,7 +326,9 @@ function reborn(draft: Draft, data: GameData, character: Character): Character {
  */
 function finishOne(draft: Draft, data: GameData, character: Character, toJob: string, atMs: number, events: GameEvent[] | null): void {
   const changed = toJob === REBIRTH_JOB ? reborn(draft, data, character) : inNewJob(character, toJob, draft.state, data)
-  const planned = spendByPlan(withQuestSkills({ ...changed, jobChange: null }, data), data).character
+  // The chosen goal is reached (or passed by): the next one is chosen afresh. Left out on a save that never had one.
+  const reached = (changed.jobGoal ?? null) === null ? { ...changed, jobChange: null } : { ...changed, jobChange: null, jobGoal: null }
+  const planned = spendByPlan(withQuestSkills(reached, data), data).character
   putChangedCharacter(draft, data, withFullHpSp(planned, playerFighter(planned, draft.state, data)))
   events?.push({ kind: 'jobChanged', atMs, characterId: character.id, job: toJob })
 }

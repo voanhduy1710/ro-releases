@@ -14,7 +14,8 @@ import { tuning } from '../tuning.ts'
 import { debugGiveItem, debugSetLevel } from './command-debug.ts'
 import { carryItem, debugSetSkill, debugUnlockArrow, equipAmmo, resetSkills, resetStats, setSkillRules } from './command-rules.ts'
 import { equip, unequip } from './command-gear.ts'
-import { setPartyMap } from './command-party.ts'
+import { sendPartyToTown, setPartyMap } from './command-party.ts'
+import { chooseJob } from '../jobs/choose-job.ts'
 import { buy, debugGiveZeny, sell, setRestock } from './command-shop.ts'
 import { characterOf, invalid, isWhole, putChangedCharacter, refuse, ruleRefusal, unknownCharacter } from './command-kit.ts'
 import type { Command, CommandResult } from './command-types.ts'
@@ -38,6 +39,8 @@ import { unlockArrow } from '../arrows.ts'
 import { applyCompanionCommand } from '../companions/commands.ts'
 import { resetStreakAfterCommand, resumeParty } from '../party/wipe.ts'
 import { invalidateRatesAfterCommand } from '../background/rates.ts'
+import { TRAINING_GROUND } from '../world/training-ground.ts'
+import { searchMs } from '../world/crowding.ts'
 
 /**
  * A player action. Never throws for something the player (or a faulty caller) asked for: a refused command gives
@@ -74,6 +77,10 @@ function dispatch(state: GameState, data: GameData, command: Command): CommandRe
       return unequip(state, data, command)
     case 'setPartyMap':
       return setPartyMap(state, data, command)
+    case 'sendPartyToTown':
+      return sendPartyToTown(state, data, command)
+    case 'chooseJob':
+      return chooseJob(state, data, command)
     case 'setRestock':
       return setRestock(state, data, command)
     case 'buy':
@@ -190,6 +197,9 @@ function createCharacter(state: GameState, data: GameData, command: Extract<Comm
     chosenPlan = checked.plan
   }
 
+  const start: unknown = command.start
+  if (start !== undefined && start !== 'trainingGround') return invalid(state, 'start', 'A character starts in Prontera or in the training grounds.')
+
   const draft = openDraft(state)
   const partyId = `p${state.nextIds.party}`
   const created: Character = {
@@ -207,7 +217,16 @@ function createCharacter(state: GameState, data: GameData, command: Extract<Comm
     activity: { kind: 'idle' },
     encounter: null,
     wipeStreak: 0,
-    useKafra: true
+    useKafra: true,
+    // Owner's start of the game (2026-11-30): the party is already on the training field, looking for its first monster.
+    ...(start === 'trainingGround'
+      ? {
+          targetMap: TRAINING_GROUND.map,
+          town: TRAINING_GROUND.home,
+          location: TRAINING_GROUND.map,
+          activity: { kind: 'fighting' as const, nextEncounterAtMs: state.clockMs + searchMs(data, TRAINING_GROUND.map) }
+        }
+      : {})
   }
   draft.state.nextIds = { ...draft.state.nextIds, character: state.nextIds.character + 1, party: state.nextIds.party + 1 }
   putCharacter(draft, withFullHpSp(created, playerFighter(created, draft.state, data)))

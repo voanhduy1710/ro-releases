@@ -157,14 +157,16 @@ describe('startJobChange', () => {
   })
 
   it('takes an equipment hand-in only from pieces nobody wears', () => {
-    const acolyte = withCharacterOf(debugGame(), { job: 'Acolyte', baseLevel: 50, jobLevel: 40, gear: ['Rosary'] }).state
-    const ask = { kind: 'startJobChange', characterId: 'c1', toJob: 'Priest' } as const
-    expect(refusal(give(acolyte, [['Blue_Gemstone', 5]]), ask)).toMatchObject({ kind: 'missingItems', missing: [{ itemId: itemId(data, 'Rosary'), need: 1, have: 0 }] })
-    const started = start(give(acolyte, [['Blue_Gemstone', 5], ['Rosary', 1]]), 'Priest')
+    // Dancer's Shoes (dancer.txt:293); the Priest's chosen Rosary was dropped (owner 2026-11-30: reference items only).
+    const archer = withCharacterOf(debugGame(), { job: 'Archer', baseLevel: 50, jobLevel: 40, gear: ['Shoes'] }, { gender: 'Female' }).state
+    const paid = give(play(archer, data, { kind: 'debugGiveZeny', amount: 10_000 }), [['Sticky_Mucus', 20], ['Jellopy', 3], ['Red_Potion', 5]])
+    const ask = { kind: 'startJobChange', characterId: 'c1', toJob: 'Dancer' } as const
+    expect(refusal(paid, ask)).toMatchObject({ kind: 'missingItems', missing: [{ itemId: itemId(data, 'Shoes'), need: 1, have: 0 }] })
+    const started = start(give(paid, [['Shoes', 1]]), 'Dancer')
     expect(started.error).toBeNull()
-    const worn = characterIn(started.state, 'c1').equipment.accessoryLeft ?? characterIn(started.state, 'c1').equipment.accessoryRight
+    const worn = characterIn(started.state, 'c1').equipment.shoes
     expect(worn).toBeDefined()
-    expect(started.state.account.storage.pieces[worn as string]?.itemId).toBe(itemId(data, 'Rosary'))
+    expect(started.state.account.storage.pieces[worn as string]?.itemId).toBe(itemId(data, 'Shoes'))
   })
 
   it('makes a 1st job from a Novice with Basic Skill 9 after one hour', () => {

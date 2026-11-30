@@ -1,6 +1,6 @@
 /** The save's shape check for the character fields of stage 5 Task 14; each may be left out (read as null). */
 
-/** The problem with a character's `jobChange`, `rebornFrom` and `copiedSkill`, as `path: what was expected`, or null. */
+/** The problem with a character's `jobChange`, `rebornFrom`, `jobGoal` and `copiedSkill`, as `path: what was expected`, or null. */
 export function jobChangeFieldsProblem(character: Record<string, unknown>, path: string): string | null {
   const change = character.jobChange
   if (change !== undefined && change !== null) {
@@ -12,6 +12,8 @@ export function jobChangeFieldsProblem(character: Record<string, unknown>, path:
   }
   const rebornFrom = character.rebornFrom
   if (rebornFrom !== undefined && rebornFrom !== null && typeof rebornFrom !== 'string') return `${path}.rebornFrom: expected text or null`
+  const jobGoal = character.jobGoal
+  if (jobGoal !== undefined && jobGoal !== null && typeof jobGoal !== 'string') return `${path}.jobGoal: expected text or null`
   const copied = character.copiedSkill
   if (copied !== undefined && copied !== null) {
     if (typeof copied !== 'object' || Array.isArray(copied)) return `${path}.copiedSkill: expected an object or null`

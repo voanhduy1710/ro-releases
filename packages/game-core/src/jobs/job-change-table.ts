@@ -104,7 +104,11 @@ const trans = (toJob: string, fromJob: string, file: string, line: number, gende
 })
 
 const SPECS: readonly RowSpec[] = [
-  first('Swordman', [['Sword', 1], ['Red_Potion', 5]], 0, 'chosen', `chosen: the real quest (${PRE}/swordman.txt) is an obstacle course`),
+  // Owner's start of the game (2026-11-30, point 7): quest items come from the reference only. The four quests that
+  // are tests and hand in nothing (Swordman, Acolyte, Priest, Assassin) ask no item; the test is the wait (design 6.9).
+  // Before, items were chosen for them (Sword and 5 Red Potions; 10 Green and 5 Red Herbs; Rosary and 5 Blue
+  // Gemstones; Jur, 10 Poison Canines and 5 Poison Spores).
+  first('Swordman', [], 0, 'reference', `${PRE}/swordman.txt:279-320 (an obstacle course on job_sword1, no item handed in; the course is the wait)`),
   first(
     'Mage',
     [['Jellopy', 3], ['Fluff', 1], ['Milk', 1]],
@@ -113,7 +117,7 @@ const SPECS: readonly RowSpec[] = [
     `${PRE}/mage.txt:564 (solution 2 of 4). The plan's draft named solution 1 (mage.txt:558: 2 Jellopy, 3 Fluff, 1 Milk), which also needs a Payon Solution (item 1089, mage.txt:307, 382) that only a quest NPC gives; solution 2 needs no solvent`
   ),
   first('Archer', [['Tree_Of_Archer_3', 13]], 0, 'reference', `${PRE}/archer.txt:139-164 (Barren Trunk is worth 2 points: 26 of the 25 needed)`),
-  first('Acolyte', [['Green_Herb', 10], ['Red_Herb', 5]], 0, 'chosen', `chosen: the real quest (${PRE}/acolyte.txt) is a pilgrimage`),
+  first('Acolyte', [], 0, 'reference', `${PRE}/acolyte.txt:95-119 (a pilgrimage to one of three priests, no item handed in; the pilgrimage is the wait)`),
   first('Merchant', [], 1_000, 'reference', `${PRE}/merchant.txt:329 (the 1,000 zeny fee; the delivery is the wait)`),
   first(
     'Thief',
@@ -184,10 +188,10 @@ const SPECS: readonly RowSpec[] = [
   second(
     'Priest',
     'Acolyte',
-    [['Rosary', 1], ['Blue_Gemstone', 5]],
+    [],
     0,
-    'chosen',
-    `chosen: the real quest (${J21}/priest.txt) is a pilgrimage and a zombie test`
+    'reference',
+    `${J21}/priest.txt:230 (JobLevel 40); a pilgrimage and a zombie test on job_prist, no item handed in (the Rosary of priest.txt:85 is the helper's); the tests are the wait`
   ),
   second(
     'Monk',
@@ -216,10 +220,10 @@ const SPECS: readonly RowSpec[] = [
   second(
     'Assassin',
     'Thief',
-    [['Jur', 1], ['Posionous_Canine', 10], ['Poison_Spore', 5]],
+    [],
     0,
-    'chosen',
-    `chosen: the real quest (${J21}/assassin.txt) is a quiz and a maze`
+    'reference',
+    `${J21}/assassin.txt:232 (JobLevel > 39); a quiz and a maze; the Frozen Heart handed in (assassin.txt:130) is given by the quest itself (assassin.txt:2135), so nothing is farmed; the tests are the wait`
   ),
   second(
     'Rogue',

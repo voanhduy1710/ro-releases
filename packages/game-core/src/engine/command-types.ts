@@ -26,6 +26,12 @@ export type Command =
        * starting points are spent by the plan at once.
        */
       buildPlan?: BuildPlanPresetId | BuildPlan
+      /**
+       * `trainingGround` (owner's start of the game, 2026-11-30; the app always sends it): the party starts on the
+       * Novice Training Grounds' field `new_1-3`, farming it, with `new_1-1` as its home (world/training-ground.ts).
+       * Left out: idle in Prontera as before, so tests, benches and the pinned self-test keep their start.
+       */
+      start?: 'trainingGround'
     }
   /** Raises one stat by one, paying with stat points. */
   | { kind: 'raiseStat'; characterId: CharacterId; stat: Stat }
@@ -49,6 +55,18 @@ export type Command =
    * changes nothing.
    */
   | { kind: 'setPartyMap'; partyId: PartyId; map: string | null }
+  /**
+   * The city list (owner, 2026-11-30): sends a party to a town to stay; see `sendPartyToTown` in
+   * engine/command-party.ts. Same travel rules as `setPartyMap`.
+   */
+  | { kind: 'sendPartyToTown'; partyId: PartyId; town: string }
+  /**
+   * Chooses the job a character works toward (owner, 2026-11-30): the character's party is warped at once and for
+   * free to the town of that job's guild (jobs/job-guilds.ts), and the job's checklist is shown. `toJob: null`
+   * forgets the choice and moves nobody. Refused with `unknownJob`, `alreadyChanging`, `rule`: `noJobChange`,
+   * `wrongJob`, `wrongGender`, `wrongRebirthPath`. Nothing is paid; the change itself is `startJobChange`.
+   */
+  | { kind: 'chooseJob'; characterId: CharacterId; toJob: string | null }
   /**
    * Replaces a character's restock list: how many of which plain items it carries into the field. In town the
    * party tops up to these amounts, from the shared storage first, then from the town's shops; a party that runs

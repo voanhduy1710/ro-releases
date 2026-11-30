@@ -1,5 +1,16 @@
 # Task list
 
+## 2026-11-30 — start of the game as the owner wants it (worker)
+
+- Create character
+- Automatically Novice
+- Start in the Novice training ground
+- That map must exist: real Pre-Renewal novice ground maps, monsters, art (check client); else say so, closest real one
+- Farm the Novice ground (same idle fight loop)
+- Choose a job: teleports to that job's guild town (Izlude, Geffen, Payon, Prontera, Alberta, Morroc; 2nd/trans too)
+- Change job by real requirements: job level + job quest items/tasks (farm maps, checklist); finish/correct what is built
+- Easy teleport to every city: Kafra-style list from the main screen, one tap per city; existing cost/time rules
+
 ## 2026-11-30 — build and publish RO Idle v0.2.0 (worker)
 
 - ✅ Dry run release.mjs 0.2.0, fix real problems at the root — dry run clean; the real run then failed on `pnpm test`: all tests passed but vitest reported "Timeout calling onTaskUpdate" (synchronous tests blocking the worker over 60 s); fixed in 48a749f (yield after each test + between drift seeds); cleanup `git worktree remove` hit "Filename too long", now runs with core.longpaths (after the release)

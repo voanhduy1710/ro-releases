@@ -158,6 +158,11 @@ export type Character = {
    */
   rebornFrom?: string | null
   /**
+   * The job the player chose to work toward (`chooseJob`, owner 2026-11-30): its checklist is shown, and it is
+   * cleared when a job change finishes. Null or left out (every save before it): none chosen.
+   */
+  jobGoal?: string | null
+  /**
    * Plagiarism (stage 5 Task 11): the last player skill a monster hit the Rogue with, usable in its rule list.
    * Null or left out when there is none.
    */
