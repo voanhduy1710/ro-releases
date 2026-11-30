@@ -2,14 +2,14 @@
   "expo": {
     "name": "RO Idle",
     "slug": "ro-idle",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "scheme": "roidle",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "android": {
       "package": "com.voanhduy.roidle",
-      "versionCode": 1,
+      "versionCode": 2,
       "allowBackup": false,
       "permissions": ["REQUEST_INSTALL_PACKAGES"]
     },
