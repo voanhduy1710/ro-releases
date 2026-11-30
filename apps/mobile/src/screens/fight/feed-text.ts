@@ -93,6 +93,8 @@ export function buildLog(
       for (const one of entry.event.monsters) monsters[one.id] = one.mobId
       continue
     }
+    // A monster that joins the fight (a summon, a slave) is named from its join event.
+    if (entry.event.kind === 'monsterJoined') monsters[entry.event.combatantId] = entry.event.mobId
     const line = feedText(entry.event, data, monsters, names)
     if (line !== null) lines.push({ seq: entry.seq, atMs: entry.atMs, ...line })
   }
