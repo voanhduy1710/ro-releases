@@ -2,7 +2,7 @@ import { performance } from 'node:perf_hooks'
 import { describe, expect, it } from 'vitest'
 import { advance, applyCommand, catchUp, measureCount, predictAlerts, startCatchUp, stepCatchUp, tuning } from '@ro-idle/game-core'
 import type { Character, GameData, GameState } from '@ro-idle/game-core'
-import { catchupBenchState } from './bench-catchup.ts'
+import { catchupBenchState, MAX_MEASURES_30_DAYS } from './bench-catchup.ts'
 import { loadGameData } from './load-data.ts'
 
 const data = loadGameData()
@@ -58,7 +58,7 @@ describe('catchUp of the bench state (5 parties of 12; stage 4 Task 7)', () => {
     console.log(`catchUp 8 h, bench state: median ${median.toFixed(0)} ms (${runs.map((ms) => ms.toFixed(0)).join(', ')}); measures ${Object.keys(once.state.parties).map((id) => measureCount(once.state, id)).join(', ')}`)
   }, 120_000)
 
-  it('Review Focus 1: 30 days within 2 × the PC budget (median of 3), non-negative safe integers, level 99 stops, at most 10 measures a party', () => {
+  it('Review Focus 1: 30 days within 2 × the PC budget (median of 3), non-negative safe integers, level 99 stops, at most MAX_MEASURES_30_DAYS (75) measures a party', () => {
     // One member at level 99, to see its bar stop at the cap.
     let start = catchupBenchState(data)
     const setLevel = applyCommand(start, data, { kind: 'debugSetLevel', characterId: 'c1', baseLevel: LEVEL, jobLevel: 10, job: 'Knight' })
@@ -67,7 +67,7 @@ describe('catchUp of the bench state (5 parties of 12; stage 4 Task 7)', () => {
     const once = catchUp(start, data, 30 * DAY)
     expect(once.state.clockMs - start.clockMs).toBe(2_592_000_000)
     const measures = Object.keys(once.state.parties).map((id) => measureCount(once.state, id))
-    for (const count of measures) expect(count).toBeLessThanOrEqual(10)
+    for (const count of measures) expect(count).toBeLessThanOrEqual(MAX_MEASURES_30_DAYS)
     expect(Number.isSafeInteger(once.state.account.zeny) && once.state.account.zeny >= 0).toBe(true)
     for (const character of Object.values(once.state.characters)) {
       for (const value of [character.baseExp, character.jobExp]) expect(Number.isSafeInteger(value) && value >= 0).toBe(true)

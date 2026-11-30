@@ -2,7 +2,8 @@
 
 Open item from `HANDOVER.md`: a level 30 Swordman with potions on pay_dun00 was paid −8.7% base exp (SE 4.5) and
 −6.8% kills by an 8-hour catch-up (rates) against the same 8 hours blow by blow, over 500 seeds. This note holds the
-measurements, the cause, and the choice it leaves to the owner. **No game code was changed.**
+measurements, the cause, and the choice it leaves to the owner. No game code was changed by the root-cause work;
+the owner then chose option B, applied as described in the last section.
 
 ## How it was measured
 
@@ -108,7 +109,7 @@ roughly half the gap, with a wide error (6.7 ± 2.3 against 3.3 ± 1.9). The res
 not proven. The likely parts are the pooled wipe evidence, which keeps the lower levels' run-out wipes after a
 re-measure (`wipeEvidence` is only cleared by a command), and the 10-minute minimum window.
 
-## What a fix would cost (owner's choice)
+## What a fix would cost (owner's choice; written before the decision, see the last section)
 
 The reuse window is held in place by two existing rules:
 
@@ -142,3 +143,47 @@ after a few level-ups it uses its older, weaker numbers. The options:
   10-measurement rule and probably the phone budget would have to change.
 - **C:** a schedule in between, with a new measurement cap. It needs a new cap from the owner first; then a builder
   tunes it against drift and the bench.
+
+## Owner's decision (2026-11-30): option B, and what it cost
+
+The owner chose B: `tuning.rateReuseGrowth` 0, so stale rates are measured again at the first chunk 10 minutes after
+every level up (design 6.7). The tests' cap of measurements per bench party over 30 days goes from 10 to 75
+(`MAX_MEASURES_30_DAYS`, tools/sim/src/bench-catchup.ts): the worst bench party takes 59 (45 in Review Focus 1, where
+one member is at level 99), plus about a quarter for small tuning or data changes. No watched-fight code changed;
+the state hashes and the self-test are untouched (they never run a background party).
+
+Drift, rates against blow by blow (blow side identical between variants on every seed):
+
+| case | seeds | growth 2 | growth 0 (B) | growth 1 (for comparison) |
+|---|---|---|---|---|
+| 8 h L30 pay_dun00 | 1-2000 | exp −6.7% (2.3), held +5.3 pts | −3.4% (2.3), +2.6 pts | −3.6% (2.3), +2.6 pts |
+| 8 h L30 pay_dun00, held out | 2001-2500 | −0.9% (4.7), held 0.832 vs 0.796 | +3.3% (4.9), 0.788 | +1.3% (4.6), 0.808 |
+| 8 h L30 pay_dun00, bench (limit 15%) | 1-100 | −12.6% | **−16.1% (fails)** | −10.4% |
+| 2 h L30 pay_dun00 | 1001-1300 | +3.7% (2.3) | +3.3% (2.2) | – |
+| 2 h L40 pay_dun00 | 301-600 | +0.4% (0.8) | +0.4% (0.8), identical | – |
+| 2 h L30 prt_fild08 | 301-600 | +3.4% (0.6) | +3.4% (0.6), identical | – |
+
+Seeds 1-100 are one block of a case whose 100-seed SE is about 10%; the −16.1% there is within 1 SE of the 2000-seed
+gap (−3.4%), but it does fail the bench's 15% limit, which was left as it is.
+
+Time on this PC (quiet, load ~13%; medians of 3 after a warm-up; budget 1000 ms for 8 h, the plan's 2 × 1000 ms for
+30 days, the bench's own bound 5000 ms):
+
+| growth | 8 h bench | 30 days | measures 8 h | measures 30 days | predictAlerts (1 day, ratio) |
+|---|---|---|---|---|---|
+| 2 | 710 ms | 1254 ms | 1,4,1,1,5 | 1,8,2,1,6 | 1× |
+| 1 | 979 ms | 1688 ms | 1,5,1,1,7 | 1,12,2,1,9 | 1.2× |
+| 0 (B) | 1904 ms | 6060 ms | 1,9,1,1,15 | 1,59,2,1,42 | 4.6× |
+
+Under `pnpm bench` (another worker loading the PC) B gave 8 h 2710 ms, 30 days 7211 ms and predictAlerts 3711 ms
+against bounds of 1000, 5000 and 2500 ms: three wall-clock benches fail, plus the drift bench above. A longer
+minimum window does not help (growth 0 with 20 or 30 minutes: 8 h 1614 / 1518 ms, still 40 measures in 30 days),
+because most levels take longer than 10 minutes. The profile shows no cheap hotspot: 82% of the time is inside
+`measureAt`, spread over the real fight code (attack turns, targeting, damage) and the run-out replays (43%). The
+budgets were not loosened.
+
+**Proposal (B stays applied until the owner decides; the coordinator takes it to the owner):** growth 1 (windows double: measures at anchor + 10, 20, 40, 80, 160, 320 minutes, …).
+On seeds 1-2000 it gives the same gain as growth 0 (−3.6% against −3.4%, held +2.6 points for both), with half the
+measures, and it keeps every budget on a quiet PC (8 h 979 ms is at the edge; 30 days 1688 ms; at most 12 measures
+in 30 days, a cap of 15). The stale-rate part of the gap is mostly in hours 4.5-8, which the doubling windows still
+reach (160 and 320 minutes) where tripling skipped them (270, then 810).

@@ -31,10 +31,14 @@ const BENCH = process.env.RO_IDLE_BENCH === '1'
  *   measuring stale rates at once +5.6% (SE 3.8%): neither shown to be the cause.
  *   Root cause (2026-11-30, docs/superpowers/plans/2026-11-30-catchup-8h-rootcause.md): over seeds 1-2000 the case
  *   is exp -6.7% (SE 2.3%), kills -4.8%, a real bias. Exp per hour on the map is +2.1%; the loss is holds (held
- *   share 0.835 vs 0.781, all after hour 4). Stale rates from a lower level, kept by the growing reuse window
- *   (`rateReuseGrowth`), drink 7% too many potions per hour on the map, so the party runs out and wipes more often.
- *   With growth 0 the gap is -3.4% (SE 2.3%), but that breaks the 10-measures-in-30-days rule (59 measures). It is an
- *   accepted limit until the owner decides; the limits here stay as they are.
+ *   share 0.835 vs 0.781, all after hour 4). Stale rates from a lower level, kept by the then growing reuse window
+ *   (`rateReuseGrowth` 2), drink 7% too many potions per hour on the map, so the party runs out and wipes more often.
+ *   With growth 0 the gap is -3.4% (SE 2.3%), with 59 measures in 30 days where the old rule allowed 10.
+ *   Owner's call (2026-11-30, option B): growth 0, stale rates measured again at most every 10 minutes. Held out,
+ *   seeds 2001-2500: exp -0.9% (SE 4.7%) at growth 2, +3.3% (SE 4.9%) at growth 0 (paired +4.3%, SE 4.0%), held
+ *   share 0.832 / 0.788 against 0.796 blow by blow. 2 hours, level 30 pay_dun00 seeds 1001-1300: +3.7% / +3.3%;
+ *   level 40 (301-600) +0.4% and prt_fild08 (301-600) +3.4%, unchanged (they do not level into stale rates). The
+ *   limits here stay as they are; the bench's seeds 1-100 give -16.1% at growth 0 (-12.6% at 2), past its 15%.
  * One held-out block past its limit is therefore not by itself a model fault; check a few hundred seeds first.
  */
 /**

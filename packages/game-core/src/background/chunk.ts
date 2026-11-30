@@ -139,8 +139,9 @@ export function drawBagScale(rates: PartyRates, u: number): number | null {
 
 /**
  * How long stale rates measured at `rates.measuredAtMs` are used before they are measured again (`tuning`'s
- * `rateMinReuseMs` and `rateReuseGrowth`): the window grows with the time since the party's anchor, so the number
- * of measurements over any time away grows with its logarithm, and it is read from the state alone.
+ * `rateMinReuseMs` and `rateReuseGrowth`): `rateMinReuseMs`, or the time since the party's anchor × the growth when
+ * that is longer, read from the state alone. With the owner's growth 0 (2026-11-30) it is always `rateMinReuseMs`:
+ * at most one measurement per 10 minutes while the party keeps levelling.
  */
 export function reuseWindowMs(bg: PartyBackground, rates: PartyRates): number {
   const since = bg.anchorMs === null ? 0 : Math.max(0, rates.measuredAtMs - bg.anchorMs)

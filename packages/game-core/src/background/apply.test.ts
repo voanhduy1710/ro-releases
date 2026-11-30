@@ -90,7 +90,7 @@ describe('chunks (stage 4 Task 6, rule 3 to 5)', () => {
     const at = events.findIndex((e) => e.kind === 'levelUp')
     expect(events[at + 1]).toMatchObject({ kind: 'pointsSpent', atMs: 30 * MINUTE, characterId: 'c1' })
     expect(characterIn(after, 'c1').baseLevel).toBe(51)
-    // The level up made the rates stale: measured again once the reuse window (10 minutes after the anchor) is over.
+    // The level up made the rates stale: measured again once the reuse window (10 minutes after that measurement) is over.
     expect(measureCount(after, 'p1')).toBe(1)
     expect(after.parties.p1?.background?.rates?.measuredAtMs).toBe(30 * MINUTE)
     // The clock is the caller's to move.

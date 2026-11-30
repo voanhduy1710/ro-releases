@@ -1,5 +1,14 @@
 # Task list
 
+## 2026-11-30 — owner chose option B: re-measure offline rates after level-ups (coordinator)
+
+- ✅ Apply B at the root (rateReuseGrowth 0 or equivalent), simple; watched results, pins, self-test unchanged unless written reason — tuning.rateReuseGrowth 2 → 0 (one value; reuseWindowMs unchanged, always 10 min now); no pinned state hash or self-test changed (full suite green)
+- ✅ Record decision + new measures cap with reason (design doc 6.7 / tuning notes / contract, same commit) — design 6.7 bullet, tuning.ts comment, stage-4 plan note (where the ≤10 rule lived), root-cause doc decision section, HANDOVER, drift.test.ts comment
+- ✅ Update measures-cap test to new measured worst case with margin + reason — MAX_MEASURES_30_DAYS 75 (bench-catchup.ts): worst 59 (1,59,2,1,42; Review Focus 1 45,59,2,1,42) + ~25%
+- ⚠️ Drift before/after held-out (growth 2 → 0), within limits except the bench block: 8 h L30 pay_dun00 seeds 2001-2500 exp −0.9% (SE 4.7) → +3.3% (4.9), held 0.832/0.788 vs blow 0.796; 2 h L30 1001-1300 +3.7 → +3.3%; L40 301-600 +0.4% and prt_fild08 301-600 +3.4% identical; ⚠️ bench drift seeds 1-100 −12.6% → −16.1% (limit 15%, fails; 100-seed SE ~10%, limit not loosened)
+- ⚠️ Performance: over budget, not loosened — quiet PC 8 h 710 → 1904 ms (budget 1000), 30 d 1254 → 6060 ms (plan 2000, bench bound 5000), predictAlerts 4.6×; pnpm bench (loaded) 8 h 2710, 30 d 7211, predictAlerts 3711 ms fail; no cheap hotspot (82% in measureAt, spread over real fight code, replays 43%); longer min window no help; proposal growth 1: seeds 1-2000 −3.6% (same gain as 0), held-out +1.3%, bench block −10.4%, 8 h 979 ms, 30 d 1688 ms, ≤12 measures (cap 15) — owner call
+- ✅ Checks: typecheck green; pnpm test 3102 passed / 26 skipped (one local-art file needed assets-out linked, then green); pnpm bench 4 failed (3 wall-clock + drift block above); Sonnet review fixes applied; local commit, no push
+
 ## 2026-11-30 — owner decisions L3 + L15 + away hom exp on s5-fixes-merge (coordinator)
 
 - ✅ L3: leave/rejoin party mid-fight = loss (deaths, companions, town return, wipe streak), watched + background/offline — own code (outside AI work dropped by owner, nothing cherry-picked): b39a074 core (`loseFightOnChange`: reportDeath + died/companions hooks, afterBossFight, wipeParty; paths assign out/in, disband, delete, job-change start, each with reason + test in lose-fight-on-change.test.ts; rate-fighting party lost with chance = its fightShare via seeded draw `SEED_PURPOSE.membership`; carry settled with old bag scale, then rates/evidence/bag scale dropped), 39f0ad6 app warnings + review fixes, 959c0b4 job-change warning gate; no state-hash / self-test pin changed; ⚠️ my choices needing owner OK: wipe streak = old+1 kept (not reset by the same change), joining a fighting party also loses it, background party loses only if the draw says it is in a fight

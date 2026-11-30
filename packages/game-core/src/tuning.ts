@@ -453,13 +453,20 @@ export const tuning = {
    * Builder's call (`RATE_MIN_REUSE_MS`, review fix of stage 4 Task 6): stale rates (a level up since they were
    * measured) measured at `m` are measured again at the first chunk from `m + max(rateMinReuseMs, (m − anchor) ×
    * rateReuseGrowth)` on, where the anchor is the party's first measurement since it went into the background or a
-   * command threw its rates away (`PartyBackground.anchorMs`). The window grows with the time away, so a party that
-   * keeps levelling is measured at anchor + 10, 30, 90, 270 minutes, … (each window three times the one before):
-   * 9 measurements in 30 days, within the 10 that stage 4 Task 7 allows, and 5 in 8 hours. Both numbers are in the
-   * state, so the result does not depend on how the time is cut into calls.
+   * command threw its rates away (`PartyBackground.anchorMs`). Both numbers are in the state, so the result does not
+   * depend on how the time is cut into calls. With growth 0 (below) the window is always `rateMinReuseMs`.
+   *
+   * Owner's call (2026-11-30, option B of docs/superpowers/plans/2026-11-30-catchup-8h-rootcause.md):
+   * `rateReuseGrowth` 0: rates made stale by a level up are measured again at the first chunk from 10 minutes after
+   * their measurement on (at once when that is past), so at most one measurement per 10 minutes while a party keeps
+   * levelling. It was 2 (windows growing threefold: measures at anchor + 10, 30, 90, 270 minutes, at most 10 in 30
+   * days). With 2 a party that kept levelling ran from hour 4.5 of an 8-hour catch-up on rates of a lower level,
+   * which drink too many potions, and was paid -6.7% exp (SE 2.3%) at level 30 on pay_dun00 over seeds 1-2000;
+   * growth 0 gives -3.4% (SE 2.3%). The cost the owner accepted: 59 measures in 30 days for the busiest bench party
+   * instead of 8, and a slower catch-up (numbers in that doc).
    */
   rateMinReuseMs: 600_000,
-  rateReuseGrowth: 2,
+  rateReuseGrowth: 0,
   /**
    * Builder's call (review fix of stage 4 Task 6): the highest numbers a saved `PartyRates` may hold - kills, items
    * used, deaths and trips per hour; exp and zeny per hour (either sign) - and the most kills of one monster a save
