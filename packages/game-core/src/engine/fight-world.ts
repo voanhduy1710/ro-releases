@@ -4,7 +4,7 @@ import { homunculusTurn } from '../companions/homunculus-turn.ts'
 import { mercenaryTurn } from '../companions/mercenary-turn.ts'
 import { isCompanionFighter, ownerKey } from '../companions/ids.ts'
 import { onOwnerDied } from '../companions/pets.ts'
-import { homunculusExpShares } from '../party/exp-share.ts'
+import { homunculusExpShares, partyInFight } from '../party/exp-share.ts'
 import type { GameData } from '../data/game-data.ts'
 import { refit } from '../fight/status-changes.ts'
 import type { FightStep, FightWorld } from '../fight/world.ts'
@@ -124,7 +124,7 @@ export function worldOver(draft: Draft, data: GameData, hooks: WorldHooks = {}):
       const tankedBy = step.enc.tankedBy[monster.id] ?? {}
       const homShares = homunculusExpShares({ mob, damageBy, tankedBy, living, ...((monster.expBonusPercent ?? 0) === 0 ? {} : { expBonusPercent: monster.expBonusPercent }) }, draft.state)
       if (homShares !== null) payHomunculusExp(draft, data, step, homShares)
-      const levelled = payKill(draft, data, step.rng, party, mob, damageBy, tankedBy, living, step.atMs, step.events, monster.expBonusPercent ?? 0)
+      const levelled = payKill(draft, data, step.rng, partyInFight(party, step.enc), mob, damageBy, tankedBy, living, step.atMs, step.events, monster.expBonusPercent ?? 0)
       refitLevelled(step, levelled)
       // Stage 6 Task 3: the boss of a hunt also gives the MVP award and starts its timer, after the ordinary rewards
       // (mob_dead gives the exp and drops, then the MVP award, then sets the respawn: mob.cpp:2986-3652).

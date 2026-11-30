@@ -48,20 +48,22 @@ function removeParty(draft: Draft, partyId: string): void {
 }
 
 /**
- * Owner decision L3 (2026-11-25): a membership change while the party is in a fight loses that fight, with the very
- * result of losing it: every member still standing dies (death penalty, pet intimacy, the statuses death ends, its
+ * Owner decision L3 (2026-11-25): a member leaving (moved out, deleted, away for a job change) or the party being
+ * disbanded while it is in a fight loses that fight, with the very result of losing it. Joining does not (owner answer
+ * 2026-11-30, `assignToParty`). The result: every member still standing dies (death penalty, pet intimacy, the statuses death ends, its
  * companions leave as for any dead owner: `reportDeath`, `FightWorld.died`, `FightWorld.companions`), the fighters
  * go back to their characters, a boss already killed in the fight still ends the hunt (`afterBossFight`), and the
  * party wipes (`wipeParty`: in its town at once, served there, the wipe streak grows). Kills already paid stay paid;
- * nothing else is paid. Before this a change gave the fight up with no reward and no death, a free way out of a fight
- * going badly.
+ * nothing else is paid. Before this a member leaving gave the fight up with no reward and no death, a free way out of
+ * a fight going badly. A member that joined during the fight is not in it: it pays nothing, but goes to town with the
+ * party.
  *
  * In a fight means a live encounter (a watched party, or one finished blow by blow in the background), or a party
  * fighting by measured rates at a moment the rates put it inside a fight: it is in one for the share `fightShare` of
  * its time on the map, so one draw of the party's own random source for this moment (`SEED_PURPOSE.membership`)
  * says whether it is, as a watched party may be between fights. A party looking for its next monster, or one with no
- * rates (thrown away by a change at this same moment, which already settled it), is not in a fight and is given back
- * as it was; `applyCommand` throws its rates away as before.
+ * rates (thrown away by a command at this same moment, a join among them; they are measured again at the next
+ * `advance`), is not in a fight and is given back as it was; `applyCommand` throws its rates away as before.
  *
  * Rates: what the open chunk paid up to now stays (`withoutRates` closes it where it was paid to, with the bag's old
  * scale), and the bag's scale is dropped because the town fills the bags again, as a background wipe does
@@ -165,7 +167,7 @@ export function disbandParty(state: GameState, data: GameData, command: DisbandP
   const party = partyOf(state, command.partyId)
   if (party === undefined) return unknownParty(state, command.partyId)
   const draft = openDraft(state)
-  // Owner decision L3: breaking up a party in a fight loses the fight like any other membership change (otherwise
+  // Owner decision L3: breaking up a party in a fight loses the fight like a member leaving it (otherwise
   // disbanding would be the free way out); the members are freed with what the loss left them (dead, penalty paid).
   loseFightOnChange(draft, data, party)
   for (const id of party.members) {
@@ -199,12 +201,12 @@ export function assignToParty(state: GameState, data: GameData, command: AssignT
   const from = character.partyId === null ? undefined : state.parties[character.partyId]
   if (from !== undefined) putPartyWithout(draft, data, from, character.id)
   if (target !== null) {
-    // Owner decision L3: joining a party in a fight changes its membership too, so that fight is lost as well
-    // (otherwise moving a spare character in would end a losing fight for free). The newcomer was not in it.
-    const ended = loseFightOnChange(draft, data, target)
-    putParty(draft, { ...ended, members: [...ended.members, character.id] })
+    // Owner answer 2026-11-30: joining loses nothing. A fight the party is in runs on as it was, without the
+    // newcomer, who fights from the next one (it gets no exp from this one: exp goes to the fighters alive at a kill).
+    // A party fighting by rates is measured again with it from now (`applyCommand` throws its rates away).
+    putParty(draft, { ...target, members: [...target.members, character.id] })
   }
-  // Read after the lost fights: they may have changed the character's HP and exp.
+  // Read after the lost fight: it may have changed the character's HP and exp.
   const current = draft.state.characters[character.id] ?? character
   putCharacter(draft, { ...current, partyId: target === null ? null : target.id })
   return { state: draft.state, error: null }

@@ -1,7 +1,7 @@
 import type { Mob } from '@ro-idle/game-data'
 import type { GameData } from '../data/game-data.ts'
 import { killExp } from '../rewards/exp.ts'
-import type { CharacterId, GameState, Party } from '../state/types.ts'
+import type { CharacterId, Encounter, GameState, Party } from '../state/types.ts'
 import { isHomunculusKey, ownerKey } from '../companions/ids.ts'
 import { tuning } from '../tuning.ts'
 
@@ -172,6 +172,16 @@ function partOf(exp: number, per: number, bonusPercent = 0): number {
   // `apply_rate(exp, bonus)` (mob.cpp:3157-3158, 3167-3168) with bonus = 100 + Rich Man Kim's.
   if (bonusPercent !== 0) value = (value * (100 + bonusPercent)) / 100
   return Math.trunc(Math.max(value, 1))
+}
+
+/**
+ * The party as a fight shares its exp: without the members who joined after the fight began (owner answer
+ * 2026-11-30: they get nothing from it and, by their level, do not switch its even share off). The very same object
+ * when every member is in the fight.
+ */
+export function partyInFight(party: Party, encounter: Encounter): Party {
+  const members = party.members.filter((id) => encounter.players.some((fighter) => fighter.id === id))
+  return members.length === party.members.length ? party : { ...party, members }
 }
 
 /**

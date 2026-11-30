@@ -110,7 +110,7 @@ export function PartyDetail({ partyId, onBack, onChooseMap }: Props) {
         ))}
         <Button label="Add member" disabled={!partyHasRoom(party)} onPress={() => setPicking(true)} style={{ marginTop: 6 }} testID="add-member" />
         <Text kind="small" tone="muted" style={{ marginTop: 4 }}>
-          Moving a character in or out while a party is in a fight loses that fight: the members still standing die and pay the death penalty.
+          Moving a character out of a party in a fight loses that fight: the members still standing die and pay the death penalty. A character who joins during a fight fights from the next one.
         </Text>
       </Window>
 

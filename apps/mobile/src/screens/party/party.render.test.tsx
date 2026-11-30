@@ -131,6 +131,20 @@ describe('Party tab (stage 4 Task 9)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Move' }))
     expect(runtime.commands).toEqual([{ kind: 'assignToParty', characterId: 'c1', partyId: null }])
   })
+
+  it('moves a character into a fighting party without asking (joining loses nothing)', () => {
+    for (let n = 0; n < 2_000 && state().parties.p1?.encounter === null; n++) runtime.store!.getState().step(500)
+    const encounter = state().parties.p1?.encounter
+    expect(encounter).not.toBeNull()
+    render(<PartyTabScreen />)
+    click('party-row-p1')
+    click('add-member')
+    click('pick-c2')
+    expect(runtime.commands).toEqual([{ kind: 'assignToParty', characterId: 'c2', partyId: 'p1' }])
+    expect(screen.queryByText(/loses/i, { selector: '[role="dialog"] *' })).toBeNull()
+    expect(state().parties.p1?.members).toEqual(['c1', 'c2'])
+    expect(state().parties.p1?.encounter).toEqual(encounter)
+  })
 })
 
 describe('Party page restock', () => {
