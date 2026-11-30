@@ -6,6 +6,8 @@ import { openDraft, putParty, type Draft } from '../engine/draft.ts'
 import type { PartyRun, Run } from '../engine/party-run.ts'
 import { chargeRoute, goToTown } from '../engine/trips.ts'
 import { writeBackPlayers } from '../engine/write-back.ts'
+import { loseFightOnChange } from '../account/party-admin.ts'
+import { withoutRatesForNewMap } from '../background/rates.ts'
 import type { GameEvent } from '../fight/events.ts'
 import type { FightStep } from '../fight/world.ts'
 import { placeOf } from '../party/activity.ts'
@@ -157,16 +159,19 @@ export function afterBossFight(run: Run, partyRun: PartyRun, enc: Encounter, won
 
 /**
  * The party sent to `map` now, as `setPartyMap` sends it (engine/command-party.ts), but with the route of
- * `routeForParty` and its Kafra fee charged (`chargeRoute`): a fight in progress is left (what the fighters have
- * left goes back to the characters), a party in town is served first, one with a member down goes to the town of
- * `map` first. `map` null sends it home. Null when no route leads there.
+ * `routeForParty` and its Kafra fee charged (`chargeRoute`): a fight in progress is lost (owner decision O2: deaths,
+ * wipe streak + 1, sent on from its town once served), a party in town is served first, one with a member down goes
+ * to the town of `map` first. `map` null sends it home. Null when no route leads there.
  */
-function sendParty(draft: Draft, data: GameData, party: Party, map: string | null): Party | null {
+function sendParty(draft: Draft, data: GameData, sentParty: Party, map: string | null): Party | null {
   const atMs = draft.state.clockMs
-  const here = placeOf(party, atMs)
+  const here = placeOf(sentParty, atMs)
   // A route must exist from wherever the party is, as setPartyMap checks before anything else.
-  const plan = map === null ? null : routeForParty(draft.state, data, party, here, map)
+  const plan = map === null ? null : routeForParty(draft.state, data, sentParty, here, map)
   if (map !== null && plan === null) return null
+  // Owner decision O2 (2026-11-30): sent away in a fight, the party loses it as `setPartyMap` makes it
+  // (account/party-admin.ts `loseFightOnChange`); it sets out from its town once served.
+  const party = loseFightOnChange(draft, data, sentParty)
   // The fight is written back first, so that members who died in it count as down (stage 3 H2 order).
   if (party.encounter !== null) writeBackPlayers(draft, party.encounter)
   const state = draft.state
@@ -187,7 +192,8 @@ function sendParty(draft: Draft, data: GameData, party: Party, map: string | nul
     chargeRoute(draft, plan)
     activity = travelling(plan.route, 'map', atMs)
   } else return null
-  return { ...party, targetMap: map, town, location: here, activity, encounter: null }
+  // The old map's rates and their share of time in fights mean nothing for the new map (owner decision O3).
+  return { ...withoutRatesForNewMap(party), targetMap: map, town, location: party === sentParty ? here : party.location, activity, encounter: null }
 }
 
 function partyOf(state: GameState, partyId: unknown): Party | undefined {
@@ -240,13 +246,16 @@ export function huntBoss(state: GameState, data: GameData, command: Extract<Comm
     const from = placeOf(party, state.clockMs)
     return refuse(state, { kind: 'noRoute', from, map: spawn.map, message: `No route leads from ${from} to ${spawn.map}.` })
   }
-  putParty(draft, { ...sent, bossOrder, wipeStreak: 0, wipeFreeFightMs: 0 })
+  // The player acted for the party, so its wipe streak returns to 0, unless sending it lost a fight (owner decision
+  // O2): that loss counts as a wipe, as for a member leaving.
+  const lost = sent.wipeStreak > party.wipeStreak
+  putParty(draft, lost ? { ...sent, bossOrder } : { ...sent, bossOrder, wipeStreak: 0, wipeFreeFightMs: 0 })
   return { state: draft.state, error: null }
 }
 
 /**
  * `cancelBossHunt` (stage 6 Task 3): the hunt is called off and the party goes back to `thenMap` as `huntBoss` sent
- * it out (a boss fight in progress is left). A party already farming `thenMap` just forgets the hunt. Refused with
+ * it out (a fight in progress is lost, owner decision O2). A party already farming `thenMap` just forgets the hunt. Refused with
  * `unknownParty`, `rule: notHunting` for a party with no hunt, `noRoute` when no route leads back.
  */
 export function cancelBossHunt(state: GameState, data: GameData, command: Extract<Command, { kind: 'cancelBossHunt' }>): CommandResult {

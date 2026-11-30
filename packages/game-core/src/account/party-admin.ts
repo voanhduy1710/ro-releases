@@ -49,7 +49,7 @@ function removeParty(draft: Draft, partyId: string): void {
 
 /**
  * Owner decision L3 (2026-11-25): a member leaving (moved out, deleted, away for a job change) or the party being
- * disbanded while it is in a fight loses that fight, with the very result of losing it. Joining does not (owner answer
+ * disbanded while it is in a fight (and, owner decision O2, the party sent elsewhere) loses that fight, with the very result of losing it. Joining does not (owner answer
  * 2026-11-30, `assignToParty`). The result: every member still standing dies (death penalty, pet intimacy, the statuses death ends, its
  * companions leave as for any dead owner: `reportDeath`, `FightWorld.died`, `FightWorld.companions`), the fighters
  * go back to their characters, a boss already killed in the fight still ends the hunt (`afterBossFight`), and the
@@ -61,9 +61,16 @@ function removeParty(draft: Draft, partyId: string): void {
  * In a fight means a live encounter (a watched party, or one finished blow by blow in the background), or a party
  * fighting by measured rates at a moment the rates put it inside a fight: it is in one for the share `fightShare` of
  * its time on the map, so one draw of the party's own random source for this moment (`SEED_PURPOSE.membership`)
- * says whether it is, as a watched party may be between fights. A party looking for its next monster, or one with no
- * rates (thrown away by a command at this same moment, a join among them; they are measured again at the next
- * `advance`), is not in a fight and is given back as it was; `applyCommand` throws its rates away as before.
+ * says whether it is, as a watched party may be between fights. A party whose rates a command threw away (a join,
+ * rename, equip, restock...; measured again at the next `advance`) draws with the share of those last rates
+ * (`PartyBackground.lastFight`, owner decision O3 2026-11-30), so dropping the rates first is no way out; only the
+ * members those rates were measured with die (a newcomer since then was not in that fight). A party
+ * looking for its next monster, or one never measured, is not in a fight and is given back as it was;
+ * `applyCommand` throws its rates away as before.
+ *
+ * Owner decision O2 (2026-11-30): sending the party to another map or home (`setPartyMap`, `map: null` included) and
+ * starting or calling off a boss hunt that moves it (`huntBoss`, `cancelBossHunt`, bosses/hunt.ts `sendParty`) in a
+ * fight lose it the same way; the party then sets out from its town once served.
  *
  * Rates: what the open chunk paid up to now stays (`withoutRates` closes it where it was paid to, with the bag's old
  * scale), and the bag's scale is dropped because the town fills the bags again, as a background wipe does
@@ -73,12 +80,16 @@ function removeParty(draft: Draft, partyId: string): void {
 export function loseFightOnChange(draft: Draft, data: GameData, party: Party): Party {
   const atMs = draft.state.clockMs
   if (party.encounter === null && !(party.members.length > 0 && isRateFighting(party) && inFightByRates(party, atMs))) return party
+  // By rates: the members the rates were measured with (owner decision O3: after they were thrown away, those of
+  // `lastFight`; a member who joined since is not in the fight). None of them left standing: no fight to lose.
+  const fighters = party.encounter !== null ? [] : standingFighters(draft, data, party)
+  if (party.encounter === null && fighters.length === 0) return party
   let lost: Party = party
   if (party.background !== undefined) {
     const settled = withoutRates(party)
     lost = { ...settled, background: { ...(settled.background ?? party.background), bagScale: null } }
   }
-  const enc = party.encounter !== null ? openEncounter(party.encounter) : startEncounter(standingFighters(draft, data, party), [], atMs, data)
+  const enc = party.encounter !== null ? openEncounter(party.encounter) : startEncounter(fighters, [], atMs, data)
   enc.nowMs = atMs
   const rng = createRng(draft.state.rngState)
   const world = worldOver(draft, data)
@@ -100,15 +111,24 @@ export function loseFightOnChange(draft: Draft, data: GameData, party: Party): P
 /** Whether a party fighting by rates is inside a fight at `atMs` (see `loseFightOnChange`). Exported for tests. */
 export function inFightByRates(party: Party, atMs: number): boolean {
   const bg = party.background
-  const share = bg?.rates?.fightShare ?? 0
+  // Owner decision O3 (2026-11-30): with its rates just thrown away by a command (a join, rename, equip, restock,
+  // rule change...), the party is still on its map in the same fights; the share of its last rates stands in until
+  // it is measured again, so dropping the rates first is no way out of the loss.
+  const share = bg?.rates?.fightShare ?? bg?.lastFight?.share ?? 0
   if (bg === undefined || !(share > 0)) return false
   return createRng(backgroundSeed(bg.seed, party.id, atMs, SEED_PURPOSE.membership)).next() < share
 }
 
-/** The standing members of a party fighting by rates as fighters, for the fight it loses. */
+/**
+ * The standing members of a party fighting by rates as fighters, for the fight it loses: all of them while it has
+ * rates (a join throws them away), otherwise those its last rates were measured with (`lastFight`, owner decision O3).
+ */
 function standingFighters(draft: Draft, data: GameData, party: Party): Combatant[] {
+  const bg = party.background
+  const fought = bg?.rates == null && bg?.lastFight !== undefined ? bg.lastFight.members : null
   const fighters: Combatant[] = []
   for (const id of party.members) {
+    if (fought !== null && !fought.includes(id)) continue
     const character = draft.state.characters[id]
     if (character !== undefined && character.hp > 0) fighters.push(playerFighter(character, draft.state, data))
   }

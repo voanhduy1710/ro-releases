@@ -93,17 +93,16 @@ describe('huntBoss and cancelBossHunt (stage 6 Task 3)', () => {
     expect(hunting.activity.arriveAtMs - start.clockMs).toBeLessThanOrEqual(travelMs(hunting.activity.route))
   })
 
-  it('a member who died in the running fight counts as down: the party goes to town first, no Kafra fee (merge review)', () => {
+  it('sent in a running fight, the party loses it (owner decision O2): all die, it wipes to town, no Kafra fee, the hunt stands', () => {
     let state = knights(2)
     for (let n = 0; n < 600 && party(state).encounter === null; n++) state = advance(state, data, 1_000).state
-    const enc = party(state).encounter
-    expect(enc).not.toBeNull()
-    if (enc === null) return
-    const fallen = { ...enc, players: enc.players.map((player) => (player.id === 'c2' ? { ...player, hp: 0 } : player)) }
-    state = { ...state, parties: { ...state.parties, p1: { ...party(state), encounter: fallen } } }
+    expect(party(state).encounter).not.toBeNull()
     const sent = applyCommand(state, data, { kind: 'huntBoss', partyId: 'p1', key: PHREEONI_KEY, auto: false })
     expect(sent.error).toBeNull()
-    expect(party(sent.state).activity).toMatchObject({ kind: 'travelling', to: 'town' })
+    expect(party(sent.state)).toMatchObject({ encounter: null, location: party(state).town, wipeStreak: party(state).wipeStreak + 1, targetMap: 'moc_fild17' })
+    expect(party(sent.state).activity.kind).toBe('restocking')
+    expect(bossOrderOf(party(sent.state))).toEqual({ key: PHREEONI_KEY, thenMap: 'prt_fild08', auto: false })
+    expect(sent.state.characters.c1?.hp).toBe(0)
     expect(sent.state.characters.c2?.hp).toBe(0)
     expect(sent.state.account.zeny).toBe(state.account.zeny)
   })

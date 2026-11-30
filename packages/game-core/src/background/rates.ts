@@ -107,7 +107,21 @@ export function withoutRates(party: Party): Party {
   const carry = bg.chunk !== null && bg.rates !== null ? carryAt(bg.carry, bg.rates, bg.chunk, bg.chunk.paidToMs, bagScaleOf(bg)) : bg.carry
   // Final review F3: the homunculi's evidence goes with the wipes'.
   const { homunculusEvidence: _thrown, ...kept } = bg
-  return { ...party, background: { ...kept, rates: null, stale: false, chunk: null, carry, anchorMs: null, wipeEvidence: noEvidence() } }
+  // Owner decision O3: the share of time in fights outlives the rates, for the in-fight check of a member leaving.
+  const lastFight = bg.rates !== null ? { share: bg.rates.fightShare, members: Object.keys(bg.rates.expPerHour) } : bg.lastFight
+  const thrown = { ...kept, rates: null, stale: false, chunk: null, carry, anchorMs: null, wipeEvidence: noEvidence() }
+  return { ...party, background: lastFight === undefined ? thrown : { ...thrown, lastFight } }
+}
+
+/**
+ * `withoutRates` for a party sent to another map (owner decision O3): the share of time in fights of the old map's
+ * rates says nothing about the new one, so `lastFight` goes too.
+ */
+export function withoutRatesForNewMap(party: Party): Party {
+  const cleared = withoutRates(party)
+  if (cleared.background?.lastFight === undefined) return cleared
+  const { lastFight: _old, ...background } = cleared.background
+  return { ...cleared, background }
 }
 
 /**

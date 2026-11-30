@@ -239,9 +239,10 @@ describe('setPartyMap', () => {
     expect(play(farming, data, { kind: 'setPartyMap', partyId: 'p1', map: 'prt_fild08' })).toBe(farming)
   })
 
-  it('walks straight from one map to the next, giving up the fight it was in', () => {
-    let state = farmAt(addCharacter(debugGame(), data, KNIGHT).state, data, 'in_sphinx4')
-    while (party(state).encounter === null) state = advance(state, data, 100).state
+  it('walks straight from one map to the next between fights', () => {
+    // Owner decision O2 (2026-11-30): sent away inside a fight it would lose it; looking for a monster it walks on.
+    const state = farmAt(addCharacter(debugGame(), data, KNIGHT).state, data, 'in_sphinx4')
+    expect(party(state)).toMatchObject({ encounter: null, activity: { kind: 'fighting' } })
     const sent = play(deepFreeze(state), data, { kind: 'setPartyMap', partyId: 'p1', map: 'in_sphinx3' })
     expect(party(sent)).toMatchObject({ encounter: null, targetMap: 'in_sphinx3', location: 'in_sphinx4', town: 'moc_ruins' })
     expect(party(sent).activity).toEqual({ kind: 'travelling', route: ['in_sphinx3'], arriveAtMs: state.clockMs + 120_000, to: 'map' })

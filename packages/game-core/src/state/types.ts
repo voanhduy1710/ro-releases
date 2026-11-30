@@ -463,6 +463,14 @@ export type PartyBackground = {
    * which counts as 1.
    */
   bagScale?: number | null
+  /**
+   * Owner decision O3 (2026-11-30): the `fightShare` of the last rates thrown away (`withoutRates`) and the members
+   * they were measured with (the keys of their `expPerHour`), so that a party whose rates a command just dropped
+   * still loses a fight it is in when a member then leaves or it is sent away (account/party-admin.ts
+   * `loseFightOnChange`); only those members were in that fight (a newcomer is not). Only read while the party has no
+   * rates; absent until rates are first thrown away, and in saves from before it.
+   */
+  lastFight?: { share: number; members: CharacterId[] }
 }
 
 /**

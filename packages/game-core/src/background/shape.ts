@@ -126,6 +126,14 @@ export function backgroundProblem(background: unknown, path: string): string | n
   if (!isWholeMsOrNull(background.anchorMs)) return `${path}.anchorMs: expected a whole number or null`
   const scale = background.bagScale
   if (scale !== undefined && scale !== null && (!isNumber(scale) || !(scale > 0) || scale > MAX_BAGS)) return `${path}.bagScale: expected null or a number above 0 and at most ${MAX_BAGS}`
+  const last = background.lastFight
+  if (last !== undefined) {
+    if (!isObject(last) || !isNumber(last.share) || last.share < 0 || last.share > 1) return `${path}.lastFight.share: expected a number from 0 to 1`
+    const members = last.members
+    if (!Array.isArray(members) || members.length > tuning.maxPartyMembers || !members.every((id) => typeof id === 'string')) {
+      return `${path}.lastFight.members: expected at most ${tuning.maxPartyMembers} character ids`
+    }
+  }
   const evidence = background.wipeEvidence
   if (!isObject(evidence) || !['sampledFightMs', 'wipes', 'runOuts', 'runOutWipes'].every((name) => isWholeMs(evidence[name])) || (evidence.runOutWipes as number) > (evidence.runOuts as number)) {
     return `${path}.wipeEvidence: expected whole numbers sampledFightMs, wipes, runOuts and runOutWipes of 0 or more (runOutWipes at most runOuts)`
