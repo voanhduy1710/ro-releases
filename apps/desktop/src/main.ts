@@ -35,8 +35,7 @@ import { createUpdater, type AutoUpdaterLike } from './updater.ts'
 
 const FLUSH_LIMIT_MS = 3000
 
-// The read-only release token, put in by scripts/build.mjs from secrets/update-token.txt at build time ('' when
-// that file is missing). It is in the packaged app only, never in git.
+// Optional read-only token from scripts/build.mjs; public updates work without it.
 declare const __RO_IDLE_UPDATE_TOKEN__: string
 const UPDATE_TOKEN = typeof __RO_IDLE_UPDATE_TOKEN__ === 'string' ? __RO_IDLE_UPDATE_TOKEN__ : ''
 
@@ -167,7 +166,7 @@ async function start(): Promise<void> {
     autoUpdater: () => electronUpdater.autoUpdater as unknown as AutoUpdaterLike,
     token: UPDATE_TOKEN,
     isPackaged: app.isPackaged,
-    feed: { owner: 'voanhduy1710', repo: 'ro-idle-releases' },
+    feed: { owner: 'voanhduy1710', repo: 'ro-releases' },
     // Saves, then lets the coming quit (quitAndInstall's) through at once: no second flush racing the installer.
     flush: async () => {
       await flushPage()

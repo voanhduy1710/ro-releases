@@ -106,7 +106,7 @@ describe('three-file version bump', () => {
   })
 })
 
-describe('update token gate', () => {
+describe('optional update token', () => {
   const completing = (deps) => {
     deps.run = (cmd, args) => {
       deps.calls.push([cmd, ...args].join(' '))
@@ -118,16 +118,13 @@ describe('update token gate', () => {
       return ''
     }
   }
-  it('refuses a missing or empty token before any write or run', () => {
+  it('prepares a public release with a missing or empty token', () => {
     for (const content of [null, '  \n']) {
       const deps = fakeDeps()
       if (content === null) deps.files.delete('/repo/secrets/update-token.txt'); else deps.files.set('/repo/secrets/update-token.txt', content)
-      const writes: string[] = []
-      const write = deps.writeText
-      deps.writeText = (p, t) => { writes.push(p); write(p, t) }
-      expect(() => executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro']), root, node, feed, paths, deps })).toThrow('secrets/update-token.txt is missing')
-      expect(writes).toEqual([])
-      expect(deps.calls).toEqual(['git status --porcelain'])
+      completing(deps)
+      expect(() => executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro']), root, node, feed, paths, deps })).not.toThrow()
+      expect(deps.calls.some(c => c.endsWith('build-android.mjs'))).toBe(true)
     }
   })
   it('--no-update-token proceeds and passes the flag to build-android; a token passes none', () => {
@@ -142,7 +139,7 @@ describe('update token gate', () => {
   it('the dry run reports the token status without failing', () => {
     const deps = fakeDeps(); deps.files.delete('/repo/secrets/update-token.txt')
     executeRelease({ options: parseArgs(['0.2.0', '--dry-run']), root, node, feed, paths, deps })
-    expect(deps.calls.join('\n')).toContain('MISSING (a real run would refuse')
+    expect(deps.calls.join('\n')).toContain('absent (public updates need no token)')
   })
 })
 

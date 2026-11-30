@@ -7,7 +7,7 @@
 - ✅ L12: importer retains yes/no/default and duplicate shop flags; prices compared after eligible discounts (reference src/map/npc.cpp:2875,4092-4098,4251-4258); importer + Discount/Compulsion/order tests pass
 - ✅ L13: 403 remaining=0 and 429 report rate limits with retry advice and unauthenticated 60/hour limit; ordinary 401/403 retain token error; 9 tests pass
 - ✅ L-11: optional unlockedSkills keeps earned fourth-skill access through intimacy loss, feeding, evolution, learning, level-up and sacrifice; no-points unlock + v4 old/new save + malformed-field tests pass (15 skill-tree tests); old saves derive current eligibility, cannot recover unrecorded past intimacy
-- Public releases (owner 2026-11-30): migrate feeds/targets to voanhduy1710/ro-releases, allow tokenless updates/builds, refresh docs and remove docs/ai-test-prompt.md
+- ✅ Public release code (owner 2026-11-30): feeds/targets now voanhduy1710/ro-releases, private:false; tokenless startup/check/download + release preparation; optional auth only when present; 86 updater/release tests pass; documentation update follows
 
 ## 2026-11-30 — owner L3 answers: joining a fighting party no longer loses its fight (Sonnet worker)
 

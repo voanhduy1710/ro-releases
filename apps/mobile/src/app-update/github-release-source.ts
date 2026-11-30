@@ -8,7 +8,7 @@ const positiveInt = (value: unknown): value is number => typeof value === 'numbe
 export function createGithubReleaseSource(fetchImpl: Fetch, config: ReleaseConfig): UpdateSource {
   return {
     async check(installed, signal) {
-      if (!config.owner || !config.repo || !config.token) throw new Error('updates are not configured for this build')
+      if (!config.owner || !config.repo) throw new Error('updates are not configured for this build')
       let response: Response
       try {
         response = await fetchImpl(`${releaseApi(config)}?per_page=10`, { headers: githubHeaders(config.token), signal })
@@ -18,7 +18,7 @@ export function createGithubReleaseSource(fetchImpl: Fetch, config: ReleaseConfi
       if (response.status === 429 || (response.status === 403 && response.headers.get('x-ratelimit-remaining') === '0')) {
         throw new Error('GitHub update rate limit reached; try again later. Unauthenticated checks are limited to 60 requests per hour.')
       }
-      if (response.status === 401 || response.status === 403) throw new Error('token rejected')
+      if (response.status === 401 || response.status === 403) throw new Error(config.token ? 'token rejected' : 'GitHub update access denied; try again later')
       if (!response.ok) throw new Error(`server returned HTTP ${response.status}`)
       const rows: unknown = await response.json().catch(() => null)
       if (!Array.isArray(rows)) throw new Error('invalid release response')

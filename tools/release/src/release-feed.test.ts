@@ -8,14 +8,10 @@ import { releaseFeed } from '../shared.mjs'
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const require = createRequire(import.meta.url)
 
-/**
- * Review M1: the update token baked into the APK and the exe can be read out of them, so it may only read a
- * repository that holds releases and nothing else. Every place that names the feed must name that one.
- */
-describe('release feed: one releases-only repository everywhere', () => {
-  it('is not the source repository', () => {
-    expect(releaseFeed).toEqual({ owner: 'voanhduy1710', repo: 'ro-idle-releases' })
-    expect(releaseFeed.repo).not.toBe('ro-mobile-game')
+/** Owner decision 2026-11-30: all feeds and publication use the public ro-releases repository. */
+describe('release feed: one public repository everywhere', () => {
+  it('uses the owner-approved public repository', () => {
+    expect(releaseFeed).toEqual({ owner: 'voanhduy1710', repo: 'ro-releases' })
   })
 
   it('the APK (app.config.js), the exe updater (main.ts) and electron-builder publish name it', () => {
@@ -25,7 +21,8 @@ describe('release feed: one releases-only repository everywhere', () => {
     const app = configureApp({ extra: {} }, { readToken: () => '', env: {} })
     expect({ owner: app.extra.updateOwner, repo: app.extra.updateRepo }).toEqual(releaseFeed)
 
-    const builder = require('../../../apps/desktop/electron-builder.config.cjs') as { publish: { owner: string; repo: string } }
+    const builder = require('../../../apps/desktop/electron-builder.config.cjs') as { publish: { owner: string; repo: string; private: boolean } }
+    expect(builder.publish.private).toBe(false)
     expect({ owner: builder.publish.owner, repo: builder.publish.repo }).toEqual(releaseFeed)
 
     const main = readFileSync(new URL('../../../apps/desktop/src/main.ts', import.meta.url), 'utf8')

@@ -31,7 +31,7 @@ export function useUpdateSnapshot() {
 /** Mounted once; unconfigured development builds stay quiet until the player asks to check. */
 export function useAppUpdate(): void {
   useEffect(() => {
-    if (!releaseConfig.token) return
+    if (!releaseConfig.owner || !releaseConfig.repo) return
     void updateChecker.start()
     const subscription = AppState.addEventListener('change', (state) => { if (state === 'active') void updateChecker.foreground() })
     return () => subscription.remove()

@@ -5,7 +5,7 @@
 // `electron` stays external in both. main.js also carries electron-updater (CommonJS, bundled in: the packaged app
 // has no node_modules), so it gets a `require` made with createRequire for that code's own require calls.
 // The update token: secrets/update-token.txt (git-ignored) at the repo root, read now and written into main.js;
-// without the file the build has no token and its updater stays off ("no update token in this build").
+// without the file the public updater still works.
 // Devtools: a packaged exe refuses --remote-debugging-port and other devtools switches (src/devtools-guard.ts)
 // unless this build runs with RO_IDLE_ALLOW_DEVTOOLS=1, which puts __RO_IDLE_ALLOW_DEVTOOLS__ = true into main.js.
 // Usage: node scripts/build.mjs [--outdir=<folder>]   (default: dist)

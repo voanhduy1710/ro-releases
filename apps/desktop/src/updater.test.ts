@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { DesktopUpdateState } from './bridge-types.ts'
-import { createUpdater, NO_TOKEN_MESSAGE, NOT_PACKAGED_MESSAGE, UPDATE_CHECK_EVERY_MS, type AutoUpdaterLike } from './updater.ts'
+import { createUpdater, NOT_PACKAGED_MESSAGE, UPDATE_CHECK_EVERY_MS, type AutoUpdaterLike } from './updater.ts'
 
 /** electron-updater's autoUpdater, in memory: the test decides what each call does. */
 function fakeAutoUpdater() {
   const listeners = new Map<string, ((...args: never[]) => void)[]>()
   const calls: string[] = []
   const fake = {
+    requestHeaders: null as Record<string, string> | null,
     autoDownload: true,
     autoInstallOnAppQuit: true,
     feed: null as Record<string, unknown> | null,
@@ -52,7 +53,7 @@ function rig(options: { token?: string; isPackaged?: boolean } = {}) {
     },
     token: options.token ?? 'github_pat_test',
     isPackaged: options.isPackaged ?? true,
-    feed: { owner: 'voanhduy1710', repo: 'ro-idle-releases' },
+    feed: { owner: 'voanhduy1710', repo: 'ro-releases' },
     flush: async () => {
       order.push('flush')
     },
@@ -68,11 +69,12 @@ function rig(options: { token?: string; isPackaged?: boolean } = {}) {
 }
 
 describe('updater (electron-updater, stage 7 Task 3)', () => {
-  it('uses the private GitHub feed with the baked-in token and never downloads by itself', async () => {
+  it('uses the public GitHub feed with an optional token and never downloads by itself', async () => {
     const { auto, updater } = rig()
     await updater.check()
     expect(auto.autoDownload).toBe(false)
-    expect(auto.feed).toEqual({ provider: 'github', owner: 'voanhduy1710', repo: 'ro-idle-releases', private: true, token: 'github_pat_test' })
+    expect(auto.feed).toEqual({ provider: 'github', owner: 'voanhduy1710', repo: 'ro-releases', private: false })
+    expect(auto.requestHeaders).toEqual({ Authorization: 'Bearer github_pat_test' })
   })
 
   it('update-available → available with the version and notes', async () => {
@@ -134,15 +136,16 @@ describe('updater (electron-updater, stage 7 Task 3)', () => {
     expect(intervals.map((interval) => interval.ms)).toEqual([UPDATE_CHECK_EVERY_MS])
   })
 
-  it('with no token: failed "no update token in this build" and nothing else happens', async () => {
-    const { updater, intervals, sent, made } = rig({ token: '' })
-    expect(updater.state()).toEqual({ kind: 'failed', message: NO_TOKEN_MESSAGE })
+  it('checks the public feed without a token and starts periodic checks', async () => {
+    const { updater, intervals, auto, made } = rig({ token: '' })
+    auto.onCheck = async () => auto.emit('update-not-available', {})
+    expect(updater.state()).toEqual({ kind: 'idle' })
     updater.start()
-    expect(await updater.check()).toEqual({ kind: 'failed', message: 'no update token in this build' })
-    await expect(updater.install()).rejects.toThrow(NO_TOKEN_MESSAGE)
-    expect(made()).toBe(0)
-    expect(intervals).toEqual([])
-    expect(sent).toEqual([])
+    expect(await updater.check()).toEqual({ kind: 'current' })
+    expect(auto.feed).toEqual({ provider: 'github', owner: 'voanhduy1710', repo: 'ro-releases', private: false })
+    expect(made()).toBe(1)
+    expect(auto.requestHeaders).toBeNull()
+    expect(intervals).toHaveLength(1)
   })
 
   it('not packaged (development): says so and touches nothing', async () => {

@@ -6,14 +6,14 @@ describe('release configuration', () => {
   it('includes a trimmed updater token in native build extras, retaining other extras', () => {
     const { configureApp } = require('../app.config.js')
     const config = configureApp({ extra: { existing: 1 } }, { readToken: () => '  test-token\n', env: {} })
-    expect(config.extra).toMatchObject({ existing: 1, updateToken: 'test-token', updateOwner: 'voanhduy1710', updateRepo: 'ro-idle-releases' })
+    expect(config.extra).toMatchObject({ existing: 1, updateToken: 'test-token', updateOwner: 'voanhduy1710', updateRepo: 'ro-releases' })
   })
-  it('allows an unconfigured development build but refuses a required release without a token', () => {
+  it('allows development and release builds without a token', () => {
     const { configureApp } = require('../app.config.js')
     expect(configureApp({}, { readToken: () => '', env: {} }).extra.updateToken).toBe('')
-    expect(() => configureApp({}, { readToken: () => '', env: { ROIDLE_REQUIRE_RELEASE: 'true' } })).toThrow('token')
+    expect(configureApp({}, { readToken: () => '', env: { ROIDLE_REQUIRE_RELEASE: 'true' } }).extra.updateToken).toBe('')
   })
-  it('lets a release build go without a token only when explicitly allowed', () => {
+  it('retains compatibility with the old no-token opt-out', () => {
     const { configureApp } = require('../app.config.js')
     const config = configureApp({}, { readToken: () => '', env: { ROIDLE_REQUIRE_RELEASE: 'true', ROIDLE_ALLOW_NO_UPDATE_TOKEN: 'true' } })
     expect(config.extra.updateToken).toBe('')

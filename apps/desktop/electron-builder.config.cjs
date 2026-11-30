@@ -45,7 +45,6 @@ module.exports = {
     // The save lives in %APPDATA%\RO Idle\save: uninstalling must never delete it.
     deleteAppDataOnUninstall: false
   },
-  // The releases-only repository (no code, review M1); the exe reads it with the read-only token baked in by
-  // scripts/build.mjs, which can be read out of the exe, so it must reach nothing else.
-  publish: { provider: 'github', owner: 'voanhduy1710', repo: 'ro-idle-releases', private: true, releaseType: 'release' }
+  // Public release feed; installed apps need no read token.
+  publish: { provider: 'github', owner: 'voanhduy1710', repo: 'ro-releases', private: false, releaseType: 'release' }
 }

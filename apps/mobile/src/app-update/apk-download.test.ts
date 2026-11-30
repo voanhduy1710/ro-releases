@@ -3,11 +3,11 @@ import { createApkDownloader, type DownloadDeps } from './download-engine.ts'
 import { installUpdate } from './install-update.ts'
 
 const update = { kind: 'available', version: '0.2.0', assetId: 42, sizeBytes: 100, notes: '' } as const
-function rig(options: { status?: number; size?: number; fail?: boolean } = {}) {
+function rig(options: { status?: number; size?: number; fail?: boolean; token?: string } = {}) {
   const calls: { url: string; headers: Record<string, string> }[] = []
   const removed: string[] = []
   const deps: DownloadDeps = {
-    config: { owner: 'owner', repo: 'private', token: 'test-token' }, cacheUri: 'file:///cache/',
+    config: { owner: 'owner', repo: 'private', token: options.token ?? 'test-token' }, cacheUri: 'file:///cache/',
     download: async (url, path, headers, progress) => {
       calls.push({ url, headers })
       if (options.fail) throw new Error('network failure')
@@ -22,6 +22,11 @@ function rig(options: { status?: number; size?: number; fail?: boolean } = {}) {
 }
 
 describe('APK download', () => {
+  it('downloads a public asset without an Authorization header', async () => {
+    const r = rig({ token: '' })
+    await expect(r.download(update, () => {})).resolves.toBe('file:///cache/ro-idle-0.2.0.apk')
+    expect(r.calls[0]?.headers).not.toHaveProperty('Authorization')
+  })
   it('downloads an authenticated asset and verifies its byte count', async () => {
     const r = rig()
     const progress: number[] = []

@@ -34,9 +34,9 @@ describe('the web build’s update checker (fed by the exe’s updater)', () => 
 
   it('with no offer, a failure is a failed check', async () => {
     const { fake, updates } = rig()
-    fake.setCheckResult({ kind: 'failed', message: 'no update token in this build' })
+    fake.setCheckResult({ kind: 'failed', message: 'network unavailable' })
     await updates.checkNow()
-    expect(updates.getSnapshot()).toMatchObject({ outcome: 'failed', offered: false, update: null, message: 'Update check failed: no update token in this build' })
+    expect(updates.getSnapshot()).toMatchObject({ outcome: 'failed', offered: false, update: null, message: 'Update check failed: network unavailable' })
   })
 
   it('install after a failure checks again first, and gives up with the reason when nothing is there', async () => {

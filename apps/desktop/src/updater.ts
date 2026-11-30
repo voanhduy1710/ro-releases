@@ -2,11 +2,11 @@ import type { DesktopUpdateState } from './bridge-types.ts'
 
 /** How often the exe looks for a new release while it runs (stage 7 plan, Task 3). */
 export const UPDATE_CHECK_EVERY_MS = 6 * 60 * 60 * 1000
-export const NO_TOKEN_MESSAGE = 'no update token in this build'
 export const NOT_PACKAGED_MESSAGE = 'updates are checked only by the installed exe'
 
 /** The part of electron-updater's `autoUpdater` used here (a fake in tests). */
 export interface AutoUpdaterLike {
+  requestHeaders?: Record<string, string> | null
   autoDownload: boolean
   autoInstallOnAppQuit: boolean
   setFeedURL(options: Record<string, unknown>): void
@@ -57,12 +57,11 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
 
 /**
  * The exe's self-update (stage 7 Task 3) over electron-updater: nothing is downloaded until the player says so
- * (`autoDownload: false`), the feed is the private GitHub repository with the token baked in at build time, and
- * every failure becomes a `failed` state with one line, never a thrown error. A build without a token does
- * nothing at all: its state is `failed: "no update token in this build"`.
+ * (`autoDownload: false`), the feed is public GitHub, and every failure becomes a `failed` state with one line.
+ * A read token is optional.
  */
 export function createUpdater(deps: UpdaterDeps): Updater {
-  const blocked = deps.token === '' ? NO_TOKEN_MESSAGE : !deps.isPackaged ? NOT_PACKAGED_MESSAGE : null
+  const blocked = !deps.isPackaged ? NOT_PACKAGED_MESSAGE : null
   let state: DesktopUpdateState = blocked === null ? { kind: 'idle' } : { kind: 'failed', message: blocked }
   let checking: Promise<DesktopUpdateState> | null = null
   let started = false
@@ -78,7 +77,10 @@ export function createUpdater(deps: UpdaterDeps): Updater {
     const made = deps.autoUpdater()
     made.autoDownload = false
     made.autoInstallOnAppQuit = false
-    made.setFeedURL({ provider: 'github', owner: deps.feed.owner, repo: deps.feed.repo, private: true, token: deps.token })
+    // electron-updater chooses PrivateGitHubProvider whenever feed.token is present, even with private:false.
+    // Keep its public provider and pass optional authentication through request headers instead.
+    if (deps.token) made.requestHeaders = { Authorization: `Bearer ${deps.token}` }
+    made.setFeedURL({ provider: 'github', owner: deps.feed.owner, repo: deps.feed.repo, private: false })
     made.on('checking-for-update', () => set({ kind: 'checking' }))
     made.on('update-available', (info: { version?: unknown; releaseNotes?: unknown }) =>
       set({ kind: 'available', version: String(info?.version ?? ''), notes: notesText(info?.releaseNotes) })

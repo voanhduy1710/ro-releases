@@ -30,7 +30,7 @@ try {
     run('pnpm', ['typecheck'])
     run('pnpm', ['test'])
     run(process.execPath, [path.join(root, 'tools/release/build-android.mjs')])
-    // Published to the releases-only repository (the source tag was checked above; that repository has no code).
+    // Published to the public repository named by releaseFeed (the source tag was checked above).
     if (publish) run('gh', ['release', 'create', `v${version}`, apk, '--repo', `${releaseFeed.owner}/${releaseFeed.repo}`, '--title', `v${version}`, '--notes-file', path.resolve(root, notesFile)])
     else console.log('APK prepared. Commit the version, tag and push it yourself when ready; publication needs --publish --notes-file. This script never pushes.')
   }

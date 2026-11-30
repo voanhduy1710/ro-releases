@@ -3,14 +3,13 @@ const path = require('node:path')
 
 function configureApp(config, { readToken, env }) {
   const token = readToken().trim()
-  if (env.ROIDLE_REQUIRE_RELEASE === 'true' && env.ROIDLE_ALLOW_NO_UPDATE_TOKEN !== 'true' && !token) throw new Error('Release build requires secrets/update-token.txt with a read-only release token (or ROIDLE_ALLOW_NO_UPDATE_TOKEN=true for a build that cannot self-update)')
   return {
     ...config,
     extra: {
       ...config.extra,
       updateOwner: env.ROIDLE_UPDATE_OWNER || 'voanhduy1710',
-      updateRepo: env.ROIDLE_UPDATE_REPO || 'ro-idle-releases',
-      // Web exports have no APK installer and must not expose the private repository's token.
+      updateRepo: env.ROIDLE_UPDATE_REPO || 'ro-releases',
+      // Optional credentials stay out of web exports; public updates need no token.
       updateToken: env.ROIDLE_WEB_BUILD === 'true' ? '' : token
     }
   }

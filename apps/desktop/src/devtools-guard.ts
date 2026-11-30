@@ -2,8 +2,8 @@
  * Devtools switches in the packaged exe. Chromium and Node read these from the command line on their own; anyone who
  * can start the exe could otherwise attach a debugger to the game and change it or its save while it runs. The fuses
  * turn Node's --inspect off; this covers Chromium's remote debugging and devtools switches. It does not hide the
- * update token: that sits in app.asar and can be read out of it, which is why the token reaches only the
- * releases-only repository (docs/owner-setup-checklist.md section 2).
+ * optional update token: that sits in app.asar and can be read out of it. Public updates need no token
+ * (docs/owner-setup-checklist.md section 2).
  *
  * A packaged build honours none of them unless it was built with RO_IDLE_ALLOW_DEVTOOLS=1 (scripts/build.mjs puts
  * that into main.js as __RO_IDLE_ALLOW_DEVTOOLS__). An unpackaged run (`pnpm --filter @ro-idle/desktop start`) is
