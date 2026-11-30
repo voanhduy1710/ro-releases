@@ -5,7 +5,7 @@
 - ✅ L7: pending companion skill delay saved/copied on combatant, consumed after scheduling attacks; 38 save-field + 46 companion skill tests pass; deterministic whole/sliced fights unchanged, no pins changed
 - ✅ L9: removed global upkeep counter; caller-owned diagnostics threaded through advance; isolation + identical-state test passes, upkeep 13 passed / 1 bench skipped
 - ✅ L12: importer retains yes/no/default and duplicate shop flags; prices compared after eligible discounts (reference src/map/npc.cpp:2875,4092-4098,4251-4258); importer + Discount/Compulsion/order tests pass
-- L13: distinguish rate limits (403 remaining=0 / 429) from rejected tokens
+- ✅ L13: 403 remaining=0 and 429 report rate limits with retry advice and unauthenticated 60/hour limit; ordinary 401/403 retain token error; 9 tests pass
 - L-11: retain earned homunculus skill unlocks; optional saved field, v4 migration coverage
 
 ## 2026-11-30 — owner L3 answers: joining a fighting party no longer loses its fight (Sonnet worker)

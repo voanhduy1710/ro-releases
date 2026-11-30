@@ -15,6 +15,9 @@ export function createGithubReleaseSource(fetchImpl: Fetch, config: ReleaseConfi
       } catch {
         throw new Error('network unavailable')
       }
+      if (response.status === 429 || (response.status === 403 && response.headers.get('x-ratelimit-remaining') === '0')) {
+        throw new Error('GitHub update rate limit reached; try again later. Unauthenticated checks are limited to 60 requests per hour.')
+      }
       if (response.status === 401 || response.status === 403) throw new Error('token rejected')
       if (!response.ok) throw new Error(`server returned HTTP ${response.status}`)
       const rows: unknown = await response.json().catch(() => null)

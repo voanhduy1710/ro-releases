@@ -32,9 +32,20 @@ describe('GitHub release source', () => {
     expect(await source.check('0.1.0', signal())).toMatchObject({ version: '0.10.0' })
   })
 
-  it('reports token rejection without including the token or response body', async () => {
-    const source = createGithubReleaseSource(async () => new Response('secret response', { status: 401 }), config)
+  it.each([401, 403])('reports token rejection without including the token or response body (HTTP %s)', async (status) => {
+    const source = createGithubReleaseSource(async () => new Response('secret response', { status }), config)
     await expect(source.check('0.1.0', signal())).rejects.toThrow('token rejected')
+  })
+
+  it.each([403, 429])('reports rate limiting clearly (HTTP %s)', async status => {
+    const source = createGithubReleaseSource(async () => new Response('secret response', { status, headers: { 'x-ratelimit-remaining': '0' } }), config)
+    await expect(source.check('0.1.0', signal())).rejects.toThrow('rate limit reached')
+    await expect(source.check('0.1.0', signal())).rejects.toThrow('60 requests per hour')
+  })
+
+  it('recognizes 429 without rate-limit headers', async () => {
+    const source = createGithubReleaseSource(async () => new Response(null, { status: 429 }), config)
+    await expect(source.check('0.1.0', signal())).rejects.toThrow('rate limit reached')
   })
 
   it('does not make a request without configuration', async () => {
