@@ -156,6 +156,25 @@ export function fightsLostBy(state: GameState, characterId: string, targetPartyI
   return partiesFightRisk(state, [from])
 }
 
+/**
+ * The fight lost if `party` is sent to `map` (null: home) by `setPartyMap` or `huntBoss`: its own, when it is in one and
+ * the order changes where it goes. Nothing is lost when it already farms (or travels to) that map.
+ */
+export function sendLosesFight(party: Party | undefined, map: string | null): FightRisk {
+  const risk: FightRisk = { sure: [], maybe: [] }
+  if (party === undefined || party.targetMap === map) return risk
+  const kind = fightRiskOf(party)
+  if (kind !== null) risk[kind].push(party.name)
+  return risk
+}
+
+/** The fight lost if `party` calls off its boss hunt: it goes back to its old map, so nothing is lost when it is there. */
+export function cancelHuntLosesFight(party: Party | undefined): FightRisk {
+  const order = party?.bossOrder ?? null
+  if (party === undefined || order === null) return { sure: [], maybe: [] }
+  return sendLosesFight(party, order.thenMap)
+}
+
 /** The warning for a change (`what`: "Moving Ann", "Deleting Ann", ...); '' when no fight is at risk. */
 export function lossText(what: string, risk: FightRisk): string {
   const { sure, maybe } = risk

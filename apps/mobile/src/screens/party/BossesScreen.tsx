@@ -10,6 +10,8 @@ import { Text } from '../../ui/Text.tsx'
 import { Window } from '../../ui/Window.tsx'
 import { colors, minTouch } from '../../ui/theme.ts'
 import { bossRows, partyChoices, type BossRow } from './bosses-view.ts'
+import { cancelHuntLosesFight, sendLosesFight } from './party-rows.ts'
+import { useSendConfirm } from './SendConfirm.tsx'
 
 type Note = { text: string; good: boolean }
 
@@ -99,61 +101,80 @@ function HuntPopup({ row, note, onSend, onClose }: { row: BossRow; note: Note | 
   const [partyId, setPartyId] = useState<PartyId | null>(row.hunt?.partyId ?? choices[0]?.key ?? null)
   const [auto, setAuto] = useState(row.hunt?.auto ?? false)
   const hunting = row.hunt !== null
+  const confirm = useSendConfirm()
 
   return (
-    <Popup
-      visible
-      title={`Hunt ${row.name}`}
-      onRequestClose={onClose}
-      buttons={[
-        { label: 'Close', onPress: onClose },
-        ...(hunting && row.hunt !== null
-          ? [{ label: 'Cancel hunt', onPress: () => onSend({ kind: 'cancelBossHunt', partyId: row.hunt!.partyId }, `${row.hunt!.partyName} called off the hunt.`) }]
-          : []),
-        {
-          label: 'Send party',
-          disabled: partyId === null,
-          onPress: () => {
-            if (partyId === null) return
-            const name = choices.find((one) => one.key === partyId)?.label ?? partyId
-            onSend({ kind: 'huntBoss', partyId, key: row.key, auto }, `${name} is on its way to ${row.name}.`)
+    <>
+      {confirm.popup}
+      <Popup
+        visible
+        title={`Hunt ${row.name}`}
+        onRequestClose={onClose}
+        buttons={[
+          { label: 'Close', onPress: onClose },
+          ...(hunting && row.hunt !== null
+            ? [
+                {
+                  label: 'Cancel hunt',
+                  onPress: () => {
+                    const hunter = row.hunt!
+                    const party = gameStore.getState().state.parties[hunter.partyId]
+                    confirm.ask(`Calling off the hunt of ${hunter.partyName}`, cancelHuntLosesFight(party), () =>
+                      onSend({ kind: 'cancelBossHunt', partyId: hunter.partyId }, `${hunter.partyName} called off the hunt.`)
+                    )
+                  }
+                }
+              ]
+            : []),
+          {
+            label: 'Send party',
+            disabled: partyId === null,
+            onPress: () => {
+              if (partyId === null) return
+              const name = choices.find((one) => one.key === partyId)?.label ?? partyId
+              const party = gameStore.getState().state.parties[partyId]
+              const bossMap = row.key.slice(0, row.key.indexOf(':'))
+              confirm.ask(`Sending ${name} to hunt ${row.name}`, sendLosesFight(party, bossMap), () =>
+                onSend({ kind: 'huntBoss', partyId, key: row.key, auto }, `${name} is on its way to ${row.name}.`)
+              )
+            }
           }
-        }
-      ]}
-    >
-      <View style={{ gap: 6 }}>
-        <Text kind="small" tone="muted">
-          {`${row.mapText} · ${row.statusText} · MVP exp ${row.mvpExp.toLocaleString('en-US')}`}
-        </Text>
-        {hunting ? <Text kind="label">{`Hunted now by ${row.hunt!.partyName}${row.hunt!.auto ? ', staying for every respawn' : ''}.`}</Text> : null}
-        <Text kind="label" tone="muted">
-          Party
-        </Text>
-        {choices.length === 0 ? (
-          <Text tone="muted">The account has no party yet.</Text>
-        ) : (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
-            {choices.map((one) => (
-              <Button key={one.key} label={one.label} minWidth={64} selected={one.key === partyId} onPress={() => setPartyId(one.key)} testID={`hunt-party-${one.key}`} />
-            ))}
-          </View>
-        )}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: minTouch }}>
-          <View style={{ flex: 1 }}>
-            <Text kind="heading">Stay for every respawn</Text>
-            <Text kind="small" tone="muted">
-              Off: the party goes back to its map after the kill.
-            </Text>
-          </View>
-          <Switch value={auto} onValueChange={setAuto} accessibilityLabel="Stay for every respawn" trackColor={{ false: '#c4cce4', true: colors.accent }} />
-        </View>
-        {note !== null ? (
-          <Text kind="label" tone={note.good ? 'good' : 'bad'}>
-            {note.text}
+        ]}
+      >
+        <View style={{ gap: 6 }}>
+          <Text kind="small" tone="muted">
+            {`${row.mapText} · ${row.statusText} · MVP exp ${row.mvpExp.toLocaleString('en-US')}`}
           </Text>
-        ) : null}
-      </View>
-    </Popup>
+          {hunting ? <Text kind="label">{`Hunted now by ${row.hunt!.partyName}${row.hunt!.auto ? ', staying for every respawn' : ''}.`}</Text> : null}
+          <Text kind="label" tone="muted">
+            Party
+          </Text>
+          {choices.length === 0 ? (
+            <Text tone="muted">The account has no party yet.</Text>
+          ) : (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+              {choices.map((one) => (
+                <Button key={one.key} label={one.label} minWidth={64} selected={one.key === partyId} onPress={() => setPartyId(one.key)} testID={`hunt-party-${one.key}`} />
+              ))}
+            </View>
+          )}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: minTouch }}>
+            <View style={{ flex: 1 }}>
+              <Text kind="heading">Stay for every respawn</Text>
+              <Text kind="small" tone="muted">
+                Off: the party goes back to its map after the kill.
+              </Text>
+            </View>
+            <Switch value={auto} onValueChange={setAuto} accessibilityLabel="Stay for every respawn" trackColor={{ false: '#c4cce4', true: colors.accent }} />
+          </View>
+          {note !== null ? (
+            <Text kind="label" tone={note.good ? 'good' : 'bad'}>
+              {note.text}
+            </Text>
+          ) : null}
+        </View>
+      </Popup>
+    </>
   )
 }
 

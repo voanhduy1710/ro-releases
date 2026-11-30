@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Command } from '@ro-idle/game-core'
+import { emptyBackground, type Command } from '@ro-idle/game-core'
 import type { StoreApi } from 'zustand/vanilla'
 import type { GameStore } from '../../store/game-store.ts'
 
@@ -83,6 +83,24 @@ describe('Bosses screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel hunt' }))
     expect(runtime.commands[1]).toEqual({ kind: 'cancelBossHunt', partyId: 'p1' })
     expect(store().state.parties.p1?.bossOrder ?? null).toBeNull()
+  })
+
+  it('asks before sending a party that is in a fight to a boss, and sends only on confirm', () => {
+    const before = store().state
+    const p1 = before.parties.p1!
+    store().replaceState({ ...before, parties: { ...before.parties, p1: { ...p1, targetMap: 'prt_fild08', activity: { kind: 'fighting', nextEncounterAtMs: null }, background: emptyBackground(7), encounter: null } } })
+    render(<BossesScreen />)
+    fireEvent.click(screen.getByTestId(`open-${BAPHOMET}`))
+    fireEvent.click(screen.getByRole('button', { name: 'Send party' }))
+    expect(screen.getByText('Lose the fight?')).toBeTruthy()
+    expect(screen.getByText(/loses it/).textContent).toContain('sending Hunter to hunt Baphomet')
+    expect(runtime.commands).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(runtime.commands).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Send party' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(runtime.commands).toHaveLength(1)
+    expect(runtime.commands[0]).toMatchObject({ kind: 'huntBoss', partyId: 'p1' })
   })
 
   it('shows the engine refusal in its own words', () => {

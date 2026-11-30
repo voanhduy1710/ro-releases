@@ -1,7 +1,7 @@
 import { applyCommand, createNewGame, emptyBackground, type Command, type GameState } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
-import { characterIds, fightRiskOf, fightsLostBy, holdText, lossText, partyRows, pickRows } from './party-rows.ts'
+import { cancelHuntLosesFight, characterIds, fightRiskOf, sendLosesFight, fightsLostBy, holdText, lossText, partyRows, pickRows } from './party-rows.ts'
 
 const data = getGameData()
 const name = (map: string): string => `Name of ${map} (${map})`
@@ -63,6 +63,28 @@ describe('fight risk of a membership change', () => {
     expect(fightsLostBy(state, 'c2', 'p1')).toEqual({ sure: [], maybe: [state.parties.p2!.name] })
     expect(fightsLostBy(state, 'c2', 'p2')).toEqual({ sure: [], maybe: [] })
     expect(fightsLostBy(withParty('p2', fighting(5_000)), 'c1', 'p2')).toEqual({ sure: [], maybe: [] })
+  })
+
+  it('sendLosesFight: a party in a fight sent elsewhere or home loses it; a no-op or a party not in a fight loses nothing', () => {
+    const none = { sure: [], maybe: [] }
+    const farming = withParty('p1', { ...fighting(null), targetMap: 'prt_fild08' }).parties.p1!
+    const name = farming.name
+    expect(sendLosesFight(farming, 'prt_fild07')).toEqual({ sure: [], maybe: [name] })
+    expect(sendLosesFight(farming, null)).toEqual({ sure: [], maybe: [name] })
+    expect(sendLosesFight(farming, 'prt_fild08')).toEqual(none)
+    const encounter = { monsters: [] } as unknown as NonNullable<GameState['parties']['p1']>['encounter']
+    expect(sendLosesFight({ ...farming, encounter }, 'prt_fild07')).toEqual({ sure: [name], maybe: [] })
+    expect(sendLosesFight({ ...farming, ...fighting(5_000) } as typeof farming, 'prt_fild07')).toEqual(none)
+    expect(sendLosesFight(undefined, 'prt_fild07')).toEqual(none)
+    expect(lossText(`Sending ${name} to Prontera`, sendLosesFight(farming, 'prt_fild07'))).toContain(`sending ${name} to Prontera loses it`)
+    expect(lossText(`Sending ${name} to Prontera`, sendLosesFight(farming, 'prt_fild08'))).toBe('')
+  })
+
+  it('cancelHuntLosesFight: loses the fight only when the hunt moves the party back', () => {
+    const farming = withParty('p1', { ...fighting(null), targetMap: 'prt_maze03', bossOrder: { key: 'prt_maze03:1039', thenMap: 'prt_fild08', auto: false } }).parties.p1!
+    expect(cancelHuntLosesFight(farming)).toEqual({ sure: [], maybe: [farming.name] })
+    expect(cancelHuntLosesFight({ ...farming, targetMap: 'prt_fild08' })).toEqual({ sure: [], maybe: [] })
+    expect(cancelHuntLosesFight({ ...farming, bossOrder: null })).toEqual({ sure: [], maybe: [] })
   })
 
   it('lossText covers none, sure, maybe (is / are) and both', () => {
