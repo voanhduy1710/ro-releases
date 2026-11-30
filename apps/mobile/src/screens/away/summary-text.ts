@@ -80,8 +80,9 @@ function homunculusRows(party: PartySummary, state: GameState): AwayHomunculusRo
   for (const [characterId, exp] of Object.entries(party.homunculusExp ?? {}).sort(([a], [b]) => a.localeCompare(b))) {
     if (!(exp > 0)) continue
     const levels = party.homunculusLevels?.[characterId] ?? 0
-    const name = state.characters[characterId]?.homunculus?.name ?? 'Homunculus'
-    rows.push({ characterId, name, exp, levels, text: `Homunculus ${name}: +${count(exp)} exp${levels > 0 ? ` (+${plural(levels, 'level', 'levels')})` : ''}` })
+    const own = state.characters[characterId]?.homunculus?.name
+    const name = own ?? 'Homunculus'
+    rows.push({ characterId, name, exp, levels, text: `${own === undefined ? 'Homunculus' : `Homunculus ${own}`}: +${count(exp)} exp${levels > 0 ? ` (+${plural(levels, 'level', 'levels')})` : ''}` })
   }
   return rows
 }

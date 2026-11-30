@@ -293,6 +293,18 @@ describe('homunculus by rates: review of 194ac10', () => {
     expect(backgroundProblem({ ...bg, chunk: { ...chunk, homunculusDeath: null } }, 'bg')).toContain('homunculusDeath')
   })
 
+  it('the summary counts only the exp used up to level 99 when a catch-up reaches it (the rest is dropped)', () => {
+    const start = knightWithLif()
+    const table = data.homunculus.expTable.exp
+    const near = { ...start.characters.c1!.homunculus!, level: 98, exp: Math.max(0, (table[97] ?? 0) - 50) }
+    const from = withCharacter(start, 'c1', { homunculus: near })
+    const { state, summary } = catchUp(from, data, 2 * HOUR)
+    expect(state.characters.c1?.homunculus?.level).toBe(99)
+    const gained = homTotal(state.characters.c1) - homTotal(from.characters.c1)
+    expect(summary.parties.p1?.homunculusExp?.c1).toBeCloseTo(gained, 6)
+    expect(summary.parties.p1?.homunculusLevels?.c1).toBe(1)
+  })
+
   it('item 8: a homunculus at level 99 gains nothing by rates (its exp stays 0)', () => {
     const start = knightWithLif()
     const top = { ...start.characters.c1!.homunculus!, level: 99, exp: 0 }

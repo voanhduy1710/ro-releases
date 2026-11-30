@@ -654,7 +654,8 @@ function payTo(run: Run, partyRun: PartyRun, atMs: number): void {
       putCharacter(draft, { ...owner, homunculus: grown })
       if (tally !== null && h.level < HOMUNCULUS_MAX_LEVEL) {
         const own = (tally.homunculusExp ??= {})
-        own[id] = (own[id] ?? 0) + exp
+        // Reaching the top level drops what is left over (gainHomunculusExp): only what was used up to it counts.
+        own[id] = (own[id] ?? 0) + (grown.level >= HOMUNCULUS_MAX_LEVEL ? expToTop(h, run.data) : exp)
         if (grown.level > h.level) {
           const levels = (tally.homunculusLevels ??= {})
           levels[id] = (levels[id] ?? 0) + (grown.level - h.level)
@@ -718,6 +719,14 @@ function closeChunk(run: Run, partyRun: PartyRun, atMs: number): void {
   const tally = partyRun.background?.tally ?? null
   if (tally !== null) tally.zeny += paid
   party.background = { ...bg, chunk: null, carry: { ...carry, zeny: owed - Math.trunc(owed) + 0 } }
+}
+
+/** The exp a homunculus still needs to reach the top level (`HOMUNCULUS_MAX_LEVEL`) from where it stands. */
+function expToTop(h: { level: number; exp: number }, data: GameData): number {
+  const table = data.homunculus.expTable.exp
+  let need = -h.exp
+  for (let level = h.level; level < HOMUNCULUS_MAX_LEVEL; level++) need += table[level - 1] ?? 0
+  return Math.max(0, need)
 }
 
 /** The open chunk has come to its end: it is paid, and what ended it is acted on (rule 5). */

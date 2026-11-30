@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
-import { jobChangeRows, jobChangeTable, REBIRTH_JOB, type Character, type JobChangeView } from '@ro-idle/game-core'
+import { jobChangeRows, jobChangeTable, REBIRTH_JOB, tuning, type Character, type JobChangeView } from '@ro-idle/game-core'
 import { gameStore, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Gauge } from '../../ui/Gauge.tsx'
@@ -138,7 +138,7 @@ export function JobChangeCard({ character }: { character: Character }) {
             {asked.row.zeny > 0 ? <Text kind="body">{`• ${asked.row.zeny.toLocaleString('en-US')} zeny`}</Text> : null}
             {asked.row.items.length === 0 && asked.row.zeny === 0 ? <Text kind="body">• nothing</Text> : null}
             <Text kind="body" style={{ marginTop: 6 }}>{`The wait is ${waitText(asked.row.waitMs)}. ${character.name} leaves the party until it is done and cannot fight.`}</Text>
-            {startLoss === '' || asked.row.waitMs <= 0 ? null : <Text kind="body" tone="bad" style={{ marginTop: 6 }}>{startLoss}</Text>}
+            {startLoss === '' || asked.row.waitMs <= 0 || !tuning.jobChangeAwayDuringWait ? null : <Text kind="body" tone="bad" style={{ marginTop: 6 }}>{startLoss}</Text>}
             <NoticeLine />
           </>
         )}
