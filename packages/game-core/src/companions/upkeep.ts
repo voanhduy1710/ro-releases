@@ -146,18 +146,6 @@ function partiesCanChange(state: GameState): boolean {
   return false
 }
 
-let splits = 0
-
-/** For tests: how many times `advanceAcrossUpkeep` stopped the parties to work out upkeep at a moment. */
-export function upkeepSplits(): number {
-  return splits
-}
-
-/** For tests: sets the count of `upkeepSplits` back to 0. */
-export function resetUpkeepSplits(): void {
-  splits = 0
-}
-
 /**
  * `advance` with the companion upkeep that falls due inside the step. The parties are stepped (`step`, with this
  * wrapper switched off) and `upkeep` is called over whole spans; the step is split only at the moments when upkeep
@@ -183,7 +171,8 @@ export function advanceAcrossUpkeep(
   data: GameData,
   untilMs: number,
   collectEvents: boolean,
-  step: (state: GameState, dtMs: number) => { state: GameState; events: GameEvent[] }
+  step: (state: GameState, dtMs: number) => { state: GameState; events: GameEvent[] },
+  diagnostics?: { upkeepSplits: number }
 ): { state: GameState; events: GameEvent[] } | null {
   if (!(nextUpkeepAt(state, data) <= untilMs)) return null
   const events: GameEvent[] = []
@@ -199,7 +188,7 @@ export function advanceAcrossUpkeep(
       current = stepped.state
       events.push(...stepped.events)
     }
-    splits++
+    if (diagnostics !== undefined) diagnostics.upkeepSplits++
     const kept = upkeepUpTo(current, data, target, collectEvents, tuning.maxUpkeepEventsPerCall)
     current = kept.state
     events.push(...kept.events)

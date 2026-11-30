@@ -3,7 +3,7 @@
 ## 2026-11-30 — remaining review lows (Codex worker)
 
 - ✅ L7: pending companion skill delay saved/copied on combatant, consumed after scheduling attacks; 38 save-field + 46 companion skill tests pass; deterministic whole/sliced fights unchanged, no pins changed
-- L9: remove module-level upkeep test counter; game-core stays pure
+- ✅ L9: removed global upkeep counter; caller-owned diagnostics threaded through advance; isolation + identical-state test passes, upkeep 13 passed / 1 bench skipped
 - L12: discount only flagged NPC shops; cite reference and test both kinds
 - L13: distinguish rate limits (403 remaining=0 / 429) from rejected tokens
 - L-11: retain earned homunculus skill unlocks; optional saved field, v4 migration coverage
