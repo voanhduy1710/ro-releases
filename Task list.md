@@ -1,5 +1,12 @@
 # Task list
 
+## 2026-11-30 — owner chose the middle setting: rateReuseGrowth 1, cap 15 (coordinator)
+
+- Change growth 0 -> 1, cap 75 -> 15 (worst 12); docs (design 6.7, tuning, stage-4 plan, root-cause doc, HANDOVER) say middle setting chosen by owner, with numbers
+- Merge latest s5-fixes-merge (50f1437) into branch, resolve conflicts
+- Re-check: typecheck, pnpm test (maxWorkers=4), pnpm bench (budgets on quiet PC, note load), drift held-out numbers
+- Sonnet review; local commits, no push; report
+
 ## 2026-11-30 — owner chose option B: re-measure offline rates after level-ups (coordinator)
 
 - ✅ Apply B at the root (rateReuseGrowth 0 or equivalent), simple; watched results, pins, self-test unchanged unless written reason — tuning.rateReuseGrowth 2 → 0 (one value; reuseWindowMs unchanged, always 10 min now); no pinned state hash or self-test changed (full suite green)

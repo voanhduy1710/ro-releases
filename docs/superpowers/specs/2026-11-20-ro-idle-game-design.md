@@ -208,12 +208,13 @@ Unless a rule below says otherwise, the game follows Pre-Renewal rAthena behavio
   (kills, exp, drops, consumables used, deaths per hour). Those rates are applied over the elapsed time in chunks,
   and re-measured whenever something changes the outcome: a level up, running out of potions, a town trip, a wipe.
   Exact chunking is left to the builder.
-- Rates made stale by a level up are measured again at the first chunk from 10 minutes after their measurement on
-  (at once when that is past), however long the party has been away: at most one measurement per 10 minutes. **(owner's call, 2026-11-30: option B of
-  `docs/superpowers/plans/2026-11-30-catchup-8h-rootcause.md`)** Before, the wait grew with the time away (at most
-  10 measurements in 30 days), and a party that kept levelling ran on rates of a lower level for hours, which paid a
-  level 30 Swordman on pay_dun00 about 7% too little exp over 8 hours. The cost accepted: more measurements (up to 59
-  per bench party in 30 days, the tests' cap is 75) and a slower catch-up.
+- Rates made stale by a level up are measured again after a wait as long as the time the party has spent in the
+  background so far, at least 10 minutes: measures at 10, 20, 40, 80, 160, 320 minutes, … **(owner's call,
+  2026-11-30: the middle setting of `docs/superpowers/plans/2026-11-30-catchup-8h-rootcause.md`)** Before, the wait
+  tripled (10, 30, 90, 270, then 810 minutes), and a party that kept levelling ran on rates of a lower level for the
+  second half of an 8-hour catch-up, which paid a level 30 Swordman on pay_dun00 about 7% too little exp. Doubling
+  halves that (−3.6%, the same as measuring every 10 minutes) and keeps the catch-up within its time budget; up to
+  12 measurements per bench party in 30 days (the tests' cap is 15, it was 10).
 - Target: 8 hours away with 5 parties is calculated in under 5 seconds on a mid-range phone. **(my call)**
 - The game does not run while the app is closed. Phone notifications for "party wiped" and "restock failed" are
   scheduled from predictions made when the app goes to the background. **(my call)**

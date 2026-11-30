@@ -79,7 +79,7 @@ Android builds fail in long paths because of the Windows 260-character limit. Bu
 
 ## Known open items (from the reviews)
 
-- **Offline catch-up, 8 h at level 30 on pay_dun00:** root cause found (2026-11-30): stale rates from a lower level kept too long after level-ups (−6.7% exp over 2000 seeds). Owner chose option B (2026-11-30): `rateReuseGrowth` 0, measures cap 75 in 30 days. It halves the gap (−3.4%) but breaks the wall-clock benches (8 h ~1.9-2.7 s vs 1 s, 30 days ~6-7 s, predictAlerts ~4.6×) and the bench drift block (seeds 1-100 −16.1% vs 15%); budgets not loosened. Proposal: growth 1 gives the same gain within budget. Numbers in `docs/superpowers/plans/2026-11-30-catchup-8h-rootcause.md`.
+- **Offline catch-up, 8 h at level 30 on pay_dun00:** root cause found (2026-11-30): stale rates from a lower level kept too long after level-ups (−6.7% exp over 2000 seeds). Owner's call (2026-11-30): the middle setting, `rateReuseGrowth` 1 (windows double), measures cap 15 in 30 days (worst bench party 12). The gap is −3.6% (SE 2.3) over seeds 1-2000, the same gain as option B (growth 0, −3.4%) but within the wall-clock budgets. The rest of the gap is not explained. Numbers in `docs/superpowers/plans/2026-11-30-catchup-8h-rootcause.md`.
 - **Away summary** does not show homunculus exp yet.
 - **Final-review lows L7, L9, L13, L-11:** reasons are in `Task list.md`.
 - **Phone USB test and the v0.2.0 release:** these are owner steps.

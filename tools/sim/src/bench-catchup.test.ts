@@ -46,7 +46,7 @@ describe('30 days of the bench state through advance (review fix 5: the reuse wi
     return state
   }
 
-  it('one call equals 540 calls of 80 minutes equals irregular calls, the whole state; at most MAX_MEASURES_30_DAYS (75) measurements per party', () => {
+  it('one call equals 540 calls of 80 minutes equals irregular calls, the whole state; at most MAX_MEASURES_30_DAYS (15) measurements per party', () => {
     const start = catchupBenchState(data)
     const once = advance(start, data, 30 * DAY, [], { collectEvents: false }).state
     expect(once.clockMs).toBe(start.clockMs + 30 * DAY)

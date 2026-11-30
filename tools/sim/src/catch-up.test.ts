@@ -58,7 +58,7 @@ describe('catchUp of the bench state (5 parties of 12; stage 4 Task 7)', () => {
     console.log(`catchUp 8 h, bench state: median ${median.toFixed(0)} ms (${runs.map((ms) => ms.toFixed(0)).join(', ')}); measures ${Object.keys(once.state.parties).map((id) => measureCount(once.state, id)).join(', ')}`)
   }, 120_000)
 
-  it('Review Focus 1: 30 days within 2 × the PC budget (median of 3), non-negative safe integers, level 99 stops, at most MAX_MEASURES_30_DAYS (75) measures a party', () => {
+  it('Review Focus 1: 30 days within 2 × the PC budget (median of 3), non-negative safe integers, level 99 stops, at most MAX_MEASURES_30_DAYS (15) measures a party', () => {
     // One member at level 99, to see its bar stop at the cap.
     let start = catchupBenchState(data)
     const setLevel = applyCommand(start, data, { kind: 'debugSetLevel', characterId: 'c1', baseLevel: LEVEL, jobLevel: 10, job: 'Knight' })

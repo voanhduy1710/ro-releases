@@ -331,8 +331,9 @@ argument), `tools/sim/src/bench-catchup.ts`, tests beside; `apps/mobile/app/debu
 - [ ] Review Focus 1: 30 days (2,592,000,000 ms) for the bench state finishes under 2 × `CATCHUP_PC_BUDGET_MS`,
   every exp and zeny is a non-negative safe integer, level 99 characters stop gaining base exp, and the measure
   count per party is at most 10 (expose a counter for the test).
-  *Changed 2026-11-30 (owner's option B, design 6.7): stale rates are measured again 10 minutes after every level
-  up, so the cap is now 75 (`MAX_MEASURES_30_DAYS`, tools/sim/src/bench-catchup.ts; worst bench party 59).*
+  *Changed 2026-11-30 (owner's call, design 6.7): the reuse windows of stale rates double instead of tripling
+  (`rateReuseGrowth` 1), so the cap is now 15 (`MAX_MEASURES_30_DAYS`, tools/sim/src/bench-catchup.ts; worst bench
+  party 12).*
 - [ ] Review Focus 5: two parties each needing 100 Red Potions with 5,000 zeny and none stored → `p1` restocks,
   `p2` gets `restockFailed`, zeny is 0, and swapping nothing but the seed gives the same outcome.
 - [ ] Emulator, **Away summary**: set the device clock 8 hours ahead with 3 parties running, reopen: the dialog

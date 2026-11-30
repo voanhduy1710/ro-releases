@@ -439,8 +439,8 @@ export type PartyBackground = {
   unrolledKills: Record<number, number>
   /**
    * Game time of the first measurement since the party went into the background or its rates were thrown away
-   * (null until then): the reuse window of stale rates grows with the time since when `tuning.rateReuseGrowth` is
-   * above 0 (background/chunk.ts `reuseWindowMs`; 0 since 2026-11-30, so it is kept but changes nothing now).
+   * (null until then): the reuse window of stale rates grows with the time since (background/chunk.ts
+   * `reuseWindowMs`, `tuning.rateReuseGrowth`).
    */
   anchorMs: number | null
   /** The wipes of its samples, from which its chance of a wipe in the background is drawn (background/chunk.ts). */

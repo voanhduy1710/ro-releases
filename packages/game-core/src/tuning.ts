@@ -454,19 +454,19 @@ export const tuning = {
    * measured) measured at `m` are measured again at the first chunk from `m + max(rateMinReuseMs, (m − anchor) ×
    * rateReuseGrowth)` on, where the anchor is the party's first measurement since it went into the background or a
    * command threw its rates away (`PartyBackground.anchorMs`). Both numbers are in the state, so the result does not
-   * depend on how the time is cut into calls. With growth 0 (below) the window is always `rateMinReuseMs`.
+   * depend on how the time is cut into calls.
    *
-   * Owner's call (2026-11-30, option B of docs/superpowers/plans/2026-11-30-catchup-8h-rootcause.md):
-   * `rateReuseGrowth` 0: rates made stale by a level up are measured again at the first chunk from 10 minutes after
-   * their measurement on (at once when that is past), so at most one measurement per 10 minutes while a party keeps
-   * levelling. It was 2 (windows growing threefold: measures at anchor + 10, 30, 90, 270 minutes, at most 10 in 30
-   * days). With 2 a party that kept levelling ran from hour 4.5 of an 8-hour catch-up on rates of a lower level,
-   * which drink too many potions, and was paid -6.7% exp (SE 2.3%) at level 30 on pay_dun00 over seeds 1-2000;
-   * growth 0 gives -3.4% (SE 2.3%). The cost the owner accepted: 59 measures in 30 days for the busiest bench party
-   * instead of 8, and a slower catch-up (numbers in that doc).
+   * Owner's call (2026-11-30, the middle setting proposed in docs/superpowers/plans/2026-11-30-catchup-8h-rootcause.md):
+   * `rateReuseGrowth` 1, so the windows double: a party that keeps levelling is measured at anchor + 10, 20, 40, 80,
+   * 160, 320 minutes, … (12 at most in 30 days for the bench parties). It was 2 (windows tripling: 10, 30, 90, 270,
+   * then 810 minutes, at most 10 in 30 days), which left a party that kept levelling from hour 4.5 to the end of an
+   * 8-hour catch-up on rates of a lower level; those drink too many potions, and the level 30 Swordman on pay_dun00
+   * was paid -6.7% exp (SE 2.3%) over seeds 1-2000. Growth 1 gives -3.6% (SE 2.3%), the same gain as measuring at most
+   * every 10 minutes (growth 0, option B: -3.4%), at half its measures and inside the wall-clock budgets (growth 0
+   * took the 8-hour bench from 710 to 1904 ms against 1000; growth 1 takes 979 ms).
    */
   rateMinReuseMs: 600_000,
-  rateReuseGrowth: 0,
+  rateReuseGrowth: 1,
   /**
    * Builder's call (review fix of stage 4 Task 6): the highest numbers a saved `PartyRates` may hold - kills, items
    * used, deaths and trips per hour; exp and zeny per hour (either sign) - and the most kills of one monster a save

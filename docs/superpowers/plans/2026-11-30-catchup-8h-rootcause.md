@@ -3,7 +3,7 @@
 Open item from `HANDOVER.md`: a level 30 Swordman with potions on pay_dun00 was paid −8.7% base exp (SE 4.5) and
 −6.8% kills by an 8-hour catch-up (rates) against the same 8 hours blow by blow, over 500 seeds. This note holds the
 measurements, the cause, and the choice it leaves to the owner. No game code was changed by the root-cause work;
-the owner then chose option B, applied as described in the last section.
+the owner then chose option B and, after its cost was measured, the middle setting (growth 1): last two sections.
 
 ## How it was measured
 
@@ -182,8 +182,16 @@ because most levels take longer than 10 minutes. The profile shows no cheap hots
 `measureAt`, spread over the real fight code (attack turns, targeting, damage) and the run-out replays (43%). The
 budgets were not loosened.
 
-**Proposal (B stays applied until the owner decides; the coordinator takes it to the owner):** growth 1 (windows double: measures at anchor + 10, 20, 40, 80, 160, 320 minutes, …).
+**Proposal (taken by the owner, next section):** growth 1 (windows double: measures at anchor + 10, 20, 40, 80, 160, 320 minutes, …).
 On seeds 1-2000 it gives the same gain as growth 0 (−3.6% against −3.4%, held +2.6 points for both), with half the
 measures, and it keeps every budget on a quiet PC (8 h 979 ms is at the edge; 30 days 1688 ms; at most 12 measures
 in 30 days, a cap of 15). The stale-rate part of the gap is mostly in hours 4.5-8, which the doubling windows still
 reach (160 and 320 minutes) where tripling skipped them (270, then 810).
+
+## Owner's final call (2026-11-30): the middle setting, growth 1
+
+The owner took the proposal above instead of B: `tuning.rateReuseGrowth` 1 (windows double: measures at anchor + 10,
+20, 40, 80, 160, 320 minutes, …), `MAX_MEASURES_30_DAYS` 15 (worst bench party 12 over 30 days: 1, 12, 2, 1, 9, plus a
+quarter). Its numbers are those of the growth 1 column above (seeds 1-2000 −3.6%, held-out 2001-2500 +1.3%, bench
+block 1-100 −10.4%; 8 h 979 ms, 30 days 1688 ms on a quiet PC). The re-checks after the merge of s5-fixes-merge are
+in `Task list.md` (2026-11-30, middle setting).
