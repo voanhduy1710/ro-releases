@@ -2,14 +2,15 @@
 
 ## 2026-11-30 — start of the game as the owner wants it (worker)
 
-- Create character
-- Automatically Novice
-- Start in the Novice training ground
-- That map must exist: real Pre-Renewal novice ground maps, monsters, art (check client); else say so, closest real one
-- Farm the Novice ground (same idle fight loop)
-- Choose a job: teleports to that job's guild town (Izlude, Geffen, Payon, Prontera, Alberta, Morroc; 2nd/trans too)
-- Change job by real requirements: job level + job quest items/tasks (farm maps, checklist); finish/correct what is built
-- Easy teleport to every city: Kafra-style list from the main screen, one tap per city; existing cost/time rules
+- ✅ Create character — unchanged creation screen; its command now carries `start: 'trainingGround'` (one line in create-form.ts)
+- ✅ Automatically Novice — already so (character/create.ts)
+- ✅ Start in the Novice training ground — party farms `new_1-3` from creation, home `new_1-1` (conf/char_athena.conf:116); engine default without `start` unchanged, so self-test/save-proof pins untouched
+- ✅ That map must exist: real Pre-Renewal novice ground maps, monsters, art (check client); else say so, closest real one — `new_1-3` in the data with novice.txt:4278-4281, 4298 spawns (Poring, Drops, Lunatic, Chonchon 10 each, Fabre 5); asset extractor got `new_1-1`..`new_1-4` from F:/ro-client (4/4, 0 gaps)
+- ✅ Farm the Novice ground (same idle fight loop) — same advance loop; test: 30 min gives levels; web check screenshot start-3-farm.png
+- ✅ Choose a job: teleports to that job's guild town (Izlude, Geffen, Payon, Prontera, Alberta, Morroc; 2nd/trans too) — `chooseJob` + `jobs/job-guilds.ts` (every row of the table, NPC map cited); free and instant like Hanson (novice.txt:3376-3728)
+- ✅ Change job by real requirements: job level + job quest items/tasks (farm maps, checklist); finish/correct what is built — was built (stage 5 Task 14, checklist + wait); corrected: Swordman/Acolyte/Priest/Assassin no longer ask invented items; added Basic Skill 9 row and per-item farm maps (Farm button) and shop towns
+- ✅ Easy teleport to every city: Kafra-style list from the main screen, one tap per city; existing cost/time rules — Warp button on Fight → 24 towns; `sendPartyToTown` with the existing travel time/Kafra cost; ⚠️ 5 island towns greyed out (no ship in the reference warps)
+- ✅ Checks — typecheck green; tests 302 files / 3232 passed / 9 skipped; pnpm bench 11 files green; web check screenshots C:/rAthena/assets-out/start-1..12-*.png; my web server (port 8095) stopped
 
 ## 2026-11-30 — build and publish RO Idle v0.2.0 (worker)
 
