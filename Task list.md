@@ -1,5 +1,12 @@
 # Task list
 
+## 2026-11-30 — owner decisions L3 + L15 + away hom exp on s5-fixes-merge (coordinator)
+
+- ✅ L3: leave/rejoin party mid-fight = loss (deaths, companions, town return, wipe streak), watched + background/offline — own code (outside AI work dropped by owner, nothing cherry-picked): b39a074 core (`loseFightOnChange`: reportDeath + died/companions hooks, afterBossFight, wipeParty; paths assign out/in, disband, delete, job-change start, each with reason + test in lose-fight-on-change.test.ts; rate-fighting party lost with chance = its fightShare via seeded draw `SEED_PURPOSE.membership`; carry settled with old bag scale, then rates/evidence/bag scale dropped), 39f0ad6 app warnings + review fixes, 959c0b4 job-change warning gate; no state-hash / self-test pin changed; ⚠️ my choices needing owner OK: wipe streak = old+1 kept (not reset by the same change), joining a fighting party also loses it, background party loses only if the draw says it is in a fight
+- ✅ L15: Debug cheat switch hidden in release builds, kept in dev; Debug screens (self-test, state hash) stay — 27388ee (isDevBuild() from Metro __DEV__; render + unit tests); exe: production web export compiles `isDevBuild=function(){return!1}` and the served export shows no switch; APK: RN gradle plugin release variant not debuggable → devEnabled false → `--dev false` (TaskConfiguration.kt:81, BundleHermesCTask.kt:151-152); no APK built here; a save with debug=true from a dev build keeps the flag (no release UI dispatches debug commands)
+- ✅ Away summary card shows homunculus exp earned offline; render test — ccc6851 (tally homunculusExp/Levels on backgroundProgress → catch-up summary → card line "Homunculus Lif: +N exp (+1 level)"; additive, no state change; a fight finished blow by blow at catch-up start is not counted for the homunculus)
+- ✅ Checks: typecheck green; pnpm test 3132 passed / 9 skipped, 0 failed (at 959c0b4) (exit 1 only from 3 onTaskUpdate timeouts); web dev check screenshots assets-out/l15-more-dev.png, l15-more-release-export.png, away-homunculus-exp.png, l3-disband-warning.png; servers stopped; 2 Sonnet reviews (0 blockers, fixes in 39f0ad6 / 959c0b4); local commits, no push
+
 ## 2026-11-25 — final-review fix round 1 of 2 (coordinator 'fixes' worker)
 
 - ✅ Merge voanhduy1710/final-review (ccd74c2) into s5-fixes-merge — 147651f
