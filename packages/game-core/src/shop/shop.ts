@@ -48,8 +48,18 @@ function discounted(state: GameState, price: number): number {
 
 /** What one of the item costs this account at these shops, after Discount; undefined when none of them sells it. */
 export function priceAt(state: GameState, shops: readonly Shop[], itemId: number): number | undefined {
-  const price = shopPrice(shops, itemId)
-  return price === undefined ? undefined : discounted(state, price)
+  const supply = supplyPrice(itemId)
+  let lowest = supply === undefined ? undefined : discounted(state, supply)
+  // ref: src/map/npc.cpp:2875-2876,4251-4258: only a shop with its discount flag uses pc_modifybuyvalue.
+  // Compare final prices: the cheapest listed offer can lose to a discountable one.
+  for (const shop of shops) {
+    for (const offer of shop.items) {
+      if (offer.itemId !== itemId) continue
+      const price = shop.discount === false ? offer.price : discounted(state, offer.price)
+      if (lowest === undefined || price < lowest) lowest = price
+    }
+  }
+  return lowest
 }
 
 /** What the `buy` command charges for one of the item: the lowest price of any shop in the game, after Discount. */
