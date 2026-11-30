@@ -70,7 +70,7 @@ function removeParty(draft: Draft, partyId: string): void {
  */
 export function loseFightOnChange(draft: Draft, data: GameData, party: Party): Party {
   const atMs = draft.state.clockMs
-  if (party.encounter === null && !(isRateFighting(party) && inFightByRates(party, atMs))) return party
+  if (party.encounter === null && !(party.members.length > 0 && isRateFighting(party) && inFightByRates(party, atMs))) return party
   let lost: Party = party
   if (party.background !== undefined) {
     const settled = withoutRates(party)
@@ -88,9 +88,9 @@ export function loseFightOnChange(draft: Draft, data: GameData, party: Party): P
   }
   if (step.companionsChanged === true) world.companions?.(step)
   writeBackPlayers(draft, enc)
-  draft.state.rngState = rng.state()
   const partyRun: PartyRun = { party: { ...lost, encounter: null }, dueAt: atMs, events: null }
   afterBossFight({ draft, data, rng, world }, partyRun, enc, false, atMs)
+  draft.state.rngState = rng.state()
   wipeParty(partyRun, atMs)
   return partyRun.party
 }

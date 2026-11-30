@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { jobChangeRows, jobChangeTable, REBIRTH_JOB, type Character, type JobChangeView } from '@ro-idle/game-core'
-import { useGame } from '../../store/use-game.ts'
+import { gameStore, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Gauge } from '../../ui/Gauge.tsx'
 import { ItemIcon } from '../../ui/ItemIcon.tsx'
@@ -11,6 +11,7 @@ import { Window } from '../../ui/Window.tsx'
 import { colors } from '../../ui/theme.ts'
 import { CharacterPreview } from './CharacterCard.tsx'
 import { checklist, gameTimeText, missingText, startCommand, waitText } from './job-change-view.ts'
+import { lossText, partiesFightRisk } from '../party/party-rows.ts'
 import { NoticeLine, useNotice } from './notice.tsx'
 
 const REBIRTH_TEXT =
@@ -79,6 +80,7 @@ export function JobChangeCard({ character }: { character: Character }) {
   const start = (): void => {
     if (asking !== null && send(startCommand(character.id, asking))) close()
   }
+  const startLoss = lossText('Starting the job change', partiesFightRisk(gameStore.getState().state, [character.partyId]))
   return (
     <>
       {lineText}
@@ -136,6 +138,7 @@ export function JobChangeCard({ character }: { character: Character }) {
             {asked.row.zeny > 0 ? <Text kind="body">{`• ${asked.row.zeny.toLocaleString('en-US')} zeny`}</Text> : null}
             {asked.row.items.length === 0 && asked.row.zeny === 0 ? <Text kind="body">• nothing</Text> : null}
             <Text kind="body" style={{ marginTop: 6 }}>{`The wait is ${waitText(asked.row.waitMs)}. ${character.name} leaves the party until it is done and cannot fight.`}</Text>
+            {startLoss === '' || asked.row.waitMs <= 0 ? null : <Text kind="body" tone="bad" style={{ marginTop: 6 }}>{startLoss}</Text>}
             <NoticeLine />
           </>
         )}

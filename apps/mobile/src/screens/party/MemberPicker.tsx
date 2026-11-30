@@ -20,7 +20,7 @@ interface Props {
 
 /**
  * Stage 4 Task 9: the roster as a pick list for one party - every character not in it, with the party it is in now.
- * A tap moves the character here (`assignToParty`); the fights of both parties end with no reward.
+ * A tap moves the character here (`assignToParty`); a fight of either party is lost.
  */
 export function MemberPicker({ partyId, visible, onClose }: Props) {
   // The characters and their parties as one string: the list is worked out again only when one of them changes.

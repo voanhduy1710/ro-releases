@@ -14,7 +14,7 @@ import { bannerOf } from '../fight/banner-text.ts'
 import { MemberPicker } from './MemberPicker.tsx'
 import { useMoveConfirm } from './MoveConfirm.tsx'
 import { PartyRestock } from './PartyRestock.tsx'
-import { characterLine, expRateText, holdOf, holdText, partyExpPerHour, partyHasRoom } from './party-rows.ts'
+import { characterLine, expRateText, holdOf, holdText, lossText, partiesFightRisk, partyExpPerHour, partyHasRoom } from './party-rows.ts'
 import { NoteLine, useSend } from './use-send.tsx'
 
 const data = getGameData()
@@ -68,6 +68,7 @@ export function PartyDetail({ partyId, onBack, onChooseMap }: Props) {
   const held = holdOf(party)
   const banner = bannerOf({ party, clockMs, mapName: mapDisplayName, missingShare: 0 })
   const members = party.members
+  const disbandLoss = lossText(`Disbanding ${party.name}`, partiesFightRisk(gameStore.getState().state, [party.id]))
   return (
     <View style={{ gap: 8 }}>
       <Window title={party.name} onClose={onBack}>
@@ -109,7 +110,7 @@ export function PartyDetail({ partyId, onBack, onChooseMap }: Props) {
         ))}
         <Button label="Add member" disabled={!partyHasRoom(party)} onPress={() => setPicking(true)} style={{ marginTop: 6 }} testID="add-member" />
         <Text kind="small" tone="muted" style={{ marginTop: 4 }}>
-          Moving a character ends the running fight of both parties with no reward.
+          Moving a character in or out while a party is in a fight loses that fight: the members still standing die and pay the death penalty.
         </Text>
       </Window>
 
@@ -147,7 +148,7 @@ export function PartyDetail({ partyId, onBack, onChooseMap }: Props) {
           }
         ]}
       >
-        <Text>{`${party.name} is removed; its members are left without a party. A fight in progress ends with no reward.`}</Text>
+        <Text>{`${party.name} is removed; its members are left without a party.${disbandLoss === '' ? '' : ` ${disbandLoss}`}`}</Text>
       </Popup>
     </View>
   )

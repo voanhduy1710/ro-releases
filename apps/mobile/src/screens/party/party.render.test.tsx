@@ -119,7 +119,7 @@ describe('Party tab (stage 4 Task 9)', () => {
     expect(runtime.commands).toEqual([])
   })
 
-  it('asks before moving a member out of a party that is fighting (the fight ends with no reward)', () => {
+  it('asks before moving a member out of a party that is fighting (the fight is lost)', () => {
     // Play the watched party until a fight is on.
     for (let n = 0; n < 2_000 && state().parties.p1?.encounter === null; n++) runtime.store!.getState().step(500)
     expect(state().parties.p1?.encounter).not.toBeNull()
@@ -127,7 +127,7 @@ describe('Party tab (stage 4 Task 9)', () => {
     click('party-row-p1')
     click('remove-c1')
     expect(runtime.commands).toEqual([])
-    expect(screen.getByText(/^Moving Ann ends the running fight of .* with no reward/)).toBeTruthy()
+    expect(screen.getByText(/^Moving Ann loses the running fight of .*death penalty/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Move' }))
     expect(runtime.commands).toEqual([{ kind: 'assignToParty', characterId: 'c1', partyId: null }])
   })

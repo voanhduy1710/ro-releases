@@ -1,7 +1,7 @@
-import { applyCommand, createNewGame, type Command, type GameState } from '@ro-idle/game-core'
+import { applyCommand, createNewGame, emptyBackground, type Command, type GameState } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
-import { characterIds, holdText, partyRows, pickRows } from './party-rows.ts'
+import { characterIds, fightRiskOf, fightsLostBy, holdText, lossText, partyRows, pickRows } from './party-rows.ts'
 
 const data = getGameData()
 const name = (map: string): string => `Name of ${map} (${map})`
@@ -40,5 +40,38 @@ describe('partyRows (stage 4 Task 9)', () => {
     expect(rows.map((row) => row.characterId)).not.toContain('c1')
     expect(rows).toHaveLength(10)
     expect(rows[0]?.from).toBe(state.parties.p2?.name)
+  })
+})
+
+describe('fight risk of a membership change', () => {
+  const base = run(createNewGame(1), make('Ann'), make('Bob'))
+  const withParty = (id: 'p1' | 'p2', patch: object): GameState => ({ ...base, parties: { ...base.parties, [id]: { ...base.parties[id]!, ...patch } } })
+  const fighting = (nextEncounterAtMs: number | null): object => ({ activity: { kind: 'fighting', nextEncounterAtMs }, background: emptyBackground(7), encounter: null })
+
+  it('a watched encounter is sure, a rate fight is maybe, a search is none', () => {
+    const encounter = { monsters: [] } as unknown as NonNullable<GameState['parties']['p1']>['encounter']
+    expect(fightRiskOf(withParty('p1', { encounter }).parties.p1)).toBe('sure')
+    expect(fightRiskOf(withParty('p1', fighting(null)).parties.p1)).toBe('maybe')
+    expect(fightRiskOf(withParty('p1', fighting(5_000)).parties.p1)).toBeNull()
+    expect(fightRiskOf(undefined)).toBeNull()
+  })
+
+  it('fightsLostBy lists own party and target; a same-party move loses nothing', () => {
+    const state = withParty('p2', fighting(null))
+    expect(fightsLostBy(state, 'c1', 'p2')).toEqual({ sure: [], maybe: [state.parties.p2!.name] })
+    expect(fightsLostBy(state, 'c2', null)).toEqual({ sure: [], maybe: [state.parties.p2!.name] })
+    expect(fightsLostBy(state, 'c2', 'p2')).toEqual({ sure: [], maybe: [] })
+    expect(fightsLostBy(withParty('p2', fighting(5_000)), 'c1', 'p2')).toEqual({ sure: [], maybe: [] })
+  })
+
+  it('lossText covers none, sure, maybe (is / are) and both', () => {
+    const tail = 'the members still standing die, pay the death penalty and go back to town.'
+    expect(lossText('Moving Ann', { sure: [], maybe: [] })).toBe('')
+    expect(lossText('Moving Ann', { sure: ['A', 'B'], maybe: [] })).toBe(`Moving Ann loses the running fight of A and B: ${tail}`)
+    expect(lossText('Moving Ann', { sure: [], maybe: ['A'] })).toBe(`If A is in a fight right now (it fights out of sight), moving Ann loses it: ${tail}`)
+    expect(lossText('Deleting Ann', { sure: [], maybe: ['A', 'B'] })).toBe(`If A and B are in a fight right now (they fight out of sight), deleting Ann loses it: ${tail}`)
+    expect(lossText('Moving Ann', { sure: ['A'], maybe: ['B'] })).toBe(
+      `Moving Ann loses the running fight of A: ${tail} If B is in a fight right now (it fights out of sight), that fight is lost too.`
+    )
   })
 })

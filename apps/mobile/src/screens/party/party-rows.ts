@@ -1,4 +1,4 @@
-import { placeOf, tuning, type Character, type GameData, type GameState, type Party, type PartyId } from '@ro-idle/game-core'
+import { isRateFighting, placeOf, tuning, type Character, type GameData, type GameState, type Party, type PartyId } from '@ro-idle/game-core'
 import { bannerOf } from '../fight/banner-text.ts'
 
 /**
@@ -120,19 +120,52 @@ export function partyHasRoom(party: Party): boolean {
   return party.members.length < tuning.maxPartyMembers
 }
 
-/**
- * The parties whose running fight ends with no reward if `characterId` moves to `targetPartyId` (null: to no party):
- * its own party and the target, when a fight is on in them. Names, in that order, each once.
- */
-export function fightsEndedBy(state: GameState, characterId: string, targetPartyId: PartyId | null): string[] {
-  const from = state.characters[characterId]?.partyId ?? null
-  if (from === targetPartyId) return []
-  const names: string[] = []
-  for (const id of [from, targetPartyId]) {
+/** Parties whose fight a membership change would lose: `sure` (a watched fight is on) and `maybe` (fights by rates). */
+export interface FightRisk {
+  sure: string[]
+  maybe: string[]
+}
+
+/** Whether a party is surely in a fight (a live encounter), maybe (it fights by rates, out of sight), or not. */
+export function fightRiskOf(party: Party | undefined): 'sure' | 'maybe' | null {
+  if (party === undefined) return null
+  if (party.encounter !== null) return 'sure'
+  return isRateFighting(party) ? 'maybe' : null
+}
+
+/** The risk for the given parties (null ids are skipped); names, each once, in order. */
+export function partiesFightRisk(state: GameState, partyIds: readonly (PartyId | null)[]): FightRisk {
+  const risk: FightRisk = { sure: [], maybe: [] }
+  for (const id of partyIds) {
     if (id === null) continue
     const party = state.parties[id]
-    if (party === undefined || party.encounter === null || names.includes(party.name)) continue
-    names.push(party.name)
+    const kind = fightRiskOf(party)
+    if (party === undefined || kind === null || risk.sure.includes(party.name) || risk.maybe.includes(party.name)) continue
+    risk[kind].push(party.name)
   }
-  return names
+  return risk
+}
+
+/**
+ * The fights lost if `characterId` moves to `targetPartyId` (null: to no party): its own party and the target.
+ * Empty when it stays in the same party.
+ */
+export function fightsLostBy(state: GameState, characterId: string, targetPartyId: PartyId | null): FightRisk {
+  const from = state.characters[characterId]?.partyId ?? null
+  if (from === targetPartyId) return { sure: [], maybe: [] }
+  return partiesFightRisk(state, [from, targetPartyId])
+}
+
+/** The warning for a change (`what`: "Moving Ann", "Deleting Ann", ...); '' when no fight is at risk. */
+export function lossText(what: string, risk: FightRisk): string {
+  const { sure, maybe } = risk
+  if (sure.length === 0 && maybe.length === 0) return ''
+  const tail = 'the members still standing die, pay the death penalty and go back to town.'
+  const sureText = `${what} loses the running fight of ${sure.join(' and ')}: ${tail}`
+  const verb = maybe.length === 1 ? 'is' : 'are'
+  const fights = maybe.length === 1 ? 'it fights' : 'they fight'
+  const maybeIn = `If ${maybe.join(' and ')} ${verb} in a fight right now (${fights} out of sight)`
+  if (maybe.length === 0) return sureText
+  if (sure.length === 0) return `${maybeIn}, ${what.charAt(0).toLowerCase()}${what.slice(1)} loses it: ${tail}`
+  return `${sureText} ${maybeIn}, that fight is lost too.`
 }

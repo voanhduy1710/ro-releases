@@ -139,6 +139,15 @@ describe('L3: a membership change in a watched fight loses it', () => {
     expect(after.parties.p1).toMatchObject({ wipeStreak: 2, wipeFreeFightMs: 0 })
   })
 
+  it('a loss that makes the third wipe in a row holds the party in town once it is served', () => {
+    let before = watchedFight(1)
+    before = { ...before, parties: { ...before.parties, p1: { ...before.parties.p1!, wipeStreak: tuning.wipesBeforeHold - 1 } } }
+    const after = play(before, data, { kind: 'assignToParty', characterId: 'c2', partyId: null })
+    expect(after.parties.p1!.wipeStreak).toBe(tuning.wipesBeforeHold)
+    const served = advance(after, data, tuning.townServiceMs + 1_000, ['p1']).state
+    expect(served.parties.p1!.activity).toEqual({ kind: 'held', reason: 'wipes' })
+  })
+
   it('a member already dead in the fight is not charged again', () => {
     const live = watchedFight(1)
     const enc = live.parties.p1!.encounter!
@@ -221,8 +230,17 @@ describe('L3: a membership change of a party fighting by rates (background)', ()
     expectConsistent(after)
   })
 
+  it('disbanding inside a fight by rates loses it: the member is freed dead with one penalty', () => {
+    const before = at(rated(), true)
+    const after = play(deepFreeze(before), data, { kind: 'disbandParty', partyId: 'p1' })
+    expect(after.parties.p1).toBeUndefined()
+    expectPaidOnce(after, before, 'c1')
+    expect(characterIn(after, 'c1').partyId).toBeNull()
+  })
+
   it('between fights: the change costs nothing and the party fights on with its rates thrown away (as before L3)', () => {
     const before = at(rated(), false)
+    expect(before.parties.p1!.background!.rates!.fightShare).toBeLessThan(1)
     const after = play(deepFreeze(before), data, { kind: 'assignToParty', characterId: 'c2', partyId: 'p1' })
     expect(characterIn(after, 'c1')).toMatchObject({ hp: characterIn(before, 'c1').hp, baseExp: characterIn(before, 'c1').baseExp })
     expect(isRateFighting(after.parties.p1!)).toBe(true)

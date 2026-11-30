@@ -10,7 +10,7 @@ import { Text } from '../../ui/Text.tsx'
 import { TextField } from '../../ui/TextField.tsx'
 import { Window } from '../../ui/Window.tsx'
 import { colors } from '../../ui/theme.ts'
-import { partyIds } from '../party/party-rows.ts'
+import { lossText, partiesFightRisk, partyIds } from '../party/party-rows.ts'
 import { useMoveConfirm } from '../party/MoveConfirm.tsx'
 import { NoteLine, useSend } from '../party/use-send.tsx'
 import { BuildPlanEditor } from './BuildPlanEditor.tsx'
@@ -92,6 +92,7 @@ function CharacterSheet({ characterId, onClose }: { characterId: string; onClose
   }
   if (page === 'delete') {
     const ok = deleteConfirmed(typed, character.name)
+    const deleteLoss = lossText(`Deleting ${character.name}`, partiesFightRisk(gameStore.getState().state, [character.partyId]))
     return (
       <Popup
         visible
@@ -110,6 +111,7 @@ function CharacterSheet({ characterId, onClose }: { characterId: string; onClose
       >
         <View style={{ gap: 6 }}>
           <Text>{`${character.name} is deleted for good. Worn gear and carried items go to the shared storage. Type the name to confirm.`}</Text>
+          {deleteLoss === '' ? null : <Text tone="bad">{deleteLoss}</Text>}
           <TextField value={typed} onChangeText={setTyped} placeholder={character.name} invalid={typed !== '' && !ok} accessibilityLabel="Type the name" testID="delete-name" />
           <NoteLine note={note} />
         </View>
