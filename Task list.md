@@ -1,5 +1,13 @@
 # Task list
 
+## 2026-11-30 — Opus pre-release re-review 147651f..06197d9 + fix round 2 (worker)
+
+- ✅ Review range for correctness vs reference, core purity/determinism, save v4 compat, offline vs watched, performance, release safety, UI regressions; judge join-then-leave and setPartyMap mid-fight gaps — 0 HIGH; M1 setPartyMap/huntBoss/cancelBossHunt mid-fight = free escape (owner O2, not changed); L1 any rate-dropping command then leave = no loss (owner O3); O1 RO client art in public APK/exe (owner); baseline typecheck green, test 3169 passed / 9 skipped, bench only 8 h 1026-1058 ms
+- ✅ Write docs/superpowers/plans/2026-11-30-pre-release-review.md (HIGH/MEDIUM/LOW, file:line, why)
+- Fix round 2: every HIGH/MEDIUM + cheap LOWs (Sonnet subagents, per-fix Sonnet review); rule/number changes listed for owner, not changed
+- Checks: typecheck; pnpm test --maxWorkers=4; pnpm bench (8 h budget left to owner); web check screenshots; desktop:build + exe run (create, fight, quit, relaunch, save loads); delete release if > 500 MB; no APK
+- Local commits, no push; verdict READY / NOT READY for v0.2.0
+
 ## 2026-11-30 — owner chose the middle setting: rateReuseGrowth 1, cap 15 (coordinator)
 
 - ✅ Change growth 0 -> 1, cap 75 -> 15 (worst 12); docs (design 6.7, tuning, stage-4 plan, root-cause doc, HANDOVER) say middle setting chosen by owner, with numbers — ed20962 (30 days 1, 12, 2, 1, 9; Review Focus 1 9, 12, 2, 1, 9)
