@@ -14,6 +14,7 @@ export default defineConfig({
       'apps/*/{src,plugins}/**/*.test.ts',
       'apps/mobile/src/**/*.render.test.tsx'
     ],
+    setupFiles: ['./vitest.setup.ts'],
     testTimeout: 120_000
   }
 })

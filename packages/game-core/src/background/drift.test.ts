@@ -61,11 +61,18 @@ const count = (events: GameEvent[], kind: GameEvent['kind']): number => events.f
 type Means = { exp: number; kills: number; trips: number; wipes: number }
 
 /**
+ * Lets the test worker's event loop run between seeds. A loop that blocks it for over a minute (the 8-hour case
+ * takes about 80 s) makes vitest's worker RPC time out ("Timeout calling onTaskUpdate"), which fails `pnpm test`
+ * even though every test passed.
+ */
+const yieldToWorker = (): Promise<void> => new Promise((resolve) => setImmediate(resolve))
+
+/**
  * Risk 2 of the stage 4 plan: the same party advanced 2 hours blow by blow and by rates, over 20 seeds of the game.
  * Blow by blow, a kill is an `exp` event of the one member; by rates, the kills paid are in `backgroundProgress`.
  * A town trip is a `restocked` event (after a restock trip or a wipe).
  */
-function compare(map: string, level: number): { blow: Means; rates: Means } {
+async function compare(map: string, level: number): Promise<{ blow: Means; rates: Means }> {
   const blow: Means = { exp: 0, kills: 0, trips: 0, wipes: 0 }
   const rates: Means = { exp: 0, kills: 0, trips: 0, wipes: 0 }
   for (let seed = FIRST_SEED; seed < FIRST_SEED + SEEDS; seed++) {
@@ -81,6 +88,7 @@ function compare(map: string, level: number): { blow: Means; rates: Means } {
     rates.trips += count(measured.events, 'restocked')
     blow.wipes += count(watched.events, 'partyWiped')
     rates.wipes += count(measured.events, 'partyWiped')
+    await yieldToWorker()
   }
   const mean = (m: Means): Means => ({ exp: m.exp / SEEDS, kills: m.kills / SEEDS, trips: m.trips / SEEDS, wipes: m.wipes / SEEDS })
   return { blow: mean(blow), rates: mean(rates) }
@@ -99,8 +107,8 @@ describe('drift (risk 2): rates against blow by blow, 2 hours, 20 seeds each', (
     ['pay_dun00', 40, 0.1],
     ['prt_fild08', 30, 0.1]
   ] as const) {
-    it.skipIf(BENCH)(`level ${level} Swordman with potions on ${map}: mean base exp and kills within ${limit * 100}%, town trips within 1`, () => {
-      const { blow, rates } = compare(map, level)
+    it.skipIf(BENCH)(`level ${level} Swordman with potions on ${map}: mean base exp and kills within ${limit * 100}%, town trips within 1`, async () => {
+      const { blow, rates } = await compare(map, level)
       console.log(
         `drift ${map} L${level}: blow exp ${blow.exp.toFixed(0)} kills ${blow.kills.toFixed(1)} trips ${blow.trips.toFixed(2)} wipes ${blow.wipes.toFixed(2)}` +
           ` | rates exp ${rates.exp.toFixed(0)} kills ${rates.kills.toFixed(1)} trips ${rates.trips.toFixed(2)} wipes ${rates.wipes.toFixed(2)}` +
@@ -126,7 +134,7 @@ type Long = { exp: number; kills: number; wipes: number; heldShare: number }
  * same party unwatched (through `advance` with an empty watch list, so wipes go through the real wipe code and the
  * hold follows from their spacing) against blow by blow. Everything is computed from live runs, nothing pinned.
  */
-function longRun(level: number, seeds: number): { blow: Long; rates: Long } {
+async function longRun(level: number, seeds: number): Promise<{ blow: Long; rates: Long }> {
   const blow: Long = { exp: 0, kills: 0, wipes: 0, heldShare: 0 }
   const rates: Long = { exp: 0, kills: 0, wipes: 0, heldShare: 0 }
   for (let seed = FIRST_SEED; seed < FIRST_SEED + seeds; seed++) {
@@ -142,6 +150,7 @@ function longRun(level: number, seeds: number): { blow: Long; rates: Long } {
     rates.wipes += count(unwatched.events, 'partyWiped')
     blow.heldShare += count(watched.events, 'partyHeld') > 0 ? 1 : 0
     rates.heldShare += count(unwatched.events, 'partyHeld') > 0 ? 1 : 0
+    await yieldToWorker()
   }
   const mean = (m: Long): Long => ({ exp: m.exp / seeds, kills: m.kills / seeds, wipes: m.wipes / seeds, heldShare: m.heldShare / seeds })
   return { blow: mean(blow), rates: mean(rates) }
@@ -153,8 +162,8 @@ describe('wipes and holds (review fix 1): rates against blow by blow, 8 hours', 
     [40, SEEDS]
   ] as const) {
     const inThisRun = seeds === LONG_SEEDS ? BENCH : !BENCH
-    it.skipIf(!inThisRun)(`level ${level} Swordman with potions, sitting below 50% HP, on pay_dun00, ${seeds} seeds: wipes within ×2, held share within 0.35, exp and kills within 15%`, () => {
-      const { blow, rates } = longRun(level, seeds)
+    it.skipIf(!inThisRun)(`level ${level} Swordman with potions, sitting below 50% HP, on pay_dun00, ${seeds} seeds: wipes within ×2, held share within 0.35, exp and kills within 15%`, async () => {
+      const { blow, rates } = await longRun(level, seeds)
       console.log(
         `8h pay_dun00 L${level}: blow wipes ${blow.wipes.toFixed(2)} held ${blow.heldShare.toFixed(2)} exp ${blow.exp.toFixed(0)} kills ${blow.kills.toFixed(0)}` +
           ` | rates wipes ${rates.wipes.toFixed(2)} held ${rates.heldShare.toFixed(2)} exp ${rates.exp.toFixed(0)} kills ${rates.kills.toFixed(0)}`
