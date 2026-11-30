@@ -31,7 +31,7 @@ None.
 
 ### MEDIUM
 
-**M1 — owner rule (O2), not changed: other ways out of a fight lose nothing.** L3 made leaving, disbanding,
+**M1 — owner rule (O2), done 2026-11-30: other ways out of a fight now lose it (owner chose (b)).** Was: other ways out of a fight lose nothing. L3 made leaving, disbanding,
 deleting and starting a job change lose a running fight (`account/party-admin.ts:72` `loseFightOnChange`). Three
 commands still end a fight with no loss and no death:
 - `setPartyMap` (send to a map, or `map: null` = go home): `engine/command-party.ts:61` writes the fighters back and
@@ -46,7 +46,7 @@ first), (c) let it go only after the current fight.
 
 ### LOW
 
-**L1 — owner rule, not changed: rates dropped first, then leave = no loss.** `inFightByRates` (`party-admin.ts:103`)
+**L1 — owner rule (O3), fixed 2026-11-30 at the root: `withoutRates` keeps `lastFight` (share + measured members), so a leave after a rate-dropping command still loses.** Was: rates dropped first, then leave = no loss. `inFightByRates` (`party-admin.ts:103`)
 needs the party's rates. Any command that throws them away (join, rename, equip, restock, skill rules:
 `applyCommand` → `withoutRates`) leaves the party "not in a fight" until the next `advance` measures again, so the
 leave right after it costs nothing. This is the known join-then-leave gap, but wider: any rate-dropping command
@@ -80,7 +80,7 @@ chest, guardian or Emperium (`REMOVED_MONSTERS`, which only spawn in WoE castles
 (`skills/homunculus.ts:68`, `delete caster.companionSkillDelayUntilMs`). The bench shows 4.78× with mercenaries
 against the 8× limit (5.25× after F4), so nothing measurable was lost. Left.
 
-**L6 — owner step: the public repo README is the old source-repo README.** `voanhduy1710/ro-releases` holds the
+**L6 — done 2026-11-30: README.md rewritten for the public repo (source + releases).** Was: the public repo README is the old source-repo README. `voanhduy1710/ro-releases` holds the
 source repo's first `README.md` ("Mobile game project inspired by Ragnarok Online … `reference/` holds a local clone
 of rAthena") and its `.gitignore` (`PAT`, `reference/`). Nothing secret, but players opening the releases page see a
 developer note. Replace it with a short player README before the first release.
@@ -102,7 +102,7 @@ quota left) reads "access denied; try again later", and a rate-limited APK downl
   it is the owner's call (also raised by the 2026-11-30 Sonnet review); the code does nothing wrong.
 - **O2:** M1 above (map change / boss hunt during a fight).
 - **O3:** L1 above (rate-dropping command, then leave).
-- **O4 (known, unchanged):** bench-catchup 8 h at 1026-1058 ms against the 1000 ms PC budget after the middle setting.
+- **O4 (done 2026-11-30):** bench-catchup 8 h at 1026-1058 ms against the 1000 ms PC budget after the middle setting; owner raised the 8 h budget to 1,200 ms.
 
 ## Checked and fine (one line each)
 

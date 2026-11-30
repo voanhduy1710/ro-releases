@@ -1,5 +1,15 @@
 # Task list
 
+## 2026-11-30 — last owner rules before v0.2.0, then merge to main (Opus worker)
+
+- ✅ O2/M1: setPartyMap (incl. home) and huntBoss / cancelBossHunt mid-fight = loss like leaving (loseFightOnChange), watched + offline, app warnings; tests each command both ways — setPartyMap + bosses/hunt.ts sendParty call loseFightOnChange after refusals; no-op orders (already farming that map, cancel when on thenMap) lose nothing; party served in its town then sets out; streak +1 kept (huntBoss no longer zeroes it on a loss); a 3rd loss in a row holds the party in town as for a leave (order kept, resumeParty sends it); app: Lose the fight? confirm on Go here / Send party / Cancel hunt + PartyDetail note; tests send-loses-fight.test.ts (watched + rates, each command both ways), party-rows/bosses render tests; 3 old tests rewritten for the new rule (retreat, trips, hunt)
+- ✅ O3/L1: rate-dropping command then leave must not escape the loss; fix at root (inFightByRates); test — withoutRates keeps PartyBackground.lastFight {share, members measured}; draw uses it while rates are null; only measured members die (newcomer unharmed); dropped on a map change; optional field, save v4, shape-checked; tests rename/join then leave or send
+- ✅ O4: bench-catchup 8 h PC budget 1000 -> 1200 ms, note in test + stage-4 plan — CATCHUP_8H_BUDGET_MS 1200 in bench-catchup.ts; tuning.catchupPcBudgetMs stays 1000 for 30-day / predictAlerts bounds
+- ✅ L6: rewrite README.md for public voanhduy1710/ro-releases (source + releases), short — makes no claim about art in releases (O1 still open)
+- ✅ Record each decision here and in design doc (party/fight rules 6.x) — design 6.1 (O2, O3), stage-4 plan (O4), pre-release review doc, HANDOVER
+- Checks: typecheck + pnpm test --maxWorkers=4 + pnpm bench green; Sonnet review; local commits
+- Merge branch into s5-fixes-merge (ff), fast-forward main to s5-fixes-merge in parallel-claude; no push
+
 ## 2026-11-30 — Opus pre-release re-review 147651f..06197d9 + fix round 2 (worker)
 
 - ✅ Review range for correctness vs reference, core purity/determinism, save v4 compat, offline vs watched, performance, release safety, UI regressions; judge join-then-leave and setPartyMap mid-fight gaps — 0 HIGH; M1 setPartyMap/huntBoss/cancelBossHunt mid-fight = free escape (owner O2, not changed); L1 any rate-dropping command then leave = no loss (owner O3); O1 RO client art in public APK/exe (owner); baseline typecheck green, test 3169 passed / 9 skipped, bench only 8 h 1026-1058 ms

@@ -10,7 +10,7 @@ Real RO sprites come from the owner's own RO client. They are extracted locally 
 
 ## Where things stand
 
-- **Branch to work from: `s5-fixes-merge`.** It holds stages 1–7 combined. `main` only has the initial commit, so do not use it.
+- **Branch to work from: `main`.** On 2026-11-30 (owner: "merge all to main") `main` was fast-forwarded to `s5-fixes-merge`, which holds stages 1–7 combined and every fix round; the two are the same commit.
 - **Stages built** (as written in the design doc): 1 foundations, 2 rules core, 3 first playable APK, 4 roster and parties, 5 all jobs, 6 systems, 7 exe and online save.
   - Online save works against a fake server only. The owner has not created the Supabase project yet, and v0.2.0 ships with online save off.
 - **Last checks:**
@@ -80,5 +80,6 @@ Android builds fail in long paths because of the Windows 260-character limit. Bu
 ## Known open items (from the reviews)
 
 - **Offline catch-up, 8 h at level 30 on pay_dun00:** root cause found (2026-11-30): stale rates from a lower level kept too long after level-ups (−6.7% exp over 2000 seeds). Owner's call (2026-11-30): the middle setting, `rateReuseGrowth` 1 (windows double), measures cap 15 in 30 days (worst bench party 12). The gap is −3.6% (SE 2.3) over seeds 1-2000, the same gain as option B (growth 0, −3.4%) but within the wall-clock budgets. The rest of the gap is not explained. Numbers in `docs/superpowers/plans/2026-11-30-catchup-8h-rootcause.md`.
+- **Last owner rules before v0.2.0 (2026-11-30):** O2 — sending a party to another map or home, or starting or calling off a boss hunt that moves it, during a fight loses that fight like a member leaving (`loseFightOnChange`; app asks first). O3 — a command that drops the rates first no longer makes a leave free: `PartyBackground.lastFight` keeps the share and the measured members. O4 — the 8 h bench budget is 1,200 ms (`CATCHUP_8H_BUDGET_MS`). L6 — README rewritten for the public `voanhduy1710/ro-releases`. Still open for the owner: O1 (RO client art in the public APK/exe).
 - **Review lows L7, L9, L12, L13 and L-11:** fixed in the 2026-11-30 Codex worker commits; `Task list.md` has evidence. Save remains v4 and checksum pins are unchanged. Old saves cannot reconstruct an unrecorded past homunculus unlock, so absent markers derive current eligibility or known skills.
 - **Phone USB test and the v0.2.0 release:** these are owner steps.

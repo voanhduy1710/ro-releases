@@ -301,6 +301,9 @@ argument), `tools/sim/src/bench-catchup.ts`, tests beside; `apps/mobile/app/debu
   and over 1,000 seeds its mean is 0.5 ± 0.1; a `equip` command sets `rates` to `null`.
 - [ ] Implement. `pnpm sim bench-catchup` builds 5 parties of 12 on five maps and times 8 hours through
   `advanceByRates`; it must print a time under `CATCHUP_PC_BUDGET_MS`.
+  *Changed 2026-11-30 (owner 2026-11-30, after the middle reuse setting): the 8 h bench budget is 1,200 ms
+  (`CATCHUP_8H_BUDGET_MS`, tools/sim/src/bench-catchup.ts), up from 1,000; it measured 1026-1060 ms on a loaded PC
+  and 876-911 ms alone. `tuning.catchupPcBudgetMs` stays 1,000 for the 30-day and predictAlerts bounds.*
 - [ ] Commit.
 
 ### Task 7: Offline catch-up and its summary — difficulty 6/10

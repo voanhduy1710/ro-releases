@@ -124,6 +124,13 @@ Unless a rule below says otherwise, the game follows Pre-Renewal rAthena behavio
   - The wipe streak becomes the old one plus 1 and is kept: the same change does not reset it. (Approved 2026-11-30.)
   - A party calculated by rates, offline included, loses only if a seeded draw puts it inside a fight at that moment,
     with the chance of its measured share of time in fights. (Approved 2026-11-30.)
+  - Sending the party to another map or home, and starting or calling off a boss hunt that moves it, during a fight
+    loses that fight the same way (deaths, companions, wipe streak + 1, the seeded draw for a party calculated by
+    rates); the party then sets out for the new map from its town once served. A command that changes nothing (the
+    party already farms that map) loses nothing. (Owner decision O2, 2026-11-30.)
+  - A command that throws the rates away first (a join, rename, gear, restock, rule change...) does not make a leave
+    after it free: until the party is measured again, the draw uses the share of time in fights of its last rates.
+    (Owner decision O3, 2026-11-30.)
 - Joining a party that is in a fight loses nothing (owner, 2026-11-30). The fight runs on without the newcomer, who gets
   nothing from it and fights from the next one. If that fight is lost, the newcomer goes to town with the party and
   pays no penalty. A member who joined and leaves again during the same fight is a member leaving. A party calculated
