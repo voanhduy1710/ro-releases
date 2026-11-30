@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { loadTestData } from '../data/test-data.ts'
 import { applyCommand } from '../engine/commands.ts'
+import { openDraft } from '../engine/draft.ts'
+import { worldOver } from '../engine/fight-world.ts'
 import { homunculusRow, newHomunculus } from './homunculus.ts'
 import { LEARN_INTIMACY_SCALE, learnableHomunculusSkills } from './homunculus-skills.ts'
 import { gameWith, withCharacter } from './test-kit.ts'
@@ -34,6 +36,13 @@ describe('learnHomunculusSkill (hom_skillup, homunculus.cpp:448-475; hom_calc_sk
     expect(loaded.state.version).toBe(4)
     expect(applyCommand(loaded.state, data, { kind: 'learnHomunculusSkill', characterId: 'c1', skillId: MENTAL_CHARGE }).error).toBeNull()
     expect(h.unlockedSkills).toBeUndefined()
+  })
+
+  it('records the unlock before a skill in a fight lowers intimacy', () => {
+    const draft = openDraft(owning(lif({ evolved: true, intimacy: 91_000, skillPoints: 1 })))
+    worldOver(draft, data).setHomunculusIntimacy!('c1', 1000)
+    expect(draft.state.characters.c1!.homunculus).toMatchObject({ intimacy: 1000, unlockedSkills: [MENTAL_CHARGE] })
+    expect(applyCommand(draft.state, data, { kind: 'learnHomunculusSkill', characterId: 'c1', skillId: MENTAL_CHARGE }).error).toBeNull()
   })
 
   it('loads old v4 saves without an unlock marker and derives safe current gates', () => {

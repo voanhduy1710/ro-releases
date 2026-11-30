@@ -15,8 +15,8 @@ import { homunculusEntryUnlocked, withHomunculusUnlocks } from './homunculus-unl
  * `SkillTree`), learned one level per skill point with `learnHomunculusSkill`.
  *
  * As the reference: a skill becomes available (`hom_calc_skilltree_sub`, homunculus.cpp:319-358) when its intimacy,
- * evolution, level and prerequisite needs are met, and stays available once it is known; it is then raised one level
- * per skill point up to the tree's maximum (`hom_skillup`, homunculus.cpp:448-475). Skill points come every 3rd level
+ * evolution, level and prerequisite needs are met, and stays available from then on (companions/homunculus-unlocks.ts);
+ * it is raised one level per skill point up to the tree's maximum (`hom_skillup`, homunculus.cpp:448-475). Skill points come every 3rd level
  * (`levelUpHomunculus`, homunculus.cpp:515-516).
  */
 
