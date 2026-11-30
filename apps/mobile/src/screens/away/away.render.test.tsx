@@ -73,6 +73,20 @@ describe('away summary dialog (stage 4 Task 7)', () => {
   })
 })
 
+describe('homunculus exp while away (final review F3)', () => {
+  it('shows the homunculus exp line in the party block and counts a party with only that as busy', () => {
+    const c1 = runtime.store!.getState().state.characters.c1
+    if (c1 === undefined) throw new Error('no c1')
+    runtime.store!.setState((store) => ({ state: { ...store.state, characters: { ...store.state.characters, c1: { ...c1, homunculus: { name: 'Lif' } as never } } } }))
+    const p1 = { ...emptyPartySummary(), homunculusExp: { c1: 4_200 }, homunculusLevels: { c1: 1 } }
+    runtime.store!.setState({ awaySummary: { elapsedMs: 3_600_000, parties: { p1 } } })
+    runtime.store!.getState().setAway({ awayMs: 3_600_000, coveredMs: 3_600_000, done: true })
+    render(<AwaySummary />)
+    expect(screen.getByTestId('away-p1').textContent).toContain('Homunculus Lif: +4,200 exp (+1 level)')
+    expect(screen.queryByText('No party gained anything.')).toBeNull()
+  })
+})
+
 describe('job changes done while away (stage 5 Task 13)', () => {
   it('shows "Done while you were away" with the change, and no "No party gained anything"', () => {
     const summary: CatchUpSummary = { elapsedMs: 3_600_000, parties: { p1: emptyPartySummary() }, jobChanges: [{ characterId: 'c2', job: 'Swordman', atMs: 1_000 }] }

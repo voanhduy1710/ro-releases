@@ -1,5 +1,5 @@
 import { gainHomunculusExp } from '../companions/combatant.ts'
-import { homunculusActor } from '../companions/homunculus.ts'
+import { HOMUNCULUS_MAX_LEVEL, homunculusActor } from '../companions/homunculus.ts'
 import type { UpkeepRun } from '../companions/upkeep-kit.ts'
 import type { GameData } from '../data/game-data.ts'
 import { withFullHpSp } from '../derive/hp-sp.ts'
@@ -83,6 +83,9 @@ export type Tally = {
   travelZeny: number
   /** Stage 4 Task 7: trips to town because a restock item ran out (`startChunk`; a return after a wipe is not one). */
   townTrips: number
+  /** Final review F3: exp each homunculus was paid (by owner id), and the levels it gained from it; left out when none was. */
+  homunculusExp?: Record<CharacterId, number>
+  homunculusLevels?: Record<CharacterId, number>
 }
 
 function emptyTally(fromMs: number): Tally {
@@ -99,7 +102,8 @@ function tallyIsEmpty(tally: Tally): boolean {
     Object.keys(tally.drops).length === 0 &&
     tally.autoSoldZeny === 0 &&
     tally.travelZeny === 0 &&
-    tally.townTrips === 0
+    tally.townTrips === 0 &&
+    tally.homunculusExp === undefined
   )
 }
 
@@ -646,7 +650,16 @@ function payTo(run: Run, partyRun: PartyRun, atMs: number): void {
       const exp = delta(bg.carry.homunculusExp?.[id] ?? 0, rate)
       if (exp <= 0) continue
       rng ??= createRng(backgroundSeed(bg.seed, party.id, to, SEED_PURPOSE.homunculus))
-      putCharacter(draft, { ...owner, homunculus: gainHomunculusExp(h, exp, run.data, rng).homunculus })
+      const grown = gainHomunculusExp(h, exp, run.data, rng).homunculus
+      putCharacter(draft, { ...owner, homunculus: grown })
+      if (tally !== null && h.level < HOMUNCULUS_MAX_LEVEL) {
+        const own = (tally.homunculusExp ??= {})
+        own[id] = (own[id] ?? 0) + exp
+        if (grown.level > h.level) {
+          const levels = (tally.homunculusLevels ??= {})
+          levels[id] = (levels[id] ?? 0) + (grown.level - h.level)
+        }
+      }
     }
   }
 
@@ -851,7 +864,9 @@ function emitProgress(partyRun: PartyRun, atMs: number): void {
       pieces: tally.pieces,
       autoSoldZeny: tally.autoSoldZeny,
       travelZeny: tally.travelZeny,
-      townTrips: tally.townTrips
+      townTrips: tally.townTrips,
+      ...(tally.homunculusExp === undefined ? {} : { homunculusExp: tally.homunculusExp }),
+      ...(tally.homunculusLevels === undefined ? {} : { homunculusLevels: tally.homunculusLevels })
     })
   }
   background.tally = emptyTally(atMs)

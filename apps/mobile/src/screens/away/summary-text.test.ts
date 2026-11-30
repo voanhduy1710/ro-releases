@@ -98,3 +98,24 @@ describe('awayJobChangeLines (stage 5 Task 13, "Done while you were away")', () 
     expect(awayJobChangeLines(acolyte, out, data)).toEqual(['Ann is now an Acolyte · not in a party yet'])
   })
 })
+
+describe('homunculus exp in the away rows (final review F3)', () => {
+  it('adds a "Homunculus <name>: +N exp" line per owner with levels gained, after the level lines; none without', () => {
+    const base = game()
+    const c1 = base.characters.c1
+    if (c1 === undefined) throw new Error('no c1')
+    const state: GameState = { ...base, characters: { ...base.characters, c1: { ...c1, homunculus: { name: 'Lif' } as never } } }
+    const summary: CatchUpSummary = {
+      elapsedMs: 3_600_000,
+      parties: {
+        p1: { ...emptyPartySummary(), homunculusExp: { c1: 12_345, c2: 0 }, homunculusLevels: { c1: 2 } },
+        p2: emptyPartySummary()
+      }
+    }
+    const rows = awaySummaryRows(summary, state, data, placeName)
+    expect(rows[0]?.homunculi).toEqual([{ characterId: 'c1', name: 'Lif', exp: 12_345, levels: 2, text: 'Homunculus Lif: +12,345 exp (+2 levels)' }])
+    expect(rows[0]?.lines).toContain('Homunculus Lif: +12,345 exp (+2 levels)')
+    expect(rows[1]?.homunculi).toEqual([])
+    expect(rows[1]?.lines.some((line) => line.startsWith('Homunculus'))).toBe(false)
+  })
+})

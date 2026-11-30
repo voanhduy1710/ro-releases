@@ -14,6 +14,7 @@ export const AWAY_TOP_DROPS = 10
 export type AwayExpRow = { characterId: CharacterId; name: string; base: number; job: number }
 export type AwayLevelRow = { characterId: CharacterId; name: string; kind: 'base' | 'job'; from: number; to: number; text: string }
 export type AwayDropRow = { itemId: number; name: string; amount: number; sellEach: number; card: boolean; text: string }
+export type AwayHomunculusRow = { characterId: CharacterId; name: string; exp: number; levels: number; text: string }
 export type AwayAlertRow = { kind: CatchUpAlertKind; atMs: number; text: string }
 
 export type AwayPartyRow = {
@@ -22,6 +23,8 @@ export type AwayPartyRow = {
   exp: AwayExpRow[]
   expTotal: { base: number; job: number }
   levels: AwayLevelRow[]
+  /** Homunculus exp the background rates paid in the time away, one row per owner that has a homunculus with exp. */
+  homunculi: AwayHomunculusRow[]
   drops: AwayDropRow[]
   kills: number
   townTrips: number
@@ -71,6 +74,18 @@ function levelRows(lines: readonly LevelUpLine[], nameOf: (id: CharacterId) => s
   return rows
 }
 
+/** "Homunculus Lif: +1,200 exp (+2 levels)" per owner whose homunculus was paid exp; the name is the homunculus's own. */
+function homunculusRows(party: PartySummary, state: GameState): AwayHomunculusRow[] {
+  const rows: AwayHomunculusRow[] = []
+  for (const [characterId, exp] of Object.entries(party.homunculusExp ?? {}).sort(([a], [b]) => a.localeCompare(b))) {
+    if (!(exp > 0)) continue
+    const levels = party.homunculusLevels?.[characterId] ?? 0
+    const name = state.characters[characterId]?.homunculus?.name ?? 'Homunculus'
+    rows.push({ characterId, name, exp, levels, text: `Homunculus ${name}: +${count(exp)} exp${levels > 0 ? ` (+${plural(levels, 'level', 'levels')})` : ''}` })
+  }
+  return rows
+}
+
 function partyRow(partyId: PartyId, party: PartySummary, state: GameState, data: GameData, placeName: (map: string) => string): AwayPartyRow {
   const record = state.parties[partyId]
   const name = record?.name ?? partyId
@@ -78,12 +93,14 @@ function partyRow(partyId: PartyId, party: PartySummary, state: GameState, data:
   const exp = Object.entries(party.exp).map(([characterId, pair]) => ({ characterId, name: nameOf(characterId), base: pair.base, job: pair.job }))
   const expTotal = exp.reduce((sum, row) => ({ base: sum.base + row.base, job: sum.job + row.job }), { base: 0, job: 0 })
   const levels = levelRows(party.levelUps, nameOf)
+  const homunculi = homunculusRows(party, state)
   const drops = topDrops(party.drops, data)
   const town = record === undefined ? 'town' : placeName(record.town)
   const alerts = party.alerts.map((alert) => ({ kind: alert.kind, atMs: alert.atMs, text: alertSentence(alert.kind, name, town) }))
 
   const lines: string[] = [`Exp: ${count(expTotal.base)} base / ${count(expTotal.job)} job`]
   for (const row of levels) lines.push(row.text)
+  for (const row of homunculi) lines.push(row.text)
   lines.push(`${plural(party.kills, 'kill', 'kills')} · ${plural(party.townTrips, 'town trip', 'town trips')} · ${plural(party.deaths, 'death', 'deaths')} · ${plural(party.wipes, 'wipe', 'wipes')}`)
   if (party.zenyEarned > 0 || party.zenySpent > 0) lines.push(`Zeny: +${count(party.zenyEarned)} / −${count(party.zenySpent)}`)
   if (drops.length > 0) lines.push(`Drops: ${drops.map((drop) => drop.text).join(', ')}`)
@@ -95,6 +112,7 @@ function partyRow(partyId: PartyId, party: PartySummary, state: GameState, data:
     exp,
     expTotal,
     levels,
+    homunculi,
     drops,
     kills: party.kills,
     townTrips: party.townTrips,

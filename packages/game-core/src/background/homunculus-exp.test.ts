@@ -7,6 +7,7 @@ import { addCharacter, debugGame, farmAt, KNIGHT } from '../engine/test-kit.ts'
 import type { Character, GameState } from '../state/types.ts'
 import type { GameEvent } from '../fight/events.ts'
 import { advanceByRates } from './apply.ts'
+import { catchUp } from './catch-up.ts'
 import { chunkEnd } from './chunk.ts'
 import { measureRates } from './measure.ts'
 import { backgroundProblem } from './shape.ts'
@@ -65,6 +66,20 @@ describe('homunculus exp by rates (final review F3)', () => {
     const unwatched = advance(start, data, HOUR, [], { collectEvents: false }).state
     expect(homTotal(unwatched.characters.c1)).toBeGreaterThan(0)
     expect(unwatched.characters.c1?.homunculus?.level).toBeGreaterThan(1)
+  })
+
+  it('the catch-up summary holds the homunculus exp and levels really gained (and nothing for a party without one)', () => {
+    const start = knightWithLif()
+    const { state, summary } = catchUp(start, data, 2 * HOUR)
+    const gained = homTotal(state.characters.c1) - homTotal(start.characters.c1)
+    expect(gained).toBeGreaterThan(0)
+    expect(summary.parties.p1?.homunculusExp?.c1).toBeCloseTo(gained, 6)
+    const levels = (state.characters.c1?.homunculus?.level ?? 0) - (start.characters.c1?.homunculus?.level ?? 0)
+    expect(summary.parties.p1?.homunculusLevels?.c1).toBe(levels)
+    let plain = debugGame(5)
+    plain = addCharacter(plain, data, { ...KNIGHT, name: 'K1' }).state
+    const none = catchUp(farmAt(plain, data, 'pay_dun00'), data, HOUR).summary
+    expect(none.parties.p1?.homunculusExp).toBeUndefined()
   })
 
   it('a homunculus that is down earns nothing by rates', () => {

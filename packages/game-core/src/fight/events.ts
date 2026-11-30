@@ -86,6 +86,9 @@ export type BackgroundProgressEvent = {
   autoSoldZeny: number
   travelZeny: number
   townTrips: number
+  /** Final review F3: exp each homunculus (by owner id) was paid by rates, and the levels it gained from it; left out when none. */
+  homunculusExp?: Record<CharacterId, number>
+  homunculusLevels?: Record<CharacterId, number>
 }
 
 /**

@@ -16,6 +16,7 @@ export function didSomething(row: AwayPartyRow): boolean {
     row.expTotal.base !== 0 ||
     row.expTotal.job !== 0 ||
     row.levels.length > 0 ||
+    row.homunculi.length > 0 ||
     row.drops.length > 0 ||
     row.townTrips !== 0 ||
     row.deaths !== 0 ||

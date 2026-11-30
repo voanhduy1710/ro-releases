@@ -59,6 +59,13 @@ export type PartySummary = {
   deaths: number
   wipes: number
   alerts: { kind: CatchUpAlertKind; atMs: number }[]
+  /**
+   * Final review F3: exp each member's homunculus was paid by rates while the party went unwatched (by owner id) and the
+   * levels it gained from it; left out when none was. Only what the background rates paid: a fight finished blow by
+   * blow (rule 0 of background/apply.ts) pays through the fight code and is not counted here.
+   */
+  homunculusExp?: Record<CharacterId, number>
+  homunculusLevels?: Record<CharacterId, number>
 }
 
 /**
@@ -137,6 +144,9 @@ function copySummary(summary: CatchUpSummary): CatchUpSummary {
       pieces: [...party.pieces],
       alerts: party.alerts.map((alert) => ({ ...alert }))
     }
+    const copied = parties[id] as PartySummary
+    if (party.homunculusExp !== undefined) copied.homunculusExp = { ...party.homunculusExp }
+    if (party.homunculusLevels !== undefined) copied.homunculusLevels = { ...party.homunculusLevels }
   }
   const copy: CatchUpSummary = { elapsedMs: summary.elapsedMs, parties }
   if (summary.bossesUp !== undefined) copy.bossesUp = summary.bossesUp.map((up) => ({ ...up }))
@@ -182,6 +192,14 @@ function addEvents(summary: CatchUpSummary, before: GameState, events: readonly 
         party.zenySpent += event.travelZeny + Math.max(0, -event.zeny)
         party.townTrips += event.townTrips
         party.deaths += event.deaths
+        if (event.homunculusExp !== undefined) {
+          const own = (party.homunculusExp ??= {})
+          for (const [id, amount] of Object.entries(event.homunculusExp)) own[id] = (own[id] ?? 0) + amount
+        }
+        if (event.homunculusLevels !== undefined) {
+          const own = (party.homunculusLevels ??= {})
+          for (const [id, amount] of Object.entries(event.homunculusLevels)) own[id] = (own[id] ?? 0) + amount
+        }
         break
       }
       case 'restocked':
