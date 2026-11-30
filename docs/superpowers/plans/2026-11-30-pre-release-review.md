@@ -161,7 +161,7 @@ quota left) reads "access denied; try again later", and a rate-limited APK downl
 
 | Finding | Commit | What |
 | --- | --- | --- |
-| L2 | (see Task list) | invalid `current.tmp` set aside before the first write after a start from `previous`/backup; test |
-| L3 | (see Task list) | `drawBagScale` clamped to the shape bound; test |
+| L2 | b6a5bb2 | invalid `current.tmp` set aside before the first write after a start from `previous`/backup (not when `current`, set aside too, holds the same text); tests: invalid temp kept, cut-off temp only written over |
+| L3 | 3b90e6f | `drawBagScale` clamped to `MAX_BAGS` (now exported from `shape.ts`); values below it unchanged; 3 tests |
 
 Not changed (owner): M1/O2, L1/O3, O1, O4. Left as nits: L4, L5, L7, L8. Owner step: L6.
