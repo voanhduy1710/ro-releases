@@ -2,11 +2,11 @@
 
 ## 2026-11-30 — build and publish RO Idle v0.2.0 (worker)
 
-- Dry run release.mjs 0.2.0, fix real problems at the root
-- Real run without --publish: bump 0.2.0, typecheck + tests, signed APK (short path), exe + update files; fingerprint check; no token/secret in APK or exe
-- Exe smoke: new game, fight ~1 min, quit, relaunch, save loads; restore owner save; APK not installed on a device
-- Commit bump on main, push main, tag + push v0.2.0, GitHub release on voanhduy1710/ro-releases with APK, exe, latest.yml, blockmap, notes
-- Delete apps/desktop/release and APK output if large; remove C:\ro
+- ✅ Dry run release.mjs 0.2.0, fix real problems at the root — dry run clean; the real run then failed on `pnpm test`: all tests passed but vitest reported "Timeout calling onTaskUpdate" (synchronous tests blocking the worker over 60 s); fixed in 48a749f (yield after each test + between drift seeds); cleanup `git worktree remove` hit "Filename too long", now runs with core.longpaths (after the release)
+- ✅ Real run without --publish: bump 0.2.0, typecheck + tests, signed APK (short path), exe + update files; fingerprint check; no token/secret in APK or exe — 0e18830 "Release 0.2.0" (versionCode 2); tests 3204 passed / 9 skipped; APK signer SHA-256 = secrets/android-signing.sha256; scan of the unzipped APK, win-unpacked (app.asar), setup exe, latest.yml, blockmap for update-token / ghp_ / github_pat_ / both signing passwords: no hits
+- ✅ Exe smoke: new game, fight ~1 min, quit, relaunch, save loads; restore owner save; APK not installed on a device — new character fought on prt_fild08 ~4 min (Lv 1 -> 3), quit, relaunch: save loaded with "While you were away" summary; owner's %APPDATA%\RO Idle restored byte-identical (79 files); ⚠️ APK not installed on any device (no phone attached)
+- ✅ Commit bump on main, push main, tag + push v0.2.0, GitHub release on voanhduy1710/ro-releases with APK, exe, latest.yml, blockmap, notes — https://github.com/voanhduy1710/ro-releases/releases/tag/v0.2.0
+- ✅ Delete apps/desktop/release and APK output if large; remove C:\ro — apps/desktop/release (738 MB) and release-out deleted; C:\ro removed
 
 ## 2026-11-30 — last owner rules before v0.2.0, then merge to main (Opus worker)
 
