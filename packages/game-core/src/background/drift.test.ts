@@ -29,6 +29,12 @@ const BENCH = process.env.RO_IDLE_BENCH === '1'
  * - the level 30 8-hour case, 500 seeds (1-100 among them, the fitted ones): exp -8.7% (SE 4.5%), kills -6.8%: a
  *   borderline under-payment, not cleared. Six vs eight first bags (`measureFirstRunOuts`) moved it +4.0% (SE 3.8%),
  *   measuring stale rates at once +5.6% (SE 3.8%): neither shown to be the cause.
+ *   Root cause (2026-11-30, docs/superpowers/plans/2026-11-30-catchup-8h-rootcause.md): over seeds 1-2000 the case
+ *   is exp -6.7% (SE 2.3%), kills -4.8%, a real bias. Exp per hour on the map is +2.1%; the loss is holds (held
+ *   share 0.835 vs 0.781, all after hour 4). Stale rates from a lower level, kept by the growing reuse window
+ *   (`rateReuseGrowth`), drink 7% too many potions per hour on the map, so the party runs out and wipes more often.
+ *   With growth 0 the gap is -3.4% (SE 2.3%), but that breaks the 10-measures-in-30-days rule (59 measures). It is an
+ *   accepted limit until the owner decides; the limits here stay as they are.
  * One held-out block past its limit is therefore not by itself a model fault; check a few hundred seeds first.
  */
 /**

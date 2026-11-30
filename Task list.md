@@ -1,5 +1,12 @@
 # Task list
 
+## 2026-11-30 — "root-cause the 8 h offline catch-up under-payment" (coordinator)
+
+- ✅ Measure first: tighter estimate (more seeds, <= 4 processes), gap by phase (fighting / walking+town / dead+held, trips, run-outs, wipes) rates vs blow-by-blow; write evidence down — seeds 1-2000: exp −6.7% (SE 2.3), kills −4.8%; exp per hour on the map +2.1%, walking/town −0.5%, loss = holds (0.835 vs 0.781, +5.3 pts SE 1.3, all after hour 4); potions +7%, run-outs +6.6%, wipes +8.3% per hour on the map; evidence in docs/superpowers/plans/2026-11-30-catchup-8h-rootcause.md, scripts tools/sim/scripts/
+- ⚠️ Real model fault: fix at root, watched results unchanged (pins/self-test unless written reason), drift before/after held-out within limits, bench in budget; noise / accepted limit: record with numbers — cause: stale lower-level rates kept by the reuse window (`rateReuseGrowth` 2, measures at 0/10/30/90/270 min) drink too many potions; bag scale, the measurement itself and the wipe/trip counts ruled out; growth 0 halves the gap (−3.4%, paired +3.3% SE 1.9) but gives 59 measures in 30 days (rule ≤10) and ~1.9× the 8 h time; not fixed (needs a rule change), recorded as an accepted limit in drift.test.ts + HANDOVER
+- ✅ Change of approach to rates/balance: short note for the owner — options A keep (recommended for v0.2.0) / B growth 0 / C new cap, in the root-cause doc
+- Checks: typecheck + pnpm test (maxWorkers=4) + pnpm bench; local commits, no push; report
+
 ## 2026-11-25 — final-review fix round 1 of 2 (coordinator 'fixes' worker)
 
 - ✅ Merge voanhduy1710/final-review (ccd74c2) into s5-fixes-merge — 147651f
