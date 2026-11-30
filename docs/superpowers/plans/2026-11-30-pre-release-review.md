@@ -89,6 +89,8 @@ developer note. Replace it with a short player README before the first release.
 `build-android.mjs:11-13` still accept and pass `--no-update-token` / `ROIDLE_ALLOW_NO_UPDATE_TOKEN`, which nothing
 reads now. Harmless. Remove it after the release.
 
+**L9 — fixed (pre-existing, found in the exe run): the fight log printed "m1 died" after a relaunch mid-fight.** `apps/mobile/src/screens/fight/feed-text.ts` `buildLog` named monsters only from `encounterStart` events in the feed; the running fight's start is not in the feed after a reload. Now seeded from the shown party's encounter, joined monsters named from `monsterJoined`, and an unknown `m<n>` reads "A monster died". Left: companion deaths still print `c1:hom` (older behaviour).
+
 **L8 — nit, left: rate-limit messages.** As the 2026-11-30 Sonnet review noted: a secondary rate limit (403 with
 quota left) reads "access denied; try again later", and a rate-limited APK download shows only "HTTP 403".
 
@@ -162,6 +164,20 @@ quota left) reads "access denied; try again later", and a rate-limited APK downl
 | Finding | Commit | What |
 | --- | --- | --- |
 | L2 | b6a5bb2 | invalid `current.tmp` set aside before the first write after a start from `previous`/backup (not when `current`, set aside too, holds the same text); tests: invalid temp kept, cut-off temp only written over |
+| L9 | 614d3e4, 92e198e | fight log names monsters after a reload / when they join; tests |
 | L3 | 3b90e6f | `drawBagScale` clamped to `MAX_BAGS` (now exported from `shape.ts`); values below it unchanged; 3 tests |
+
+Sonnet reviews: L2/L3 0 bugs (1 minor noted in a comment, f9bf4cd); L9 0 bugs (monsterJoined suggestion applied).
+
+## Checks after fix round 2 (92e198e)
+
+| Check | Result |
+| --- | --- |
+| `pnpm typecheck` | green |
+| `pnpm test -- --maxWorkers=4` | 299 files passed / 1 skipped; 3177 passed / 9 skipped / 0 failed; exit 1 only from 2 `onTaskUpdate` timeouts |
+| `pnpm bench` | run at 06197d9 only (above); the fixes do not touch the measured paths except a `Math.min` clamp that leaves every value below the bound unchanged |
+| Web check (dev server, 430×900) | create character, travel to prt_fild08, fight to Lv 3, Party / Character / Storage / More render; console: 2 known require-cycle warnings, no errors; screenshots `assets-out/rereview-{fight,party,character,storage,more}.png` |
+| Exe (`pnpm desktop:build`, 197 MB setup, unsigned) | owner save moved aside and restored byte-identical after; fresh start → create character → prt_fild08 → fight to Lv 2 (~1 min) → close window → quit save written → relaunch → save loads (Lv 2, fighting, same map). `apps/desktop/release` 701 MB → deleted |
+| Built `main.js` | no `ghp_`, `github_pat_`, `update-token` |
 
 Not changed (owner): M1/O2, L1/O3, O1, O4. Left as nits: L4, L5, L7, L8. Owner step: L6.

@@ -4,9 +4,9 @@
 
 - ✅ Review range for correctness vs reference, core purity/determinism, save v4 compat, offline vs watched, performance, release safety, UI regressions; judge join-then-leave and setPartyMap mid-fight gaps — 0 HIGH; M1 setPartyMap/huntBoss/cancelBossHunt mid-fight = free escape (owner O2, not changed); L1 any rate-dropping command then leave = no loss (owner O3); O1 RO client art in public APK/exe (owner); baseline typecheck green, test 3169 passed / 9 skipped, bench only 8 h 1026-1058 ms
 - ✅ Write docs/superpowers/plans/2026-11-30-pre-release-review.md (HIGH/MEDIUM/LOW, file:line, why)
-- Fix round 2: every HIGH/MEDIUM + cheap LOWs (Sonnet subagents, per-fix Sonnet review); rule/number changes listed for owner, not changed
-- Checks: typecheck; pnpm test --maxWorkers=4; pnpm bench (8 h budget left to owner); web check screenshots; desktop:build + exe run (create, fight, quit, relaunch, save loads); delete release if > 500 MB; no APK
-- Local commits, no push; verdict READY / NOT READY for v0.2.0
+- ✅ Fix round 2: every HIGH/MEDIUM + cheap LOWs (Sonnet subagents, per-fix Sonnet review); rule/number changes listed for owner, not changed — no HIGH; M1 is an owner rule (not changed); L2 invalid current.tmp set aside b6a5bb2 (+note f9bf4cd), L3 bag scale clamp 3b90e6f, L9 fight log "m1 died" after reload 614d3e4 + 92e198e; Sonnet reviews 0 bugs; no pin / self-test changed
+- ✅ Checks: typecheck; pnpm test --maxWorkers=4; pnpm bench (8 h budget left to owner); web check screenshots; desktop:build + exe run (create, fight, quit, relaunch, save loads); delete release if > 500 MB; no APK — typecheck green; test 3177 passed / 9 skipped / 0 failed (2 onTaskUpdate timeouts); ⚠️ bench run at 06197d9 only: all pass but 8 h 1026-1058 ms (owner's budget call); web screenshots assets-out/rereview-*.png; exe create/fight/quit/relaunch/load OK, owner save restored byte-identical; release 701 MB deleted; no APK built
+- ✅ Local commits, no push; verdict READY / NOT READY for v0.2.0 — READY, after owner answers O1 (RO client art in public APK/exe) and O2 (map change / boss hunt mid-fight = free escape); also O3 rate-drop-then-leave, O4 8 h bench budget, L6 public repo README
 
 ## 2026-11-30 — owner chose the middle setting: rateReuseGrowth 1, cap 15 (coordinator)
 
