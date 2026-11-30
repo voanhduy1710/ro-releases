@@ -759,6 +759,9 @@ Rules:
 **Draft table — the owner edits this.** "Set 1 of n" means the real quest picks one of n lists at random; the
 first is used. Zeny is the real fee where the quest has one.
 
+> **Changed 2026-11-30 (owner: quest items from the reference only).** The four "chosen" rows below (Swordman,
+> Acolyte, Priest, Assassin) now ask no item; their test is the wait. See `jobs/job-change-table.ts` and design 6.9.
+
 | To | From | Job level | Zeny | Items to hand in | Wait | Source |
 |---|---|---|---|---|---|---|
 | Swordman | Novice | 10 | 0 | 1 Sword, 5 Red Potion | 1 h | chosen (real quest is an obstacle course) |

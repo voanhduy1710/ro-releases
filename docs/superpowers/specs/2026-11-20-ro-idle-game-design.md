@@ -198,6 +198,34 @@ Unless a rule below says otherwise, the game follows Pre-Renewal rAthena behavio
 - Travel costs 2 minutes for every map on the shortest route, using the reference's real warp connections.
 - Each party's town is the closest town to its farming map. **(my call)** Trips to town cost the same travel time
   each way.
+- **City list (owner, 2026-11-30):** a Kafra-style list of every town, opened by the Warp button on the Fight screen;
+  one tap sends the watched party to that town to stay (`sendPartyToTown`). It uses the travel rules above unchanged
+  (2 minutes a map, Kafra teleports when the party uses them and the purse pays, a fight in progress is lost as for
+  any send, O2). The five island towns (Ayothaya, Brasilis, Gonryun, Louyang, Moscovia) are listed greyed out: no
+  ship is in the reference's warps, so no route reaches them.
+
+### 6.5a Start of the game (owner, 2026-11-30)
+
+The owner's eight points, in order:
+
+1. Create character.
+2. It is automatically a Novice.
+3. It starts in the Novice Training Grounds.
+4. That map exists: the Pre-Renewal training field `new_1-3` with its real spawns (10 Poring, 10 Drops, 10 Lunatic,
+   10 Chonchon, 5 Fabre; npc/pre-re/jobs/novice/novice.txt:4278-4281, 4298). The client has its art (`new_1-1` to
+   `new_1-4` extracted from F:/ro-client). The party's home is `new_1-1`, where a Pre-Renewal character is made
+   (conf/char_athena.conf:116); a wipe sends it there and it walks back (2 maps).
+5. It farms the training ground with the same idle fight loop as any map. No town's warp leads in: once the party
+   leaves, it cannot go back, as in RO.
+6. Choosing a job (Status, "Choose a job") warps the character's party at once and for free to the town of that job's
+   guild, as Hanson does at the end of the training (novice.txt:3376-3728): Swordman Izlude, Mage Geffen, Archer
+   Payon, Acolyte Prontera, Merchant Alberta, Thief Morroc; the 2nd jobs to their guild's town (Knight, Crusader,
+   Priest, Monk Prontera; Wizard Geffen; Sage, Rebirth and every transcendent job Juno; Hunter Hugel; Bard, Dancer
+   Comodo; Blacksmith Einbroch; Alchemist Al De Baran; Assassin, Rogue Morroc). Table: `jobs/job-guilds.ts`.
+7. The job change asks the real requirements (job level, Basic Skill 9 for a Novice, the quest's hand-in items and
+   fee from the reference) as a checklist; each missing item shows the maps that drop it (best chance per monster
+   first, with a Farm button) and the towns that sell it.
+8. A city list makes going to any town one tap (see 6.5).
 
 ### 6.6 Loot, storage, weight, consumables
 
@@ -244,8 +272,12 @@ Unless a rule below says otherwise, the game follows Pre-Renewal rAthena behavio
 
 - Job change is a quest reduced to: collect the items, hand them to the NPC, wait some hours, done.
 - The reference has the real quest for every job (`npc/jobs/`, `npc/pre-re/jobs/`). Where the real quest asks for
-  items (Archer, Mage, Merchant, Thief and most 2nd jobs) those items are used. Where it is only a test (Swordman,
-  Acolyte, Priest, Dancer) items are chosen to fit the job and level.
+  items (Archer, Mage, Merchant, Thief and most 2nd jobs) those items are used. Where it is only a test and hands in
+  nothing the player farms (Swordman, Acolyte, Priest, Assassin), no item is asked: the test is the wait. (Owner,
+  2026-11-30: items from the reference only. Before, items were chosen for those four.)
+- The player first chooses the job to work toward; that warps the party to the guild's town (6.5a point 6). Built in
+  stage 5 Task 14 (the table, the wait, Rebirth); the choice, the guild towns and the farm hints were added
+  2026-11-30.
 - The tests, mazes and quizzes become the waiting time: 1 hour for a 1st job, 4 hours for a 2nd job, 8 hours for
   Rebirth. **(my call)** The writer drafts the full table in stage 5 and the owner edits it.
 - Rebirth follows RO: base 99 / job 50 → High Novice → transcendent job, with RO's zeny cost.
@@ -261,7 +293,7 @@ Portrait only. A tab bar at thumb reach: Fight, Party, Character, Storage, More.
 
 - **Fight:** monsters at the top, the party's sprites below, damage numbers, then a status row per member (HP, SP,
   current action), then the loot and exp log. With up to 12 members the status rows become a compact grid that
-  expands on tap. A switcher at the top changes which party is watched.
+  expands on tap. A switcher at the top changes which party is watched. A Warp button opens the city list (6.5).
 - **Party:** list of parties, members, target map, travel and restock settings.
 - **Character:** RO-style status, equipment, skill tree and skill rule windows.
 - **Storage:** the shared storage.
@@ -308,7 +340,8 @@ Approved by the owner. Each stage ends with something that runs. Each gets its o
 About 5 to 7 months in total. Stage 5 is the largest: several hundred skills, each with its own logic.
 
 Stage 3 runs before some later pieces exist, so it uses stand-ins **(my call)**: job change is instant at job level
-10 until the quests arrive in stage 5, and the fight backdrop is a plain colour until open point 2 is settled. The
+10 until the quests arrive in stage 5 (done: stage 5 Task 14 replaced it, and the stand-in command is refused since),
+and the fight backdrop is a plain colour until open point 2 is settled. The
 update popup needs open point 1 (where update files are hosted) answered before stage 3 can finish.
 
 Skills that have no meaning in this game (Teleport, Warp Portal, Vending, Hiding outside combat and the like) are
