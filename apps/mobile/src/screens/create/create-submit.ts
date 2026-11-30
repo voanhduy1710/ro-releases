@@ -15,11 +15,12 @@ export function submitCharacter(
   typedName: string,
   gender: Gender,
   hairStyle: number,
-  preset?: BuildPlanPresetId | null
+  preset?: BuildPlanPresetId | null,
+  hairColor?: number
 ): CreateOutcome {
   const { dispatch, watch } = store.getState()
   const newId = `c${store.getState().state.nextIds.character}`
-  const error = dispatch(createCommand(typedName, gender, hairStyle, preset))
+  const error = dispatch(createCommand(typedName, gender, hairStyle, preset, hairColor))
   if (error !== null) return { ok: false, error }
   const party = store.getState().state.characters[newId]?.partyId
   const made = party === null || party === undefined ? undefined : store.getState().state.parties[party]
