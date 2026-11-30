@@ -23,6 +23,9 @@ const data = loadTestData()
 /** Owner's start of the game (2026-11-30): a new character as the app makes it. */
 const NEW: Command = { kind: 'createCharacter', name: 'Fresh', gender: 'Male', hair: { style: 1, color: 0 }, buildPlan: 'swordman', start: 'trainingGround' }
 
+/** The same without `start`: the old start in Prontera. */
+const OLD_START: Command = { kind: 'createCharacter', name: 'Fresh', gender: 'Male', hair: { style: 1, color: 0 }, buildPlan: 'swordman' }
+
 function fresh(seed = 1): GameState {
   return play(createNewGame(seed), data, NEW)
 }
@@ -56,7 +59,7 @@ describe('the Novice Training Grounds (point 3, 4, 5)', () => {
     expect(c1.job).toBe('Novice')
     expect(state.parties.p1).toMatchObject({ targetMap: 'new_1-3', location: 'new_1-3', town: 'new_1-1', activity: { kind: 'fighting' } })
     // Without `start` the old start stands (tests, benches, the pinned self-test).
-    const old = play(createNewGame(1), data, { ...NEW, start: undefined } as Command)
+    const old = play(createNewGame(1), data, OLD_START)
     expect(old.parties.p1).toMatchObject({ targetMap: null, location: 'prontera', activity: { kind: 'idle' } })
     expect(refusal(createNewGame(1), { ...NEW, start: 'moon' } as unknown as Command)).toMatchObject({ kind: 'invalidInput', field: 'start' })
   })
@@ -177,7 +180,7 @@ describe('sendPartyToTown: the city list (point 8)', () => {
   })
 
   it('takes Kafra teleports when the purse pays, as setPartyMap does', () => {
-    let state = play(debugGame(), data, { ...NEW, start: undefined } as Command, { kind: 'debugGiveZeny', amount: 100_000 })
+    let state = play(debugGame(), data, OLD_START, { kind: 'debugGiveZeny', amount: 100_000 })
     state = play(state, data, { kind: 'sendPartyToTown', partyId: 'p1', town: 'geffen' })
     const party = state.parties.p1!
     expect(party.activity.kind === 'travelling' && party.activity.route).toEqual(['geffen'])
@@ -206,7 +209,7 @@ describe('save v4 (jobGoal)', () => {
     expect('error' in loaded).toBe(false)
     if (!('error' in loaded)) expect(loaded.state.characters.c1?.jobGoal).toBe('Mage')
     // A character saved before the field: no goal, still loads and plays.
-    const old = JSON.parse(JSON.stringify(play(createNewGame(2), data, { ...NEW, start: undefined } as Command)))
+    const old = JSON.parse(JSON.stringify(play(createNewGame(2), data, OLD_START)))
     delete old.characters.c1.jobGoal
     const back = load(old)
     expect(back.characters.c1?.jobGoal ?? null).toBeNull()
