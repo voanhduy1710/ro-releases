@@ -80,6 +80,5 @@ Android builds fail in long paths because of the Windows 260-character limit. Bu
 ## Known open items (from the reviews)
 
 - **Offline catch-up, 8 h at level 30 on pay_dun00:** root cause found (2026-11-30). Over 2000 seeds the catch-up pays −6.7% exp (SE 2.3) versus watched fights, because stale rates from a lower level are kept too long after level-ups (the 10-measures-in-30-days reuse window), and the party is held more often. It is kept as built for now; the owner's options (A keep / B re-measure after each level-up / C new cap) are in `docs/superpowers/plans/2026-11-30-catchup-8h-rootcause.md`.
-- **Away summary** does not show homunculus exp yet.
 - **Review lows L7, L9, L12, L13 and L-11:** fixed in the 2026-11-30 Codex worker commits; `Task list.md` has evidence. Save remains v4 and checksum pins are unchanged. Old saves cannot reconstruct an unrecorded past homunculus unlock, so absent markers derive current eligibility or known skills.
 - **Phone USB test and the v0.2.0 release:** these are owner steps.

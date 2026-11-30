@@ -1,5 +1,17 @@
 # Task list
 
+## 2026-11-30 — review Codex branch cntt-atino/fix-open-review-lows (Sonnet reviewer)
+
+- ✅ Check 68e0c49 L7 homunculus skill delay in state — correct; optional, validated, copied with the fighter; consumed in the same turn
+- ✅ Check 3c4df65 L9 module counter removed — correct; caller-owned, no state effect
+- ✅ Check 8cc065a L12 shop discount only where the reference sets it — correct (npc.cpp 2875, npc_parse_shop, duplicate copy); stale comments fixed bb95abd
+- ✅ Check 4465180 L13 update-check 403/429 — correct for the primary limit
+- ✅ Check 41968c5 L-11 homunculus 4th skill unlock kept — correct, v4 safe; fight-path test added 7cf6302
+- ✅ Check 9a7fa67 public ro-releases update feeds, no token — feeds and tokenless paths right, but builds still embedded secrets/update-token.txt into the public APK/exe: fixed 2c5fa43
+- ✅ Check 416a0b9 docs — contract row A7 still said private repo (fixed 2c5fa43); stale HANDOVER away-summary line removed
+- ✅ Fix real problems in small commits, list nits left — report in docs/superpowers/plans/2026-11-30-review-lows-results.md
+- ✅ Typecheck + pnpm test (maxWorkers=4) green; verdict READY — typecheck clean; 299 files passed / 1 skipped, 3169 tests passed / 9 skipped, 0 failed (exit 1 only from 2 onTaskUpdate timeouts); local commits, no push
+
 ## 2026-11-30 — remaining review lows (Codex worker)
 
 - ✅ L7 — 68e0c49: pending companion skill delay saved/copied on combatant, consumed after scheduling attacks; 38 save-field + 46 companion skill tests pass; deterministic whole/sliced fights unchanged, no pins changed
