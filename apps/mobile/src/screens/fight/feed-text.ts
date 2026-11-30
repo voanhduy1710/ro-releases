@@ -40,7 +40,10 @@ export function feedText(event: GameEvent, data: GameData, monsters: Readonly<Re
   switch (event.kind) {
     case 'death': {
       const mobId = monsters[event.id]
-      return { text: `${mobId === undefined ? names.character(event.id) : (data.mob(mobId)?.name ?? 'Monster')} died`, tone: 'bad' }
+      if (mobId !== undefined) return { text: `${data.mob(mobId)?.name ?? 'Monster'} died`, tone: 'bad' }
+      const who = names.character(event.id)
+      // An unknown monster combatant id (`m1`) comes back from `names.character` unchanged; never show it raw.
+      return { text: `${who === event.id && /^m\d+$/.test(event.id) ? 'A monster' : who} died`, tone: 'bad' }
     }
     case 'exp':
       return { text: `Base exp +${event.base}, job exp +${event.job}`, tone: 'info' }
@@ -73,9 +76,17 @@ export function feedText(event: GameEvent, data: GameData, monsters: Readonly<Re
   }
 }
 
-/** The log of a feed: the lines worth reading, newest first, at most `LOG_LIMIT`. */
-export function buildLog(feed: readonly FeedEntry[], data: GameData, names: LogNames): LogLine[] {
-  const monsters: Record<string, number> = {}
+/**
+ * The log of a feed: the lines worth reading, newest first, at most `LOG_LIMIT`. `initialMonsters` (combatant id →
+ * monster id, from the running encounter) names monsters whose `encounterStart` is not in the feed, as after a reload.
+ */
+export function buildLog(
+  feed: readonly FeedEntry[],
+  data: GameData,
+  names: LogNames,
+  initialMonsters: Readonly<Record<string, number>> = {}
+): LogLine[] {
+  const monsters: Record<string, number> = { ...initialMonsters }
   const lines: LogLine[] = []
   for (const entry of feed) {
     if (entry.event.kind === 'encounterStart') {

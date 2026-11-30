@@ -68,6 +68,21 @@ describe('buildLog', () => {
     expect(log.map((line) => line.text)).toEqual(['Base exp +2, job exp +1', 'Poring died'])
   })
 
+  it('names a monster from the initial map when the feed holds no encounterStart (after a reload)', () => {
+    const log = buildLog([entry(1, { kind: 'death', atMs: 5, partyId: 'p1', id: 'm1' })], data, names, { m1: 1002 })
+    expect(log.map((line) => line.text)).toEqual(['Poring died'])
+  })
+
+  it('never prints a raw monster id when it cannot be named', () => {
+    const log = buildLog([entry(1, { kind: 'death', atMs: 5, partyId: 'p1', id: 'm1' })], data, names)
+    expect(log.map((line) => line.text)).toEqual(['A monster died'])
+  })
+
+  it('still names a character that died in the log', () => {
+    const log = buildLog([entry(1, { kind: 'death', atMs: 5, partyId: 'p1', id: 'c1' })], data, names, { m1: 1002 })
+    expect(log.map((line) => line.text)).toEqual(['Aldric died'])
+  })
+
   it('keeps no more than the limit', () => {
     const feed = Array.from({ length: LOG_LIMIT + 10 }, (_, i) => entry(i + 1, { kind: 'exp', atMs: i, characterId: 'c1', base: i, job: 0 }))
     const log = buildLog(feed, data, names)

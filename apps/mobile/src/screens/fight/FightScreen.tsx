@@ -44,7 +44,7 @@ export function FightScreen() {
               )}
             </Window>
             <Window title="Log">
-              <FeedLog />
+              <FeedLog partyId={party.id} />
             </Window>
           </Scroller>
         </>

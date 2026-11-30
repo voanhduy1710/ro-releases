@@ -1,3 +1,4 @@
+import type { PartyId } from '@ro-idle/game-core'
 import { useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { mapDisplayName } from '../../data/map-names.ts'
@@ -16,10 +17,16 @@ const names: LogNames = {
 }
 
 /** What happened, newest on top: kills, exp, level ups, loot with icons, potions, trips to town. */
-export function FeedLog() {
+export function FeedLog({ partyId }: { partyId?: PartyId | null }) {
   const feed = useFeed()
   const data = useGame((store) => store.data)
-  const lines = useMemo(() => buildLog(feed, data, names).slice(0, VISIBLE_LINES), [feed, data])
+  const lines = useMemo(() => {
+    // The running encounter names monsters whose start is not in the feed (after a reload).
+    const encounter = partyId == null ? null : gameStore.getState().state.parties[partyId]?.encounter
+    const initial: Record<string, number> = {}
+    for (const one of encounter?.monsters ?? []) if (one.mobId !== null) initial[one.id] = one.mobId
+    return buildLog(feed, data, names, initial).slice(0, VISIBLE_LINES)
+  }, [feed, data, partyId])
   if (lines.length === 0) {
     return (
       <Text kind="small" tone="muted" style={styles.empty}>
