@@ -153,7 +153,7 @@ animates and logs from `GameEvent`s only; it never looks inside an `Encounter` t
 
 | Topic | Decision |
 |---|---|
-| Update hosting (design open point 1) | GitHub Releases on the **private** repo. The app carries a read-only token, put in at build time from a file outside git, and downloads the APK itself with it. Works because only the owner has the app. Nothing becomes public. (Orca, which the design points to, only opens its public release page; a private repo needs the app to do the download.) |
+| Update hosting (design open point 1) | GitHub Releases on the **public** repo `voanhduy1710/ro-releases` (owner 2026-11-30; replaces the private repo with a built-in read-only token). Neither app carries or reads a token; unauthenticated checks are limited to 60 requests an hour. |
 | Fight background (open point 2) | Stage 3: plain colour by map type. Stage 6: one still picture per map, rendered once from the client's map files, if that proves practical; otherwise the client's loading-screen art. |
 | `Trinity.grf` (open point 3) | Used only as a fallback for icons and sprites missing from the standard archives. |
 | Kafra travel | Kafra and similar town-to-town teleports are added to the map graph as ordinary connections (2 minutes, plus their real zeny price). |

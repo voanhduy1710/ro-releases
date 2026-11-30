@@ -35,10 +35,6 @@ import { createUpdater, type AutoUpdaterLike } from './updater.ts'
 
 const FLUSH_LIMIT_MS = 3000
 
-// Optional read-only token from scripts/build.mjs; public updates work without it.
-declare const __RO_IDLE_UPDATE_TOKEN__: string
-const UPDATE_TOKEN = typeof __RO_IDLE_UPDATE_TOKEN__ === 'string' ? __RO_IDLE_UPDATE_TOKEN__ : ''
-
 // True only in a build made with RO_IDLE_ALLOW_DEVTOOLS=1 (scripts/build.mjs). A normal packaged exe refuses every
 // remote-debugging / devtools switch and has devtools off (devtools-guard.ts).
 declare const __RO_IDLE_ALLOW_DEVTOOLS__: boolean
@@ -164,7 +160,6 @@ async function start(): Promise<void> {
   // Self-update (stage 7 Task 3): the page asks for the first check when it has loaded, then every 6 hours.
   const updater = createUpdater({
     autoUpdater: () => electronUpdater.autoUpdater as unknown as AutoUpdaterLike,
-    token: UPDATE_TOKEN,
     isPackaged: app.isPackaged,
     feed: { owner: 'voanhduy1710', repo: 'ro-releases' },
     // Saves, then lets the coming quit (quitAndInstall's) through at once: no second flush racing the installer.

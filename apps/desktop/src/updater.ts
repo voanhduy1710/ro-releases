@@ -6,7 +6,6 @@ export const NOT_PACKAGED_MESSAGE = 'updates are checked only by the installed e
 
 /** The part of electron-updater's `autoUpdater` used here (a fake in tests). */
 export interface AutoUpdaterLike {
-  requestHeaders?: Record<string, string> | null
   autoDownload: boolean
   autoInstallOnAppQuit: boolean
   setFeedURL(options: Record<string, unknown>): void
@@ -19,8 +18,6 @@ export interface AutoUpdaterLike {
 export interface UpdaterDeps {
   /** electron-updater's `autoUpdater`, asked for only when the build can update (it reads files when first used). */
   autoUpdater(): AutoUpdaterLike
-  /** The read-only release token baked in at build time (secrets/update-token.txt); '' when there was none. */
-  token: string
   isPackaged: boolean
   feed: { owner: string; repo: string }
   /** Saves the game (the page's flush); resolves when done or given up. */
@@ -57,8 +54,8 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
 
 /**
  * The exe's self-update (stage 7 Task 3) over electron-updater: nothing is downloaded until the player says so
- * (`autoDownload: false`), the feed is public GitHub, and every failure becomes a `failed` state with one line.
- * A read token is optional.
+ * (`autoDownload: false`), the feed is public GitHub read without any credential, and every failure becomes a
+ * `failed` state with one line.
  */
 export function createUpdater(deps: UpdaterDeps): Updater {
   const blocked = !deps.isPackaged ? NOT_PACKAGED_MESSAGE : null
@@ -77,9 +74,6 @@ export function createUpdater(deps: UpdaterDeps): Updater {
     const made = deps.autoUpdater()
     made.autoDownload = false
     made.autoInstallOnAppQuit = false
-    // electron-updater chooses PrivateGitHubProvider whenever feed.token is present, even with private:false.
-    // Keep its public provider and pass optional authentication through request headers instead.
-    if (deps.token) made.requestHeaders = { Authorization: `Bearer ${deps.token}` }
     made.setFeedURL({ provider: 'github', owner: deps.feed.owner, repo: deps.feed.repo, private: false })
     made.on('checking-for-update', () => set({ kind: 'checking' }))
     made.on('update-available', (info: { version?: unknown; releaseNotes?: unknown }) =>

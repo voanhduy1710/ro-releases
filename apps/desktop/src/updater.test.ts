@@ -7,7 +7,6 @@ function fakeAutoUpdater() {
   const listeners = new Map<string, ((...args: never[]) => void)[]>()
   const calls: string[] = []
   const fake = {
-    requestHeaders: null as Record<string, string> | null,
     autoDownload: true,
     autoInstallOnAppQuit: true,
     feed: null as Record<string, unknown> | null,
@@ -40,7 +39,7 @@ function fakeAutoUpdater() {
   return fake
 }
 
-function rig(options: { token?: string; isPackaged?: boolean } = {}) {
+function rig(options: { isPackaged?: boolean } = {}) {
   const auto = fakeAutoUpdater()
   const sent: DesktopUpdateState[] = []
   const order: string[] = []
@@ -51,7 +50,6 @@ function rig(options: { token?: string; isPackaged?: boolean } = {}) {
       made++
       return auto as unknown as AutoUpdaterLike
     },
-    token: options.token ?? 'github_pat_test',
     isPackaged: options.isPackaged ?? true,
     feed: { owner: 'voanhduy1710', repo: 'ro-releases' },
     flush: async () => {
@@ -69,12 +67,11 @@ function rig(options: { token?: string; isPackaged?: boolean } = {}) {
 }
 
 describe('updater (electron-updater, stage 7 Task 3)', () => {
-  it('uses the public GitHub feed with an optional token and never downloads by itself', async () => {
+  it('uses the public GitHub feed without a credential and never downloads by itself', async () => {
     const { auto, updater } = rig()
     await updater.check()
     expect(auto.autoDownload).toBe(false)
     expect(auto.feed).toEqual({ provider: 'github', owner: 'voanhduy1710', repo: 'ro-releases', private: false })
-    expect(auto.requestHeaders).toEqual({ Authorization: 'Bearer github_pat_test' })
   })
 
   it('update-available → available with the version and notes', async () => {
@@ -136,15 +133,14 @@ describe('updater (electron-updater, stage 7 Task 3)', () => {
     expect(intervals.map((interval) => interval.ms)).toEqual([UPDATE_CHECK_EVERY_MS])
   })
 
-  it('checks the public feed without a token and starts periodic checks', async () => {
-    const { updater, intervals, auto, made } = rig({ token: '' })
+  it('checks the public feed at once and starts periodic checks', async () => {
+    const { updater, intervals, auto, made } = rig()
     auto.onCheck = async () => auto.emit('update-not-available', {})
     expect(updater.state()).toEqual({ kind: 'idle' })
     updater.start()
     expect(await updater.check()).toEqual({ kind: 'current' })
     expect(auto.feed).toEqual({ provider: 'github', owner: 'voanhduy1710', repo: 'ro-releases', private: false })
     expect(made()).toBe(1)
-    expect(auto.requestHeaders).toBeNull()
     expect(intervals).toHaveLength(1)
   })
 

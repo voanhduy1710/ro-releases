@@ -13,7 +13,7 @@ export const appVersion = Constants.expoConfig?.version ?? 'unknown'
 export const releaseConfig: ReleaseConfig = {
   owner: typeof extra?.updateOwner === 'string' ? extra.updateOwner : '',
   repo: typeof extra?.updateRepo === 'string' ? extra.updateRepo : '',
-  token: typeof extra?.updateToken === 'string' ? extra.updateToken : ''
+  token: '' // The releases are public and no build carries a credential (app.config.js).
 }
 export const updateChecker = createUpdateChecker({
   source: createGithubReleaseSource(fetch, releaseConfig), installed: appVersion, nowMs: () => Date.now(),

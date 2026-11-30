@@ -1,8 +1,7 @@
 // Builds the Windows exe (stage 7 Task 3): the web export of apps/mobile, its check, the Electron shell, then
 // electron-builder (NSIS, x64, never published from here). Run from anywhere: `pnpm desktop:build`.
 //   --skip-web-export   reuse apps/mobile/dist as it is (still checked)
-// The update token is read by apps/desktop/scripts/build.mjs from secrets/update-token.txt if it exists; without it
-// public self-update works without it.
+// The exe updates itself from the public release feed; no token goes into it.
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fail, mobile, root, run } from './shared.mjs'

@@ -18,8 +18,8 @@ describe('scripts/build.mjs', () => {
     expect(main).not.toMatch(/from "\.\.?\//) // local modules are inlined
     // electron-updater (CommonJS) is bundled in: its require calls need a real require in the ES module.
     expect(main).toContain('__roIdleCreateRequire(import.meta.url)')
-    // The update token placeholder is always replaced at build time (by '' when secrets/update-token.txt is missing).
-    expect(main).not.toContain('__RO_IDLE_UPDATE_TOKEN__')
+    // Releases are public: the bundle has no update token, neither baked in nor as a placeholder.
+    expect(main).not.toMatch(/UPDATE_TOKEN|update-token/)
     // Devtools are off unless the build ran with RO_IDLE_ALLOW_DEVTOOLS=1 (the placeholder becomes the literal false).
     expect(main).not.toContain('__RO_IDLE_ALLOW_DEVTOOLS__')
     expect(main).toMatch(/BUILT_WITH_DEVTOOLS = true \? false : false/)

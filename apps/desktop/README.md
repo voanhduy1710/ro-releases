@@ -63,8 +63,7 @@ Output in `apps/desktop/release/` (git-ignored): `RO-Idle-Setup-<version>.exe`, 
 - Icon: `build/icon.ico`, a placeholder made by `node scripts/make-icon.mjs` (no game art).
 
 Self-update (`src/updater.ts`, electron-updater, `autoDownload: false`) uses public GitHub repository
-`voanhduy1710/ro-releases`; no token is needed. An optional read-only token from `secrets/update-token.txt`
-(git-ignored) is embedded by `scripts/build.mjs` and sent only when present. A development run (not
+`voanhduy1710/ro-releases`; no token is needed and `scripts/build.mjs` builds none in. A development run (not
 packaged) says "updates are checked only by the installed exe". The page asks for the first check when it has
 loaded, the shell checks again every 6 hours, and More's button checks now. *Update* in the popup downloads, saves
 the game, then quits into the silent installer, which starts the new version.

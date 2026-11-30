@@ -4,7 +4,7 @@ Use Node 22+ and pnpm (`pnpm install`). Generated game data and client art stay 
 `pnpm typecheck` and `pnpm test` from the repository root. `pnpm mobile:web --max-workers 2` starts the browser
 app. Windows Metro uses two workers and limits concurrent cache I/O to 32 operations per store: reading over
 9,000 cached modules concurrently exhausted file handles in the browser check. The disk cache stays enabled.
-`pnpm mobile:export:web --max-workers 2` builds the web app. Both web scripts omit the private updater token.
+`pnpm mobile:export:web --max-workers 2` builds the web app.
 
 Android builds, keystore generation, publishing and phone checks were **not run** in this stage 3 worker session.
 The machine has no Android SDK. The following commands are for the owner when those prerequisites are ready.
@@ -19,9 +19,9 @@ updating an installed app. Never add keys, passwords, tokens, generated native p
 
 APK and exe updates use the public repository `voanhduy1710/ro-releases` (`tools/release/shared.mjs`
 `releaseFeed`); the old `voanhduy1710/ro-idle-releases` feed is retired. No update token is required.
-An optional read-only token in `secrets/update-token.txt` is sent only when present; native builds embed it,
-so keep its permissions limited. Mobile feed overrides remain `ROIDLE_UPDATE_OWNER` / `ROIDLE_UPDATE_REPO`.
-Web export scripts set `ROIDLE_WEB_BUILD=true` and strip optional credentials.
+No build reads a token: the APK and exe are public, so anything built into them is public too. A
+`secrets/update-token.txt` left from the private feed is ignored; delete it and revoke that token on GitHub.
+Mobile feed overrides remain `ROIDLE_UPDATE_OWNER` / `ROIDLE_UPDATE_REPO` (a public repository only).
 
 `node tools/release/build-android.mjs` checks signing credentials and SDK configuration, copies art, runs Expo
 prebuild, then Gradle `assembleRelease`. Release signing is mandatory; the public debug key cannot silently
@@ -43,7 +43,7 @@ three version files); a failed run restores them instead. It prints the `git tag
 `gh release create` command and never pushes. `--dry-run` lists every step, path and command and only reads git
 status and the three version files. After you tag the commit, `--publish --notes-file <reviewed-notes>` reuses
 `release-out/<v>/`, verifies it again, checks the tag is HEAD and runs `gh release create`.
-Missing or empty `secrets/update-token.txt` does not block a release: both apps update from the public feed.
+No update token is needed for a release: both apps update from the public feed.
 The legacy `--no-update-token` flag remains accepted but is unnecessary. Online save (Supabase values in
 `app.json`) is not needed by any step. Publishing still requires the owner's `gh auth` credentials.
 `release-android.mjs` stays as the older Android-only script; it no longer bumps versions and refuses unless all three files already hold the version.
@@ -56,7 +56,7 @@ Review and commit the prepared version yourself. When explicitly authorized, tag
 these scripts never push. Then `node tools/release/release-android.mjs 0.2.0 --publish --notes-file <reviewed-notes>`
 requires that version already committed, an existing local tag pointing to HEAD, a clean tree, and the tag on
 GitHub (`gh release create --verify-tag`). It rebuilds and publishes with `gh`; publishing credentials belong to
-`gh auth`, never the app's read-only token. Owner files and logs are not release inputs and must stay out of commits.
+`gh auth` and never go into the apps. Owner files and logs are not release inputs and must stay out of commits.
 
 ## Update and device proof still required
 

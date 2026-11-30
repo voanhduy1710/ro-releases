@@ -10,7 +10,6 @@ the Supabase project URL and its publishable (anon) key.
 
 | File / place | What | Secret? | Read by |
 |---|---|---|---|
-| `secrets/update-token.txt` (optional) | Read-only GitHub token; public updates work without it | yes, if used | Native app builds only; omitted from web exports |
 | `secrets/ro-idle-release.keystore` | Android signing key | yes, back it up | `build-android.mjs` |
 | `secrets/android-signing.env` | keystore path, alias and passwords | yes, back it up | `build-android.mjs` |
 | `secrets/android-signing.sha256` | the key's fingerprint, to check every APK | no, but keep with the key | `build-android.mjs` |
@@ -39,12 +38,13 @@ No read-only update token is required for development builds, release builds, up
 
 - [ ] Verify public access: `curl -s https://api.github.com/repos/voanhduy1710/ro-releases/releases`
       returns a JSON list (`[]` before the first release).
-- [ ] Check More → Check for updates on the installed APK and exe without `secrets/update-token.txt`.
+- [ ] Check More → Check for updates on the installed APK and exe.
 - [ ] Keep `gh auth login` configured for publishing. This owner's write credential never goes in the apps.
 
 Unauthenticated GitHub API checks are limited to 60 requests/hour. Rate-limit responses show retry advice.
-An optional read-only token can still be supplied in `secrets/update-token.txt`; it is embedded in native builds
-and anyone with the APK/exe can read it, so limit its permissions. Web exports omit it.
+No build takes a token: anyone can unpack the public APK or exe. If you made the old read-only update token,
+delete `secrets/update-token.txt`, revoke the token on GitHub, and do not publish an APK or exe built while that
+file existed (it carries the token).
 
 ## 3. Supabase: online save
 

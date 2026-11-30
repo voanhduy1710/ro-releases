@@ -7,7 +7,7 @@ import { verifyFingerprint } from './fingerprint.mjs'
 /** The build's environment from the parsed arguments: only --no-update-token may enable ROIDLE_ALLOW_NO_UPDATE_TOKEN. */
 export function buildEnv(args, base) {
   const env = { ...base, ROIDLE_REQUIRE_RELEASE: 'true', ROIDLE_ANDROID_REQUIRE_RELEASE_SIGNING: 'true' }
-  // Legacy flag retained for callers; public updates require no token either way.
+  // Legacy flag retained for callers; nothing reads it: public updates need no token and no build takes one.
   if (args.includes('--no-update-token')) env.ROIDLE_ALLOW_NO_UPDATE_TOKEN = 'true'
   else delete env.ROIDLE_ALLOW_NO_UPDATE_TOKEN // only the flag may enable it, never a stray shell variable
   return env

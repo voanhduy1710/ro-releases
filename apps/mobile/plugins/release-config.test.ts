@@ -3,27 +3,18 @@ import { describe, expect, it } from 'vitest'
 const require = createRequire(import.meta.url)
 
 describe('release configuration', () => {
-  it('includes a trimmed updater token in native build extras, retaining other extras', () => {
+  it('points native builds at the public feed, retaining other extras and adding no credential', () => {
     const { configureApp } = require('../app.config.js')
-    const config = configureApp({ extra: { existing: 1 } }, { readToken: () => '  test-token\n', env: {} })
-    expect(config.extra).toMatchObject({ existing: 1, updateToken: 'test-token', updateOwner: 'voanhduy1710', updateRepo: 'ro-releases' })
+    const config = configureApp({ extra: { existing: 1 } }, { env: {} })
+    expect(config.extra).toEqual({ existing: 1, updateOwner: 'voanhduy1710', updateRepo: 'ro-releases' })
   })
-  it('allows development and release builds without a token', () => {
+  it('allows a release build without any token', () => {
     const { configureApp } = require('../app.config.js')
-    expect(configureApp({}, { readToken: () => '', env: {} }).extra.updateToken).toBe('')
-    expect(configureApp({}, { readToken: () => '', env: { ROIDLE_REQUIRE_RELEASE: 'true' } }).extra.updateToken).toBe('')
+    expect(() => configureApp({}, { env: { ROIDLE_REQUIRE_RELEASE: 'true' } })).not.toThrow()
   })
-  it('retains compatibility with the old no-token opt-out', () => {
+  it('takes the feed overrides from the environment', () => {
     const { configureApp } = require('../app.config.js')
-    const config = configureApp({}, { readToken: () => '', env: { ROIDLE_REQUIRE_RELEASE: 'true', ROIDLE_ALLOW_NO_UPDATE_TOKEN: 'true' } })
-    expect(config.extra.updateToken).toBe('')
-  })
-  it('keeps the token out of web config even when the no-token opt-out is set', () => {
-    const { configureApp } = require('../app.config.js')
-    expect(configureApp({}, { readToken: () => 'test-token', env: { ROIDLE_WEB_BUILD: 'true', ROIDLE_ALLOW_NO_UPDATE_TOKEN: 'true' } }).extra.updateToken).toBe('')
-  })
-  it('never puts the private updater token in web export config', () => {
-    const { configureApp } = require('../app.config.js')
-    expect(configureApp({}, { readToken: () => 'test-token', env: { ROIDLE_WEB_BUILD: 'true' } }).extra.updateToken).toBe('')
+    const config = configureApp({}, { env: { ROIDLE_UPDATE_OWNER: 'someone', ROIDLE_UPDATE_REPO: 'elsewhere' } })
+    expect(config.extra).toMatchObject({ updateOwner: 'someone', updateRepo: 'elsewhere' })
   })
 })
