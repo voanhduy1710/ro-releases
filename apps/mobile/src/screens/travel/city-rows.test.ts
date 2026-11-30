@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { applyCommand, createNewGame, type Command, type GameState } from '@ro-idle/game-core'
+import { applyCommand, createNewGame, jobChangeRows, type Command, type GameState } from '@ro-idle/game-core'
 import { getGameData } from '../../data/game-data.ts'
-import { chanceText, itemHint, jobChoices } from '../character/job-change-view.ts'
+import { chanceText, checklist, itemHint, jobChoices } from '../character/job-change-view.ts'
 import { cityRows, tripText } from './city-rows.ts'
 
 const data = getGameData()
@@ -48,6 +48,13 @@ describe('job choice helpers (points 6 and 7)', () => {
     expect(choices.map((choice) => [choice.toJob, choice.town])).toEqual([
       ['Swordman', 'izlude'], ['Mage', 'geffen'], ['Archer', 'payon'], ['Acolyte', 'prontera'], ['Merchant', 'alberta'], ['Thief', 'morocc']
     ])
+  })
+
+  it('lists Basic Skill 9 in a Novice checklist (F_CanChangeJob)', () => {
+    const state = fresh()
+    const novice = state.characters.c1!
+    const offer = jobChangeRows(novice, data, state).find((one) => one.row.toJob === 'Swordman')!
+    expect(checklist(novice, offer, data, state).find((row) => row.key === 'basic')).toMatchObject({ have: '0', need: '9', ok: false })
   })
 
   it('writes chances out of 10,000 as percent and hints farm maps and shops', () => {

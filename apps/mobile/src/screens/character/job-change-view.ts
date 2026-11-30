@@ -1,5 +1,8 @@
 import { REBIRTH_JOB, farmSpots, jobChangeRows, jobChangeTable, jobGuild, shopTowns, type Character, type Command, type GameData, type GameState, type JobChangeOffer, type JobChangeShortfall } from '@ro-idle/game-core'
 
+/** Basic Skill's id (reference db/pre-re/skill_db.yml:147, NV_BASIC is skill 1). */
+const NV_BASIC = 1
+
 /** Game time as "3 h 12 min" (whole minutes, rounded up so "0 min" is never shown before the end). */
 export function waitText(ms: number): string {
   const minutes = Math.max(0, Math.ceil(ms / 60_000))
@@ -61,6 +64,12 @@ export function checklist(character: Character, offer: JobChangeOffer, data: Gam
   const rows: CheckRow[] = []
   if (row.minBaseLevel > 1) rows.push({ key: 'base', label: 'Base level', have: String(character.baseLevel), need: String(row.minBaseLevel), ok: !short('baseLevel') })
   rows.push({ key: 'job', label: 'Job level', have: String(character.jobLevel), need: String(row.minJobLevel), ok: !short('jobLevel') })
+  // Leaving Novice (or Novice High) also needs Basic Skill 9 (F_CanChangeJob, npc/other/Global_Functions.txt:627).
+  if (data.job(row.fromJob)?.stage === 'novice') {
+    const basic = missing.find((line) => line.kind === 'basicSkill')
+    const need = basic?.kind === 'basicSkill' ? basic.need : 9
+    rows.push({ key: 'basic', label: 'Basic Skill level', have: String(character.skills[NV_BASIC] ?? 0), need: String(need), ok: basic === undefined })
+  }
   if (row.toJob === REBIRTH_JOB) {
     rows.push({ key: 'second', label: `A 2nd job (${data.job(character.job)?.displayName ?? character.job})`, have: 'yes', need: 'yes', ok: true })
   } else {
