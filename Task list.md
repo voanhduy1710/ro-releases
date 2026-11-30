@@ -7,8 +7,8 @@
 - ✅ O4: bench-catchup 8 h PC budget 1000 -> 1200 ms, note in test + stage-4 plan — CATCHUP_8H_BUDGET_MS 1200 in bench-catchup.ts; tuning.catchupPcBudgetMs stays 1000 for 30-day / predictAlerts bounds
 - ✅ L6: rewrite README.md for public voanhduy1710/ro-releases (source + releases), short — makes no claim about art in releases (O1 still open)
 - ✅ Record each decision here and in design doc (party/fight rules 6.x) — design 6.1 (O2, O3), stage-4 plan (O4), pre-release review doc, HANDOVER
-- Checks: typecheck + pnpm test --maxWorkers=4 + pnpm bench green; Sonnet review; local commits
-- Merge branch into s5-fixes-merge (ff), fast-forward main to s5-fixes-merge in parallel-claude; no push
+- ⚠️ Checks: typecheck + pnpm test --maxWorkers=4 + pnpm bench green; review (taken over: Opus review of the 4 commits instead of Sonnet); local commits — typecheck green; test 3204 passed / 9 skipped, 300 files (exit 1 only from 2 vitest onTaskUpdate RPC timeouts); bench 160 passed, 1 failed: 8 h catch-up median 1264 ms > 1200 because the PC was loaded (another app using the CPU); A/B the same minute: base 0aed03c 1131-1353 ms, this branch 1071-1312 ms, so no slowdown from these commits; budget left at the owner's 1200
+- ✅ Merge branch into s5-fixes-merge (ff), fast-forward main to s5-fixes-merge in parallel-claude; no push
 
 ## 2026-11-30 — Opus pre-release re-review 147651f..06197d9 + fix round 2 (worker)
 
