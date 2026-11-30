@@ -462,7 +462,8 @@ export const tuning = {
    * then 810 minutes, at most 10 in 30 days), which left a party that kept levelling from hour 4.5 to the end of an
    * 8-hour catch-up on rates of a lower level; those drink too many potions, and the level 30 Swordman on pay_dun00
    * was paid -6.7% exp (SE 2.3%) over seeds 1-2000. Growth 1 gives -3.6% (SE 2.3%), the same gain as measuring at most
-   * every 10 minutes (growth 0, option B: -3.4%), at half its measures and inside the wall-clock budgets (growth 0
+   * every 10 minutes (growth 0, option B: -3.4%), at half or less of its measures (8 h: 15 against 27 for the bench; 30 days: 12 against 59 for the busiest
+   * party) and inside the wall-clock budgets (growth 0
    * took the 8-hour bench from 710 to 1904 ms against 1000; growth 1 takes 979 ms).
    */
   rateMinReuseMs: 600_000,

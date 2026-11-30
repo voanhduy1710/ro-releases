@@ -144,7 +144,7 @@ after a few level-ups it uses its older, weaker numbers. The options:
 - **C:** a schedule in between, with a new measurement cap. It needs a new cap from the owner first; then a builder
   tunes it against drift and the bench.
 
-## Owner's decision (2026-11-30): option B, and what it cost
+## Owner's decision (2026-11-30): option B, and what it cost (superseded by the final call below)
 
 The owner chose B: `tuning.rateReuseGrowth` 0, so stale rates are measured again at the first chunk 10 minutes after
 every level up (design 6.7). The tests' cap of measurements per bench party over 30 days goes from 10 to 75

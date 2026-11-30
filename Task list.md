@@ -2,10 +2,10 @@
 
 ## 2026-11-30 — owner chose the middle setting: rateReuseGrowth 1, cap 15 (coordinator)
 
-- Change growth 0 -> 1, cap 75 -> 15 (worst 12); docs (design 6.7, tuning, stage-4 plan, root-cause doc, HANDOVER) say middle setting chosen by owner, with numbers
-- Merge latest s5-fixes-merge (50f1437) into branch, resolve conflicts
-- Re-check: typecheck, pnpm test (maxWorkers=4), pnpm bench (budgets on quiet PC, note load), drift held-out numbers
-- Sonnet review; local commits, no push; report
+- ✅ Change growth 0 -> 1, cap 75 -> 15 (worst 12); docs (design 6.7, tuning, stage-4 plan, root-cause doc, HANDOVER) say middle setting chosen by owner, with numbers — ed20962 (30 days 1, 12, 2, 1, 9; Review Focus 1 9, 12, 2, 1, 9)
+- ✅ Merge latest s5-fixes-merge (50f1437) into branch, resolve conflicts — 3247c8e (HANDOVER + Task list only; both sides kept); data re-imported
+- ⚠️ Re-check: typecheck green; pnpm test --maxWorkers=4 299 files / 3169 passed / 9 skipped; drift (post-merge rows identical to pre-merge, 500/500): 8 h L30 pay_dun00 2001-2500 +1.3% (SE 4.6), held 0.808 vs 0.796, bench 1-100 −10.4% pass, 2 h L30 1001-1300 +3.5% (SE 2.3), L40 / prt_fild08 unchanged (+0.4% / +3.4%); pnpm bench: every check passes except bench-catchup 8 h — ⚠️ under vitest 1047-1060 ms median (budget 1000, load 14-21% from other workers; growth 2 same run 822 ms); standalone tsx 876-911 ms, 30 days 1561-1600 ms, Review Focus 1 30 days 1850 ms (bound 5000), predictAlerts 1454 ms (bound 2500); cheap speedup tried (plain clone instead of structuredClone in replayRunOut): no gain, reverted; budget not loosened
+- ✅ Sonnet review: 0 bugs; nits fixed (RF1 counts, "half or less" with numbers, superseded heading); local commits, no push
 
 ## 2026-11-30 — owner chose option B: re-measure offline rates after level-ups (coordinator)
 

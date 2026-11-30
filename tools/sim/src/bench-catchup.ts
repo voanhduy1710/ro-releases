@@ -65,7 +65,8 @@ export function catchupBenchState(data: GameData): GameState {
  * The most measurements one bench party may take over 30 days of catch-up (stage 4 Task 7 and Review Focus 1; the
  * plan's number was 10). Owner's call 2026-11-30 (the middle setting of
  * docs/superpowers/plans/2026-11-30-catchup-8h-rootcause.md): stale rates are measured again in windows that double
- * (`tuning.rateReuseGrowth` 1), which gives 1, 12, 2, 1, 9 measurements over 30 days of the bench state. The cap is
+ * (`tuning.rateReuseGrowth` 1), which gives 1, 12, 2, 1, 9 measurements over 30 days of the bench state (9, 12, 2, 1, 9 in Review
+ * Focus 1, where one member starts at level 99). The cap is
  * that worst case, 12, plus a quarter for small tuning or data changes; a jump past it means the reuse window or the
  * level-up staleness changed and the catch-up time must be looked at again.
  */
