@@ -246,3 +246,21 @@ describe('a wipe in the last part of a replayed bag is a run-out, not also a pla
     expect(sum(rates.bagMs ?? []) + sum(cut)).toBe(rates.sampleMs)
   })
 })
+
+describe('drawBagScale is bounded by what a saved background accepts (review L3)', () => {
+  const BOUND = 10_000
+
+  it('without cut bags, one long bag among many empty ones is clamped to the bound', () => {
+    const bags = [...Array.from({ length: 29_999 }, () => 0), 1000]
+    expect(drawBagScale(withBags(bags), 1 - Number.EPSILON)).toBe(BOUND)
+  })
+
+  it('with cut bags, a long whole bag with a tiny share is clamped to the bound', () => {
+    const rates: PartyRates = { ...zeroRates(0, 1), bagMs: [...Array.from({ length: 29_999 }, () => 1), 1_000_000], cutBagMs: [1] }
+    expect(drawBagScale(rates, 1 - Number.EPSILON)).toBe(BOUND)
+  })
+
+  it('a scale below the bound is not touched', () => {
+    expect(drawBagScale(withBags([100, 300]), 0.5)).toBe(1.5)
+  })
+})

@@ -46,7 +46,7 @@ function nested(record: unknown, path: string, min: number, max: number): string
 const CARRY = 1
 
 /** More whole bags than a sample of `measureMaxSimMs` on the map can hold at a second a bag. */
-const MAX_BAGS = 10_000
+export const MAX_BAGS = 10_000
 
 function ratesProblem(rates: unknown, path: string): string | null {
   if (rates === null) return null

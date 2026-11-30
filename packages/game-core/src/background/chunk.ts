@@ -2,6 +2,7 @@ import type { GameData } from '../data/game-data.ts'
 import type { Character, CharacterId, ExpPair, GameState, Party, PartyBackground, PartyRates, RateCarry, RateChunk } from '../state/types.ts'
 import { HOMUNCULUS_MAX_LEVEL } from '../companions/homunculus.ts'
 import { tuning } from '../tuning.ts'
+import { MAX_BAGS } from './shape.ts'
 
 /**
  * The arithmetic of a chunk (stage 4 Task 6, builder's call): a stretch of time over which a background party is
@@ -103,7 +104,7 @@ export function drawBagScale(rates: PartyRates, u: number): number | null {
     for (const ms of bags) sum += ms
     if (!(sum > 0)) return null
     const pick = bags[Math.min(bags.length - 1, Math.floor(u * bags.length))] ?? 0
-    return pick > 0 ? (pick * bags.length) / sum : null
+    return pick > 0 ? Math.min(MAX_BAGS, (pick * bags.length) / sum) : null
   }
   // Shortest first; of the same length, a whole bag before a cut one (the cut one lasted at least as long).
   const all = [...bags.map((ms) => ({ ms, whole: true })), ...cut.map((ms) => ({ ms, whole: false }))]
@@ -134,7 +135,7 @@ export function drawBagScale(rates: PartyRates, u: number): number | null {
     if (target < share) break
     target -= share
   }
-  return pick > 0 ? (pick * total) / sum : null
+  return pick > 0 ? Math.min(MAX_BAGS, (pick * total) / sum) : null
 }
 
 /**
