@@ -115,7 +115,7 @@ export function planSteps({ options, root, node, feed }) {
     { id: 'worktree', title: `Detached worktree at ${buildDir}; copy ${untrackedInputs.join(', ')} and the bumped version files into it`, command: `git worktree add --detach ${buildDir} HEAD` },
     { id: 'install', title: 'Install dependencies in the worktree', command: `pnpm install --frozen-lockfile (in ${buildDir})` },
     { id: 'apk', title: `Build and sign the APK, copy it to ${path.join(out, names.apk)}`, command: `${node} ${path.join(buildDir, 'tools/release/build-android.mjs')}${options.noUpdateToken ? ' --no-update-token' : ''}` },
-    { id: 'cleanup', title: 'Always remove the worktree and its copied secrets (even when the build fails)', command: `git worktree remove --force ${buildDir}` },
+    { id: 'cleanup', title: 'Always remove the worktree and its copied secrets (even when the build fails)', command: `git -c core.longpaths=true worktree remove --force ${buildDir}` },
     { id: 'exe', title: `Build the exe here and copy setup, blockmap and latest.yml to ${out}`, command: `${node} ${path.join(root, 'tools/release/build-desktop.mjs')}` },
     { id: 'check', title: 'All four files present, APK fingerprint re-verified, latest.yml version and sha512 match the setup exe', command: null },
     { id: 'commit', title: `Local commit "Release ${version}" (never pushed)`, command: `git commit -m "Release ${version}" -- apps/mobile/app.json apps/mobile/package.json apps/desktop/package.json` }
@@ -139,7 +139,8 @@ export function cleanupWorktree({ buildDir, root, added, deps }) {
     const android = path.join(buildDir, 'apps/mobile/android')
     if (deps.exists(android)) deps.run(path.join(android, deps.gradlew ?? 'gradlew'), ['--stop'], { cwd: android })
   })
-  if (added) step('worktree remove', () => deps.run('git', ['worktree', 'remove', '--force', buildDir], { cwd: root }))
+  // core.longpaths: node_modules in the worktree goes past 260 characters, which plain git cannot delete on Windows.
+  if (added) step('worktree remove', () => deps.run('git', ['-c', 'core.longpaths=true', 'worktree', 'remove', '--force', buildDir], { cwd: root }))
   step('remove folder', () => deps.remove(buildDir))
   step('worktree prune', () => deps.run('git', ['worktree', 'prune'], { cwd: root }))
   return errors

@@ -194,7 +194,7 @@ describe('real run with fakes', () => {
       }
     })
     expect(() => executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro']), root, node, feed, paths, deps })).toThrow('build failed')
-    expect(deps.calls).toContain('git worktree remove --force /ro')
+    expect(deps.calls).toContain('git -c core.longpaths=true worktree remove --force /ro')
     expect(deps.calls).toContain('remove /ro')
     expect(deps.calls.some((c) => c.startsWith('git commit'))).toBe(false)
     expect(JSON.parse(deps.files.get(paths.mobile)).expo.version).toBe('0.1.0')
@@ -225,7 +225,7 @@ describe('real run with fakes', () => {
     expect(deps.calls.some((c) => c.startsWith('git commit -m Release 0.2.0'))).toBe(true)
     expect(deps.calls.some((c) => c.startsWith('gh '))).toBe(false)
     expect(JSON.parse(deps.files.get(paths.mobile)).expo.android.versionCode).toBe(5)
-    expect(deps.calls).toContain('git worktree remove --force /ro')
+    expect(deps.calls).toContain('git -c core.longpaths=true worktree remove --force /ro')
   })
 })
 
@@ -235,7 +235,7 @@ describe('cleanup of the temporary worktree', () => {
       run: (cmd, args) => {
         deps.calls.push([cmd, ...args].join(' '))
         if (args.some((a) => String(a).endsWith('build-android.mjs'))) throw new Error('original build error')
-        if (args[0] === 'worktree' && args[1] === 'remove') throw new Error('remove failed')
+        if (args.includes('worktree') && args.includes('remove')) throw new Error('remove failed')
         return ''
       },
       remove: (p) => { deps.calls.push(`remove ${p}`); if (p === '/ro/secrets') throw new Error('secrets busy') }
@@ -245,7 +245,7 @@ describe('cleanup of the temporary worktree', () => {
     try { buildApkInWorktree({ buildDir: '/ro', root, outDir: '/o', version: '0.2.0', node, files: {}, deps }) } catch (e) { thrown = e }
     expect(thrown.message).toBe('original build error')
     const calls = deps.calls
-    expect(calls.indexOf('remove /ro/secrets')).toBeLessThan(calls.indexOf('git worktree remove --force /ro'))
+    expect(calls.indexOf('remove /ro/secrets')).toBeLessThan(calls.indexOf('git -c core.longpaths=true worktree remove --force /ro'))
     expect(calls).toContain('remove /ro')
     expect(calls).toContain('git worktree prune')
   })
