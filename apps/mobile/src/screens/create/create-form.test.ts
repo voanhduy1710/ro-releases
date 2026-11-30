@@ -9,7 +9,13 @@ import {
   createCommand,
   cyclePage,
   cycleHair,
+  cycleHairColor,
   hairOnPage,
+  hexagonCorner,
+  hexagonRim,
+  HEXAGON_ORDER,
+  startingStats,
+  statShape,
   nameProblem,
   nextFacing,
   pageOfHair,
@@ -54,7 +60,8 @@ describe('hair', () => {
     expect(cyclePage(0, -1)).toBe(3)
   })
   it('turns the preview through the four facings and round', () => {
-    expect([0, 3, 4, 5].map(nextFacing)).toEqual([3, 4, 5, 0])
+    expect([0, 3, 4, 5].map((facing) => nextFacing(facing))).toEqual([3, 4, 5, 0])
+    expect([0, 3, 4, 5].map((facing) => nextFacing(facing, -1))).toEqual([5, 0, 3, 4])
   })
 })
 
@@ -64,14 +71,60 @@ describe('preview', () => {
     const sheet = (label: string): SheetRef => ({ label }) as unknown as SheetRef
     const lookup = {
       bodySheet: (job: string, gender: Gender) => (asked.push(`body ${job} ${gender}`), sheet('body')),
-      headSheet: (style: number, gender: Gender) => (asked.push(`head ${style} ${gender}`), sheet('head'))
+      headSheet: (style: number, gender: Gender, color?: number) => (asked.push(`head ${style} ${gender} ${color}`), sheet('head'))
     }
     previewSheets(lookup, 'Female', 7)
-    expect(asked).toEqual(['body Novice Female', 'head 7 Female'])
+    expect(asked).toEqual(['body Novice Female', 'head 7 Female 0'])
+    previewSheets(lookup, 'Female', 7, 4)
+    expect(asked.at(-1)).toBe('head 7 Female 4')
+  })
+})
+
+describe('the Make Your Character window', () => {
+  const data = getGameData()
+
+  it('cycles the dyes the style has, coming round, and starts from 0 when the dye is not there', () => {
+    expect(cycleHairColor([0, 3, 5], 0, 1)).toBe(3)
+    expect(cycleHairColor([0, 3, 5], 5, 1)).toBe(0)
+    expect(cycleHairColor([0, 3, 5], 0, -1)).toBe(5)
+    expect(cycleHairColor([0, 3, 5], 9, 1)).toBe(3)
+    expect(cycleHairColor([], 0, 1)).toBe(0)
+  })
+
+  it('asks the engine for the starting stats without changing the game', () => {
+    const store = createGameStore(data, 1)
+    const before = store.getState().state
+    const fresh = startingStats(before, data, 'Male', 1, null)
+    expect(fresh.stats).toEqual({ str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1 })
+    expect(fresh.pointsLeft).toBe(48)
+    const mage = startingStats(before, data, 'Male', 1, 'mage')
+    expect(mage.stats.int).toBeGreaterThan(1)
+    expect(mage.pointsLeft).toBeLessThan(48)
+    expect(store.getState().state).toBe(before)
+    expect(Object.keys(before.characters)).toHaveLength(0)
+    // What Create then makes is the same.
+    submitCharacter(store, 'Mage', 'Male', 1, 'mage')
+    expect(store.getState().state.characters.c1?.stats).toEqual(mage.stats)
+  })
+
+  it('places STR at the top and the stats clockwise, each corner as far out as its stat is of the rim', () => {
+    expect(HEXAGON_ORDER).toEqual(['str', 'vit', 'luk', 'int', 'dex', 'agi'])
+    const top = hexagonCorner(0, 1, { x: 100, y: 100 }, 50)
+    expect(top.x).toBeCloseTo(100)
+    expect(top.y).toBeCloseTo(50)
+    const shape = statShape({ str: 9, agi: 1, vit: 1, int: 9, dex: 1, luk: 1 }, 9, { x: 0, y: 0 }, 90)
+    expect(shape[0]!.y).toBeCloseTo(-90)
+    expect(shape[3]!.y).toBeCloseTo(90)
+    expect(Math.hypot(shape[1]!.x, shape[1]!.y)).toBeCloseTo(10)
+    expect(hexagonRim({ str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1 })).toBe(9)
+    expect(hexagonRim({ str: 1, agi: 1, vit: 1, int: 14, dex: 1, luk: 1 })).toBe(14)
   })
 })
 
 describe('command and routes', () => {
+  it('sends a picked dye', () => {
+    expect(createCommand('Aya', 'Female', 3, null, 5)).toEqual({ kind: 'createCharacter', name: 'Aya', gender: 'Female', hair: { style: 3, color: 5 }, start: 'trainingGround' })
+  })
   it('sends the cleaned name, the style, colour 0 and the training grounds start', () => {
     expect(createCommand('  Aya ', 'Female', 3)).toEqual({ kind: 'createCharacter', name: 'Aya', gender: 'Female', hair: { style: 3, color: HAIR_COLOR }, start: 'trainingGround' })
   })

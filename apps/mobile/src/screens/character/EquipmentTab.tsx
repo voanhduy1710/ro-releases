@@ -47,12 +47,12 @@ function OptionRow({ option, last, onWear, onRemove }: { option: EquipOption; la
 }
 
 /** Equipment: the paper doll, what the shared storage holds for the chosen place, the arrow row for a bow, and what the gear gives. */
-export function EquipmentTab({ character }: { character: Character }) {
+export function EquipmentTab({ character, initialSlot }: { character: Character; initialSlot?: WornSlot | undefined }) {
   const data = useGame((store) => store.data)
   const state = useStateView()
   const derived = useDerived(character)
   const { send } = useNotice()
-  const [selected, setSelected] = useState<WornSlot | 'ammo'>('rightHand')
+  const [selected, setSelected] = useState<WornSlot | 'ammo'>(initialSlot ?? 'rightHand')
   const bowUser = shootsAmmo(derived.weaponType)
   const place = selected === 'ammo' && !bowUser ? 'rightHand' : selected
   const summary = gearSummary(derived)

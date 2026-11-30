@@ -7,15 +7,21 @@
     "scheme": "roidle",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
+    "icon": "./assets/icon.png",
     "android": {
       "package": "com.voanhduy.roidle",
       "versionCode": 2,
       "allowBackup": false,
-      "permissions": ["REQUEST_INSTALL_PACKAGES"]
+      "permissions": ["REQUEST_INSTALL_PACKAGES"],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FCE4EC"
+      }
     },
     "web": {
       "bundler": "metro",
-      "output": "single"
+      "output": "single",
+      "favicon": "./assets/favicon.png"
     },
     "plugins": ["expo-router", "./plugins/android-release-signing.js"],
     "extra": {
