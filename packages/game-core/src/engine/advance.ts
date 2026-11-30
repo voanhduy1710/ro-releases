@@ -14,6 +14,8 @@ import { backgroundDueAt, backgroundRun, backgroundStep, endBackgroundCall, forg
 import { isRateFighting } from '../background/rates.ts'
 
 export type AdvanceOptions = {
+  /** Optional caller-owned work counter; never affects game state or simulation choices. */
+  diagnostics?: { upkeepSplits: number }
   /**
    * False to return no events at all: for long runs (offline progress, the simulator) where nobody reads hours
    * of blows. The state that comes out is the same either way. Default true.
@@ -104,7 +106,7 @@ export function advance(
   // Companion upkeep falling due inside this step is worked out at its moment, between steps (companions/upkeep.ts).
   if (options.upkeepHandled !== true) {
     const stepped = advanceAcrossUpkeep(state, data, until, options.collectEvents !== false, (from, dt) =>
-      advance(from, data, dt, watch, { ...options, upkeepHandled: true })
+      advance(from, data, dt, watch, { ...options, upkeepHandled: true }), options.diagnostics
     )
     if (stepped !== null) return stepped
   }

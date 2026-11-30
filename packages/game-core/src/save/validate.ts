@@ -250,6 +250,8 @@ function combatSkillProblem(value:unknown,path:string):string|null {
   const soul=get(value,'soulChanged')
   if(soul!==undefined&&typeof soul!=='boolean')return `${path}.soulChanged: expected boolean`
   const skillReady=get(value,'skillReadyAtMs')
+  const companionDelay=get(value,'companionSkillDelayUntilMs')
+  if(companionDelay!==undefined&&(!Number.isSafeInteger(companionDelay)||(companionDelay as number)<0))return `${path}.companionSkillDelayUntilMs: expected a whole nonnegative time`
   if(skillReady!==undefined&&(!Number.isSafeInteger(skillReady)||(skillReady as number)<0))return `${path}.skillReadyAtMs: expected a whole nonnegative time`
   const gust=get(value,'stormGustHits')
   if(gust!==undefined&&(!Number.isSafeInteger(gust)||(gust as number)<0||(gust as number)>250))return `${path}.stormGustHits: expected a counter from 0 to 250`

@@ -60,6 +60,8 @@ export type Homunculus = {
   /** 0 to 100. */
   hunger: number
   skills: Record<number, number>
+  /** Earned tree entries with intimacy/evolution gates; absent in old saves means derive from current eligibility. */
+  unlockedSkills?: number[]
   skillPoints: number
   evolved: boolean
   alive: boolean

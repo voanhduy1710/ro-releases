@@ -14,7 +14,7 @@ export interface DownloadDeps {
 export function createApkDownloader(deps: DownloadDeps) {
   return async (update: AvailableUpdate, onProgress: (fraction: number) => void): Promise<string> => {
     if (!isReleaseVersion(update.version) || !Number.isSafeInteger(update.assetId) || update.assetId <= 0 || !Number.isSafeInteger(update.sizeBytes) || update.sizeBytes <= 0) throw new Error('Invalid update asset')
-    if (!deps.config.token) throw new Error('Updates are not configured for this build')
+    if (!deps.config.owner || !deps.config.repo) throw new Error('Updates are not configured for this build')
     const path = `${deps.cacheUri}ro-idle-${update.version}.apk`
     const url = `${releaseApi(deps.config)}/assets/${update.assetId}`
     const headers = githubHeaders(deps.config.token, 'application/octet-stream')

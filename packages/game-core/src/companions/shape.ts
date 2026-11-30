@@ -134,6 +134,8 @@ function homunculusProblem(h: unknown, path: string): string | null {
   const problem = fieldsProblem(h, path, HOMUNCULUS)
   if (problem !== null) return problem
   const record = h as Json
+  const unlocked = record.unlockedSkills
+  if (unlocked !== undefined && (!Array.isArray(unlocked) || unlocked.some(id => !isInt(id, 1, 2_147_483_647)) || new Set(unlocked).size !== unlocked.length)) return `${path}.unlockedSkills: expected distinct positive skill ids`
   const stats = record.stats
   if (!isObject(stats)) return `${path}.stats: expected an object, found ${describe(stats)}`
   for (const stat of STAT_KEYS) {

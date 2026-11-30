@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { openEncounter } from '../fight/encounter.ts'
+import { companionSkillLanded } from '../skills/homunculus.ts'
 import { statusFight } from '../statuses/test-kit.ts'
 import { addCharacter, debugGame } from '../engine/test-kit.ts'
 import { placeZone } from '../skills/zones.ts'
@@ -15,6 +17,22 @@ function savedFight(){
 }
 
 describe('stage 5 encounter fields (save version 4)',()=>{
+  it('copies and saves a pending companion delay independently, with absence safe for old saves',()=>{
+    const f=savedFight();f.player.companionSkillDelayUntilMs=9000
+    const copy=openEncounter(f.enc)
+    expect(companionSkillLanded(copy.players[0]!)).toBe(9000)
+    expect(f.player.companionSkillDelayUntilMs).toBe(9000)
+    const parsed=parseSave(serializeSave(f.state))
+    if(!('state' in parsed))throw new Error('save failed')
+    expect(companionSkillLanded(parsed.state.parties.p1!.encounter!.players[0]!)).toBe(9000)
+    expect(companionSkillLanded(copy.players[0]!)).toBeUndefined()
+    delete f.player.companionSkillDelayUntilMs
+    expect(parseSave(serializeSave(f.state))).toHaveProperty('state')
+  })
+  it.each([-1,0.5,null])('rejects invalid pending companion delay %j',value=>{
+    const f=savedFight();Object.assign(f.player,{companionSkillDelayUntilMs:value})
+    expect(parseSave(serializeSave(f.state))).toMatchObject({error:'invalid'})
+  })
   it('round trips monster Soul Change usage and rejects a non-boolean marker',()=>{
     const f=savedFight();f.enc.monsters[0]!.soulChanged=true
     const parsed=parseSave(serializeSave(f.state))

@@ -8,11 +8,10 @@ export const mobile = path.join(root, 'apps/mobile')
 export const signingFile = path.join(root, 'secrets/android-signing.env')
 export const fingerprintFile = path.join(root, 'secrets/android-signing.sha256')
 /**
- * Where releases are published and where the apps look for updates: a separate repository that holds only releases
- * (no code), so the read-only token baked into the APK and the exe can read nothing else (review M1). Kept equal to
+ * Public repository where releases are published and apps look for updates; no read token required. Kept equal to
  * apps/mobile/app.config.js, apps/desktop/electron-builder.config.cjs and apps/desktop/src/main.ts (release-feed.test.ts).
  */
-export const releaseFeed = { owner: 'voanhduy1710', repo: 'ro-idle-releases' }
+export const releaseFeed = { owner: 'voanhduy1710', repo: 'ro-releases' }
 export const apk = path.join(mobile, 'android/app/build/outputs/apk/release/app-release.apk')
 export const signingNames = ['ROIDLE_ANDROID_KEYSTORE_PATH', 'ROIDLE_ANDROID_KEYSTORE_PASSWORD', 'ROIDLE_ANDROID_KEY_ALIAS', 'ROIDLE_ANDROID_KEY_PASSWORD']
 

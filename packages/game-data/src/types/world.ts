@@ -59,6 +59,8 @@ export type ShopItem = {
 
 /** An NPC shop that sells for zeny. */
 export type Shop = {
+  /** NPC discount flag; absent in older generated data means the ordinary shop default (yes). */
+  discount?: boolean
   /** Unique NPC name in the reference. */
   id: string
   /** Name shown to the player. */

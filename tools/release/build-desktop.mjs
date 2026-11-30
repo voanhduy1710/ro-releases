@@ -1,8 +1,7 @@
 // Builds the Windows exe (stage 7 Task 3): the web export of apps/mobile, its check, the Electron shell, then
 // electron-builder (NSIS, x64, never published from here). Run from anywhere: `pnpm desktop:build`.
 //   --skip-web-export   reuse apps/mobile/dist as it is (still checked)
-// The update token is read by apps/desktop/scripts/build.mjs from secrets/update-token.txt if it exists; without it
-// the exe is built anyway and its updater says "no update token in this build".
+// The exe updates itself from the public release feed; no token goes into it.
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fail, mobile, root, run } from './shared.mjs'
@@ -15,7 +14,6 @@ try {
   if (!args.includes('--skip-web-export')) run('pnpm', ['--filter', '@ro-idle/mobile', 'export:web'], { env })
   run(process.execPath, [path.join(mobile, 'scripts/check-web-export.mjs'), path.join(mobile, 'dist')], { env })
   run('pnpm', ['--filter', '@ro-idle/desktop', 'build'], { env })
-  if (!existsSync(path.join(root, 'secrets/update-token.txt'))) console.warn('No secrets/update-token.txt: this exe cannot update itself ("no update token in this build").')
   run('pnpm', ['--filter', '@ro-idle/desktop', 'package'], { env })
 
   const version = JSON.parse(readFileSync(path.join(desktop, 'package.json'), 'utf8')).version
