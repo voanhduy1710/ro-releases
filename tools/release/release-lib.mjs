@@ -185,7 +185,6 @@ export function executeRelease({ options, root, node, feed, paths, deps }) {
   const mobilePackage = JSON.parse(deps.readText(paths.mobilePackage))
   const desktopPackage = JSON.parse(deps.readText(paths.desktop))
   const next = nextVersions({ mobileConfig, mobilePackage, desktopPackage, target: version })
-  const hasToken = deps.exists(paths.token) && deps.readText(paths.token).trim() !== ''
   const files = Object.values(names).map((name) => path.join(out, name))
   const [gh, ghArgs] = ghCommand({ version, files, notesFile: options.notesFile ?? '<notes-file>', feed })
 
@@ -193,16 +192,13 @@ export function executeRelease({ options, root, node, feed, paths, deps }) {
     deps.log(`DRY RUN: release ${version}; nothing is built, written or published.`)
     deps.log(`Working tree: ${dirty ? 'DIRTY (a real run would refuse)' : 'clean'}`)
     deps.log(`Versions: app.json ${mobileConfig.expo.version} -> ${version} (versionCode ${mobileConfig.expo.android.versionCode} -> ${next.versionCode}), mobile package.json ${mobilePackage.version} -> ${version}, desktop package.json ${desktopPackage.version} -> ${version}`)
-    deps.log(`Update token secrets/update-token.txt: ${hasToken ? 'present' : options.noUpdateToken ? 'MISSING (--no-update-token given: no self-update)' : 'MISSING (a real run would refuse; create it or pass --no-update-token)'}`)
+    deps.log('Update token: none (public updates need no token; no build reads one)')
     deps.log(`Build dir ${options.buildDir}: ${deps.exists(options.buildDir) ? 'ALREADY EXISTS (a real run would refuse)' : 'free'}`)
     planSteps({ options, root, node, feed }).forEach((step, i) => deps.log(`${i + 1}. ${step.title}${step.command ? `\n     ${step.command}` : ''}`))
     return { ghCommand: show(gh, ghArgs) }
   }
 
   if (dirty) throw new Error('Release requires a clean working tree, including untracked files')
-  if (!publish && !hasToken && !options.noUpdateToken) {
-    throw new Error(`secrets/update-token.txt is missing: the APK and exe could not self-update. Create it (read-only token for ${feed.owner}/${feed.repo}) or pass --no-update-token to release without self-update.`)
-  }
   if (publish) {
     if (next.mobileChanges || next.desktopChanges) throw new Error('Prepare this version first (run without --publish), then commit and tag it')
     if (!deps.exists(path.resolve(root, options.notesFile))) throw new Error('--notes-file does not exist')

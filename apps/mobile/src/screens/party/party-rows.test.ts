@@ -56,10 +56,11 @@ describe('fight risk of a membership change', () => {
     expect(fightRiskOf(undefined)).toBeNull()
   })
 
-  it('fightsLostBy lists own party and target; a same-party move loses nothing', () => {
+  it('fightsLostBy lists only the party left (joining loses nothing); a same-party move loses nothing', () => {
     const state = withParty('p2', fighting(null))
-    expect(fightsLostBy(state, 'c1', 'p2')).toEqual({ sure: [], maybe: [state.parties.p2!.name] })
+    expect(fightsLostBy(state, 'c1', 'p2')).toEqual({ sure: [], maybe: [] })
     expect(fightsLostBy(state, 'c2', null)).toEqual({ sure: [], maybe: [state.parties.p2!.name] })
+    expect(fightsLostBy(state, 'c2', 'p1')).toEqual({ sure: [], maybe: [state.parties.p2!.name] })
     expect(fightsLostBy(state, 'c2', 'p2')).toEqual({ sure: [], maybe: [] })
     expect(fightsLostBy(withParty('p2', fighting(5_000)), 'c1', 'p2')).toEqual({ sure: [], maybe: [] })
   })

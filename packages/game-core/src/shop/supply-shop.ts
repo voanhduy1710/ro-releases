@@ -2,8 +2,8 @@ import { tuning } from '../tuning.ts'
 
 /**
  * The supply shop (stage 5 Task 15, builder's call): items no imported shop sells, offered by every town's tool
- * dealer at the prices of `tuning.supplyShop`. It is one more source in `shopPrice`, so `buy` and automatic restock
- * both see it.
+ * dealer at the prices of `tuning.supplyShop`. It is one more source in `priceAt` and `shopPrice`, so `buy` and
+ * automatic restock both see it.
  */
 const prices = new Map<number, number>(tuning.supplyShop.map((offer) => [offer.itemId, offer.price]))
 

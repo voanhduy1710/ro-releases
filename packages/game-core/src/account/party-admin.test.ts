@@ -70,7 +70,7 @@ describe('party administration', () => {
     expect(applyCommand(state, data, { kind: 'assignToParty', characterId: 'c1', partyId: 'p9' }).error?.kind).toBe('unknownParty')
   })
 
-  // Owner decision L3: a membership change in a fight loses it (more cases in lose-fight-on-change.test.ts). The
+  // Owner decision L3: a member leaving a fight, or a disband, loses it (cases in lose-fight-on-change.test.ts). The
   // Novice of midFight pays no death penalty, so its exp stays 0.
   it('assigning away the last member of a fighting party loses the fight: it dies, the party is idle in its town', () => {
     const state = play(midFight(), data, make('B'))
@@ -82,12 +82,13 @@ describe('party administration', () => {
     expectConsistent(result.state)
   })
 
-  it('loses the fight of the receiving party too', () => {
+  it('leaves the fight of the receiving party running (owner answer 2026-11-30)', () => {
     const state = play(midFight(), data, make('B'))
     const result = applyCommand(deepFreeze(state), data, { kind: 'assignToParty', characterId: 'c2', partyId: 'p1' })
     expect(result.error).toBeNull()
-    expect(result.state.parties.p1).toMatchObject({ members: ['c1', 'c2'], encounter: null, activity: { kind: 'restocking' }, location: state.parties.p1!.town, wipeStreak: 1 })
-    expect(result.state.characters.c1!.hp).toBe(0)
+    expect(result.state.parties.p1).toMatchObject({ members: ['c1', 'c2'], location: 'prt_fild08', wipeStreak: 0 })
+    expect(result.state.parties.p1!.encounter).toEqual(state.parties.p1!.encounter)
+    expect(result.state.characters.c1).toBe(state.characters.c1)
     expect(result.state.parties.p2).toMatchObject({ members: [], activity: { kind: 'idle' } })
     expectConsistent(result.state)
   })

@@ -62,16 +62,13 @@ Output in `apps/desktop/release/` (git-ignored): `RO-Idle-Setup-<version>.exe`, 
 - The web export goes in as `resources/dist` (extraResources), which `main.ts` serves when packaged.
 - Icon: `build/icon.ico`, a placeholder made by `node scripts/make-icon.mjs` (no game art).
 
-Self-update (`src/updater.ts`, electron-updater, `autoDownload: false`): the feed is the private releases-only GitHub
-repository `voanhduy1710/ro-idle-releases` (no code; the token can be read out of the exe, so it must reach nothing
-else) with a read-only token that `scripts/build.mjs` reads from
-`secrets/update-token.txt` (git-ignored) at build time and writes into `dist/main.js`. A build without that file
-works normally and its updater only says `failed: "no update token in this build"`. A development run (not
+Self-update (`src/updater.ts`, electron-updater, `autoDownload: false`) uses public GitHub repository
+`voanhduy1710/ro-releases`; no token is needed and `scripts/build.mjs` builds none in. A development run (not
 packaged) says "updates are checked only by the installed exe". The page asks for the first check when it has
 loaded, the shell checks again every 6 hours, and More's button checks now. *Update* in the popup downloads, saves
 the game, then quits into the silent installer, which starts the new version.
 
-Not done here (needs the owner): the token file, a code-signing certificate, and the GitHub release round trip
+Not done here (needs the owner): a code-signing certificate and the GitHub release round trip
 (`tools/release/release.mjs`, stage 7 Task 3/6).
 
 ### Smoke test (no human needed)

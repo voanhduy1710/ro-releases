@@ -9,6 +9,7 @@ import type { Character, GameState } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import type { CompanionCommand } from './command-types.ts'
 import { homunculusOf } from './fields.ts'
+import { withHomunculusUnlocks } from './homunculus-unlocks.ts'
 import { foodAvailable, takeFood } from './supplies.ts'
 import type { Homunculus, UpkeepStopReason } from './types.ts'
 import { dueTime, stopUpkeep, ticksUpTo } from './upkeep-kit.ts'
@@ -132,7 +133,7 @@ export function levelUpHomunculus(h: Homunculus, data: GameData, rng: Rng): Homu
   for (const stat of GROWTH_ORDER) growth[stat] = rng.int(row.stats[stat].growthMin, row.stats[stat].growthMax)
   const whole = (n: number): number => n - (n % 10)
   const g = (stat: 'hp' | 'sp' | Stat): number => growth[stat] ?? 0
-  return {
+  return withHomunculusUnlocks({
     ...h,
     level,
     // ref: src/map/homunculus.cpp:515-516
@@ -148,7 +149,7 @@ export function levelUpHomunculus(h: Homunculus, data: GameData, rng: Rng): Homu
       dex: h.stats.dex + whole(g('dex')),
       luk: h.stats.luk + whole(g('luk'))
     }
-  }
+  }, data)
 }
 
 /** Raises intimacy (`hom_increase_intimacy`, homunculus.cpp:755-766). */
@@ -212,8 +213,9 @@ export function homunculusExchangeAt(h: Homunculus, data: GameData): number {
 function homunculusTick(run: UpkeepRun, characterId: string, t: number): void {
   const { draft, data, toMs } = run
   let owner = draft.state.characters[characterId]
-  const h = owner === undefined ? null : homunculusOf(owner)
-  if (owner === undefined || h === null) return
+  const stored = owner === undefined ? null : homunculusOf(owner)
+  if (owner === undefined || stored === null) return
+  const h = withHomunculusUnlocks(stored, data)
   const row = homunculusRow(data, h.kind)
   if (row === undefined) {
     // A kind gone from the data never gets hungry; it is put to rest so its ticks stop.
@@ -221,7 +223,7 @@ function homunculusTick(run: UpkeepRun, characterId: string, t: number): void {
     return
   }
   const delay = Math.max(row.hungryDelay, 1)
-  const put = (changed: Homunculus): void => putCharacter(draft, { ...(owner as Character), homunculus: changed })
+  const put = (changed: Homunculus): void => putCharacter(draft, { ...(owner as Character), homunculus: withHomunculusUnlocks(changed, data) })
   let stopped: UpkeepStopReason | null = h.upkeepStopped
   const feedAt = tuning.homunculusFeedAtHunger
   // Ticks that only lower hunger, staying above the feeding point and the starving rate, are counted at once.
@@ -313,7 +315,7 @@ export function evolveHomunculus(state: GameState, data: GameData, command: Of<'
   for (const stat of EVOLUTION_ORDER) roll[stat] = rng.int(row.stats[stat].evolutionMin, row.stats[stat].evolutionMax)
   const r = (stat: 'hp' | 'sp' | Stat): number => roll[stat] ?? 0
   const evolved: Homunculus = {
-    ...h,
+    ...withHomunculusUnlocks(h, data),
     evolved: true,
     maxHp: h.maxHp + r('hp'),
     maxSp: h.maxSp + r('sp'),
@@ -330,7 +332,7 @@ export function evolveHomunculus(state: GameState, data: GameData, command: Of<'
   }
   const draft = openDraft(state)
   changeStack(draft, STONE_OF_SAGE_ITEM_ID, -1)
-  putCharacter(draft, { ...character, homunculus: evolved })
+  putCharacter(draft, { ...character, homunculus: withHomunculusUnlocks(evolved, data) })
   draft.state.rngState = rng.state()
   return { state: draft.state, error: null }
 }

@@ -9,7 +9,7 @@ import type { GameEvent } from '../fight/events.ts'
 import type { GameState } from '../state/types.ts'
 import { homunculusRow, newHomunculus } from './homunculus.ts'
 import { gameWith, withCharacter, withPet, withStorage } from './test-kit.ts'
-import { nextUpkeepAt, resetUpkeepSplits, upkeep, upkeepSplits } from './upkeep.ts'
+import { nextUpkeepAt, upkeep } from './upkeep.ts'
 
 const data = loadTestData()
 const SECOND = 1_000
@@ -128,6 +128,17 @@ function contractOnly(): GameState {
 }
 
 describe('advance stops only where upkeep meets the rest of the game', () => {
+  it('keeps diagnostics local to each caller and leaves simulation results unchanged', () => {
+    const start = withStorage(withPet(farmingParty(1), 'c1', { id: 'pet1', mobId: PORING, hunger: 20 }, 1000), { [APPLE_JUICE]: 1000 }, 100_000_000)
+    const first = { upkeepSplits: 0 }
+    const second = { upkeepSplits: 0 }
+    const observed = advance(start, data, 10 * MINUTE, undefined, { diagnostics: first })
+    expect(first.upkeepSplits).toBeGreaterThan(0)
+    expect(second.upkeepSplits).toBe(0)
+    expect(advance(start, data, 10 * MINUTE, undefined, { diagnostics: second })).toEqual(observed)
+    expect(second).toEqual(first)
+    expect(advance(start, data, 10 * MINUTE)).toEqual(observed)
+  })
   /** `count` Knights in one party farming prt_fild08 (they never die there). */
   function farmingParty(count: number): GameState {
     let state = debugGame(5)
@@ -143,10 +154,10 @@ describe('advance stops only where upkeep meets the rest of the game', () => {
   }
 
   function timed(state: GameState, ms: number): { state: GameState; ms: number; splits: number } {
-    resetUpkeepSplits()
+    const diagnostics = { upkeepSplits: 0 }
     const t0 = performance.now()
-    const result = advance(state, data, ms, undefined, { collectEvents: false })
-    return { state: result.state, ms: performance.now() - t0, splits: upkeepSplits() }
+    const result = advance(state, data, ms, undefined, { collectEvents: false, diagnostics })
+    return { state: result.state, ms: performance.now() - t0, splits: diagnostics.upkeepSplits }
   }
 
   const DAY = 24 * HOUR

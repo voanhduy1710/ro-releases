@@ -12,10 +12,9 @@ interface Pending {
 }
 
 /**
- * Moving a character (`assignToParty`) loses the fight of its party and of the target (the members
- * still standing die and pay the death penalty). `ask` runs `then` at once when no fight is at risk, and otherwise first
- * asks, naming the fights. `popup` is to be rendered by
- * the screen.
+ * Moving a character (`assignToParty`) out of a party in a fight loses that fight (the members still standing die and
+ * pay the death penalty); the party it joins loses nothing. `ask` runs `then` at once when no fight is at risk, and
+ * otherwise first asks, naming the fight. `popup` is to be rendered by the screen.
  */
 export function useMoveConfirm(): { ask: (characterId: string, partyId: PartyId | null, then: () => void) => void; popup: ReactNode } {
   const [pending, setPending] = useState<Pending | null>(null)

@@ -4,7 +4,7 @@ Use Node 22+ and pnpm (`pnpm install`). Generated game data and client art stay 
 `pnpm typecheck` and `pnpm test` from the repository root. `pnpm mobile:web --max-workers 2` starts the browser
 app. Windows Metro uses two workers and limits concurrent cache I/O to 32 operations per store: reading over
 9,000 cached modules concurrently exhausted file handles in the browser check. The disk cache stays enabled.
-`pnpm mobile:export:web --max-workers 2` builds the web app. Both web scripts omit the private updater token.
+`pnpm mobile:export:web --max-workers 2` builds the web app.
 
 Android builds, keystore generation, publishing and phone checks were **not run** in this stage 3 worker session.
 The machine has no Android SDK. The following commands are for the owner when those prerequisites are ready.
@@ -17,12 +17,11 @@ if key creation fails, keep the saved credentials and inspect/recover the interr
 Back up `secrets/ro-idle-release.keystore` and `secrets/android-signing.env` securely. Losing the key prevents
 updating an installed app. Never add keys, passwords, tokens, generated native projects or client art to git.
 
-Put a fine-grained read-only GitHub token into `secrets/update-token.txt`, scoped to the **releases-only**
-repository `voanhduy1710/ro-idle-releases` (no code in it), never to this source repository: the native build
-bundles the token in Expo extras and anyone can read it out of the APK or the exe. Releases are published there
-(`tools/release/shared.mjs` `releaseFeed`). Override with `ROIDLE_UPDATE_OWNER` / `ROIDLE_UPDATE_REPO` for another
-repository. `ROIDLE_REQUIRE_RELEASE=true` refuses a build without a token unless `ROIDLE_ALLOW_NO_UPDATE_TOKEN=true` (the Android release script sets it for `--no-update-token`). Web export scripts set
-`ROIDLE_WEB_BUILD=true` and strip it; use those wrappers for web builds.
+APK and exe updates use the public repository `voanhduy1710/ro-releases` (`tools/release/shared.mjs`
+`releaseFeed`); the old `voanhduy1710/ro-idle-releases` feed is retired. No update token is required.
+No build reads a token: the APK and exe are public, so anything built into them is public too. A
+`secrets/update-token.txt` left from the private feed is ignored; delete it and revoke that token on GitHub.
+Mobile feed overrides remain `ROIDLE_UPDATE_OWNER` / `ROIDLE_UPDATE_REPO` (a public repository only).
 
 `node tools/release/build-android.mjs` checks signing credentials and SDK configuration, copies art, runs Expo
 prebuild, then Gradle `assembleRelease`. Release signing is mandatory; the public debug key cannot silently
@@ -40,31 +39,32 @@ worktree at a short path (default `C:\ro`, `--build-dir` to change; refused if i
 `build-desktop.mjs`; collects `RO-Idle-<v>.apk`, `RO-Idle-Setup-<v>.exe`, `.blockmap` and `latest.yml` in
 `release-out/<v>/` (git-ignored); refuses unless all four exist, the APK signer matches the stored fingerprint and
 `latest.yml` has this version and the setup exe's sha512. Only then it makes the local commit "Release 0.2.0" (the
-two version files); a failed run restores them instead. It prints the `git tag` / `git push` commands and the exact
+three version files); a failed run restores them instead. It prints the `git tag` / `git push` commands and the exact
 `gh release create` command and never pushes. `--dry-run` lists every step, path and command and only reads git
-status and the two version files. After you tag the commit, `--publish --notes-file <reviewed-notes>` reuses
+status and the three version files. After you tag the commit, `--publish --notes-file <reviewed-notes>` reuses
 `release-out/<v>/`, verifies it again, checks the tag is HEAD and runs `gh release create`.
-A real run refuses at once, before any bump, test or build, when `secrets/update-token.txt` is missing or empty, unless
-`--no-update-token` is given (the APK and exe are then built without self-update). Online save (Supabase values in
-`app.json`) is not needed by any step.
+No update token is needed for a release: both apps update from the public feed.
+The legacy `--no-update-token` flag remains accepted but is unnecessary. Online save (Supabase values in
+`app.json`) is not needed by any step. Publishing still requires the owner's `gh auth` credentials.
 `release-android.mjs` stays as the older Android-only script; it no longer bumps versions and refuses unless all three files already hold the version.
 
 ## Release preparation and publication
 
-`node tools/release/release-android.mjs 0.2.0` requires a clean tree, updates `app.json` and increments Android's
-versionCode for a new version, runs typecheck and tests, builds an APK, and stops before publication.
+`node tools/release/release-android.mjs 0.2.0` is the older Android-only path: it requires a clean tree and all
+three version files already set to the target, runs typecheck/tests, builds an APK, and stops before publication.
 Review and commit the prepared version yourself. When explicitly authorized, tag and push the commit yourself;
 these scripts never push. Then `node tools/release/release-android.mjs 0.2.0 --publish --notes-file <reviewed-notes>`
 requires that version already committed, an existing local tag pointing to HEAD, a clean tree, and the tag on
 GitHub (`gh release create --verify-tag`). It rebuilds and publishes with `gh`; publishing credentials belong to
-`gh auth`, never the app's read-only token. Owner files and logs are not release inputs and must stay out of commits.
+`gh auth` and never go into the apps. Owner files and logs are not release inputs and must stay out of commits.
 
 ## Update and device proof still required
 
 The app checks at startup and foreground after six hours; More checks immediately. Failed checks show status
 in More and open no popup. Dismissal is persisted. APK downloads verify the byte count and delete failed files.
 The HTTP 400 fallback resolves a signed redirect and retries without an Authorization header; actual GitHub
-download and React Native redirect behavior still need a token and a device check. The game is saved before
+download and React Native redirect behavior still need a device check. Unauthenticated GitHub API checks are
+limited to 60 requests/hour; HTTP 403 with no remaining quota and HTTP 429 show a rate-limit message. The game is saved before
 opening Android's installer; if the local save is blocked, its existing bytes are preserved instead.
 
 Run Debug → Self-test on a release build and record Hermes figures before accepting the stage:

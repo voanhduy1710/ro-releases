@@ -8,14 +8,15 @@ import type { CompanionCommand } from './command-types.ts'
 import { homunculusOf } from './fields.ts'
 import { homunculusRow } from './homunculus.ts'
 import type { Homunculus } from './types.ts'
+import { homunculusEntryUnlocked, withHomunculusUnlocks } from './homunculus-unlocks.ts'
 
 /**
  * The homunculus skill tree (stage 6 Task 5): each kind's 4 skills from `homunculus.json` (db/pre-re/homunculus_db.yml
  * `SkillTree`), learned one level per skill point with `learnHomunculusSkill`.
  *
  * As the reference: a skill becomes available (`hom_calc_skilltree_sub`, homunculus.cpp:319-358) when its intimacy,
- * evolution, level and prerequisite needs are met, and stays available once it is known; it is then raised one level
- * per skill point up to the tree's maximum (`hom_skillup`, homunculus.cpp:448-475). Skill points come every 3rd level
+ * evolution, level and prerequisite needs are met, and stays available from then on (companions/homunculus-unlocks.ts);
+ * it is raised one level per skill point up to the tree's maximum (`hom_skillup`, homunculus.cpp:448-475). Skill points come every 3rd level
  * (`levelUpHomunculus`, homunculus.cpp:515-516).
  */
 
@@ -54,7 +55,7 @@ function entryProblem(h: Homunculus, entry: HomunculusSkill): HomunculusSkillPro
   const level = knownLevel(h, entry.skillId)
   // ref: src/map/homunculus.cpp:459 (`lv < hom_skill_tree_get_max`)
   if (level >= entry.maxLevel) return 'maxLevel'
-  if (level === 0) {
+  if (!homunculusEntryUnlocked(h, entry)) {
     // ref: src/map/homunculus.cpp:340-342 (`RequireEvolution`: the homunculus is its kind's evolved class)
     if (entry.needsEvolution && !h.evolved) return 'needsEvolution'
     // ref: src/map/homunculus.cpp:337-339
@@ -106,7 +107,7 @@ export function learnHomunculusSkill(state: GameState, data: GameData, command: 
   const draft = openDraft(state)
   putCharacter(draft, {
     ...character,
-    homunculus: { ...h, skills: { ...h.skills, [entry.skillId]: knownLevel(h, entry.skillId) + 1 }, skillPoints: h.skillPoints - 1 }
+    homunculus: withHomunculusUnlocks({ ...h, skills: { ...h.skills, [entry.skillId]: knownLevel(h, entry.skillId) + 1 }, skillPoints: h.skillPoints - 1 }, data)
   })
   return { state: draft.state, error: null }
 }

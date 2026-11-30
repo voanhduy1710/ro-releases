@@ -36,6 +36,15 @@ describe('actionText', () => {
     expect(actionText(character, fighting, casting, data, 100)).toBe('Casting Fire Bolt')
   })
 
+  it('says a member who joined during the fight waits for the next one', () => {
+    const encounter = { players: [{ id: 'c2' }] } as unknown as NonNullable<GameState['parties'][string]['encounter']>
+    const fighting = { ...party({ kind: 'fighting', nextEncounterAtMs: null }), encounter }
+    expect(actionText(character, fighting, fightScene(), data, 0)).toBe('Joins the next fight')
+    expect(actionText({ ...character, hp: 0 }, fighting, fightScene(), data, 0)).toBe('Defeated')
+    const among = { players: [{ id: 'c1' }] } as unknown as typeof encounter
+    expect(actionText(character, { ...fighting, encounter: among }, fightScene(), data, 0)).toBe('Attacking Poring')
+  })
+
   it('says defeated for a fallen member', () => {
     const dead = fightScene({ members: { c1: { id: 'c1', hp: 0, sp: 0, pose: null, targetId: null, skillId: null, dead: true } } })
     expect(actionText(character, party({ kind: 'fighting', nextEncounterAtMs: null }), dead, data, 0)).toBe('Defeated')

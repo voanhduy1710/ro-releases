@@ -4,6 +4,7 @@ import type { EncounterResult, GameEvent } from '../fight/events.ts'
 import { nextActionAt } from '../fight/schedule.ts'
 import { takeNextAction } from '../fight/step.ts'
 import { recastBuffs } from '../party/buffs.ts'
+import { partyInFight } from '../party/exp-share.ts'
 import { payKill } from '../party/pay-kill.ts'
 import { firstRestTickAt, regenBasisPoints, restGain, restTickNumber } from '../rules/rest.ts'
 import { chooseAction, engageRangeCells } from '../rules/skill-rules.ts'
@@ -37,10 +38,9 @@ import { tryTame } from '../companions/pets.ts'
  * itself carries its time in the state and has its line here.
  */
 export function dueAtOf(party: Party, state?: GameState): number {
-  if (party.encounter !== null) return nextActionAt(party.encounter)
-  // Stage 5: statuses that tick or end between fights (Berserk, Regeneration...) share the party's clock.
+  // Stage 5: statuses that tick or end outside a fight (Berserk, Regeneration...) share the party's clock.
   const statusAt = state === undefined ? Infinity : nextPartyStatusAt(party, state)
-  return Math.min(activityDueAt(party), statusAt)
+  return Math.min(party.encounter === null ? activityDueAt(party) : nextActionAt(party.encounter), statusAt)
 }
 
 function activityDueAt(party: Party): number {
@@ -61,11 +61,13 @@ function activityDueAt(party: Party): number {
 
 export function doNext(run: Run, partyRun: PartyRun): void {
   const enc = partyRun.party.encounter
+  // During a fight only a watched party ticks the members outside it: a background party is due for the fight's next
+  // action alone (`dueAtOf` without the state), so a tick here would depend on where the calls are cut.
+  if (nextPartyStatusAt(partyRun.party, run.draft.state) <= partyRun.dueAt && (enc === null || partyRun.background === undefined)) {
+    tickPartyStatuses(run, partyRun, partyRun.dueAt)
+    return
+  }
   if (enc === null) {
-    if (nextPartyStatusAt(partyRun.party, run.draft.state) <= partyRun.dueAt) {
-      tickPartyStatuses(run, partyRun, partyRun.dueAt)
-      return
-    }
     const kind = partyRun.party.activity.kind
     if (kind === 'resting') restTick(run, partyRun)
     else if (kind === 'travelling') arrive(run, partyRun)
@@ -262,7 +264,7 @@ function payOldKills(run: Run, partyRun: PartyRun, enc: Encounter, atMs: number)
     if (monster.hp > 0 || enc.livingAtKill?.[monster.id] !== undefined) continue
     const mob = monster.mobId === null ? undefined : run.data.mob(monster.mobId)
     if (mob === undefined) continue
-    payKill(run.draft, run.data, run.rng, partyRun.party, mob, enc.damageBy[monster.id] ?? {}, enc.tankedBy[monster.id] ?? {}, living, atMs, partyRun.events, monster.expBonusPercent ?? 0)
+    payKill(run.draft, run.data, run.rng, partyInFight(partyRun.party, enc), mob, enc.damageBy[monster.id] ?? {}, enc.tankedBy[monster.id] ?? {}, living, atMs, partyRun.events, monster.expBonusPercent ?? 0)
   }
 }
 

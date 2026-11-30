@@ -2,7 +2,6 @@ import type { DesktopUpdateState } from './bridge-types.ts'
 
 /** How often the exe looks for a new release while it runs (stage 7 plan, Task 3). */
 export const UPDATE_CHECK_EVERY_MS = 6 * 60 * 60 * 1000
-export const NO_TOKEN_MESSAGE = 'no update token in this build'
 export const NOT_PACKAGED_MESSAGE = 'updates are checked only by the installed exe'
 
 /** The part of electron-updater's `autoUpdater` used here (a fake in tests). */
@@ -19,8 +18,6 @@ export interface AutoUpdaterLike {
 export interface UpdaterDeps {
   /** electron-updater's `autoUpdater`, asked for only when the build can update (it reads files when first used). */
   autoUpdater(): AutoUpdaterLike
-  /** The read-only release token baked in at build time (secrets/update-token.txt); '' when there was none. */
-  token: string
   isPackaged: boolean
   feed: { owner: string; repo: string }
   /** Saves the game (the page's flush); resolves when done or given up. */
@@ -57,12 +54,11 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
 
 /**
  * The exe's self-update (stage 7 Task 3) over electron-updater: nothing is downloaded until the player says so
- * (`autoDownload: false`), the feed is the private GitHub repository with the token baked in at build time, and
- * every failure becomes a `failed` state with one line, never a thrown error. A build without a token does
- * nothing at all: its state is `failed: "no update token in this build"`.
+ * (`autoDownload: false`), the feed is public GitHub read without any credential, and every failure becomes a
+ * `failed` state with one line.
  */
 export function createUpdater(deps: UpdaterDeps): Updater {
-  const blocked = deps.token === '' ? NO_TOKEN_MESSAGE : !deps.isPackaged ? NOT_PACKAGED_MESSAGE : null
+  const blocked = !deps.isPackaged ? NOT_PACKAGED_MESSAGE : null
   let state: DesktopUpdateState = blocked === null ? { kind: 'idle' } : { kind: 'failed', message: blocked }
   let checking: Promise<DesktopUpdateState> | null = null
   let started = false
@@ -78,7 +74,7 @@ export function createUpdater(deps: UpdaterDeps): Updater {
     const made = deps.autoUpdater()
     made.autoDownload = false
     made.autoInstallOnAppQuit = false
-    made.setFeedURL({ provider: 'github', owner: deps.feed.owner, repo: deps.feed.repo, private: true, token: deps.token })
+    made.setFeedURL({ provider: 'github', owner: deps.feed.owner, repo: deps.feed.repo, private: false })
     made.on('checking-for-update', () => set({ kind: 'checking' }))
     made.on('update-available', (info: { version?: unknown; releaseNotes?: unknown }) =>
       set({ kind: 'available', version: String(info?.version ?? ''), notes: notesText(info?.releaseNotes) })

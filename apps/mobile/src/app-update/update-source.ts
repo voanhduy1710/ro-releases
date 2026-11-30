@@ -12,5 +12,5 @@ export function releaseApi(config: Pick<ReleaseConfig, 'owner' | 'repo'>): strin
 }
 
 export function githubHeaders(token: string, accept = 'application/vnd.github+json'): Record<string, string> {
-  return { Authorization: `Bearer ${token}`, Accept: accept, 'X-GitHub-Api-Version': '2022-11-28' }
+  return { ...(token ? { Authorization: `Bearer ${token}` } : {}), Accept: accept, 'X-GitHub-Api-Version': '2022-11-28' }
 }
