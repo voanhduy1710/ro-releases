@@ -137,12 +137,18 @@ describe('Status: choose a job (owner 2026-11-30)', () => {
   })
 
   it('shows Swordman training drops as 20 each, with source and reachable farming hints', () => {
+    const state = store().state
+    runtime.store!.setState({ state: { ...state, parties: { ...state.parties, p1: { ...state.parties.p1!, location: 'new_1-3', targetMap: 'new_1-3', town: 'new_1-1', activity: { kind: 'idle' } } } } })
     render(<CharacterScreen />)
+    // In the training ground the hints say to collect there before leaving (Swordman: 2 rows, Acolyte: 2 rows).
+    expect(screen.getAllByText(/Novice training ground; collect before leaving/).length).toBeGreaterThanOrEqual(2)
     fireEvent.click(screen.getByTestId('choose-Swordman'))
+    expect(store().state.parties.p1!.location).toBe('izlude')
     expect(screen.getAllByText('0 / 20')).toHaveLength(2)
     expect(screen.getAllByText('Jellopy').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Clover').length).toBeGreaterThan(0)
-    expect(screen.getAllByText(/Novice training ground; collect before leaving/)).toHaveLength(2)
+    // Left for good: no longer told to collect there.
+    expect(screen.queryAllByText(/Novice training ground; collect before leaving/)).toHaveLength(0)
     expect(screen.getByTestId('hint-909').textContent).toContain('Farm ')
   })
 

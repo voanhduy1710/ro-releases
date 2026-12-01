@@ -116,7 +116,8 @@ export function itemHint(data: GameData, itemId: number, from: string | undefine
   return {
     farm: farmSpots(data, itemId, from, maps).map((spot) => ({ map: spot.map, name: mapName(spot.map), chance: chanceText(spot.perTenThousand) })),
     shops: shopTowns(data, itemId).map(mapName),
-    training: data.spawnsOn(TRAINING_GROUND.map).some((spawn) => data.mob(spawn.mobId)?.drops.some((drop) => drop.itemId === itemId && drop.rate > 0))
+    // Only while the party is still there: the training grounds are left for good.
+    training: from?.startsWith('new_1-') === true && data.spawnsOn(TRAINING_GROUND.map).some((spawn) => data.mob(spawn.mobId)?.drops.some((drop) => drop.itemId === itemId && drop.rate > 0))
       ? `Drops in ${mapName(TRAINING_GROUND.map)} (Novice training ground; collect before leaving).`
       : null
   }
