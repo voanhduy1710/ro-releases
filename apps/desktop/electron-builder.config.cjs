@@ -36,6 +36,7 @@ module.exports = {
     ...signing(process.env)
   },
   nsis: {
+    include: 'build/installer.nsh',
     // One click, for this Windows user only: no administrator prompt.
     oneClick: true,
     perMachine: false,
