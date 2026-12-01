@@ -103,6 +103,8 @@ describe('Storage: sell many at once (owner 2026-12-01)', () => {
     fireEvent.click(screen.getByTestId('open-sell-many'))
     fireEvent.click(screen.getAllByText('Fluff')[0]!)
     expect(screen.queryByText('Sell 1')).toBeNull()
+    expect(screen.getByText('☑ ×20')).toBeTruthy()
+    expect(screen.getByText('☐ ×150')).toBeTruthy()
     expect(screen.getByTestId('sell-many').textContent).toBe(`Sell 20 items · ${(20 * data.item(914)!.sell).toLocaleString('en-US')}z`)
     fireEvent.click(screen.getByTestId('sell-clear'))
     fireEvent.change(screen.getByTestId('sell-max-each'), { target: { value: String(data.item(909)!.sell) } })

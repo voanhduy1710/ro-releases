@@ -12,6 +12,7 @@ import { rowByKey, rowsOf, type StorageRow } from './storage-rows.ts'
 
 const data = getGameData()
 const zeny = (amount: number): string => `${amount.toLocaleString('en-US')}z`
+const items = (n: number): string => `${n.toLocaleString('en-US')} ${n === 1 ? 'item' : 'items'}`
 
 interface Props {
   /** Everything the filter and search show now (every page), for "Select all". */
@@ -63,7 +64,7 @@ export function SellManyBar({ results, selected, onSelected, refinedOrCarded, on
       return
     }
     const got = gameStore.getState().state.account.zeny - before
-    setNote({ text: `Sold ${plan.items.toLocaleString('en-US')} items for ${zeny(got)}.`, good: true })
+    setNote({ text: `Sold ${items(plan.items)} for ${zeny(got)}.`, good: true })
     onSelected(new Set())
   }
 
@@ -87,7 +88,7 @@ export function SellManyBar({ results, selected, onSelected, refinedOrCarded, on
         <Button label="Done" onPress={onDone} minWidth={60} testID="sell-done" />
       </View>
       <Button
-        label={command === null ? 'Tap items to pick them' : `Sell ${plan.items.toLocaleString('en-US')} items · ${zeny(plan.zeny)}`}
+        label={command === null ? 'Tap items to pick them' : `Sell ${items(plan.items)} · ${zeny(plan.zeny)}`}
         onPress={() => setConfirm(true)}
         disabled={command === null}
         testID="sell-many"

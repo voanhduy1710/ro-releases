@@ -112,7 +112,12 @@ export function StorageScreen({ onOpenRoute, focused = true }: Props = {}) {
   const lines: Line[] = useMemo(
     () =>
       page === 'items'
-        ? itemRows.map((row) => ({ key: row.key, itemId: row.itemId, name: row.name, subtitle: row.subtitle, right: row.pieceId === undefined ? `×${row.amount.toLocaleString('en-US')}` : '' }))
+        ? itemRows.map((row) => {
+            const amount = row.pieceId === undefined ? `×${row.amount.toLocaleString('en-US')}` : ''
+            // While "Sell many" is on, each row shows whether it is picked.
+            const right = sellingMany ? `${selected.has(row.key) ? '☑' : '☐'} ${amount}`.trim() : amount
+            return { key: row.key, itemId: row.itemId, name: row.name, subtitle: row.subtitle, right }
+          })
         : buyRows.map((row) => ({ key: row.key, itemId: row.itemId, name: row.name, subtitle: row.subtitle, right: zenyText(row.price) })),
     [page, itemRows, buyRows, sellingMany, selected]
   )
