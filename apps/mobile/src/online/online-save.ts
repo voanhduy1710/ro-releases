@@ -22,9 +22,23 @@ export interface OnlineStatus {
   statusLine: string | null
   /** True while a call is under way: the buttons are off. */
   busy: boolean
+  /** What the call under way is, for the state line ("Signing in…"); null when none. */
+  doing: OnlineDoing | null
   /** The start-of-app offer: a newer online save exists. */
   offer: { remote: OnlineMeta; local: SaveSummary } | null
+  /**
+   * Wall-clock time this device and the online save were last known to be the same game (an upload or a load
+   * that worked, or a check that found the revision this device descends from). Null: not in this run.
+   */
+  syncedAtMs: number | null
+  /**
+   * The online save was changed elsewhere and this device has changed since too: the player must choose which to
+   * keep. Nothing is overwritten while it is set. Cleared by an upload or a load that works.
+   */
+  conflict: OnlineMeta | null
 }
+
+export type OnlineDoing = 'signingIn' | 'signingUp' | 'signingOut' | 'saving' | 'loading'
 
 export function createOnlineStatus(configured: boolean): StoreApi<OnlineStatus> {
   return createStore<OnlineStatus>()(() => ({
@@ -35,8 +49,29 @@ export function createOnlineStatus(configured: boolean): StoreApi<OnlineStatus> 
     autoPaused: null,
     statusLine: null,
     busy: false,
-    offer: null
+    doing: null,
+    offer: null,
+    syncedAtMs: null,
+    conflict: null
   }))
+}
+
+/** The one state More → Online save shows on top. */
+export type OnlineState =
+  | { kind: 'notSetUp' }
+  | { kind: 'signedOut' }
+  | { kind: 'working'; doing: OnlineDoing }
+  | { kind: 'conflict'; remote: OnlineMeta }
+  | { kind: 'synced'; atMs: number }
+  | { kind: 'notSynced' }
+
+export function onlineState(status: OnlineStatus): OnlineState {
+  if (!status.configured) return { kind: 'notSetUp' }
+  if (status.doing !== null) return { kind: 'working', doing: status.doing }
+  if (status.signedIn === null) return { kind: 'signedOut' }
+  if (status.conflict !== null) return { kind: 'conflict', remote: status.conflict }
+  if (status.syncedAtMs !== null) return { kind: 'synced', atMs: status.syncedAtMs }
+  return { kind: 'notSynced' }
 }
 
 /** The local save, as much of it as online save needs (`LocalSave` from `save/local-save.ts` fits). */
@@ -84,6 +119,11 @@ export interface OnlineSave {
   /** Reads the session kept on this device; then, if signed in, looks at the online save (`checkOnStart`). */
   init(): Promise<void>
   signIn(email: string, password: string): Promise<Done>
+  /**
+   * Makes an account and signs in with it. With no online save yet, this device's game is uploaded at once; an
+   * existing one is never replaced without asking (the same checks as signing in).
+   */
+  signUp(email: string, password: string): Promise<Done & { confirmEmail?: boolean }>
   signOut(): Promise<void>
   /**
    * "Save online". Uploads over the revision this device descends from, or over `force.overwriteRevision` once
@@ -171,6 +211,8 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
       },
       autoPaused: null,
       offer: null,
+      conflict: null,
+      syncedAtMs: uploadedAtMs,
       statusLine: `Saved online at ${clockText(uploadedAtMs)}.`
     })
     return { kind: 'uploaded', revision }
@@ -231,14 +273,17 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
         expected = row?.meta.revision ?? null
         continue
       }
-      if (decision === 'warnBeforeOverwrite' && row !== null) return { kind: 'confirmOverwrite', remote: row.meta }
+      if (decision === 'warnBeforeOverwrite' && row !== null) {
+        set({ conflict: row.meta })
+        return { kind: 'confirmOverwrite', remote: row.meta }
+      }
       if (decision === 'blockedNewerFormat') {
         set({ statusLine: UPDATE_FIRST })
         return { kind: 'failed', message: UPDATE_FIRST }
       }
       // pauseAuto: another device uploaded (or a newer format). Nothing is overwritten until the player chooses.
       const banner = row === null ? 'Automatic online save is paused.' : row.meta.saveVersion > deps.appSaveVersion ? `Automatic online save is paused. ${UPDATE_FIRST}` : pausedText(row.meta, deps.nowMs())
-      set({ autoPaused: banner, statusLine: `${clockText(deps.nowMs())} automatic online save paused.` })
+      set({ autoPaused: banner, statusLine: `${clockText(deps.nowMs())} automatic online save paused.`, ...(row !== null && row.meta.saveVersion <= deps.appSaveVersion && { conflict: row.meta }) })
       return { kind: 'failed', message: banner }
     }
     return { kind: 'failed', message: failed({ kind: 'conflict', message: 'the online save kept changing' }, 'online save') }
@@ -274,7 +319,7 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
       return { kind: 'failed', message: replaced.message }
     }
     deps.catchUp(gapMs)
-    set({ autoPaused: null, offer: null, statusLine: `Loaded the online save from ${madeOn(row.meta, deps.nowMs())}.` })
+    set({ autoPaused: null, offer: null, conflict: null, syncedAtMs: deps.nowMs(), statusLine: `Loaded the online save from ${madeOn(row.meta, deps.nowMs())}.` })
     return { kind: 'loaded', gapMs }
   }
 
@@ -290,18 +335,19 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
     // This device's own upload whose answer never came (closed, killed, a 5xx after the commit) is not "newer".
     if (row !== null) await adoptOwnUpload(row)
     const decision = decideSync({ baseRevision: baseRevision(), remote: row?.meta ?? null, appSaveVersion: deps.appSaveVersion, trigger: 'start' })
-    if (decision === 'offerDownload' && row !== null) set({ offer: { remote: row.meta, local: saveSummary(deps.getState()) } })
+    if (decision === 'offerDownload' && row !== null) set({ offer: { remote: row.meta, local: saveSummary(deps.getState()) }, conflict: row.meta })
+    if (row !== null && row.meta.revision === baseRevision()) set({ syncedAtMs: deps.nowMs(), conflict: null })
     if (decision === 'blockedNewerFormat') set({ statusLine: UPDATE_FIRST, autoPaused: `Automatic online save is paused. ${UPDATE_FIRST}` })
   }
 
-  /** Runs an action with the buttons off. */
-  const busy = <T>(work: () => Promise<T>): Promise<T> =>
+  /** Runs an action with the buttons off; `doing` names it for the state line. */
+  const busy = <T>(doing: OnlineDoing, work: () => Promise<T>): Promise<T> =>
     inTurn(async () => {
-      set({ busy: true })
+      set({ busy: true, doing })
       try {
         return await work()
       } finally {
-        set({ busy: false })
+        set({ busy: false, doing: null })
       }
     })
 
@@ -316,7 +362,7 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
     },
 
     signIn: (email, password) =>
-      busy(async (): Promise<Done> => {
+      busy('signingIn', async (): Promise<Done> => {
         if (backend === null) return { ok: false, message: NOT_SET_UP }
         const result = await backend.signIn(email.trim(), password)
         if (!result.ok) {
@@ -325,19 +371,42 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
           set({ statusLine: message })
           return { ok: false, message }
         }
-        set({ signedIn: result.value, autoPaused: null, statusLine: `Signed in as ${result.value.email}.` })
+        set({ signedIn: result.value, autoPaused: null, conflict: null, syncedAtMs: null, statusLine: `Signed in as ${result.value.email}.` })
         await check()
         return { ok: true }
       }),
 
-    signOut: () =>
-      busy(async () => {
-        await backend?.signOut()
-        set({ signedIn: null, offer: null, autoPaused: null, statusLine: 'Signed out. The game on this device is unchanged.' })
+    signUp: (email, password) =>
+      busy('signingUp', async (): Promise<Done & { confirmEmail?: boolean }> => {
+        if (backend === null) return { ok: false, message: NOT_SET_UP }
+        const result = await backend.signUp(email.trim(), password)
+        if (!result.ok) {
+          const message = result.error.kind === 'refused' ? result.error.message : `Could not make the account: ${reasonOf(result.error)}.`
+          deps.log(`sign-up failed (${result.error.kind}): ${result.error.message}`)
+          set({ statusLine: message })
+          return { ok: false, message }
+        }
+        if (result.value.kind === 'confirmEmail') {
+          set({ statusLine: 'Account made. Open the link in the email the server sent you, then sign in here.' })
+          return { ok: true, confirmEmail: true }
+        }
+        const session = result.value.session
+        set({ signedIn: session, autoPaused: null, conflict: null, syncedAtMs: null, statusLine: `Account made. Signed in as ${session.email}.` })
+        await check()
+        // A new account has no online save: put this device's game there now (nothing can be replaced by it).
+        const now = status.getState()
+        if (now.signedIn !== null && now.remote === null && now.conflict === null && deps.heldBy() === null) await upload('manualSave')
+        return { ok: true }
       }),
 
-    uploadNow: (force) => busy(() => upload('manualSave', force)),
-    downloadNow: () => busy(download),
+    signOut: () =>
+      busy('signingOut', async () => {
+        await backend?.signOut()
+        set({ signedIn: null, offer: null, autoPaused: null, conflict: null, syncedAtMs: null, remote: null, statusLine: 'Signed out. The game on this device is unchanged.' })
+      }),
+
+    uploadNow: (force) => busy('saving', () => upload('manualSave', force)),
+    downloadNow: () => busy('loading', download),
 
     autoUpload: () =>
       inTurn(async () => {

@@ -20,6 +20,8 @@ export function reasonOf(error: OnlineError): string {
       return 'the online save is from a newer version of the game, update this app first'
     case 'conflict':
       return 'the online save was changed on another device'
+    case 'refused':
+      return error.message
     case 'other':
       return `the server refused (${error.message})`
   }

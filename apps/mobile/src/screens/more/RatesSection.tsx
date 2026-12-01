@@ -1,43 +1,46 @@
 import { View } from 'react-native'
-import { dispatch, useGame } from '../../store/use-game.ts'
-import { Button } from '../../ui/Button.tsx'
+import { useStore } from 'zustand'
+import type { StoreApi } from 'zustand/vanilla'
+import type { RatesStatus } from '../../online/rates-sync.ts'
+import { useGame } from '../../store/use-game.ts'
 import { Text } from '../../ui/Text.tsx'
 import { Window } from '../../ui/Window.tsx'
-import { RATE_STEPS, rateText, stepRate } from './rates-model.ts'
+import { ratesNote, rateText } from './rates-model.ts'
 
-/** One rate with its minus and plus buttons. */
-function Stepper({ label, percent, onChange }: { label: string; percent: number; onChange: (percent: number) => void }) {
-  const first = RATE_STEPS[0] ?? 1
-  const last = RATE_STEPS[RATE_STEPS.length - 1] ?? percent
+/** One rate, read-only. */
+function RateRow({ label, percent }: { label: string; percent: number }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} testID={`rate-${label}`}>
       <View style={{ flex: 1 }}>
         <Text kind="heading">{label}</Text>
         <Text kind="small" tone="muted">
           {percent}% of the real rate
         </Text>
       </View>
-      <Button label="-" minWidth={44} disabled={percent <= first} onPress={() => onChange(stepRate(percent, -1))} testID={`${label}-less`} />
-      <View style={{ minWidth: 60, alignItems: 'center' }}>
+      <View style={{ minWidth: 60, alignItems: 'flex-end' }}>
         <Text kind="number">{rateText(percent)}</Text>
       </View>
-      <Button label="+" minWidth={44} disabled={percent >= last} onPress={() => onChange(stepRate(percent, 1))} testID={`${label}-more`} />
     </View>
   )
 }
 
-/** The exp and drop rate settings. Each press sends one `setRates` with both numbers. */
-export function RatesSection() {
-  const expRate = useGame((store) => store.state.settings.expRate)
-  const dropRate = useGame((store) => store.state.settings.dropRate)
+/**
+ * The exp and drop rates the game uses, read-only: the game owner sets them for everyone in the online database
+ * (`public.game_settings`), and the app applies them (`online/rates-sync.ts`).
+ */
+export function RatesSection({ status }: { status: StoreApi<RatesStatus> }) {
+  const settings = useGame((store) => store.state.settings)
+  const { readAtMs, problem } = useStore(status)
   return (
     <Window title="Rates">
       <View style={{ gap: 10 }}>
-        <Stepper label="Exp" percent={expRate} onChange={(next) => dispatch({ kind: 'setRates', expRate: next, dropRate })} />
-        <Stepper label="Drops" percent={dropRate} onChange={(next) => dispatch({ kind: 'setRates', expRate, dropRate: next })} />
-        <Text kind="small" tone="muted">
-          100% is the real game. Raising it makes the idle game faster.
-        </Text>
+        <RateRow label="Exp" percent={settings.expRate} />
+        <RateRow label="Drops" percent={settings.dropRate} />
+        <View testID="rates-note">
+          <Text kind="small" tone="muted">
+            {ratesNote(settings.ratesFrom, readAtMs, problem, Date.now())}
+          </Text>
+        </View>
       </View>
     </Window>
   )

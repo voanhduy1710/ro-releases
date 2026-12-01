@@ -8,12 +8,13 @@ import { addQuitFlush } from '../platform/quit-flush.ts'
 import { localSave, useSaveStatus } from '../save/app-save.ts'
 import { saveStatus } from '../save/save-status.ts'
 import { loopOwesTime, oweGameTime } from '../store/app-loop.ts'
-import { gameStore } from '../store/use-game.ts'
+import { dispatch, gameStore } from '../store/use-game.ts'
 import { createAutoUpload } from './auto-upload.ts'
 import { readOnlineConfig } from './online-config.ts'
 import { createOnlineSave, createOnlineStatus, type OnlineStatus } from './online-save.ts'
 // No file extension on purpose: the bundler then takes `session-storage.web.ts` for the browser and the exe.
 import { onlineSessionStore } from './session-storage'
+import { createRatesSync, type RatesStatus } from './rates-sync.ts'
 import { createSupabaseBackend } from './supabase-backend.ts'
 
 /** NEEDS THE OWNER'S PROJECT: null until `extra.supabaseUrl` and `extra.supabaseAnonKey` are filled in app.json. */
@@ -30,17 +31,20 @@ const backend =
         nowMs: () => Date.now()
       })
 
+/** A reason the game cannot be uploaded, loaded over or given new rates now (loading, making up time away), or null. */
+function heldBy(): string | null {
+  const { phase } = saveStatus.getState()
+  if (phase !== 'ready') return 'Wait until the save on this device is loaded.'
+  // After a load the game is behind the clock until the loop has made the gap up: an upload now would lose it.
+  return gameStore.getState().away?.done === false || loopOwesTime() ? 'Wait until time away has been worked out.' : null
+}
+
 /** The app's one online save: the real backend (or none), the local save and the one game store. */
 export const onlineSave = createOnlineSave({
   backend,
   local: localSave,
   getState: () => gameStore.getState().state,
-  heldBy() {
-    const { phase } = saveStatus.getState()
-    if (phase !== 'ready') return 'Wait until the save on this device is loaded.'
-    // After a load the game is behind the clock until the loop has made the gap up: an upload now would lose it.
-    return gameStore.getState().away?.done === false || loopOwesTime() ? 'Wait until time away has been worked out.' : null
-  },
+  heldBy,
   catchUp: oweGameTime,
   appSaveVersion: CURRENT_SAVE_VERSION,
   appVersion: Constants.expoConfig?.version ?? 'unknown',
@@ -71,6 +75,24 @@ export function useOnlineStatus<T>(selector: (status: OnlineStatus) => T): T {
   return useStore(onlineSave.status, selector)
 }
 
+/**
+ * The owner's rates from the online database (`public.game_settings`), applied to the game when it is free. Works
+ * signed in or not; in a build without online save the game keeps the last rates it got (or 100/100).
+ */
+export const ratesSync = createRatesSync({
+  backend,
+  getSettings: () => gameStore.getState().state.settings,
+  held: () => heldBy() !== null,
+  apply: (command) => dispatch(command),
+  nowMs: () => Date.now(),
+  log: (line) => console.warn(`[rates] ${line}`)
+})
+
+/** Reads the rates status (last read, problem) for More → Rates. */
+export function useRatesStatus<T>(selector: (status: RatesStatus) => T): T {
+  return useStore(ratesSync.status, selector)
+}
+
 let initStarted = false
 
 /**
@@ -80,6 +102,28 @@ let initStarted = false
  */
 export function useOnlineSave(): void {
   const phase = useSaveStatus((status) => status.phase)
+  // Rates: read at the start and whenever the app comes back to the front; applied once the game is free (after
+  // time away is made up with the save's own rates), and again after anything replaces the game (a load).
+  useEffect(() => {
+    if (phase !== 'ready') return
+    void ratesSync.refresh()
+    let queued = false
+    const unsubscribe = gameStore.subscribe(() => {
+      if (queued) return
+      queued = true
+      setTimeout(() => {
+        queued = false
+        ratesSync.applyPending()
+      }, 0)
+    })
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void ratesSync.refresh()
+    })
+    return () => {
+      unsubscribe()
+      subscription.remove()
+    }
+  }, [phase])
   useEffect(() => {
     if (backend === null || phase !== 'ready') return
     if (!initStarted) {
