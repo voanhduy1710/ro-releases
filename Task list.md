@@ -1,5 +1,13 @@
 # Task list
 
+## 2026-12-01 — build and publish RO Idle v0.2.1 (worker)
+
+- ✅ Dry run release.mjs 0.2.1; fix real problems at the root — clean tree, versionCode 2 -> 3, public feed needs no token
+- Build without --publish: typecheck + tests, signed APK in C:\ro, exe + update files; fingerprint and secret checks
+- Exe smoke: new game, fight ~1 min, quit/relaunch, save loads; restore owner save byte-identical; no device APK install
+- Commit bump, fast-forward main, push main and tag v0.2.1; publish APK/exe/latest.yml/blockmap with tester notes
+- Delete large outputs and C:\ro; report evidence and untested items
+
 ## 2026-11-30 — start of the game as the owner wants it (worker)
 
 - ✅ Create character — unchanged creation screen; its command now carries `start: 'trainingGround'` (one line in create-form.ts)
