@@ -1,6 +1,6 @@
 # Online save (stage 7)
 
-One save shared by the phone and the exe, kept in a Supabase project (free plan). The game never needs it to play:
+One save shared by the phone and the exe, kept in the owner's Supabase project (free plan, shared with the CV site; see below). The game never needs it to play:
 without network, without a project, or signed out, everything runs on the device's own save as before.
 
 ## What the player sees (More → Online save)
@@ -21,70 +21,66 @@ More → Rates shows the exp and drop rate **read-only**: the owner sets them fo
 sign-in needed), keeps the last value it got in the save (`settings.ratesFrom`), and uses 100 % / 100 % if it never
 got one. Time away is always made up with the rates in the save first; new rates apply after.
 
-## Needs the owner's project
+## The live project (2026-12-01)
 
-Everything is built and tested against an in-memory fake server, and both migrations were applied to a local
-Postgres (PGlite) with stand-ins for Supabase's roles, where the access rules held. Nothing has talked to a real
-project yet. Until the owner does the steps below, every build says "Online save is not set up in this build" in
-More, makes no network call, and plays at 100 % / 100 % (or the last rates it got).
+Online save is **live** in the owner's existing Supabase project **curriculum-vitae** (ref `sudfxyhjksqjmarwcevp`,
+region ap-southeast-1, account voanhduy1710). That project also runs the owner's CV site (`topcv`, `gift_photos`,
+`gift_content`, `contact_messages`, `cv_preferences`, the `gift-photos` bucket, its own users). RO Idle shares the
+database and the sign-in service with it, so:
 
-| What | Where |
-|---|---|
-| Create the Supabase project | supabase.com dashboard (step 1) |
-| Project URL and publishable (anon) key | `apps/mobile/app.json` → `expo.extra.supabaseUrl`, `expo.extra.supabaseAnonKey` (step 2; empty now) |
-| Apply both migrations | `supabase link` + `supabase db push` (step 4) |
-| Sign-ups on, email confirmation off | Dashboard → Authentication (step 5) |
-| The rates | Dashboard → Table Editor → `ragnarok_game_settings` (step 6) |
-| Service role key on this PC (for the access-rule test only) | `secrets/supabase-service-role.txt` (git-ignored, step 3) |
-| Security advisor, real-device round trip (phone ↔ exe) | Steps 7 and 8 |
+- **Everything RO Idle creates starts with `ragnarok_`**: tables `ragnarok_saves`, `ragnarok_save_history`,
+  `ragnarok_game_settings`; sequence `ragnarok_saves_revision_seq`; functions `public.ragnarok_get_save`,
+  `public.ragnarok_upload_save`, `private.ragnarok_upload_save_impl`, `private.ragnarok_saves_keep_history`,
+  `private.ragnarok_game_settings_touch`; their policies, triggers, indexes and constraints. The schema `private`
+  is created only `if not exists` and is never dropped. Never change or drop anything of the CV site.
+- **Migration history is shared** (`supabase_migrations.schema_migrations`). The CV site's 5 versions have
+  comment-only placeholder files here (`supabase/migrations/*_cv_project_placeholder.sql`) so that `supabase db push`
+  sees the history in step and applies only RO Idle's files. Never put SQL in them and never run
+  `supabase migration repair` on those versions.
+- **Sign-ups are on for the whole project** (`disable_signup = false`, `mailer_autoconfirm = true`, minimum password
+  6), because players make their accounts in the app. Audit before switching them on: no CV table or storage
+  policy gives an ordinary signed-in user anything of the CV site (admin policies need `app_metadata.role = 'admin'`,
+  which users cannot set themselves). The only thing a new account can do on the CV side is keep its own single row
+  in `cv_preferences` (its own colour choice). For the owner to decide: `anon` and `authenticated` hold TRUNCATE,
+  TRIGGER and REFERENCES on `topcv`, `gift_photos` and `gift_content` (not reachable through the Data API, but
+  `revoke truncate, trigger, references on public.topcv, public.gift_photos, public.gift_content from anon,
+  authenticated;` would close it).
+- **Rates row:** `exp_rate = 500`, `drop_rate = 500` (×5 / ×5, owner 2026-12-01). The migration seeds 100/100; the
+  owner's value was set afterwards.
+- **app.json** carries the project URL and the **publishable** key (`sb_publishable_…`; the app speaks plain
+  `fetch`, which works with it). Never commit the secret keys, the service role key, the database password or the
+  access token.
 
-## Owner's steps
+## Owner's tasks on the live project
 
-1. **Create the project.** supabase.com → sign in → *New project*. Name `ro-idle`, region **Southeast Asia
-   (Singapore)**, a database password of your choice (keep it in your password manager; the app never needs it).
-   Free plan.
-2. **Copy the two public values into the app.** *Project Settings → API keys* (and *Data API* for the URL):
-   - *Project URL* (`https://<20 letters>.supabase.co`) → `apps/mobile/app.json` → `expo.extra.supabaseUrl`.
-   - *Publishable key* (`sb_publishable_…`, or the legacy *anon public* key) → `expo.extra.supabaseAnonKey`.
+- **Change the rates:** *Table Editor → `ragnarok_game_settings`*, one row (`id` 1), `exp_rate` / `drop_rate` in
+  percent (100 = the real game, 500 = ×5; 1 to 100,000); `updated_at` sets itself. Or in the *SQL editor*:
 
-   These two are not secrets (the database's access rules protect the data) and are committed. Never put the
-   *service role* / *secret* key or the database password in app.json or in any committed file.
-3. **Service role key for the access-rule test (this PC only, optional).** Same page, *service_role* (or a
-   *secret* key `sb_secret_…`) → save it as the only line of `secrets/supabase-service-role.txt` in the repository
-   root. `secrets/` is git-ignored. Delete the file whenever you like; the test then skips itself.
-4. **Apply the database migrations** from the repository root:
+  ```sql
+  update public.ragnarok_game_settings set exp_rate = 500, drop_rate = 500 where id = 1;
+  ```
 
-   ```
-   supabase login                      # once on this PC (opens the browser)
-   supabase link --project-ref <the 20 letters of the project URL>
-   supabase db push                    # applies supabase/migrations/*.sql: ragnarok_saves, then ragnarok_game_settings
-   ```
+  Players get them the next time the app starts or comes back to the front; nobody can change them from the app.
+- **Claude Code / MCP:** `.mcp.json` in the repository root starts the Supabase MCP server for this project and
+  reads the token from the environment variable `RO_SUPABASE_ACCESS_TOKEN`. Set it once for your Windows user
+  (PowerShell; paste your voanhduy1710 personal access token from supabase.com → Account → Access Tokens), then
+  open a new terminal:
 
-   `db push` asks for the database password from step 1. Never type schema changes into the dashboard: every
-   change is a file in `supabase/migrations/`. (Editing the *rates row* in step 6 is data, not schema: that is fine.)
-5. **Accounts.** *Authentication → Sign In / Providers*: **Allow new users to sign up: on** (players make their
-   account in the app); under *Email*: **Confirm email: off** (otherwise each new player must click a link in an
-   email before signing in; the app handles that too, but the free plan sends only a few emails an hour). *Leaked
-   password protection* may stay on. No password-reset screen exists in the app: reset a password in
-   *Authentication → Users*.
-6. **Set the rates.** *Table Editor → `ragnarok_game_settings`*: one row (`id` 1) with `exp_rate` and `drop_rate` in
-   percent (100 = the real game, 200 = ×2; 1 to 100,000). Edit the numbers and save; `updated_at` sets itself.
-   Or in the *SQL editor*:
-
-   ```sql
-   update public.ragnarok_game_settings set exp_rate = 200, drop_rate = 150 where id = 1;
-   ```
-
-   Players get the new rates the next time the app starts or comes back to the front. Nobody can change them
-   from the app (no write privilege or policy for `anon` / `authenticated`).
-7. **Check.** Run `ONLINE_TEST=1 npx vitest run tools/online-test` (Git Bash; in PowerShell
-   `$env:ONLINE_TEST='1'; npx vitest run tools/online-test`) with the key file in place: it creates three
-   throw-away users, checks the access rules of `ragnarok_saves`, `ragnarok_save_history` and `ragnarok_game_settings`, two uploads at once,
-   and that deleting a user with a save works, then deletes them (it also re-saves the rates row with the same
-   numbers, which moves `updated_at`). Without `ONLINE_TEST=1` the test is always skipped, so an ordinary
-   `pnpm test` never touches the project. Then *Advisors → Security Advisor*: no warning about `ragnarok_saves`,
-   `ragnarok_save_history`, `ragnarok_game_settings`, `ragnarok_get_save` or `ragnarok_upload_save` should remain.
-8. Build the app (APK and exe) with the filled app.json, make an account on one device, sign in on the other.
+  ```
+  setx RO_SUPABASE_ACCESS_TOKEN "<your sbp_ token>"
+  ```
+- **Schema changes** are files in `supabase/migrations/` with the `ragnarok_` prefix, applied with
+  `supabase link --project-ref sudfxyhjksqjmarwcevp` and `supabase db push` (run `supabase db push --dry-run` first:
+  it must list only RO Idle's new files). The CLI on the builder's PC is signed in to another account: give it the
+  token for that one shell only (`$env:SUPABASE_ACCESS_TOKEN = ...`), never `supabase login`.
+- **Access-rule test against the live project:** put a secret key (`sb_secret_…`, *Settings → API Keys*) as the only
+  line of `secrets/supabase-service-role.txt` (git-ignored), run `$env:ONLINE_TEST='1'; npx vitest run
+  tools/online-test` (it creates three throw-away users, checks `ragnarok_saves`, `ragnarok_save_history`,
+  `ragnarok_game_settings`, then deletes them; it also re-saves the rates row with the same numbers, which moves
+  `updated_at`), then delete the key file. Without `ONLINE_TEST=1` it is always skipped.
+- **Security Advisor** (*Advisors*): no warning about the `ragnarok_` objects should appear.
+- **Password reset** has no screen in the app: *Authentication → Users*.
+- Still to do by hand: the phone ↔ exe round trip on real devices with a release build.
 
 ## A paused project
 
