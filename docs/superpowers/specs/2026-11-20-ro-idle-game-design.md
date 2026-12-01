@@ -119,7 +119,8 @@ Unless a rule below says otherwise, the game follows Pre-Renewal rAthena behavio
 - Owner 2026-12-01: allocate the 48 starting stat points by hand in Make Your Character (hexagon, table, +/−).
   Every stat starts at 1; normal Pre-Renewal stat costs and cap apply (pc.cpp:8803; player.conf:114).
   char.cpp:1459-1460,2811 supplies the modern 48-point grant; the old pre-2012 30-point/paired 1–9 rules
-  (char.cpp:1437-1458) are not used. All 48 points must be spent before Create is enabled. Owner follow-up:
+  (char.cpp:1437-1458) are not used. Every point that can still buy a raise must be spent before Create is enabled;
+  a remainder no raise can use (1 point) stays as unspent stat points. Owner follow-up:
   remove the build-plan picker entirely from creation; a new app character starts with an empty plan. Existing
   saved plans stay unchanged, and the existing later editor remains at Party → Roster → character → Build plan.
   The optional explicit plan command remains compatible with earlier callers.
@@ -320,7 +321,7 @@ Portrait only. A tab bar at thumb reach: Fight, Party, Character, Storage, More.
 - **Party:** list of parties, members, target map, travel and restock settings.
 - **Character:** RO-style status, equipment, skill tree and skill rule windows.
 - **Make Your Character:** manual 48-point stat allocation, plus/minus and a live hexagon/table; Create stays
-  disabled until all points are spent, the name is valid, and the level-30 roster rule allows another character.
+  disabled until every usable point is spent, the name is valid, and the level-30 roster rule allows another character.
   No plan picker; triangular hexagon labels raise stats, with table minus buttons and Reset.
 - **Storage:** the shared storage.
 - **More:** save and load, export / import text, settings (rate multiplier), updates.
