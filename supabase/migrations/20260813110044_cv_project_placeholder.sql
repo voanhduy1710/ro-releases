@@ -1,0 +1,5 @@
+-- PLACEHOLDER, NO SQL. This version belongs to the CV site (curriculum-vitae) that shares this Supabase database
+-- (project sudfxyhjksqjmarwcevp); its real migration is "create_topcv_jobs_table" in the CV repository and was applied there.
+-- This empty file only keeps the Supabase CLI's migration history in step with the shared
+-- supabase_migrations.schema_migrations table, so supabase db push applies just RO Idle's ragnarok_ migrations.
+-- Never put SQL here, never run supabase migration repair on this version.
