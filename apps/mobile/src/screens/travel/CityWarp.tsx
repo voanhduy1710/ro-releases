@@ -13,7 +13,7 @@ import { cityRows, tripText } from './city-rows.ts'
  * The Kafra-style city list (owner, 2026-11-30, point 8): a button on the Fight screen opens every town; one tap on
  * a town sends the watched party there (`sendPartyToTown`), by the usual travel rules.
  */
-export function CityWarp({ partyId }: { partyId: PartyId }) {
+export function CityWarp({ partyId, showReason = true }: { partyId: PartyId; showReason?: boolean }) {
   const [open, setOpen] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   // Whole minutes are enough: the costs only change when the party moves or the purse does.
@@ -36,7 +36,7 @@ export function CityWarp({ partyId }: { partyId: PartyId }) {
     <>
       <View>
         <Button label="Warp" minWidth={64} disabled={blocked !== null} onPress={() => setOpen(true)} testID="city-warp" />
-        {blocked === null ? null : <Text kind="small" tone="muted">{blocked}</Text>}
+        {!showReason || blocked === null ? null : <Text kind="small" tone="muted">{blocked}</Text>}
       </View>
       <Popup visible={open} title="Kafra: go to a city" onRequestClose={close} buttons={[{ label: 'Close', onPress: close }]}>
         <Text kind="small" tone="muted">{`${party?.name ?? ''} · purse ${zeny.toLocaleString('en-US')} zeny · tap a city to go`}</Text>
