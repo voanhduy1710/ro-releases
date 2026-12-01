@@ -1,4 +1,4 @@
-import type {Encounter} from '../state/types.ts'
+import type {Combatant,Encounter} from '../state/types.ts'
 import type {FightStep} from '../fight/world.ts'
 
 export function skillDisabled(enc:Encounter,skillId:number):boolean {return enc.disabledSkills?.includes(skillId)===true}
@@ -11,10 +11,13 @@ export function disableSkill(step:FightStep,skillId:number):void {
 }
 
 /** A handler failure cannot abort catch-up; costs and completed effects remain committed. */
-export function runSkillHandler<T>(step:FightStep,skillId:number,use:()=>T):T|undefined {
+export function runSkillHandler<T>(step:FightStep,caster:Combatant,skillId:number,use:()=>T):T|undefined {
   if(skillDisabled(step.enc,skillId)) return undefined
-  const outer=step.skillId
-  step.skillId=skillId
+  // status_get_sc_def asks for the source's skill, even during a different caster's nested handler
+  // (reference src/map/status.cpp:9638, battle_getcurrentskill(src)). Keep same-caster nesting too.
+  const skills=step.skillIds ??= new Map()
+  const outer=skills.get(caster.id)
+  skills.set(caster.id,skillId)
   try {return use()} catch {disableSkill(step,skillId);return undefined}
-  finally {step.skillId=outer}
+  finally {if(outer===undefined)skills.delete(caster.id);else skills.set(caster.id,outer)}
 }

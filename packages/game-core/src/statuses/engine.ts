@@ -30,8 +30,9 @@ export function statusBlocks(fighter: Combatant, data: GameData, state: string):
  * Pre-renewal has no IgnoreGtb skills.
  */
 function blockedByMagicImmunity(step: FightStep, source: Combatant, target: Combatant): boolean {
-  if (step.skillId === undefined || !statusImmune(target)) return false
-  const skill = step.data.skill(step.skillId)
+  const skillId = step.skillIds?.get(source.id)
+  if (skillId === undefined || !statusImmune(target)) return false
+  const skill = step.data.skill(skillId)
   if (skill === undefined || skill.type !== 'Magic') return false
   return skill.targetType === 'Attack' || skill.targetType === 'Ground' || skill.targetType === 'Support' ||
     (skill.targetType === 'Self' && source !== target)

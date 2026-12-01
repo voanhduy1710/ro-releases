@@ -353,7 +353,7 @@ export function beginSkill(step: FightStep, caster: Combatant, character: Charac
   const targetId = aim === 'self' ? caster.id : aim === 'ally' ? (allyId ?? caster.id) : (enemyTarget(step.enc, caster, action, step.data, isArea(skill,action.level))?.id ?? caster.id)
   const castMs = castMsOf(caster, skill, action.level)
   const cast:PendingCast = { skillId: skill.id, level: action.level, targetId, startedAtMs: step.atMs, defenseReduction:skill.castDefenseReduction,...(action.selectedSkillId===undefined?{}:{selectedSkillId:action.selectedSkillId}) }
-  runSkillHandler(step,skill.id,()=>visitStatusHandlers(caster,(handler,status,name)=>handler.onCastStart?.({step,self:caster,status,name},skill)))
+  runSkillHandler(step,caster,skill.id,()=>visitStatusHandlers(caster,(handler,status,name)=>handler.onCastStart?.({step,self:caster,status,name},skill)))
   // The reference consumes these at cast start even if the eventual cast is interrupted; skill_castfix_sc returns
   // before Suffragium for monsters and for a forced instant cast (skill.cpp:10207-10228).
   if(caster.kind!=='monster'&&!forcedInstant(caster,skill,action.level))endStatuses(step,caster,['Suffragium'])
@@ -464,7 +464,7 @@ function landSkill(
     sp: caster.sp
   })
 
-  runSkillHandler(step,skill.id,()=>handler.use({
+  runSkillHandler(step,caster,skill.id,()=>handler.use({
     enc,
     data,
     rng: step.rng,
@@ -557,7 +557,7 @@ export function reportSkillDamage(ctx: SkillContext, target: Combatant, hit: boo
   })
   reportDeath(ctx.step, target)
   if(alive&&target.hp<=0&&damage>0)passiveSkillKill(ctx,target)
-  if(ctx.caster.hp>0)runSkillHandler(ctx.step,ctx.skill.id,()=>visitStatusHandlers(ctx.caster,(handler,status,name)=>handler.onSkillResolved?.({step:ctx.step,self:ctx.caster,status,name},ctx.skill,target,ctx.level,ctx.repeated===true)))
+  if(ctx.caster.hp>0)runSkillHandler(ctx.step,ctx.caster,ctx.skill.id,()=>visitStatusHandlers(ctx.caster,(handler,status,name)=>handler.onSkillResolved?.({step:ctx.step,self:ctx.caster,status,name},ctx.skill,target,ctx.level,ctx.repeated===true)))
   // ref: skill.cpp:2410-2430 (skill_combo from skill_attack): any skill attack of the caster, ground units aside, ends
   // the combo window it was used in; a combo skill opens its next window after this.
   if(ctx.skill.unit===null && hasStatus(ctx.caster,'Combo')) endStatuses(ctx.step,ctx.caster,['Combo'])

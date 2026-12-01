@@ -13,27 +13,37 @@ import { runSkillHandler } from '../skills/failure.ts'
 const certain = (source: ReturnType<typeof statusFight>['player'], durationMs = 5000) => ({source,level:1,durationMs,ratePer10000:10000,noRateDef:true,noTickDef:true})
 
 describe('status lifecycle from imported status metadata', () => {
+  it('uses the status source caster\'s running skill during another caster\'s nested handler (review L13)', () => {
+    const {step,player,monster}=statusFight()
+    player.statuses={Hermode:{level:1,endsAtMs:100000}}
+    // Frost Diver remains the monster's current skill while the player handles Bash.
+    const blocked=runSkillHandler(step,monster,15,()=>runSkillHandler(step,player,5,()=>applyStatus(step,player,'Freeze',certain(monster))))
+    expect(blocked).toBe(false)
+    // With no running skill on the source, the other caster's magic skill cannot block its status.
+    expect(runSkillHandler(step,player,15,()=>applyStatus(step,player,'Stun',certain(monster)))).toBe(true)
+    expect(step.skillIds?.size).toBe(0)
+  })
   it('Hermode and Golden Thief Bug block statuses from magic skills only (status.cpp:9636-9647, review M4)', () => {
     const {step,player,monster}=statusFight()
     player.statuses={Hermode:{level:1,endsAtMs:100000}}
-    step.skillId=15 // Frost Diver: magic, aimed
+    step.skillIds=new Map([[monster.id,15]]) // Frost Diver: magic, aimed
     expect(applyStatus(step,player,'Freeze',certain(monster))).toBe(false)
-    step.skillId=34 // Blessing: magic support
+    step.skillIds.set(monster.id,34) // Blessing: magic support
     expect(applyStatus(step,player,'Angelus',certain(monster))).toBe(false)
-    step.skillId=157 // Energy Coat: a magic self skill counts only from someone else
+    step.skillIds.set(monster.id,157) // Energy Coat: a magic self skill counts only from someone else
     expect(applyStatus(step,player,'Angelus',certain(monster))).toBe(false)
-    expect(applyStatus(step,player,'Angelus',certain(player))).toBe(true)
-    step.skillId=5 // Bash: weapon
+    expect(runSkillHandler(step,player,157,()=>applyStatus(step,player,'Angelus',certain(player)))).toBe(true)
+    step.skillIds.set(monster.id,5) // Bash: weapon
     expect(applyStatus(step,player,'Stun',certain(monster))).toBe(true)
     const gtb=statusFight()
     gtb.player.bonuses=emptyBonusSet();addBonus(gtb.player.bonuses,'main',{kind:'magicImmunityPercent',percent:50})
-    gtb.step.skillId=15
+    gtb.step.skillIds=new Map([[gtb.monster.id,15]])
     expect(applyStatus(gtb.step,gtb.player,'Freeze',certain(gtb.monster))).toBe(false)
-    delete gtb.step.skillId // no skill running: an item or a card
+    gtb.step.skillIds.delete(gtb.monster.id) // no skill running: an item or a card
     expect(applyStatus(gtb.step,gtb.player,'Freeze',certain(gtb.monster))).toBe(true)
     // A running skill handler is the current skill, nested ones included.
-    expect(runSkillHandler(gtb.step,15,()=>[gtb.step.skillId,runSkillHandler(gtb.step,19,()=>gtb.step.skillId),gtb.step.skillId])).toEqual([15,19,15])
-    expect(gtb.step.skillId).toBeUndefined()
+    expect(runSkillHandler(gtb.step,gtb.monster,15,()=>[gtb.step.skillIds?.get(gtb.monster.id),runSkillHandler(gtb.step,gtb.monster,19,()=>gtb.step.skillIds?.get(gtb.monster.id)),gtb.step.skillIds?.get(gtb.monster.id)])).toEqual([15,19,15])
+    expect(gtb.step.skillIds.size).toBe(0)
   })
   it('refuses BossResist on a status-immune monster, but permits a buff without that flag (:10193)', () => {
     const {step,player,monster}=statusFight({},1039)

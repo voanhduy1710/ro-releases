@@ -8,5 +8,5 @@ export function castTriggeredSkill(step:FightStep,caster:Combatant,target:Combat
   const skill=step.data.skill(skillId),handler=skillHandler(skillId)
   if(skill===undefined||handler===undefined||caster.hp<=0||target.hp<=0||skillDisabled(step.enc,skillId))return
   step.events?.push({kind:'skillUsed',atMs:step.atMs,partyId:step.partyId,sourceId:caster.id,targetId:target.id,skillId,level,hp:caster.hp,sp:caster.sp})
-  runSkillHandler(step,skillId,()=>handler.use({step,enc:step.enc,data:step.data,rng:step.rng,caster,target,skill,level,nowMs:step.atMs,autocast:true,repeated,emit:event=>step.events?.push(event)}))
+  runSkillHandler(step,caster,skillId,()=>handler.use({step,enc:step.enc,data:step.data,rng:step.rng,caster,target,skill,level,nowMs:step.atMs,autocast:true,repeated,emit:event=>step.events?.push(event)}))
 }
