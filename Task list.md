@@ -1,7 +1,15 @@
 # Task list
 
 
-## 2026-12-01 — owner's answers: start of the game and creation rules (Codex worker)
+## 2026-12-01 — Opus review of the owner-answers branch, then merge to main (worker)
+
+- ✅ Each of the 8 owner points done as said — all 8 match; citations checked against the reference (char.cpp:1437-1460,2811; pc.cpp:8803; player.conf:114; novice.txt:4278-4281,4298; mob_db.yml:161,2943,8632,8642). Islands 0 zeny as the coordinator confirmed
+- ✅ Fix: a hand allocation could get stuck at 1 point left (e.g. STR 12 + VIT 10 + AGI 4) with Create disabled and every + off; a remainder no raise can use now stays as unspent stat points, and only the six stats are stored — 0452fab, c02eaa2 (design)
+- ✅ Fix: "collect before leaving" training-ground hint showed after the party had left for good; now only while in new_1-x — 2e9961b
+- ✅ Save v4, pins, online files — no new saved fields; save-proof/self-test pins unchanged (tests pass); under apps/mobile/src/online only the approved sync-decision.test.ts fixture; merge with main's online/More/storage work intact
+- ✅ Checks — typecheck clean; `RO_REFERENCE_DIR=C:/rAthena/reference pnpm test -- --maxWorkers=4`: 304 files / 3269 passed / 40 skipped, exit 0. ⚠️ `pnpm bench`: 159 passed, 2 timing failures on a 96%-loaded PC (8 h catch-up, predictAlerts 1 day); same-minute A/B on those two files, main then branch twice: 8 h 2914/1620 ms on main vs 1362/1427 ms on the branch, predictAlerts 2450/1755 vs 1736/1886 — main fails the same way, no regression; budgets unchanged
+- ✅ Web check at 360 px (port 8099, stopped): hand stats with a 1-point remainder → Create on; training ground: Warp and + New locked with reasons, job choice "Finish the fight first" mid-fight and enabled between fights; chose Swordman → Izlude, checklist without the training hint; Louyang 1 map / 2 min, travelling; level-30 save → + New open; no About in More — C:/rAthena/assets-out/review-rules-*.png (6). Note: Orca's mobile touch emulation does not deliver taps to the app's buttons; taps were sent with the desktop pointer at the same 360 px width
+- ✅ Merge into main and push (voanhduy1710, then back to cntt-atino); no tag, no release
 
 - ✅ Choosing a job or a city mid-fight → in city: town only; Novice first-job choice also in the training ground, between fights; disabled elsewhere with a short reason; no lose-fight path. Engine + rendered UI tests.
 - ✅ Swordman, Acolyte, Priest and Assassin → 20 each of 2–3 novice-playground drops: Swordman Jellopy/Clover, Acolyte Clover/Fluff, Priest all three, Assassin Jellopy/Fluff. Actual new_1-3 Poring/Lunatic/FABRE_ sources: novice.txt:4278-4281,4298 and db/pre-re/mob_db.yml:161,2943,8632,8642; checklist + training/field farm hints.
