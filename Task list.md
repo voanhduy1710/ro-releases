@@ -2,10 +2,10 @@
 
 ## 2026-12-01 — finish and publish RO Idle v0.2.1 (Claude worker, taking over from Codex)
 
-- Merge main 0a4a564 (online save live, rates 5x/5x), keep both sides of Task list.md; pnpm install
-- Dry run release.mjs 0.2.1; fix real problems at the root, small commits
-- Real run without --publish: typecheck + tests, signed APK (short path C:\ro), exe NSIS installer + latest.yml + blockmap
-- Checks: APK fingerprint; secret scan APK + exe (only supabaseUrl + sb_publishable_ key); slime icon everywhere; exe smoke incl. online sign-in + rates x5, owner save restored byte-identical; NSIS long-path fix in build; pnpm bench; no phone
+- ✅ Merge main 0a4a564 (online save live, rates 5x/5x), keep both sides of Task list.md; pnpm install — 7aa527f; only Task list.md conflicted; lockfile unchanged
+- ✅ Dry run release.mjs 0.2.1; fix real problems at the root, small commits — clean; versions already 0.2.1 / versionCode 3 (Codex d122ec5); Codex fixes kept (junction copy, rebuild of a committed version, NSIS long paths); nothing new to fix; stale pre-merge Codex outputs deleted
+- ✅ Real run without --publish: typecheck + tests, signed APK (short path C:\ro), exe NSIS installer + latest.yml + blockmap — typecheck clean; tests 304 files / 3271 passed / 40 skipped (4 forks); APK 115,059,587 B, setup 236,362,556 B, blockmap 245,417 B, latest.yml; C:\ro removed by the script (git worktree remove hit long paths, its rmSync step finished it)
+- ⚠️ Checks: APK fingerprint; secret scan APK + exe (only supabaseUrl + sb_publishable_ key); slime icon everywhere; exe smoke incl. online sign-in + rates x5, owner save restored byte-identical; NSIS long-path fix in build; pnpm bench; no phone — fingerprint E306A2…5F6F = secrets file; scan of unzipped APK, 7z-extracted setup, win-unpacked, latest.yml, blockmap: no tokens / passwords / sb_secret_ / JWT, only the project URL + sb_publishable_ key (one "sbp_" hit is the ICU locale sbp_TZ in Chromium's icudtl.dat); slime on APK launcher (adaptive, bg #FCE4EC), setup exe, RO Idle.exe, window class icon (title bar / taskbar), Start-menu shortcut (exe,0); exe smoke: installed over the Codex 0.2.1 install (exit 0), new game "hehe" (made by someone at the PC in my test window), ~1 min fight in new_1-3 (died to Chonchon at Lv 1, walked back), More shows Signed out + Sign in + Create an account and Rates 500 % ×5 "set by the game owner"; Save now, close, relaunch: save loaded, travel timer moved on; no online account made; owner save restored byte-identical (82 files, SHA-256); installer.nsh compiled in (builder-debug.yml). ⚠️ pnpm bench 160 passed / 1 failed: 8 h catch-up median 1633 ms, re-run at ~22 % CPU 1694 ms (budget 1200, unchanged). ⚠️ APK not installed on a device (no phone)
 - Publish: merge into C:/rAthena main, push, tag v0.2.1, GitHub release on voanhduy1710/ro-releases with APK, exe, latest.yml, blockmap, tester notes
 - Clean up: apps/desktop/release, APK output, C:\ro
 
