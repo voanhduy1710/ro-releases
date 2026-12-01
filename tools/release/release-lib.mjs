@@ -231,7 +231,9 @@ export function executeRelease({ options, root, node, feed, paths, deps }) {
       }
       checkArtifacts(out, version, deps.exists)
       verifyAll(out, version, deps)
-      deps.run('git', ['commit', '-m', `Release ${version}`, '--', paths.mobileRel, paths.mobilePackageRel, paths.desktopRel], { cwd: root })
+      if (next.mobileChanges || next.desktopChanges) {
+        deps.run('git', ['commit', '-m', `Release ${version}`, '--', paths.mobileRel, paths.mobilePackageRel, paths.desktopRel], { cwd: root })
+      } else deps.log('Version already committed; rebuilt without an empty version commit.')
       done = true
     } finally {
       // A failed run leaves the tree as it was found (it was clean, so only the two version files can have changed).

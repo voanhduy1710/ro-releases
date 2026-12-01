@@ -150,6 +150,21 @@ describe('no update token', () => {
     expect(deps.calls.some(c => c.endsWith('build-android.mjs'))).toBe(true)
     expect(read.filter(p => p.includes('token'))).toEqual([])
   })
+  it('rebuilds an already committed version without attempting an empty version commit', () => {
+    const deps = fakeDeps()
+    completing(deps)
+    for (const file of [paths.mobile, paths.mobilePackage, paths.desktop]) {
+      deps.files.set(file, patchVersionText(deps.files.get(file), { version: '0.2.0', ...(file === paths.mobile ? { versionCode: 5 } : {}) }))
+    }
+    const run = deps.run
+    deps.run = (cmd, args) => {
+      if (cmd === 'git' && args[0] === 'commit') throw new Error('nothing to commit')
+      return run(cmd, args)
+    }
+    expect(() => executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro']), root, node, feed, paths, deps })).not.toThrow()
+    expect(deps.calls.some((c) => c.endsWith('build-android.mjs'))).toBe(true)
+    expect(JSON.parse(deps.files.get(paths.mobile)).expo.android.versionCode).toBe(5)
+  })
   it('--no-update-token is still accepted and passed to build-android; without it none is passed', () => {
     const without = fakeDeps(); completing(without)
     executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro', '--no-update-token']), root, node, feed, paths, deps: without })
