@@ -4,7 +4,7 @@ import type { SessionStore } from './session-store.ts'
 
 /**
  * The online save on Supabase, spoken to with plain `fetch` (no client library): GoTrue for signing in
- * (`/auth/v1/token`) and PostgREST for the two database functions (`/rest/v1/rpc/get_save`, `upload_save`).
+ * (`/auth/v1/token`) and PostgREST for the two database functions (`/rest/v1/rpc/ragnarok_get_save`, `ragnarok_upload_save`).
  * See `supabase/migrations/*_saves.sql` for the functions and `docs/online-save.md` for the project.
  */
 export interface SupabaseBackendDeps {
@@ -74,7 +74,7 @@ function readSummary(value: unknown): SaveSummary {
   }
 }
 
-/** One row of `get_save()`, checked field by field; null when it is not one. */
+/** One row of `ragnarok_get_save()`, checked field by field; null when it is not one. */
 function readRow(row: unknown): { save: RemoteSave; serverNow: string } | null {
   const save = textField(row, 'save')
   const saveVersion = num(field(row, 'save_version'))
@@ -216,7 +216,7 @@ export function createSupabaseBackend(deps: SupabaseBackendDeps): OnlineBackend 
   }
 
   /** Calls one database function as the signed-in player; renews the token once if the server says it ran out. */
-  async function rpc(name: 'get_save' | 'upload_save', args: Record<string, unknown>): Promise<OnlineResult<Answer>> {
+  async function rpc(name: 'ragnarok_get_save' | 'ragnarok_upload_save', args: Record<string, unknown>): Promise<OnlineResult<Answer>> {
     let session = await freshSession()
     if (!session.ok) return session
     let answer = await request(`/rest/v1/rpc/${name}`, { body: args, token: session.value.accessToken })
@@ -297,7 +297,7 @@ export function createSupabaseBackend(deps: SupabaseBackendDeps): OnlineBackend 
 
     async getRates() {
       // Public: read with the publishable key, signed in or not (RLS lets anon and authenticated select).
-      const answer = await request('/rest/v1/game_settings?select=exp_rate,drop_rate,updated_at&id=eq.1', { method: 'GET' })
+      const answer = await request('/rest/v1/ragnarok_game_settings?select=exp_rate,drop_rate,updated_at&id=eq.1', { method: 'GET' })
       if (!answer.ok) return answer
       const { status, body } = answer.value
       if (isPaused(status)) return err('paused', describe(answer.value))
@@ -324,7 +324,7 @@ export function createSupabaseBackend(deps: SupabaseBackendDeps): OnlineBackend 
     },
 
     async getSave() {
-      const answer = await rpc('get_save', {})
+      const answer = await rpc('ragnarok_get_save', {})
       if (!answer.ok) return answer
       const rows = answer.value.body
       if (!Array.isArray(rows)) return err('other', 'the server gave an answer this app does not understand')
@@ -335,7 +335,7 @@ export function createSupabaseBackend(deps: SupabaseBackendDeps): OnlineBackend 
     },
 
     async uploadSave(params: UploadParams, expectedRevision) {
-      const answer = await rpc('upload_save', {
+      const answer = await rpc('ragnarok_upload_save', {
         p_save: params.save,
         p_save_version: params.saveVersion,
         p_game_clock_ms: params.gameClockMs,

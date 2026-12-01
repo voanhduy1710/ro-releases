@@ -98,7 +98,7 @@ export function useOnlineStatus<T>(selector: (status: OnlineStatus) => T): T {
 }
 
 /**
- * The owner's rates from the online database (`public.game_settings`), applied to the game when it is free. Works
+ * The owner's rates from the online database (`public.ragnarok_game_settings`), applied to the game when it is free. Works
  * signed in or not; in a build without online save the game keeps the last rates it got (or 100/100).
  */
 export const ratesSync = createRatesSync({

@@ -76,7 +76,7 @@ Full detail and the reasons are in [docs/online-save.md](online-save.md); the st
       ```
       PowerShell: `$env:ONLINE_TEST='1'; npx vitest run tools/online-test`. All must pass.
 - [ ] **Security advisor**: dashboard → *Advisors → Security Advisor*: no warning about
-      `saves`, `save_history`, `get_save` or `upload_save`.
+      `ragnarok_saves`, `ragnarok_save_history`, `ragnarok_get_save` or `ragnarok_upload_save`.
 - [ ] Optional afterwards: delete `secrets/supabase-service-role.txt`; the test then skips itself.
 
 Free-plan note: a project idle for about a week is paused. The game keeps working offline; resume it in the

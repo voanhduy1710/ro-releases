@@ -1,5 +1,17 @@
 # Task list
 
+## 2026-12-01 — online save live in the owner's Supabase project curriculum-vitae, ragnarok_ prefix (worker "online-save")
+
+- Merge main, pnpm install
+- Prefix everything with ragnarok_ (tables, sequence, indexes, policies, triggers, RPCs, private helpers); edit migrations in place; client, fake, tests, docs
+- Dry run against sudfxyhjksqjmarwcevp, only ragnarok_* objects; check shared migration history; then push
+- Rates row 100/100
+- Audit CV tables' RLS/grants for authenticated exposure; enable sign-ups + autoconfirm only if none
+- URL + anon key into app.json
+- Project .mcp.json with ${RO_SUPABASE_ACCESS_TOKEN}; owner setx line
+- Live round trip: ONLINE_TEST rls tests with throwaway users, web check sign up/save/load/rates, screenshots live-*.png, remove test users, stop server
+- Typecheck + tests green
+- Small commits; merge into C:/rAthena main, push as voanhduy1710, switch back; no tag/release
 
 ## 2026-12-01 — Opus review of the owner-answers branch, then merge to main (worker)
 
