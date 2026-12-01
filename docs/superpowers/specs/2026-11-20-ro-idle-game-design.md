@@ -114,6 +114,17 @@ Unless a rule below says otherwise, the game follows Pre-Renewal rAthena behavio
 ### 6.1 Roster and parties
 
 - 12 character slots at the start. Each further slot costs 1,000,000 zeny, up to 30.
+- Owner 2026-12-01: the first character is always allowed. Creating any further character needs at least one
+  existing character at base level 30 or above; both engine and UI enforce this. Existing saved rosters stay intact.
+- Owner 2026-12-01: allocate the 48 starting stat points by hand in Make Your Character (hexagon, table, +/−).
+  Every stat starts at 1; normal Pre-Renewal stat costs and cap apply (pc.cpp:8803; player.conf:114).
+  char.cpp:1459-1460,2811 supplies the modern 48-point grant; the old pre-2012 30-point/paired 1–9 rules
+  (char.cpp:1437-1458) are not used. All 48 points must be spent before Create is enabled. Owner follow-up:
+  remove the build-plan picker entirely from creation; a new app character starts with an empty plan. Existing
+  saved plans stay unchanged, and the existing later editor remains at Party → Roster → character → Build plan.
+  The optional explicit plan command remains compatible with earlier callers.
+  Tapping a triangular STR/AGI/VIT/INT/DEX/LUK label around the hexagon raises that stat by one; the table and
+  hexagon update immediately. Minus lowers/refunds and Reset returns all stats to 1. Every touch area is ≥44 dp.
 - A character has gender, hair style and hair colour; worn headgear shows on the sprite.
 - Zeny is one account-wide purse. **(my call)**
 - A party has 1 to 12 members. A character is in at most one party. Any number of parties can exist and each farms
@@ -200,9 +211,13 @@ Unless a rule below says otherwise, the game follows Pre-Renewal rAthena behavio
   each way.
 - **City list (owner, 2026-11-30):** a Kafra-style list of every town, opened by the Warp button on the Fight screen;
   one tap sends the watched party to that town to stay (`sendPartyToTown`). It uses the travel rules above unchanged
-  (2 minutes a map, Kafra teleports when the party uses them and the purse pays, a fight in progress is lost as for
-  any send, O2). The five island towns (Ayothaya, Brasilis, Gonryun, Louyang, Moscovia) are listed greyed out: no
-  ship is in the reference's warps, so no route reaches them.
+  (2 minutes a map, Kafra teleports when the party uses them and the purse pays). Owner 2026-12-01:
+  the city list works only while standing in a town; elsewhere disabled with “Go to a town first”. It never loses
+  or cuts a fight. Ayothaya, Brasilis, Gonryun, Louyang and Moscovia have direct city-list links from any town
+  (and back), one map / 2 minutes with no priced Kafra edge, hence no fee. This deliberately departs from the
+  reference's Alberta ships and 10,000 zeny outbound fee (npc/cities/ayothaya.txt:61, brasilis.txt:27,41,
+  gonryun.txt:105, louyang.txt:75, moscovia.txt:82), as confirmed by the coordinator: no ship fee or Alberta detour.
+  Normal field routing still uses the reference graph.
 
 ### 6.5a Start of the game (owner, 2026-11-30)
 
@@ -222,6 +237,9 @@ The owner's eight points, in order:
    Payon, Acolyte Prontera, Merchant Alberta, Thief Morroc; the 2nd jobs to their guild's town (Knight, Crusader,
    Priest, Monk Prontera; Wizard Geffen; Sage, Rebirth and every transcendent job Juno; Hunter Hugel; Bard, Dancer
    Comodo; Blacksmith Einbroch; Alchemist Al De Baran; Assassin, Rogue Morroc). Table: `jobs/job-guilds.ts`.
+   Owner 2026-12-01: choosing or clearing this goal is town-only. A Novice's first choice is also allowed in
+   `new_1-1`..`new_1-4`, between fights only; an active encounter or background fight must finish first.
+   Elsewhere the buttons are disabled with “Go to a town first”; there is no confirm-and-lose path.
 7. The job change asks the real requirements (job level, Basic Skill 9 for a Novice, the quest's hand-in items and
    fee from the reference) as a checklist; each missing item shows the maps that drop it (best chance per monster
    first, with a Farm button) and the towns that sell it.
@@ -273,8 +291,13 @@ The owner's eight points, in order:
 - Job change is a quest reduced to: collect the items, hand them to the NPC, wait some hours, done.
 - The reference has the real quest for every job (`npc/jobs/`, `npc/pre-re/jobs/`). Where the real quest asks for
   items (Archer, Mage, Merchant, Thief and most 2nd jobs) those items are used. Where it is only a test and hands in
-  nothing the player farms (Swordman, Acolyte, Priest, Assassin), no item is asked: the test is the wait. (Owner,
-  2026-11-30: items from the reference only. Before, items were chosen for those four.)
+  nothing the player farms, the owner (2026-12-01) now asks 20 each of 2–3 simple training-ground drops:
+  Swordman Jellopy + Clover; Acolyte Clover + Fluff; Priest all three; Assassin Jellopy + Fluff.
+  These are owner-selected hand-ins, not the reference quests. The items come from the actual `new_1-3` spawns
+  (novice.txt:4278-4281,4298): Poring Jellopy (db/pre-re/mob_db.yml:161), Lunatic Clover (:2943),
+  training Fabre `FABRE_` 1184 Fluff (:8632), Clover (:8642). The checklist shows counts, the training source
+  and reachable farm maps; the training grounds cannot be re-entered after leaving.
+- Owner 2026-12-01: after a job change, leave as now: the character leaves its party; no change to the wait rule.
 - The player first chooses the job to work toward; that warps the party to the guild's town (6.5a point 6). Built in
   stage 5 Task 14 (the table, the wait, Rebirth); the choice, the guild towns and the farm hints were added
   2026-11-30.
@@ -296,8 +319,12 @@ Portrait only. A tab bar at thumb reach: Fight, Party, Character, Storage, More.
   expands on tap. A switcher at the top changes which party is watched. A Warp button opens the city list (6.5).
 - **Party:** list of parties, members, target map, travel and restock settings.
 - **Character:** RO-style status, equipment, skill tree and skill rule windows.
+- **Make Your Character:** manual 48-point stat allocation, plus/minus and a live hexagon/table; Create stays
+  disabled until all points are spent, the name is valid, and the level-30 roster rule allows another character.
+  No plan picker; triangular hexagon labels raise stats, with table minus buttons and Reset.
 - **Storage:** the shared storage.
 - **More:** save and load, export / import text, settings (rate multiplier), updates.
+  Owner 2026-12-01: remove About, including its dead code.
 
 The look uses RO's real window art. The sketch in the conversation showed layout only; the owner asked for a better
 UI, so each screen gets a real mockup for the owner's approval before it is built.

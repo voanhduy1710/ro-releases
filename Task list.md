@@ -1,5 +1,18 @@
 # Task list
 
+## 2026-12-01 — owner's answers: start of the game and creation rules (Codex worker)
+
+- ✅ Choosing a job or a city mid-fight → in city: town only; Novice first-job choice also in the training ground, between fights; disabled elsewhere with a short reason; no lose-fight path. Engine + rendered UI tests.
+- ✅ Swordman, Acolyte, Priest and Assassin → 20 each of 2–3 novice-playground drops: Swordman Jellopy/Clover, Acolyte Clover/Fluff, Priest all three, Assassin Jellopy/Fluff. Actual new_1-3 Poring/Lunatic/FABRE_ sources: novice.txt:4278-4281,4298 and db/pre-re/mob_db.yml:161,2943,8632,8642; checklist + training/field farm hints.
+- ✅ After a job change → leave as now: character leaves its party; no rule change, regression test.
+- ✅ The 5 island towns → warp directly: Ayothaya, Brasilis, Gonryun, Louyang, Moscovia; one city-list map / 2 min / unpriced edge (0 zeny), no ship fee or Alberta detour (coordinator confirmed). Tests outbound/return, usual Kafra rules elsewhere.
+- ✅ Starting stats → by hand: spend all 48 starting points on STR..LUK, hexagon/table and plus/minus; modern char.cpp:1459-1460,2811 grant, normal stat costs/cap, minimum 1; invalid creation disabled, engine + UI tests.
+- ✅ Owner follow-up: remove Build plan from Make Your Character; new app characters have an empty plan. Existing later editor stays at Party → Roster → character → Build plan; old saved plans and optional explicit command plan remain compatible.
+- ✅ Owner follow-up: triangular STR/AGI/VIT/INT/DEX/LUK labels raise the stat on tap, minus refunds, Reset returns all 48 points, all touch areas ≥44 dp; actual component interaction test passes; web screenshot pending.
+- ✅ Remove About from More and its dead code; no dedicated About tests existed. Online save, login, Rates and storage implementation untouched; coordinator authorized only the sync-decision.test.ts roster fixture adjustment for the level-30 gate.
+- ✅ Lowest char level needs to be 30 to create a new character → first always allowed, later requires any existing base level ≥30; engine + UI + tests, old rosters kept. Save proof stays 36,864 chars / checksum 1260513644; no pin change.
+- Checks: save v4 and old saves, migration tests, unchanged pins unless reason; typecheck, reference-backed tests maxWorkers=4, bench, web screenshots codex-rules-*.png; stop server; small local commits, no push.
+
 ## 2026-11-30 — start of the game as the owner wants it (worker)
 
 - ✅ Create character — unchanged creation screen; its command now carries `start: 'trainingGround'` (one line in create-form.ts)
