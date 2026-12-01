@@ -3,6 +3,8 @@
  * "builder's call" (the owner can overrule those).
  */
 export const tuning = {
+  /** Owner 2026-12-01: at least one existing character must reach this base level before another is made. */
+  extraCharacterBaseLevel: 30,
   /** Plan default: learned cart, Peco and falcon skills always supply their rental. */
   rentalsFree: true,
   /** Plan default for fights without coordinates: Water Ball does not require water cells. */

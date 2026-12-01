@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { loadTestData } from '../data/test-data.ts'
 import { applyCommand } from '../engine/commands.ts'
+import { playRoster } from '../engine/test-kit.ts'
 import { createNewGame } from '../engine/new-game.ts'
 import { CURRENT_SAVE_VERSION } from './migrate.ts'
 import { fromVersion2 } from './migrate-v2.ts'
@@ -16,9 +17,7 @@ const data = loadTestData()
 function version2Save(): string {
   let state = createNewGame(5)
   for (const name of ['Robin', 'Bjorn']) {
-    const made = applyCommand(state, data, { kind: 'createCharacter', name, gender: 'Male', hair: { style: 1, color: 0 } })
-    if (made.error !== null) throw new Error(made.error.message)
-    state = made.state
+    state = playRoster(state, data, { kind: 'createCharacter', name, gender: 'Male', hair: { style: 1, color: 0 } })
   }
   const old: any = structuredClone(state)
   old.version = 2

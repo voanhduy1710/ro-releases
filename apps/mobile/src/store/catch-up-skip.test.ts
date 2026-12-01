@@ -11,7 +11,13 @@ const BENCH = process.env.RO_IDLE_BENCH === '1'
 function farming(seed: number) {
   const store = createGameStore(data, seed)
   const s = store.getState()
-  for (const name of ['Ann', 'Bob', 'Cid']) s.dispatch({ kind: 'createCharacter', name, gender: 'Male', hair: { style: 1, color: 0 }, buildPlan: 'swordman' })
+  for (const name of ['Ann', 'Bob', 'Cid']) {
+    s.dispatch({ kind: 'createCharacter', name, gender: 'Male', hair: { style: 1, color: 0 }, buildPlan: 'swordman', startingStats: { str: 13, agi: 1, vit: 10, int: 1, dex: 3, luk: 1 } })
+    if (name === 'Ann') {
+      const state = store.getState().state
+      store.setState({ state: { ...state, characters: { ...state.characters, c1: { ...state.characters.c1!, baseLevel: 30 } } } })
+    }
+  }
   for (const party of ['p1', 'p2', 'p3']) s.dispatch({ kind: 'setPartyMap', partyId: party, map: 'prt_fild08' })
   return store
 }

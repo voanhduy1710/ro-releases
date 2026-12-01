@@ -31,7 +31,12 @@ export function saveProofState(data: GameData): GameState {
   }
   play({ kind: 'setDebug', on: true })
   for (let n = 1; n <= PROOF_CHARACTERS; n++) {
+    // This is an existing maximum-size roster fixture, not a progression test. Temporarily qualify its first
+    // character for creation, then restore it exactly, preserving the save proof and checksum pins.
+    const first = state.characters.c1
+    if (first !== undefined) state = { ...state, characters: { ...state.characters, c1: { ...first, baseLevel: 30 } } }
     play({ kind: 'createCharacter', name: n === 1 ? 'Tên có dấu ✓' : `Novice ${n}`, gender: n % 2 === 0 ? 'Female' : 'Male', hair: { style: n, color: n % 9 } })
+    if (first !== undefined) state = { ...state, characters: { ...state.characters, c1: first } }
     play({ kind: 'setPartyMap', partyId: `p${n}`, map: PROOF_MAP })
   }
   play({ kind: 'debugGiveItem', itemId: PROOF_ITEM, amount: PROOF_PIECES, refine: 4 })

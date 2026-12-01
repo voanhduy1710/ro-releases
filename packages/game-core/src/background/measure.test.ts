@@ -34,7 +34,7 @@ describe('measureRates (stage 4 Task 6): rates measured from the real fight code
   })
 
   it('a level 1 Novice with no potions on prt_fild08 kills Porings and does not wipe', () => {
-    // Built with the Swordman build plan preset, which spends its 48 points: a Novice with all of them unspent is
+    // Built with a manual 48-point allocation and a Swordman plan for later: a Novice with all of them unspent is
     // weak since monsters join fights (stage 4 Task 3).
     const state = plannedNovice(data, 'prt_fild08')
     expect(state.characters.c1?.baseLevel).toBe(1)

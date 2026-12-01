@@ -91,16 +91,13 @@ describe('build plan presets', () => {
 describe('createCharacter with a build plan', () => {
   const start = createNewGame(7)
 
-  it('a swordman preset gives a Novice with that plan and its 48 points spent by the first steps', () => {
+  it('a swordman preset is stored without spending the legacy starting grant', () => {
     const state = create(start, { buildPlan: 'swordman' })
     const c = characterIn(state, 'c1')
     expect(c.job).toBe('Novice')
     expect(c.buildPlan).toEqual(buildPlanPresets.swordman.plan)
-    // By hand, cost of raising from v is floor((v-1)/10)+2: VIT 1 to 10 is 9 raises of 2 = 18, leaving 30. STR 1 to 10 is
-    // 18 more (12 left), then 10 to 11 costs 2 (10 left) and 11 to 12, 13, 14 cost 3 each (1 left). STR 15 would cost 3:
-    // the step waits for it (tuning.buildPlanWaitsForCost) and nothing leaks into AGI.
-    expect(c.stats).toEqual({ str: 14, agi: 1, vit: 10, int: 1, dex: 1, luk: 1 })
-    expect(c.statPoints).toBe(1)
+    expect(c.stats).toEqual({ str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1 })
+    expect(c.statPoints).toBe(48)
     expect(c.hp).toBe(playerFighter(c, state, data).maxHp)
     expect(c.sp).toBe(playerFighter(c, state, data).maxSp)
   })
@@ -137,7 +134,10 @@ describe('createCharacter with a build plan', () => {
 describe('a fresh Novice with a preset on its starting map', () => {
   // The character is played exactly as the game creates it, with its default rules (potion, sit at low HP and SP).
   function hour(buildPlan: BuildPlanPresetId | undefined, seed: number) {
-    let state = create(createNewGame(seed), buildPlan === undefined ? {} : { buildPlan })
+    let state = buildPlan === undefined ? create(createNewGame(seed)) : play(createNewGame(seed), data, {
+      kind: 'createCharacter', name: 'Manual', gender: 'Male', hair: { style: 1, color: 0 }, buildPlan,
+      startingStats: { str: 9, agi: 1, vit: 9, int: 1, dex: 9, luk: 1 }
+    })
     state = play(state, data, { kind: 'setPartyMap', partyId: 'p1', map: 'prt_fild08' })
     const events: GameEvent[] = []
     let held = 0

@@ -7,7 +7,7 @@ import { advance } from './advance.ts'
 import type { Command } from './command-types.ts'
 import { applyCommand } from './commands.ts'
 import { createNewGame } from './new-game.ts'
-import { addCharacter, characterIn, debugGame, farmAt, KNIGHT, pieceOf, play } from './test-kit.ts'
+import { addCharacter, characterIn, debugGame, farmAt, KNIGHT, pieceOf, playRoster as play } from './test-kit.ts'
 
 const data = loadTestData()
 const create: Command = { kind: 'createCharacter', name: 'Alice', gender: 'Female', hair: { style: 3, color: 2 } }

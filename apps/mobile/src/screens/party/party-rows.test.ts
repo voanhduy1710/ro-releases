@@ -1,6 +1,7 @@
 import { applyCommand, createNewGame, emptyBackground, type Command, type GameState } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
+import { rosterFixture } from '../../store/roster-fixture.ts'
 import { cancelHuntLosesFight, characterIds, fightRiskOf, sendLosesFight, fightsLostBy, holdText, lossText, partyRows, pickRows } from './party-rows.ts'
 
 const data = getGameData()
@@ -8,9 +9,7 @@ const name = (map: string): string => `Name of ${map} (${map})`
 
 function run(state: GameState, ...commands: Command[]): GameState {
   for (const command of commands) {
-    const result = applyCommand(state, data, command)
-    if (result.error !== null) throw new Error(result.error.message)
-    state = result.state
+    state = rosterFixture(state, data, command)
   }
   return state
 }

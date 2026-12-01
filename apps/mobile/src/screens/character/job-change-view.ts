@@ -1,4 +1,4 @@
-import { REBIRTH_JOB, farmSpots, jobChangeRows, jobChangeTable, jobGuild, shopTowns, type Character, type Command, type GameData, type GameState, type JobChangeOffer, type JobChangeShortfall } from '@ro-idle/game-core'
+import { REBIRTH_JOB, TRAINING_GROUND, farmSpots, jobChangeRows, jobChangeTable, jobGuild, shopTowns, type Character, type Command, type GameData, type GameState, type JobChangeOffer, type JobChangeShortfall } from '@ro-idle/game-core'
 
 /** Basic Skill's id (reference db/pre-re/skill_db.yml:147, NV_BASIC is skill 1). */
 const NV_BASIC = 1
@@ -100,6 +100,7 @@ export function missingText(offer: JobChangeOffer, data: GameData): string | nul
 export interface ItemHint {
   farm: { map: string; name: string; chance: string }[]
   shops: string[]
+  training: string | null
 }
 
 /** The chance per monster met, out of 10,000, as "12.5%" (at most two decimals, none when whole). */
@@ -114,7 +115,11 @@ export function chanceText(perTenThousand: number): string {
 export function itemHint(data: GameData, itemId: number, from: string | undefined, mapName: (map: string) => string, maps = 2): ItemHint {
   return {
     farm: farmSpots(data, itemId, from, maps).map((spot) => ({ map: spot.map, name: mapName(spot.map), chance: chanceText(spot.perTenThousand) })),
-    shops: shopTowns(data, itemId).map(mapName)
+    shops: shopTowns(data, itemId).map(mapName),
+    // Only while the party is still there: the training grounds are left for good.
+    training: from?.startsWith('new_1-') === true && data.spawnsOn(TRAINING_GROUND.map).some((spawn) => data.mob(spawn.mobId)?.drops.some((drop) => drop.itemId === itemId && drop.rate > 0))
+      ? `Drops in ${mapName(TRAINING_GROUND.map)} (Novice training ground; collect before leaving).`
+      : null
   }
 }
 
