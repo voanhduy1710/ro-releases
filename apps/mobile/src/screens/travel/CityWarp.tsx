@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
-import type { PartyId } from '@ro-idle/game-core'
+import { cityAccessProblem, type PartyId } from '@ro-idle/game-core'
 import { mapDisplayName } from '../../data/map-names.ts'
 import { dispatch, gameStore, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Popup } from '../../ui/Popup.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { colors } from '../../ui/theme.ts'
-import { lossText, sendLosesFight } from '../party/party-rows.ts'
 import { cityRows, tripText } from './city-rows.ts'
 
 /**
@@ -20,13 +19,14 @@ export function CityWarp({ partyId }: { partyId: PartyId }) {
   // Whole minutes are enough: the costs only change when the party moves or the purse does.
   useGame((store) => Math.floor(store.state.clockMs / 60_000))
   const party = useGame((store) => store.state.parties[partyId])
+  const data = useGame((store) => store.data)
+  const blocked = cityAccessProblem(data, party)
   const zeny = useGame((store) => store.state.account.zeny)
   const close = (): void => {
     setOpen(false)
     setProblem(null)
   }
   const rows = open ? cityRows(gameStore.getState().state, gameStore.getState().data, partyId, mapDisplayName) : []
-  const loss = lossText('Leaving now', sendLosesFight(party, null))
   const go = (town: string): void => {
     const error = dispatch({ kind: 'sendPartyToTown', partyId, town })
     if (error === null) close()
@@ -34,10 +34,13 @@ export function CityWarp({ partyId }: { partyId: PartyId }) {
   }
   return (
     <>
-      <Button label="Warp" minWidth={64} onPress={() => setOpen(true)} testID="city-warp" />
+      <View>
+        <Button label="Warp" minWidth={64} disabled={blocked !== null} onPress={() => setOpen(true)} testID="city-warp" />
+        {blocked === null ? null : <Text kind="small" tone="muted">{blocked}</Text>}
+      </View>
       <Popup visible={open} title="Kafra: go to a city" onRequestClose={close} buttons={[{ label: 'Close', onPress: close }]}>
         <Text kind="small" tone="muted">{`${party?.name ?? ''} · purse ${zeny.toLocaleString('en-US')} zeny · tap a city to go`}</Text>
-        {loss === '' ? null : <Text kind="small" tone="bad">{loss}</Text>}
+        {blocked === null ? null : <Text kind="small" tone="muted">{blocked}</Text>}
         {problem === null ? null : <Text kind="small" tone="bad">{problem}</Text>}
         <ScrollView style={{ maxHeight: 420, marginTop: 6 }} testID="city-list">
           {rows.map((row) => (

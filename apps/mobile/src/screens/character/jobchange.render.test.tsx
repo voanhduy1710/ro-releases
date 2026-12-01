@@ -33,6 +33,7 @@ vi.mock('../../ui/art.tsx', async () => ({ ...(await vi.importActual('../../ui/a
 import { getGameData } from '../../data/game-data.ts'
 import { createGameStore } from '../../store/game-store.ts'
 import { CharacterScreen } from './CharacterScreen.tsx'
+import { CityWarp } from '../travel/CityWarp.tsx'
 
 const data = getGameData()
 const store = () => runtime.store!.getState()
@@ -115,6 +116,36 @@ describe('Status: job change card', () => {
 })
 
 describe('Status: choose a job (owner 2026-11-30)', () => {
+  it('disables job choice and Warp outside town, then enables both in town without a loss confirmation', () => {
+    const state = store().state
+    runtime.store!.setState({ state: { ...state, parties: { ...state.parties, p1: { ...state.parties.p1!, location: 'prt_fild08', targetMap: 'prt_fild08' } } } })
+    render(<><CharacterScreen /><CityWarp partyId="p1" /></>)
+    expect((screen.getByTestId('choose-Swordman') as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByTestId('city-warp') as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getAllByText('Go to a town first').length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByTestId('choose-Swordman'))
+    expect(runtime.commands).toHaveLength(0)
+    act(() => runtime.store!.setState({ state }))
+    expect((screen.getByTestId('city-warp') as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(screen.getByTestId('city-warp'))
+    for (const town of ['ayothaya', 'brasilis', 'gonryun', 'louyang', 'moscovia']) {
+      expect(screen.getByTestId(`city-${town}`).getAttribute('aria-disabled')).not.toBe('true')
+    }
+    fireEvent.click(screen.getByTestId('city-ayothaya'))
+    expect(store().state.parties.p1!.activity).toMatchObject({ kind: 'travelling', route: ['ayothaya'] })
+    expect(screen.queryByText('Lose the fight?')).toBeNull()
+  })
+
+  it('shows Swordman training drops as 20 each, with source and reachable farming hints', () => {
+    render(<CharacterScreen />)
+    fireEvent.click(screen.getByTestId('choose-Swordman'))
+    expect(screen.getAllByText('0 / 20')).toHaveLength(2)
+    expect(screen.getAllByText('Jellopy').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Clover').length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Novice training ground; collect before leaving/)).toHaveLength(2)
+    expect(screen.getByTestId('hint-909').textContent).toContain('Farm ')
+  })
+
   it('lets a Novice choose Archer: the party is warped to Payon and only the Archer checklist stays, with where to farm', () => {
     render(<CharacterScreen />)
     expect(screen.getByTestId('choose-job')).toBeTruthy()
@@ -128,6 +159,7 @@ describe('Status: choose a job (owner 2026-11-30)', () => {
     expect(screen.getByTestId(`hint-${trunk}`).textContent).toMatch(/Farm /)
     fireEvent.click(screen.getByTestId(`farm-${trunk}-pay_fild08`))
     expect(runtime.commands.at(-1)).toEqual({ kind: 'setPartyMap', partyId: 'p1', map: 'pay_fild08' })
+    // Still in town while being served, so clearing is allowed. Once the party travels it is disabled.
     fireEvent.click(screen.getByTestId('choose-again'))
     expect(store().state.characters.c1?.jobGoal).toBeNull()
     expect(screen.getByTestId('choose-job')).toBeTruthy()
