@@ -10,6 +10,8 @@ import { saveStatus } from '../save/save-status.ts'
 import { loopOwesTime, oweGameTime } from '../store/app-loop.ts'
 import { dispatch, gameStore } from '../store/use-game.ts'
 import { createAutoUpload } from './auto-upload.ts'
+import type { OnlineBackend } from './backend.ts'
+import { createFakeOnlineServer } from './fake-backend.ts'
 import { readOnlineConfig } from './online-config.ts'
 import { createOnlineSave, createOnlineStatus, type OnlineStatus } from './online-save.ts'
 // No file extension on purpose: the bundler then takes `session-storage.web.ts` for the browser and the exe.
@@ -20,8 +22,28 @@ import { createSupabaseBackend } from './supabase-backend.ts'
 /** NEEDS THE OWNER'S PROJECT: null until `extra.supabaseUrl` and `extra.supabaseAnonKey` are filled in app.json. */
 const config = readOnlineConfig(Constants.expoConfig?.extra)
 
-const backend =
-  config === null
+/**
+ * Development only (`__DEV__`, the browser): `?online=fake` puts the in-memory fake server behind More → Online
+ * save, so the screens can be checked without a project (owner rates 200 / 150). Never in an exported build.
+ */
+const devFake =
+  typeof __DEV__ !== 'undefined' &&
+  __DEV__ &&
+  host.kind === 'browser' &&
+  typeof location !== 'undefined' &&
+  new URLSearchParams(location.search).get('online') === 'fake'
+
+function devFakeBackend(): OnlineBackend {
+  const server = createFakeOnlineServer({ accounts: { 'owner@example.com': 'secret1' }, nowMs: Date.now() })
+  server.nowMs = Date.now() - 3_600_000
+  server.setRates(200, 150)
+  server.nowMs = Date.now()
+  return server.client()
+}
+
+const backend: OnlineBackend | null = devFake
+  ? devFakeBackend()
+  : config === null
     ? null
     : createSupabaseBackend({
         url: config.url,
@@ -50,7 +72,7 @@ export const onlineSave = createOnlineSave({
   appVersion: Constants.expoConfig?.version ?? 'unknown',
   device: host.kind === 'electron' ? 'exe' : host.kind === 'android' ? 'phone' : 'browser',
   nowMs: () => Date.now(),
-  status: createOnlineStatus(config !== null),
+  status: createOnlineStatus(backend !== null),
   log: (line) => console.warn(`[online] ${line}`)
 })
 
