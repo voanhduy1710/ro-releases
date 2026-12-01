@@ -38,6 +38,14 @@ describe('manual starting allocation (owner 2026-12-01)', () => {
     }
   })
 
+  it('accepts a 1-point remainder no raise can use, keeping it unspent, and stores only the six stats', () => {
+    const odd = { str: 12, agi: 4, vit: 10, int: 1, dex: 1, luk: 1 } // 23 + 6 + 18 = 47: every next raise costs 2+
+    expect(startingStatsProblem(odd)).toBeNull()
+    const made = play(createNewGame(1), data, { ...make, startingStats: { ...odd, extra: 5 } as never }).characters.c1!
+    expect(made.stats).toEqual(odd)
+    expect(made.statPoints).toBe(1)
+  })
+
   it('keeps the omitted allocation as the legacy all-1 grant, without running a preset at creation', () => {
     const { startingStats: _, ...legacy } = make
     const made = play(createNewGame(1), data, legacy).characters.c1!

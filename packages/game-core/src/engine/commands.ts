@@ -1,7 +1,7 @@
 import { isHairStyleRemoved, STATS } from '@ro-idle/game-data'
 import type { Stat } from '@ro-idle/game-data'
 import { createCharacter as newCharacter } from '../character/create.ts'
-import { creationProblem, startingStatsProblem } from '../character/creation-rules.ts'
+import { creationProblem, startingAllocation, startingStatsProblem } from '../character/creation-rules.ts'
 import { checkBuildPlan } from '../character/build-plan.ts'
 import { buildPlanPreset } from '../character/build-plan-presets.ts'
 import { changeJob } from '../character/job-change.ts'
@@ -217,7 +217,7 @@ function createCharacter(state: GameState, data: GameData, command: Extract<Comm
     partyId
   }
   // Keep the legacy constructor unchanged when the optional inputs are absent (also used by the pinned proofs).
-  if (command.startingStats !== undefined) created = { ...created, stats: { ...command.startingStats }, statPoints: 0 }
+  if (command.startingStats !== undefined) created = { ...created, ...startingAllocation(command.startingStats) }
   if (chosenPlan !== undefined) created = { ...created, buildPlan: chosenPlan }
   const party: Party = {
     id: partyId,

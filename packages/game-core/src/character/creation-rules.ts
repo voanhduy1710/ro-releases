@@ -2,7 +2,7 @@ import { STATS, type Stats } from '@ro-idle/game-data'
 import type { GameState } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { START_STAT_POINTS } from './create.ts'
-import { MAX_STAT, pointsSpent } from './stat-points.ts'
+import { MAX_STAT, pointsSpent, statRaiseCost } from './stat-points.ts'
 
 /** Owner 2026-12-01: first character free; further characters require an existing base level 30 character. */
 export function creationProblem(state: Pick<GameState, 'characters' | 'account'>): string | null {
@@ -26,5 +26,15 @@ export function startingStatsProblem(value: unknown): string | null {
     return `Starting stats must be whole numbers from 1 to ${MAX_STAT}.`
   }
   const left = START_STAT_POINTS - pointsSpent(stats)
-  return left === 0 ? null : left > 0 ? `Spend the remaining ${left} starting points.` : 'Only 48 starting points are available.'
+  if (left < 0) return `Only ${START_STAT_POINTS} starting points are available.`
+  // Every point that can still buy a raise must be spent. A remainder no raise can use (1 point once every stat costs
+  // 2 or more) is kept as unspent stat points, as rAthena keeps any unspent grant (char.cpp:1460).
+  if (STATS.some((stat) => stats[stat] < MAX_STAT && statRaiseCost(stats[stat]) <= left)) return `Spend the remaining ${left} starting points.`
+  return null
+}
+
+/** The validated hand allocation as a character's stats and its unusable remainder (see startingStatsProblem). */
+export function startingAllocation(stats: Stats): { stats: Stats; statPoints: number } {
+  const copy = Object.fromEntries(STATS.map((stat) => [stat, stats[stat]])) as Stats
+  return { stats: copy, statPoints: START_STAT_POINTS - pointsSpent(copy) }
 }
