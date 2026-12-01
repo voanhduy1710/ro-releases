@@ -211,13 +211,14 @@ function createCharacter(state: GameState, data: GameData, command: Extract<Comm
 
   const draft = openDraft(state)
   const partyId = `p${state.nextIds.party}`
-  const created: Character = {
+  let created: Character = {
     ...newCharacter({ id: `c${state.nextIds.character}`, name, gender: command.gender, hair: { style: hair.style, color: hair.color } }),
-    ...(command.startingStats === undefined ? {} : { stats: { ...command.startingStats }, statPoints: 0 }),
-    ...(chosenPlan === undefined ? {} : { buildPlan: chosenPlan }),
     equipment: wearStarterKit(draft, data),
     partyId
   }
+  // Keep the legacy constructor unchanged when the optional inputs are absent (also used by the pinned proofs).
+  if (command.startingStats !== undefined) created = { ...created, stats: { ...command.startingStats }, statPoints: 0 }
+  if (chosenPlan !== undefined) created = { ...created, buildPlan: chosenPlan }
   const party: Party = {
     id: partyId,
     name,
