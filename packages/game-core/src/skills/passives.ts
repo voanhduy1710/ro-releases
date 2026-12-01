@@ -31,7 +31,7 @@ export function applyPassives(fighter:Combatant):void {
 
 export function passiveSkillKill(ctx:SkillContext,target:Combatant):void {
   if(ctx.caster.kind!=='player')return
-  for(const [id,handler] of handlers){const level=ctx.caster.skills?.[id] ?? 0;if(level>0&&handler.onSkillKill!==undefined)runSkillHandler(ctx.step,id,()=>handler.onSkillKill!(ctx,target,level))}
+  for(const [id,handler] of handlers){const level=ctx.caster.skills?.[id] ?? 0;if(level>0&&handler.onSkillKill!==undefined)runSkillHandler(ctx.step,ctx.caster,id,()=>handler.onSkillKill!(ctx,target,level))}
 }
 
 type NormalHitEffect=(level:number,step:FightStep,self:Combatant,target:Combatant)=>void
@@ -41,7 +41,7 @@ export function registerNormalHitEffect(skillId:number,effect:NormalHitEffect):v
 /** Called by the fight after a player's normal attack hits a target that is still alive. */
 export function runNormalHitEffects(step:FightStep,self:Combatant,target:Combatant):void {
   if(self.kind!=='player'||self.skills===undefined) return
-  for(const [id,effect] of normalHitEffects){const level=self.skills[id] ?? 0;if(level>0&&target.hp>0)runSkillHandler(step,id,()=>effect(level,step,self,target))}
+  for(const [id,effect] of normalHitEffects){const level=self.skills[id] ?? 0;if(level>0&&target.hp>0)runSkillHandler(step,self,id,()=>effect(level,step,self,target))}
 }
 
 /** Added where the pre-renewal damage pipeline already applies mastery (battle.cpp:2277-2347). */
@@ -68,7 +68,7 @@ export function runAttackReplacements(step:FightStep,self:Combatant,target:Comba
   for(const [id,replace] of attackReplacements){
     const level=self.skills[id] ?? 0
     let replaced=false
-    if(level>0) runSkillHandler(step,id,()=>{replaced=replace(level,step,self,target)})
+    if(level>0) runSkillHandler(step,self,id,()=>{replaced=replace(level,step,self,target)})
     if(replaced) return true
   }
   return false

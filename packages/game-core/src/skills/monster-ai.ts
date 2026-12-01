@@ -357,7 +357,7 @@ function landMonsterSkill(step: FightStep, monster: Combatant, cast: PendingCast
   const ctx = monsterSkillContext(step, monster, target, listed, cast.level)
   const line = cast.line === undefined ? undefined : linesOf(data, monster)[cast.line]
   const mobBefore = monster.mobId
-  runSkillHandler(step, cast.skillId, () => useMonsterSkill(ctx, handler, line?.skillId === cast.skillId ? line.params : []))
+  runSkillHandler(step, monster, cast.skillId, () => useMonsterSkill(ctx, handler, line?.skillId === cast.skillId ? line.params : []))
   // skill.cpp:4608: a skill that does no damage tells a monster it was used on it.
   if (target !== monster && target.kind === 'monster' && listed.damageFlags.includes('NoDamage')) monsterEvent(step, target, { kind: 'skill', skillId: listed.id, damage: 0, ground: false })
   afterMonsterCast(step, monster, cast, monster.mobId !== mobBefore)

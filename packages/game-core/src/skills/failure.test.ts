@@ -4,8 +4,25 @@ import {registerSkill} from './registry.ts'
 import {stepEncounter} from '../fight/step.ts'
 import {placeZone,registerZone} from './zones.ts'
 import {createRng} from '../rng.ts'
+import {runSkillHandler} from './failure.ts'
 
 describe('skill handler failure isolation',()=>{
+  it('restores both casters after a nested throw and does not run the disabled handler again',()=>{
+    const {step,player,monster}=statusFight()
+    const seen:unknown[]=[]
+    runSkillHandler(step,player,5,()=>{
+      runSkillHandler(step,monster,15,()=>{
+        seen.push([step.skillIds?.get(player.id),step.skillIds?.get(monster.id)])
+        throw new Error('broken nested handler')
+      })
+      seen.push([step.skillIds?.get(player.id),step.skillIds?.get(monster.id)])
+      expect(runSkillHandler(step,monster,15,()=>{throw new Error('must not run')})).toBeUndefined()
+    })
+    expect(seen).toEqual([[5,15],[5,undefined]])
+    expect(step.skillIds?.size).toBe(0)
+    expect(step.enc.disabledSkills).toEqual([15])
+    expect(step.events?.filter(event=>event.kind==='engineWarning')).toHaveLength(1)
+  })
   it.each(['use','usableOn'] as const)('disables a throwing %s once and finishes background combat',where=>{
     const f=statusFight(),skill=f.step.data.skillByName('MG_FIREBALL')!
     const character={...f.draft.state.characters.c1!,skills:{[skill.id]:1},skillRules:[{id:'r1',when:{kind:'always' as const},then:{kind:'skill' as const,skillId:skill.id,level:1}}]}

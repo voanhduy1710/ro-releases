@@ -90,6 +90,6 @@ export type FightStep = {
    * brought in line at the end of that action (`FightWorld.companions`). Left out otherwise.
    */
   companionsChanged?: boolean
-  /** The skill whose handler is running (`battle_getcurrentskill`); set by `runSkillHandler`. */
-  skillId?: number | undefined
+  /** Running skill per caster (`battle_getcurrentskill(src)`, reference status.cpp:9638); action-local, never saved. */
+  skillIds?: Map<string, number>
 }
