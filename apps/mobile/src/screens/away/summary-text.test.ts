@@ -19,6 +19,8 @@ function game(): GameState {
     const result = applyCommand(state, data, { kind: 'createCharacter', name, gender: 'Male', hair: { style: 1, color: 1 } })
     if (result.error !== null) throw new Error(result.error.message)
     state = result.state
+    // Existing roster fixture: qualify the first character before making the next one.
+    if (name === 'Ann') state = { ...state, characters: { ...state.characters, c1: { ...state.characters.c1!, baseLevel: 30 } } }
   }
   const party = (partyId: string, name: string, town: string) => ({ ...(state.parties[partyId] as Party), name, town })
   return { ...state, parties: { p1: party('p1', 'Hunters', 'payon'), p2: party('p2', 'Farmers', 'prontera') } }

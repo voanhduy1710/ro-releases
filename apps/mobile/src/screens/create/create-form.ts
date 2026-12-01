@@ -1,9 +1,10 @@
 import { STATS, type Stat, type Stats } from '@ro-idle/game-data'
 import {
-  applyCommand,
   buildPlanPresetIds,
   buildPlanPresets,
   createCharacter,
+  statRaiseCost,
+  MAX_STAT,
   tuning,
   type BuildPlanPresetId,
   type Command,
@@ -97,8 +98,8 @@ export function presetProblem(preset: BuildPlanPresetId | null): string | null {
  * The command that makes the character, with the chosen build plan preset (left out: the engine's empty plan). The
  * owner's start of the game (2026-11-30): every new character starts in the Novice Training Grounds.
  */
-export function createCommand(typedName: string, gender: Gender, hairStyle: number, preset?: BuildPlanPresetId | null, hairColor: number = HAIR_COLOR): Command {
-  const command: Command = { kind: 'createCharacter', name: cleanName(typedName), gender, hair: { style: hairStyle, color: hairColor }, start: 'trainingGround' }
+export function createCommand(typedName: string, gender: Gender, hairStyle: number, preset?: BuildPlanPresetId | null, hairColor: number = HAIR_COLOR, stats?: Stats): Command {
+  const command: Command = { kind: 'createCharacter', name: cleanName(typedName), gender, hair: { style: hairStyle, color: hairColor }, start: 'trainingGround', ...(stats === undefined ? {} : { startingStats: { ...stats } }) }
   return preset === undefined || preset === null ? command : { ...command, buildPlan: preset }
 }
 
@@ -106,27 +107,28 @@ export function createCommand(typedName: string, gender: Gender, hairStyle: numb
 export type StartingStats = { stats: Stats; pointsLeft: number }
 
 /**
- * The stats the new character will start with, asked of the engine itself: the creation command is played on a copy
- * of the game (the engine never changes the state it is given), so a chosen build plan has already spent the
- * starting points as it will on Create. If the engine refuses (no free slot), the stats of a fresh character.
+ * Owner 2026-12-01: presets never allocate starting points. The player starts from the engine's all-1 grant.
  */
-export function startingStats(state: GameState, data: GameData, gender: Gender, hairStyle: number, preset: BuildPlanPresetId | null): StartingStats {
+export function startingStats(state: GameState, _data: GameData, gender: Gender, hairStyle: number, _preset: BuildPlanPresetId | null): StartingStats {
   const id = `c${state.nextIds.character}`
-  const result = applyCommand(state, data, createCommand('Preview', gender, hairStyle, preset))
-  const made = result.error === null ? result.state.characters[id] : undefined
-  if (made === undefined) {
-    const fresh = createCharacter({ id, name: 'Preview', gender, hair: { style: hairStyle, color: 0 } })
-    return { stats: { ...fresh.stats }, pointsLeft: fresh.statPoints }
-  }
-  return { stats: { ...made.stats }, pointsLeft: made.statPoints }
+  const fresh = createCharacter({ id, name: 'Preview', gender, hair: { style: hairStyle, color: 0 } })
+  return { stats: { ...fresh.stats }, pointsLeft: fresh.statPoints }
+}
+
+/** Plus pays the reference's next stat cost; minus refunds that same raise. Inputs stay unchanged. */
+export function changeStartingStat(start: StartingStats, stat: Stat, step: 1 | -1): StartingStats {
+  const current = start.stats[stat]
+  const cost = statRaiseCost(step === 1 ? current : current - 1)
+  if (step === 1 ? current >= MAX_STAT || cost > start.pointsLeft : current <= 1) return start
+  const stats = { ...start.stats, [stat]: current + step }
+  return { stats, pointsLeft: start.pointsLeft - step * cost }
 }
 
 /** The corners of the stat hexagon, clockwise from the top, as the client's creation window places them. */
 export const HEXAGON_ORDER: readonly Stat[] = ['str', 'vit', 'luk', 'int', 'dex', 'agi']
 
 /**
- * The value at the hexagon's rim: the old window drew 1 to 9; a build plan can spend the starting points past
- * that, so the rim grows to the highest stat.
+ * The value at the hexagon's rim: at least 9, growing if the hand allocation goes past the old window's scale.
  */
 export function hexagonRim(stats: Stats): number {
   return Math.max(9, ...STATS.map((stat) => stats[stat]))

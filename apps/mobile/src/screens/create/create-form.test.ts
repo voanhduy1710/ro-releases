@@ -10,6 +10,7 @@ import {
   cyclePage,
   cycleHair,
   cycleHairColor,
+  changeStartingStat,
   hairOnPage,
   hexagonCorner,
   hexagonRim,
@@ -83,6 +84,21 @@ describe('preview', () => {
 describe('the Make Your Character window', () => {
   const data = getGameData()
 
+  it('pays and refunds exact raise costs, stops at 1 and never overspends', () => {
+    const store = createGameStore(data, 1)
+    let start = startingStats(store.getState().state, data, 'Male', 1, null)
+    expect(changeStartingStat(start, 'str', -1)).toBe(start)
+    for (let n = 0; n < 11; n++) start = changeStartingStat(start, 'str', 1)
+    expect(start.stats.str).toBe(12)
+    expect(start.pointsLeft).toBe(25) // ten raises at 2, then one at 3.
+    const lowered = changeStartingStat(start, 'str', -1)
+    expect(lowered.pointsLeft).toBe(28)
+    expect(changeStartingStat(lowered, 'str', 1)).toEqual(start)
+    for (let n = 0; n < 100; n++) start = changeStartingStat(start, 'agi', 1)
+    expect(start.pointsLeft).toBeGreaterThanOrEqual(0)
+    expect(changeStartingStat(start, 'agi', 1)).toBe(start)
+  })
+
   it('cycles the dyes the style has, coming round, and starts from 0 when the dye is not there', () => {
     expect(cycleHairColor([0, 3, 5], 0, 1)).toBe(3)
     expect(cycleHairColor([0, 3, 5], 5, 1)).toBe(0)
@@ -98,8 +114,7 @@ describe('the Make Your Character window', () => {
     expect(fresh.stats).toEqual({ str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1 })
     expect(fresh.pointsLeft).toBe(48)
     const mage = startingStats(before, data, 'Male', 1, 'mage')
-    expect(mage.stats.int).toBeGreaterThan(1)
-    expect(mage.pointsLeft).toBeLessThan(48)
+    expect(mage).toEqual(fresh)
     expect(store.getState().state).toBe(before)
     expect(Object.keys(before.characters)).toHaveLength(0)
     // What Create then makes is the same.
@@ -167,6 +182,8 @@ describe('submitCharacter on the real engine', () => {
   it('watches the second character\'s party', () => {
     const store = createGameStore(data, 1)
     submitCharacter(store, 'One', 'Male', 1)
+    store.getState().dispatch({ kind: 'setDebug', on: true })
+    store.getState().dispatch({ kind: 'debugSetLevel', characterId: 'c1', baseLevel: 30, jobLevel: 1 })
     submitCharacter(store, 'Two', 'Male', 2)
     expect(store.getState().watchPartyId).toBe('p2')
   })
@@ -183,7 +200,13 @@ describe('submitCharacter on the real engine', () => {
 
   it('refuses when every slot is used, as a refusal that is not about the name', () => {
     const store = createGameStore(data, 1)
-    for (let i = 0; i < store.getState().state.account.slots; i++) expect(submitCharacter(store, `C${i}`, 'Male', 1).ok).toBe(true)
+    for (let i = 0; i < store.getState().state.account.slots; i++) {
+      expect(submitCharacter(store, `C${i}`, 'Male', 1).ok).toBe(true)
+      if (i === 0) {
+        store.getState().dispatch({ kind: 'setDebug', on: true })
+        store.getState().dispatch({ kind: 'debugSetLevel', characterId: 'c1', baseLevel: 30, jobLevel: 1 })
+      }
+    }
     const outcome = submitCharacter(store, 'Extra', 'Male', 1)
     expect(outcome.ok).toBe(false)
     if (!outcome.ok) expect(refusalPlace(outcome.error)).toBe('form')

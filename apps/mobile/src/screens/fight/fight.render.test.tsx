@@ -41,6 +41,7 @@ vi.mock('../../ui/art.tsx', async () => ({
 
 import { getGameData } from '../../data/game-data.ts'
 import { createGameStore } from '../../store/game-store.ts'
+import { dispatchRosterFixture } from '../../store/roster-fixture.ts'
 import { LookScope } from '../../ui/look.tsx'
 import { CompactStatusGrid, usesCompactGrid } from './CompactStatusGrid.tsx'
 import { PartySwitcher } from './PartySwitcher.tsx'
@@ -57,7 +58,7 @@ afterEach(cleanup)
 
 describe('Fight screen party switcher (stage 4 Task 9, Look A)', () => {
   it('shows every party, marks a held one red, and switching the watched party sends no command', () => {
-    for (const name of ['Ann', 'Bob', 'Cid']) runtime.store!.getState().dispatch(make(name))
+    for (const name of ['Ann', 'Bob', 'Cid']) dispatchRosterFixture(runtime.store!, make(name))
     const before = runtime.store!.getState().state
     runtime.store!.getState().replaceState({ ...before, parties: { ...before.parties, p2: { ...before.parties.p2!, activity: { kind: 'held', reason: 'restockFailed' } } } })
     render(
@@ -87,7 +88,7 @@ describe('compact status grid (stage 4 Task 9)', () => {
   })
 
   it('shows a cell per member with HP and SP bars; a tap opens the full row', () => {
-    for (const name of ['A1', 'A2', 'A3', 'A4', 'A5']) runtime.store!.getState().dispatch(make(name))
+    for (const name of ['A1', 'A2', 'A3', 'A4', 'A5']) dispatchRosterFixture(runtime.store!, make(name))
     for (const id of ['c2', 'c3', 'c4', 'c5']) runtime.store!.getState().dispatch({ kind: 'assignToParty', characterId: id, partyId: 'p1' })
     const party = runtime.store!.getState().state.parties.p1!
     expect(party.members).toHaveLength(5)

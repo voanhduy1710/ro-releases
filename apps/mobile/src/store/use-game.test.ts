@@ -38,6 +38,8 @@ beforeEach(() => {
   const store = gameStore.getState()
   store.replaceState(createNewGame(1))
   store.dispatch(newCharacter('Aya'))
+  const first = gameStore.getState().state
+  store.replaceState({ ...first, characters: { ...first.characters, c1: { ...first.characters.c1!, baseLevel: 30 } } })
   playDemo('Bo', store.dispatch, () => gameStore.getState().state)
   act(() => {
     screens = create(

@@ -1,5 +1,5 @@
 import { STATS } from '@ro-idle/game-data'
-import { tuning, type BuildPlanPresetId } from '@ro-idle/game-core'
+import { creationProblem, startingStatsProblem, statRaiseCost, tuning, type BuildPlanPresetId } from '@ro-idle/game-core'
 import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native'
@@ -25,6 +25,7 @@ import {
   cyclePage,
   cycleHair,
   cycleHairColor,
+  changeStartingStat,
   hexagonRim,
   nameProblem,
   nextFacing,
@@ -59,7 +60,7 @@ function ArrowButton({ art, label, onPress, testID }: { art: string; label: stri
  * colour arrow above, the hair style arrows beside and the turn arrows under it; the stat hexagon and the stat
  * table; the name. Under it the gender, the hair style grid and the build plan preset (owner decision 2026-11-24:
  * picked per character at creation). The stats are the engine's: every stat starts at 1 with the starting points,
- * which the chosen build plan spends at once, so the hexagon shows what the character will start with.
+ * which the player allocates by hand; the plan spends later earnings only (owner 2026-12-01).
  * "Create" sends the engine's command; the screen decides nothing about the rules. With no character yet there
  * is nowhere to go back to, so Cancel is not offered.
  */
@@ -68,6 +69,7 @@ export function CreateCharacter() {
   const insets = useSafeAreaInsets()
   const hasCharacter = useGame((store) => Object.keys(store.state.characters).length > 0)
   const data = useGame((store) => store.data)
+  const locked = useGame((store) => creationProblem(store.state))
 
   const [name, setName] = useState('')
   const [touched, setTouched] = useState(false)
@@ -77,6 +79,7 @@ export function CreateCharacter() {
   const [page, setPage] = useState(0)
   const [facing, setFacing] = useState(0)
   const [preset, setPreset] = useState<BuildPlanPresetId | null>(null)
+  const [start, setStart] = useState(() => startingStats(gameStore.getState().state, data, 'Male', 1, null))
   const [refusal, setRefusal] = useState<{ place: 'name' | 'form'; text: string } | null>(null)
   const [startedAtMs] = useState(spriteNowMs)
   const top = useBoxSize()
@@ -86,8 +89,7 @@ export function CreateCharacter() {
   const dyes = assetIndex.hairColors(style, gender)
   const color = dyes.includes(hairColor) ? hairColor : HAIR_COLOR
   const sheets = useMemo(() => previewSheets(assetIndex, gender, style, color), [gender, style, color])
-  // The engine plays the creation on a copy; only what changes the start (gender, preset) asks again.
-  const start = useMemo(() => startingStats(gameStore.getState().state, data, gender, style, preset), [data, gender, preset, style])
+  const statProblem = startingStatsProblem(start.stats)
   const hexagonSize = Math.max(140, Math.min(240, (top.size?.width ?? 320) - PREVIEW_WIDTH - 4))
 
   const changeName = (text: string): void => {
@@ -101,8 +103,8 @@ export function CreateCharacter() {
   }
   const create = (): void => {
     setTouched(true)
-    if (problem !== null || presetProblem(preset) !== null) return
-    const outcome = submitCharacter(gameStore, name, gender, style, preset, color)
+    if (problem !== null || presetProblem(preset) !== null || statProblem !== null || locked !== null) return
+    const outcome = submitCharacter(gameStore, name, gender, style, preset, color, start.stats)
     if (outcome.ok) router.replace(outcome.route)
     else setRefusal({ place: refusalPlace(outcome.error), text: outcome.error.message })
   }
@@ -166,13 +168,13 @@ export function CreateCharacter() {
                       <View style={styles.tableValue} testID={`start-${stat}`}>
                         <Text kind="number">{String(start.stats[stat])}</Text>
                       </View>
+                      <Button label="−" minWidth={44} disabled={start.stats[stat] <= 1} onPress={() => setStart((current) => changeStartingStat(current, stat, -1))} testID={`stat-${stat}-minus`} />
+                      <Button label="+" minWidth={44} disabled={statRaiseCost(start.stats[stat]) > start.pointsLeft} onPress={() => setStart((current) => changeStartingStat(current, stat, 1))} testID={`stat-${stat}-plus`} />
                     </View>
                   ))}
                 </View>
                 <Text kind="small" tone="muted" style={{ marginTop: 2 }}>
-                  {preset === null
-                    ? `Every stat starts at 1 with ${start.pointsLeft} points; the build plan you pick spends them.`
-                    : `As the build plan spends the starting points${start.pointsLeft > 0 ? `; ${start.pointsLeft} left` : ''}.`}
+                  {`${start.pointsLeft} / 48 starting points left. Spend them with + and −; every stat is at least 1. The build plan spends points earned later.`}
                 </Text>
 
                 <View style={styles.nameRow}>
@@ -246,6 +248,8 @@ export function CreateCharacter() {
             </Scroller>
 
             <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 4) }]}>
+              {locked === null ? null : <Text kind="small" tone="bad">{locked}</Text>}
+              {statProblem === null ? null : <Text kind="small" tone="muted">{statProblem}</Text>}
               {refusal?.place === 'form' ? (
                 <Text kind="small" tone="bad" style={{ textAlign: 'center' }}>
                   {refusal.text}
@@ -253,7 +257,7 @@ export function CreateCharacter() {
               ) : null}
               <View style={styles.row}>
                 {hasCharacter ? <Button label="Cancel" onPress={cancel} style={{ flex: 1 }} testID="cancel" /> : null}
-                <Button label="Create character" onPress={create} disabled={problem !== null || preset === null} style={{ flex: 2 }} testID="create" />
+                <Button label="Create character" onPress={create} disabled={problem !== null || preset === null || statProblem !== null || locked !== null} style={{ flex: 2 }} testID="create" />
               </View>
             </View>
           </View>
@@ -274,8 +278,8 @@ const styles = StyleSheet.create({
   arrow: { width: minTouch, height: minTouch, alignItems: 'center', justifyContent: 'center' },
   hexagon: { flex: 1, alignItems: 'center' },
   table: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 4, borderTopWidth: 1, borderLeftWidth: 1, borderColor: '#c5d0ea' },
-  tableCell: { width: '33.333%', flexDirection: 'row', borderRightWidth: 1, borderBottomWidth: 1, borderColor: '#c5d0ea' },
-  tableLabel: { width: 48, paddingVertical: 4, paddingLeft: 6, backgroundColor: '#c5d0ea', color: '#283c65' },
+  tableCell: { width: '50%', flexDirection: 'row', alignItems: 'center', borderRightWidth: 1, borderBottomWidth: 1, borderColor: '#c5d0ea' },
+  tableLabel: { width: 40, paddingVertical: 4, paddingLeft: 4, backgroundColor: '#c5d0ea', color: '#283c65' },
   tableValue: { flex: 1, paddingVertical: 4, alignItems: 'center' },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
   row: { flexDirection: 'row', gap: 8 },
