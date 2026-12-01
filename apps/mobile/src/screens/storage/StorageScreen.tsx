@@ -13,6 +13,7 @@ import { AutoSellRules } from './AutoSellRules.tsx'
 import { FilterBar } from './FilterBar.tsx'
 import { ItemPopup } from './ItemPopup.tsx'
 import { PieceDetail } from './PieceDetail.tsx'
+import { SellManyBar } from './SellManyBar.tsx'
 import { ROW_HEIGHT, StorageRowItem } from './StorageRowItem.tsx'
 import { FILTERS, presenceOf, priceLevels, queryOf, rowByKey, rowsOf, shopRows, wornPieceIds, type StorageFilter, type StorageRow, type StorageSort } from './storage-rows.ts'
 import { useThrottled } from './throttle.ts'
@@ -75,6 +76,10 @@ export function StorageScreen({ onOpenRoute, focused = true }: Props = {}) {
   const [query, setQuery] = useState('')
   const [pickedKey, setPickedKey] = useState<string | null>(null)
   const [autoSell, setAutoSell] = useState(false)
+  // "Sell many": while on, a tap picks a row instead of opening it; one confirm sells every picked row.
+  const [sellingMany, setSellingMany] = useState(false)
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
+  const [refinedOrCarded, setRefinedOrCarded] = useState(false)
   const ruleCount = useGame((store) => store.state.account.autoSellRules.length)
 
   // The page count starts again at one page whenever what is asked changes.
@@ -109,10 +114,21 @@ export function StorageScreen({ onOpenRoute, focused = true }: Props = {}) {
       page === 'items'
         ? itemRows.map((row) => ({ key: row.key, itemId: row.itemId, name: row.name, subtitle: row.subtitle, right: row.pieceId === undefined ? `×${row.amount.toLocaleString('en-US')}` : '' }))
         : buyRows.map((row) => ({ key: row.key, itemId: row.itemId, name: row.name, subtitle: row.subtitle, right: zenyText(row.price) })),
-    [page, itemRows, buyRows]
+    [page, itemRows, buyRows, sellingMany, selected]
   )
 
-  const open = useCallback((key: string) => setPickedKey(key), [])
+  const open = useCallback(
+    (key: string) => {
+      if (!sellingMany || page !== 'items') return setPickedKey(key)
+      setSelected((now) => {
+        const next = new Set(now)
+        if (next.has(key)) next.delete(key)
+        else next.add(key)
+        return next
+      })
+    },
+    [sellingMany, page]
+  )
   // The opened stack or piece is read from the storage as it is now, not from the (throttled) list.
   const pickedSource = useGame((store) => {
     if (pickedKey === null || page !== 'items') return undefined
@@ -167,7 +183,26 @@ export function StorageScreen({ onOpenRoute, focused = true }: Props = {}) {
         onReversed={setReversed}
         onAutoSell={() => setAutoSell(true)}
         autoSellCount={ruleCount}
+        sellingMany={sellingMany}
+        onSellMany={() => {
+          setSellingMany(!sellingMany)
+          setSelected(new Set())
+          setPickedKey(null)
+        }}
       />
+      {sellingMany && page === 'items' ? (
+        <SellManyBar
+          results={results}
+          selected={selected}
+          onSelected={setSelected}
+          refinedOrCarded={refinedOrCarded}
+          onRefinedOrCarded={setRefinedOrCarded}
+          onDone={() => {
+            setSellingMany(false)
+            setSelected(new Set())
+          }}
+        />
+      ) : null}
       <FlatList
         style={{ flex: 1, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelBorder, borderRadius: 10 }}
         data={lines}
