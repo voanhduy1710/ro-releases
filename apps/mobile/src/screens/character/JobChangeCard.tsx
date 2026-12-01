@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
-import { jobChangeRows, jobChangeTable, jobGuild, placeOf, REBIRTH_JOB, tuning, type Character, type JobChangeView } from '@ro-idle/game-core'
+import { cityAccessProblem, jobChangeRows, jobChangeTable, jobGuild, placeOf, REBIRTH_JOB, tuning, type Character, type JobChangeView } from '@ro-idle/game-core'
 import { mapDisplayName } from '../../data/map-names.ts'
 import { gameStore, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
@@ -12,7 +12,7 @@ import { Window } from '../../ui/Window.tsx'
 import { colors } from '../../ui/theme.ts'
 import { CharacterPreview } from './CharacterCard.tsx'
 import { checklist, gameTimeText, itemHint, jobChoices, missingText, startCommand, waitText } from './job-change-view.ts'
-import { lossText, partiesFightRisk, sendLosesFight } from '../party/party-rows.ts'
+import { lossText, partiesFightRisk } from '../party/party-rows.ts'
 import { NoticeLine, useNotice } from './notice.tsx'
 
 const REBIRTH_TEXT =
@@ -26,6 +26,7 @@ export function JobChangeCard({ character }: { character: Character }) {
   const data = useGame((store) => store.data)
   const account = useGame((store) => store.state.account)
   const characters = useGame((store) => store.state.characters)
+  const party = useGame((store) => character.partyId === null ? undefined : store.state.parties[character.partyId])
   // Whole minutes are enough for the countdown, so the tab does not redraw on every frame.
   const minute = useGame((store) => Math.floor(store.state.clockMs / 60_000))
   const { send, say } = useNotice()
@@ -75,9 +76,8 @@ export function JobChangeCard({ character }: { character: Character }) {
   const goal = character.jobGoal ?? null
   const goalOffer = goal === null ? undefined : offers.find((offer) => offer.row.toJob === goal)
   const shown = goalOffer === undefined ? offers : [goalOffer]
-  const party = character.partyId === null ? undefined : gameStore.getState().state.parties[character.partyId]
   const from = party === undefined ? undefined : placeOf(party, gameStore.getState().state.clockMs)
-  const chooseLoss = lossText('Choosing a job', sendLosesFight(party, null))
+  const chooseProblem = cityAccessProblem(data, party, character)
   // The question goes away with its offer: one that is no longer offered or can no longer be paid is not asked.
   const asked = offers.find((offer) => offer.row.toJob === asking && offer.missing.length === 0)
   if (asking !== null && asked === undefined) setAsking(null)
@@ -96,12 +96,13 @@ export function JobChangeCard({ character }: { character: Character }) {
         <View style={{ marginBottom: 6 }} testID="choose-job">
           <Window title="Choose a job">
             <Text kind="small" tone="muted">{`Choosing sends ${party?.name ?? 'the party'} to the town of the job's guild at once, for free. Then meet the checklist and start the change there.`}</Text>
-            {chooseLoss === '' ? null : <Text kind="small" tone="bad">{chooseLoss}</Text>}
+            {chooseProblem === null ? null : <Text kind="small" tone="muted">{chooseProblem}</Text>}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
               {jobChoices(character, data, mapDisplayName).map((choice) => (
                 <Button
                   key={choice.toJob}
                   label={`${choice.name} · ${choice.townName}`}
+                  disabled={chooseProblem !== null}
                   onPress={() => send({ kind: 'chooseJob', characterId: character.id, toJob: choice.toJob })}
                   testID={`choose-${choice.toJob}`}
                 />
@@ -129,7 +130,7 @@ export function JobChangeCard({ character }: { character: Character }) {
                 </View>
               </View>
               {checklist(character, offer, data, state).map((row) => {
-                const hint = chosen && row.itemId !== undefined && !row.ok ? itemHint(data, row.itemId, from, mapDisplayName) : null
+                const hint = (chosen || offer.row.source === 'chosen') && row.itemId !== undefined && !row.ok ? itemHint(data, row.itemId, from, mapDisplayName) : null
                 return (
                   <View key={row.key} style={{ borderBottomWidth: 1, borderBottomColor: colors.line, paddingBottom: hint === null ? 0 : 4 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 34 }}>
@@ -141,6 +142,7 @@ export function JobChangeCard({ character }: { character: Character }) {
                     </View>
                     {hint === null ? null : (
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingLeft: 34 }} testID={`hint-${row.itemId}`}>
+                        {hint.training === null ? null : <Text kind="small" tone="muted">{hint.training}</Text>}
                         {hint.farm.map((spot) => (
                           <Button
                             key={spot.map}
@@ -159,7 +161,10 @@ export function JobChangeCard({ character }: { character: Character }) {
               })}
               {missing === null ? null : <Text kind="small" tone="bad" style={{ marginTop: 6 }}>{missing}</Text>}
               {chosen ? (
-                <Button label="Choose another job" onPress={() => send({ kind: 'chooseJob', characterId: character.id, toJob: null })} testID="choose-again" style={{ marginTop: 8 }} />
+                <View>
+                  <Button label="Choose another job" disabled={chooseProblem !== null} onPress={() => send({ kind: 'chooseJob', characterId: character.id, toJob: null })} testID="choose-again" style={{ marginTop: 8 }} />
+                  {chooseProblem === null ? null : <Text kind="small" tone="muted">{chooseProblem}</Text>}
+                </View>
               ) : null}
               {rebirth ? <Text kind="small" style={{ marginTop: 6 }}>{`After the wait: ${REBIRTH_TEXT}`}</Text> : null}
               <Button

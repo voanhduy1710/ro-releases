@@ -22,7 +22,7 @@ export type OnlineResult<T> = { ok: true; value: T } | { ok: false; error: Onlin
 /** The online save as the server holds it. */
 export type RemoteSave = { save: string; gameClockMs: number; meta: OnlineMeta }
 
-/** What `get_save()` gives: the row (null when there is no online save yet) and the server's clock. */
+/** What `ragnarok_get_save()` gives: the row (null when there is no online save yet) and the server's clock. */
 export type GetSaveResult = { row: RemoteSave; serverNow: string } | { row: null; serverNow: null }
 
 /** One upload: the save text and what is kept beside it to describe it. */
@@ -43,7 +43,7 @@ export type SessionInfo = { email: string; userId: string }
  * `FakeOnlineServer` (`fake-backend.ts`). No call throws: every failure comes back as an `OnlineError`.
  */
 /**
- * The owner's rates from `public.game_settings` (percent, 100 = the real game) and when they were last changed
+ * The owner's rates from `public.ragnarok_game_settings` (percent, 100 = the real game) and when they were last changed
  * (the server's `updated_at` text, kept in the save as `settings.ratesFrom`).
  */
 export type ServerRates = { expRate: number; dropRate: number; updatedAt: string }

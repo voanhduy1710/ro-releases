@@ -14,8 +14,8 @@ import type { BuildPlan } from '../state/types.ts'
  * owner can reorder it. The tail of each stat list keeps the points being spent up to base level 99 (and the 52
  * transcendent points); asking for more than the points allow is fine, the last unaffordable step just waits.
  *
- * How they read: the stat list is staged ("STR to 20, VIT to 15, ..."), so a fresh Novice with 48 points gets a
- * balanced start and the later steps come at the levels that follow. The first steps lean on VIT or AGI so that a
+ * How they read: the stat list is staged ("STR to 20, VIT to 15, ..."). Owner 2026-12-01: the starting 48 points
+ * are assigned by hand; this plan starts with later earnings. The first steps lean on VIT or AGI so that a
  * Novice survives its first hour on Prontera Field 08 (`tuning.buildPlanWaitsForCost`: a step blocked only by cost
  * keeps the points, so the order is also the order of priority). The skill list starts with Basic Skill 9, the only
  * thing a Novice can learn; steps for the first job are skipped until the character has that job (`spendByPlan`).

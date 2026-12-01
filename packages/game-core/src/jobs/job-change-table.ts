@@ -104,11 +104,10 @@ const trans = (toJob: string, fromJob: string, file: string, line: number, gende
 })
 
 const SPECS: readonly RowSpec[] = [
-  // Owner's start of the game (2026-11-30, point 7): quest items come from the reference only. The four quests that
-  // are tests and hand in nothing (Swordman, Acolyte, Priest, Assassin) ask no item; the test is the wait (design 6.9).
-  // Before, items were chosen for them (Sword and 5 Red Potions; 10 Green and 5 Red Herbs; Rosary and 5 Blue
-  // Gemstones; Jur, 10 Poison Canines and 5 Poison Spores).
-  first('Swordman', [], 0, 'reference', `${PRE}/swordman.txt:279-320 (an obstacle course on job_sword1, no item handed in; the course is the wait)`),
+  // Owner 2026-12-01: these four test quests ask 20 each of 2–3 simple training-ground drops instead.
+  // new_1-3 spawns: npc/pre-re/jobs/novice/novice.txt:4278-4281,4298. Poring Jellopy: db/pre-re/mob_db.yml:161;
+  // Lunatic Clover:2943; special training Fabre (1184, not 1007) Fluff:8632 and Clover:8642.
+  first('Swordman', [['Jellopy', 20], ['Clover', 20]], 0, 'chosen', `Owner 2026-12-01: 20 Jellopy and Clover (new_1-3 Poring/Lunatic; db/pre-re/mob_db.yml:161,2943). ${PRE}/swordman.txt:279-320 is a course; the wait replaces it`),
   first(
     'Mage',
     [['Jellopy', 3], ['Fluff', 1], ['Milk', 1]],
@@ -117,7 +116,7 @@ const SPECS: readonly RowSpec[] = [
     `${PRE}/mage.txt:564 (solution 2 of 4). The plan's draft named solution 1 (mage.txt:558: 2 Jellopy, 3 Fluff, 1 Milk), which also needs a Payon Solution (item 1089, mage.txt:307, 382) that only a quest NPC gives; solution 2 needs no solvent`
   ),
   first('Archer', [['Tree_Of_Archer_3', 13]], 0, 'reference', `${PRE}/archer.txt:139-164 (Barren Trunk is worth 2 points: 26 of the 25 needed)`),
-  first('Acolyte', [], 0, 'reference', `${PRE}/acolyte.txt:95-119 (a pilgrimage to one of three priests, no item handed in; the pilgrimage is the wait)`),
+  first('Acolyte', [['Clover', 20], ['Fluff', 20]], 0, 'chosen', `Owner 2026-12-01: 20 Clover and Fluff (new_1-3 Lunatic/FABRE_; db/pre-re/mob_db.yml:2943,8632). ${PRE}/acolyte.txt:95-119 is a pilgrimage; the wait replaces it`),
   first('Merchant', [], 1_000, 'reference', `${PRE}/merchant.txt:329 (the 1,000 zeny fee; the delivery is the wait)`),
   first(
     'Thief',
@@ -188,10 +187,10 @@ const SPECS: readonly RowSpec[] = [
   second(
     'Priest',
     'Acolyte',
-    [],
+    [['Jellopy', 20], ['Clover', 20], ['Fluff', 20]],
     0,
-    'reference',
-    `${J21}/priest.txt:230 (JobLevel 40); a pilgrimage and a zombie test on job_prist, no item handed in (the Rosary of priest.txt:85 is the helper's); the tests are the wait`
+    'chosen',
+    `Owner 2026-12-01: 20 each Jellopy, Clover, Fluff (new_1-3 Poring/Lunatic/FABRE_; db/pre-re/mob_db.yml:161,2943,8632). ${J21}/priest.txt:230 (JobLevel 40); the wait replaces pilgrimage/zombie tests`
   ),
   second(
     'Monk',
@@ -220,10 +219,10 @@ const SPECS: readonly RowSpec[] = [
   second(
     'Assassin',
     'Thief',
-    [],
+    [['Jellopy', 20], ['Fluff', 20]],
     0,
-    'reference',
-    `${J21}/assassin.txt:232 (JobLevel > 39); a quiz and a maze; the Frozen Heart handed in (assassin.txt:130) is given by the quest itself (assassin.txt:2135), so nothing is farmed; the tests are the wait`
+    'chosen',
+    `Owner 2026-12-01: 20 Jellopy and Fluff (new_1-3 Poring/FABRE_; db/pre-re/mob_db.yml:161,8632). ${J21}/assassin.txt:232 (JobLevel > 39); the wait replaces quiz/maze tests`
   ),
   second(
     'Rogue',

@@ -1,6 +1,7 @@
 import { isHairStyleRemoved, STATS } from '@ro-idle/game-data'
 import type { Stat } from '@ro-idle/game-data'
 import { createCharacter as newCharacter } from '../character/create.ts'
+import { creationProblem, startingAllocation, startingStatsProblem } from '../character/creation-rules.ts'
 import { checkBuildPlan } from '../character/build-plan.ts'
 import { buildPlanPreset } from '../character/build-plan-presets.ts'
 import { changeJob } from '../character/job-change.ts'
@@ -180,6 +181,12 @@ function createCharacter(state: GameState, data: GameData, command: Extract<Comm
   if (used >= state.account.slots) {
     return refuse(state, { kind: 'noFreeSlot', slots: state.account.slots, message: `All ${state.account.slots} character slots are used.` })
   }
+  const locked = creationProblem(state)
+  if (locked !== null) return refuse(state, { kind: 'rule', rule: 'characterProgression', message: locked })
+  if (command.startingStats !== undefined) {
+    const problem = startingStatsProblem(command.startingStats)
+    if (problem !== null) return invalid(state, 'startingStats', problem)
+  }
   const name = typeof command.name === 'string' ? command.name.trim() : ''
   if (name.length === 0 || name.length > tuning.maxNameLength) {
     return invalid(state, 'name', `A name has 1 to ${tuning.maxNameLength} characters.`)
@@ -204,11 +211,14 @@ function createCharacter(state: GameState, data: GameData, command: Extract<Comm
 
   const draft = openDraft(state)
   const partyId = `p${state.nextIds.party}`
-  const created: Character = {
+  let created: Character = {
     ...newCharacter({ id: `c${state.nextIds.character}`, name, gender: command.gender, hair: { style: hair.style, color: hair.color } }),
     equipment: wearStarterKit(draft, data),
     partyId
   }
+  // Keep the legacy constructor unchanged when the optional inputs are absent (also used by the pinned proofs).
+  if (command.startingStats !== undefined) created = { ...created, ...startingAllocation(command.startingStats) }
+  if (chosenPlan !== undefined) created = { ...created, buildPlan: chosenPlan }
   const party: Party = {
     id: partyId,
     name,
@@ -233,14 +243,8 @@ function createCharacter(state: GameState, data: GameData, command: Extract<Comm
   draft.state.nextIds = { ...draft.state.nextIds, character: state.nextIds.character + 1, party: state.nextIds.party + 1 }
   putCharacter(draft, withFullHpSp(created, playerFighter(created, draft.state, data)))
   putParty(draft, party)
-  if (chosenPlan === undefined) return { state: draft.state, error: null }
-  // Same path as `setBuildPlan`: the plan is set and the waiting points are spent; then the new maximums are filled.
-  const planned = setBuildPlan(draft.state, data, { kind: 'setBuildPlan', characterId: created.id, plan: chosenPlan })
-  if (planned.error !== null) return planned
-  const filled = openDraft(planned.state)
-  const spent = filled.state.characters[created.id] as Character
-  putCharacter(filled, withFullHpSp(spent, playerFighter(spent, filled.state, data)))
-  return { ...planned, state: filled.state }
+  // Owner 2026-12-01: creation never runs the preset against the starting grant.
+  return { state: draft.state, error: null }
 }
 
 /**

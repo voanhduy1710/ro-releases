@@ -20,16 +20,15 @@ const fresh = (): GameState => play(createNewGame(1), { kind: 'createCharacter',
 
 describe('the city list (owner 2026-11-30, point 8)', () => {
   it('lists every town, reachable ones first, with maps, minutes and zeny by the travel rules', () => {
-    const rows = cityRows(fresh(), data, 'p1', name)
+    const state = play(fresh(), { kind: 'chooseJob', characterId: 'c1', toJob: 'Archer' })
+    const rows = cityRows(state, data, 'p1', name)
     expect(rows).toHaveLength(24)
     const geffen = rows.find((row) => row.town === 'geffen')!
     expect(geffen).toMatchObject({ name: '<geffen>', here: false, blocked: null })
     expect(geffen.minutes).toBe((geffen.maps ?? 0) * 2)
     expect(tripText(geffen)).toBe(`${geffen.maps} maps · ${geffen.minutes} min`)
     const louyang = rows.find((row) => row.town === 'louyang')!
-    expect(louyang.maps).toBeNull()
-    expect(louyang.blocked).toMatch(/No route/)
-    expect(rows.indexOf(louyang)).toBeGreaterThan(rows.indexOf(geffen))
+    expect(louyang).toMatchObject({ maps: 1, minutes: 2, zeny: 0, blocked: null })
   })
 
   it('marks the town the party stays in, and one tap goes through the engine', () => {

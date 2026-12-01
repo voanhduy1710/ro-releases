@@ -32,12 +32,13 @@ vi.mock('../../ui/art.tsx', async () => ({
 
 import { getGameData } from '../../data/game-data.ts'
 import { createGameStore } from '../../store/game-store.ts'
+import { dispatchRosterFixture } from '../../store/roster-fixture.ts'
 import { AwaySummary } from './AwaySummary.tsx'
 
 const data = getGameData()
 beforeEach(() => {
   runtime.store = createGameStore(data, 7)
-  for (const name of ['Ann', 'Bob']) runtime.store.getState().dispatch({ kind: 'createCharacter', name, gender: 'Male', hair: { style: 1, color: 0 } })
+  for (const name of ['Ann', 'Bob']) dispatchRosterFixture(runtime.store, { kind: 'createCharacter', name, gender: 'Male', hair: { style: 1, color: 0 } })
 })
 afterEach(cleanup)
 

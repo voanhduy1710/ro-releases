@@ -78,6 +78,8 @@ describe('saveSummary', () => {
       const result = applyCommand(state, data, create(name))
       expect(result.error).toBeNull()
       state = result.state
+      // Existing roster fixture: the owner now requires one base-level-30 character before another is created.
+      if (name === 'Ann') state = { ...state, characters: { ...state.characters, c1: { ...state.characters.c1!, baseLevel: 30 } } }
     }
     const levels = Object.values(state.characters).map((character) => character.baseLevel)
     expect(saveSummary(state)).toEqual({

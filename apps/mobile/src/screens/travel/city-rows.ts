@@ -1,4 +1,4 @@
-import { placeOf, routeForParty, towns, travelMs, type GameData, type GameState, type PartyId } from '@ro-idle/game-core'
+import { cityAccessProblem, cityRoute, placeOf, towns, travelMs, type GameData, type GameState, type PartyId } from '@ro-idle/game-core'
 
 /**
  * The city list (owner's start of the game, 2026-11-30, point 8): every town of the game, one row each, with what
@@ -27,7 +27,9 @@ export function cityRows(state: GameState, data: GameData, partyId: PartyId, map
     const here = party !== undefined && party.targetMap === null && party.town === town && party.location === town && party.activity.kind !== 'travelling'
     if (party === undefined || from === null) return { town, name, here, maps: null, minutes: null, zeny: 0, blocked: 'No party' }
     if (party.members.length === 0) return { town, name, here, maps: null, minutes: null, zeny: 0, blocked: 'The party has no members' }
-    const plan = routeForParty(state, data, party, from, town)
+    const blocked = cityAccessProblem(data, party)
+    if (blocked !== null) return { town, name, here, maps: null, minutes: null, zeny: 0, blocked }
+    const plan = cityRoute(state, data, party, from, town)
     if (plan === null) return { town, name, here, maps: null, minutes: null, zeny: 0, blocked: 'No route: the ship there is not in the game data' }
     return { town, name, here, maps: plan.route.length, minutes: travelMs(plan.route) / 60_000, zeny: plan.cost, blocked: here ? 'The party is here' : null }
   })

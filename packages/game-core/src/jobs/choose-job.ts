@@ -7,12 +7,14 @@ import type { GameState } from '../state/types.ts'
 import { jobChangeRows } from './job-change.ts'
 import { jobChangeTable } from './job-change-table.ts'
 import { jobGuild } from './job-guilds.ts'
+import { cityAccessProblem } from '../world/city-access.ts'
 
 /**
  * `chooseJob` (owner's start of the game, 2026-11-30, point 6): the character picks the job it works toward, and its
  * party is warped to the town of that job's guild at once and for free, as Hanson warps a novice to the guild of the
  * job it chose (npc/pre-re/jobs/novice/novice.txt:3376-3728). The whole party goes with it (a party is in one place);
- * a fight it is in is lost as for any send (owner decision O2). Only the job's fixed conditions are checked here
+ * the choice is town-only (or a Novice's first choice in the training grounds), between fights (owner 2026-12-01).
+ * Only the job's fixed conditions are checked here
  * (a row leads there from the character's job, gender, the Rebirth path); levels, items and zeny are the checklist,
  * paid by `startJobChange`.
  */
@@ -29,6 +31,9 @@ export function chooseJob(state: GameState, data: GameData, command: Extract<Com
     })
   }
   const toJob: unknown = command.toJob
+  const party = character.partyId === null ? undefined : state.parties[character.partyId]
+  const blocked = cityAccessProblem(data, party, character)
+  if (blocked !== null) return ruleRefusal(state, { kind: 'townOnly', message: blocked })
   if (toJob === null) {
     if ((character.jobGoal ?? null) === null) return { state, error: null }
     const draft = openDraft(state)
@@ -49,9 +54,7 @@ export function chooseJob(state: GameState, data: GameData, command: Extract<Com
   if (guild === undefined) return ruleRefusal(state, { kind: 'noJobChange', message: `No guild takes ${toJob}.` })
 
   const draft = openDraft(state)
-  const party = character.partyId === null ? undefined : state.parties[character.partyId]
   if (party !== undefined) warpPartyToTown(draft, data, party, guild.town)
-  // Read after the party's fight was written back: a lost fight changed the character's HP.
   const current = draft.state.characters[character.id] ?? character
   if ((current.jobGoal ?? null) !== toJob) putCharacter(draft, { ...current, jobGoal: toJob })
   return { state: draft.state, error: null }

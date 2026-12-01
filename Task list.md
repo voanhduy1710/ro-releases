@@ -1,12 +1,55 @@
 # Task list
 
-## 2026-12-01 — build and publish RO Idle v0.2.1 (worker)
+## 2026-12-01 — finish and publish RO Idle v0.2.1 (Claude worker, taking over from Codex)
+
+- Merge main 0a4a564 (online save live, rates 5x/5x), keep both sides of Task list.md; pnpm install
+- Dry run release.mjs 0.2.1; fix real problems at the root, small commits
+- Real run without --publish: typecheck + tests, signed APK (short path C:\ro), exe NSIS installer + latest.yml + blockmap
+- Checks: APK fingerprint; secret scan APK + exe (only supabaseUrl + sb_publishable_ key); slime icon everywhere; exe smoke incl. online sign-in + rates x5, owner save restored byte-identical; NSIS long-path fix in build; pnpm bench; no phone
+- Publish: merge into C:/rAthena main, push, tag v0.2.1, GitHub release on voanhduy1710/ro-releases with APK, exe, latest.yml, blockmap, tester notes
+- Clean up: apps/desktop/release, APK output, C:\ro
+
+## 2026-12-01 — build and publish RO Idle v0.2.1 (Codex worker, stopped; taken over above)
 
 - ✅ Dry run release.mjs 0.2.1; fix real problems at the root — clean tree, versionCode 2 -> 3, public feed needs no token
 - Build without --publish: typecheck + tests, signed APK in C:\ro, exe + update files; fingerprint and secret checks
 - Exe smoke: new game, fight ~1 min, quit/relaunch, save loads; restore owner save byte-identical; no device APK install
 - Commit bump, fast-forward main, push main and tag v0.2.1; publish APK/exe/latest.yml/blockmap with tester notes
 - Delete large outputs and C:\ro; report evidence and untested items
+
+## 2026-12-01 — online save live in the owner's Supabase project curriculum-vitae, ragnarok_ prefix (worker "online-save")
+
+- ✅ Merge main, pnpm install — origin/main 417add3 merged cleanly
+- ✅ Prefix everything with ragnarok_ (tables, sequence, indexes, policies, triggers, RPCs, private helpers); edit migrations in place; client, fake, tests, docs — both migrations renamed and edited in place; client, fake, rls.test, docs
+- ✅ Dry run against sudfxyhjksqjmarwcevp, only ragnarok_* objects; check shared migration history; then push — the CV project had 5 history rows, so the first dry run refused; coordinator chose comment-only placeholder files for those 5 versions (no `migration repair`); dry run then listed only the 2 ragnarok_ files; pushed; CV rows untouched
+- ✅ Rates row 100/100 — owner changed it to 500/500 (×5): set; nothing clamps 500 (only each drop line caps at 100%, real RO); the same fight gives exactly 5× base and job exp (31→155, 17→85, 8 kills)
+- ✅ Audit CV tables' RLS/grants for authenticated exposure; enable sign-ups + autoconfirm only if none — no exposure (admin policies need app_metadata.role; only own-row cv_preferences); coordinator said yes; disable_signup false, autoconfirm true. ⚠️ owner: anon/authenticated hold TRUNCATE on topcv/gift_* (pre-existing, not changed)
+- ✅ URL + anon key into app.json — publishable key (sb_publishable_), checked against REST. ⚠️ a filter bug briefly put all keys into a local commit; undone and garbage-collected before any push, reported to the coordinator for the owner (rotation)
+- ✅ Project .mcp.json with ${RO_SUPABASE_ACCESS_TOKEN}; owner setx line — in docs/online-save.md
+- ✅ Live round trip: ONLINE_TEST rls tests with throwaway users, web check sign up/save/load/rates, screenshots live-*.png, remove test users, stop server — rls 5/5 live; web: sign up, synced, save, load, rates ×5; live-1..4-*.png; test users removed (the 2 CV users left, 0 ragnarok rows); server stopped; key file deleted
+- ✅ Typecheck + tests green — 304 files / 3269 passed / 40 skipped. ⚠️ pnpm bench 8 h catch-up over its 1200 ms budget on this busy PC at rates 100 and 500 alike (~3.1-3.3 s both), so not rate-related
+- ✅ Small commits; merge into C:/rAthena main, push as voanhduy1710, switch back; no tag/release
+
+## 2026-12-01 — Opus review of the owner-answers branch, then merge to main (worker)
+
+- ✅ Each of the 8 owner points done as said — all 8 match; citations checked against the reference (char.cpp:1437-1460,2811; pc.cpp:8803; player.conf:114; novice.txt:4278-4281,4298; mob_db.yml:161,2943,8632,8642). Islands 0 zeny as the coordinator confirmed
+- ✅ Fix: a hand allocation could get stuck at 1 point left (e.g. STR 12 + VIT 10 + AGI 4) with Create disabled and every + off; a remainder no raise can use now stays as unspent stat points, and only the six stats are stored — 0452fab, c02eaa2 (design)
+- ✅ Fix: "collect before leaving" training-ground hint showed after the party had left for good; now only while in new_1-x — 2e9961b
+- ✅ Save v4, pins, online files — no new saved fields; save-proof/self-test pins unchanged (tests pass); under apps/mobile/src/online only the approved sync-decision.test.ts fixture; merge with main's online/More/storage work intact
+- ✅ Checks — typecheck clean; `RO_REFERENCE_DIR=C:/rAthena/reference pnpm test -- --maxWorkers=4`: 304 files / 3269 passed / 40 skipped, exit 0. ⚠️ `pnpm bench`: 159 passed, 2 timing failures on a 96%-loaded PC (8 h catch-up, predictAlerts 1 day); same-minute A/B on those two files, main then branch twice: 8 h 2914/1620 ms on main vs 1362/1427 ms on the branch, predictAlerts 2450/1755 vs 1736/1886 — main fails the same way, no regression; budgets unchanged
+- ✅ Web check at 360 px (port 8099, stopped): hand stats with a 1-point remainder → Create on; training ground: Warp and + New locked with reasons, job choice "Finish the fight first" mid-fight and enabled between fights; chose Swordman → Izlude, checklist without the training hint; Louyang 1 map / 2 min, travelling; level-30 save → + New open; no About in More — C:/rAthena/assets-out/review-rules-*.png (6). Note: Orca's mobile touch emulation does not deliver taps to the app's buttons; taps were sent with the desktop pointer at the same 360 px width
+- ✅ Merge into main and push (voanhduy1710, then back to cntt-atino); no tag, no release
+
+- ✅ Choosing a job or a city mid-fight → in city: town only; Novice first-job choice also in the training ground, between fights; disabled elsewhere with a short reason; no lose-fight path. Engine + rendered UI tests.
+- ✅ Swordman, Acolyte, Priest and Assassin → 20 each of 2–3 novice-playground drops: Swordman Jellopy/Clover, Acolyte Clover/Fluff, Priest all three, Assassin Jellopy/Fluff. Actual new_1-3 Poring/Lunatic/FABRE_ sources: novice.txt:4278-4281,4298 and db/pre-re/mob_db.yml:161,2943,8632,8642; checklist + training/field farm hints.
+- ✅ After a job change → leave as now: character leaves its party; no rule change, regression test.
+- ✅ The 5 island towns → warp directly: Ayothaya, Brasilis, Gonryun, Louyang, Moscovia; one city-list map / 2 min / unpriced edge (0 zeny), no ship fee or Alberta detour (coordinator confirmed). Tests outbound/return, usual Kafra rules elsewhere.
+- ✅ Starting stats → by hand: spend all 48 starting points on STR..LUK, hexagon/table and plus/minus; modern char.cpp:1459-1460,2811 grant, normal stat costs/cap, minimum 1; invalid creation disabled, engine + UI tests.
+- ✅ Owner follow-up: remove Build plan from Make Your Character; new app characters have an empty plan. Existing later editor stays at Party → Roster → character → Build plan; old saved plans and optional explicit command plan remain compatible.
+- ✅ Owner follow-up: triangular STR/AGI/VIT/INT/DEX/LUK labels raise the stat on tap, minus refunds, Reset returns all 48 points, all touch areas ≥44 dp; actual component interaction test passes; web screenshot codex-rules-create-manual.png (all six stats 5, 0 points left, Create enabled, no picker).
+- ✅ Remove About from More and its dead code; no dedicated About tests existed. Online save, login, Rates and storage implementation untouched; coordinator authorized only the sync-decision.test.ts roster fixture adjustment for the level-30 gate.
+- ✅ Lowest char level needs to be 30 to create a new character → first always allowed, later requires any existing base level ≥30; engine + UI + tests, old rosters kept. Save proof stays 36,864 chars / checksum 1260513644; no pin change.
+- ⚠️ Checks: main f97b1cf merged in 60e5d91, preserving online save / read-only Rates / storage selling (only Task list conflicted; both records kept). Latest typecheck clean; final explicit `RO_REFERENCE_DIR=C:/rAthena/reference pnpm exec vitest run --maxWorkers=4` after 53e4988: 304 files / 3268 passed / 40 skipped, no assertion failures, exit 1 solely from 3 known onTaskUpdate RPC timeouts on the loaded PC (earlier merged full suite exited 0). Save v4 and pins unchanged. Bench 160 passed / 1 timing failure: 8 h median 1269 ms > unchanged 1200 ms, isolated retry 2762 ms while release worker builds; final same-minute A/B after preserving the legacy constructor on identical fixtures (13:50:59–13:51:10, same compiler/process, alternating order): main f97b1cf 973 ms vs branch 53e4988 898 ms (−7.7%). Coordinator approved recording the loaded-host timing failure and proceeding when no slower than main; no budget change. Web: fresh manual creation, then fixtures through More → Import for field/town/level-30 checks; 8 screenshots C:/rAthena/assets-out/codex-rules-{create-manual,level30-locked,level30-unlocked,job-town-only,swordman-checklist,islands-top,islands-bottom,island-warp}.png. Server 8097 stopped and browser tab closed; local commits only, no push. Report: C:/rAthena/assets-out/codex-rules-report.txt; no owner-rule decisions remain, but a quiet-host rerun is needed for a clean four-worker CLI exit.
 
 ## 2026-12-01 — online save with accounts, rates in the database, easier storage selling (worker "online-save")
 
@@ -15,6 +58,7 @@
 - ✅ Rates in the database (game_settings, read by all, written by nobody from the app); app reads at start/online, keeps last value, 100/100 default; More Rates read-only (no +/-, no "100% is the real game" line); offline catch-up uses the save's rates; tests — migration 20261201090000_game_settings.sql (one row, 1-100,000, anon+authenticated SELECT only, updated_at trigger); online/rates-sync.ts reads at start and on return to front, applies only once time away is made up; game-core setRates gains optional `from` → settings.ratesFrom (save v4 optional); a game that never got server rates goes to 100/100 (⚠️ owner: rates picked in older builds are reset)
 - ✅ Storage selling easier: bulk select/sell, sell all of an item, sell by filter, one confirm with zeny total; never equipped, refined/carded only with extra tick; tests + web check — Storage → "Sell many": tap rows or "Select all" of the filter/search, "Up to … z each", "Refined / carded too" tick, one confirm with total, one game-core `sellMany` (all or nothing, refuses worn, refined/carded without the flag); piece popup "Sell all N plain Knife"
 - ✅ Checks: migration lint/RLS checks, docs/online-save.md owner steps, typecheck + tests, web check screenshots online-*.png, server stopped — typecheck clean; tests 302 files / 3251 passed / 40 skipped (RO client not on this PC, RLS test without ONLINE_TEST); PGlite check of both migrations: RLS on every table, anon/authenticated cannot write game_settings, owner edit bumps updated_at; tools/online-test/rls.test.ts covers game_settings for the real project; screenshots C:/rAthena/assets-out/online-1..8-*.png; web server stopped
+
 
 ## 2026-11-30 — start of the game as the owner wants it (worker)
 

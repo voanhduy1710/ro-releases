@@ -44,6 +44,7 @@ vi.mock('../../ui/art.tsx', async () => ({
 
 import { getGameData } from '../../data/game-data.ts'
 import { createGameStore } from '../../store/game-store.ts'
+import { dispatchRosterFixture } from '../../store/roster-fixture.ts'
 import { PartyTabScreen } from './PartyTabScreen.tsx'
 
 const data = getGameData()
@@ -53,7 +54,7 @@ beforeEach(() => {
   runtime.store = createGameStore(data, 7)
   runtime.commands.length = 0
   runtime.routes.length = 0
-  for (const name of ['Ann', 'Bob']) runtime.store.getState().dispatch(make(name))
+  for (const name of ['Ann', 'Bob']) dispatchRosterFixture(runtime.store, make(name))
   runtime.store.getState().dispatch({ kind: 'setPartyMap', partyId: 'p1', map: 'prt_fild08' })
 })
 afterEach(cleanup)

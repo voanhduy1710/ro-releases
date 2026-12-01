@@ -310,7 +310,7 @@ describe('slicing (background/apply.ts states the guarantee)', () => {
   /** p1 a potion Swordman on pay_dun00 (trips), p2 a levelling Novice on prt_fild08, p3 a Knight on prt_fild08. */
   function three(seed = 2): GameState {
     let state = potionSwordman(data, 'pay_dun00', 40, 30, seed)
-    state = play(state, data, { kind: 'createCharacter', name: 'Novice', gender: 'Male', hair: { style: 1, color: 1 }, buildPlan: 'swordman' })
+    state = play(state, data, { kind: 'createCharacter', name: 'Novice', gender: 'Male', hair: { style: 1, color: 1 }, startingStats: { str: 13, agi: 1, vit: 10, int: 1, dex: 3, luk: 1 }, buildPlan: 'swordman' })
     state = farmAt(state, data, 'prt_fild08', 'p2')
     state = addCharacter(state, data, KNIGHT).state
     return farmAt(state, data, 'prt_fild08', 'p3')

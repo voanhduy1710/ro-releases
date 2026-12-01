@@ -27,6 +27,25 @@ export function play(state: GameState, data: GameData, ...commands: Command[]): 
 }
 
 /**
+ * For tests of multi-character systems, construct an existing roster without testing its progression gate.
+ * Temporarily qualify one character for each creation, then restore it byte for byte. Tests of creation itself
+ * must use applyCommand/play instead. This is fixture setup only; it never changes production command rules.
+ */
+export function playRoster(state: GameState, data: GameData, ...commands: Command[]): GameState {
+  for (const command of commands) {
+    const first = Object.values(state.characters)[0]
+    if (command.kind !== 'createCharacter' || first === undefined || Object.values(state.characters).some((c) => c.baseLevel >= 30)) {
+      state = play(state, data, command)
+      continue
+    }
+    const qualified = { ...state, characters: { ...state.characters, [first.id]: { ...first, baseLevel: 30 } } }
+    const made = play(qualified, data, command)
+    state = { ...made, characters: { ...made.characters, [first.id]: first } }
+  }
+  return state
+}
+
+/**
  * For tests only: a party put straight onto a map as if it had just arrived there, looking for its first monster.
  * Tests of fights use it to leave the trip from town out; tests of the trip send `setPartyMap`.
  */
@@ -77,7 +96,7 @@ export type Build = {
 /** For tests only: adds a character built entirely through commands; returns the state and the character's id. */
 export function addCharacter(state: GameState, data: GameData, build: Build): { state: GameState; id: string } {
   const id = `c${state.nextIds.character}`
-  state = play(
+  state = playRoster(
     state,
     data,
     { kind: 'createCharacter', name: build.name ?? 'Tester', gender: 'Male', hair: { style: 1, color: 1 } },

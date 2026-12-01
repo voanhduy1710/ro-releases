@@ -1,4 +1,4 @@
-import type { Party } from '@ro-idle/game-core'
+import { cityAccessProblem, creationProblem, type Party } from '@ro-idle/game-core'
 import { StyleSheet, View } from 'react-native'
 import { mapDisplayName } from '../../data/map-names.ts'
 import { gameStore, useGame } from '../../store/use-game.ts'
@@ -16,6 +16,10 @@ function usePartyIds(): string[] {
 /** The party's name and map with the buttons that change which party is watched, the city list, and the way to a new character. */
 export function FightHeader({ party }: { party: Party }) {
   const ids = usePartyIds()
+  const data = useGame((store) => store.data)
+  const newProblem = useGame((store) => creationProblem(store.state))
+  const warpProblem = cityAccessProblem(data, party)
+  const reasons = [warpProblem === null ? null : `Warp: ${warpProblem}.`, newProblem === null ? null : `New character: ${newProblem}`].filter(Boolean).join(' ')
   const at = ids.indexOf(party.id)
   const watch = (offset: number): void => {
     const next = ids[at + offset]
@@ -23,7 +27,8 @@ export function FightHeader({ party }: { party: Party }) {
   }
   const members = party.members.length === 1 ? '1 member' : `${party.members.length} members`
   return (
-    <View style={styles.bar}>
+    <View>
+      <View style={styles.bar}>
       <Button label="‹" minWidth={44} disabled={at <= 0} onPress={() => watch(-1)} testID="party-previous" />
       <View style={styles.who}>
         <Text kind="title" tone="onDark" numberOfLines={1}>
@@ -34,8 +39,10 @@ export function FightHeader({ party }: { party: Party }) {
         </Text>
       </View>
       <Button label="›" minWidth={44} disabled={at < 0 || at >= ids.length - 1} onPress={() => watch(1)} testID="party-next" />
-      <CityWarp partyId={party.id} />
-      <NewCharacterButton label="+ New" minWidth={64} />
+      <CityWarp partyId={party.id} showReason={false} />
+      <NewCharacterButton label="+ New" minWidth={64} showReason={false} />
+      </View>
+      {reasons === '' ? null : <Text kind="small" tone="onDark" style={{ paddingHorizontal: 6, paddingBottom: 4 }}>{reasons}</Text>}
     </View>
   )
 }

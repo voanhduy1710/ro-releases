@@ -1,5 +1,5 @@
 import type { GameData } from '../data/game-data.ts'
-import { applyCommand } from '../engine/commands.ts'
+import { playRoster } from '../engine/test-kit.ts'
 import { createNewGame } from '../engine/new-game.ts'
 import type { Character, GameState } from '../state/types.ts'
 import type { Pet } from './types.ts'
@@ -8,9 +8,7 @@ import type { Pet } from './types.ts'
 export function gameWith(data: GameData, count = 1, seed = 7): GameState {
   let state = createNewGame(seed)
   for (let n = 1; n <= count; n++) {
-    const made = applyCommand(state, data, { kind: 'createCharacter', name: `Hero${n}`, gender: 'Female', hair: { style: 1, color: 0 } })
-    if (made.error !== null) throw new Error(made.error.message)
-    state = made.state
+    state = playRoster(state, data, { kind: 'createCharacter', name: `Hero${n}`, gender: 'Female', hair: { style: 1, color: 0 } })
   }
   return state
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { loadTestData } from '../data/test-data.ts'
-import { applyCommand } from '../engine/commands.ts'
+import { playRoster } from '../engine/test-kit.ts'
 import { createNewGame } from '../engine/new-game.ts'
 import type { GameState } from '../state/types.ts'
 import { fromVersion2 } from './migrate-v2.ts'
@@ -14,9 +14,7 @@ const data = loadTestData()
 function twoCharacters(): GameState {
   let state = createNewGame(3)
   for (const name of ['Robin', 'Bjorn']) {
-    const made = applyCommand(state, data, { kind: 'createCharacter', name, gender: 'Female', hair: { style: 1, color: 0 } })
-    if (made.error !== null) throw new Error(made.error.message)
-    state = made.state
+    state = playRoster(state, data, { kind: 'createCharacter', name, gender: 'Female', hair: { style: 1, color: 0 } })
   }
   return state
 }
