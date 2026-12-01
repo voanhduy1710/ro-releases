@@ -154,7 +154,12 @@ Each device also keeps the game a *Load online* replaced, in its local file `bef
   - `auto-upload.ts`: every `tuning.onlineAutosaveIntervalMs` (20 minutes) while the app is in front, when it
     leaves the front, and when the exe quits (through `addQuitFlush`; the shell waits at most 3 s for the whole
     flush, the upload itself at most 5 s).
-  - `fake-backend.ts`: the in-memory server the tests use.
+  - `fake-backend.ts`: the in-memory server the tests use. In a development browser build (`pnpm mobile:web`),
+    adding `?online=fake` to the address puts it behind More → Online save (owner rates 200 / 150, account
+    `owner@example.com` / `secret1`, or make one), so the screens can be checked without a project. Exported
+    builds ignore it (`__DEV__` is false).
+  - `rates-sync.ts`: reads `game_settings` (no sign-in) and applies it with `setRates { from }` when the game is
+    free; `ratesCommand` is the pure rule (server rates; else keep the last ones; else 100/100).
 - **Tests**: `apps/mobile/src/online/*.test.ts` (fake server, mocked fetch),
   `apps/mobile/src/screens/more/online-save.render.test.tsx`, and `tools/online-test/rls.test.ts` (real project,
   skipped without the key file and project URL).
