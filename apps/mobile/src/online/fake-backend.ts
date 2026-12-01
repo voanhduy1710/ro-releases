@@ -1,7 +1,7 @@
 import type { GetSaveResult, OnlineBackend, OnlineError, OnlineResult, RemoteSave, ServerRates, SessionInfo, SignUpResult, UploadParams } from './backend.ts'
 
 /**
- * For tests only: an online save server in memory that behaves like `upload_save` / `get_save` in the migration
+ * For tests only: an online save server in memory that behaves like `ragnarok_upload_save` / `ragnarok_get_save` in the migration
  * (revision check, older-format check, one row per account), with knobs to make requests fail.
  *
  * - `failNext(kind)`: the next request of any client fails with that kind and does nothing on the server.
@@ -12,7 +12,7 @@ import type { GetSaveResult, OnlineBackend, OnlineError, OnlineResult, RemoteSav
  * - `paused`: every request fails with `paused` while true (the free project went to sleep).
  * - `expireSessions()`: every signed-in client is signed out by the server (the next call says `expired`).
  * - `put(email, row)`: sets the online save directly, as another device or an older/newer app would have.
- * - `rates`: the `game_settings` row (null: missing); `setRates` changes it as the owner's dashboard edit would
+ * - `rates`: the `ragnarok_game_settings` row (null: missing); `setRates` changes it as the owner's dashboard edit would
  *   (a new `updated_at` from the server clock).
  * - `signUps`: 'open' (sign in at once), 'confirmEmail' (an email must be confirmed first) or 'closed'.
  */
@@ -40,7 +40,7 @@ export function createFakeOnlineServer(options: { accounts?: Record<string, stri
   let failure: OnlineError['kind'] | 'drop' | 'hang' | null = null
   let dropAs: OnlineError['kind'] = 'offline'
   let sessionEpoch = 0
-  // One revision counter for every row, like the database's `saves_revision_seq`: a revision is never reused.
+  // One revision counter for every row, like the database's `ragnarok_saves_revision_seq`: a revision is never reused.
   let lastRevision = 0
   const userIdOf = (email: string): string => `user-${email}`
 

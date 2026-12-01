@@ -26,7 +26,7 @@ function RateRow({ label, percent }: { label: string; percent: number }) {
 
 /**
  * The exp and drop rates the game uses, read-only: the game owner sets them for everyone in the online database
- * (`public.game_settings`), and the app applies them (`online/rates-sync.ts`).
+ * (`public.ragnarok_game_settings`), and the app applies them (`online/rates-sync.ts`).
  */
 export function RatesSection({ status }: { status: StoreApi<RatesStatus> }) {
   const settings = useGame((store) => store.state.settings)

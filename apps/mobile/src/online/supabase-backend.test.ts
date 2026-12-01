@@ -67,10 +67,10 @@ describe('Supabase adapter: request shapes', () => {
     expect(await api.session()).toEqual({ email: 'owner@example.com', userId: 'user-1' })
   })
 
-  it('calls get_save with the session token and reads the row', async () => {
+  it('calls ragnarok_get_save with the session token and reads the row', async () => {
     const { api, calls } = backend([{ status: 200, body: [row] }])
     const result = await api.getSave()
-    expect(calls[0]).toMatchObject({ url: `${URL_}/rest/v1/rpc/get_save`, method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer access-1' }, body: {} })
+    expect(calls[0]).toMatchObject({ url: `${URL_}/rest/v1/rpc/ragnarok_get_save`, method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer access-1' }, body: {} })
     expect(result).toEqual({
       ok: true,
       value: {
@@ -84,16 +84,16 @@ describe('Supabase adapter: request shapes', () => {
     })
   })
 
-  it('get_save with no rows is "no online save"', async () => {
+  it('ragnarok_get_save with no rows is "no online save"', async () => {
     const { api } = backend([{ status: 200, body: [] }])
     expect(await api.getSave()).toEqual({ ok: true, value: { row: null, serverNow: null } })
   })
 
-  it('calls upload_save with every parameter and the expected revision, and reads the new revision', async () => {
+  it('calls ragnarok_upload_save with every parameter and the expected revision, and reads the new revision', async () => {
     const { api, calls } = backend([{ status: 200, body: 5 }])
     expect(await api.uploadSave(params, 4)).toEqual({ ok: true, value: { revision: 5 } })
     expect(calls[0]).toMatchObject({
-      url: `${URL_}/rest/v1/rpc/upload_save`,
+      url: `${URL_}/rest/v1/rpc/ragnarok_upload_save`,
       headers: { Authorization: 'Bearer access-1' },
       body: { p_save: 'S', p_save_version: 3, p_game_clock_ms: 9, p_device: 'phone', p_app_version: '1.0.0', p_summary: params.summary, p_expected_revision: 4 }
     })
@@ -120,7 +120,7 @@ describe('Supabase adapter: request shapes', () => {
       { status: 200, body: 7 }
     ])
     expect(await api.uploadSave(params, 6)).toEqual({ ok: true, value: { revision: 7 } })
-    expect(calls.map((call) => call.url.replace(URL_, ''))).toEqual(['/rest/v1/rpc/upload_save', '/auth/v1/token?grant_type=refresh_token', '/rest/v1/rpc/upload_save'])
+    expect(calls.map((call) => call.url.replace(URL_, ''))).toEqual(['/rest/v1/rpc/ragnarok_upload_save', '/auth/v1/token?grant_type=refresh_token', '/rest/v1/rpc/ragnarok_upload_save'])
   })
 
   it('signs out: forgets the session and tells the server', async () => {
@@ -267,11 +267,11 @@ describe('Supabase adapter: sign-up and the owner rates', () => {
     expect(result).toMatchObject({ ok: false, error: { kind: 'refused', message: expect.stringContaining('Confirm your email') } })
   })
 
-  it('reads game_settings with a GET and the publishable key only, signed in or not', async () => {
+  it('reads ragnarok_game_settings with a GET and the publishable key only, signed in or not', async () => {
     const { api, calls } = backend([{ status: 200, body: [{ exp_rate: 300, drop_rate: 150, updated_at: '2026-12-01T09:00:00.123+00:00' }] }], null)
     expect(await api.getRates()).toEqual({ ok: true, value: { expRate: 300, dropRate: 150, updatedAt: '2026-12-01T09:00:00.123+00:00' } })
     expect(calls[0]).toMatchObject({
-      url: `${URL_}/rest/v1/game_settings?select=exp_rate,drop_rate,updated_at&id=eq.1`,
+      url: `${URL_}/rest/v1/ragnarok_game_settings?select=exp_rate,drop_rate,updated_at&id=eq.1`,
       method: 'GET',
       headers: { apikey: KEY, Authorization: `Bearer ${KEY}` },
       body: undefined

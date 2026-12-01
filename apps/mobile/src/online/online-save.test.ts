@@ -176,7 +176,7 @@ describe('Review Focus 2: the network drops during an upload or a download', () 
     expect(server.rows.get(EMAIL)!.save).toBe(serializeSave(a.state()))
   })
 
-  it('a download that fails after get_save() but before the local write leaves the old local state', async () => {
+  it('a download that fails after ragnarok_get_save() but before the local write leaves the old local state', async () => {
     const server = serverAt(7)
     const a = await device(server, 'phone')
     const before = a.state()

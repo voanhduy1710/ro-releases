@@ -65,7 +65,7 @@ describe.skipIf(config === null)('online save access rules (real project)', () =
   const password = `throwaway-${stamp}-${Math.random().toString(36).slice(2)}`
   const summary = { gameClockMs: 1, characters: 1, totalBaseLevels: 1, zeny: 0 }
   const upload = (token: string | undefined, expected: number | null, extra: { save?: string; saveVersion?: number } = {}) =>
-    call('/rest/v1/rpc/upload_save', {
+    call('/rest/v1/rpc/ragnarok_upload_save', {
       key: config!.anonKey,
       ...(token !== undefined && { token }),
       body: {
@@ -78,7 +78,7 @@ describe.skipIf(config === null)('online save access rules (real project)', () =
         p_expected_revision: expected
       }
     })
-  const getSave = (token?: string) => call('/rest/v1/rpc/get_save', { key: config!.anonKey, ...(token !== undefined && { token }), body: {} })
+  const getSave = (token?: string) => call('/rest/v1/rpc/ragnarok_get_save', { key: config!.anonKey, ...(token !== undefined && { token }), body: {} })
 
   beforeAll(async () => {
     for (const name of ['a', 'b', 'c']) {
@@ -112,29 +112,29 @@ describe.skipIf(config === null)('online save access rules (real project)', () =
     expect((own.body as unknown[]).length).toBe(1)
     expect((own.body as Record<string, unknown>[])[0]).toHaveProperty('server_now')
 
-    // B reads 0 rows, and B's get_save() is empty.
-    const bSelect = await call(`/rest/v1/saves?select=*`, { method: 'GET', key: config!.anonKey, token: b.token })
+    // B reads 0 rows, and B's ragnarok_get_save() is empty.
+    const bSelect = await call(`/rest/v1/ragnarok_saves?select=*`, { method: 'GET', key: config!.anonKey, token: b.token })
     expect(bSelect.body).toEqual([])
     expect((await getSave(b.token)).body).toEqual([])
 
-    // B's direct update and delete on saves change 0 rows (refused or empty), and A's row is unchanged.
-    const before = await call(`/rest/v1/saves?select=save,revision`, { method: 'GET', key: config!.anonKey, token: a.token })
-    const bUpdate = await call(`/rest/v1/saves?user_id=eq.${a.id}`, { method: 'PATCH', key: config!.anonKey, token: b.token, body: { save: 'hacked' }, prefer: 'return=representation' })
+    // B's direct update and delete on ragnarok_saves change 0 rows (refused or empty), and A's row is unchanged.
+    const before = await call(`/rest/v1/ragnarok_saves?select=save,revision`, { method: 'GET', key: config!.anonKey, token: a.token })
+    const bUpdate = await call(`/rest/v1/ragnarok_saves?user_id=eq.${a.id}`, { method: 'PATCH', key: config!.anonKey, token: b.token, body: { save: 'hacked' }, prefer: 'return=representation' })
     expect(bUpdate.status === 200 ? bUpdate.body : []).toEqual([])
-    const bDelete = await call(`/rest/v1/saves?user_id=eq.${a.id}`, { method: 'DELETE', key: config!.anonKey, token: b.token, prefer: 'return=representation' })
+    const bDelete = await call(`/rest/v1/ragnarok_saves?user_id=eq.${a.id}`, { method: 'DELETE', key: config!.anonKey, token: b.token, prefer: 'return=representation' })
     expect(bDelete.status === 200 ? bDelete.body : []).toEqual([])
-    // A cannot write directly either: writes go through upload_save only.
-    const aUpdate = await call(`/rest/v1/saves?user_id=eq.${a.id}`, { method: 'PATCH', key: config!.anonKey, token: a.token, body: { revision: 99 }, prefer: 'return=representation' })
+    // A cannot write directly either: writes go through ragnarok_upload_save only.
+    const aUpdate = await call(`/rest/v1/ragnarok_saves?user_id=eq.${a.id}`, { method: 'PATCH', key: config!.anonKey, token: a.token, body: { revision: 99 }, prefer: 'return=representation' })
     expect(aUpdate.status === 200 ? aUpdate.body : []).toEqual([])
-    const after = await call(`/rest/v1/saves?select=save,revision`, { method: 'GET', key: config!.anonKey, token: a.token })
+    const after = await call(`/rest/v1/ragnarok_saves?select=save,revision`, { method: 'GET', key: config!.anonKey, token: a.token })
     expect(after.body).toEqual(before.body)
 
     // The privileged body in `private` is not reachable through the Data API.
-    const direct = await call('/rest/v1/rpc/upload_save_impl', { key: config!.anonKey, token: a.token, body: {} })
+    const direct = await call('/rest/v1/rpc/ragnarok_upload_save_impl', { key: config!.anonKey, token: a.token, body: {} })
     expect(refused(direct)).toBe(true)
 
-    // An anonymous client reads 0 rows and cannot execute upload_save or get_save (permission denied, 42501).
-    const anonSelect = await call(`/rest/v1/saves?select=*`, { method: 'GET', key: config!.anonKey })
+    // An anonymous client reads 0 rows and cannot execute ragnarok_upload_save or ragnarok_get_save (permission denied, 42501).
+    const anonSelect = await call(`/rest/v1/ragnarok_saves?select=*`, { method: 'GET', key: config!.anonKey })
     expect(anonSelect.status === 200 ? anonSelect.body : []).toEqual([])
     const anonUpload = await upload(undefined, null)
     expect([401, 403]).toContain(anonUpload.status)
@@ -143,12 +143,12 @@ describe.skipIf(config === null)('online save access rules (real project)', () =
     expect([401, 403]).toContain(anonGet.status)
     expect(fieldOf(anonGet, 'code')).toBe('42501')
 
-    // A uploads with expected r1 → a newer revision, and save_history has 1 row.
+    // A uploads with expected r1 → a newer revision, and ragnarok_save_history has 1 row.
     const r2 = Number((await upload(a.token, r1)).body)
     expect(r2).toBeGreaterThan(r1)
-    const history = await call(`/rest/v1/save_history?select=id`, { method: 'GET', key: config!.anonKey, token: a.token })
+    const history = await call(`/rest/v1/ragnarok_save_history?select=id`, { method: 'GET', key: config!.anonKey, token: a.token })
     expect((history.body as unknown[]).length).toBe(1)
-    const bHistory = await call(`/rest/v1/save_history?select=id`, { method: 'GET', key: config!.anonKey, token: b.token })
+    const bHistory = await call(`/rest/v1/ragnarok_save_history?select=id`, { method: 'GET', key: config!.anonKey, token: b.token })
     expect(bHistory.body).toEqual([])
 
     // A uploads with expected r1 again → conflict.
@@ -164,7 +164,7 @@ describe.skipIf(config === null)('online save access rules (real project)', () =
       expect(next.status, JSON.stringify(next.body)).toBe(200)
       revision = Number(next.body)
     }
-    const kept = await call(`/rest/v1/save_history?select=id`, { method: 'GET', key: config!.anonKey, token: a.token })
+    const kept = await call(`/rest/v1/ragnarok_save_history?select=id`, { method: 'GET', key: config!.anonKey, token: a.token })
     expect((kept.body as unknown[]).length).toBe(10)
 
     // A save just over 8,000,000 characters is refused by name, and the stored save is unchanged.
@@ -174,9 +174,9 @@ describe.skipIf(config === null)('online save access rules (real project)', () =
     expect(Number((last.body as Record<string, unknown>[])[0]!.revision)).toBe(revision)
   }, 180_000)
 
-  it('game_settings: everyone reads the one row; nobody writes it from the app; the service role can', async () => {
+  it('ragnarok_game_settings: everyone reads the one row; nobody writes it from the app; the service role can', async () => {
     const a = users[0]!
-    const path = '/rest/v1/game_settings?select=exp_rate,drop_rate,updated_at&id=eq.1'
+    const path = '/rest/v1/ragnarok_game_settings?select=exp_rate,drop_rate,updated_at&id=eq.1'
     const anonRead = await call(path, { method: 'GET', key: config!.anonKey })
     expect(anonRead.status, JSON.stringify(anonRead.body)).toBe(200)
     expect((anonRead.body as unknown[]).length).toBe(1)
@@ -187,17 +187,17 @@ describe.skipIf(config === null)('online save access rules (real project)', () =
     // Writes from the app: refused (no privilege) or 0 rows; the row is unchanged.
     for (const token of [undefined, a.token]) {
       const auth = { key: config!.anonKey, ...(token !== undefined && { token }) }
-      const patch = await call('/rest/v1/game_settings?id=eq.1', { ...auth, method: 'PATCH', body: { exp_rate: 99_999 }, prefer: 'return=representation' })
+      const patch = await call('/rest/v1/ragnarok_game_settings?id=eq.1', { ...auth, method: 'PATCH', body: { exp_rate: 99_999 }, prefer: 'return=representation' })
       expect(patch.status === 200 ? patch.body : []).toEqual([])
-      const insert = await call('/rest/v1/game_settings', { ...auth, body: { id: 1, exp_rate: 5 } })
+      const insert = await call('/rest/v1/ragnarok_game_settings', { ...auth, body: { id: 1, exp_rate: 5 } })
       expect(refused(insert)).toBe(true)
-      const remove = await call('/rest/v1/game_settings?id=eq.1', { ...auth, method: 'DELETE', prefer: 'return=representation' })
+      const remove = await call('/rest/v1/ragnarok_game_settings?id=eq.1', { ...auth, method: 'DELETE', prefer: 'return=representation' })
       expect(remove.status === 200 ? remove.body : []).toEqual([])
     }
     expect((await call(path, { method: 'GET', key: config!.anonKey })).body).toEqual([before])
 
     // The owner's way (service role): a write with the same numbers bumps updated_at only.
-    const owner = await call('/rest/v1/game_settings?id=eq.1', {
+    const owner = await call('/rest/v1/ragnarok_game_settings?id=eq.1', {
       method: 'PATCH',
       key: config!.serviceKey,
       body: { exp_rate: before.exp_rate, drop_rate: before.drop_rate },
