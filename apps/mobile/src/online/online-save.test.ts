@@ -9,7 +9,7 @@ import { createSaveStatus } from '../save/save-status.ts'
 import { createGameStore } from '../store/game-store.ts'
 import { createFakeOnlineServer, type FakeOnlineServer } from './fake-backend.ts'
 import { UPDATE_FIRST } from './online-messages.ts'
-import { createOnlineSave, createOnlineStatus } from './online-save.ts'
+import { createOnlineSave, createOnlineStatus, onlineState } from './online-save.ts'
 
 const data = getGameData()
 const EMAIL = 'owner@example.com'
@@ -508,5 +508,86 @@ describe('the online link: account, imports, restarts', () => {
     a.setWallClock(wall)
     expect(await a.online.downloadNow()).toMatchObject({ kind: 'loaded', gapMs: 3_600_000 })
     expect(readEnvelope(a.fake.files.get(SAVE_FILES.current)!)).toMatchObject({ envelope: { savedAtWallMs: wall - 3_600_000 } })
+  })
+})
+
+describe('accounts made in the app, and the state line (owner 2026-12-01)', () => {
+  it('signed out -> sign up -> the new account gets the game of this device at once -> synced', async () => {
+    const server = createFakeOnlineServer()
+    const a = await device(server, 'phone', { signedIn: false })
+    expect(onlineState(a.status())).toEqual({ kind: 'signedOut' })
+    const states: string[] = []
+    const stop = a.online.status.subscribe((now) => states.push(onlineState(now).kind))
+    expect(await a.online.signUp(' new@example.com ', 'secret1')).toEqual({ ok: true })
+    stop()
+    expect(states[0]).toBe('working')
+    expect(a.status().signedIn).toEqual({ email: 'new@example.com', userId: 'user-new@example.com' })
+    expect(server.rows.get('new@example.com')!.save).toBe(serializeSave(a.state()))
+    expect(onlineState(a.status())).toMatchObject({ kind: 'synced' })
+    expect(a.status().statusLine).toMatch(/^Saved online at \d\d:\d\d\.$/)
+  })
+
+  it('a sign-up refused in plain words changes nothing', async () => {
+    const server = createFakeOnlineServer()
+    const a = await device(server, 'phone', { signedIn: false })
+    expect(await a.online.signUp(EMAIL, 'secret1')).toEqual({ ok: false, message: 'An account with this email already exists. Sign in instead.' })
+    expect(await a.online.signUp('x@example.com', '123')).toEqual({ ok: false, message: 'The password is too weak: use at least 6 characters.' })
+    server.signUps = 'closed'
+    expect(await a.online.signUp('y@example.com', 'secret1')).toMatchObject({ ok: false, message: expect.stringContaining('switched off') })
+    expect(onlineState(a.status())).toEqual({ kind: 'signedOut' })
+    expect(server.rows.size).toBe(0)
+  })
+
+  it('a project asking for email confirmation: account made, still signed out, nothing uploaded', async () => {
+    const server = createFakeOnlineServer()
+    server.signUps = 'confirmEmail'
+    const a = await device(server, 'phone', { signedIn: false })
+    expect(await a.online.signUp('z@example.com', 'secret1')).toEqual({ ok: true, confirmEmail: true })
+    expect(a.status().signedIn).toBeNull()
+    expect(server.rows.size).toBe(0)
+  })
+
+  it('signing up never replaces an online save that already exists for that account', async () => {
+    const server = serverAt(7)
+    // The fake keys rows by email: a row for the new account's email made elsewhere (e.g. after a deleted user).
+    server.rows.set('w@example.com', server.rows.get(EMAIL)!)
+    const a = await device(server, 'phone', { signedIn: false })
+    await a.online.signUp('w@example.com', 'secret1')
+    expect(server.rows.get('w@example.com')!.meta.revision).toBe(7)
+    expect(onlineState(a.status())).toMatchObject({ kind: 'conflict', remote: { revision: 7 } })
+    expect(a.status().offer).not.toBeNull()
+  })
+
+  it('sign in with an online save from another device: conflict until the player chooses; each choice ends it', async () => {
+    const server = serverAt(3)
+    const a = await device(server, 'phone', { signedIn: false })
+    await a.online.signIn(EMAIL, 'right password')
+    expect(onlineState(a.status())).toMatchObject({ kind: 'conflict', remote: { revision: 3, device: 'exe' } })
+    // Automatic upload does not overwrite it.
+    a.play()
+    await a.online.autoUpload()
+    expect(server.rows.get(EMAIL)!.meta.revision).toBe(3)
+    expect(onlineState(a.status()).kind).toBe('conflict')
+    // "Keep this device's": the explicit replace.
+    expect(await a.online.uploadNow({ overwriteRevision: 3 })).toEqual({ kind: 'uploaded', revision: 4 })
+    expect(onlineState(a.status())).toMatchObject({ kind: 'synced' })
+
+    // The other way: "Keep online".
+    const b = await device(server, 'exe', { signedIn: false })
+    await b.online.signIn(EMAIL, 'right password')
+    expect(onlineState(b.status()).kind).toBe('conflict')
+    expect(await b.online.downloadNow()).toMatchObject({ kind: 'loaded' })
+    expect(onlineState(b.status())).toMatchObject({ kind: 'synced' })
+  })
+
+  it('signing in where the device already descends from the online save: synced at once', async () => {
+    const server = serverAt(3)
+    const a = await device(server, 'phone', { signedIn: false })
+    await a.setBase(3)
+    await a.online.signIn(EMAIL, 'right password')
+    expect(onlineState(a.status())).toMatchObject({ kind: 'synced' })
+    await a.online.signOut()
+    expect(onlineState(a.status())).toEqual({ kind: 'signedOut' })
+    expect(a.status().conflict).toBeNull()
   })
 })

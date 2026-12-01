@@ -18,12 +18,12 @@ major_version = 17
 [auth]
 enabled = true
 site_url = "http://127.0.0.1:3000"
-# The game has one player: after the owner's account exists, sign-ups stay off (switch them off in the
-# dashboard too: Authentication -> Sign In / Providers -> "Allow new users to sign up").
-enable_signup = false
+# Players make their own account in the app (owner 2026-12-01): sign-ups on, no confirmation email. Keep the
+# dashboard the same: Authentication -> Sign In / Providers -> "Allow new users to sign up" on, "Confirm email" off.
+enable_signup = true
 jwt_expiry = 3600
 enable_refresh_token_rotation = true
 
 [auth.email]
-enable_signup = false
+enable_signup = true
 enable_confirmations = false

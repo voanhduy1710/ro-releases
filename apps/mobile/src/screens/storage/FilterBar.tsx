@@ -21,13 +21,16 @@ interface Props {
   /** Opens the auto-sell rules (Items page only). */
   onAutoSell: () => void
   autoSellCount: number
+  /** Turns "Sell many" (pick rows, sell them at once) on or off (Items page only); left out: no button. */
+  onSellMany?: () => void
+  sellingMany?: boolean
 }
 
 /**
  * Stage 4 Task 8: the bar above the storage list - search (names and card names, waiting 200 ms after typing), the
  * sort and its direction, the type filter, and the way to the auto-sell rules.
  */
-export function FilterBar({ page, onQuery, filter, onFilter, sort, onSort, reversed, onReversed, onAutoSell, autoSellCount }: Props) {
+export function FilterBar({ page, onQuery, filter, onFilter, sort, onSort, reversed, onReversed, onAutoSell, autoSellCount, onSellMany, sellingMany = false }: Props) {
   const [text, setText] = useState('')
   const sent = useRef('')
   useEffect(() => {
@@ -53,7 +56,12 @@ export function FilterBar({ page, onQuery, filter, onFilter, sort, onSort, rever
       </View>
       <Tabs tabs={FILTERS.map(({ key, label }) => ({ key, label }))} activeKey={filter} onSelect={(key) => onFilter(key as StorageFilter)} />
       {page === 'items' ? (
-        <Button label={`Auto-sell rules (${autoSellCount})`} onPress={onAutoSell} style={{ marginBottom: 4 }} testID="open-auto-sell" />
+        <View style={{ flexDirection: 'row', gap: 6, marginBottom: 4 }}>
+          <Button label={`Auto-sell rules (${autoSellCount})`} onPress={onAutoSell} style={{ flex: 1 }} testID="open-auto-sell" />
+          {onSellMany !== undefined ? (
+            <Button label="Sell many" selected={sellingMany} onPress={onSellMany} style={{ flex: 1 }} testID="open-sell-many" />
+          ) : null}
+        </View>
       ) : null}
     </View>
   )

@@ -9,9 +9,11 @@ import type { OnlineMeta } from './sync-decision.ts'
  * - `offline`: no answer at all (no network, a dropped connection, a timeout).
  * - `paused`: the free project is paused (HTTP 540 / 503); it must be resumed in the dashboard.
  * - `expired`: not signed in any more (the session ran out and could not be renewed, or there is none).
+ * - `refused`: the sign-up server said no for a reason the player can fix (email taken, password too short, sign-ups
+ *   off); `message` is the sentence to show.
  * - `other`: anything else; `message` says what.
  */
-export type OnlineErrorKind = 'conflict' | 'older_format' | 'wrongLogin' | 'offline' | 'paused' | 'expired' | 'other'
+export type OnlineErrorKind = 'conflict' | 'older_format' | 'wrongLogin' | 'offline' | 'paused' | 'expired' | 'refused' | 'other'
 
 export type OnlineError = { kind: OnlineErrorKind; message: string }
 
@@ -40,8 +42,21 @@ export type SessionInfo = { email: string; userId: string }
  * The online save service, as the app sees it. The real one is Supabase (`supabase-backend.ts`); tests use
  * `FakeOnlineServer` (`fake-backend.ts`). No call throws: every failure comes back as an `OnlineError`.
  */
+/**
+ * The owner's rates from `public.game_settings` (percent, 100 = the real game) and when they were last changed
+ * (the server's `updated_at` text, kept in the save as `settings.ratesFrom`).
+ */
+export type ServerRates = { expRate: number; dropRate: number; updatedAt: string }
+
+/** A sign-up that worked: signed in at once, or (if the project asks for it) waiting for the email to be confirmed. */
+export type SignUpResult = { kind: 'signedIn'; session: SessionInfo } | { kind: 'confirmEmail' }
+
 export interface OnlineBackend {
   signIn(email: string, password: string): Promise<OnlineResult<SessionInfo>>
+  /** Makes an account with email and password; signs in at once when the project does not ask for a confirmation. */
+  signUp(email: string, password: string): Promise<OnlineResult<SignUpResult>>
+  /** The owner's rates; null when the row is missing. Needs no sign-in. */
+  getRates(): Promise<OnlineResult<ServerRates | null>>
   /** Forgets the session on this device (and tells the server when it can). Never fails. */
   signOut(): Promise<void>
   /** The session kept on this device, if any (read from storage on the first call). */

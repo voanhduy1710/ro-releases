@@ -1,6 +1,6 @@
 import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { onlineSave } from '../../online/app-online.ts'
+import { onlineSave, ratesSync } from '../../online/app-online.ts'
 import { SaveSection } from '../../save/SaveSection.tsx'
 import { Scroller } from '../../ui/Scroller.tsx'
 import { colors } from '../../ui/theme.ts'
@@ -19,7 +19,7 @@ export function MoreScreen() {
         <GameSection />
         <SaveSection />
         <OnlineSaveSection online={onlineSave} />
-        <RatesSection />
+        <RatesSection status={ratesSync.status} />
         <UpdatesSection />
         <DebugSection />
       </Scroller>

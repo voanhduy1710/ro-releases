@@ -227,3 +227,62 @@ describe('online config from app.json extra', () => {
     expect(typeof appJson.expo.extra.supabaseAnonKey).toBe('string')
   })
 })
+
+describe('Supabase adapter: sign-up and the owner rates', () => {
+  it('signs up with GoTrue /signup and is signed in at once when no confirmation is asked', async () => {
+    const { api, calls, store } = backend([{ status: 200, body: tokenAnswer }], null)
+    expect(await api.signUp('owner@example.com', 'secret1')).toEqual({ ok: true, value: { kind: 'signedIn', session: { email: 'owner@example.com', userId: 'user-1' } } })
+    expect(calls[0]).toMatchObject({ url: `${URL_}/auth/v1/signup`, method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${KEY}` }, body: { email: 'owner@example.com', password: 'secret1' } })
+    expect(JSON.parse(store.text!)).toMatchObject({ accessToken: 'access-2', userId: 'user-1' })
+  })
+
+  it('a project that asks for email confirmation: no session, "confirm your email"', async () => {
+    const { api, store } = backend([{ status: 200, body: { id: 'user-9', email: 'new@example.com', confirmation_sent_at: '2026-12-01T00:00:00Z' } }], null)
+    expect(await api.signUp('new@example.com', 'secret1')).toEqual({ ok: true, value: { kind: 'confirmEmail' } })
+    expect(store.text).toBeNull()
+  })
+
+  it('says in plain words why a sign-up was refused', async () => {
+    const cases: [Reply, string][] = [
+      [{ status: 422, body: { code: 422, error_code: 'user_already_exists', msg: 'User already registered' } }, 'already exists'],
+      [{ status: 422, body: { code: 422, error_code: 'weak_password', msg: 'Password should be at least 6 characters.' } }, 'too weak'],
+      [{ status: 400, body: { code: 400, error_code: 'validation_failed', msg: 'Unable to validate email address: invalid format' } }, 'does not look right'],
+      [{ status: 422, body: { code: 422, error_code: 'signup_disabled', msg: 'Signups not allowed for this instance' } }, 'switched off'],
+      [{ status: 429, body: { code: 429, error_code: 'over_request_rate_limit', msg: 'Request rate limit reached' } }, 'Too many tries']
+    ]
+    for (const [reply, words] of cases) {
+      const result = await backend([reply], null).api.signUp('a@example.com', 'secret1')
+      expect(result.ok).toBe(false)
+      if (!result.ok) {
+        expect(result.error.kind).toBe('refused')
+        expect(result.error.message).toContain(words)
+      }
+    }
+    expect(await backend(['network-error'], null).api.signUp('a@example.com', 'secret1')).toMatchObject({ ok: false, error: { kind: 'offline' } })
+    expect(await backend([{ status: 540 }], null).api.signUp('a@example.com', 'secret1')).toMatchObject({ ok: false, error: { kind: 'paused' } })
+  })
+
+  it('an unconfirmed account signing in is told to confirm', async () => {
+    const result = await backend([{ status: 400, body: { error_code: 'email_not_confirmed', msg: 'Email not confirmed' } }], null).api.signIn('a@example.com', 'pw')
+    expect(result).toMatchObject({ ok: false, error: { kind: 'refused', message: expect.stringContaining('Confirm your email') } })
+  })
+
+  it('reads game_settings with a GET and the publishable key only, signed in or not', async () => {
+    const { api, calls } = backend([{ status: 200, body: [{ exp_rate: 300, drop_rate: 150, updated_at: '2026-12-01T09:00:00.123+00:00' }] }], null)
+    expect(await api.getRates()).toEqual({ ok: true, value: { expRate: 300, dropRate: 150, updatedAt: '2026-12-01T09:00:00.123+00:00' } })
+    expect(calls[0]).toMatchObject({
+      url: `${URL_}/rest/v1/game_settings?select=exp_rate,drop_rate,updated_at&id=eq.1`,
+      method: 'GET',
+      headers: { apikey: KEY, Authorization: `Bearer ${KEY}` },
+      body: undefined
+    })
+  })
+
+  it('rates: no row, a broken row, a paused or unreachable server', async () => {
+    expect(await backend([{ status: 200, body: [] }]).api.getRates()).toEqual({ ok: true, value: null })
+    expect(await backend([{ status: 200, body: [{ exp_rate: 'x' }] }]).api.getRates()).toMatchObject({ ok: false, error: { kind: 'other' } })
+    expect(await backend([{ status: 503 }]).api.getRates()).toMatchObject({ ok: false, error: { kind: 'paused' } })
+    expect(await backend(['network-error']).api.getRates()).toMatchObject({ ok: false, error: { kind: 'offline' } })
+    expect(await backend([{ status: 404, body: { message: 'relation does not exist' } }]).api.getRates()).toMatchObject({ ok: false, error: { kind: 'other' } })
+  })
+})

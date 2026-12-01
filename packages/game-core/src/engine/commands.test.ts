@@ -218,6 +218,17 @@ describe('setRates', () => {
     expect(refusal(state, { kind: 'setRates', expRate: -1, dropRate: 100 })).toBe('invalidInput')
     expect(refusal(state, { kind: 'setRates', expRate: 100, dropRate: Number.NaN })).toBe('invalidInput')
   })
+
+  it('keeps where server rates came from, and forgets it when set without a source', () => {
+    const state = createNewGame(1)
+    const from = '2026-12-01T10:00:00.123+00:00'
+    const served = play(state, data, { kind: 'setRates', expRate: 200, dropRate: 150, from })
+    expect(served.settings).toEqual({ expRate: 200, dropRate: 150, debug: false, ratesFrom: from })
+    expect(play(served, data, { kind: 'setRates', expRate: 100, dropRate: 100 }).settings).toEqual({ expRate: 100, dropRate: 100, debug: false })
+    expect(refusal(state, { kind: 'setRates', expRate: 100, dropRate: 100, from: '' })).toBe('invalidInput')
+    expect(refusal(state, { kind: 'setRates', expRate: 100, dropRate: 100, from: 'x'.repeat(65) })).toBe('invalidInput')
+    expect(refusal(state, { kind: 'setRates', expRate: 100, dropRate: 100, from: 5 as unknown as string })).toBe('invalidInput')
+  })
 })
 
 describe('applyCommand', () => {

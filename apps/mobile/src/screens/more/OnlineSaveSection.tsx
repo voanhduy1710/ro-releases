@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import { useStore } from 'zustand'
 import { clockText, madeOn } from '../../online/online-messages.ts'
-import type { OnlineSave } from '../../online/online-save.ts'
+import { onlineState, type OnlineDoing, type OnlineSave, type OnlineState } from '../../online/online-save.ts'
 import type { OnlineMeta } from '../../online/sync-decision.ts'
 import { Button } from '../../ui/Button.tsx'
 import { ListRow } from '../../ui/ListRow.tsx'
@@ -10,17 +10,44 @@ import { Popup } from '../../ui/Popup.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { Window } from '../../ui/Window.tsx'
 import { ConflictDialog } from './ConflictDialog.tsx'
-import { LoginDialog } from './LoginDialog.tsx'
+import { LoginDialog, type LoginMode } from './LoginDialog.tsx'
 
 type Note = { text: string; tone: 'good' | 'bad' }
 
+const DOING: Record<OnlineDoing, string> = {
+  signingIn: 'Signing in…',
+  signingUp: 'Making the account…',
+  signingOut: 'Signing out…',
+  saving: 'Saving online…',
+  loading: 'Loading the online save…'
+}
+
+/** The one line on top: signed out, working, synced at, conflict, not synced yet. */
+export function stateText(state: OnlineState, nowMs: number): { text: string; tone: 'good' | 'bad' | 'muted' } {
+  switch (state.kind) {
+    case 'notSetUp':
+      return { text: 'Online save is not set up in this build.', tone: 'muted' }
+    case 'signedOut':
+      return { text: 'Signed out. The game is saved on this device only.', tone: 'muted' }
+    case 'working':
+      return { text: DOING[state.doing], tone: 'muted' }
+    case 'conflict':
+      return { text: `Conflict: the online save (${madeOn(state.remote, nowMs)}) and this device have both changed. Choose which to keep.`, tone: 'bad' }
+    case 'synced':
+      return { text: `Synced at ${clockText(state.atMs)}.`, tone: 'good' }
+    case 'notSynced':
+      return { text: 'Signed in. Not synced yet.', tone: 'muted' }
+  }
+}
+
 /**
- * More → Online save: sign in and out, "Save online", "Load online", the online save's time and device, and one
- * status line. Every failure is a line here; the game keeps running whatever happens.
+ * More → Online save: make an account or sign in, sign out, "Save online", "Load online", the online save's time
+ * and device, one state line on top and one status line. A conflict is never settled by itself: the player picks
+ * "Keep online" (load it) or "Keep this device's" (replace it). The game keeps running whatever happens.
  */
 export function OnlineSaveSection({ online }: { online: OnlineSave }) {
   const status = useStore(online.status)
-  const [loggingIn, setLoggingIn] = useState(false)
+  const [login, setLogin] = useState<LoginMode | null>(null)
   const [confirmLoad, setConfirmLoad] = useState(false)
   const [overwrite, setOverwrite] = useState<OnlineMeta | null>(null)
   const [note, setNote] = useState<Note | null>(null)
@@ -54,17 +81,31 @@ export function OnlineSaveSection({ online }: { online: OnlineSave }) {
 
   const now = Date.now()
   const remote = status.remote
+  const state = onlineState(status)
+  const headline = stateText(state, now)
   return (
     <Window variant="b" title="Online save">
+      <View testID="online-state" style={{ marginBottom: 6 }}>
+        <Text tone={headline.tone}>{headline.text}</Text>
+      </View>
       {status.signedIn === null ? (
-        <ListRow
-          testID="online-sign-in"
-          title="Sign in"
-          subtitle="One save for the phone and the exe"
-          onPress={() => setLoggingIn(true)}
-          disabled={status.busy}
-          last
-        />
+        <View style={{ gap: 8 }}>
+          <ListRow
+            testID="online-sign-in"
+            title="Sign in"
+            subtitle="One save for the phone and the exe"
+            onPress={() => setLogin('signIn')}
+            disabled={status.busy}
+          />
+          <ListRow
+            testID="online-sign-up"
+            title="Create an account"
+            subtitle="Email and password; your save is seen by you only"
+            onPress={() => setLogin('signUp')}
+            disabled={status.busy}
+            last
+          />
+        </View>
       ) : (
         <View style={{ gap: 8 }}>
           <ListRow
@@ -80,19 +121,41 @@ export function OnlineSaveSection({ online }: { online: OnlineSave }) {
             subtitle={remote === null ? 'None seen yet' : `${madeOn(remote, now)} · ${remote.summary.characters} characters, total level ${remote.summary.totalBaseLevels}`}
             last
           />
-          <Text kind="small" tone="muted">
-            {status.lastUploadAtMs === null ? 'Not uploaded from this device yet.' : `Last upload from this device at ${clockText(status.lastUploadAtMs)}.`} Uploads by
-            itself every 20 minutes and when you leave the app.
-          </Text>
-          {status.autoPaused !== null ? (
-            <View testID="online-paused">
-              <Text tone="bad">{status.autoPaused}</Text>
+          {state.kind === 'conflict' ? (
+            <View testID="online-conflict" style={{ gap: 6 }}>
+              <Text kind="small">
+                Online: {state.remote.summary.characters} characters, total level {state.remote.summary.totalBaseLevels}. Nothing is overwritten until you
+                choose.
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Button variant="b" label="Keep online" onPress={() => setConfirmLoad(true)} disabled={status.busy} style={{ flex: 1 }} testID="online-keep-online" />
+                <Button
+                  variant="b"
+                  label="Keep this device's"
+                  onPress={() => setOverwrite(state.remote)}
+                  disabled={status.busy}
+                  style={{ flex: 1 }}
+                  testID="online-keep-device"
+                />
+              </View>
             </View>
-          ) : null}
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button variant="b" label="Save online" onPress={() => void save()} disabled={status.busy} style={{ flex: 1 }} testID="online-save" />
-            <Button variant="b" label="Load online" onPress={() => setConfirmLoad(true)} disabled={status.busy} style={{ flex: 1 }} testID="online-load" />
-          </View>
+          ) : (
+            <>
+              <Text kind="small" tone="muted">
+                {status.lastUploadAtMs === null ? 'Not uploaded from this device yet.' : `Last upload from this device at ${clockText(status.lastUploadAtMs)}.`} Uploads
+                by itself every 20 minutes and when you leave the app.
+              </Text>
+              {status.autoPaused !== null ? (
+                <View testID="online-paused">
+                  <Text tone="bad">{status.autoPaused}</Text>
+                </View>
+              ) : null}
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Button variant="b" label="Save online" onPress={() => void save()} disabled={status.busy} style={{ flex: 1 }} testID="online-save" />
+                <Button variant="b" label="Load online" onPress={() => setConfirmLoad(true)} disabled={status.busy} style={{ flex: 1 }} testID="online-load" />
+              </View>
+            </>
+          )}
         </View>
       )}
       {status.statusLine !== null ? (
@@ -108,7 +171,7 @@ export function OnlineSaveSection({ online }: { online: OnlineSave }) {
         </View>
       ) : null}
 
-      <LoginDialog visible={loggingIn} online={online} onClose={() => setLoggingIn(false)} />
+      <LoginDialog mode={login} online={online} onClose={() => setLogin(null)} onMode={setLogin} />
       <ConflictDialog
         remote={overwrite}
         nowMs={now}

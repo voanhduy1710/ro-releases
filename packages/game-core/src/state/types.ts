@@ -54,6 +54,12 @@ export type Settings = {
   dropRate: number
   /** Allows the debug commands (set level, give item). */
   debug: boolean
+  /**
+   * Where the two rates came from: the server's `game_settings.updated_at` text when the app last applied the
+   * owner's rates from the online database. Left out when they never came from it (a save from before, or rates
+   * set back to 100/100). Optional; save v4 without it reads as "never".
+   */
+  ratesFrom?: string
 }
 
 export type Account = {

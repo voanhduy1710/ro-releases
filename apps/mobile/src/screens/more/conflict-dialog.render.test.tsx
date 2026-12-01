@@ -77,7 +77,7 @@ describe('Replace dialog (Save online over another device’s save)', () => {
     expect(screen.queryByText('Replace the online save?')).toBeNull()
 
     await act(async () => {
-      fireEvent.click(screen.getByTestId('online-save'))
+      fireEvent.click(screen.getByTestId('online-keep-device'))
     })
     expect(screen.getByText('Replace the online save?')).toBeTruthy()
     await act(async () => {
@@ -88,7 +88,7 @@ describe('Replace dialog (Save online over another device’s save)', () => {
     expect(server.rows.get(EMAIL)!.meta.device).toBe('exe')
 
     await act(async () => {
-      fireEvent.click(screen.getByTestId('online-save'))
+      fireEvent.click(screen.getByTestId('online-keep-device'))
     })
     await act(async () => {
       fireEvent.click(screen.getByText('Replace'))

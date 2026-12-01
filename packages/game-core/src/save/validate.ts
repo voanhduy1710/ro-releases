@@ -134,6 +134,7 @@ export function shapeProblem(save: unknown): string | null {
     fields(save, '', TOP) ??
     fields(get(save, 'nextIds'), 'nextIds', NEXT_IDS) ??
     fields(get(save, 'settings'), 'settings', SETTINGS) ??
+    ratesFromProblem(get(get(save, 'settings'), 'ratesFrom')) ??
     fields(get(save, 'account'), 'account', ACCOUNT) ??
     fields(get(get(save, 'account'), 'storage'), 'account.storage', STORAGE) ??
     autoSellRulesProblem(get(get(save, 'account'), 'autoSellRules'), 'account.autoSellRules') ??
@@ -142,6 +143,11 @@ export function shapeProblem(save: unknown): string | null {
     companionsProblem(save) ??
     bossTimersProblem(get(save, 'bosses'), 'bosses')
   )
+}
+
+/** `Settings.ratesFrom` (2026-12-01): left out, or 1 to 64 characters (the server's `updated_at`). */
+function ratesFromProblem(value: unknown): string | null {
+  return value === undefined || (typeof value === 'string' && value.length >= 1 && value.length <= 64) ? null : 'settings.ratesFrom: expected text of 1 to 64 characters'
 }
 
 function characterProblem(character: unknown, path: string, id: string): string | null {
