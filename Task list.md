@@ -1,5 +1,14 @@
 # Task list
 
+## 2026-12-01 — catch-up speed regression and leftover review lows (Codex worker)
+
+- Bisect 8 h catch-up from last passing commit to main, three timings per step; CPU profile and root cause with numbers.
+- Fix at the root with byte-identical outcomes; keep budget 1200 ms, rateReuseGrowth, MAX_MEASURES, rules, save v4 and pins unchanged; before/after medians.
+- Check L3 target/selectedSkillId, L6 editor reset/JobChangeCard, L10 skillup_limit text, L11 nested button; each open safe fix in its own commit.
+- Check L13 per-caster failures, L14 gemstone suggestion; L7 bag-scale/wipe-cut only with unchanged drift limits; skip L2 and R4.
+- Typecheck, reference tests (4 workers), pnpm bench; web screenshots codex-lows-*.png for UI changes, stop server; report commits and remaining limits, no merge/push.
+
+
 ## 2026-12-01 — finish and publish RO Idle v0.2.1 (Claude worker, taking over from Codex)
 
 - ✅ Merge main 0a4a564 (online save live, rates 5x/5x), keep both sides of Task list.md; pnpm install — 7aa527f; only Task list.md conflicted; lockfile unchanged
