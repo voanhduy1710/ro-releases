@@ -14,6 +14,8 @@ import { chargeRoute } from './trips.ts'
 import { writeBackPlayers } from './write-back.ts'
 import { loseFightOnChange } from '../account/party-admin.ts'
 import { withoutRatesForNewMap } from '../background/rates.ts'
+import { cityAccessProblem } from '../world/city-access.ts'
+import { cityRoute } from '../party/city-travel.ts'
 
 /** The commands that send a party somewhere. */
 
@@ -93,10 +95,9 @@ export function setPartyMap(state: GameState, data: GameData, command: Extract<C
 /**
  * The city list (owner's start of the game, 2026-11-30, point 8): sends a party to a town, where it stays and which
  * becomes its town. It goes by the travel rules of `setPartyMap` (design 6.5): the shortest route, 2 minutes a map,
- * with Kafra teleports when the party uses them and the purse pays (each member pays); a fight in progress is lost
- * as for any send (owner decision O2). Refused with `unknownParty`, `rule: emptyParty`, `unknownMap`, `rule:
- * notATown`, and `noRoute` (the island towns: no ship is in the reference's warps). Naming the town the party
- * already stays in, or is already going to, changes nothing.
+ * with Kafra teleports when the party uses them and the purse pays (each member pays). Owner 2026-12-01: town-only,
+ * never cuts a fight; the five islands have direct city-list links (city-travel.ts). Naming the town the party
+ * already stays in changes nothing.
  */
 export function sendPartyToTown(state: GameState, data: GameData, command: Extract<Command, { kind: 'sendPartyToTown' }>): CommandResult {
   const partyId = command.partyId
@@ -108,24 +109,24 @@ export function sendPartyToTown(state: GameState, data: GameData, command: Extra
   const town: unknown = command.town
   if (typeof town !== 'string' || data.map(town) === undefined) return refuse(state, { kind: 'unknownMap', map: String(town), message: `There is no map ${String(town)}.` })
   if (!isTown(data, town)) return refuse(state, { kind: 'rule', rule: 'notATown', message: `${town} is not a town.` })
+  const blocked = cityAccessProblem(data, sentParty)
+  if (blocked !== null) return refuse(state, { kind: 'rule', rule: 'townOnly', message: blocked })
   const here = placeOf(sentParty, state.clockMs)
   const staying = sentParty.targetMap === null && sentParty.town === town
   const goingThere = sentParty.activity.kind === 'travelling' && sentParty.activity.to === 'town'
   if (staying && (goingThere || (sentParty.activity.kind !== 'travelling' && sentParty.location === town))) return { state, error: null }
-  if (routeForParty(state, data, sentParty, here, town) === null) {
+  if (cityRoute(state, data, sentParty, here, town) === null) {
     return refuse(state, { kind: 'noRoute', from: here, map: town, message: `No route leads from ${here} to ${town}.` })
   }
 
   const draft = openDraft(state)
-  const party = loseFightOnChange(draft, data, sentParty)
-  if (party.encounter !== null) writeBackPlayers(draft, party.encounter)
-  // A lost fight put the party in its old town; it sets out from there.
-  const from = party === sentParty ? here : party.location
+  const party = sentParty
+  const from = here
   let activity: PartyActivity
   if (from === town) {
     activity = party.activity.kind === 'restocking' ? party.activity : served(draft.state)
   } else {
-    const plan = routeForParty(draft.state, data, party, from, town)
+    const plan = cityRoute(draft.state, data, party, from, town)
     if (plan === null) return refuse(state, { kind: 'noRoute', from, map: town, message: `No route leads from ${from} to ${town}.` })
     chargeRoute(draft, plan)
     activity = travelling(plan.route, 'town', state.clockMs)
@@ -137,14 +138,13 @@ export function sendPartyToTown(state: GameState, data: GameData, command: Extra
 /**
  * Puts a party in a town at once, as an NPC's warp does (Hanson at the end of the training grounds,
  * npc/pre-re/jobs/novice/novice.txt:3376-3728): no travel time, nothing to pay. The town becomes its town, it has no
- * map to farm and is served there (healed and restocked). A fight in progress is lost as for any send (owner
- * decision O2). Nothing changes for a party already standing idle in that town.
+ * map to farm and is served there (healed and restocked). The caller checks cityAccessProblem first: this action
+ * cannot interrupt a fight (owner 2026-12-01). Nothing changes for a party already standing idle in that town.
  */
 export function warpPartyToTown(draft: Draft, data: GameData, sentParty: Party, town: string): void {
   const standing = sentParty.activity.kind === 'idle' || sentParty.activity.kind === 'restocking' || sentParty.activity.kind === 'held'
   if (sentParty.targetMap === null && sentParty.town === town && sentParty.location === town && standing) return
-  const party = loseFightOnChange(draft, data, sentParty)
-  if (party.encounter !== null) writeBackPlayers(draft, party.encounter)
+  const party = sentParty
   const activity = party.activity.kind === 'restocking' && party.location === town ? party.activity : served(draft.state)
   putParty(draft, { ...withoutRatesForNewMap(party), targetMap: null, town, location: town, activity, encounter: null })
 }

@@ -21,7 +21,7 @@ import { jobGuild, jobsWithGuild } from './job-guilds.ts'
 const data = loadTestData()
 
 /** Owner's start of the game (2026-11-30): a new character as the app makes it. */
-const NEW: Command = { kind: 'createCharacter', name: 'Fresh', gender: 'Male', hair: { style: 1, color: 0 }, buildPlan: 'swordman', start: 'trainingGround' }
+const NEW: Command = { kind: 'createCharacter', name: 'Fresh', gender: 'Male', hair: { style: 1, color: 0 }, startingStats: { str: 9, agi: 9, vit: 1, int: 1, dex: 9, luk: 1 }, buildPlan: 'swordman', start: 'trainingGround' }
 
 /** The same without `start`: the old start in Prontera. */
 const OLD_START: Command = { kind: 'createCharacter', name: 'Fresh', gender: 'Male', hair: { style: 1, color: 0 }, buildPlan: 'swordman' }
@@ -114,7 +114,7 @@ describe('chooseJob (point 6)', () => {
     expect(refusal(state, { kind: 'chooseJob', characterId: 'c1', toJob: 'Knight' })).toMatchObject({ kind: 'rule', rule: 'wrongJob' })
     expect(refusal(state, { kind: 'chooseJob', characterId: 'c1', toJob: 'Bogus' })).toMatchObject({ kind: 'unknownJob' })
     expect(refusal(state, { kind: 'chooseJob', characterId: 'c9', toJob: 'Mage' })).toMatchObject({ kind: 'unknownCharacter' })
-    const archer = play(debugGame(), data, { ...NEW, gender: 'Female' }, { kind: 'debugSetLevel', characterId: 'c1', baseLevel: 50, jobLevel: 40, job: 'Archer' })
+    const archer = play(debugGame(), data, { ...OLD_START, gender: 'Female' }, { kind: 'debugSetLevel', characterId: 'c1', baseLevel: 50, jobLevel: 40, job: 'Archer' })
     expect(refusal(archer, { kind: 'chooseJob', characterId: 'c1', toJob: 'Bard' })).toMatchObject({ kind: 'rule', rule: 'wrongGender' })
     expect(play(archer, data, { kind: 'chooseJob', characterId: 'c1', toJob: 'Dancer' }).parties.p1?.town).toBe('comodo')
   })
@@ -127,13 +127,15 @@ describe('chooseJob (point 6)', () => {
     expect(applyCommand(cleared, data, { kind: 'chooseJob', characterId: 'c1', toJob: null }).state).toBe(cleared)
   })
 
-  it('clears the goal when the job change it led to is done (Swordman: no item, the course is the wait)', () => {
+  it('takes the training drops, leaves the party, and clears the goal when the job change completes', () => {
     let state = play(debugGame(), data, NEW, { kind: 'debugSetLevel', characterId: 'c1', baseLevel: 12, jobLevel: 10 })
     for (let at = 0; at < 9; at++) state = play(state, data, { kind: 'learnSkill', characterId: 'c1', skillId: 1 })
     state = play(state, data, { kind: 'chooseJob', characterId: 'c1', toJob: 'Swordman' })
     const row = jobChangeTable(data).find((candidate) => candidate.toJob === 'Swordman')
-    expect(row?.items).toEqual([])
+    for (const item of row!.items) state = play(state, data, { kind: 'debugGiveItem', itemId: item.itemId, amount: item.amount })
     state = play(state, data, { kind: 'startJobChange', characterId: 'c1', toJob: 'Swordman' })
+    expect(state.characters.c1?.partyId).toBeNull()
+    for (const item of row!.items) expect(state.account.storage.stacks[item.itemId] ?? 0).toBe(0)
     expect(refusal(state, { kind: 'chooseJob', characterId: 'c1', toJob: 'Mage' })).toMatchObject({ kind: 'alreadyChanging' })
     state = advance(state, data, row!.waitMs + 1).state
     const done = characterIn(state, 'c1')
@@ -143,14 +145,25 @@ describe('chooseJob (point 6)', () => {
 })
 
 describe('reference items only (point 7)', () => {
-  it('asks no invented item: every row is the reference', () => {
-    for (const row of jobChangeTable(data)) expect(row.source, row.toJob).toBe('reference')
-    for (const job of ['Swordman', 'Acolyte', 'Priest', 'Assassin']) expect(jobChangeTable(data).find((row) => row.toJob === job)?.items).toEqual([])
+  it('asks the four owner-selected lists of 20 simple items, all dropped by the actual training spawns', () => {
+    const changed = ['Swordman', 'Acolyte', 'Priest', 'Assassin']
+    const drops = new Set(data.spawnsOn(TRAINING_GROUND.map).flatMap((spawn) => data.mob(spawn.mobId)?.drops.filter((drop) => drop.rate > 0).map((drop) => drop.itemId) ?? []))
+    for (const row of jobChangeTable(data)) {
+      expect(row.source, row.toJob).toBe(changed.includes(row.toJob) ? 'chosen' : 'reference')
+      if (!changed.includes(row.toJob)) continue
+      expect(row.items.length).toBeGreaterThanOrEqual(2)
+      expect(row.items.length).toBeLessThanOrEqual(3)
+      for (const item of row.items) {
+        expect(item.amount).toBe(20)
+        expect(drops.has(item.itemId)).toBe(true)
+      }
+    }
   })
 
   it('says where to farm a hand-in item, best chance per monster first, only maps the party can reach', () => {
     const jellopy = data.itemByName('Jellopy')!.id
     const everywhere = farmSpots(data, jellopy, undefined, 400)
+    expect(farmSpots(data, jellopy, TRAINING_GROUND.map)[0]?.map).toBe(TRAINING_GROUND.map)
     expect(everywhere.length).toBeGreaterThan(3)
     for (let at = 1; at < everywhere.length; at++) expect(everywhere[at - 1]!.perTenThousand).toBeGreaterThanOrEqual(everywhere[at]!.perTenThousand)
     for (const spot of everywhere) expect(Number.isInteger(spot.perTenThousand)).toBe(true)
@@ -165,8 +178,8 @@ describe('reference items only (point 7)', () => {
 })
 
 describe('sendPartyToTown: the city list (point 8)', () => {
-  it('walks a party out of the training grounds to Geffen by the travel rules, where it stays', () => {
-    const state = fresh()
+  it('walks a party from town to Geffen by the travel rules, where it stays', () => {
+    const state = play(createNewGame(1), data, OLD_START)
     const sent = play(state, data, { kind: 'sendPartyToTown', partyId: 'p1', town: 'geffen' })
     const party = sent.parties.p1!
     expect(party).toMatchObject({ targetMap: null, town: 'geffen', activity: { kind: 'travelling', to: 'town' } })
@@ -187,10 +200,10 @@ describe('sendPartyToTown: the city list (point 8)', () => {
     expect(state.account.zeny).toBeLessThan(100_000)
   })
 
-  it('refuses what is not a town and the island towns no warp of the reference reaches', () => {
+  it('refuses non-towns, unknown destinations and city travel from the training grounds', () => {
     const state = fresh()
     expect(refusal(state, { kind: 'sendPartyToTown', partyId: 'p1', town: 'prt_fild08' })).toMatchObject({ kind: 'rule', rule: 'notATown' })
-    expect(refusal(state, { kind: 'sendPartyToTown', partyId: 'p1', town: 'louyang' })).toMatchObject({ kind: 'noRoute' })
+    expect(refusal(state, { kind: 'sendPartyToTown', partyId: 'p1', town: 'louyang' })).toMatchObject({ kind: 'rule', rule: 'townOnly' })
     expect(refusal(state, { kind: 'sendPartyToTown', partyId: 'p9', town: 'geffen' })).toMatchObject({ kind: 'unknownParty' })
     expect(refusal(state, { kind: 'sendPartyToTown', partyId: 'p1', town: 'nowhere' })).toMatchObject({ kind: 'unknownMap' })
   })

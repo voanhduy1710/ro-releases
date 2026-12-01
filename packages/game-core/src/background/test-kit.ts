@@ -6,12 +6,12 @@ import type { GameState, SkillRule } from '../state/types.ts'
 /** For tests only: helpers for background parties (stage 4 Task 6). */
 
 /**
- * A level 1 Novice whose 48 points went by the Swordman build plan preset (a Novice with its points unspent is too
+ * A level 1 Novice whose 48 points were assigned by hand, with a Swordman plan for later (unspent points are too
  * weak to farm even `prt_fild08` since monsters join fights), standing on `map` looking for its first monster.
  */
 export function plannedNovice(data: GameData, map: string, seed = 1): GameState {
   let state = debugGame(seed)
-  state = play(state, data, { kind: 'createCharacter', name: 'Novice', gender: 'Male', hair: { style: 1, color: 1 }, buildPlan: 'swordman' })
+  state = play(state, data, { kind: 'createCharacter', name: 'Novice', gender: 'Male', hair: { style: 1, color: 1 }, startingStats: { str: 13, agi: 1, vit: 10, int: 1, dex: 3, luk: 1 }, buildPlan: 'swordman' })
   return farmAt(state, data, map)
 }
 

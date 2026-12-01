@@ -1,4 +1,4 @@
-import type { Stat } from '@ro-idle/game-data'
+import type { Stat, Stats } from '@ro-idle/game-data'
 import type { BuildPlanPresetId } from '../character/build-plan-presets.ts'
 import type { GameEvent } from '../fight/events.ts'
 import type { CompanionCommand } from '../companions/command-types.ts'
@@ -18,12 +18,14 @@ export type Command =
       name: string
       gender: Character['gender']
       hair: Character['hair']
+      /** Owner 2026-12-01: six manual stats, costing exactly the 48 starting points. Omitted: legacy all-1 start. */
+      startingStats?: Stats
       /**
        * The build plan the character starts with: a preset's id (`build-plan-presets.ts`) or a plan of its own.
        * Per owner decision of 2026-11-23 the creation screen will always send one; when left out the character starts
        * with an empty plan as before, so existing saves, tests and the current creation screen keep working. An
        * unknown preset or a malformed plan refuses the whole command (`invalidInput`, field `buildPlan`). The 48
-       * starting points are spent by the plan at once.
+       * starting points are allocated by hand; the plan spends points earned later.
        */
       buildPlan?: BuildPlanPresetId | BuildPlan
       /**

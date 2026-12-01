@@ -2,6 +2,7 @@ import type { GameData } from '../data/game-data.ts'
 import { effectiveCount } from '../world/crowding.ts'
 import { shortestRoute } from '../world/map-graph.ts'
 import { farmableMaps, towns, townShops } from '../world/town.ts'
+import { TRAINING_GROUND } from '../world/training-ground.ts'
 
 /**
  * Where to get a job change item (owner's start of the game, 2026-11-30, point 7): the maps whose monsters drop it,
@@ -55,11 +56,16 @@ function allSpots(data: GameData, itemId: number): readonly FarmSpot[] {
 
 /**
  * The best maps to farm an item, at most `limit`. With `from`, only maps a party standing there can reach (the
- * training grounds are left behind for good, as in RO).
+ * training grounds are left behind for good, as in RO). While still there, its drops are shown first so the player
+ * can collect the owner-selected hand-ins before choosing a guild and leaving.
  */
 export function farmSpots(data: GameData, itemId: number, from?: string, limit = 3): FarmSpot[] {
   const found: FarmSpot[] = []
-  for (const spot of allSpots(data, itemId)) {
+  const spots = allSpots(data, itemId)
+  const ordered = from?.startsWith('new_1-') === true
+    ? [...spots.filter((spot) => spot.map === TRAINING_GROUND.map), ...spots.filter((spot) => spot.map !== TRAINING_GROUND.map)]
+    : spots
+  for (const spot of ordered) {
     if (found.length >= limit) break
     if (from !== undefined && from !== spot.map && shortestRoute(data, from, spot.map) === null) continue
     found.push(spot)
