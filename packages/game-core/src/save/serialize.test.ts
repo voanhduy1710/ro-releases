@@ -247,6 +247,14 @@ describe('save: migration of an old save', () => {
     expect(parseSave(saveTextOf(version0))).toEqual({ error: 'invalid', detail: expect.stringMatching(/no migration from version 0/) })
   })
 
+  it('reads a v4 save without settings.ratesFrom (never got server rates) and keeps one that has it', () => {
+    expect(stateOf(serializeSave(current)).settings).toEqual({ expRate: 300, dropRate: 200, debug: false })
+    const served = play(current, data, { kind: 'setRates', expRate: 400, dropRate: 100, from: '2026-12-01T10:00:00Z' })
+    expect(stateOf(serializeSave(served))).toStrictEqual(served)
+    const bad = { ...served, settings: { ...served.settings, ratesFrom: 7 } }
+    expect(parseSave(saveTextOf(bad))).toEqual({ error: 'invalid', detail: expect.stringContaining('settings.ratesFrom') })
+  })
+
   it('checks the shape after migrating, so a bad migration cannot hand out a broken state', () => {
     const forgetful: Migrations = { 0: (old) => old, 1: (old) => old, 2: (old) => old, 3: (old) => old }
     expect(parseSave(saveTextOf(version0), forgetful)).toEqual({ error: 'invalid', detail: expect.stringContaining('bosses') })

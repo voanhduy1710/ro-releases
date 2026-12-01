@@ -144,16 +144,17 @@ export function createSupabaseBackend(deps: SupabaseBackendDeps): OnlineBackend 
   }
 
   /** One request. Resolves with the status and the parsed body, or with `offline` when no answer came. */
-  async function request(path: string, init: { body: unknown; token?: string }): Promise<OnlineResult<Answer>> {
+  async function request(path: string, init: { body?: unknown; token?: string; method?: 'GET' | 'POST' }): Promise<OnlineResult<Answer>> {
     const controller = typeof AbortController === 'function' ? new AbortController() : null
     const timer = controller === null ? null : setTimeout(() => controller.abort(), timeoutMs)
     try {
-      const headers: Record<string, string> = { apikey: deps.anonKey, 'Content-Type': 'application/json', Accept: 'application/json' }
+      const headers: Record<string, string> = { apikey: deps.anonKey, Accept: 'application/json' }
+      if (init.method !== 'GET') headers['Content-Type'] = 'application/json'
       headers.Authorization = `Bearer ${init.token ?? deps.anonKey}`
       const response = await deps.fetch(`${base}${path}`, {
-        method: 'POST',
+        method: init.method ?? 'POST',
         headers,
-        body: JSON.stringify(init.body),
+        ...(init.method !== 'GET' && { body: JSON.stringify(init.body ?? {}) }),
         ...(controller !== null && { signal: controller.signal })
       })
       const text = await response.text()
@@ -258,7 +259,56 @@ export function createSupabaseBackend(deps: SupabaseBackendDeps): OnlineBackend 
       if (isPaused(status)) return err('paused', describe(answer.value))
       const code = textField(body, 'error_code') ?? textField(body, 'code') ?? textField(body, 'error')
       if (status === 400 && (code === 'invalid_grant' || code === 'invalid_credentials')) return err('wrongLogin', describe(answer.value))
+      if (code === 'email_not_confirmed') return err('refused', 'Confirm your email first: open the link in the email the game sent you.')
+      if (status === 429) return err('refused', 'Too many tries. Wait a few minutes and try again.')
       return err('other', describe(answer.value))
+    },
+
+    async signUp(email, password) {
+      const answer = await request('/auth/v1/signup', { body: { email, password } })
+      if (!answer.ok) return answer
+      const { status, body } = answer.value
+      if (status === 200 || status === 201) {
+        // Confirmation off: the answer is a session. Confirmation on: only the user, and an email was sent.
+        if (textField(body, 'access_token') === null) return { ok: true, value: { kind: 'confirmEmail' } }
+        const session = sessionFrom(body, email, null)
+        if (session === null) return err('other', 'the sign-up server gave an answer this app does not understand')
+        await keep(session)
+        return { ok: true, value: { kind: 'signedIn', session: { email: session.email, userId: session.userId } } }
+      }
+      if (isPaused(status)) return err('paused', describe(answer.value))
+      const code = textField(body, 'error_code') ?? textField(body, 'code') ?? ''
+      const words = (textField(body, 'msg') ?? textField(body, 'message') ?? textField(body, 'error_description') ?? '').toLowerCase()
+      if (code === 'user_already_exists' || code === 'email_exists' || words.includes('already registered')) {
+        return err('refused', 'An account with this email already exists. Sign in instead.')
+      }
+      if (code === 'weak_password' || words.includes('password should')) {
+        return err('refused', 'The password is too weak: use at least 6 characters.')
+      }
+      if (code === 'email_address_invalid' || code === 'validation_failed' || words.includes('invalid format')) {
+        return err('refused', 'That email address does not look right.')
+      }
+      if (code === 'signup_disabled' || code === 'email_provider_disabled' || words.includes('signups not allowed')) {
+        return err('refused', 'New accounts are switched off on the server. Ask the game owner.')
+      }
+      if (status === 429) return err('refused', 'Too many tries. Wait a few minutes and try again.')
+      return err('other', describe(answer.value))
+    },
+
+    async getRates() {
+      // Public: read with the publishable key, signed in or not (RLS lets anon and authenticated select).
+      const answer = await request('/rest/v1/game_settings?select=exp_rate,drop_rate,updated_at&id=eq.1', { method: 'GET' })
+      if (!answer.ok) return answer
+      const { status, body } = answer.value
+      if (isPaused(status)) return err('paused', describe(answer.value))
+      if (status < 200 || status >= 300) return err('other', describe(answer.value))
+      if (!Array.isArray(body)) return err('other', 'the server gave an answer this app does not understand')
+      if (body.length === 0) return { ok: true, value: null }
+      const expRate = num(field(body[0], 'exp_rate'))
+      const dropRate = num(field(body[0], 'drop_rate'))
+      const updatedAt = textField(body[0], 'updated_at')
+      if (expRate === null || dropRate === null || updatedAt === null) return err('other', 'the rates row lacks a field')
+      return { ok: true, value: { expRate, dropRate, updatedAt } }
     },
 
     async signOut() {

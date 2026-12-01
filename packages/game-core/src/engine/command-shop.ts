@@ -104,6 +104,63 @@ export function sell(state: GameState, data: GameData, command: Of<'sell'>): Com
   return { state: draft.state, error: null }
 }
 
+/**
+ * Sells many stacks and pieces in one go, all or nothing (`sellMany`). Each line passes the same checks as `sell`;
+ * a refined or carded piece also needs `refinedOrCarded`. The zeny is the sum of what each `sell` would pay.
+ */
+export function sellMany(state: GameState, data: GameData, command: Of<'sellMany'>): CommandResult {
+  const { stacks, pieceIds } = command
+  if (!Array.isArray(stacks) || !Array.isArray(pieceIds)) return invalid(state, 'stacks', 'A sale lists stacks and pieces.')
+  if (stacks.length + pieceIds.length === 0) return invalid(state, 'stacks', 'Nothing to sell.')
+  if (stacks.length + pieceIds.length > tuning.maxSellManyLines) return invalid(state, 'stacks', `One sale has at most ${tuning.maxSellManyLines} lines.`)
+  const storage = state.account.storage
+  let zeny = 0
+  const seenItems = new Set<number>()
+  for (const line of stacks) {
+    const item = typeof line === 'object' && line !== null ? itemOf(data, line.itemId) : undefined
+    if (item === undefined) return unknownItem(state, typeof line === 'object' && line !== null ? line.itemId : line)
+    if (seenItems.has(item.id)) return invalid(state, 'stacks', `${item.name} is listed twice.`)
+    seenItems.add(item.id)
+    if (!isWhole(line.amount, 1, Number.MAX_SAFE_INTEGER)) return invalid(state, 'amount', 'The amount must be 1 or more.')
+    const stored = Object.hasOwn(storage.stacks, item.id) ? (storage.stacks[item.id] ?? 0) : 0
+    if (line.amount > stored) {
+      return refuse(state, { kind: 'notEnoughInStorage', itemId: item.id, have: stored, message: `The storage holds only ${stored} ${item.name}.` })
+    }
+    if (!item.trade.canSell) return ruleRefusal(state, { kind: 'cannotSell', message: `No NPC buys ${item.name}.` })
+    zeny += priceToSell(state, data, item.id) * line.amount
+  }
+  const worn = new Map<string, { id: string; name: string }>()
+  for (const character of Object.values(state.characters)) {
+    for (const pieceId of Object.values(character.equipment)) if (pieceId !== undefined) worn.set(pieceId, character)
+  }
+  const seenPieces = new Set<string>()
+  for (const pieceId of pieceIds) {
+    const piece = typeof pieceId === 'string' && Object.hasOwn(storage.pieces, pieceId) ? storage.pieces[pieceId] : undefined
+    if (piece === undefined) {
+      return refuse(state, { kind: 'notInStorage', pieceId: String(pieceId), message: `Piece ${String(pieceId)} is not in the storage.` })
+    }
+    if (seenPieces.has(piece.id)) return invalid(state, 'pieceIds', `Piece ${piece.id} is listed twice.`)
+    seenPieces.add(piece.id)
+    const item = data.item(piece.itemId)
+    if (item === undefined) return unknownItem(state, piece.itemId)
+    const wearer = worn.get(piece.id)
+    if (wearer !== undefined) {
+      return refuse(state, { kind: 'pieceWorn', pieceId: piece.id, characterId: wearer.id, message: `${wearer.name} is wearing that ${item.name}.` })
+    }
+    if ((piece.refine > 0 || piece.cards.length > 0) && command.refinedOrCarded !== true) {
+      return invalid(state, 'pieceIds', `The ${piece.refine > 0 ? `+${piece.refine} ` : ''}${item.name} is refined or carded: tick "Sell refined and carded gear too" first.`)
+    }
+    if (!item.trade.canSell) return ruleRefusal(state, { kind: 'cannotSell', message: `No NPC buys ${item.name}.` })
+    zeny += priceToSell(state, data, item.id)
+  }
+
+  const draft = openDraft(state)
+  for (const line of stacks) changeStack(draft, line.itemId, -line.amount)
+  for (const pieceId of pieceIds) removePiece(draft, pieceId)
+  giveZeny(draft, zeny)
+  return { state: draft.state, error: null }
+}
+
 /** Debug only: zeny into the purse. */
 export function debugGiveZeny(state: GameState, command: Of<'debugGiveZeny'>): CommandResult {
   if (!state.settings.debug) return refuse(state, { kind: 'debugOff', message: 'Debug commands are switched off.' })

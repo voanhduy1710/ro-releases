@@ -2,7 +2,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Command } from '@ro-idle/game-core'
-import type { StoreApi } from 'zustand/vanilla'
+import { createStore, type StoreApi } from 'zustand/vanilla'
+import type { RatesStatus } from '../online/rates-sync.ts'
 import type { GameStore } from '../store/game-store.ts'
 
 const runtime = vi.hoisted(() => ({ store: null as StoreApi<GameStore> | null, commands: [] as Command[] }))
@@ -165,11 +166,17 @@ describe('rendered screens dispatch to the real store', () => {
     expect(rows.length).toBeGreaterThan(0)
     expect(rows.length).toBeLessThan(40)
   })
-  it('uses positive rate controls with one real setRates command', () => {
-    render(<RatesSection />)
-    fireEvent.click(screen.getByTestId('Exp-more'))
-    expect(runtime.commands).toEqual([{ kind: 'setRates', expRate: 150, dropRate: 100 }])
-    expect(runtime.store!.getState().state.settings.expRate).toBe(150)
+  it('shows the rates read-only: no buttons, no field, no command', () => {
+    runtime.store!.getState().dispatch({ kind: 'setRates', expRate: 250, dropRate: 100, from: '2026-12-01T09:05:00Z' })
+    runtime.commands.length = 0
+    const status = createStore<RatesStatus>()(() => ({ readAtMs: Date.now(), problem: null }))
+    render(<RatesSection status={status} />)
+    expect(screen.getByTestId('rate-Exp').textContent).toContain('×2.5')
+    expect(screen.getByTestId('rate-Drops').textContent).toContain('×1')
+    expect(screen.getByTestId('rates-note').textContent).toContain('Set by the game owner')
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
     expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByText(/Raising it makes the idle game faster/)).toBeNull()
+    expect(runtime.commands).toEqual([])
   })
 })
