@@ -1,0 +1,99 @@
+import type { Command } from '@ro-idle/game-core'
+import type { StorageRow } from './storage-rows.ts'
+
+/**
+ * Selling many things at once from the Storage tab (owner 2026-12-01): pick rows, or pick everything the filter and
+ * search show (optionally up to a price each), see the total, confirm once, and one `sellMany` sells it all.
+ * Owner's safety rules: worn gear is never sold; refined or carded gear only with the extra tick.
+ */
+
+/** Why a row cannot be part of a sale now. */
+export type SellBlock = 'worn' | 'notBought' | 'special'
+
+/** Refined or carded: worth more than an NPC pays, so it needs the extra tick. */
+export const isSpecial = (row: StorageRow): boolean => row.pieceId !== undefined && (row.refine > 0 || row.cards.length > 0)
+
+export function sellBlock(row: StorageRow, refinedOrCarded: boolean): SellBlock | null {
+  if (row.worn) return 'worn'
+  if (row.sellEach <= 0) return 'notBought'
+  if (isSpecial(row) && !refinedOrCarded) return 'special'
+  return null
+}
+
+export interface SellPlan {
+  stacks: { itemId: number; amount: number }[]
+  pieceIds: string[]
+  /** Items sold: every item of each stack, plus one per piece. */
+  items: number
+  zeny: number
+  /** Selected rows left out, by why. */
+  skipped: Record<SellBlock, number>
+}
+
+/** What a sale of the `selected` rows would sell and pay. Rows that cannot be sold are counted, not sold. */
+export function sellPlan(rows: readonly StorageRow[], selected: ReadonlySet<string>, refinedOrCarded: boolean): SellPlan {
+  const plan: SellPlan = { stacks: [], pieceIds: [], items: 0, zeny: 0, skipped: { worn: 0, notBought: 0, special: 0 } }
+  for (const row of rows) {
+    if (!selected.has(row.key)) continue
+    const block = sellBlock(row, refinedOrCarded)
+    if (block !== null) {
+      plan.skipped[block] += 1
+      continue
+    }
+    if (row.pieceId === undefined) plan.stacks.push({ itemId: row.itemId, amount: row.amount })
+    else plan.pieceIds.push(row.pieceId)
+    plan.items += row.amount
+    plan.zeny += row.sellEach * row.amount
+  }
+  return plan
+}
+
+/** The one command for a plan; null when it sells nothing. */
+export function sellManyCommand(plan: SellPlan, refinedOrCarded: boolean): Command | null {
+  if (plan.stacks.length + plan.pieceIds.length === 0) return null
+  return { kind: 'sellMany', stacks: plan.stacks, pieceIds: plan.pieceIds, ...(refinedOrCarded && { refinedOrCarded: true }) }
+}
+
+/**
+ * The keys of every row that could be sold now and pays at most `maxEach` zeny each (null: any price): the "Select
+ * all" of the rows the filter and search show. Worn and unbought rows are never picked; refined or carded ones only
+ * with the tick.
+ */
+export function pickKeys(rows: readonly StorageRow[], maxEach: number | null, refinedOrCarded: boolean): string[] {
+  return rows.filter((row) => sellBlock(row, refinedOrCarded) === null && (maxEach === null || row.sellEach <= maxEach)).map((row) => row.key)
+}
+
+/** "Up to … z each": empty is no limit; otherwise a whole number of 0 or more, else undefined (not acceptable). */
+export function parseMaxEach(text: string): number | null | undefined {
+  const trimmed = text.trim().replace(/[,z]/g, '')
+  if (trimmed === '') return null
+  return /^\d{1,12}$/.test(trimmed) ? Number(trimmed) : undefined
+}
+
+const count = (n: number, one: string, many: string): string => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
+
+/** The confirm text: what goes, for how much, and what was left out and why. */
+export function planText(plan: SellPlan): string {
+  const parts: string[] = []
+  if (plan.stacks.length > 0) parts.push(count(plan.stacks.length, 'stack', 'stacks'))
+  if (plan.pieceIds.length > 0) parts.push(count(plan.pieceIds.length, 'piece of gear', 'pieces of gear'))
+  const head = `Sell ${parts.join(' and ')} (${count(plan.items, 'item', 'items')}) for ${plan.zeny.toLocaleString('en-US')}z?`
+  const left: string[] = []
+  if (plan.skipped.worn > 0) left.push(`${plan.skipped.worn} worn`)
+  if (plan.skipped.special > 0) left.push(`${plan.skipped.special} refined or carded`)
+  if (plan.skipped.notBought > 0) left.push(`${plan.skipped.notBought} no NPC buys`)
+  return left.length === 0 ? head : `${head} Kept: ${left.join(', ')}.`
+}
+
+/**
+ * "Sell all of this item" for gear: the ids of every piece of `itemId` in the storage that nobody wears and that is
+ * neither refined nor carded (those stay; they are sold one by one or with the tick in "Sell many").
+ */
+export function plainPiecesOf(pieces: Readonly<Record<string, { id: string; itemId: number; refine: number; cards: readonly number[] }>>, itemId: number, worn: ReadonlySet<string>): string[] {
+  const ids: string[] = []
+  for (const id in pieces) {
+    const piece = pieces[id]!
+    if (piece.itemId === itemId && piece.refine === 0 && piece.cards.length === 0 && !worn.has(piece.id)) ids.push(piece.id)
+  }
+  return ids
+}

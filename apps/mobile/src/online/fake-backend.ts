@@ -1,4 +1,4 @@
-import type { GetSaveResult, OnlineBackend, OnlineError, OnlineResult, RemoteSave, SessionInfo, UploadParams } from './backend.ts'
+import type { GetSaveResult, OnlineBackend, OnlineError, OnlineResult, RemoteSave, ServerRates, SessionInfo, SignUpResult, UploadParams } from './backend.ts'
 
 /**
  * For tests only: an online save server in memory that behaves like `upload_save` / `get_save` in the migration
@@ -12,6 +12,9 @@ import type { GetSaveResult, OnlineBackend, OnlineError, OnlineResult, RemoteSav
  * - `paused`: every request fails with `paused` while true (the free project went to sleep).
  * - `expireSessions()`: every signed-in client is signed out by the server (the next call says `expired`).
  * - `put(email, row)`: sets the online save directly, as another device or an older/newer app would have.
+ * - `rates`: the `game_settings` row (null: missing); `setRates` changes it as the owner's dashboard edit would
+ *   (a new `updated_at` from the server clock).
+ * - `signUps`: 'open' (sign in at once), 'confirmEmail' (an email must be confirmed first) or 'closed'.
  */
 export interface FakeOnlineServer {
   /** The server's clock (ISO text comes from it). */
@@ -21,6 +24,9 @@ export interface FakeOnlineServer {
   requests: string[]
   accounts: Map<string, string>
   rows: Map<string, RemoteSave>
+  rates: ServerRates | null
+  signUps: 'open' | 'confirmEmail' | 'closed'
+  setRates(expRate: number, dropRate: number): void
   failNext(kind: OnlineError['kind']): void
   dropNextResponse(kind?: OnlineError['kind']): void
   hangNextResponse(): void
@@ -44,6 +50,11 @@ export function createFakeOnlineServer(options: { accounts?: Record<string, stri
     requests: [],
     accounts: new Map(Object.entries(options.accounts ?? { 'owner@example.com': 'right password' })),
     rows: new Map(),
+    rates: { expRate: 100, dropRate: 100, updatedAt: '2026-11-20T00:00:00+00:00' },
+    signUps: 'open',
+    setRates(expRate, dropRate) {
+      server.rates = { expRate, dropRate, updatedAt: new Date(server.nowMs).toISOString() }
+    },
     failNext(kind) {
       failure = kind
     },
@@ -100,6 +111,19 @@ export function createFakeOnlineServer(options: { accounts?: Record<string, stri
             session = { email, epoch: sessionEpoch }
             return { ok: true, value: { email, userId: userIdOf(email) } }
           }),
+        signUp: (email, password) =>
+          call<SignUpResult>('signUp', false, () => {
+            const refused = (message: string): OnlineResult<SignUpResult> => ({ ok: false, error: { kind: 'refused', message } })
+            if (server.signUps === 'closed') return refused('New accounts are switched off on the server. Ask the game owner.')
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return refused('That email address does not look right.')
+            if (password.length < 6) return refused('The password is too weak: use at least 6 characters.')
+            if (server.accounts.has(email)) return refused('An account with this email already exists. Sign in instead.')
+            server.accounts.set(email, password)
+            if (server.signUps === 'confirmEmail') return { ok: true, value: { kind: 'confirmEmail' } }
+            session = { email, epoch: sessionEpoch }
+            return { ok: true, value: { kind: 'signedIn', session: { email, userId: userIdOf(email) } } }
+          }),
+        getRates: () => call<ServerRates | null>('getRates', false, () => ({ ok: true, value: server.rates === null ? null : { ...server.rates } })),
         async signOut() {
           session = null
         },

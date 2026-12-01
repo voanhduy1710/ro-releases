@@ -138,6 +138,8 @@ export const tuning = {
   maxDebugZenyGrant: 1_000_000_000,
   /** Builder's call: most boxes one `openBoxes` command opens (the plan's "open 100 boxes" check, with room to spare). */
   maxBoxesPerCommand: 1_000,
+  /** Builder's call: most lines (stacks plus pieces) one `sellMany` command sells (storage is built for 50,000 pieces). */
+  maxSellManyLines: 100_000,
   /** Builder's call: most pieces of equipment one `buy` command makes (each becomes a piece of its own). */
   maxPiecesBought: 100,
   /** Builder's call: most rules an auto-sell list can have. */

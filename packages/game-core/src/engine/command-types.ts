@@ -87,6 +87,13 @@ export type Command =
   | { kind: 'sell'; itemId: number; amount: number }
   | { kind: 'sell'; pieceId: ItemInstanceId }
   /**
+   * Sells many things out of the shared storage at once, all or nothing: `stacks` (each item at most once, an
+   * amount it holds) and `pieceIds` (each at most once). Refused, selling nothing, if any line would be refused by
+   * `sell` (a worn piece: `pieceWorn`; `notInStorage`, `notEnoughInStorage`, `rule: cannotSell`), or with
+   * `invalidInput` on `pieceIds` for a refined or carded piece unless `refinedOrCarded` is true (the player ticked it).
+   */
+  | { kind: 'sellMany'; stacks: { itemId: number; amount: number }[]; pieceIds: ItemInstanceId[]; refinedOrCarded?: boolean }
+  /**
    * Retired stage 3 stand-in, kept so old senders still type-check: always refused with `rule: useStartJobChange`
    * (use `startJobChange`). The state is unchanged.
    */
@@ -114,8 +121,12 @@ export type Command =
    * character could not carry it.
    */
   | { kind: 'carryItem'; characterId: CharacterId; itemId: number; amount: number }
-  /** Sets the exp and drop rates, in percent of the real game's (100 = 1×). */
-  | { kind: 'setRates'; expRate: number; dropRate: number }
+  /**
+   * Sets the exp and drop rates, in percent of the real game's (100 = 1×). Not a player's choice: the app sends it
+   * only to apply the owner's rates read from the online database, with `from` = the server's `updated_at` text
+   * (kept as `settings.ratesFrom`, 1 to 64 characters). Without `from` the rates count as not from the server.
+   */
+  | { kind: 'setRates'; expRate: number; dropRate: number; from?: string }
   /**
    * Debug only: puts items into the shared storage. `amount` defaults to 1; `refine` and `cards` apply to
    * equipment. Refused unless `settings.debug` is on.

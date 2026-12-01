@@ -174,6 +174,41 @@ describe.skipIf(config === null)('online save access rules (real project)', () =
     expect(Number((last.body as Record<string, unknown>[])[0]!.revision)).toBe(revision)
   }, 180_000)
 
+  it('game_settings: everyone reads the one row; nobody writes it from the app; the service role can', async () => {
+    const a = users[0]!
+    const path = '/rest/v1/game_settings?select=exp_rate,drop_rate,updated_at&id=eq.1'
+    const anonRead = await call(path, { method: 'GET', key: config!.anonKey })
+    expect(anonRead.status, JSON.stringify(anonRead.body)).toBe(200)
+    expect((anonRead.body as unknown[]).length).toBe(1)
+    const before = (anonRead.body as Record<string, unknown>[])[0]!
+    const userRead = await call(path, { method: 'GET', key: config!.anonKey, token: a.token })
+    expect(userRead.body).toEqual(anonRead.body)
+
+    // Writes from the app: refused (no privilege) or 0 rows; the row is unchanged.
+    for (const token of [undefined, a.token]) {
+      const auth = { key: config!.anonKey, ...(token !== undefined && { token }) }
+      const patch = await call('/rest/v1/game_settings?id=eq.1', { ...auth, method: 'PATCH', body: { exp_rate: 99_999 }, prefer: 'return=representation' })
+      expect(patch.status === 200 ? patch.body : []).toEqual([])
+      const insert = await call('/rest/v1/game_settings', { ...auth, body: { id: 1, exp_rate: 5 } })
+      expect(refused(insert)).toBe(true)
+      const remove = await call('/rest/v1/game_settings?id=eq.1', { ...auth, method: 'DELETE', prefer: 'return=representation' })
+      expect(remove.status === 200 ? remove.body : []).toEqual([])
+    }
+    expect((await call(path, { method: 'GET', key: config!.anonKey })).body).toEqual([before])
+
+    // The owner's way (service role): a write with the same numbers bumps updated_at only.
+    const owner = await call('/rest/v1/game_settings?id=eq.1', {
+      method: 'PATCH',
+      key: config!.serviceKey,
+      body: { exp_rate: before.exp_rate, drop_rate: before.drop_rate },
+      prefer: 'return=representation'
+    })
+    expect(owner.status, JSON.stringify(owner.body)).toBe(200)
+    const touched = (owner.body as Record<string, unknown>[])[0]!
+    expect(touched.exp_rate).toBe(before.exp_rate)
+    expect(Date.parse(String(touched.updated_at))).toBeGreaterThan(Date.parse(String(before.updated_at)))
+  }, 60_000)
+
   it('two uploads with the same expected revision at once: one wins, the other is a conflict, never a 500', async () => {
     const a = users[0]!
     const current = Number(((await getSave(a.token)).body as Record<string, unknown>[])[0]!.revision)

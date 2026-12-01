@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { View } from 'react-native'
 import { getGameData } from '../../data/game-data.ts'
 import { useGame } from '../../store/use-game.ts'
@@ -7,8 +7,9 @@ import { ItemIcon } from '../../ui/ItemIcon.tsx'
 import { Popup } from '../../ui/Popup.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { NoteLine, useSend } from '../party/use-send.tsx'
+import { plainPiecesOf } from './bulk-sell.ts'
 import { itemFacts } from './item-facts.ts'
-import type { StorageRow } from './storage-rows.ts'
+import { wornPieceIds, type StorageRow } from './storage-rows.ts'
 
 const data = getGameData()
 const zeny = (amount: number): string => `${amount.toLocaleString('en-US')}z`
@@ -33,6 +34,11 @@ export function PieceDetail({ row, onClose, onOpenRoute }: { row: StorageRow & {
   const wearer = useWearer(row.pieceId)
   const { note, send } = useSend()
   const [confirmSell, setConfirmSell] = useState(false)
+  const [confirmAll, setConfirmAll] = useState(false)
+  // "Sell all of this item": every plain, unworn piece of the same item (refined or carded ones stay).
+  const pieces = useGame((store) => store.state.account.storage.pieces)
+  const worn = useGame((store) => wornPieceIds(store.state).join(','))
+  const plainIds = useMemo(() => plainPiecesOf(pieces, row.itemId, new Set(worn === '' ? [] : worn.split(','))), [pieces, worn, row.itemId])
   const item = data.item(row.itemId)
   if (item === undefined || piece === undefined) return null
   const slots = Math.max(item.slots, piece.cards.length)
@@ -60,6 +66,26 @@ export function PieceDetail({ row, onClose, onOpenRoute }: { row: StorageRow & {
         ]}
       >
         <Text tone="bad">{`${row.name} has ${what}. An NPC pays only ${zeny(row.sellEach)}, the base price: the refine and the cards are lost.`}</Text>
+      </Popup>
+    )
+  }
+  if (confirmAll) {
+    const total = plainIds.length * row.sellEach
+    const sellAll = (): void => {
+      setConfirmAll(false)
+      if (send({ kind: 'sellMany', stacks: [], pieceIds: plainIds })) onClose()
+    }
+    return (
+      <Popup
+        visible
+        title={`Sell all plain ${item.name}?`}
+        onRequestClose={() => setConfirmAll(false)}
+        buttons={[
+          { label: 'Cancel', onPress: () => setConfirmAll(false) },
+          { label: `Sell ${plainIds.length} for ${zeny(total)}`, onPress: sellAll }
+        ]}
+      >
+        <Text>{`Sells ${plainIds.length} ${item.name} that nobody wears and that are neither refined nor carded, for ${zeny(total)}. Refined, carded and worn ones are kept.`}</Text>
       </Popup>
     )
   }
@@ -104,6 +130,9 @@ export function PieceDetail({ row, onClose, onOpenRoute }: { row: StorageRow & {
             NPCs do not buy this item.
           </Text>
         )}
+        {row.sellEach > 0 && plainIds.length > 1 ? (
+          <Button label={`Sell all ${plainIds.length} plain ${item.name} · ${zeny(plainIds.length * row.sellEach)}`} onPress={() => setConfirmAll(true)} testID="piece-sell-all" />
+        ) : null}
         <NoteLine note={note} />
       </View>
     </Popup>
