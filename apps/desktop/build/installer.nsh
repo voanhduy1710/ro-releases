@@ -8,6 +8,8 @@
     SetOutPath "$INSTDIR"
     File "/oname=${UNINSTALL_FILENAME}" "${UNINSTALLER_OUT_FILE}"
   ${EndIf}
+  ; The parent installer must not hold $INSTDIR open while its uninstaller moves it.
+  SetOutPath "$TEMP"
 !macroend
 
 !macro customRemoveFiles
