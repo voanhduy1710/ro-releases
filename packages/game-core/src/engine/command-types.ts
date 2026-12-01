@@ -22,8 +22,8 @@ export type Command =
       startingStats?: Stats
       /**
        * The build plan the character starts with: a preset's id (`build-plan-presets.ts`) or a plan of its own.
-       * Per owner decision of 2026-11-23 the creation screen will always send one; when left out the character starts
-       * with an empty plan as before, so existing saves, tests and the current creation screen keep working. An
+       * Owner 2026-12-01: the creation screen sends no plan; it can be chosen later in the existing roster editor.
+       * When left out the character starts with an empty plan. The optional explicit plan remains compatible. An
        * unknown preset or a malformed plan refuses the whole command (`invalidInput`, field `buildPlan`). The 48
        * starting points are allocated by hand; the plan spends points earned later.
        */

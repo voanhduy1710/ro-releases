@@ -20,8 +20,6 @@ import {
   nameProblem,
   nextFacing,
   pageOfHair,
-  presetProblem,
-  presetRows,
   previewSheets,
   refusalPlace,
   routeAfterCreate,
@@ -86,7 +84,7 @@ describe('the Make Your Character window', () => {
 
   it('pays and refunds exact raise costs, stops at 1 and never overspends', () => {
     const store = createGameStore(data, 1)
-    let start = startingStats(store.getState().state, data, 'Male', 1, null)
+    let start = startingStats()
     expect(changeStartingStat(start, 'str', -1)).toBe(start)
     for (let n = 0; n < 11; n++) start = changeStartingStat(start, 'str', 1)
     expect(start.stats.str).toBe(12)
@@ -110,15 +108,15 @@ describe('the Make Your Character window', () => {
   it('asks the engine for the starting stats without changing the game', () => {
     const store = createGameStore(data, 1)
     const before = store.getState().state
-    const fresh = startingStats(before, data, 'Male', 1, null)
+    const fresh = startingStats()
     expect(fresh.stats).toEqual({ str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1 })
     expect(fresh.pointsLeft).toBe(48)
-    const mage = startingStats(before, data, 'Male', 1, 'mage')
+    const mage = startingStats()
     expect(mage).toEqual(fresh)
     expect(store.getState().state).toBe(before)
     expect(Object.keys(before.characters)).toHaveLength(0)
     // What Create then makes is the same.
-    submitCharacter(store, 'Mage', 'Male', 1, 'mage')
+    submitCharacter(store, 'Mage', 'Male', 1)
     expect(store.getState().state.characters.c1?.stats).toEqual(mage.stats)
   })
 
@@ -138,7 +136,7 @@ describe('the Make Your Character window', () => {
 
 describe('command and routes', () => {
   it('sends a picked dye', () => {
-    expect(createCommand('Aya', 'Female', 3, null, 5)).toEqual({ kind: 'createCharacter', name: 'Aya', gender: 'Female', hair: { style: 3, color: 5 }, start: 'trainingGround' })
+    expect(createCommand('Aya', 'Female', 3, 5)).toEqual({ kind: 'createCharacter', name: 'Aya', gender: 'Female', hair: { style: 3, color: 5 }, start: 'trainingGround' })
   })
   it('sends the cleaned name, the style, colour 0 and the training grounds start', () => {
     expect(createCommand('  Aya ', 'Female', 3)).toEqual({ kind: 'createCharacter', name: 'Aya', gender: 'Female', hair: { style: 3, color: HAIR_COLOR }, start: 'trainingGround' })
@@ -150,19 +148,6 @@ describe('command and routes', () => {
   it('knows when the slots are used', () => {
     expect(slotsFull(11, 12)).toBe(false)
     expect(slotsFull(12, 12)).toBe(true)
-  })
-})
-
-describe('build plan presets at creation (owner decision 2026-11-24)', () => {
-  it('lists six presets with names, asks for one, and puts the chosen id in the command', () => {
-    expect(presetRows().map((row) => row.id)).toEqual(['swordman', 'mage', 'archer', 'acolyte', 'merchant', 'thief'])
-    expect(presetRows().every((row) => row.name.length > 0 && row.description.length > 0)).toBe(true)
-    expect(presetProblem(null)).toBe('Pick a build plan.')
-    expect(presetProblem('archer')).toBeNull()
-    expect(createCommand(' Ana ', 'Female', 3, 'archer')).toEqual({
-      kind: 'createCharacter', name: 'Ana', gender: 'Female', hair: { style: 3, color: 0 }, start: 'trainingGround', buildPlan: 'archer'
-    })
-    expect(createCommand('Ana', 'Female', 3)).not.toHaveProperty('buildPlan')
   })
 })
 

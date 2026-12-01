@@ -1,4 +1,4 @@
-import type { BuildPlanPresetId, CommandError } from '@ro-idle/game-core'
+import type { CommandError } from '@ro-idle/game-core'
 import type { Stats } from '@ro-idle/game-data'
 import type { StoreApi } from 'zustand/vanilla'
 import type { Gender } from '../../data/asset-lookup.ts'
@@ -16,13 +16,12 @@ export function submitCharacter(
   typedName: string,
   gender: Gender,
   hairStyle: number,
-  preset?: BuildPlanPresetId | null,
   hairColor?: number,
   stats?: Stats
 ): CreateOutcome {
   const { dispatch, watch } = store.getState()
   const newId = `c${store.getState().state.nextIds.character}`
-  const error = dispatch(createCommand(typedName, gender, hairStyle, preset, hairColor, stats))
+  const error = dispatch(createCommand(typedName, gender, hairStyle, hairColor, stats))
   if (error !== null) return { ok: false, error }
   const party = store.getState().state.characters[newId]?.partyId
   const made = party === null || party === undefined ? undefined : store.getState().state.parties[party]

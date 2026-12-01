@@ -1,16 +1,11 @@
 import { STATS, type Stat, type Stats } from '@ro-idle/game-data'
 import {
-  buildPlanPresetIds,
-  buildPlanPresets,
   createCharacter,
   statRaiseCost,
   MAX_STAT,
   tuning,
-  type BuildPlanPresetId,
   type Command,
   type CommandError,
-  type GameData,
-  type GameState
 } from '@ro-idle/game-core'
 import type { AssetIndex, Gender } from '../../data/asset-lookup.ts'
 
@@ -81,26 +76,9 @@ export function previewSheets(lookup: SheetLookup, gender: Gender, hairStyle: nu
   return { body: lookup.bodySheet('Novice', gender), head: lookup.headSheet(hairStyle, gender, hairColor) }
 }
 
-/** One row of the build plan picker: the preset's id, its name and what it does. */
-export type PresetRow = { id: BuildPlanPresetId; name: string; description: string }
-
-/** The build plan presets, one per first-job path, in the engine's order. */
-export function presetRows(): PresetRow[] {
-  return buildPlanPresetIds.map((id) => ({ id, name: buildPlanPresets[id].name, description: buildPlanPresets[id].description }))
-}
-
-/** Owner decision 2026-11-24: every new character picks a build plan preset at creation. */
-export function presetProblem(preset: BuildPlanPresetId | null): string | null {
-  return preset === null ? 'Pick a build plan.' : null
-}
-
-/**
- * The command that makes the character, with the chosen build plan preset (left out: the engine's empty plan). The
- * owner's start of the game (2026-11-30): every new character starts in the Novice Training Grounds.
- */
-export function createCommand(typedName: string, gender: Gender, hairStyle: number, preset?: BuildPlanPresetId | null, hairColor: number = HAIR_COLOR, stats?: Stats): Command {
-  const command: Command = { kind: 'createCharacter', name: cleanName(typedName), gender, hair: { style: hairStyle, color: hairColor }, start: 'trainingGround', ...(stats === undefined ? {} : { startingStats: { ...stats } }) }
-  return preset === undefined || preset === null ? command : { ...command, buildPlan: preset }
+/** Owner 2026-12-01: no plan at creation; manual stats and the training-ground start. */
+export function createCommand(typedName: string, gender: Gender, hairStyle: number, hairColor: number = HAIR_COLOR, stats?: Stats): Command {
+  return { kind: 'createCharacter', name: cleanName(typedName), gender, hair: { style: hairStyle, color: hairColor }, start: 'trainingGround', ...(stats === undefined ? {} : { startingStats: { ...stats } }) }
 }
 
 /** What the new character starts with: its six stats and the stat points left to spend. */
@@ -109,9 +87,8 @@ export type StartingStats = { stats: Stats; pointsLeft: number }
 /**
  * Owner 2026-12-01: presets never allocate starting points. The player starts from the engine's all-1 grant.
  */
-export function startingStats(state: GameState, _data: GameData, gender: Gender, hairStyle: number, _preset: BuildPlanPresetId | null): StartingStats {
-  const id = `c${state.nextIds.character}`
-  const fresh = createCharacter({ id, name: 'Preview', gender, hair: { style: hairStyle, color: 0 } })
+export function startingStats(): StartingStats {
+  const fresh = createCharacter({ id: 'preview', name: 'Preview', gender: 'Male', hair: { style: 1, color: 0 } })
   return { stats: { ...fresh.stats }, pointsLeft: fresh.statPoints }
 }
 
