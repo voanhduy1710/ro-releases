@@ -8,6 +8,7 @@
 - ✅ Claims "already fixed": opened e4867a1, 8a39994, c122148, 6b1e1c5, 15b918f, ade8933, f6eed35, c01ff08 — all in main and in the current code
 - ✅ Docs state measured facts — bench / test / drift numbers match the logs in C:/rAthena/assets-out; profile table recomputed from the cpuprofile; catch-up state rerun: 66,197 bytes, SHA-256 c1f41afd…3ac9b2, median 879 ms. The bisect-step timing rows have no saved log, not re-run
 - ✅ Checks — typecheck clean (7 projects); `RO_REFERENCE_DIR=C:/rAthena/reference pnpm test -- --maxWorkers=4`: 304 files passed / 4 skipped, 3273 tests passed / 40 skipped, exit 0, 175.77 s; `pnpm bench` not re-run by this review
+- ✅ Merged into C:/rAthena main (main had not moved, merge tree equals the tested branch) and pushed as voanhduy1710, then back to cntt-atino; no tag, no release
 
 ## 2026-12-01 — catch-up speed regression and leftover review lows (Codex worker)
 
