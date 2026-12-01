@@ -1,5 +1,13 @@
 # Task list
 
+## 2026-12-01 — online save with accounts, rates in the database, easier storage selling (worker "online-save")
+
+- Online save real with Supabase (More says "not set up in this build" today)
+- Login in More: sign up (email + password), sign in, sign out, save/load online; each user only their own save (RLS); clear states (signed out, signing in, synced at, conflict: ask which to keep)
+- Rates in the database (game_settings, read by all, written by nobody from the app); app reads at start/online, keeps last value, 100/100 default; More Rates read-only (no +/-, no "100% is the real game" line); offline catch-up uses the save's rates; tests
+- Storage selling easier: bulk select/sell, sell all of an item, sell by filter, one confirm with zeny total; never equipped, refined/carded only with extra tick; tests + web check
+- Checks: migration lint/RLS checks, docs/online-save.md owner steps, typecheck + tests, web check screenshots online-*.png, server stopped
+
 ## 2026-11-30 — start of the game as the owner wants it (worker)
 
 - ✅ Create character — unchanged creation screen; its command now carries `start: 'trainingGround'` (one line in create-form.ts)

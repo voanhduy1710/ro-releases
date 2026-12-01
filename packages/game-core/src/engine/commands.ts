@@ -281,5 +281,9 @@ function becomeJob(state: GameState, data: GameData, command: Extract<Command, {
 function setRates(state: GameState, command: Extract<Command, { kind: 'setRates' }>): CommandResult {
   if (!isWhole(command.expRate, 0, tuning.maxRatePercent)) return invalid(state, 'expRate', `The exp rate is 0 to ${tuning.maxRatePercent} percent.`)
   if (!isWhole(command.dropRate, 0, tuning.maxRatePercent)) return invalid(state, 'dropRate', `The drop rate is 0 to ${tuning.maxRatePercent} percent.`)
-  return { state: { ...state, settings: { ...state.settings, expRate: command.expRate, dropRate: command.dropRate } }, error: null }
+  const { from } = command
+  if (from !== undefined && (typeof from !== 'string' || from.length < 1 || from.length > 64)) return invalid(state, 'from', 'The rates source is 1 to 64 characters.')
+  const { ratesFrom: _old, ...rest } = state.settings
+  const settings = { ...rest, expRate: command.expRate, dropRate: command.dropRate, ...(from !== undefined && { ratesFrom: from }) }
+  return { state: { ...state, settings }, error: null }
 }

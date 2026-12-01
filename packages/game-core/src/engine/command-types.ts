@@ -114,8 +114,12 @@ export type Command =
    * character could not carry it.
    */
   | { kind: 'carryItem'; characterId: CharacterId; itemId: number; amount: number }
-  /** Sets the exp and drop rates, in percent of the real game's (100 = 1×). */
-  | { kind: 'setRates'; expRate: number; dropRate: number }
+  /**
+   * Sets the exp and drop rates, in percent of the real game's (100 = 1×). Not a player's choice: the app sends it
+   * only to apply the owner's rates read from the online database, with `from` = the server's `updated_at` text
+   * (kept as `settings.ratesFrom`, 1 to 64 characters). Without `from` the rates count as not from the server.
+   */
+  | { kind: 'setRates'; expRate: number; dropRate: number; from?: string }
   /**
    * Debug only: puts items into the shared storage. `amount` defaults to 1; `refine` and `cards` apply to
    * equipment. Refused unless `settings.debug` is on.
