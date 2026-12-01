@@ -4,10 +4,33 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { isMainModule } from '../shared.mjs'
 import { buildEnv } from '../build-android.mjs'
-import { readFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { productionDeps } from '../release.mjs'
 import { artifactNames, buildApkInWorktree, cleanupWorktree, checkArtifacts, checkLatestYml, executeRelease, ghCommand, nextVersions, parseArgs, patchVersionText, planSteps } from '../release-lib.mjs'
 
 const feed = { owner: 'o', repo: 'r' }
+
+describe('release input copy', () => {
+  it('copies junction contents into an independent directory without creating symlinks', () => {
+    const temp = mkdtempSync(path.join(os.tmpdir(), 'ro-release-copy-'))
+    try {
+      const source = path.join(temp, 'source')
+      const link = path.join(temp, 'assets-out')
+      const target = path.join(temp, 'build/assets-out')
+      mkdirSync(source)
+      writeFileSync(path.join(source, 'manifest.json'), '{"art":true}')
+      symlinkSync(source, link, process.platform === 'win32' ? 'junction' : 'dir')
+      productionDeps().copy(link, target)
+      expect(lstatSync(target).isSymbolicLink()).toBe(false)
+      rmSync(source, { recursive: true })
+      expect(readFileSync(path.join(target, 'manifest.json'), 'utf8')).toBe('{"art":true}')
+    } finally {
+      rmSync(temp, { recursive: true, force: true })
+    }
+  })
+})
 const root = '/repo'
 const node = 'node'
 const mobile = { expo: { version: '0.1.0', android: { versionCode: 4 } } }

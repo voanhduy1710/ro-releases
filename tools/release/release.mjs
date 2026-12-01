@@ -15,7 +15,8 @@ export function productionDeps() {
     exists: existsSync,
     readText: (file) => readFileSync(file, 'utf8'),
     writeText: (file, text) => writeFileSync(file, text),
-    copy: (from, to) => { mkdirSync(path.dirname(to), { recursive: true }); cpSync(from, to, { recursive: true }) },
+    // Workspaces may junction generated art to the main checkout; copy bytes, not a privileged Windows symlink.
+    copy: (from, to) => { mkdirSync(path.dirname(to), { recursive: true }); cpSync(from, to, { recursive: true, dereference: true }) },
     mkdirp: (dir) => mkdirSync(dir, { recursive: true }),
     remove: (dir) => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }),
     sha512: (file) => createHash('sha512').update(readFileSync(file)).digest('base64'),
