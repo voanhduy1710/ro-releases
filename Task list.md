@@ -1,5 +1,14 @@
 # Task list
 
+## 2026-12-01 — review of the catch-up speed / review lows branch, then merge to main (Claude worker)
+
+- ✅ L13 fix: nested handlers restore the outer caster's running skill, matches rAthena per unit — correct (reference battle.cpp:58-70 returns `unit_data.skill_id` of the asked unit; status.cpp:9638 asks the source); all runSkillHandler calls pass their caster. Not part of L13, unchanged: the port has no `status_db.getSkill(type)` fallback (status.cpp:9640-9641)
+- ✅ game-core pure and deterministic, save v4 untouched, pins unchanged — the map is only on the per-action FightStep, never iterated or saved; no state types, tuning or pin files in the diff
+- ✅ Tests fail without the fix — pre-fix main sources with an equivalent test: `expected true to be false`; mutant "one global current skill" and mutant "delete instead of restore" each fail one test
+- ✅ Claims "already fixed": opened e4867a1, 8a39994, c122148, 6b1e1c5, 15b918f, ade8933, f6eed35, c01ff08 — all in main and in the current code
+- ✅ Docs state measured facts — bench / test / drift numbers match the logs in C:/rAthena/assets-out; profile table recomputed from the cpuprofile; catch-up state rerun: 66,197 bytes, SHA-256 c1f41afd…3ac9b2, median 879 ms. The bisect-step timing rows have no saved log, not re-run
+- ✅ Checks — typecheck clean (7 projects); `RO_REFERENCE_DIR=C:/rAthena/reference pnpm test -- --maxWorkers=4`: 304 files passed / 4 skipped, 3273 tests passed / 40 skipped, exit 0, 175.77 s; `pnpm bench` not re-run by this review
+
 ## 2026-12-01 — catch-up speed regression and leftover review lows (Codex worker)
 
 - ⚠️ Bisect 8 h catch-up from last passing commit to main, three timings per step; CPU profile — cannot reproduce bad endpoint: 50fcd54 median 1046 ms, f97b1cf 1113, fb76b8a 1034, main isolated 1168; full main pnpm bench 161 pass / 4 skip, exit 0, 8h median 1135 (1297/1135/1090). Standalone outputs identical across all four revisions (66197 JSON bytes, SHA256 c1f41afd…3ac9b2, 15 measures). Bisect reset; no culprit claimed. Profile: measureAt 94.5%, replayRunOut 49.1% inclusive, structuredClone 4.6% self. Evidence assets-out/codex-catchup-{main-bench.txt,before.cpuprofile}; coordinator confirmed earlier failures ran under build/worker load and accepted not reproduced. Thin headroom: 65 ms (5.4%), one run 1297 ms.
