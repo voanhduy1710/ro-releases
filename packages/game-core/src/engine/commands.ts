@@ -16,7 +16,7 @@ import { carryItem, debugSetSkill, debugUnlockArrow, equipAmmo, resetSkills, res
 import { equip, unequip } from './command-gear.ts'
 import { sendPartyToTown, setPartyMap } from './command-party.ts'
 import { chooseJob } from '../jobs/choose-job.ts'
-import { buy, debugGiveZeny, sell, setRestock } from './command-shop.ts'
+import { buy, debugGiveZeny, sell, sellMany, setRestock } from './command-shop.ts'
 import { characterOf, invalid, isWhole, putChangedCharacter, refuse, ruleRefusal, unknownCharacter } from './command-kit.ts'
 import type { Command, CommandResult } from './command-types.ts'
 import '../skills/all.ts'
@@ -87,6 +87,8 @@ function dispatch(state: GameState, data: GameData, command: Command): CommandRe
       return buy(state, data, command)
     case 'sell':
       return sell(state, data, command)
+    case 'sellMany':
+      return sellMany(state, data, command)
     case 'changeJob':
       return becomeJob(state, data, command)
     case 'setDebug':

@@ -85,6 +85,53 @@ describe('sell', () => {
   })
 })
 
+describe('sellMany', () => {
+  const knifeId = itemId(data, 'Knife')
+  /** 40 Jellopy, 5 Red Potions, a plain Knife, a +4 Knife and a carded Knife; the Knight wears his Claymore. */
+  function stocked(): { state: GameState; plain: string; refined: string; carded: string } {
+    let state = play(rich(), data, { kind: 'debugGiveItem', itemId: JELLOPY, amount: 40 }, { kind: 'debugGiveItem', itemId: RED_POTION, amount: 5 })
+    const before = new Set(Object.keys(state.account.storage.pieces))
+    state = play(state, data, { kind: 'debugGiveItem', itemId: knifeId }, { kind: 'debugGiveItem', itemId: knifeId, refine: 4 }, { kind: 'debugGiveItem', itemId: knifeId, cards: [4001] })
+    const added = Object.values(state.account.storage.pieces).filter((piece) => !before.has(piece.id))
+    const find = (test: (piece: (typeof added)[number]) => boolean): string => added.find(test)!.id
+    return { state, plain: find((p) => p.refine === 0 && p.cards.length === 0), refined: find((p) => p.refine === 4), carded: find((p) => p.cards.length > 0) }
+  }
+
+  it('sells stacks and plain pieces at once for the sum of what each sell pays', () => {
+    const { state, plain } = stocked()
+    const one = play(play(state, data, { kind: 'sell', itemId: JELLOPY, amount: 40 }), data, { kind: 'sell', itemId: RED_POTION, amount: 2 }, { kind: 'sell', pieceId: plain })
+    const many = play(state, data, { kind: 'sellMany', stacks: [{ itemId: JELLOPY, amount: 40 }, { itemId: RED_POTION, amount: 2 }], pieceIds: [plain] })
+    expect(many).toEqual(one)
+    expect(many.account.storage.stacks[JELLOPY]).toBeUndefined()
+    expect(many.account.storage.stacks[RED_POTION]).toBe(3)
+  })
+
+  it('refined or carded gear only with the extra tick', () => {
+    const { state, refined, carded } = stocked()
+    expect(refusal(state, { kind: 'sellMany', stacks: [], pieceIds: [refined] })).toMatchObject({ kind: 'invalidInput', field: 'pieceIds' })
+    expect(refusal(state, { kind: 'sellMany', stacks: [], pieceIds: [carded] })).toMatchObject({ kind: 'invalidInput', field: 'pieceIds' })
+    const sold = play(state, data, { kind: 'sellMany', stacks: [], pieceIds: [refined, carded], refinedOrCarded: true })
+    expect(sold.account.storage.pieces[refined]).toBeUndefined()
+    expect(sold.account.storage.pieces[carded]).toBeUndefined()
+  })
+
+  it('all or nothing: a worn piece, a missing piece, too many, a duplicate or an unsellable item sells nothing', () => {
+    const { state, plain } = stocked()
+    const claymore = pieceOf(state, data, 'Claymore').id
+    const sale = (extra: Partial<{ stacks: { itemId: number; amount: number }[]; pieceIds: string[] }>) =>
+      refusal(state, { kind: 'sellMany', stacks: [{ itemId: JELLOPY, amount: 1 }], pieceIds: [plain], ...extra })
+    expect(sale({ pieceIds: [plain, claymore] })).toMatchObject({ kind: 'pieceWorn', characterId: 'c1' })
+    expect(sale({ pieceIds: [plain, plain] })?.kind).toBe('invalidInput')
+    expect(sale({ pieceIds: ['i999'] })?.kind).toBe('notInStorage')
+    expect(sale({ stacks: [{ itemId: JELLOPY, amount: 41 }] })).toMatchObject({ kind: 'notEnoughInStorage', have: 40 })
+    expect(sale({ stacks: [{ itemId: JELLOPY, amount: 1 }, { itemId: JELLOPY, amount: 1 }] })?.kind).toBe('invalidInput')
+    expect(sale({ stacks: [{ itemId: JELLOPY, amount: 0 }] })?.kind).toBe('invalidInput')
+    expect(refusal(state, { kind: 'sellMany', stacks: [], pieceIds: [] })?.kind).toBe('invalidInput')
+    expect(refusal(state, { kind: 'sellMany', stacks: 'all' as never, pieceIds: [] })?.kind).toBe('invalidInput')
+    expect(applyCommand(state, data, { kind: 'sellMany', stacks: [], pieceIds: [plain, claymore] }).state).toBe(state)
+  })
+})
+
 describe('setRestock', () => {
   it('stores the list, copied', () => {
     const rules = [{ itemId: RED_POTION, amount: 50, extra: true }]
