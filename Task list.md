@@ -2,16 +2,16 @@
 
 ## 2026-12-01 — online save live in the owner's Supabase project curriculum-vitae, ragnarok_ prefix (worker "online-save")
 
-- Merge main, pnpm install
-- Prefix everything with ragnarok_ (tables, sequence, indexes, policies, triggers, RPCs, private helpers); edit migrations in place; client, fake, tests, docs
-- Dry run against sudfxyhjksqjmarwcevp, only ragnarok_* objects; check shared migration history; then push
-- Rates row 100/100
-- Audit CV tables' RLS/grants for authenticated exposure; enable sign-ups + autoconfirm only if none
-- URL + anon key into app.json
-- Project .mcp.json with ${RO_SUPABASE_ACCESS_TOKEN}; owner setx line
-- Live round trip: ONLINE_TEST rls tests with throwaway users, web check sign up/save/load/rates, screenshots live-*.png, remove test users, stop server
-- Typecheck + tests green
-- Small commits; merge into C:/rAthena main, push as voanhduy1710, switch back; no tag/release
+- ✅ Merge main, pnpm install — origin/main 417add3 merged cleanly
+- ✅ Prefix everything with ragnarok_ (tables, sequence, indexes, policies, triggers, RPCs, private helpers); edit migrations in place; client, fake, tests, docs — both migrations renamed and edited in place; client, fake, rls.test, docs
+- ✅ Dry run against sudfxyhjksqjmarwcevp, only ragnarok_* objects; check shared migration history; then push — the CV project had 5 history rows, so the first dry run refused; coordinator chose comment-only placeholder files for those 5 versions (no `migration repair`); dry run then listed only the 2 ragnarok_ files; pushed; CV rows untouched
+- ✅ Rates row 100/100 — owner changed it to 500/500 (×5): set; nothing clamps 500 (only each drop line caps at 100%, real RO); the same fight gives exactly 5× base and job exp (31→155, 17→85, 8 kills)
+- ✅ Audit CV tables' RLS/grants for authenticated exposure; enable sign-ups + autoconfirm only if none — no exposure (admin policies need app_metadata.role; only own-row cv_preferences); coordinator said yes; disable_signup false, autoconfirm true. ⚠️ owner: anon/authenticated hold TRUNCATE on topcv/gift_* (pre-existing, not changed)
+- ✅ URL + anon key into app.json — publishable key (sb_publishable_), checked against REST. ⚠️ a filter bug briefly put all keys into a local commit; undone and garbage-collected before any push, reported to the coordinator for the owner (rotation)
+- ✅ Project .mcp.json with ${RO_SUPABASE_ACCESS_TOKEN}; owner setx line — in docs/online-save.md
+- ✅ Live round trip: ONLINE_TEST rls tests with throwaway users, web check sign up/save/load/rates, screenshots live-*.png, remove test users, stop server — rls 5/5 live; web: sign up, synced, save, load, rates ×5; live-1..4-*.png; test users removed (the 2 CV users left, 0 ragnarok rows); server stopped; key file deleted
+- ✅ Typecheck + tests green — 304 files / 3269 passed / 40 skipped. ⚠️ pnpm bench 8 h catch-up over its 1200 ms budget on this busy PC at rates 100 and 500 alike (~3.1-3.3 s both), so not rate-related
+- ✅ Small commits; merge into C:/rAthena main, push as voanhduy1710, switch back; no tag/release
 
 ## 2026-12-01 — Opus review of the owner-answers branch, then merge to main (worker)
 
