@@ -1,5 +1,14 @@
 # Task list
 
+## 2026-12-02 — Opus review of fix-deleted-character-party, then merge to main (Claude worker)
+
+- ✅ Empty parties removed on delete / move out / job change; pending drops and zeny paid as normal; pointers and lists consistent — settlePartyRewards reuses closeChunk/rollKills at paidToMs before loseFightOnChange (rates kept, so the in-fight check is unchanged; no double pay); only characters reference party ids; watched pointer falls back to a populated party; web: 2 deletions via Roster left only Keep
+- ✅ Old saves with empty parties normalised on load, v4, migration test, nothing dropped, pins — all 4 app parseSave callers pass GameData; core refuses rather than drops without it; web import of ExeTester/test ghosts paid 200 Poring + 50 Wolf kills into storage; pins unchanged
+- ✅ Hard reset in More: RESET, Cancel default, verified backup + Load Backup, first-launch state, online save and settings kept, all platforms — web: Cancel focused, Reset disabled until RESET, /create with x5 rates kept, after reload Load Backup restored identical storage; `before-reset` fits the exe bridge name rule; not behind Debug. ⚠️ owner: Load Backup keeps preferring the pre-reset copy until the next Hard reset (Undo import still recovers); a user-created party left empty is hidden and removed on next load
+- ✅ game-core pure, tests real, no secrets or client art — no clock/random in settlement; regressions assert removal and exact account equality with normal exit
+- ✅ Typecheck + full tests; web check at 360 px; screenshots review-party-*.png — typecheck exit 0; 307 files / 3,304 passed / 40 skipped, exit 0; 7 screenshots in C:/rAthena/assets-out; no console errors; server stopped
+- Merge to main and push; no tag, no release
+
 ## 2026-12-02 — Hard reset in More (Codex worker, coordinator follow-up)
 
 - ✅ Add a release-visible danger RO button at the bottom of More; requested confirmation and exact RESET; Cancel receives focus — bfbcc38; web confirmation screenshots verified.
