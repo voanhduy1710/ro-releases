@@ -11,7 +11,7 @@
 - ✅ game-core pure, save v4, pins, tests real, 360 px, no client art/secrets — carryMany pure and atomic; no save/pin files changed; no .spr/.act/.bmp/.grf/png, no sbp_/sb_secret_/service_role in the diff; 360 px page scrollWidth 360
 - ✅ Fix real problems in small commits — 1 commit (2a9bd2e)
 - ✅ Typecheck, tests, bench, web check — typecheck 7 projects clean; tests 305 files / 3285 passed / 40 skipped, exit 0; bench 160 passed / 1 failed (advanceByRates 8 h 1579 ms, budget 1200 unchanged); same-minute single-file runs: main 1226 ms fail / pass, branch 1202 / 1221 ms — load, not this branch. Screenshots C:/rAthena/assets-out/review-ui-*.png; server stopped
-- Merge to main and push if READY
+- ✅ Merge to main and push if READY — merged c0c6741 (main had not moved; tree equals the tested branch), pushed as voanhduy1710, switched back to cntt-atino; no tag, no release
 
 ## 2026-12-02 — RO Settings, LogOn, Storage and Items (Codex worker)
 
