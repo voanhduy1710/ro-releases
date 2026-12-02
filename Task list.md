@@ -1,11 +1,11 @@
 ## 2026-12-02 — Faster release preparation (Codex worker)
 
-- Persistent short-path build cache; signing inputs removed immediately after APK.
-- Diagnose Metro cost and preserve unchanged assets without changing shipped contents.
-- Evaluate APK/exe parallelism and exact-commit green test proof; typecheck always runs.
-- Retain existing arm64-v8a ABI; measure Gradle/cache changes.
-- Print per-step start/duration; verify typecheck and full reference suite.
-- After v0.2.2 publication: two full local builds, cold/warm timings, clean outputs and report; no publish/tag/push.
+- ✅ Persistent owned short-path build cache; signing inputs removed immediately after APK — e9a5c83; dependency/Metro/Gradle outputs retained; failure/ownership/dirty-folder tests.
+- ✅ Diagnose Metro cost and preserve unchanged assets without changing shipped contents — 5,808 sibling item icons caused repeated directory-map construction; 200 real PNG metadata samples 19.642s -> 0.334s, all fields/hashes equal. All 8,352 generated files match old bytes/timestamps; copy 56.242s -> 23.857s (51a312a).
+- ✅ Evaluate APK/exe parallelism and exact-commit green test proof; typecheck always runs — sequential on this 8-core/16-GB PC with only 1–3 GB available; opt-in SHA/full-suite/main proof, safe defaults and regression tests.
+- ✅ Retain existing arm64-v8a ABI — no new ABI dropped; x86/x86_64/armeabi-v7a already absent. Gradle timing still awaits full builds.
+- ⚠️ Print per-step start/duration; typecheck all 7 projects passed; initial reference suite 308 files / 3321 passed / 40 skipped, 333.34s. Final post-Metro-patch suite pending.
+- ⚠️ After v0.2.2 publication: two full local builds, cold/warm timings, clean outputs and report — publication gate still returns release not found; no real release build started, no publish/tag/push. Working report docs/superpowers/plans/2026-12-02-release-speed-results.md.
 
 # Task list
 

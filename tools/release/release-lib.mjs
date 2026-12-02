@@ -187,10 +187,11 @@ export function buildApkInWorktree({ buildDir, root, outDir, version, node, file
  * verifyApk (file -> throws), log. The gh command runs only when options.publish.
  */
 export function executeRelease({ options, root, node, feed, paths, deps }) {
+  const measure = (name, fn) => timed(name, fn, deps.log)
   const { version, dryRun, publish } = options
   const out = path.join(root, 'release-out', version)
   const names = artifactNames(version)
-  const dirty = deps.run('git', ['status', '--porcelain'], { cwd: root, capture: true })
+  const dirty = measure('check-clean-tree', () => deps.run('git', ['status', '--porcelain'], { cwd: root, capture: true }))
   const mobileConfig = JSON.parse(deps.readText(paths.mobile))
   const mobilePackage = JSON.parse(deps.readText(paths.mobilePackage))
   const desktopPackage = JSON.parse(deps.readText(paths.desktop))
@@ -225,10 +226,11 @@ export function executeRelease({ options, root, node, feed, paths, deps }) {
     const desktopText = patchVersionText(originals.desktop, { version })
     let done = false
     try {
-      deps.writeText(paths.mobile, mobileText)
-      deps.writeText(paths.mobilePackage, mobilePackageText)
-      deps.writeText(paths.desktop, desktopText)
-      const measure = (name, fn) => timed(name, fn, deps.log)
+      measure('prepare-version', () => {
+        deps.writeText(paths.mobile, mobileText)
+        deps.writeText(paths.mobilePackage, mobilePackageText)
+        deps.writeText(paths.desktop, desktopText)
+      })
       measure('typecheck', () => deps.run('pnpm', ['typecheck'], { cwd: root }))
       // Compare against the original clean checkout SHA; the release-only version edits happen above.
       const head = deps.run('git', ['rev-parse', 'HEAD'], { cwd: root, capture: true })
@@ -257,7 +259,7 @@ export function executeRelease({ options, root, node, feed, paths, deps }) {
       checkArtifacts(out, version, deps.exists)
       measure('verify-artifacts', () => verifyAll(out, version, deps))
       if (next.mobileChanges || next.desktopChanges) {
-        deps.run('git', ['commit', '-m', `Release ${version}`, '--', paths.mobileRel, paths.mobilePackageRel, paths.desktopRel], { cwd: root })
+        measure('commit-version', () => deps.run('git', ['commit', '-m', `Release ${version}`, '--', paths.mobileRel, paths.mobilePackageRel, paths.desktopRel], { cwd: root }))
       } else deps.log('Version already committed; rebuilt without an empty version commit.')
       done = true
     } finally {
@@ -265,9 +267,9 @@ export function executeRelease({ options, root, node, feed, paths, deps }) {
       if (!done) { deps.writeText(paths.mobile, originals.mobile); deps.writeText(paths.mobilePackage, originals.mobilePackage); deps.writeText(paths.desktop, originals.desktop) }
     }
   }
-  if (publish) verifyAll(out, version, deps)
+  if (publish) measure('verify-artifacts', () => verifyAll(out, version, deps))
   deps.log(`Release files in ${out}`)
-  if (publish) deps.run(gh, ghArgs, { cwd: root })
+  if (publish) measure('publish', () => deps.run(gh, ghArgs, { cwd: root }))
   else {
     deps.log('Prepared and committed locally; nothing pushed. To publish, tag and push yourself, then:')
     deps.log(`  git tag v${version} && git push origin HEAD v${version}`)
