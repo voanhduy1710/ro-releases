@@ -17,6 +17,7 @@ import type { SaveStorage } from './save-storage.ts'
  *   (Builds before 0.2.0 kept one `set-aside` file, written over each time; it is left where it is.)
  * - `before-import`: the game an import replaced.
  * - `before-online-load`: the game a "Load online" replaced (stage 7).
+ * - `before-reset`: the verified recovery copy made before Hard reset; Load Backup keeps offering it after autosaves.
  */
 export const SAVE_FILES = {
   current: 'current',
@@ -25,6 +26,7 @@ export const SAVE_FILES = {
   backups: ['backup-1', 'backup-2', 'backup-3'],
   setAside: 'set-aside',
   beforeImport: 'before-import',
+  beforeReset: 'before-reset',
   beforeOnlineLoad: 'before-online-load'
 } as const
 

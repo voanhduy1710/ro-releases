@@ -1,4 +1,4 @@
-import { CURRENT_SAVE_VERSION, createNewGame, serializeSave, type Command, type GameState } from '@ro-idle/game-core'
+import { CURRENT_SAVE_VERSION, createNewGame, parseSave, serializeSave, type Command, type GameState } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../data/game-data.ts'
 import { createGameStore } from '../store/game-store.ts'
@@ -8,6 +8,7 @@ import { createFakeStorage, type FakeStorage } from './fake-storage.ts'
 import { createLocalSave } from './local-save.ts'
 import { createSaveStatus } from './save-status.ts'
 import { VERSION_1_SAVE } from './version-1-save.fixture.ts'
+import { SAVE_FILES } from './save-file.ts'
 
 const data = getGameData()
 const newCharacter = (name: string): Command => ({ kind: 'createCharacter', name, gender: 'Male', hair: { style: 1, color: 1 } })
@@ -68,6 +69,49 @@ async function playing(fake?: FakeStorage) {
   run.store.getState().skip(5_000)
   return run
 }
+
+describe('hard reset', () => {
+  it('starts at first launch with the last rates, and Load Backup restores the exact prior game after autosaves', async () => {
+    const run = await playing()
+    const previous = run.state()
+    run.store.getState().replaceState({ ...previous, settings: { ...previous.settings, expRate: 500, dropRate: 300, ratesFrom: 'server-v2', debug: true }, account: { ...previous.account, zeny: 1234 } })
+    const before = run.state()
+    expect(await run.save.hardReset()).toEqual({ ok: true })
+    const fresh = createNewGame(1_000_000)
+    expect(run.state()).toEqual({ ...fresh, settings: { ...fresh.settings, expRate: 500, dropRate: 300, ratesFrom: 'server-v2' } })
+    expect(run.save.onlineLink()).toBeNull()
+    expect(run.status.getState().resetting).toBe(false)
+    run.wait(120_000)
+    await run.save.saveNow()
+    const backup = await run.save.backupText()
+    expect(backup).toBe(serializeSave(before))
+    expect(parseSave(backup!, undefined, data)).toEqual({ state: before })
+    expect(await run.save.importSaveText(backup!)).toEqual({ ok: true })
+    expect(run.state()).toEqual(before)
+  })
+
+  it.each(['refuse', 'silent', 'torn'] as const)('does not reset when the dedicated backup write is %s', async (fault) => {
+    const run = await playing()
+    const before = run.state()
+    run.fake.setFaults((call) => call.kind === 'write' && call.name === SAVE_FILES.beforeReset ? fault : null)
+    expect(await run.save.hardReset()).toMatchObject({ ok: false })
+    expect(run.state()).toBe(before)
+    expect(run.status.getState().resetting).toBe(false)
+    const restarted = app(run.fake)
+    expect((await restarted.save.loadOnStart())?.state).toEqual(before)
+  })
+
+  it('does not reset during loading or catch-up', async () => {
+    const loading = app()
+    expect(await loading.save.hardReset()).toMatchObject({ ok: false })
+    expect(loading.fake.calls).toEqual([])
+    const run = await playing()
+    run.store.getState().setAway({ awayMs: 1_000, coveredMs: 0, done: false })
+    const before = run.state()
+    expect(await run.save.hardReset()).toMatchObject({ ok: false })
+    expect(run.state()).toBe(before)
+  })
+})
 
 describe('the start of the app', () => {
   it('offers a valid backup, safely loads it and preserves the replaced game for undo', async () => {

@@ -94,6 +94,28 @@ function serverAt(revision: number, options: { saveVersion?: number; updatedAtMs
 }
 
 describe('Review Focus 1: the same account open on two devices', () => {
+  it('hard reset keeps the signed-in session and online save, including after an automatic upload attempt', async () => {
+    const server = serverAt(3)
+    const a = await device(server, 'phone')
+    await a.setBase(3)
+    a.play()
+    const before = a.state()
+    const row = structuredClone(server.rows.get(EMAIL))
+    const session = a.status().signedIn
+    expect(await a.online.hardResetLocal()).toEqual({ ok: true })
+    expect(a.state().characters).toEqual({})
+    expect(a.status().signedIn).toEqual(session)
+    expect(server.rows.get(EMAIL)).toEqual(row)
+    expect(await a.local.backupText()).toBe(serializeSave(before))
+    await a.online.autoUpload()
+    expect(server.rows.get(EMAIL)).toEqual(row)
+    expect(await a.online.uploadNow()).toMatchObject({ kind: 'confirmOverwrite' })
+    expect(server.rows.get(EMAIL)).toEqual(row)
+    // The detached ancestry persists to the next app run too.
+    const restarted = await device(server, 'phone', { fake: a.fake })
+    await restarted.online.autoUpload()
+    expect(server.rows.get(EMAIL)).toEqual(row)
+  })
   it('neither overwrites the other silently; the second to upload is paused until the player chooses', async () => {
     const server = serverAt(3)
     const a = await device(server, 'phone')

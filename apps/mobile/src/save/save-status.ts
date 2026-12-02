@@ -8,6 +8,8 @@ import { createStore, type StoreApi } from 'zustand/vanilla'
  *   until the player has decided.
  */
 export interface SaveStatus {
+  /** A local reset is keeping the old game and writing its replacement; gameplay waits. */
+  resetting: boolean
   phase: 'loading' | 'ready' | 'blocked'
   /** Why the start is blocked: a save from a newer version of the game, or files that cannot be read. */
   blocked: 'newerVersion' | 'unreadable' | null
@@ -24,6 +26,7 @@ export interface SaveStatus {
 /** A status at the start of the app: the save has not been read yet. */
 export function createSaveStatus(): StoreApi<SaveStatus> {
   return createStore<SaveStatus>()(() => ({
+    resetting: false,
     phase: 'loading',
     blocked: null,
     lastSavedAtWallMs: null,
