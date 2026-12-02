@@ -1,5 +1,13 @@
 # Task list
 
+## 2026-12-02 — RO background music per map (Claude worker; owner: "Yes, add music")
+
+- ✅ Extract: asset-extract step reads mp3nametable, keeps tracks of the game's maps, re-encodes; report count and size — `pnpm assets:extract music`: rdata.grf data\mp3NameTable.txt, 351 wanted maps (350 listed; job_sword1 not), 109 of 184 tracks, 193.5 MB mp3 → 66.4 MB Opus 32 kbps CVBR (ffmpeg); login track bgm\01.mp3 (named in Ragexe.exe)
+- ✅ Play: watched party's map track, looping, crossfade; login track on title/creation; pause in background; one track — 1.2 s crossfade, ≤2 voices then 1; web: 01 on /create, 30 on new_1-3, 12 → 24 → 26 on prt_fild08 → moc_fild01 → izlude; hidden → paused, visible → resumes; no audio in game-core
+- ✅ Settings (More): music volume slider, sound/mute toggle, "Music off" per device; default on, moderate volume; web first tap — Sound window: Sound, Music, Music volume (default on, 50%), device key audio-preferences; blocked play waits quietly for the first tap (stubbed block + real click in web, unit test)
+- ✅ Missing music fallback: no folder / no track → silent, no errors — ROIDLE_NO_MUSIC=1 build: no voices, 0 console errors; extractor without ffmpeg/folder exits 0 with warnings
+- ⚠️ Rules: game-core pure, save v4 untouched; typecheck + tests; web check screenshots music-*.png; size impact — typecheck clean; tests 312 files / 3,331 passed / 40 skipped, exit 0; screenshots C:/rAthena/assets-out/music-1..7 + notes; server stopped. Size not built (C:\rob busy with another worker's release): estimated APK +66 MB (~181 MB), exe installer +66 MB (~303 MB). Owner OK needed: client music in public builds (as O1), size. Report docs/superpowers/plans/2026-12-03-music-results.md
+
 ## 2026-12-02 — exact RO header stripes (Codex worker)
 
 - ✅ Replace shared window/section header fill with the 16 exact 1 dp stripes; dark centred title and reference border.
