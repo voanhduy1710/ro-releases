@@ -262,6 +262,7 @@ describe('real run with fakes', () => {
     expect(deps.calls.some((c) => c.startsWith('git commit'))).toBe(false)
     expect(JSON.parse(deps.files.get(paths.mobile)).expo.version).toBe('0.1.0')
     expect(deps.calls.some((c) => c.startsWith('gh '))).toBe(false)
+    expect(deps.calls.indexOf('pnpm --filter @ro-idle/mobile assets:copy')).toBeLessThan(deps.calls.indexOf('pnpm typecheck'))
   })
   it('refuses a dirty tree, an existing build dir and a missing secrets folder', () => {
     expect(() => executeRelease({ options: parseArgs(['0.2.0']), root, node, feed, paths, deps: fakeDeps({ run: (c, a) => (a[0] === 'status' ? ' M x' : '') }) })).toThrow('clean')

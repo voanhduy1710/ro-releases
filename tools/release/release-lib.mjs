@@ -115,6 +115,7 @@ export function planSteps({ options, root, node, feed }) {
   const steps = [
     { id: 'clean', title: 'Check the working tree is clean (untracked files included)', command: 'git status --porcelain' },
     { id: 'bump', title: `Set ${version} in apps/mobile/app.json (+ versionCode), apps/mobile/package.json and apps/desktop/package.json`, command: null },
+    { id: 'prepare-assets', title: 'Generate the art index before typecheck and tests', command: 'pnpm --filter @ro-idle/mobile assets:copy' },
     { id: 'verify', title: 'Typecheck and tests', command: 'pnpm typecheck && pnpm test' },
     { id: 'worktree', title: `Detached worktree at ${buildDir}; copy ${untrackedInputs.join(', ')} and the bumped version files into it`, command: `git worktree add --detach ${buildDir} HEAD` },
     { id: 'install', title: 'Install dependencies in the worktree', command: `pnpm install --frozen-lockfile (in ${buildDir})` },
@@ -231,6 +232,8 @@ export function executeRelease({ options, root, node, feed, paths, deps }) {
         deps.writeText(paths.mobilePackage, mobilePackageText)
         deps.writeText(paths.desktop, desktopText)
       })
+      // A fresh checkout has no generated art index; typecheck and app tests import it.
+      measure('prepare-assets', () => deps.run('pnpm', ['--filter', '@ro-idle/mobile', 'assets:copy'], { cwd: root }))
       measure('typecheck', () => deps.run('pnpm', ['typecheck'], { cwd: root }))
       // Compare against the original clean checkout SHA; the release-only version edits happen above.
       const head = deps.run('git', ['rev-parse', 'HEAD'], { cwd: root, capture: true })

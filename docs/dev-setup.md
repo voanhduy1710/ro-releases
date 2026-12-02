@@ -32,7 +32,8 @@ native build tools.
 
 `node tools/release/release.mjs 0.2.0` does the whole release for both apps: refuses a dirty tree (untracked files
 included) and a version older than the current one; sets the version in `apps/mobile/app.json` (+ `versionCode` +1),
-`apps/mobile/package.json` and `apps/desktop/package.json` (all three are kept equal; a test checks it); runs `pnpm typecheck` and `pnpm test -- --maxWorkers=4`; builds both apps in a persistent detached
+`apps/mobile/package.json` and `apps/desktop/package.json` (all three are kept equal; a test checks it); generates the
+art index before running `pnpm typecheck` and `pnpm test -- --maxWorkers=4`; builds both apps in a persistent detached
 worktree at a short path (default `C:\rob`, `--build-dir` to change). On first use it creates an ownership record;
 later runs require the same Git repository and a clean cache, then check out the exact release HEAD.
 The cache retains pnpm dependencies, Metro transforms and Gradle outputs between releases. Generated data and
