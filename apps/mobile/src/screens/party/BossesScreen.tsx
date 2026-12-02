@@ -1,4 +1,6 @@
 import type { Command, PartyId } from '@ro-idle/game-core'
+import { monsterPower, partyPower } from '@ro-idle/game-core'
+import { PowerHint } from '../../ui/PowerHint.tsx'
 import { useMemo, useState } from 'react'
 import { Pressable, StyleSheet, Switch, View } from 'react-native'
 import { mapDisplayName } from '../../data/map-names.ts'
@@ -71,6 +73,8 @@ export function BossesScreen() {
 
 /** One boss: name and level, map, alive or time left, last MVP and hunt; the watch switch on the right. */
 function BossLine({ row, last, onOpen, onWatch }: { row: BossRow; last: boolean; onOpen: () => void; onWatch: (watched: boolean) => void }) {
+  const recommended = useGame(s => { const mob = s.data.mob(row.mobId); return mob ? monsterPower(mob) : 0 })
+  const power = useGame(s => { const party = s.state.parties[s.watchPartyId ?? '']; return party ? partyPower(party, s.state, s.data) : 0 })
   return (
     <View style={[styles.row, !last && styles.line]} testID={`boss-${row.key}`}>
       <Pressable onPress={onOpen} accessibilityRole="button" testID={`open-${row.key}`} style={{ flex: 1, minWidth: 0 }}>
@@ -80,6 +84,7 @@ function BossLine({ row, last, onOpen, onWatch }: { row: BossRow; last: boolean;
         <Text kind="small" tone="muted" numberOfLines={1}>
           {row.mapText}
         </Text>
+        <PowerHint power={power} recommended={recommended} />
         <Text kind="small" tone={row.up ? 'good' : 'normal'}>
           {[row.statusText, row.lastMvpText, row.hunt === null ? null : `Hunted by ${row.hunt.partyName}${row.hunt.auto ? ' (stays)' : ''}`].filter((part) => part !== null).join(' · ')}
         </Text>

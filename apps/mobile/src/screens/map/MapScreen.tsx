@@ -54,7 +54,7 @@ export function MapScreen({ partyId: chosenId }: { partyId?: string } = {}) {
             contentContainerStyle={{ paddingHorizontal: 8 }}
             data={rows}
             keyExtractor={(row) => row.map}
-            renderItem={({ item }) => <MapRowItem row={item} current={item.map === target} onPress={open} />}
+            renderItem={({ item }) => <MapRowItem row={item} current={item.map === target} onPress={open} partyId={party.id} />}
             initialNumToRender={12}
             windowSize={7}
             ListEmptyComponent={

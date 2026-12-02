@@ -1,5 +1,14 @@
 # Task list
 
+## 2026-12-02 — Norvane ideas (Codex worker)
+
+- ✅ Power number: character / party / maps / bosses, hint only; typecheck + 9 focused tests including unchanged save proof; web party 360 px.
+- Boss queue and saved lists.
+- Saved character loadouts and parties with existing MoveConfirm warnings.
+- Area map picker and deterministic roam.
+- Offline bank (proposed tuning, disabled) and welcome-back summary.
+- Typecheck, reference tests, bench and 360 px screenshots; local commits only.
+
 ## 2026-12-02 — exact RO header stripes (Codex worker)
 
 - ✅ Replace shared window/section header fill with the 16 exact 1 dp stripes; dark centred title and reference border.

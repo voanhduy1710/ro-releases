@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { characterPower } from '@ro-idle/game-core'
+import { PowerHint } from '../../ui/PowerHint.tsx'
 import { StyleSheet, View } from 'react-native'
 import type { Stat } from '@ro-idle/game-data'
 import type { Character, WornSlot } from '@ro-idle/game-core'
@@ -43,6 +45,7 @@ export function StatusTab({ character, onOpenSlot }: { character: Character; onO
   return (
     <>
       <CharacterCard character={character} view={headerView(character, party, derived, data)} />
+      <PowerHint power={characterPower(character, state, data)} />
       <View style={{ height: 6 }} />
       <Window title="Equip" contentStyle={flat ? styles.flatContent : undefined}>
         <EquipStatusWindow character={character} derived={derived} state={state} data={data} rows={rows} onRaise={raise} onSlot={onOpenSlot} />

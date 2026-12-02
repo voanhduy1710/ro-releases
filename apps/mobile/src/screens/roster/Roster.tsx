@@ -1,4 +1,4 @@
-import { tuning } from '@ro-idle/game-core'
+import { tuning, characterPower } from '@ro-idle/game-core'
 import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
@@ -21,7 +21,7 @@ const data = getGameData()
 /** The roster's cells as one string of what they show: worked out again only when a character, a slot or a party changes. */
 function useCellsKey(): string {
   return useGame((store) => {
-    const parts = Object.values(store.state.characters).map((one) => `${one.id}:${one.name}:${one.job}:${one.baseLevel}:${one.jobLevel}:${one.partyId ?? ''}`)
+    const parts = Object.values(store.state.characters).map((one) => `${one.id}:${one.name}:${one.job}:${one.baseLevel}:${one.jobLevel}:${one.partyId ?? ''}:${characterPower(one, store.state, data)}`)
     const parties = Object.values(store.state.parties).map((party) => `${party.id}:${party.name}`)
     return `${store.state.account.slots}|${parts.join(',')}|${parties.join(',')}`
   })

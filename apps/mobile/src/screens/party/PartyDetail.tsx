@@ -1,4 +1,5 @@
-import { placeOf } from '@ro-idle/game-core'
+import { placeOf, partyPower } from '@ro-idle/game-core'
+import { PowerHint } from '../../ui/PowerHint.tsx'
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { getGameData } from '../../data/game-data.ts'
@@ -48,6 +49,7 @@ function MemberLine({ characterId, last, onRemove }: { characterId: string; last
  */
 export function PartyDetail({ partyId, onBack, onChooseMap }: Props) {
   const party = useGame((store) => store.state.parties[partyId])
+  const power = useGame((store) => store.state.parties[partyId] ? partyPower(store.state.parties[partyId]!, store.state, data) : 0)
   const clockMs = useGame((store) => store.state.clockMs)
   const watched = useGame((store) => store.watchPartyId === partyId)
   const [name, setName] = useState(party?.name ?? '')
@@ -72,6 +74,7 @@ export function PartyDetail({ partyId, onBack, onChooseMap }: Props) {
   return (
     <View style={{ gap: 8 }}>
       <Window title={party.name} onClose={onBack}>
+        <PowerHint power={power} />
         <View style={{ gap: 2 }}>
           <Text>{party.targetMap === null ? 'No map chosen yet' : `Farms ${mapDisplayName(party.targetMap)}`}</Text>
           <Text kind="small" tone="muted">

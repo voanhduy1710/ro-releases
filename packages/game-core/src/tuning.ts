@@ -3,6 +3,8 @@
  * "builder's call" (the owner can overrule those).
  */
 export const tuning = {
+  /** PROPOSED UI hint weights and colour bands; owner's review pending. No effect on combat. */
+  powerHint: { attack: 4, hardDefense: 8, softDefense: 1, accuracy: 2, hpDivisor: 10, greenPercent: 100, yellowPercent: 75 },
   /** Owner 2026-12-01: at least one existing character must reach this base level before another is made. */
   extraCharacterBaseLevel: 30,
   /** Plan default: learned cart, Peco and falcon skills always supply their rental. */

@@ -1,4 +1,4 @@
-import { tuning, type GameData, type GameState } from '@ro-idle/game-core'
+import { tuning, characterPower, type GameData, type GameState } from '@ro-idle/game-core'
 import { characterIds, characterLine } from '../party/party-rows.ts'
 
 /**
@@ -20,7 +20,7 @@ export function rosterCells(state: GameState, data: GameData): RosterCell[] {
       key: id,
       characterId: id,
       name: character.name,
-      line: characterLine(character, data),
+      line: `${characterLine(character, data)} · Power ${characterPower(character, state, data)}`,
       party: character.partyId === null ? null : (state.parties[character.partyId]?.name ?? null),
       job: character.job,
       gender: character.gender,
