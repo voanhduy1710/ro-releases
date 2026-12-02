@@ -1,5 +1,5 @@
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react'
-import { Modal, StyleSheet, View } from 'react-native'
+import { Modal, Platform, StyleSheet, View } from 'react-native'
 import { Button } from './Button.tsx'
 import { Window } from './Window.tsx'
 import { colors, type Look } from './theme.ts'
@@ -53,8 +53,15 @@ interface Props extends FrameProps {
 
 /** A dialog over the whole screen: a title, content and buttons. */
 export function Popup({ visible, onRequestClose, ...frame }: Props) {
+  // RN Web creates a body portal even for an invisible Modal. All portals have
+  // the same z-index, so a pre-mounted confirm can sit behind its opener.
+  // Mount on opening (also in Electron), so paint order follows opening order.
+  // Native Modal already presents on visible; keep its dismissal animation.
+  if (Platform.OS === 'web' && !visible) return null
   return (
-    <Modal transparent animationType="fade" visible={visible} onRequestClose={onRequestClose}>
+    // RN Web only activates focus/Escape in onShow, after an animation ends.
+    // With no web animation, keyboard ownership follows the portal immediately.
+    <Modal transparent animationType={Platform.OS === 'web' ? 'none' : 'fade'} visible={visible} onRequestClose={onRequestClose}>
       <PopupFrame {...frame} />
     </Modal>
   )
