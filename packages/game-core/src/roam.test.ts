@@ -46,3 +46,13 @@ it('reports each automatic trip fee once in the away summary', () => {
   expect(row.zenySpent).toBeGreaterThan(0)
   expect(done.state.account.zeny - s.account.zeny).toBe(row.zenyEarned - row.zenySpent)
 })
+it('a stopped roam goes back to the rate fast path, with the same result as never roaming', () => {
+  const plain = start()
+  const stopped = play(play(plain, data, { kind: 'setRoam', partyId: 'p1', maps: ['prt_fild08', 'prt_fild07'], mode: 'kills', every: 25 }), data, { kind: 'stopRoam', partyId: 'p1' })
+  const done = catchUp(stopped, data, 3_600_000)
+  expect(done.state.parties.p1!.background?.rates).not.toBeNull()
+  expect(done.summary.parties.p1!.kills).toBe(catchUp(plain, data, 3_600_000).summary.parties.p1!.kills)
+  let sliced = stopped
+  for (let i = 0; i < 12; i++) sliced = catchUp(sliced, data, 300_000).state
+  expect(sliced).toEqual(done.state)
+})

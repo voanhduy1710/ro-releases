@@ -131,6 +131,11 @@ function backgroundOf(party: Party): PartyBackground {
   return party.background
 }
 
+/** A boss queue or roam is running: its switches happen at encounter boundaries, so it is played blow by blow. */
+function automated(party: Party): boolean {
+  return party.bossQueue?.active === true || party.roam?.active === true
+}
+
 /** A party fighting blow by blow (searching, or resting between fights), as a watched party does. */
 function inWatchedFightShape(party: Party): boolean {
   const activity = party.activity
@@ -172,7 +177,7 @@ export function backgroundRun(
     noteFightStart(run, partyRun)
     return partyRun
   }
-  if (isRateFighting(party) && (party.bossQueue || party.roam || huntIsDue(run.draft.state, run.data, party, atMs))) {
+  if (isRateFighting(party) && (automated(party) || huntIsDue(run.draft.state, run.data, party, atMs))) {
     // Rule 6: the boss of its hunt is back; it leaves its rates now and searches blow by blow.
     const left = leaveBackground(run, party, atMs, out, progress)
     return make(left, dueAtOf(left))
@@ -276,7 +281,7 @@ export function backgroundStep(run: Run, partyRun: PartyRun): void {
   const party = partyRun.party
   const atMs = partyRun.dueAt
   const enc = party.encounter
-  const exact = Boolean(party.bossQueue || party.roam)
+  const exact = automated(party)
   const fightZeny = exact && enc !== null ? run.draft.state.account.zeny : undefined
   if (enc !== null) {
     if (exact) noteFightStart(run, partyRun)
@@ -354,9 +359,8 @@ export function advanceByRates(state: GameState, data: GameData, partyId: PartyI
  */
 function toRates(run: Run, partyRun: PartyRun, atMs: number): void {
   const party = partyRun.party
-  // Configured automation stays exact even after it ends, so call boundaries cannot change its simulation mode.
-  // Keep the background wrapper for its normal offline progress tally and summary filtering.
-  if (party.bossQueue || party.roam) return
+  // A running boss queue or roam is played blow by blow; once it has ended the party goes back to rates as any other.
+  if (automated(party)) return
   // Rule 6: not while the boss of its hunt is due; it goes on blow by blow.
   if (huntIsDue(run.draft.state, run.data, party, atMs)) return
   const startMs = party.activity.kind === 'resting' ? finishRest(run, party) : atMs
