@@ -1,5 +1,18 @@
 # Task list
 
+## 2026-12-02 — Opus review of RO Settings/LogOn/Storage/Items branch, then merge to main (Claude worker)
+
+- ✅ More: Debug dev-only (release gate), Bosses and gear gone, boss hunt in Fight, refine+cards in Storage, Settings contents — MoreScreen, DebugSection, debug/_layout and /kit all gate on `isDevBuild()` (`__DEV__` inlined false by Metro in release/web export); GameSection deleted; Fight has "MVP boss hunts"; Storage/Items have Refine and Cards. ⚠️ owner: Settings also keeps the read-only Rates panel (not on the owner's list); no music/volume (app has no audio)
+- ✅ One RO button component replaces pills; touch targets >= 44 dp — Button drawn bevel, minHeight 44; character chips now Button; no pill radii left. ⚠️ owner asked for a smaller search bar: it is 32 px high (below 44)
+- ✅ LogOn window; keep tick; no plain-text secrets; online conflict safety — keep off removes the stored session and blocks refresh writes (unit-tested against the real Supabase backend); web: no password/email in localStorage; conflict code untouched
+- ✅ RO title-bar fill on headers — drawn TitleBar in both looks, no client art
+- ✅ Storage tabs + item_db mapping, no shop Cards, compact search, select-all/quantities/one confirm, equipped/refined safety — citations spot-checked (Arrow/Venom Knife/Bullet/Shuriken = Ammo, Petegg/Petarmor, Cash, Card). Fixed 2a9bd2e: with the refined/carded tick on, a tap on plain copies also picked refined/carded copies of the same item; Qty no longer shown on unsellable rows; shop honours Weapon/Armor subfilter (test fails without the fix)
+- ✅ Items tabs, multi-select, tighter layout — Usable/Weapon/Armor/Card/Premium/Misc checked in web. ⚠️ owner: Items is a second view of shared storage (Codex note)
+- ✅ game-core pure, save v4, pins, tests real, 360 px, no client art/secrets — carryMany pure and atomic; no save/pin files changed; no .spr/.act/.bmp/.grf/png, no sbp_/sb_secret_/service_role in the diff; 360 px page scrollWidth 360
+- ✅ Fix real problems in small commits — 1 commit (2a9bd2e)
+- ✅ Typecheck, tests, bench, web check — typecheck 7 projects clean; tests 305 files / 3285 passed / 40 skipped, exit 0; bench 160 passed / 1 failed (advanceByRates 8 h 1579 ms, budget 1200 unchanged); same-minute single-file runs: main 1226 ms fail / pass, branch 1202 / 1221 ms — load, not this branch. Screenshots C:/rAthena/assets-out/review-ui-*.png; server stopped
+- Merge to main and push if READY
+
 ## 2026-12-02 — RO Settings, LogOn, Storage and Items (Codex worker)
 
 - ✅ More: dev-only Debug and guarded routes; Boss hunts in Fight, Refine/Cards in Storage; local save/load/backup, read-only rates, draft legal pages, changelog and working device display settings.
