@@ -61,6 +61,20 @@ The previous build script already requested **only arm64-v8a**. No additional AB
 and armeabi-v7a were already absent from the baseline. There is no further ABI size/time saving to claim and no
 new ABI approval requested. Adding support for those devices would be a separate owner decision.
 
+## Cache correctness findings during end-to-end QA
+
+An early fresh-worktree run at ad4c7c1 completed in 1014.601 s (16m55s), but is **not** an accepted final timing.
+Production browser QA found that Expo's cached `APP_MANIFEST` still said 0.2.2 while the benchmark configuration
+and APK were 0.2.1. A warm attempt also ran prebuild with `--clean`: Git/pnpm changed lockfile LF/CRLF bytes despite
+identical dependency contents. These findings were fixed in 573e673 before repeating the final pair.
+
+Metro cache keys now include canonical resolved public Expo config and public environment, excluding private
+signing environment and checkout-specific `_internal` data. Desktop packaging rejects an embedded web version
+different from its package version. Native input text hashes normalize EOLs while image inputs remain binary.
+69 focused tests pass; a real isolated production-web preflight reproduced the old mismatch, then passed with
+the configured 0.2.1 version after the fix. The preflight used a separate public cache namespace to avoid priming
+the final benchmark's normal transform namespace.
+
 ## Verification and remaining work
 
 - `pnpm install`: 27.2 s, succeeded (805 reused packages, one download).
@@ -68,9 +82,11 @@ new ABI approval requested. Adding support for those devices would be a separate
 - Initial complete reference suite: 308 passed files / 4 skipped, 3,321 passed / 40 skipped, 333.34 s. The proof
   command correctly refused to record a green marker because new work was added during that run; final proof
   must be rerun after the Metro patch and commits are finished.
-- Cold and warm full local builds are pending: `gh release view v0.2.2 -R voanhduy1710/ro-releases` has continued
-  to return `release not found`. No real Android/desktop release build has been started before that gate.
-- Artifact fingerprint, secret scan, release Debug/icon proof and output cleanup remain pending those builds.
+- v0.2.2 was published at 11:16:59 UTC; its release view has succeeded before every real build. Accepted final
+  cold/warm builds on the corrected source remain in progress. No publish, tag, push or owner-app install was run.
+- Diagnostic audits passed: 8,871 APK/desktop/Gradle-state entries have no exact signing passwords/keystore or
+  private token/key patterns; all 8,352 generated art files equal the baseline; all 7,766 installer payload files
+  equal win-unpacked by path and SHA-256; APK signature/version/launcher icon verified. Final audits and cleanup pending.
 - Shared plan is `C:/rAthena/.tasks/ro-idle-release-speed.md`. The supplied task-plan skill defines no
   `task-sync.mjs` protocol; no such command/report script or configured Agent Ops reporter was found. No Workboard
   refresh is claimed. Passive Orca task notes record the actual execution milestones.

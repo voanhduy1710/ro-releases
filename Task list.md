@@ -4,8 +4,8 @@
 - ✅ Diagnose Metro cost and preserve unchanged assets without changing shipped contents — 5,808 sibling item icons caused repeated directory-map construction; 200 real PNG metadata samples 19.642s -> 0.334s, all fields/hashes equal. All 8,352 generated files match old bytes/timestamps; copy 56.242s -> 23.857s (51a312a).
 - ✅ Evaluate APK/exe parallelism and exact-commit green test proof; typecheck always runs — sequential on this 8-core/16-GB PC with only 1–3 GB available; opt-in SHA/full-suite/main proof, safe defaults and regression tests.
 - ✅ Retain existing arm64-v8a ABI — no new ABI dropped; x86/x86_64/armeabi-v7a already absent. Gradle timing still awaits full builds.
-- ⚠️ Print per-step start/duration; typecheck all 7 projects passed; initial reference suite 308 files / 3321 passed / 40 skipped, 333.34s. Final post-Metro-patch suite pending.
-- ⚠️ After v0.2.2 publication: two full local builds, cold/warm timings, clean outputs and report — publication gate still returns release not found; no real release build started, no publish/tag/push. Working report docs/superpowers/plans/2026-12-02-release-speed-results.md.
+- ✅ Per-step start/duration, typecheck and full reference checks — ad4c7c1 source: all 7 typecheck projects green; 309 files / 3329 passed / 40 skipped. No timing budgets changed.
+- ⚠️ Final validation ongoing after v0.2.2 publication — early build measured 16m55s, but browser QA caught a stale Expo web version and warm prebuild cleaned because lockfile EOLs changed. Fixed in 573e673 (public-config Metro cache key, embedded-version guard, normalized native input EOLs); 69 focused tests pass and a real production web export now embeds 0.2.1 correctly. Repeating accepted cold/warm pair on fixed source; no publish/tag/push. Report docs/superpowers/plans/2026-12-02-release-speed-results.md.
 
 # Task list
 
