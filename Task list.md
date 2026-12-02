@@ -7,7 +7,7 @@
 - ✅ Saved character loadouts and parties with existing MoveConfirm warnings; 14 focused tests pass, full typecheck clean; save/equip/apply seen at 360 px.
 - ✅ Area map picker and deterministic roam; 8 focused tests, large/sliced catch-up and RNG equality; typecheck; grouped maps/drops and two-map roam seen at 360 px.
 - ✅ Offline bank behind disabled tuning flag; PROPOSED 6 h / 200% credit / 70% payout not approved; welcome-back per-party summary and all-items details built. Focused bank/away tests pass; 360 px bank-off and 1 h welcome-back checked.
-- Typecheck, reference tests, bench and 360 px screenshots; local commits only.
+- ✅ Typecheck; reference tests 313 files / 3,331 passed / 40 skipped; v4 and checksum pins unchanged; all five features checked at 360 px, server 8123 stopped; results in docs/superpowers/plans/2026-12-02-norvane-ideas-results.md. ⚠ Bench: 160 passed / 1 timing failure (1,249 ms vs 1,200); alternating same-minute main / branch both 1,426 ms under load, budget unchanged. Local commits only; Claude review next.
 
 ## 2026-12-02 — exact RO header stripes (Codex worker)
 
