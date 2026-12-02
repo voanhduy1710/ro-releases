@@ -9,9 +9,12 @@ import { extractUi } from './ui.ts'
 import { extractPalettes } from './palettes.ts'
 import { extractBackgrounds } from './backgrounds/extract.ts'
 import { extractTables } from './tables.ts'
+import { extractMusic, type MusicManifest } from './music.ts'
 import type { ExtractContext } from './write-sprite.ts'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
-const USAGE = `Usage: pnpm assets:extract <monsters|items|players|ui|palettes|backgrounds|tables|all> [options]
+const USAGE = `Usage: pnpm assets:extract <monsters|items|players|ui|palettes|backgrounds|tables|music|all> [options]
 
   --names a,b,c      with monsters, items or backgrounds: extract only these (internal names; for items also ids;
                      for backgrounds map names)
@@ -19,10 +22,12 @@ const USAGE = `Usage: pnpm assets:extract <monsters|items|players|ui|palettes|ba
   --directions all   keep all eight facings instead of only the ones the fight screen draws
   --fallback none    use standard archives only (default: optional Trinity.grf after standard archives)
   --palette-archives none  omit optional pal.grf and hair-dyes.grf (default: all; palette extraction only)
+  --kbps <n>         music only: Opus bit rate (default 32)
 
-The client folder is read from RO_CLIENT_DIR (default F:/ro-client) and is never written to.`
+The client folder is read from RO_CLIENT_DIR (default F:/ro-client) and is never written to. Music reads the
+client's mp3 files from RO_BGM_DIR (default <RO_CLIENT_DIR>/BGM) and needs ffmpeg (FFMPEG_PATH or the PATH).`
 
-const SECTIONS: readonly SectionName[] = ['monsters', 'items', 'players', 'ui', 'palettes', 'backgrounds', 'tables']
+const SECTIONS: readonly SectionName[] = ['monsters', 'items', 'players', 'ui', 'palettes', 'backgrounds', 'tables', 'music']
 
 /**
  * Runs the command line and returns the process exit code. Missing art is not an error: it is listed in
@@ -53,6 +58,10 @@ export function run(args: readonly string[], log: (line: string) => void = conso
         result=extractPalettes({grf,outDir})
       } else if (section === 'tables') {
         result = extractTables(grf, outDir)
+      } else if (section === 'music') {
+        result = extractMusic({ grf, outDir, previous: previousSection(outDir, 'music'), ...(options.kbps === undefined ? {} : { kbps: options.kbps }) })
+        const music = result.manifest as MusicManifest
+        log(`music: ${Object.keys(music.tracks).length} tracks, ${mb(music.sourceBytes)} MB of mp3 -> ${mb(music.bytes)} MB of ${music.codec} at ${music.bitrateKbps} kbps`)
       } else if (section === 'backgrounds') {
         result = options.names ? extractBackgrounds({ grf, outDir }, options.names) : extractBackgrounds({ grf, outDir })
       } else {
@@ -73,7 +82,20 @@ export function run(args: readonly string[], log: (line: string) => void = conso
   }
 }
 
-function extractSection(section: Exclude<SectionName, 'palettes' | 'backgrounds' | 'tables'>, context: ExtractContext, names: string[] | undefined): SectionResult {
+const mb = (bytes: number) => (bytes / 1_048_576).toFixed(1)
+
+/** A section of an existing manifest.json, or undefined. */
+function previousSection(outDir: string, name: string): Partial<MusicManifest> | undefined {
+  const path = join(outDir, 'manifest.json')
+  if (!existsSync(path)) return undefined
+  try {
+    return (JSON.parse(readFileSync(path, 'utf8')) as Record<string, Partial<MusicManifest> | undefined>)[name]
+  } catch {
+    return undefined
+  }
+}
+
+function extractSection(section: Exclude<SectionName, 'palettes' | 'backgrounds' | 'tables' | 'music'>, context: ExtractContext, names: string[] | undefined): SectionResult {
   switch (section) {
     case 'monsters':
       return extractMonsters(context, names)
@@ -92,6 +114,7 @@ interface Options {
   directions: 'needed' | 'all'
   fallback: boolean
   paletteArchives: boolean
+  kbps?: number
 }
 
 function parseOptions(args: readonly string[]): Options | undefined {
@@ -117,6 +140,10 @@ function parseOptions(args: readonly string[]): Options | undefined {
       case '--palette-archives':
         if (value !== 'none' && value !== 'all') return undefined
         options.paletteArchives = value === 'all'
+        break
+      case '--kbps':
+        if (!/^\d+$/.test(value) || Number(value) < 6 || Number(value) > 256) return undefined
+        options.kbps = Number(value)
         break
       default:
         return undefined

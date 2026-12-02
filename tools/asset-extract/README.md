@@ -13,6 +13,7 @@ pnpm assets:extract players                     players/<Job>_<m|f>.png + .json,
 pnpm assets:extract palettes                    palettes/<body|head>_<sheet-name>_<color>.pal, with exact source provenance in manifest.json
 pnpm assets:extract ui                          ui/<name>.png window art (frames, title bars, buttons, tabs, scroll bars, gauges, equipment / status / skill / inventory pieces); see ui/ section of manifest.json for sizes and how pieces tile
 pnpm assets:extract tables                      tables/skill-descriptions.json: the client's English skill descriptions (plain Lua skilldescript in Trinity.grf; kRO's compiled Korean one is passed over), by AegisName, for the skills in a job tree
+pnpm assets:extract music [--kbps 32]          music/<track>.ogg: the client's BGM mp3s (RO_BGM_DIR, default <RO_CLIENT_DIR>/BGM) of the maps the game has (data\mp3NameTable.txt; login track bgm\01.mp3 as named in the client exe), re-encoded to Opus in Ogg with ffmpeg (FFMPEG_PATH or the PATH). Without ffmpeg or the folder: warnings, no music, exit 0
    --out <folder>      write somewhere else
    --directions all    keep all eight facings (default: only the ones the fight screen draws)
    --fallback none     disable optional Trinity.grf fallback; default searches it after rdata.grf and data.grf
