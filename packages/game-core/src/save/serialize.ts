@@ -4,6 +4,9 @@ import { migrate, migrations } from './migrate.ts'
 import type { Migrations } from './migrate.ts'
 import { packText, unpackText } from './pack.ts'
 import { shapeProblem } from './validate.ts'
+import type { GameData } from '../data/game-data.ts'
+import { openDraft } from '../engine/draft.ts'
+import { settlePartyRewards } from '../background/apply.ts'
 
 /** Why a save text could not be read. */
 export type SaveError = 'notBase64' | 'notGzip' | 'notJson' | 'newerVersion' | 'invalid'
@@ -25,7 +28,7 @@ export function serializeSave(state: GameState): string {
  * and never returns a state that failed a step; `detail` says in a sentence what was wrong. White space in or
  * around the text is ignored. `table` is only passed by tests.
  */
-export function parseSave(text: string, table: Migrations = migrations): ParseSaveResult {
+export function parseSave(text: string, table: Migrations = migrations, data?: GameData): ParseSaveResult {
   if (typeof text !== 'string') return { error: 'notBase64', detail: 'the save is not text' }
   const unpacked = unpackText(text)
   if ('error' in unpacked) return unpacked
@@ -42,7 +45,24 @@ export function parseSave(text: string, table: Migrations = migrations): ParseSa
   const dropped = dropRemovedArt(migrated.value)
   const problem = shapeProblem(dropped.value)
   if (problem !== null) return { error: 'invalid', detail: problem }
+  const draft = openDraft(dropped.value as GameState)
+  for (const party of Object.values(draft.state.parties)) {
+    if (party.members.length !== 0) continue
+    // Keep malformed cross-references from silently orphaning a character.
+    if (Object.values(draft.state.characters).some((character) => character.partyId === party.id)) {
+      return { error: 'invalid', detail: `empty party ${party.id} is still referenced by a character` }
+    }
+    const bg = party.background
+    const pending = bg !== undefined && (Object.values(bg.unrolledKills).some((kills) => kills > 0) || Math.trunc(bg.carry.zeny) !== 0 || (bg.chunk !== null && (bg.rates?.zenyPerHour ?? 0) !== 0))
+    if (data === undefined && pending) {
+      return { error: 'invalid', detail: `game data is required to settle empty party ${party.id}` }
+    }
+    if (data !== undefined) settlePartyRewards(draft, data, party)
+    if (draft.state.parties === draft.base.parties) draft.state.parties = { ...draft.state.parties }
+    delete draft.state.parties[party.id]
+    dropped.repairs.push(`Removed empty party ${party.name} after settling its shared rewards`)
+  }
   return dropped.repairs.length === 0
-    ? { state: dropped.value as GameState }
-    : { state: dropped.value as GameState, repairs: dropped.repairs }
+    ? { state: draft.state }
+    : { state: draft.state, repairs: dropped.repairs }
 }

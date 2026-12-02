@@ -12,7 +12,7 @@ import type { PartyRun } from '../engine/party-run.ts'
 import { reportDeath } from '../fight/damage.ts'
 import { openEncounter, startEncounter } from '../fight/encounter.ts'
 import type { FightStep } from '../fight/world.ts'
-import { placeOf } from '../party/activity.ts'
+import { settlePartyRewards } from '../background/apply.ts'
 import { wipeParty } from '../party/wipe.ts'
 import { createRng } from '../rng.ts'
 import type { Combatant, GameState, Party } from '../state/types.ts'
@@ -137,19 +137,18 @@ function standingFighters(draft: Draft, data: GameData, party: Party): Combatant
 
 /**
  * Stores a party that just lost `characterId`. A fight it was in is lost (`loseFightOnChange`, owner decision L3);
- * a party left with no member does nothing: idle where it is (its town after a lost fight, otherwise the map it had
- * reached), with no boss hunt (it would lock the boss from other parties).
+ * a party left with no member pays its pending shared rewards and is removed, including its hunt and background.
  */
 export function putPartyWithout(draft: Draft, data: GameData, party: Party, characterId: string): void {
-  const ended = loseFightOnChange(draft, data, party)
+  const last = party.members.every((id) => id === characterId)
+  const settled = last ? settlePartyRewards(draft, data, party) : party
+  const ended = loseFightOnChange(draft, data, settled)
   const members = ended.members.filter((id) => id !== characterId)
   if (members.length > 0) {
     putParty(draft, { ...ended, members })
     return
   }
-  // A dropped boss hunt points the party back at the map it was sent out from, as cancelBossHunt would.
-  const targetMap = party.bossOrder != null ? party.bossOrder.thenMap : ended.targetMap
-  putParty(draft, { ...ended, members, targetMap, location: placeOf(ended, draft.state.clockMs), activity: { kind: 'idle' }, encounter: null, bossOrder: null })
+  removeParty(draft, party.id)
 }
 
 export function createParty(state: GameState, command: CreateParty): CommandResult {
@@ -189,7 +188,7 @@ export function disbandParty(state: GameState, data: GameData, command: DisbandP
   const draft = openDraft(state)
   // Owner decision L3: breaking up a party in a fight loses the fight like a member leaving it (otherwise
   // disbanding would be the free way out); the members are freed with what the loss left them (dead, penalty paid).
-  loseFightOnChange(draft, data, party)
+  loseFightOnChange(draft, data, settlePartyRewards(draft, data, party))
   for (const id of party.members) {
     const member = draft.state.characters[id]
     if (member !== undefined) putCharacter(draft, { ...member, partyId: null })

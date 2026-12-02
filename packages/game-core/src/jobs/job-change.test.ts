@@ -80,12 +80,13 @@ describe('startJobChange', () => {
     const waiting = characterIn(state, 'c1')
     expect(waiting.jobChange).toEqual({ toJob: 'Knight', readyAtMs: before.clockMs + 14_400_000 })
     expect(waiting.partyId).toBeNull()
-    expect(state.parties.p1?.members).toEqual([])
+    expect(state.parties.p1).toBeUndefined()
     expect(started.events).toEqual([{ kind: 'jobChangeStarted', atMs: before.clockMs, characterId: 'c1', toJob: 'Knight', readyAtMs: before.clockMs + 14_400_000 }])
-    expect(refusal(state, { kind: 'assignToParty', characterId: 'c1', partyId: 'p1' })).toMatchObject({ kind: 'rule', rule: 'changingJob' })
+    const withTarget = play(state, data, { kind: 'createParty', name: 'Waiting' })
+    expect(refusal(withTarget, { kind: 'assignToParty', characterId: 'c1', partyId: 'p2' })).toMatchObject({ kind: 'rule', rule: 'changingJob' })
     expect(refusal(state, { kind: 'startJobChange', characterId: 'c1', toJob: 'Crusader' })).toMatchObject({ kind: 'alreadyChanging', toJob: 'Knight' })
 
-    const { state: done, events } = advance(state, data, 14_400_000 + 5_000)
+    const { state: done, events } = advance(withTarget, data, 14_400_000 + 5_000)
     const knight = characterIn(done, 'c1')
     expect(knight).toMatchObject({ job: 'Knight', jobLevel: 1, jobExp: 0, baseLevel: 50, skillPoints: 0, jobChange: null, partyId: null })
     expect(events).toContainEqual({ kind: 'jobChanged', atMs: before.clockMs + 14_400_000, characterId: 'c1', job: 'Knight' })
@@ -96,7 +97,7 @@ describe('startJobChange', () => {
     const learned = play(levelled, data, { kind: 'learnSkill', characterId: 'c1', skillId: skillId(data, 'KN_SPEARMASTERY') })
     expect(characterIn(learned, 'c1').skills[skillId(data, 'KN_SPEARMASTERY')]).toBe(1)
     // Back into a party by hand.
-    expect(characterIn(play(done, data, { kind: 'assignToParty', characterId: 'c1', partyId: 'p1' }), 'c1').partyId).toBe('p1')
+    expect(characterIn(play(done, data, { kind: 'assignToParty', characterId: 'c1', partyId: 'p2' }), 'c1').partyId).toBe('p2')
   })
 
   it('finishes exactly at readyAtMs, not a millisecond before', () => {

@@ -216,7 +216,7 @@ function partyProblem(party: unknown, path: string, id: string): string | null {
     fields(party, path, PARTY) ??
     sameId(party, path, id) ??
     optionalFields(party, path, OPTIONAL_PARTY) ??
-    backgroundProblem(get(party, 'background'), `${path}.background`) ??
+    backgroundProblem(get(party, 'background'), `${path}.background`, Array.isArray(get(party, 'members')) && (get(party, 'members') as unknown[]).length === 0) ??
     bossOrderProblem(get(party, 'bossOrder'), `${path}.bossOrder`) ??
     activityProblem(get(party, 'activity'), `${path}.activity`) ??
     list(get(party, 'members'), `${path}.members`, (member, at) => (typeof member === 'string' ? null : `${at}: expected text, found ${describe(member)}`))

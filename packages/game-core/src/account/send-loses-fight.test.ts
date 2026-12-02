@@ -243,7 +243,7 @@ describe('O2 + O3: a party fighting by rates (out of sight, offline)', () => {
     expect(p1(renamed).background!.rates).toBeNull()
     const after = play(renamed, data, { kind: 'assignToParty', characterId: 'c1', partyId: null })
     expectPaidOnce(after, before, 'c1')
-    expect(p1(after)).toMatchObject({ location: p1(before).town, wipeStreak: p1(before).wipeStreak + 1 })
+    expect(after.parties.p1).toBeUndefined()
   })
 
   it('O3: a join then the same character leaving inside a fight loses it for the members who fought', () => {

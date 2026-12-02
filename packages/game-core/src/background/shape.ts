@@ -115,7 +115,7 @@ function chunkProblem(chunk: unknown, path: string): string | null {
 }
 
 /** The first thing wrong with a party's `background` record, as `path: what was expected`; null when nothing is. */
-export function backgroundProblem(background: unknown, path: string): string | null {
+export function backgroundProblem(background: unknown, path: string, emptyParty = false): string | null {
   if (background === undefined) return null
   if (!isObject(background)) return `${path}: expected an object`
   if (typeof background.stale !== 'boolean') return `${path}.stale: expected true or false`
@@ -140,7 +140,9 @@ export function backgroundProblem(background: unknown, path: string): string | n
   }
   const carry = background.carry
   if (!isObject(carry)) return `${path}.carry: expected an object`
-  if (!isNumber(carry.zeny) || Math.abs(carry.zeny) >= CARRY) return `${path}.carry.zeny: expected a fraction above -1 and below 1`
+  // Old membership commands used withoutRates: an emptied party can retain a whole unpaid zeny balance.
+  // Only empty parties may load it, for immediate settlement and removal; occupied parties keep the strict check.
+  if (!isNumber(carry.zeny) || (emptyParty ? Math.abs(carry.zeny) > tuning.maxExpPerHour : Math.abs(carry.zeny) >= CARRY)) return `${path}.carry.zeny: expected ${emptyParty ? 'a bounded unpaid balance' : 'a fraction above -1 and below 1'}`
   if (!isNumber(carry.deaths) || carry.deaths < 0 || carry.deaths >= CARRY) return `${path}.carry.deaths: expected a fraction from 0 to below 1`
   const problem =
     pairs(carry.exp, `${path}.carry.exp`, -CARRY, CARRY) ??
