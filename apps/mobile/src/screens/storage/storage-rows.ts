@@ -87,7 +87,8 @@ export function matchesFilter(item: Item, filter: StorageFilter, inventory = fal
   if (filter === 'weapon') return item.type === 'Weapon'
   if (filter === 'armor') return item.type === 'Armor'
   const kind = itemFilter(item)
-  if (inventory && filter === 'etc') return !['usable', 'premium', 'equipment'].includes(kind) && item.type !== 'Card'
+  if (inventory && filter === 'etc') return !['Healing', 'Usable', 'DelayConsume', 'Weapon', 'Armor', 'Cash', 'Card'].includes(item.type)
+  if (inventory && filter === 'premium') return item.type === 'Cash'
   if (inventory && filter === 'usable') return ['Healing', 'Usable', 'DelayConsume'].includes(item.type)
   return kind === filter
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
 import { buyCommand, effectLine, parseAmount, sellCommand } from './item-facts.ts'
 import { queryStorage } from '@ro-idle/game-core'
+import { gameDataFiles } from '@ro-idle/game-data/bundle'
 import { allRows, filterOf, itemFilter, matchesFilter, FILTERS, INVENTORY_FILTERS, nextSort, presenceOf, priceLevels, queryOf, rowByKey, rowsOf, shopRows, storageRows } from './storage-rows.ts'
 
 const data = getGameData()
@@ -24,11 +25,18 @@ describe('owner item categories', () => {
     expect(itemFilter(tame)).toBe('pets')
     expect(matchesFilter(tame, 'usable')).toBe(false)
     expect(matchesFilter(tame, 'usable', true)).toBe(true)
+    expect(matchesFilter(tame, 'etc', true)).toBe(false)
     expect(matchesFilter(data.item(PORING_CARD)!, 'etc')).toBe(true)
     expect(matchesFilter(data.item(PORING_CARD)!, 'etc', true)).toBe(false)
     expect(FILTERS.map((tab) => tab.label)).toEqual(['Usable', 'Equipment', 'Ammo', 'Pets', 'Misc', 'Premium'])
     expect(INVENTORY_FILTERS.map((tab) => tab.label)).toEqual(['Usable', 'Weapon', 'Armor', 'Card', 'Premium', 'Misc'])
     expect(shopRows(createNewGame(1), data, { filter: 'all', query: '' }).every((row) => row.type !== 'Card')).toBe(true)
+  })
+  it('every imported item belongs to exactly one tab in either view', () => {
+    for (const item of gameDataFiles['items.json']) {
+      expect(FILTERS.filter((tab) => matchesFilter(item, tab.key)).length, item.aegisName).toBe(1)
+      expect(INVENTORY_FILTERS.filter((tab) => matchesFilter(item, tab.key, true)).length, item.aegisName).toBe(1)
+    }
   })
 })
 
