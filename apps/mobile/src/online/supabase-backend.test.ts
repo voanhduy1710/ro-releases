@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readOnlineConfig } from './online-config.ts'
-import { createMemorySessionStore } from './session-store.ts'
+import { createMemorySessionStore, rememberingSessionStore } from './session-store.ts'
 import { createSupabaseBackend } from './supabase-backend.ts'
 
 const URL_ = 'https://abcdefghijklmnopqrst.supabase.co'
@@ -40,6 +40,21 @@ function backend(replies: Reply[], stored: string | null = session()) {
 }
 
 const tokenAnswer = { access_token: 'access-2', refresh_token: 'refresh-2', expires_in: 3600, expires_at: NOW / 1000 + 3600, user: { id: 'user-1', email: 'owner@example.com' } }
+
+it('an unchecked keep box keeps a working session in memory through refresh without storing it', async () => {
+  let now = NOW
+  const disk = createMemorySessionStore()
+  const { fetchFn } = mockFetch([{ status: 200, body: tokenAnswer }, { status: 200, body: { ...tokenAnswer, expires_at: NOW / 1000 + 7200 } }])
+  const api = createSupabaseBackend({ url: URL_, anonKey: KEY, fetch: fetchFn, sessionStore: rememberingSessionStore(disk), nowMs: () => now })
+  await api.setRememberSession!(false)
+  expect((await api.signIn('owner@example.com', 'test-only')).ok).toBe(true)
+  expect(disk.text).toBeNull()
+  now += 3_600_000
+  expect(await api.session()).toEqual({ email: 'owner@example.com', userId: 'user-1' })
+  expect(disk.text).toBeNull()
+  const restarted = createSupabaseBackend({ url: URL_, anonKey: KEY, fetch: fetchFn, sessionStore: rememberingSessionStore(disk), nowMs: () => now })
+  expect(await restarted.session()).toBeNull()
+})
 const row = {
   save: 'SAVE-TEXT',
   save_version: 3,

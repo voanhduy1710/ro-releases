@@ -59,7 +59,7 @@ describe('More → Online save', () => {
     fireEvent.change(screen.getByTestId('login-email'), { target: { value: EMAIL } })
     fireEvent.change(screen.getByTestId('login-password'), { target: { value: 'wrong' } })
     await act(async () => {
-      fireEvent.click(screen.getAllByText('Sign in').at(-1)!)
+      fireEvent.click(screen.getByRole('button', { name: 'login' }))
     })
     expect(screen.getByTestId('login-refusal').textContent).toBe('Wrong email or password.')
     expect(server.requests).toEqual(['signIn'])

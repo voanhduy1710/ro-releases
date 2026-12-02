@@ -92,7 +92,7 @@ export function OnlineSaveSection({ online }: { online: OnlineSave }) {
         <View style={{ gap: 8 }}>
           <ListRow
             testID="online-sign-in"
-            title="Sign in"
+            title="Connect"
             subtitle="One save for the phone and the exe"
             onPress={() => setLogin('signIn')}
             disabled={status.busy}

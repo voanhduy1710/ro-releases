@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { View } from 'react-native'
+import { Switch, View } from 'react-native'
 import type { OnlineSave } from '../../online/online-save.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Popup } from '../../ui/Popup.tsx'
@@ -31,6 +31,7 @@ export function LoginDialog({ mode, online, onClose, onMode }: Props) {
   const [refusal, setRefusal] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [keep, setKeep] = useState(true)
   const signUp = mode === 'signUp'
 
   const close = (): void => {
@@ -54,7 +55,7 @@ export function LoginDialog({ mode, online, onClose, onMode }: Props) {
       if (password !== repeat) return setRefusal('The two passwords are not the same.')
     }
     setBusy(true)
-    const result = signUp ? await online.signUp(email, password) : await online.signIn(email, password)
+    const result = signUp ? await online.signUp(email, password, keep) : await online.signIn(email, password, keep)
     setBusy(false)
     if (!result.ok) return setRefusal(result.message)
     if ('confirmEmail' in result && result.confirmEmail === true) {
@@ -67,16 +68,16 @@ export function LoginDialog({ mode, online, onClose, onMode }: Props) {
     close()
   }
   const ready = email.trim().length > 0 && password.length > 0 && (!signUp || repeat.length > 0) && !busy
-  const action = signUp ? 'Create account' : 'Sign in'
+  const action = signUp ? 'Create account' : 'login'
 
   return (
     <Popup
       visible={mode !== null}
       variant="b"
-      title={signUp ? 'Create an online account' : 'Sign in to online save'}
-      onRequestClose={close}
+      title={signUp ? 'LogOn · Create account' : 'LogOn'}
+      onRequestClose={() => { if (!busy) close() }}
       buttons={[
-        { label: 'Cancel', onPress: close },
+        { label: 'exit', onPress: close, disabled: busy },
         { label: busy ? (signUp ? 'Creating…' : 'Signing in…') : action, onPress: () => void submit(), disabled: !ready }
       ]}
     >
@@ -86,7 +87,13 @@ export function LoginDialog({ mode, online, onClose, onMode }: Props) {
             ? 'Your save is kept online under this email; only you can see it. Use the same email and password on the phone and the exe.'
             : 'The same email and password on the phone and the exe share one save.'}
         </Text>
-        <TextField testID="login-email" accessibilityLabel="Email" kind="email" value={email} onChangeText={setEmail} placeholder="Email" />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text kind="heading" style={{ width: 72, color: '#526b9b' }}>ID (email)</Text>
+          <View style={{ flex: 1 }}><TextField testID="login-email" accessibilityLabel="Email" kind="email" value={email} onChangeText={setEmail} placeholder="Email" /></View>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text kind="heading" style={{ width: 72, color: '#526b9b' }}>Password</Text>
+          <View style={{ flex: 1 }}>
         <TextField
           testID="login-password"
           accessibilityLabel="Password"
@@ -96,6 +103,12 @@ export function LoginDialog({ mode, online, onClose, onMode }: Props) {
           placeholder={signUp ? `Password (at least ${MIN_PASSWORD} characters)` : 'Password'}
           {...(!signUp && ready && { onSubmitEditing: () => void submit() })}
         />
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}>
+          <Switch accessibilityLabel="Keep signed in" value={keep} onValueChange={setKeep} disabled={busy} />
+          <Text kind="small">keep · stay signed in on this device</Text>
+        </View>
         {signUp ? (
           <TextField
             testID="login-repeat"

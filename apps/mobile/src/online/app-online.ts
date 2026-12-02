@@ -16,6 +16,7 @@ import { readOnlineConfig } from './online-config.ts'
 import { createOnlineSave, createOnlineStatus, type OnlineStatus } from './online-save.ts'
 // No file extension on purpose: the bundler then takes `session-storage.web.ts` for the browser and the exe.
 import { onlineSessionStore } from './session-storage'
+import { rememberingSessionStore } from './session-store.ts'
 import { createRatesSync, type RatesStatus } from './rates-sync.ts'
 import { createSupabaseBackend } from './supabase-backend.ts'
 
@@ -49,7 +50,7 @@ const backend: OnlineBackend | null = devFake
         url: config.url,
         anonKey: config.anonKey,
         fetch: (...args) => fetch(...args),
-        sessionStore: onlineSessionStore,
+        sessionStore: rememberingSessionStore(onlineSessionStore),
         nowMs: () => Date.now()
       })
 

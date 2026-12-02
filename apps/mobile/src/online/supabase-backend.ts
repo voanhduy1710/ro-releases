@@ -246,6 +246,7 @@ export function createSupabaseBackend(deps: SupabaseBackendDeps): OnlineBackend 
   }
 
   return {
+    setRememberSession: (keep) => deps.sessionStore.setPersistent?.(keep) ?? Promise.resolve(),
     async signIn(email, password) {
       const answer = await request('/auth/v1/token?grant_type=password', { body: { email, password } })
       if (!answer.ok) return answer

@@ -52,6 +52,7 @@ export type ServerRates = { expRate: number; dropRate: number; updatedAt: string
 export type SignUpResult = { kind: 'signedIn'; session: SessionInfo } | { kind: 'confirmEmail' }
 
 export interface OnlineBackend {
+  setRememberSession?(keep: boolean): Promise<void>
   signIn(email: string, password: string): Promise<OnlineResult<SessionInfo>>
   /** Makes an account with email and password; signs in at once when the project does not ask for a confirmation. */
   signUp(email: string, password: string): Promise<OnlineResult<SignUpResult>>

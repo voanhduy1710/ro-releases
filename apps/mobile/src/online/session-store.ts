@@ -7,9 +7,24 @@
  * native rebuild, so the session lives in the app's private documents folder, which no other app can read.
  */
 export interface SessionStore {
+  setPersistent?(keep: boolean): Promise<void>
   read(): Promise<string | null>
   write(text: string): Promise<void>
   remove(): Promise<void>
+}
+
+/** A non-kept session remains in the backend's memory, never on disk (including token refreshes). */
+export function rememberingSessionStore(disk: SessionStore): SessionStore {
+  let persistent = true
+  return {
+    async setPersistent(keep) {
+      persistent = keep
+      if (!keep) await disk.remove()
+    },
+    read: () => disk.read(),
+    write: (text) => persistent ? disk.write(text) : disk.remove(),
+    remove: () => disk.remove()
+  }
 }
 
 /** For tests, and for a build with no storage: the session lasts as long as the app runs. */
