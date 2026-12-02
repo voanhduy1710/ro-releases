@@ -9,7 +9,7 @@
 - ✅ Require cycles: none can call undefined at startup — all 267 game-core modules import cleanly as standalone entry points; web app loads with no errors
 - ✅ UI: 360 px, RO look, no overflow; power hint only — fixed Stop queue with empty name and Load→Run label (5d1849e). ⚠️ minor: some area labels are raw codes (alde, arug); MVP recommended power ~127k vs party 4.5k (HP weight) for owner tuning
 - ✅ Typecheck + tests; bench same-minute vs main; web check 360 px, review-ideas-*.png — 322 files / 3,386 passed / 40 skipped; bench 8 h advanceByRates main 1,100 ms vs branch 1,049 / 1,015 ms (05:18); 11 screenshots; server stopped
-- If READY: merge to main, push; no tag/release
+- ✅ If READY: merge to main, push; no tag/release — READY; merge a175cd3 pushed to origin/main as voanhduy1710, switched back to cntt-atino
 
 ## 2026-12-02 — Norvane ideas (Codex worker)
 
