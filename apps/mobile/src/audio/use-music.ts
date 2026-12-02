@@ -12,7 +12,7 @@ let director: MusicDirector | null = null
 function getDirector(): MusicDirector {
   director ??= new MusicDirector((track) => {
     const source = assetIndex.musicSource(track)
-    return source === null ? null : createMusicVoice(source)
+    return source === null ? null : createMusicVoice(source, track)
   })
   return director
 }

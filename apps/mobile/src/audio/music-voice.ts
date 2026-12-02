@@ -7,7 +7,7 @@ import type { Voice } from './music-director.ts'
  */
 let modeSet = false
 
-export function createMusicVoice(source: number): Voice | null {
+export function createMusicVoice(source: number, _track = ''): Voice | null {
   if (!modeSet) {
     modeSet = true
     // Game music should not stop the player's own music app, nor play on after the app leaves the screen.

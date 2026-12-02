@@ -10,6 +10,8 @@ import type { Voice } from './music-director.ts'
  * waits, and the first tap or key anywhere on the page starts every waiting voice.
  */
 const waiting = new Set<WebVoice>()
+/** Every voice not yet released; read by the dev-only probe below (web checks cannot hear). */
+const live = new Set<WebVoice>()
 let listening = false
 
 function unlock(): void {
@@ -29,7 +31,8 @@ class WebVoice implements Voice {
   private released = false
   private objectUrl: string | null = null
 
-  constructor(uri: string) {
+  constructor(uri: string, readonly track: string) {
+    live.add(this)
     this.audio = new Audio()
     this.audio.loop = true
     this.audio.preload = 'auto'
@@ -65,10 +68,15 @@ class WebVoice implements Voice {
 
   release(): void {
     this.released = true
+    live.delete(this)
     this.pause()
     this.audio.removeAttribute('src')
     this.audio.load()
     if (this.objectUrl !== null) URL.revokeObjectURL(this.objectUrl)
+  }
+
+  probe(): { track: string; paused: boolean; volume: number; time: number; waitingForTap: boolean } {
+    return { track: this.track, paused: this.audio.paused, volume: Math.round(this.audio.volume * 100) / 100, time: Math.round(this.audio.currentTime * 10) / 10, waitingForTap: waiting.has(this) }
   }
 
   retry(): void {
@@ -91,8 +99,13 @@ class WebVoice implements Voice {
   }
 }
 
-export function createMusicVoice(source: number): Voice | null {
+export function createMusicVoice(source: number, track = ''): Voice | null {
   if (typeof Audio === 'undefined' || typeof fetch === 'undefined') return null
   const uri = assetUri(source as BundledImage)
-  return uri === null ? null : new WebVoice(uri)
+  return uri === null ? null : new WebVoice(uri, track)
+}
+
+// Dev builds only: what each voice is doing, for web checks (`__roIdleMusic()` in the console).
+if (typeof __DEV__ !== 'undefined' && __DEV__ && typeof globalThis !== 'undefined') {
+  (globalThis as { __roIdleMusic?: () => unknown }).__roIdleMusic = () => [...live].map((voice) => voice.probe())
 }
