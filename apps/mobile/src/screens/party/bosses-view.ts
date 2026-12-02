@@ -26,6 +26,7 @@ export interface BossRow {
 export function bossRows(state: GameState, data: GameData, mapName: (code: string) => string): BossRow[] {
   const hunts = new Map<string, BossRow['hunt']>()
   for (const party of Object.values(state.parties)) {
+    if (party.members.length === 0) continue
     const order = bossOrderOf(party)
     if (order !== null) hunts.set(order.key, { partyId: party.id, partyName: party.name, auto: order.auto })
   }
@@ -54,6 +55,7 @@ export function bossRows(state: GameState, data: GameData, mapName: (code: strin
 /** The account's parties for the hunt picker, by name. */
 export function partyChoices(state: GameState): { key: PartyId; label: string }[] {
   return Object.values(state.parties)
+    .filter((party) => party.members.length > 0)
     .map((party) => ({ key: party.id, label: party.name }))
     .sort((a, b) => a.label.localeCompare(b.label) || a.key.localeCompare(b.key))
 }

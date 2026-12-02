@@ -1,4 +1,5 @@
 import { parseSave, type GameState, type SaveError } from '@ro-idle/game-core'
+import { getGameData } from '../data/game-data.ts'
 import { readEnvelope } from './envelope.ts'
 
 /** Why a text could not be imported: it is no save at all, a save that is cut or damaged, or one from a newer game. */
@@ -34,7 +35,7 @@ export function importSave(text: string): ImportResult {
   const cleaned = typeof text === 'string' ? text.replace(PADDING, '') : ''
   if (cleaned.startsWith('{')) return importFile(text)
 
-  const parsed = parseSave(cleaned)
+  const parsed = parseSave(cleaned, undefined, getGameData())
   if ('state' in parsed) return { ok: true, state: parsed.state }
   if (parsed.error === 'newerVersion') return { ok: false, reason: 'newerVersion', message: NEWER, detail: parsed.detail }
   // The error's name is not enough to tell a cut paste from plain wrong text (both can be `notBase64`); the start is.

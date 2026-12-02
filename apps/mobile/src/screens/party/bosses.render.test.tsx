@@ -30,6 +30,7 @@ vi.mock('../../ui/art.tsx', async () => ({ ...(await vi.importActual('../../ui/a
 import { getGameData } from '../../data/game-data.ts'
 import { createGameStore } from '../../store/game-store.ts'
 import { BossesScreen } from './BossesScreen.tsx'
+import { dispatchRosterFixture } from '../../store/roster-fixture.ts'
 
 const data = getGameData()
 const BAPHOMET = 'prt_maze03:1039'
@@ -106,7 +107,7 @@ describe('Bosses screen', () => {
   it('shows the engine refusal in its own words', () => {
     const before = store().state
     store().replaceState({ ...before, parties: { ...before.parties, p1: { ...before.parties.p1!, bossOrder: { key: BAPHOMET, thenMap: null, auto: false } } } })
-    expect(store().dispatch({ kind: 'createParty', name: 'Second' })).toBeNull()
+    dispatchRosterFixture(runtime.store!, { kind: 'createCharacter', name: 'Second', gender: 'Male', hair: { style: 1, color: 0 } })
     const second = Object.keys(store().state.parties).find((id) => id !== 'p1')!
     render(<BossesScreen />)
     fireEvent.click(screen.getByTestId(`open-${BAPHOMET}`))

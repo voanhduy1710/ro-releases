@@ -1,4 +1,5 @@
 import { parseSave, serializeSave, textChecksum, type GameState } from '@ro-idle/game-core'
+import { getGameData } from '../data/game-data.ts'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 import type { OnlineLink } from '../save/envelope.ts'
 import type { OnlineBackend, OnlineError, SessionInfo } from './backend.ts'
@@ -304,7 +305,7 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
       set({ statusLine: UPDATE_FIRST })
       return { kind: 'failed', message: UPDATE_FIRST }
     }
-    const parsed = parseSave(row.save)
+    const parsed = parseSave(row.save, undefined, getGameData())
     if ('error' in parsed) {
       deps.log(`online save refused (${parsed.error}): ${parsed.detail}`)
       const message = parsed.error === 'newerVersion' ? UPDATE_FIRST : 'The online save could not be read, so nothing was changed.'
