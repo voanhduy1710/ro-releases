@@ -89,7 +89,7 @@ export type Tally = {
   homunculusLevels?: Record<CharacterId, number>
 }
 
-function emptyTally(fromMs: number): Tally {
+export function emptyTally(fromMs: number): Tally {
   return { fromMs, kills: {}, exp: {}, used: {}, deaths: 0, zeny: 0, drops: {}, pieces: [], autoSoldZeny: 0, travelZeny: 0, townTrips: 0 }
 }
 
@@ -172,7 +172,7 @@ export function backgroundRun(
     noteFightStart(run, partyRun)
     return partyRun
   }
-  if (isRateFighting(party) && huntIsDue(run.draft.state, run.data, party, atMs)) {
+  if (isRateFighting(party) && (party.bossQueue || party.roam || huntIsDue(run.draft.state, run.data, party, atMs))) {
     // Rule 6: the boss of its hunt is back; it leaves its rates now and searches blow by blow.
     const left = leaveBackground(run, party, atMs, out, progress)
     return make(left, dueAtOf(left))
@@ -276,11 +276,15 @@ export function backgroundStep(run: Run, partyRun: PartyRun): void {
   const party = partyRun.party
   const atMs = partyRun.dueAt
   const enc = party.encounter
+  const exact = Boolean(party.bossQueue || party.roam)
+  const fightZeny = exact && enc !== null ? run.draft.state.account.zeny : undefined
   if (enc !== null) {
+    if (exact) noteFightStart(run, partyRun)
     doNext(run, partyRun)
-    if (party.encounter === null) {
+    if (exact) noteFightEnd(run, partyRun, enc)
+    if (partyRun.party.encounter === null) {
       noteFightEnd(run, partyRun, enc)
-      if (inWatchedFightShape(party)) toRates(run, partyRun, enc.nowMs)
+      if (inWatchedFightShape(partyRun.party)) toRates(run, partyRun, enc.nowMs)
     }
   } else if (isRateFighting(party)) {
     if (backgroundOf(party).chunk === null) startChunk(run, partyRun, atMs)
@@ -289,8 +293,8 @@ export function backgroundStep(run: Run, partyRun: PartyRun): void {
     // Rule 6: a search or rest tick of a party whose boss is due, blow by blow; the boss fight it begins is noted
     // for the tally as a fight in progress is (rule 0).
     doNext(run, partyRun)
-    if (party.encounter !== null) noteFightStart(run, partyRun)
-    else if (inWatchedFightShape(party)) toRates(run, partyRun, atMs)
+    if (partyRun.party.encounter !== null) noteFightStart(run, partyRun)
+    else if (inWatchedFightShape(partyRun.party)) toRates(run, partyRun, atMs)
   } else if (party.activity.kind === 'travelling') {
     arrive(run, partyRun)
     // On its map it looks for monsters: by rates, it fights from the moment it arrived.
@@ -298,7 +302,7 @@ export function backgroundStep(run: Run, partyRun: PartyRun): void {
   } else if (party.activity.kind === 'restocking') {
     serveInTown(run, partyRun)
   }
-  flush(partyRun)
+  flush(partyRun, fightZeny === undefined ? undefined : run.draft.state.account.zeny - fightZeny)
 }
 
 /** The end of a call at `untilMs`: an open chunk is paid up to there, and what was paid is reported. */
@@ -350,6 +354,9 @@ export function advanceByRates(state: GameState, data: GameData, partyId: PartyI
  */
 function toRates(run: Run, partyRun: PartyRun, atMs: number): void {
   const party = partyRun.party
+  // Configured automation stays exact even after it ends, so call boundaries cannot change its simulation mode.
+  // Keep the background wrapper for its normal offline progress tally and summary filtering.
+  if (party.bossQueue || party.roam) return
   // Rule 6: not while the boss of its hunt is due; it goes on blow by blow.
   if (huntIsDue(run.draft.state, run.data, party, atMs)) return
   const startMs = party.activity.kind === 'resting' ? finishRest(run, party) : atMs
@@ -723,10 +730,10 @@ function closeChunk(run: Run, partyRun: PartyRun, atMs: number): void {
 }
 
 /** Pays already-earned shared rewards before a party is removed. No time or fight is advanced. */
-export function settlePartyRewards(draft: Draft, data: GameData, party: Party): Party {
+export function settlePartyRewards(draft: Draft, data: GameData, party: Party, tally?: Tally): Party {
   if (party.background === undefined) return party
   const run: Run = { draft, data, rng: createRng(draft.state.rngState), world: worldOver(draft, data) }
-  const partyRun: PartyRun = { party: { ...party }, dueAt: draft.state.clockMs, events: null }
+  const partyRun: PartyRun = { party: { ...party }, dueAt: draft.state.clockMs, events: null, ...(tally ? { background: { out: null, tally, fight: null } } : {}) }
   const bg = party.background
   if (bg.chunk !== null && bg.rates !== null) {
     closeChunk(run, partyRun, bg.chunk.paidToMs)
@@ -907,12 +914,20 @@ function emitProgress(partyRun: PartyRun, atMs: number): void {
  * are not summary events; their Kafra fees go into the tally first (stage 4 Task 7), to be reported with the next
  * `backgroundProgress` event (every call ends with one when anything is owed, so none is lost).
  */
-function flush(partyRun: PartyRun): void {
+function flush(partyRun: PartyRun, fightZeny?: number): void {
   const own = partyRun.events
   const out = partyRun.background?.out ?? null
   if (own === null || own.length === 0) return
   const tally = partyRun.background?.tally ?? null
   if (tally !== null) for (const event of own) if (event.kind === 'travelStarted') tally.travelZeny += event.zeny
+  let autoSold = 0
+  if (tally !== null && fightZeny !== undefined) for (const event of own) {
+    if (event.kind === 'drop') {
+      tally.drops[event.itemId] = (tally.drops[event.itemId] ?? 0) + event.amount
+      if (event.pieceId !== null) tally.pieces.push(event.pieceId)
+    } else if (event.kind === 'autoSold') { tally.autoSoldZeny += event.zeny; autoSold += event.zeny }
+  }
+  if (tally !== null && fightZeny !== undefined) tally.zeny += fightZeny - autoSold
   if (out !== null) for (const event of own) if (BACKGROUND_SUMMARY_KINDS.has(event.kind) || event.kind === 'backgroundProgress') out.push(event)
   own.length = 0
 }

@@ -14,6 +14,7 @@ export interface AwayDeps extends CatchUpDeps {
   setAway(away: AwayReport | null): void
   /** Starts an empty summary of what the parties do in this time away (stage 4 Task 7); left out: none is kept. */
   beginSummary?(): void
+  bankOverflow?(ms: number): number
 }
 
 /**
@@ -30,7 +31,8 @@ export async function makeUpGap(gapMs: number, deps: AwayDeps): Promise<void> {
   const { coveredMs } = await runCatchUp(gapMs, (doneMs) => deps.setAway({ awayMs: gapMs, coveredMs: doneMs, done: false }), deps)
   // The events in the feed are from before the gap; nothing connects them to what the state shows now.
   deps.clearFeed()
-  deps.setAway({ awayMs: gapMs, coveredMs, done: true })
+  const bankedMs = coveredMs < gapMs ? deps.bankOverflow?.(Math.floor(gapMs - coveredMs)) ?? 0 : 0
+  deps.setAway({ awayMs: gapMs, coveredMs, done: true, ...(bankedMs > 0 ? { bankedMs } : {}) })
 }
 
 /** A length of time as the notice shows it: `45 s`, `12 min`, `9 h 10 min`, `3 d 02 h`. */
@@ -50,10 +52,12 @@ export function durationText(ms: number): string {
  * gap was worked out, it says so: how much was covered out of how much, and that the rest is dropped.
  */
 export function awayText(away: AwayReport): string {
+  if (away.kind === 'bank') return `Time bank: ${durationText(away.coveredMs)} simulated.`
   if (!away.done) return `Away ${durationText(away.awayMs)}. Calculating: ${durationText(away.coveredMs)} done…`
   const total = Math.floor(away.awayMs)
   if (away.coveredMs < total) {
-    return `Away ${durationText(away.awayMs)}: ${durationText(away.coveredMs)} of it was worked out before the ${CATCHUP_REAL_BUDGET_MS / 1_000} s time limit for the calculation; the other ${durationText(total - away.coveredMs)} is dropped.`
+    const banked = away.bankedMs ?? 0
+    return `Away ${durationText(away.awayMs)}: ${durationText(away.coveredMs)} of it was worked out before the ${CATCHUP_REAL_BUDGET_MS / 1_000} s time limit for the calculation; ${banked > 0 ? `${durationText(banked)} banked; ` : ''}the other ${durationText(Math.max(0, total - away.coveredMs - banked))} is dropped.`
   }
   return `You were away for ${durationText(away.awayMs)}. Every party carried on meanwhile.`
 }

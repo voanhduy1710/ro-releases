@@ -6,7 +6,7 @@
 - ✅ Boss queue and saved lists; 9 focused queue/boss UI tests plus 21 existing hunt tests; 360 px saved list and running queue verified.
 - ✅ Saved character loadouts and parties with existing MoveConfirm warnings; 14 focused tests pass, full typecheck clean; save/equip/apply seen at 360 px.
 - ✅ Area map picker and deterministic roam; 8 focused tests, large/sliced catch-up and RNG equality; typecheck; grouped maps/drops and two-map roam seen at 360 px.
-- Offline bank (proposed tuning, disabled) and welcome-back summary.
+- ✅ Offline bank behind disabled tuning flag; PROPOSED 6 h / 200% credit / 70% payout not approved; welcome-back per-party summary and all-items details built. Focused bank/away tests pass; 360 px bank-off and 1 h welcome-back checked.
 - Typecheck, reference tests, bench and 360 px screenshots; local commits only.
 
 ## 2026-12-02 — exact RO header stripes (Codex worker)

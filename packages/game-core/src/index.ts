@@ -1,4 +1,5 @@
 export { createRng, mixSeed } from './rng.ts'
+export { creditTimeBank } from './time-bank.ts'
 export type { Roam } from './roam.ts'
 export type { Loadout, SavedParty } from './presets.ts'
 export type { BossList, BossQueue, BossQueueEntry } from './bosses/queue-types.ts'

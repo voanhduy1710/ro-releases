@@ -78,7 +78,7 @@ export function worldOver(draft: Draft, data: GameData, hooks: WorldHooks = {}):
       const character=draft.state.characters[ownerKey(characterId)]
       if(character!==undefined&&amount>0)putCharacter(draft,{...character,carried:{...character.carried,[itemId]:(character.carried[itemId] ?? 0)+amount}})
     },
-    giveZeny:(amount)=>{if(amount>0)giveZeny(draft,amount)},
+    giveZeny:(amount)=>{if(amount>0)giveZeny(draft,draft.state.settings.bankZenyPercent === undefined ? amount : Math.trunc(amount * draft.state.settings.bankZenyPercent / 100))},
     copySkill(characterId,copied){
       const character=draft.state.characters[characterId]
       if(character!==undefined)putCharacter(draft,{...character,copiedSkill:{skillId:copied.skillId,level:copied.level}})

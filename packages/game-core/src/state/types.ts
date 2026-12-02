@@ -14,6 +14,7 @@ import type { Zone } from '../skills/zones.ts'
 import type { BossList, BossQueue } from '../bosses/queue-types.ts'
 import type { Loadout, SavedParty } from '../presets.ts'
 import type { Roam } from '../roam.ts'
+import type { TimeBank } from '../time-bank.ts'
 
 /**
  * The whole game as plain data. The save is exactly this object, so nothing in here may be a class, a Map, a Date
@@ -51,6 +52,8 @@ export type GameState = {
 }
 
 export type Settings = {
+  /** Temporary during an atomic bank redemption; omitted in normal saves. Never affects normal play. */
+  bankZenyPercent?: number
   /** Percent of normal experience; 100 is the real game rate. */
   expRate: number
   /** Percent of normal drop chance; 100 is the real game rate. */
@@ -66,6 +69,7 @@ export type Settings = {
 }
 
 export type Account = {
+  timeBank?: TimeBank
   savedParties?: SavedParty[]
   bossLists?: BossList[]
   /** One purse for every character. */
