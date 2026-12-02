@@ -1,3 +1,12 @@
+## 2026-12-02 — Faster release preparation (Codex worker)
+
+- Persistent short-path build cache; signing inputs removed immediately after APK.
+- Diagnose Metro cost and preserve unchanged assets without changing shipped contents.
+- Evaluate APK/exe parallelism and exact-commit green test proof; typecheck always runs.
+- Retain existing arm64-v8a ABI; measure Gradle/cache changes.
+- Print per-step start/duration; verify typecheck and full reference suite.
+- After v0.2.2 publication: two full local builds, cold/warm timings, clean outputs and report; no publish/tag/push.
+
 # Task list
 
 ## 2026-12-02 — Opus review of fix-deleted-character-party, then merge to main (Claude worker)

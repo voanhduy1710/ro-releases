@@ -32,11 +32,16 @@ native build tools.
 
 `node tools/release/release.mjs 0.2.0` does the whole release for both apps: refuses a dirty tree (untracked files
 included) and a version older than the current one; sets the version in `apps/mobile/app.json` (+ `versionCode` +1),
-`apps/mobile/package.json` and `apps/desktop/package.json` (all three are kept equal; a test checks it); runs `pnpm typecheck` and `pnpm test`; builds the APK in a temporary detached
-worktree at a short path (default `C:\ro`, `--build-dir` to change; refused if it exists; it gets `secrets/`,
-`assets-out/`, `packages/game-data/data` and the bumped version files copied in, then
-`pnpm install --frozen-lockfile`; it is always removed afterwards, secrets included); builds the exe here with
-`build-desktop.mjs`; collects `RO-Idle-<v>.apk`, `RO-Idle-Setup-<v>.exe`, `.blockmap` and `latest.yml` in
+`apps/mobile/package.json` and `apps/desktop/package.json` (all three are kept equal; a test checks it); runs `pnpm typecheck` and `pnpm test -- --maxWorkers=4`; builds both apps in a persistent detached
+worktree at a short path (default `C:\rob`, `--build-dir` to change). On first use it creates an ownership record;
+later runs require the same Git repository and a clean cache, then check out the exact release HEAD.
+The cache retains pnpm dependencies, Metro transforms and Gradle outputs between releases. Generated data and
+the art input directories are mirrored by byte comparison; unrelated screenshots/profiles in `assets-out/` are
+excluded. The asset-copy script also preserves unchanged files and removes obsolete ones. All shipped art is retained.
+`pnpm install --frozen-lockfile` still runs every time. Only the signing env, keystore and certificate fingerprint
+are copied into the cache's `secrets/`, immediately before Android; they are removed immediately afterwards,
+including on failure. No other secrets are copied. The exe then builds in that same worktree with
+`build-desktop.mjs`; the script collects `RO-Idle-<v>.apk`, `RO-Idle-Setup-<v>.exe`, `.blockmap` and `latest.yml` in
 `release-out/<v>/` (git-ignored); refuses unless all four exist, the APK signer matches the stored fingerprint and
 `latest.yml` has this version and the setup exe's sha512. Only then it makes the local commit "Release 0.2.0" (the
 three version files); a failed run restores them instead. It prints the `git tag` / `git push` commands and the exact
@@ -47,6 +52,27 @@ No update token is needed for a release: both apps update from the public feed.
 The legacy `--no-update-token` flag remains accepted but is unnecessary. Online save (Supabase values in
 `app.json`) is not needed by any step. Publishing still requires the owner's `gh auth` credentials.
 `release-android.mjs` stays as the older Android-only script; it no longer bumps versions and refuses unless all three files already hold the version.
+
+Every release/build step prints `[timing] <step> start=<UTC>` and a duration/status line, including failed steps.
+Android uses `CI=1` so Expo preserves Metro's transform cache even though React Native passes `--reset-cache`.
+Prebuild cleans only when native configuration, plugins, icon inputs or the lockfile change; version-only updates
+are applied in place. Gradle uses parallel work and its build cache, retaining the existing arm64-v8a-only output.
+It still uses `--no-daemon` and explicitly disables configuration caching so signing credentials are not retained
+in a persistent daemon or serialized configuration. Cleanup never issues global `gradlew --stop`.
+
+Tests run by default. For a main commit already verified locally, `node tools/release/test-green.mjs` runs the
+complete reference suite with `RO_REFERENCE_DIR=C:/rAthena/reference` and four workers, then records a pass under
+the git-ignored `.release-cache/`. `release.mjs <version> --skip-tests-if-green` skips only when that record names
+the exact current SHA, the full suite and a passing result, and the SHA belongs to local `main`. Missing, malformed,
+stale, failed or selective-test proof falls back to running all tests; typecheck always runs. Updating main's
+record requires running `test-green.mjs` in the main checkout. A new version commit needs new proof.
+
+The cache has an exclusive sibling `<build-dir>.release-lock` directory. If a process is forcibly killed, inspect
+it before removing a stale lock; normal errors/signals release it. Hard termination cannot run cleanup: inspect
+and delete `<build-dir>/secrets/` before unlocking. Never reuse an arbitrary existing folder or a developer worktree.
+For an isolated disposable build, use `--temporary-build --build-dir C:\rob-once`; its cleanup removes the folder
+with Node (which supports long paths), then prunes its Git registration. To measure cold versus warm, use a new
+cache path and repeat the same command. Local build outputs are not published without `--publish`.
 
 ## Release preparation and publication
 

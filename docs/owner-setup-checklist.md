@@ -156,6 +156,12 @@ release, so every release must carry all four files.
       node tools/release/release.mjs 0.2.0
       ```
       It keeps all three version files equal and collects the four assets under `release-out/0.2.0/`.
+      Builds reuse the owned short-path cache `C:\rob` (override with `--build-dir`); signing inputs under its
+      `secrets/` are removed immediately after Android. Keep the cache for faster later builds; do not remove its
+      dependencies or generated native folder between releases. Each step prints start time and duration.
+      Tests always run unless `--skip-tests-if-green` finds a complete reference-suite pass recorded by
+      `node tools/release/test-green.mjs` on the exact current main SHA. Typecheck always runs. See
+      [the cache and recovery details](dev-setup.md#one-command-release-apk--exe).
 - [ ] Review the version commit, then tag and push (only you push):
       ```sh
       git tag v0.2.0 && git push && git push origin v0.2.0
