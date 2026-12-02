@@ -79,22 +79,25 @@ describe('Storage screen additions (stage 4 Task 8)', () => {
   it('search waits 200 ms after typing before the list changes', () => {
     vi.useFakeTimers()
     render(<StorageScreen />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Misc' }))
     expect(screen.queryAllByText('Jellopy').length).toBeGreaterThan(0)
     fireEvent.change(screen.getByTestId('storage-search'), { target: { value: 'knife' } })
     expect(screen.queryAllByText('Jellopy').length).toBeGreaterThan(0)
     act(() => void vi.advanceTimersByTime(SEARCH_DELAY_MS))
     expect(screen.queryAllByText('Jellopy')).toHaveLength(0)
+    fireEvent.click(screen.getByRole('tab', { name: 'Equipment' }))
     expect(screen.getAllByText(/\+4 Knife/).length).toBeGreaterThan(0)
   })
 
   it('adds a rule for every plain item the filter shows (never the card), changes and removes one', () => {
     render(<StorageScreen />)
-    fireEvent.click(screen.getByRole('tab', { name: 'Etc' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Misc' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Misc' }))
     fireEvent.click(screen.getByTestId('open-auto-sell'))
     fireEvent.change(screen.getByTestId('item-amount'), { target: { value: '100' } })
     fireEvent.click(screen.getByTestId('add-filter-rules'))
     expect(runtime.commands).toEqual([])
-    expect(screen.getByText(/2 items from the Etc list: keep 100 of each/)).toBeTruthy()
+    expect(screen.getByText(/2 items from the Misc list: keep 100 of each/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Add 2' }))
     expect(screen.getByText('Added 2 rules.')).toBeTruthy()
     const added = runtime.commands.at(-1)
@@ -118,12 +121,15 @@ describe('Storage screen additions (stage 4 Task 8)', () => {
     const pieceId = Object.values(state().account.storage.pieces).find((piece) => piece.refine === 4)!.id
     expect(runtime.store!.getState().dispatch({ kind: 'equip', characterId: 'c1', pieceId })).toBeNull()
     render(<StorageScreen onOpenRoute={(route) => runtime.routes.push(route)} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Equipment' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Equipment' }))
     fireEvent.click(screen.getAllByText(/\+4 Knife/)[0]!)
     expect(screen.getByText('Refine: +4')).toBeTruthy()
     expect(screen.getByText('Worn by Ann')).toBeTruthy()
     expect(screen.getByText(/Cards: empty slot/)).toBeTruthy()
     fireEvent.click(screen.getByTestId('piece-refine'))
     expect(runtime.routes).toEqual([`/refine?piece=${pieceId}`])
+    fireEvent.click(screen.getByRole('tab', { name: 'Equipment' }))
     fireEvent.click(screen.getAllByText(/\+4 Knife/)[0]!)
     fireEvent.click(screen.getByTestId('piece-cards'))
     expect(runtime.routes.at(-1)).toBe(`/cards?piece=${pieceId}`)
@@ -132,6 +138,8 @@ describe('Storage screen additions (stage 4 Task 8)', () => {
   it('asks before selling a refined piece: the refine is lost', () => {
     const pieceId = Object.values(state().account.storage.pieces).find((piece) => piece.refine === 4)!.id
     render(<StorageScreen />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Misc' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Equipment' }))
     fireEvent.click(screen.getAllByText(/\+4 Knife/)[0]!)
     fireEvent.click(screen.getByTestId('piece-sell'))
     expect(runtime.commands).toEqual([])
@@ -143,31 +151,35 @@ describe('Storage screen additions (stage 4 Task 8)', () => {
 })
 
 describe('Storage list on phones: pages and throttled refresh', () => {
-  it('a storage of 3,000 pieces mounts one page of rows; Show more adds the next page', () => {
+  it('3,000 identical plain pieces occupy one visual stack with no hidden duplicate pages', () => {
     const before = state()
     const pieces = Object.fromEntries(Array.from({ length: 3_000 }, (_, n) => [`p${n}`, { id: `p${n}`, itemId: 1201, refine: 0, cards: [] }]))
     runtime.store!.getState().replaceState({ ...before, account: { ...before.account, storage: { stacks: {}, pieces } } })
     render(<StorageScreen />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Misc' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Equipment' }))
     const knives = () => screen.getAllByRole('button').filter((button) => button.textContent?.includes('Knife'))
     expect(knives().length).toBeGreaterThan(0)
     expect(knives().length).toBeLessThanOrEqual(STORAGE_PAGE_SIZE)
-    expect(screen.getByTestId('storage-count').textContent).toBe(`Showing ${STORAGE_PAGE_SIZE} of 3,000`)
-    fireEvent.click(screen.getByTestId('storage-more'))
-    expect(screen.getByTestId('storage-count').textContent).toBe(`Showing ${2 * STORAGE_PAGE_SIZE} of 3,000`)
+    expect(screen.getByTestId('storage-count').textContent).toBe('Showing 1 of 1')
+    expect(screen.getByText('×3,000')).toBeTruthy()
+    expect(screen.queryByTestId('storage-more')).toBeNull()
     expect(knives().length).toBeLessThanOrEqual(2 * STORAGE_PAGE_SIZE)
-    // A new filter starts again at one page.
-    fireEvent.click(screen.getByRole('tab', { name: 'Equipment' }))
-    expect(screen.getByTestId('storage-count').textContent).toBe(`Showing ${STORAGE_PAGE_SIZE} of 3,000`)
+    // A new direction starts again at one page.
+    fireEvent.click(screen.getByTestId('storage-direction'))
+    expect(screen.getByTestId('storage-count').textContent).toBe('Showing 1 of 1')
   })
 
   it('has no Show more when everything fits on one page', () => {
     render(<StorageScreen />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Misc' }))
     expect(screen.queryByTestId('storage-more')).toBeNull()
   })
 
   it('drops arriving while the tab is open reach the list at most once a second; a filter change is at once', () => {
     vi.useFakeTimers()
     render(<StorageScreen />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Misc' }))
     expect(screen.getByText('×150')).toBeTruthy()
     const give = () => act(() => void runtime.store!.getState().dispatch({ kind: 'debugGiveItem', itemId: 909, amount: 1 }))
     give()
@@ -179,13 +191,14 @@ describe('Storage list on phones: pages and throttled refresh', () => {
     expect(screen.getByText('×153')).toBeTruthy()
     give()
     expect(screen.queryByText('×154')).toBeNull()
-    fireEvent.click(screen.getByRole('tab', { name: 'Etc' }))
+    fireEvent.click(screen.getByTestId('storage-direction'))
     expect(screen.getByText('×154')).toBeTruthy()
   })
 
   it('a hidden tab ignores drops; coming back shows the storage at once', () => {
     vi.useFakeTimers()
     const view = render(<StorageScreen focused={false} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Misc' }))
     act(() => void runtime.store!.getState().dispatch({ kind: 'debugGiveItem', itemId: 909, amount: 5 }))
     act(() => void vi.advanceTimersByTime(5_000))
     expect(screen.getByText('×150')).toBeTruthy()
@@ -196,11 +209,12 @@ describe('Storage list on phones: pages and throttled refresh', () => {
   it('a filter change runs the query once; the refresh tick after it does not run it again', () => {
     vi.useFakeTimers()
     render(<StorageScreen />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Misc' }))
     const give = () => act(() => void runtime.store!.getState().dispatch({ kind: 'debugGiveItem', itemId: 909, amount: 1 }))
     give()
     give() // waits for the refresh tick
     const before = runtime.queries
-    fireEvent.click(screen.getByRole('tab', { name: 'Etc' }))
+    fireEvent.click(screen.getByTestId('storage-direction'))
     expect(runtime.queries).toBe(before + 1)
     act(() => void vi.advanceTimersByTime(2_000))
     expect(runtime.queries).toBe(before + 1)
@@ -210,6 +224,8 @@ describe('Storage list on phones: pages and throttled refresh', () => {
   it('a piece put on while the tab is hidden runs no query; coming back shows it worn', () => {
     vi.useFakeTimers()
     const view = render(<StorageScreen focused={false} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Misc' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Equipment' }))
     const before = runtime.queries
     const knifeRow = () => screen.getAllByRole('button').find((button) => button.textContent?.includes('+4 Knife'))!.textContent ?? ''
     expect(knifeRow()).not.toContain('worn')

@@ -4,6 +4,10 @@ import { FlatList, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { getGameData } from '../../data/game-data.ts'
 import { gameStore, useGame } from '../../store/use-game.ts'
+import { TitleBar } from '../../ui/TitleBar.tsx'
+import { Popup } from '../../ui/Popup.tsx'
+import { TextField } from '../../ui/TextField.tsx'
+import { sellBlock } from './bulk-sell.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Tabs } from '../../ui/Tabs.tsx'
 import { Text } from '../../ui/Text.tsx'
@@ -15,7 +19,7 @@ import { ItemPopup } from './ItemPopup.tsx'
 import { PieceDetail } from './PieceDetail.tsx'
 import { SellManyBar } from './SellManyBar.tsx'
 import { ROW_HEIGHT, StorageRowItem } from './StorageRowItem.tsx'
-import { FILTERS, presenceOf, priceLevels, queryOf, rowByKey, rowsOf, shopRows, wornPieceIds, type StorageFilter, type StorageRow, type StorageSort } from './storage-rows.ts'
+import { FILTERS, matchesFilter, presenceOf, priceLevels, queryOf, rowByKey, rowsOf, shopRows, wornPieceIds, type StorageFilter, type StorageRow, type StorageSort } from './storage-rows.ts'
 import { useThrottled } from './throttle.ts'
 
 const data = getGameData()
@@ -45,6 +49,7 @@ interface Props {
   onOpenRoute?: (route: string) => void
   /** False while another tab is in front: drops then do not redo the list; coming back shows the storage at once. */
   focused?: boolean
+  inventory?: boolean
 }
 
 /**
@@ -57,7 +62,7 @@ interface Props {
  * rows at a time; only the rows shown get a price and a display name. Drops redo the query at most once per
  * `STORAGE_REFRESH_MS`, and not at all while the tab is hidden.
  */
-export function StorageScreen({ onOpenRoute, focused = true }: Props = {}) {
+export function StorageScreen({ onOpenRoute, focused = true, inventory = false }: Props = {}) {
   const insets = useSafeAreaInsets()
   const zeny = useGame((store) => store.state.account.zeny)
   // Storage, worn pieces and price skills all pass one gate: at most once per STORAGE_REFRESH_MS, nothing while the tab
@@ -70,7 +75,8 @@ export function StorageScreen({ onOpenRoute, focused = true }: Props = {}) {
   const pricingNow = useGame((store) => (focused ? priceLevels(store.state) : ''))
   const pricing = useThrottled(pricingNow, STORAGE_REFRESH_MS, focused)
   const [page, setPage] = useState('items')
-  const [filter, setFilter] = useState<StorageFilter>('all')
+  const [filter, setFilter] = useState<StorageFilter>('usable')
+  const [equipmentType, setEquipmentType] = useState<'equipment' | 'weapon' | 'armor'>('equipment')
   const [sort, setSort] = useState<StorageSort>('name')
   const [reversed, setReversed] = useState(false)
   const [query, setQuery] = useState('')
@@ -79,11 +85,14 @@ export function StorageScreen({ onOpenRoute, focused = true }: Props = {}) {
   // "Sell many": while on, a tap picks a row instead of opening it; one confirm sells every picked row.
   const [sellingMany, setSellingMany] = useState(false)
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
+  const [quantities, setQuantities] = useState<Readonly<Record<string, number>>>({})
+  const [quantityKey, setQuantityKey] = useState<string | null>(null)
+  const [quantityText, setQuantityText] = useState('1')
   const [refinedOrCarded, setRefinedOrCarded] = useState(false)
   const ruleCount = useGame((store) => store.state.account.autoSellRules.length)
 
   // The page count starts again at one page whenever what is asked changes.
-  const viewKey = `${page}|${filter}|${sort}|${reversed}|${query}`
+  const viewKey = `${page}|${filter}|${equipmentType}|${inventory}|${sort}|${reversed}|${query}`
   const [paging, setPaging] = useState({ viewKey, shown: STORAGE_PAGE_SIZE })
   const shown = paging.viewKey === viewKey ? paging.shown : STORAGE_PAGE_SIZE
 
@@ -95,44 +104,79 @@ export function StorageScreen({ onOpenRoute, focused = true }: Props = {}) {
   const results = useMemo(() => {
     if (page !== 'items') return []
     const now = gameStore.getState().state
-    const ask = `${filter}|${sort}|${reversed}|${query}`
+    const ask = `${filter}|${equipmentType}|${inventory}|${sort}|${reversed}|${query}`
     const nowWorn = wornPieceIds(now).join(',')
     const kept = last.current
     if (kept !== null && kept.storage === now.account.storage && kept.worn === nowWorn && kept.ask === ask) return kept.results
-    const fresh = queryStorage(now.account.storage, data, queryOf({ filter, sort, query, reversed }), now.characters)
+    const effective = filter === 'equipment' ? equipmentType : filter
+    const askQuery = queryOf({ filter: effective, sort, query, reversed })
+    if (inventory && (filter === 'etc' || filter === 'usable')) askQuery.types = null
+    const fresh = queryStorage(now.account.storage, data, askQuery, now.characters).filter((row) => {
+      const item = data.item(row.kind === 'stack' ? row.itemId : row.piece.itemId)
+      return item !== undefined && matchesFilter(item, effective, inventory)
+    })
     last.current = { storage: now.account.storage, worn: nowWorn, ask, results: fresh }
     return fresh
-  }, [page, storage, worn, filter, sort, query, reversed])
-  const onShow = useMemo(() => results.slice(0, shown), [results, shown])
+  }, [page, storage, worn, filter, equipmentType, inventory, sort, query, reversed])
+  const groupedResults = useMemo(() => {
+    const seen = new Set<number>()
+    return results.filter((row) => {
+      if (row.kind !== 'piece' || row.wornBy !== null || row.piece.refine !== 0 || row.piece.cards.length !== 0) return true
+      if (seen.has(row.piece.itemId)) return false
+      seen.add(row.piece.itemId)
+      return true
+    })
+  }, [results])
+  const onShow = useMemo(() => groupedResults.slice(0, shown), [groupedResults, shown])
   // A stack sold out or a piece gone leaves the rows on show at once; amounts wait for the next refresh.
   const present = useGame((store) => (focused ? presenceOf(onShow, store.state.account.storage) : ''))
   const itemRows = useMemo(() => rowsOf(onShow, gameStore.getState().state, data), [onShow, present, pricing])
   const candidates = useMemo(() => (autoSell ? stackRuleCandidates(results, data) : []), [autoSell, results])
   const buyRows = useMemo(() => (page === 'shop' ? shopRows(gameStore.getState().state, data, { filter, query }) : []), [page, filter, query, zeny, pricing])
+  // Plain unworn copies share a visual stack; their saved piece ids stay distinct for refine/cards/equip.
+  const plainCopies = useMemo(() => {
+    const groups = new Map<number, string[]>()
+    for (const row of results) {
+      if (row.kind !== 'piece' || row.wornBy !== null || row.piece.refine !== 0 || row.piece.cards.length !== 0) continue
+      const keys = groups.get(row.piece.itemId) ?? []
+      keys.push(`p:${row.piece.id}`)
+      groups.set(row.piece.itemId, keys)
+    }
+    return groups
+  }, [results])
   const lines: Line[] = useMemo(
-    () =>
-      page === 'items'
+    () => {
+      return page === 'items'
         ? itemRows.map((row) => {
-            const amount = row.pieceId === undefined ? `×${row.amount.toLocaleString('en-US')}` : ''
+            const copies = row.pieceId !== undefined && !row.worn && row.refine === 0 && row.cards.length === 0 ? plainCopies.get(row.itemId) : undefined
+            const count = copies?.length ?? row.amount
+            const amount = row.pieceId === undefined || count > 1 ? `×${count.toLocaleString('en-US')}` : ''
+            const picked = copies?.filter((key) => selected.has(key)).length ?? (selected.has(row.key) ? quantities[row.key] ?? row.amount : 0)
             // While "Sell many" is on, each row shows whether it is picked.
-            const right = sellingMany ? `${selected.has(row.key) ? '☑' : '☐'} ${amount}`.trim() : amount
+            const right = sellingMany ? `${picked > 0 ? '☑' : '☐'} ${picked > 0 && picked < count ? `${picked}/${count}` : amount}`.trim() : amount
             return { key: row.key, itemId: row.itemId, name: row.name, subtitle: row.subtitle, right }
           })
-        : buyRows.map((row) => ({ key: row.key, itemId: row.itemId, name: row.name, subtitle: row.subtitle, right: zenyText(row.price) })),
-    [page, itemRows, buyRows, sellingMany, selected]
+        : buyRows.map((row) => ({ key: row.key, itemId: row.itemId, name: row.name, subtitle: row.subtitle, right: zenyText(row.price) }))
+    },
+    [page, itemRows, buyRows, sellingMany, selected, quantities, plainCopies]
   )
 
   const open = useCallback(
     (key: string) => {
       if (!sellingMany || page !== 'items') return setPickedKey(key)
+      const picked = rowByKey(gameStore.getState().state, data, key)
+      if (picked === null || sellBlock(picked, refinedOrCarded) !== null) return
+      setQuantities((counts) => Object.fromEntries(Object.entries(counts).filter(([rowKey]) => rowByKey(gameStore.getState().state, data, rowKey)?.itemId !== picked.itemId)))
       setSelected((now) => {
         const next = new Set(now)
-        if (next.has(key)) next.delete(key)
-        else next.add(key)
+        const state = gameStore.getState().state
+        const same = rowsOf(results, state, data).filter((row) => row.itemId === picked.itemId && sellBlock(row, refinedOrCarded) === null)
+        const remove = same.every((row) => next.has(row.key))
+        for (const row of same) { if (remove) next.delete(row.key); else next.add(row.key) }
         return next
       })
     },
-    [sellingMany, page]
+    [sellingMany, page, results, refinedOrCarded]
   )
   // The opened stack or piece is read from the storage as it is now, not from the (throttled) list.
   const pickedSource = useGame((store) => {
@@ -151,7 +195,29 @@ export function StorageScreen({ onOpenRoute, focused = true }: Props = {}) {
     if (pickedKey !== null && pickedItemId === undefined) setPickedKey(null)
   }, [pickedKey, pickedItemId])
 
-  const total = results.length
+  const total = groupedResults.length
+  const quantityRow = quantityKey === null ? null : rowByKey(gameStore.getState().state, data, quantityKey)
+  const quantityRows = quantityRow === null ? [] : rowsOf(results, gameStore.getState().state, data).filter((row) => row.itemId === quantityRow.itemId && sellBlock(row, refinedOrCarded) === null)
+  const quantityMax = quantityRows.reduce((sum, row) => sum + row.amount, 0)
+  const quantity = /^\d+$/.test(quantityText) ? Number(quantityText) : 0
+  const chooseQuantity = (amount: number): void => {
+    let left = amount
+    const next = new Set(selected)
+    const counts = { ...quantities }
+    for (const row of quantityRows) {
+      next.delete(row.key)
+      delete counts[row.key]
+      if (left > 0) {
+        const take = Math.min(left, row.amount)
+        next.add(row.key)
+        counts[row.key] = take
+        left -= take
+      }
+    }
+    setSelected(next)
+    setQuantities(counts)
+    setQuantityKey(null)
+  }
   const footer =
     page === 'items' && total > 0 ? (
       <View style={{ padding: 10, gap: 6, alignItems: 'center' }}>
@@ -165,19 +231,26 @@ export function StorageScreen({ onOpenRoute, focused = true }: Props = {}) {
     ) : undefined
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.screen.b, paddingTop: insets.top + 4, paddingHorizontal: 12 }}>
-      <Tabs
+    <View style={{ flex: 1, backgroundColor: colors.screen.b, paddingTop: insets.top + 4, paddingHorizontal: 6 }}>
+      <TitleBar title={inventory ? 'Items' : 'Storage'} />
+      <View style={{ flexDirection: 'row', gap: 4 }}>
+        <Button label={inventory ? 'Storage' : 'Items'} onPress={() => onOpenRoute?.(inventory ? '/storage' : '/items')} testID="open-inventory" />
+        <Button label="Refine" onPress={() => onOpenRoute?.('/refine')} testID="storage-refine" />
+        <Button label="Cards" onPress={() => onOpenRoute?.('/cards')} testID="storage-cards" />
+      </View>
+      {!inventory ? <Tabs
         tabs={pages}
         activeKey={page}
         onSelect={(key) => {
           setPage(key)
           setPickedKey(null)
         }}
-      />
+      /> : null}
       <Text kind="heading" style={{ marginBottom: 6 }}>
         Zeny: {zenyText(zeny)}
       </Text>
       <FilterBar
+        inventory={inventory}
         page={page === 'shop' ? 'shop' : 'items'}
         onQuery={setQuery}
         filter={filter}
@@ -192,14 +265,22 @@ export function StorageScreen({ onOpenRoute, focused = true }: Props = {}) {
         onSellMany={() => {
           setSellingMany(!sellingMany)
           setSelected(new Set())
+          setQuantities({})
           setPickedKey(null)
         }}
       />
+      {!inventory && filter === 'equipment' ? <Tabs tabs={[{ key: 'equipment', label: 'Both' }, { key: 'weapon', label: 'Weapon' }, { key: 'armor', label: 'Armor' }]} activeKey={equipmentType} onSelect={(key) => setEquipmentType(key as typeof equipmentType)} /> : null}
+      {filter === 'premium' ? <Text kind="small" tone="muted">Premium items you own. Special farming is planned by the owner.</Text> : null}
       {sellingMany && page === 'items' ? (
         <SellManyBar
           results={results}
           selected={selected}
-          onSelected={setSelected}
+          quantities={quantities}
+          onSelected={(keys, fullKeys = []) => {
+            setSelected(keys)
+            const full = new Set(fullKeys)
+            setQuantities((counts) => Object.fromEntries(Object.entries(counts).filter(([key]) => keys.has(key) && !full.has(key))))
+          }}
           refinedOrCarded={refinedOrCarded}
           onRefinedOrCarded={setRefinedOrCarded}
           onDone={() => {
@@ -209,11 +290,12 @@ export function StorageScreen({ onOpenRoute, focused = true }: Props = {}) {
         />
       ) : null}
       <FlatList
-        style={{ flex: 1, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelBorder, borderRadius: 10 }}
+        style={{ flex: 1, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelBorder, borderRadius: 3 }}
         data={lines}
         keyExtractor={(line) => line.key}
         renderItem={({ item }) => (
-          <StorageRowItem rowKey={item.key} itemId={item.itemId} name={item.name} subtitle={item.subtitle} right={item.right} onPress={open} />
+          <StorageRowItem rowKey={item.key} itemId={item.itemId} name={item.name} subtitle={item.subtitle} right={item.right} onPress={open}
+            onQuantity={sellingMany ? (key) => { setQuantityKey(key); setQuantityText('1') } : undefined} />
         )}
         getItemLayout={(_, index) => ({ length: ROW_HEIGHT, offset: ROW_HEIGHT * index, index })}
         initialNumToRender={14}
@@ -233,6 +315,14 @@ export function StorageScreen({ onOpenRoute, focused = true }: Props = {}) {
         <ItemPopup itemId={pickedItemId} row={pickedRow} onClose={() => setPickedKey(null)} />
       ) : null}
       <AutoSellRules visible={autoSell} onClose={() => setAutoSell(false)} candidates={candidates} filterLabel={FILTERS.find((entry) => entry.key === filter)?.label ?? 'All'} />
+      <Popup visible={quantityRow !== null} title={quantityRow?.baseName ?? 'Quantity'} onRequestClose={() => setQuantityKey(null)} buttons={[
+        { label: 'Cancel', onPress: () => setQuantityKey(null) },
+        { label: 'Select', disabled: !Number.isSafeInteger(quantity) || quantity < 1 || quantity > quantityMax, onPress: () => chooseQuantity(quantity) }
+      ]}>
+        <Text>{quantityMax} available. Equipped gear is kept; refined/carded gear needs the extra tick.</Text>
+        <TextField accessibilityLabel="Selection quantity" testID="selection-quantity" value={quantityText} onChangeText={setQuantityText} />
+        <Button label={`Select all ${quantityMax} of this item`} onPress={() => chooseQuantity(quantityMax)} disabled={quantityMax === 0} />
+      </Popup>
     </View>
   )
 }

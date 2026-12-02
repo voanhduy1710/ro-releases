@@ -105,6 +105,20 @@ function dispatch(state: GameState, data: GameData, command: Command): CommandRe
       return equipAmmo(state, data, command)
     case 'carryItem':
       return carryItem(state, data, command)
+    case 'carryMany': {
+      if (!Array.isArray(command.stacks) || command.stacks.length === 0) return invalid(state, 'stacks', 'Choose items to move.')
+      let next = state
+      const seen = new Set<number>()
+      for (const stack of command.stacks) {
+        if (!stack || seen.has(stack.itemId) || !isWhole(stack.amount, 1, tuning.maxItemAmount)) return invalid(state, 'stacks', 'Choose a positive quantity once per item.')
+        seen.add(stack.itemId)
+        const amount = (next.characters[command.characterId]?.carried[stack.itemId] ?? 0) + stack.amount
+        const moved = carryItem(next, data, { kind: 'carryItem', characterId: command.characterId, itemId: stack.itemId, amount })
+        if (moved.error !== null) return { state, error: moved.error }
+        next = moved.state
+      }
+      return { state: next, error: null }
+    }
     case 'setRates':
       return setRates(state, command)
     case 'debugGiveItem':

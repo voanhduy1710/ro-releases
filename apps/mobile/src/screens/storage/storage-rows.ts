@@ -9,18 +9,23 @@ import {
   type StorageQuery,
   type StorageRow as CoreStorageRow
 } from '@ro-idle/game-core'
-import { ITEM_TYPES, type Item, type ItemType } from '@ro-idle/game-data'
+import { gameDataFiles } from '@ro-idle/game-data/bundle'
+import { type Item, type ItemType } from '@ro-idle/game-data'
 
 /** The filter tabs above the list. */
-export type StorageFilter = 'all' | 'usable' | 'equipment' | 'cards' | 'etc'
-
+export type StorageFilter = 'all' | 'usable' | 'equipment' | 'cards' | 'etc' | 'ammo' | 'pets' | 'premium' | 'weapon' | 'armor'
 export const FILTERS: readonly { key: StorageFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'usable', label: 'Usable' },
-  { key: 'equipment', label: 'Equipment' },
-  { key: 'cards', label: 'Cards' },
-  { key: 'etc', label: 'Etc' }
+  { key: 'usable', label: 'Usable' }, { key: 'equipment', label: 'Equipment' },
+  { key: 'ammo', label: 'Ammo' }, { key: 'pets', label: 'Pets' },
+  { key: 'etc', label: 'Misc' }, { key: 'premium', label: 'Premium' }
 ]
+export const INVENTORY_FILTERS: readonly { key: StorageFilter; label: string }[] = [
+  { key: 'usable', label: 'Usable' }, { key: 'weapon', label: 'Weapon' },
+  { key: 'armor', label: 'Armor' }, { key: 'cards', label: 'Card' },
+  { key: 'premium', label: 'Premium' }, { key: 'etc', label: 'Misc' }
+]
+// rAthena db/pre-re/pet_db.yml:26,59 and item_db_usable.yml taming scripts.
+const tameItems = new Set(gameDataFiles['pets.json'].flatMap((pet) => pet.tameItemId === null ? [] : [pet.tameItemId]))
 
 /** What the list can be ordered by. Amount and sell value put the biggest first; the others run A to Z. */
 export type StorageSort = 'name' | 'amount' | 'value' | 'type'
@@ -61,22 +66,30 @@ export interface StorageRow {
 }
 
 /** Which filter tab an item belongs under. */
-export function filterOf(type: ItemType): Exclude<StorageFilter, 'all'> {
+export function filterOf(type: ItemType | 'ShadowGear'): Exclude<StorageFilter, 'all'> {
+  // rAthena db/pre-re/item_db.yml:28; item_db_usable.yml:95,879,1057,9491;
+  // item_db_equip.yml:95,14406,36492,36778; item_db_etc.yml:2096,2544.
   switch (type) {
-    case 'Healing':
-    case 'Usable':
-    case 'DelayConsume':
-    case 'Cash':
-      return 'usable'
-    case 'Weapon':
-    case 'Armor':
-    case 'PetArmor':
-      return 'equipment'
-    case 'Card':
-      return 'cards'
-    default:
-      return 'etc'
+    case 'Healing': case 'Usable': case 'DelayConsume': return 'usable'
+    case 'Cash': return 'premium'
+    case 'Weapon': case 'Armor': case 'ShadowGear': return 'equipment'
+    case 'Ammo': return 'ammo'
+    case 'PetEgg': case 'PetArmor': return 'pets'
+    default: return 'etc'
   }
+}
+export function itemFilter(item: Item): Exclude<StorageFilter, 'all'> {
+  return tameItems.has(item.id) || item.effects.some((effect) => effect.kind === 'tamePet') ? 'pets' : filterOf(item.type)
+}
+export function matchesFilter(item: Item, filter: StorageFilter, inventory = false): boolean {
+  if (filter === 'all') return true
+  if (filter === 'cards') return item.type === 'Card'
+  if (filter === 'weapon') return item.type === 'Weapon'
+  if (filter === 'armor') return item.type === 'Armor'
+  const kind = itemFilter(item)
+  if (inventory && filter === 'etc') return !['usable', 'premium', 'equipment'].includes(kind) && item.type !== 'Card'
+  if (inventory && filter === 'usable') return ['Healing', 'Usable', 'DelayConsume'].includes(item.type)
+  return kind === filter
 }
 
 /** "Knife [3]": the name with its card slots, as the client writes it. */
@@ -111,7 +124,7 @@ function stackRow(state: GameState, data: GameData, itemId: number, amount: numb
     refine: 0,
     cards: [],
     type: item.type,
-    filter: filterOf(item.type),
+    filter: itemFilter(item),
     sellEach,
     worn: false,
     subtitle: `${sellEach > 0 ? `${zeny(sellEach)} each` : 'cannot be sold'} · weight ${item.weight / 10}`
@@ -134,7 +147,7 @@ function pieceRow(state: GameState, data: GameData, piece: EquipmentPiece, isWor
     refine: piece.refine,
     cards,
     type: item.type,
-    filter: filterOf(item.type),
+    filter: itemFilter(item),
     sellEach,
     worn: isWorn,
     subtitle: [isWorn ? 'worn' : null, cards.length > 0 ? cards.join(', ') : null, `${zeny(sellEach)}`].filter((part) => part !== null).join(' · ')
@@ -157,11 +170,10 @@ export function allRows(state: GameState, data: GameData): StorageRow[] {
 }
 
 /** The item types under each filter tab, for `queryStorage`. */
-const TYPES_OF: Record<Exclude<StorageFilter, 'all'>, ItemType[]> = {
-  usable: ITEM_TYPES.filter((type) => filterOf(type) === 'usable'),
-  equipment: ITEM_TYPES.filter((type) => filterOf(type) === 'equipment'),
-  cards: ITEM_TYPES.filter((type) => filterOf(type) === 'cards'),
-  etc: ITEM_TYPES.filter((type) => filterOf(type) === 'etc')
+const TYPES_OF: Record<Exclude<StorageFilter, 'all'>, ItemType[] | null> = {
+  usable: ['Healing', 'Usable', 'DelayConsume'], equipment: ['Weapon', 'Armor'],
+  weapon: ['Weapon'], armor: ['Armor'], cards: ['Card'], etc: ['Etc', 'Card'],
+  ammo: ['Ammo'], pets: null, premium: ['Cash']
 }
 
 /** Sorts whose own direction puts the biggest first. */
@@ -268,7 +280,7 @@ export function storageRows(rows: readonly StorageRow[], { filter, sort, query, 
   const needle = query.trim().toLowerCase()
   const order = compare[sort]
   return rows
-    .filter((row) => filter === 'all' || row.filter === filter)
+    .filter((row) => filter === 'all' || (filter === 'cards' ? row.type === 'Card' : row.filter === filter))
     .filter((row) => needle === '' || row.name.toLowerCase().includes(needle) || row.cards.some((card) => card.toLowerCase().includes(needle)))
     .sort(reversed ? (a, b) => order(b, a) : order)
 }
@@ -291,9 +303,9 @@ export function shopRows(state: GameState, data: GameData, { filter, query }: Pi
   for (const itemId of itemsOnSale(data)) {
     const item = data.item(itemId)
     const price = priceToBuy(state, data, itemId)
-    if (item === undefined || price === undefined) continue
-    const kind = filterOf(item.type)
-    if (filter !== 'all' && kind !== filter) continue
+    if (item === undefined || price === undefined || item.type === 'Card') continue
+    const kind = itemFilter(item)
+    if (!matchesFilter(item, filter)) continue
     if (needle !== '' && !item.name.toLowerCase().includes(needle)) continue
     rows.push({ key: `b:${itemId}`, itemId, name: item.name, type: item.type, filter: kind, price, subtitle: `${zeny(price)} · weight ${item.weight / 10}` })
   }

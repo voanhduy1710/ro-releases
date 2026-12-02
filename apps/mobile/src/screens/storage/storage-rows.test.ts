@@ -3,13 +3,34 @@ import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
 import { buyCommand, effectLine, parseAmount, sellCommand } from './item-facts.ts'
 import { queryStorage } from '@ro-idle/game-core'
-import { allRows, nextSort, presenceOf, priceLevels, queryOf, rowByKey, rowsOf, shopRows, storageRows } from './storage-rows.ts'
+import { allRows, filterOf, itemFilter, matchesFilter, FILTERS, INVENTORY_FILTERS, nextSort, presenceOf, priceLevels, queryOf, rowByKey, rowsOf, shopRows, storageRows } from './storage-rows.ts'
 
 const data = getGameData()
 const JELLOPY = 909
 const RED_POTION = 501
 const KNIFE = 1201
 const PORING_CARD = 4001
+
+describe('owner item categories', () => {
+  it('uses the rAthena types, with taming items taking priority over usable', () => {
+    expect(['Healing', 'Usable', 'DelayConsume'].map((type) => filterOf(type as 'Usable'))).toEqual(['usable', 'usable', 'usable'])
+    expect(filterOf('Cash')).toBe('premium')
+    expect(filterOf('ShadowGear')).toBe('equipment')
+    expect(filterOf('Ammo')).toBe('ammo')
+    expect(filterOf('PetArmor')).toBe('pets')
+    expect(filterOf('PetEgg')).toBe('pets')
+    expect(filterOf('Card')).toBe('etc')
+    const tame = data.itemByName('Unripe_Apple')!
+    expect(itemFilter(tame)).toBe('pets')
+    expect(matchesFilter(tame, 'usable')).toBe(false)
+    expect(matchesFilter(tame, 'usable', true)).toBe(true)
+    expect(matchesFilter(data.item(PORING_CARD)!, 'etc')).toBe(true)
+    expect(matchesFilter(data.item(PORING_CARD)!, 'etc', true)).toBe(false)
+    expect(FILTERS.map((tab) => tab.label)).toEqual(['Usable', 'Equipment', 'Ammo', 'Pets', 'Misc', 'Premium'])
+    expect(INVENTORY_FILTERS.map((tab) => tab.label)).toEqual(['Usable', 'Weapon', 'Armor', 'Card', 'Premium', 'Misc'])
+    expect(shopRows(createNewGame(1), data, { filter: 'all', query: '' }).every((row) => row.type !== 'Card')).toBe(true)
+  })
+})
 
 /** A new game whose storage holds a few stacks and two pieces. */
 function stateWithItems(): GameState {
@@ -44,8 +65,8 @@ describe('queryOf + rowsOf (the screen through queryStorage)', () => {
     for (const row of rows) expect(row).toEqual(byKey.get(row.key))
   })
 
-  it('filters by tab: Etc takes Etc, Ammo and pet eggs; Usable takes potions', () => {
-    expect(queryOf({ ...view, filter: 'etc' }).types?.sort()).toEqual(['Ammo', 'Etc', 'PetEgg'])
+  it('filters by tab: Misc takes Etc and Card; Usable takes potions', () => {
+    expect(queryOf({ ...view, filter: 'etc' }).types?.sort()).toEqual(['Card', 'Etc'])
     expect(queryOf({ ...view, filter: 'all' }).types).toBeNull()
     expect(run({ filter: 'usable' }).map((row) => row.key)).toEqual([`s:${RED_POTION}`])
     expect(run({ filter: 'cards' }).map((row) => row.key)).toEqual([`s:${PORING_CARD}`])
@@ -115,7 +136,7 @@ describe('storageRows', () => {
     expect(storageRows(rows, { ...view, filter: 'usable' }).map((r) => r.itemId)).toEqual([RED_POTION])
     expect(storageRows(rows, { ...view, filter: 'equipment' }).map((r) => r.key)).toEqual(['p:i1', 'p:i2'])
     expect(storageRows(rows, { ...view, filter: 'cards' }).map((r) => r.itemId)).toEqual([PORING_CARD])
-    expect(storageRows(rows, { ...view, filter: 'etc' }).map((r) => r.itemId)).toEqual([JELLOPY])
+    expect(storageRows(rows, { ...view, filter: 'etc' }).map((r) => r.itemId)).toEqual([JELLOPY, PORING_CARD])
   })
 
   it('searches by name, and a piece by the cards in it', () => {

@@ -123,6 +123,8 @@ export type Command =
    * character could not carry it.
    */
   | { kind: 'carryItem'; characterId: CharacterId; itemId: number; amount: number }
+  /** Move selected stack quantities from shared storage atomically; amounts are additions to carried items. */
+  | { kind: 'carryMany'; characterId: CharacterId; stacks: { itemId: number; amount: number }[] }
   /**
    * Sets the exp and drop rates, in percent of the real game's (100 = 1×). Not a player's choice: the app sends it
    * only to apply the owner's rates read from the online database, with `from` = the server's `updated_at` text
