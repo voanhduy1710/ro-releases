@@ -17,7 +17,8 @@ export function removeTree(dir) {
   }
   const empty = mkdtempSync(path.join(os.tmpdir(), 'ro-release-empty-'))
   try {
-    const result = spawnSync('robocopy.exe', [empty, extended, '/MIR', '/XJ', '/R:2', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS'], { stdio: 'ignore', windowsHide: true })
+    // Robocopy supports long paths itself; this Windows build rejects the \\?\ prefix as a network path.
+    const result = spawnSync('robocopy.exe', [empty, target, '/MIR', '/XJ', '/R:2', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS'], { stdio: 'ignore', windowsHide: true })
     if (result.error || result.status === null || result.status >= 8) throw new Error('Could not purge the release folder with robocopy')
     rmSync(extended, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 })
   } finally { rmSync(empty, { recursive: true, force: true }) }
