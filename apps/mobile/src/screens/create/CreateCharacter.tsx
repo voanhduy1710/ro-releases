@@ -58,7 +58,7 @@ function ArrowButton({ art, label, onPress, testID }: { art: string; label: stri
  * table; the name. Under it the gender and hair style grid. Starting stats are allocated by hand, with no build
  * plan at creation (owner 2026-12-01). Triangular stat labels raise a stat; minus refunds it and Reset starts over.
  * "Create" sends the engine's command; the screen decides nothing about the rules. With no character yet there
- * is nowhere to go back to, so Cancel is not offered.
+ * Cancel is offered for an existing roster; an empty roster can open Save / Settings to recover a backup.
  */
 export function CreateCharacter() {
   const router = useRouter()
@@ -222,7 +222,7 @@ export function CreateCharacter() {
                 </Text>
               ) : null}
               <View style={styles.row}>
-                {hasCharacter ? <Button label="Cancel" onPress={cancel} style={{ flex: 1 }} testID="cancel" /> : null}
+                {hasCharacter ? <Button label="Cancel" onPress={cancel} style={{ flex: 1 }} testID="cancel" /> : <Button label="Save / Settings" onPress={() => router.replace('/more')} style={{ flex: 1 }} testID="creation-settings" />}
                 <Button label="Create character" onPress={create} disabled={problem !== null || statProblem !== null || locked !== null} style={{ flex: 2 }} testID="create" />
               </View>
             </View>

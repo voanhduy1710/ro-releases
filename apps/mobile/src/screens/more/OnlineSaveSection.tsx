@@ -15,6 +15,7 @@ import { LoginDialog, type LoginMode } from './LoginDialog.tsx'
 type Note = { text: string; tone: 'good' | 'bad' }
 
 const DOING: Record<OnlineDoing, string> = {
+  resetting: 'Resetting this device…',
   signingIn: 'Signing in…',
   signingUp: 'Making the account…',
   signingOut: 'Signing out…',
