@@ -1,10 +1,11 @@
 // Copies the art the app needs from assets-out/ into apps/mobile/assets/game/ (git-ignored) and writes
 // asset-index.generated.ts there: one static `require` per file, because Metro only bundles files it can see.
-// Run before `start`, `android` and `export:web`. Safe to run again: the target folder is rebuilt from scratch.
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+// Run before `start`, `android` and `export:web`. Unchanged bytes keep timestamps; stale files are removed.
+import { cpSync as copyFile, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { writeChanged } from '../../../tools/release/cache-files.mjs'
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const sourceDir = resolve(appDir, '../../assets-out')
@@ -15,8 +16,13 @@ if (!existsSync(join(sourceDir, 'manifest.json'))) {
 }
 const manifest = JSON.parse(readFileSync(join(sourceDir, 'manifest.json'), 'utf8'))
 
-rmSync(targetDir, { recursive: true, force: true })
 mkdirSync(targetDir, { recursive: true })
+const wanted = new Set()
+const cpSync = (from, to) => {
+  wanted.add(to)
+  if (!existsSync(to) || !readFileSync(from).equals(readFileSync(to))) copyFile(from, to)
+}
+const writeFileSync = (to, bytes) => { wanted.add(to); writeChanged(to, bytes) }
 
 /** Files already copied, so a sheet shared by several monster names is copied (and listed) once. */
 const copied = new Set()
@@ -189,6 +195,14 @@ lines.push(`  mapNames: ${req('tables/map-names.json')},`)
 lines.push(`  skillDescriptions: ${req('tables/skill-descriptions.json')}`)
 lines.push('}')
 writeFileSync(join(targetDir, 'asset-index.generated.ts'), lines.join('\n') + '\n')
+function prune(dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const file = join(dir, entry.name)
+    if (entry.isDirectory()) { prune(file); if (readdirSync(file).length === 0) rmSync(file, { recursive: true }) }
+    else if (!wanted.has(file)) rmSync(file)
+  }
+}
+prune(targetDir)
 
 function sizeOf(dir) {
   let total = 0
