@@ -7,7 +7,7 @@
 - ✅ Hard reset in More: RESET, Cancel default, verified backup + Load Backup, first-launch state, online save and settings kept, all platforms — web: Cancel focused, Reset disabled until RESET, /create with x5 rates kept, after reload Load Backup restored identical storage; `before-reset` fits the exe bridge name rule; not behind Debug. ⚠️ owner: Load Backup keeps preferring the pre-reset copy until the next Hard reset (Undo import still recovers); a user-created party left empty is hidden and removed on next load
 - ✅ game-core pure, tests real, no secrets or client art — no clock/random in settlement; regressions assert removal and exact account equality with normal exit
 - ✅ Typecheck + full tests; web check at 360 px; screenshots review-party-*.png — typecheck exit 0; 307 files / 3,304 passed / 40 skipped, exit 0; 7 screenshots in C:/rAthena/assets-out; no console errors; server stopped
-- Merge to main and push; no tag, no release
+- ✅ Merge to main and push; no tag, no release — merge 32a22c5 pushed to origin/main
 
 ## 2026-12-02 — Hard reset in More (Codex worker, coordinator follow-up)
 
