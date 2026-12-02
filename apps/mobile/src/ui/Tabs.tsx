@@ -39,6 +39,7 @@ function TabButton({ tab, active, look, onSelect }: { tab: TabItem; active: bool
   return (
     <Pressable
       accessibilityRole="tab"
+      aria-selected={active}
       accessibilityState={{ selected: active }}
       onPress={() => onSelect(tab.key)}
       onLayout={onLayout}
@@ -53,6 +54,6 @@ function TabButton({ tab, active, look, onSelect }: { tab: TabItem; active: bool
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 2, marginBottom: 6 },
-  tab: { flex: 1, height: minTouch, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 }
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 2, marginBottom: 6 },
+  tab: { flex: 1, height: minTouch, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, minWidth: 84 }
 })

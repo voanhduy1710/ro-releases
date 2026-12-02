@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { WornSlot } from '@ro-idle/game-core'
 import { useCharacter, useGame } from '../../store/use-game.ts'
+import { Button } from '../../ui/Button.tsx'
 import { LookScope } from '../../ui/look.tsx'
 import { Scroller } from '../../ui/Scroller.tsx'
 import { Tabs } from '../../ui/Tabs.tsx'
@@ -116,18 +117,14 @@ function Chip({ characterId, on, onPress }: { characterId: string; on: boolean; 
   const data = useGame((store) => store.data)
   if (character === undefined) return null
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={[styles.chip, on && styles.chipOn]}>
-      <Text kind="label" style={{ fontWeight: on ? '700' : '400' }} numberOfLines={1}>
-        {`${character.name} · ${jobName(character, data)}`}
-      </Text>
-    </Pressable>
+    <Button label={`${character.name} · ${jobName(character, data)}`} selected={on} onPress={onPress} />
   )
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 8, paddingBottom: 6 },
-  chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 22, backgroundColor: '#eef2fb', borderWidth: 1, borderColor: '#98a8cf' },
+  chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 3, backgroundColor: '#eef2fb', borderWidth: 1, borderColor: '#98a8cf' },
   chipOn: { backgroundColor: '#a6beec' },
   content: { padding: 4, paddingBottom: 16 }
 })
