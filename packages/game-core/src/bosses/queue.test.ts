@@ -32,6 +32,13 @@ it('skips an unavailable boss and boundedly stops a fully blocked loop', () => {
   expect(s.parties.p1?.bossQueue?.active).toBe(false)
   expect(s.parties.p1?.bossQueue?.note).toContain('skipped')
 })
+it('automatic next-boss travel does not forgive a pre-existing wipe streak', () => {
+  let s = play(start(), data, { kind: 'setBossQueue', partyId: 'p1', list: { ...list, entries: [{ key, repeats: 1 }, { key: 'prt_maze03:1039', repeats: 1 }] } })
+  s = { ...s, parties: { ...s.parties, p1: { ...s.parties.p1!, wipeStreak: 2, wipeFreeFightMs: 0 } } }
+  const done = advance(s, data, 120_000, []).state
+  expect(done.parties.p1!.bossOrder?.key).toBe('prt_maze03:1039')
+  expect(done.parties.p1!.wipeStreak).toBe(2)
+})
 it('keeps old v4 saves unchanged and round-trips the queue and named lists; refuses bad cursors', () => {
   const old = start()
   expect(parseSave(serializeSave(old))).toEqual({ state: old })

@@ -253,6 +253,10 @@ function endFight(run: Run, partyRun: PartyRun, enc: Encounter, result: Exclude<
     return
   }
   countWipeFreeFight(party, atMs - enc.startedAtMs)
+  if (partyRun.party !== party) {
+    partyRun.party.wipeStreak = party.wipeStreak
+    partyRun.party.wipeFreeFightMs = party.wipeFreeFightMs ?? 0
+  }
   if (leftAfterBoss) return
   if (stepRoam(run, partyRun, atMs)) return
   if (!beginRest(run, partyRun, atMs)) lookForNextFight(run, partyRun, atMs)

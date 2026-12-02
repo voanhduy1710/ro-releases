@@ -72,8 +72,9 @@ export function advanceBossQueue(run: Run, pr: PartyRun, atMs: number, defeated:
   }
   const clockMs = run.draft.state.clockMs
   const state = selectQueuedBoss(put({ ...run.draft.state, clockMs: atMs }, pr.party), run.data, pr.party, updated)
-  run.draft.state = { ...state, clockMs }
-  pr.party = state.parties[pr.party.id]!
+  const next = { ...state.parties[pr.party.id]!, wipeStreak: pr.party.wipeStreak, wipeFreeFightMs: pr.party.wipeFreeFightMs ?? 0 }
+  run.draft.state = { ...put(state, next), clockMs }
+  pr.party = next
   return true
 }
 /** Explicit map/hunt actions replace queue automation. */

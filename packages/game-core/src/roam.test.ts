@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { loadTestData } from './data/test-data.ts'
 import { addCharacter, debugGame, farmAt, play } from './engine/test-kit.ts'
 import { advance } from './engine/advance.ts'
+import { catchUp } from './background/catch-up.ts'
 import { parseSave, serializeSave } from './save/serialize.ts'
 const data = loadTestData()
 function start() { return farmAt(addCharacter(debugGame(94), data, { job: 'Knight', baseLevel: 99, jobLevel: 50, gear: ['Claymore'], stats: { str: 80, dex: 30 } }).state, data, 'prt_fild08') }
@@ -13,7 +14,8 @@ it.each(['kills', 'minutes'] as const)('replays %s rotations identically across 
   for (let i = 0; i < 600; i++) sliced = advance(sliced, data, 1000, []).state
   expect(sliced).toEqual(whole.state)
   expect(JSON.stringify(s)).toBe(before)
-  expect(whole.events.some(e => e.kind === 'travelStarted')).toBe(true)
+  expect(advance(s, data, 600_000).events.some(e => e.kind === 'travelStarted')).toBe(true)
+  expect(catchUp(s, data, 600_000).summary.parties.p1!.kills).toBeGreaterThan(0)
   expect(parseSave(serializeSave(whole.state))).toEqual({ state: whole.state })
 })
 it('stopping keeps the current map and old v4 states have no default roam fields', () => {
@@ -27,4 +29,11 @@ it('stopping keeps the current map and old v4 states have no default roam fields
   const bad = structuredClone(s)
   bad.parties.p1!.roam!.every = 0
   expect(parseSave(serializeSave(bad))).toHaveProperty('error', 'invalid')
+})
+it('automatic map rotation does not reset a pre-existing wipe streak', () => {
+  let s = play(start(), data, { kind: 'setRoam', partyId: 'p1', maps: ['prt_fild08', 'prt_fild07'], mode: 'kills', every: 1 })
+  s = { ...s, parties: { ...s.parties, p1: { ...s.parties.p1!, wipeStreak: 2, wipeFreeFightMs: 0 } } }
+  const done = advance(s, data, 30_000, []).state
+  expect(done.parties.p1!.targetMap).toBe('prt_fild07')
+  expect(done.parties.p1!.wipeStreak).toBe(2)
 })

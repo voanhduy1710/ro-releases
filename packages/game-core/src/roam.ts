@@ -39,7 +39,7 @@ export function stepRoam(run: Run, pr: PartyRun, atMs: number): boolean {
     const sent = setPartyMap(base, run.data, { kind: 'setPartyMap', partyId: p.id, map })
     if (sent.error) { roam.note = `${map}: ${sent.error.message}`; continue }
     roam = { ...roam, kills: 0, nextAtMs: atMs + roam.every * 60_000 }
-    const party = { ...sent.state.parties[p.id]!, roam }
+    const party = { ...sent.state.parties[p.id]!, roam, wipeStreak: p.wipeStreak, wipeFreeFightMs: p.wipeFreeFightMs ?? 0 }
     run.draft.state = { ...put(sent.state, party), clockMs }
     pr.party = party
     if (party.activity.kind === 'travelling') pr.events?.push({ kind: 'travelStarted', atMs, partyId: p.id, from: p.location, route: party.activity.route, to: party.activity.to, arriveAtMs: party.activity.arriveAtMs, reason: 'toMap', zeny: base.account.zeny - sent.state.account.zeny })
