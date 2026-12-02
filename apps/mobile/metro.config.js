@@ -9,6 +9,8 @@ const { releaseCacheVersion } = require('./plugins/release-cache-key.js')
 const config = getDefaultConfig(__dirname)
 const { exp } = getConfig(__dirname, { isPublicConfig: true, skipSDKVersionRequirement: true })
 config.cacheVersion = releaseCacheVersion(config.cacheVersion, exp, process.env)
+// Background music is Opus in Ogg (tools/asset-extract/src/music.ts); Metro does not bundle .ogg by default.
+if (!config.resolver.assetExts.includes('ogg')) config.resolver.assetExts.push('ogg')
 if (process.platform === 'win32') {
   // The whole sprite manifest's cache reads fan out concurrently (>9,000 modules). Bound I/O on Windows.
   config.cacheStores = config.cacheStores.map((store) => limitCache(store))

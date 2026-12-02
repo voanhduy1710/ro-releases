@@ -4,11 +4,9 @@ import { useBoxSize } from './art.tsx'
 import { NineSliceArt } from './FrameArt.tsx'
 import { useLook } from './look.tsx'
 import { Text } from './Text.tsx'
-import { TitleBar } from './TitleBar.tsx'
+import { TitleBar, titleBarHeight } from './TitleBar.tsx'
 import { colors, minTouch, type Look } from './theme.ts'
 
-/** Height of the art title bar (the client's 17 px bar at 2×). */
-const titleHeight = 34
 /** Width of the art frame's border: the corner pieces are 14 px. */
 const frameBorder = 14
 
@@ -38,7 +36,7 @@ function ArtWindow({ title, onClose, children, style, contentStyle }: Inner) {
       {title !== undefined ? <View style={[styles.titleBar, onClose !== undefined && { height: minTouch }]}><View style={{ flex: 1 }}><TitleBar title={title}>{onClose ? <ClosePress onClose={onClose} /> : null}</TitleBar></View></View> : null}
       <View
         style={[
-          { paddingHorizontal: frameBorder + 2, paddingBottom: frameBorder, paddingTop: title !== undefined ? (onClose ? minTouch : titleHeight) + 8 : frameBorder + 2 },
+          { paddingHorizontal: frameBorder + 2, paddingBottom: frameBorder, paddingTop: title !== undefined ? (onClose ? minTouch : titleBarHeight) + 8 : frameBorder + 2 },
           contentStyle
         ]}
       >
@@ -67,7 +65,8 @@ function ClosePress({ onClose }: { onClose: () => void }) {
 
 const styles = StyleSheet.create({
   window: { position: 'relative' },
-  titleBar: { position: 'absolute', left: 0, top: 0, right: 0, height: titleHeight, flexDirection: 'row', alignItems: 'center' },
-  close: { width: minTouch, height: minTouch, alignItems: 'center', justifyContent: 'center', marginRight: 4 },
+  titleBar: { position: 'absolute', left: 0, top: 0, right: 0, height: titleBarHeight, flexDirection: 'row', alignItems: 'center', zIndex: 1 },
+  // Keep the 44 dp touch target below the compact bar; content reserves this space.
+  close: { position: 'absolute', top: 0, right: 0, width: minTouch, height: minTouch, alignItems: 'center', justifyContent: 'flex-start', marginRight: 4 },
   flat: { backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelBorder, borderRadius: 3, overflow: 'hidden' },
 })
