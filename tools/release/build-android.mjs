@@ -5,6 +5,7 @@ import { apk, fail, isMainModule, mobile, root, run, signingEnv, fingerprintFile
 import { verifyFingerprint } from './fingerprint.mjs'
 import { nativeCacheKey } from './native-cache.mjs'
 import { timed } from './timing.mjs'
+import { verifyApkMetadata } from './apk-metadata.mjs'
 
 /** The build's environment from the parsed arguments: only --no-update-token may enable ROIDLE_ALLOW_NO_UPDATE_TOKEN. */
 export function buildEnv(args, base) {
@@ -43,6 +44,9 @@ if (isMainModule(import.meta.url)) try {
     if (!existsSync(apk)) throw new Error('Gradle finished without a release APK')
     const certificate = run(signer, ['verify', '--print-certs', apk], { stdio: 'pipe', env })
     verifyFingerprint(expectedFingerprint, certificate)
+    const config = JSON.parse(readFileSync(path.join(mobile, 'app.json'), 'utf8')).expo
+    const aapt = path.join(path.dirname(signer), process.platform === 'win32' ? 'aapt2.exe' : 'aapt2')
+    verifyApkMetadata({ packageName: config.android.package, version: config.version, versionCode: config.android.versionCode }, run(aapt, ['dump', 'badging', apk], { stdio: 'pipe', env }))
     console.log(`Release APK: ${apk} (${(statSync(apk).size / 1_048_576).toFixed(2)} MB); signing fingerprint verified`)
   }
 } catch (error) { fail(error) }

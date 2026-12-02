@@ -10,6 +10,7 @@ import { buildEnv } from '../build-android.mjs'
 import { nativeCacheKey } from '../native-cache.mjs'
 import { signingEnv } from '../shared.mjs'
 import { removeTree } from '../remove-tree.mjs'
+import { verifyApkMetadata } from '../apk-metadata.mjs'
 
 const slash = (file) => file.replaceAll('\\', '/')
 function fixture({ existing = false, dirty = false, fail = '', cleanupFail = false } = {}) {
@@ -194,4 +195,13 @@ it('removes generated trees longer than the Windows path limit', () => {
   writeFileSync(path.toNamespacedPath(path.join(nested, 'file')), 'generated')
   removeTree(dir)
   expect(() => statSync(dir)).toThrow()
+})
+
+it('rejects stale cached APK versions and a missing launcher icon', () => {
+  const expected = { packageName: 'com.example.game', version: '1.2.3', versionCode: 4 }
+  const good = "package: name='com.example.game' versionCode='4' versionName='1.2.3'\napplication-icon-160: 'res/mipmap/icon.png'\n"
+  expect(() => verifyApkMetadata(expected, good)).not.toThrow()
+  expect(() => verifyApkMetadata(expected, good.replace("versionName='1.2.3'", "versionName='1.2.2'"))).toThrow('version')
+  expect(() => verifyApkMetadata(expected, good.replace("versionCode='4'", "versionCode='3'"))).toThrow('version')
+  expect(() => verifyApkMetadata(expected, good.split('\n')[0])).toThrow('icon')
 })
