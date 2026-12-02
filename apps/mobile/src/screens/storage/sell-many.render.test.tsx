@@ -179,6 +179,24 @@ describe('Storage: sell many at once (owner 2026-12-01)', () => {
     expect(knives().map((piece) => piece.id).sort()).toEqual(keep.sort())
   })
 
+  it('with the extra tick on, tapping the plain copies does not also pick the +4 copy of the same item', () => {
+    for (let n = 0; n < 3; n++) runtime.store!.getState().dispatch({ kind: 'debugGiveItem', itemId: 1201 })
+    render(<StorageScreen inventory />)
+    fireEvent.click(screen.getByTestId('open-sell-many'))
+    fireEvent.click(screen.getByRole('tab', { name: 'Weapon' }))
+    fireEvent.click(screen.getByTestId('sell-special'))
+    const plainRow = screen.getAllByRole('button').find((button) => button.textContent?.includes('Knife') && button.textContent.includes('×3'))!
+    fireEvent.click(plainRow)
+    expect(screen.getByTestId('sell-many').textContent).toMatch(/^Sell 3 items/)
+    const refined = Object.values(state().account.storage.pieces).find((piece) => piece.refine === 4)!
+    // Its own row still picks it on its own.
+    fireEvent.click(screen.getAllByRole('button').find((button) => button.textContent?.includes('+4'))!)
+    expect(screen.getByTestId('sell-many').textContent).toMatch(/^Sell 4 items/)
+    fireEvent.click(screen.getByTestId('sell-many'))
+    fireEvent.click(screen.getAllByRole('button').find((button) => /^Sell for /.test(button.textContent ?? ''))!)
+    expect(state().account.storage.pieces[refined.id]).toBeUndefined()
+  })
+
   it('never sells worn gear; refined gear only with the extra tick', () => {
     render(<StorageScreen inventory />)
     fireEvent.click(screen.getByRole('tab', { name: 'Misc' }))

@@ -42,6 +42,19 @@ interface Line {
   name: string
   subtitle: string
   right: string
+  /** Whether "Qty" can pick part of this row (false for worn, unsellable or, without the tick, refined/carded). */
+  canPick: boolean
+}
+
+/** A plain copy (unworn, +0, no cards) shares one visual stack with the other plain copies of its item. */
+function isPlainCopy(row: StorageRow): boolean {
+  return row.pieceId !== undefined && !row.worn && row.refine === 0 && row.cards.length === 0
+}
+
+/** The rows one tap (or one "Qty") picks: every plain copy of a plain piece, else just the row itself. */
+function pickGroup(picked: StorageRow, rows: readonly StorageRow[], refinedOrCarded: boolean): StorageRow[] {
+  const group = isPlainCopy(picked) ? rows.filter((row) => row.itemId === picked.itemId && isPlainCopy(row)) : [picked]
+  return group.filter((row) => sellBlock(row, refinedOrCarded) === null)
 }
 
 interface Props {
@@ -132,7 +145,7 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
   const present = useGame((store) => (focused ? presenceOf(onShow, store.state.account.storage) : ''))
   const itemRows = useMemo(() => rowsOf(onShow, gameStore.getState().state, data), [onShow, present, pricing])
   const candidates = useMemo(() => (autoSell ? stackRuleCandidates(results, data) : []), [autoSell, results])
-  const buyRows = useMemo(() => (page === 'shop' ? shopRows(gameStore.getState().state, data, { filter, query }) : []), [page, filter, query, zeny, pricing])
+  const buyRows = useMemo(() => (page === 'shop' ? shopRows(gameStore.getState().state, data, { filter: filter === 'equipment' ? equipmentType : filter, query }) : []), [page, filter, equipmentType, query, zeny, pricing])
   // Plain unworn copies share a visual stack; their saved piece ids stay distinct for refine/cards/equip.
   const plainCopies = useMemo(() => {
     const groups = new Map<number, string[]>()
@@ -154,11 +167,11 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
             const picked = copies?.filter((key) => selected.has(key)).length ?? (selected.has(row.key) ? quantities[row.key] ?? row.amount : 0)
             // While "Sell many" is on, each row shows whether it is picked.
             const right = sellingMany ? `${picked > 0 ? '☑' : '☐'} ${picked > 0 && picked < count ? `${picked}/${count}` : amount}`.trim() : amount
-            return { key: row.key, itemId: row.itemId, name: row.name, subtitle: row.subtitle, right }
+            return { key: row.key, itemId: row.itemId, name: row.name, subtitle: row.subtitle, right, canPick: sellBlock(row, refinedOrCarded) === null }
           })
-        : buyRows.map((row) => ({ key: row.key, itemId: row.itemId, name: row.name, subtitle: row.subtitle, right: zenyText(row.price) }))
+        : buyRows.map((row) => ({ key: row.key, itemId: row.itemId, name: row.name, subtitle: row.subtitle, right: zenyText(row.price), canPick: false }))
     },
-    [page, itemRows, buyRows, sellingMany, selected, quantities, plainCopies]
+    [page, itemRows, buyRows, sellingMany, selected, quantities, plainCopies, refinedOrCarded]
   )
 
   const open = useCallback(
@@ -166,11 +179,11 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
       if (!sellingMany || page !== 'items') return setPickedKey(key)
       const picked = rowByKey(gameStore.getState().state, data, key)
       if (picked === null || sellBlock(picked, refinedOrCarded) !== null) return
-      setQuantities((counts) => Object.fromEntries(Object.entries(counts).filter(([rowKey]) => rowByKey(gameStore.getState().state, data, rowKey)?.itemId !== picked.itemId)))
+      const same = pickGroup(picked, isPlainCopy(picked) ? rowsOf(results, gameStore.getState().state, data) : [], refinedOrCarded)
+      const groupKeys = new Set(same.map((row) => row.key))
+      setQuantities((counts) => Object.fromEntries(Object.entries(counts).filter(([rowKey]) => !groupKeys.has(rowKey))))
       setSelected((now) => {
         const next = new Set(now)
-        const state = gameStore.getState().state
-        const same = rowsOf(results, state, data).filter((row) => row.itemId === picked.itemId && sellBlock(row, refinedOrCarded) === null)
         const remove = same.every((row) => next.has(row.key))
         for (const row of same) { if (remove) next.delete(row.key); else next.add(row.key) }
         return next
@@ -197,7 +210,7 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
 
   const total = groupedResults.length
   const quantityRow = quantityKey === null ? null : rowByKey(gameStore.getState().state, data, quantityKey)
-  const quantityRows = quantityRow === null ? [] : rowsOf(results, gameStore.getState().state, data).filter((row) => row.itemId === quantityRow.itemId && sellBlock(row, refinedOrCarded) === null)
+  const quantityRows = quantityRow === null ? [] : pickGroup(quantityRow, isPlainCopy(quantityRow) ? rowsOf(results, gameStore.getState().state, data) : [], refinedOrCarded)
   const quantityMax = quantityRows.reduce((sum, row) => sum + row.amount, 0)
   const quantity = /^\d+$/.test(quantityText) ? Number(quantityText) : 0
   const chooseQuantity = (amount: number): void => {
@@ -295,7 +308,7 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
         keyExtractor={(line) => line.key}
         renderItem={({ item }) => (
           <StorageRowItem rowKey={item.key} itemId={item.itemId} name={item.name} subtitle={item.subtitle} right={item.right} onPress={open}
-            onQuantity={sellingMany ? (key) => { setQuantityKey(key); setQuantityText('1') } : undefined} />
+            onQuantity={sellingMany && item.canPick ? (key) => { setQuantityKey(key); setQuantityText('1') } : undefined} />
         )}
         getItemLayout={(_, index) => ({ length: ROW_HEIGHT, offset: ROW_HEIGHT * index, index })}
         initialNumToRender={14}
