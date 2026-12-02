@@ -19,6 +19,13 @@
 
 # Task list
 
+## 2026-12-03 — Review of cntt-atino/fix-lose-fight-confirm (popup stacking), then merge to main (Claude reviewer)
+
+- ✅ Root cause right; native path unchanged; no popup loses state; close order and Escape work — confirmed in RN Web 0.21.4 source; no code fix needed
+- ✅ Tests real — both fail on main's Popup.tsx; one fails with only the early return removed
+- ✅ Typecheck and reference tests after merging main — 317 files, 3,363 passed, 40 skipped
+- ✅ Web check at 360 px, map and nested roster case, server stopped — review-popup-*.png in C:/rAthena/assets-out
+
 ## 2026-12-03 — Nested popup confirmation stacking (Codex worker)
 
 - ✅ Find Popup/Modal root cause on web/native; fix shared stacking without game-core or tools/release changes — 005d66c; hidden RN Web portals retained mount order at equal z-index; shared Popup mounts on opening, activates keyboard immediately; native Modal props preserved.

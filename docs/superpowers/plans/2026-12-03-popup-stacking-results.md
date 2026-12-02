@@ -98,3 +98,15 @@ the app rendered successfully afterward. No popup runtime errors were observed.
 Shared execution plan: `C:/rAthena/.tasks/ro-popup-stacking.md`. The installed
 task-plan skill describes Agent Ops reporting, but no report command is configured
 and it supplies no `task-sync.mjs` command; no Workboard refresh is claimed.
+
+## Review (Claude)
+
+Ready; no code change. Web popups now open and close without the fade (accepted:
+the fade is what delayed Escape ownership). Hidden popups never kept children
+mounted, so no state is lost. Focus returns to the opening button on close.
+Limit: two nested popups becoming visible in the very same commit would give
+Escape to the outer one; no current screen does that.
+
+Checked after merging main: typecheck passed; 317 files, 3,363 tests passed,
+40 skipped. 360 px web: `review-popup-map-loss.png`,
+`review-popup-roster-loss.png` in `C:/rAthena/assets-out/`. Phone not run.
