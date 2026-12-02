@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { WornSlot } from '@ro-idle/game-core'
 import { useCharacter, useGame } from '../../store/use-game.ts'
@@ -111,7 +111,7 @@ function TabBody({ tab, characterId, slot, onOpenSlot }: { tab: TabKey; characte
   }
 }
 
-/** One character's pill: "Aldric · Swordman". */
+/** One character's shared RO button: "Aldric · Swordman". */
 function Chip({ characterId, on, onPress }: { characterId: string; on: boolean; onPress: () => void }) {
   const character = useCharacter(characterId)
   const data = useGame((store) => store.data)
@@ -124,7 +124,5 @@ function Chip({ characterId, on, onPress }: { characterId: string; on: boolean; 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 8, paddingBottom: 6 },
-  chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 3, backgroundColor: '#eef2fb', borderWidth: 1, borderColor: '#98a8cf' },
-  chipOn: { backgroundColor: '#a6beec' },
   content: { padding: 4, paddingBottom: 16 }
 })

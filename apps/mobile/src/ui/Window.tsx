@@ -35,10 +35,10 @@ function ArtWindow({ title, onClose, children, style, contentStyle }: Inner) {
   return (
     <View style={[styles.window, style]} onLayout={onLayout}>
       {size ? <NineSliceArt width={size.width} height={size.height} /> : null}
-      {title !== undefined ? <View style={styles.titleBar}><View style={{ flex: 1 }}><TitleBar title={title}>{onClose ? <ClosePress onClose={onClose} /> : null}</TitleBar></View></View> : null}
+      {title !== undefined ? <View style={[styles.titleBar, onClose !== undefined && { height: minTouch }]}><View style={{ flex: 1 }}><TitleBar title={title}>{onClose ? <ClosePress onClose={onClose} /> : null}</TitleBar></View></View> : null}
       <View
         style={[
-          { paddingHorizontal: frameBorder + 2, paddingBottom: frameBorder, paddingTop: title !== undefined ? titleHeight + 8 : frameBorder + 2 },
+          { paddingHorizontal: frameBorder + 2, paddingBottom: frameBorder, paddingTop: title !== undefined ? (onClose ? minTouch : titleHeight) + 8 : frameBorder + 2 },
           contentStyle
         ]}
       >
