@@ -60,6 +60,12 @@ are applied in place. Gradle uses parallel work and its build cache, retaining t
 It still uses `--no-daemon` and explicitly disables configuration caching so signing credentials are not retained
 in a persistent daemon or serialized configuration. Cleanup never issues global `gradlew --stop`.
 
+The pinned `patches/metro@0.87.1.patch` avoids rebuilding the same asset-directory map for each sibling image.
+Concurrent requests share only an in-flight directory listing; later requests read a fresh listing and rebuild
+the map when names change. The map cache is bounded, keyed by directory/platform, and stores no file contents
+or hashes. File edits are still rehashed and callers receive separate arrays. The same 5,808 item icons ship.
+Keep the patch when installing; when upgrading Expo/Metro, rerun the asset selection/hash tests before removing it.
+
 Tests run by default. For a main commit already verified locally, `node tools/release/test-green.mjs` runs the
 complete reference suite with `RO_REFERENCE_DIR=C:/rAthena/reference` and four workers, then records a pass under
 the git-ignored `.release-cache/`. `release.mjs <version> --skip-tests-if-green` skips only when that record names

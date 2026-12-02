@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  metro@0.87.1: ce8a7707d7f9710fe8b78568a31ef4fee5de5a89547b3b5e2086ca14a417a099
+
 importers:
 
   .:
@@ -5113,7 +5116,7 @@ snapshots:
 
   '@expo/metro@58.0.0(supports-color@8.1.1)':
     dependencies:
-      metro: 0.87.1(supports-color@8.1.1)
+      metro: 0.87.1(patch_hash=ce8a7707d7f9710fe8b78568a31ef4fee5de5a89547b3b5e2086ca14a417a099)(supports-color@8.1.1)
       metro-babel-transformer: 0.87.1(supports-color@8.1.1)
       metro-cache: 0.87.1(supports-color@8.1.1)
       metro-cache-key: 0.87.1
@@ -7339,7 +7342,7 @@ snapshots:
       connect: 3.7.0(supports-color@8.1.1)
       flow-enums-runtime: 0.0.6
       jest-validate: 29.7.0
-      metro: 0.87.1(supports-color@8.1.1)
+      metro: 0.87.1(patch_hash=ce8a7707d7f9710fe8b78568a31ef4fee5de5a89547b3b5e2086ca14a417a099)(supports-color@8.1.1)
       metro-cache: 0.87.1(supports-color@8.1.1)
       metro-core: 0.87.1
       metro-runtime: 0.87.1
@@ -7505,7 +7508,7 @@ snapshots:
       '@babel/parser': 7.29.14
       '@babel/types': 7.29.14
       flow-enums-runtime: 0.0.6
-      metro: 0.87.1(supports-color@8.1.1)
+      metro: 0.87.1(patch_hash=ce8a7707d7f9710fe8b78568a31ef4fee5de5a89547b3b5e2086ca14a417a099)(supports-color@8.1.1)
       metro-babel-transformer: 0.87.1(supports-color@8.1.1)
       metro-cache: 0.87.1(supports-color@8.1.1)
       metro-cache-key: 0.87.1
@@ -7539,7 +7542,7 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  metro@0.87.1(supports-color@8.1.1):
+  metro@0.87.1(patch_hash=ce8a7707d7f9710fe8b78568a31ef4fee5de5a89547b3b5e2086ca14a417a099)(supports-color@8.1.1):
     dependencies:
       '@babel/code-frame': 7.29.7
       '@babel/core': 7.29.13(supports-color@8.1.1)

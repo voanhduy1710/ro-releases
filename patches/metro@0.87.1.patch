@@ -1,0 +1,59 @@
+diff --git a/src/Assets.js b/src/Assets.js
+index b9e689319ffc0b17968a4fc2b4a43c5866c7582b..49050b54e2aac4799548644d0f21a5635d0fae8f 100644
+--- a/src/Assets.js
++++ b/src/Assets.js
+@@ -71,7 +71,26 @@ function getAssetSize(type, content, filePath) {
+   }
+   return (0, _imageSize.getImageDimensions)(type, content, filePath);
+ }
++// RO Idle: thousands of sibling assets otherwise rebuild the same directory map for every image.
++// Keep names only (never contents/hashes), check each fresh listing, and bound memory across directories.
++const assetMaps = new Map();
++const pendingAssetDirectories = new Map();
++function readAssetDirectory(dir) {
++  let pending = pendingAssetDirectories.get(dir);
++  if (!pending) {
++    pending = _nodeFs.default.promises.readdir(dir).finally(() => pendingAssetDirectories.delete(dir));
++    pendingAssetDirectories.set(dir, pending);
++  }
++  return pending;
++}
+ function buildAssetMap(dir, files, platform) {
++  const key = JSON.stringify([dir, platform]);
++  const cached = assetMaps.get(key);
++  if (cached && cached.files.length === files.length && cached.files.every((file, index) => file === files[index])) {
++    assetMaps.delete(key);
++    assetMaps.set(key, cached);
++    return cached.map;
++  }
+   const platforms = new Set(platform != null ? [platform] : []);
+   const assets = files.map((file) => AssetPaths.tryParse(file, platforms));
+   const map = new Map();
+@@ -99,6 +118,8 @@ function buildAssetMap(dir, files, platform) {
+     record.scales.splice(insertIndex, 0, asset.resolution);
+     record.files.splice(insertIndex, 0, _nodePath.default.join(dir, file));
+   });
++  assetMaps.set(key, { files, map });
++  if (assetMaps.size > 64) assetMaps.delete(assetMaps.keys().next().value);
+   return map;
+ }
+ function getAssetKey(assetName, platform) {
+@@ -111,7 +132,7 @@ function getAssetKey(assetName, platform) {
+ async function getAbsoluteAssetRecord(assetPath, platform = null) {
+   const filename = _nodePath.default.basename(assetPath);
+   const dir = _nodePath.default.dirname(assetPath);
+-  const files = await _nodeFs.default.promises.readdir(dir);
++  const files = await readAssetDirectory(dir);
+   const assetData = AssetPaths.parse(
+     filename,
+     new Set(platform != null ? [platform] : []),
+@@ -130,7 +151,8 @@ async function getAbsoluteAssetRecord(assetPath, platform = null) {
+       `Asset not found: ${assetPath} for platform: ${platform ?? "(unspecified)"}`,
+     );
+   }
+-  return record;
++  // Each caller owns its arrays, as it did before caching (asset plugins can mutate the returned metadata).
++  return { scales: [...record.scales], files: [...record.files] };
+ }
+ async function getAbsoluteAssetInfo(assetPath, platform = null) {
+   const nameData = AssetPaths.parse(

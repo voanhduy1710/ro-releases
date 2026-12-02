@@ -10,3 +10,6 @@ allowBuilds:
   # electron-builder's Squirrel helper; the exe uses NSIS, so its install script is not needed.
   electron-winstaller: false
   esbuild: true
+
+patchedDependencies:
+  metro@0.87.1: patches/metro@0.87.1.patch
