@@ -16,10 +16,18 @@ export function buildEnv(args, base) {
   return env
 }
 
+/**
+ * Gradle's JS bundle task only tracks .js/.ts files inside apps/mobile: game-core/game-data, art, music and app.json
+ * are not its inputs, so a retained build folder could ship an old bundle. Always re-run it (Metro's own cache keeps
+ * it fast); the other tasks stay incremental. No signing daemon or configuration cache: credentials stay out of
+ * serialized configuration.
+ */
+export const gradleArgs = [':app:createBundleReleaseJsAndAssets', '--rerun', 'assembleRelease', '--no-daemon', '--parallel', '--build-cache', '--max-workers=4', '-Dorg.gradle.configuration-cache=false', '-PreactNativeArchitectures=arm64-v8a']
+
 if (isMainModule(import.meta.url)) try {
   const args = process.argv.slice(2)
   if (args.some((arg) => arg !== '--dry-run' && arg !== '--no-update-token')) throw new Error('Usage: node tools/release/build-android.mjs [--dry-run] [--no-update-token]')
-  if (args.includes('--dry-run')) console.log('Would load android-signing.env and android-signing.sha256, copy assets, expo prebuild --clean --platform android, gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a, apksigner verify --print-certs against the stored fingerprint, then print APK size. No SDK commands run.')
+  if (args.includes('--dry-run')) console.log(`Would load android-signing.env and android-signing.sha256, copy assets, expo prebuild --clean --platform android, gradlew ${gradleArgs.join(' ')}, apksigner verify --print-certs against the stored fingerprint, then print APK size. No SDK commands run.`)
   else {
     const env = buildEnv(args, signingEnv())
     if (!existsSync(env.ROIDLE_ANDROID_KEYSTORE_PATH)) throw new Error('Release keystore does not exist')
@@ -40,8 +48,7 @@ if (isMainModule(import.meta.url)) try {
     timed('android-prebuild', () => run('pnpm', ['--filter', '@ro-idle/mobile', 'exec', 'expo', 'prebuild', ...nativePrebuildFlags(clean), '--platform', 'android', '--no-install'], { env }))
     mkdirSync(path.dirname(marker), { recursive: true })
     writeFileSync(marker, key)
-    // No persistent signing daemon or configuration cache: credentials stay out of serialized configuration.
-    timed('gradle-assemble', () => run(path.join(mobile, 'android', process.platform === 'win32' ? 'gradlew.bat' : 'gradlew'), ['assembleRelease', '--no-daemon', '--parallel', '--build-cache', '--max-workers=4', '-Dorg.gradle.configuration-cache=false', '-PreactNativeArchitectures=arm64-v8a'], { cwd: path.join(mobile, 'android'), env }))
+    timed('gradle-assemble', () => run(path.join(mobile, 'android', process.platform === 'win32' ? 'gradlew.bat' : 'gradlew'), gradleArgs, { cwd: path.join(mobile, 'android'), env }))
     if (!existsSync(apk)) throw new Error('Gradle finished without a release APK')
     const certificate = run(signer, ['verify', '--print-certs', apk], { stdio: 'pipe', env })
     verifyFingerprint(expectedFingerprint, certificate)
