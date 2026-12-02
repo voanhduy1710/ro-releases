@@ -26,7 +26,8 @@ export function serializeSave(state: GameState): string {
 /**
  * Reads a save text back: unpacks it, brings an older version up to date, and checks its shape. It never throws
  * and never returns a state that failed a step; `detail` says in a sentence what was wrong. White space in or
- * around the text is ignored. `table` is only passed by tests.
+ * around the text is ignored. `table` is only passed by tests. `data` lets empty parties from old saves pay their
+ * pending shared rewards before removal; a save needing that payout is refused without data, never discarded.
  */
 export function parseSave(text: string, table: Migrations = migrations, data?: GameData): ParseSaveResult {
   if (typeof text !== 'string') return { error: 'notBase64', detail: 'the save is not text' }

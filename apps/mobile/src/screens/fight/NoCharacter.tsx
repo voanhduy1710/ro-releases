@@ -7,8 +7,8 @@ import { Window } from '../../ui/Window.tsx'
 export function NoCharacter() {
   return (
     <View style={{ padding: 12 }}>
-      <Window title="No character yet">
-        <Text kind="body">There is nobody to watch. Create a character and it will start to fight here.</Text>
+      <Window title="No party to watch">
+        <Text kind="body">Create a character to start a party and fight here. Existing characters can join a party from Party.</Text>
         <View style={{ marginTop: 12, alignItems: 'flex-start' }}>
           <NewCharacterButton label="Create character" minWidth={180} />
         </View>
