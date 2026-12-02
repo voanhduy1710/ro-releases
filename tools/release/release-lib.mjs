@@ -1,11 +1,13 @@
 // Logic of tools/release/release.mjs as importable functions; every side effect goes through an injected `deps`
 // object so the tests can run the whole flow with a fake and nothing real is touched.
 import path from 'node:path'
+import { buildInCache } from './cached-build.mjs'
+import { timed } from './timing.mjs'
 
 const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
 /** Files that are not in git but a build needs; copied into the temporary worktree (secrets/ is mandatory). */
 export const untrackedInputs = ['secrets', 'assets-out', 'packages/game-data/data']
-export const defaultBuildDir = 'C:\\ro'
+export const defaultBuildDir = 'C:\\rob'
 
 export function parseVersion(text) {
   if (typeof text !== 'string' || !VERSION.test(text) || !text.split('.').map(Number).every(Number.isSafeInteger)) throw new Error('Version must be plain x.y.z')
@@ -20,12 +22,14 @@ export function compareVersions(a, b) {
 export function parseArgs(argv) {
   const [version, ...rest] = argv
   parseVersion(version)
-  const options = { version, publish: false, dryRun: false, notesFile: null, buildDir: defaultBuildDir, noUpdateToken: false }
+  const options = { version, publish: false, dryRun: false, notesFile: null, buildDir: defaultBuildDir, noUpdateToken: false, temporaryBuild: false, skipTestsIfGreen: false }
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i]
     if (arg === '--publish') options.publish = true
     else if (arg === '--dry-run') options.dryRun = true
     else if (arg === '--no-update-token') options.noUpdateToken = true
+    else if (arg === '--temporary-build') options.temporaryBuild = true
+    else if (arg === '--skip-tests-if-green') options.skipTestsIfGreen = true
     else if (arg === '--notes-file') { options.notesFile = rest[++i]; if (!options.notesFile) throw new Error('--notes-file needs a file') }
     else if (arg === '--build-dir') { options.buildDir = rest[++i]; if (!options.buildDir) throw new Error('--build-dir needs a folder') }
     else throw new Error(`Unknown release option ${arg}`)
@@ -111,11 +115,12 @@ export function planSteps({ options, root, node, feed }) {
   const steps = [
     { id: 'clean', title: 'Check the working tree is clean (untracked files included)', command: 'git status --porcelain' },
     { id: 'bump', title: `Set ${version} in apps/mobile/app.json (+ versionCode), apps/mobile/package.json and apps/desktop/package.json`, command: null },
+    { id: 'prepare-assets', title: 'Generate the art index before typecheck and tests', command: 'pnpm --filter @ro-idle/mobile assets:copy' },
     { id: 'verify', title: 'Typecheck and tests', command: 'pnpm typecheck && pnpm test' },
     { id: 'worktree', title: `Detached worktree at ${buildDir}; copy ${untrackedInputs.join(', ')} and the bumped version files into it`, command: `git worktree add --detach ${buildDir} HEAD` },
     { id: 'install', title: 'Install dependencies in the worktree', command: `pnpm install --frozen-lockfile (in ${buildDir})` },
     { id: 'apk', title: `Build and sign the APK, copy it to ${path.join(out, names.apk)}`, command: `${node} ${path.join(buildDir, 'tools/release/build-android.mjs')}${options.noUpdateToken ? ' --no-update-token' : ''}` },
-    { id: 'cleanup', title: 'Always remove the worktree and its copied secrets (even when the build fails)', command: `git -c core.longpaths=true worktree remove --force ${buildDir}` },
+    { id: 'cleanup', title: 'Always remove copied secrets; remove the temporary folder with Node and prune its registration', command: `Node rm (long paths supported), then git worktree prune` },
     { id: 'exe', title: `Build the exe here and copy setup, blockmap and latest.yml to ${out}`, command: `${node} ${path.join(root, 'tools/release/build-desktop.mjs')}` },
     { id: 'check', title: 'All four files present, APK fingerprint re-verified, latest.yml version and sha512 match the setup exe', command: null },
     { id: 'commit', title: `Local commit "Release ${version}" (never pushed)`, command: `git commit -m "Release ${version}" -- apps/mobile/app.json apps/mobile/package.json apps/desktop/package.json` }
@@ -123,6 +128,15 @@ export function planSteps({ options, root, node, feed }) {
   const [gh, ghArgs] = ghCommand({ version, files, notesFile: notesFile ?? '<notes-file>', feed })
   steps.push({ id: 'publish', title: publish ? 'Publish after checking the tag points at HEAD:' : 'Not run (publishing needs --publish --notes-file). The command for the owner:', command: show(gh, ghArgs) })
   steps.push({ id: 'tag', title: 'Owner tags and pushes (never done by this script)', command: `git tag v${version} && git push origin HEAD v${version}` })
+  if (!options.temporaryBuild) {
+    steps.find(s => s.id === 'worktree').title = `Reuse owned detached cache at ${buildDir}; checkout HEAD and mirror generated inputs (unchanged bytes keep timestamps)`
+    steps.find(s => s.id === 'worktree').command = `git checkout --detach <release-HEAD> (in owned ${buildDir}; create detached worktree on first use)`
+    steps.find(s => s.id === 'cleanup').title = 'Delete copied signing inputs immediately after APK; retain dependencies, native outputs and Metro caches'
+    steps.find(s => s.id === 'cleanup').command = null
+    steps.find(s => s.id === 'exe').title = `Build exe in the same cache at ${buildDir}; copy all three outputs`
+    steps.find(s => s.id === 'exe').command = `${node} ${path.join(buildDir, 'tools/release/build-desktop.mjs')}`
+  }
+  if (options.skipTestsIfGreen) steps.find(s => s.id === 'verify').title = 'Typecheck always; skip tests only with a full reference-test pass recorded for this exact SHA on main'
   return steps
 }
 
@@ -135,12 +149,8 @@ export function cleanupWorktree({ buildDir, root, added, deps }) {
   const step = (name, fn) => { try { fn() } catch (error) { errors.push(error); deps.log(`Cleanup step "${name}" failed: ${error instanceof Error ? error.message : error}`) } }
   // The copied secrets go first, before anything that could hang or fail.
   step('remove secrets', () => deps.remove(path.join(buildDir, 'secrets')))
-  step('stop gradle', () => {
-    const android = path.join(buildDir, 'apps/mobile/android')
-    if (deps.exists(android)) deps.run(path.join(android, deps.gradlew ?? 'gradlew'), ['--stop'], { cwd: android })
-  })
-  // core.longpaths: node_modules in the worktree goes past 260 characters, which plain git cannot delete on Windows.
-  if (added) step('worktree remove', () => deps.run('git', ['-c', 'core.longpaths=true', 'worktree', 'remove', '--force', buildDir], { cwd: root }))
+  // Node handles Windows long paths. Git's worktree remove repeatedly failed on node_modules even with core.longpaths.
+  // --no-daemon already stops this build's Gradle process; --stop would also stop unrelated builds using that Gradle version.
   step('remove folder', () => deps.remove(buildDir))
   step('worktree prune', () => deps.run('git', ['worktree', 'prune'], { cwd: root }))
   return errors
@@ -178,10 +188,11 @@ export function buildApkInWorktree({ buildDir, root, outDir, version, node, file
  * verifyApk (file -> throws), log. The gh command runs only when options.publish.
  */
 export function executeRelease({ options, root, node, feed, paths, deps }) {
+  const measure = (name, fn) => timed(name, fn, deps.log)
   const { version, dryRun, publish } = options
   const out = path.join(root, 'release-out', version)
   const names = artifactNames(version)
-  const dirty = deps.run('git', ['status', '--porcelain'], { cwd: root, capture: true })
+  const dirty = measure('check-clean-tree', () => deps.run('git', ['status', '--porcelain'], { cwd: root, capture: true }))
   const mobileConfig = JSON.parse(deps.readText(paths.mobile))
   const mobilePackage = JSON.parse(deps.readText(paths.mobilePackage))
   const desktopPackage = JSON.parse(deps.readText(paths.desktop))
@@ -194,7 +205,7 @@ export function executeRelease({ options, root, node, feed, paths, deps }) {
     deps.log(`Working tree: ${dirty ? 'DIRTY (a real run would refuse)' : 'clean'}`)
     deps.log(`Versions: app.json ${mobileConfig.expo.version} -> ${version} (versionCode ${mobileConfig.expo.android.versionCode} -> ${next.versionCode}), mobile package.json ${mobilePackage.version} -> ${version}, desktop package.json ${desktopPackage.version} -> ${version}`)
     deps.log('Update token: none (public updates need no token; no build reads one)')
-    deps.log(`Build dir ${options.buildDir}: ${deps.exists(options.buildDir) ? 'ALREADY EXISTS (a real run would refuse)' : 'free'}`)
+    deps.log(`Build dir ${options.buildDir}: ${deps.exists(options.buildDir) ? 'exists (ownership and cleanliness checked on real run)' : 'free'}`)
     planSteps({ options, root, node, feed }).forEach((step, i) => deps.log(`${i + 1}. ${step.title}${step.command ? `\n     ${step.command}` : ''}`))
     return { ghCommand: show(gh, ghArgs) }
   }
@@ -209,30 +220,50 @@ export function executeRelease({ options, root, node, feed, paths, deps }) {
     // The files built by the preparing run are reused; they are verified again below before anything is published.
     checkArtifacts(out, version, deps.exists)
   } else {
-    if (deps.exists(options.buildDir)) throw new Error(`${options.buildDir} already exists; remove it or pass --build-dir`)
+    if (options.temporaryBuild && deps.exists(options.buildDir)) throw new Error(`${options.buildDir} already exists; remove it or pass --build-dir`)
     const originals = { mobile: deps.readText(paths.mobile), mobilePackage: deps.readText(paths.mobilePackage), desktop: deps.readText(paths.desktop) }
     const mobileText = patchVersionText(originals.mobile, { version, versionCode: next.versionCode })
     const mobilePackageText = patchVersionText(originals.mobilePackage, { version })
     const desktopText = patchVersionText(originals.desktop, { version })
     let done = false
     try {
-      deps.writeText(paths.mobile, mobileText)
-      deps.writeText(paths.mobilePackage, mobilePackageText)
-      deps.writeText(paths.desktop, desktopText)
-      deps.run('pnpm', ['typecheck'], { cwd: root })
-      deps.run('pnpm', ['test'], { cwd: root })
+      measure('prepare-version', () => {
+        deps.writeText(paths.mobile, mobileText)
+        deps.writeText(paths.mobilePackage, mobilePackageText)
+        deps.writeText(paths.desktop, desktopText)
+      })
+      // A fresh checkout has no generated art index; typecheck and app tests import it.
+      measure('prepare-assets', () => deps.run('pnpm', ['--filter', '@ro-idle/mobile', 'assets:copy'], { cwd: root }))
+      measure('typecheck', () => deps.run('pnpm', ['typecheck'], { cwd: root }))
+      // Compare against the original clean checkout SHA; the release-only version edits happen above.
+      const head = deps.run('git', ['rev-parse', 'HEAD'], { cwd: root, capture: true })
+      const marker = path.join(root, '.release-cache/tests-green.json')
+      let green = false
+      // A version bump creates a different release commit; proof for the pre-bump SHA cannot cover that tree.
+      if (options.skipTestsIfGreen && !next.mobileChanges && !next.desktopChanges && deps.exists(marker)) {
+        try { const record = JSON.parse(deps.readText(marker)); green = record.sha === head && record.command === 'reference-tests-v1' && record.result === 'passed' } catch { /* invalid proof: run tests */ }
+      }
+      if (green) {
+        try { deps.run('git', ['merge-base', '--is-ancestor', head, 'main'], { cwd: root, capture: true }) } catch { green = false }
+      }
+      if (green) deps.log(`[timing] tests duration=0.000s status=skipped exact-green-sha=${head}`)
+      else measure('tests', () => deps.run('pnpm', ['test', '--', '--maxWorkers=4'], { cwd: root }))
       deps.mkdirp(out)
-      buildApkInWorktree({ buildDir: options.buildDir, root, outDir: out, version, node, deps, noUpdateToken: options.noUpdateToken, files: { 'apps/mobile/app.json': mobileText, 'apps/mobile/package.json': mobilePackageText, 'apps/desktop/package.json': desktopText } })
-      deps.run(node, [path.join(root, 'tools/release/build-desktop.mjs')], { cwd: root })
-      const release = path.join(root, 'apps/desktop/release')
-      for (const name of [names.setup, names.blockmap, names.latest]) {
-        if (!deps.exists(path.join(release, name))) throw new Error(`The exe build finished without ${name}`)
-        deps.copy(path.join(release, name), path.join(out, name))
+      const build = { buildDir: options.buildDir, root, outDir: out, version, node, deps, noUpdateToken: options.noUpdateToken, files: { 'apps/mobile/app.json': mobileText, 'apps/mobile/package.json': mobilePackageText, 'apps/desktop/package.json': desktopText } }
+      if (!options.temporaryBuild) buildInCache(build)
+      else {
+        buildApkInWorktree(build)
+        deps.run(node, [path.join(root, 'tools/release/build-desktop.mjs')], { cwd: root })
+        const release = path.join(root, 'apps/desktop/release')
+        for (const name of [names.setup, names.blockmap, names.latest]) {
+          if (!deps.exists(path.join(release, name))) throw new Error(`The exe build finished without ${name}`)
+          deps.copy(path.join(release, name), path.join(out, name))
+        }
       }
       checkArtifacts(out, version, deps.exists)
-      verifyAll(out, version, deps)
+      measure('verify-artifacts', () => verifyAll(out, version, deps))
       if (next.mobileChanges || next.desktopChanges) {
-        deps.run('git', ['commit', '-m', `Release ${version}`, '--', paths.mobileRel, paths.mobilePackageRel, paths.desktopRel], { cwd: root })
+        measure('commit-version', () => deps.run('git', ['commit', '-m', `Release ${version}`, '--', paths.mobileRel, paths.mobilePackageRel, paths.desktopRel], { cwd: root }))
       } else deps.log('Version already committed; rebuilt without an empty version commit.')
       done = true
     } finally {
@@ -240,9 +271,9 @@ export function executeRelease({ options, root, node, feed, paths, deps }) {
       if (!done) { deps.writeText(paths.mobile, originals.mobile); deps.writeText(paths.mobilePackage, originals.mobilePackage); deps.writeText(paths.desktop, originals.desktop) }
     }
   }
-  if (publish) verifyAll(out, version, deps)
+  if (publish) measure('verify-artifacts', () => verifyAll(out, version, deps))
   deps.log(`Release files in ${out}`)
-  if (publish) deps.run(gh, ghArgs, { cwd: root })
+  if (publish) measure('publish', () => deps.run(gh, ghArgs, { cwd: root }))
   else {
     deps.log('Prepared and committed locally; nothing pushed. To publish, tag and push yourself, then:')
     deps.log(`  git tag v${version} && git push origin HEAD v${version}`)

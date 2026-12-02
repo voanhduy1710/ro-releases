@@ -20,6 +20,43 @@
 - ✅ Offline bank behind disabled tuning flag; PROPOSED 6 h / 200% credit / 70% payout not approved; welcome-back per-party summary and all-items details built. Focused bank/away tests pass; 360 px bank-off and 1 h welcome-back checked.
 - ✅ Typecheck; reference tests 313 files / 3,331 passed / 40 skipped; v4 and checksum pins unchanged; all five features checked at 360 px, server 8123 stopped; results in docs/superpowers/plans/2026-12-02-norvane-ideas-results.md. ⚠ Bench: 160 passed / 1 timing failure (1,249 ms vs 1,200); alternating same-minute main / branch both 1,426 ms under load, budget unchanged. Local commits only; Claude review next.
 
+## 2026-12-03 — Opus review of speed-up-release-publish, then merge to main (Claude worker)
+
+- ✅ Safety: secrets only in ignored C:/rob/secrets, never printed, removed after APK (also on failure/Ctrl+C, and at next run start); .release-cache/ ignored; no RO files written into git
+- ✅ Same outputs and checks: artifact/fingerprint/latest.yml checks unchanged, web check now also rejects a stale embedded version, APK version/icon check added; version/tag logic and voanhduy1710/ro-releases publish unchanged
+- ✅ Test reuse only on exact clean SHA on main with a passed full-suite record, never for a version bump; failures never recorded
+- ✅ C:/rob stale state — fixed: Gradle's JS bundle task ignores game-core/game-data, art, music and app.json, so it is now always re-run (fcdc604); every rm stays inside C:/rob, its lock or the temp folder
+- ✅ Music — fixed: the cache mirror skipped assets-out/music, so a cached release would have shipped without music (aaed1cc)
+- ✅ Typecheck + full tests on the merged branch; dry-run plan checked (no build, tag or publish)
+- ✅ Merge to main and push; no tag, no release — merge cf8b1a9 pushed to origin/main; tests 3,361 passed / 40 skipped
+
+## 2026-12-02 — Faster release preparation (Codex worker)
+
+- ✅ Persistent owned short-path build cache; signing inputs removed immediately after APK — e9a5c83; dependency/Metro/Gradle outputs retained; failure/ownership/dirty-folder tests.
+- ✅ Diagnose Metro cost and preserve unchanged assets without changing shipped contents — 5,808 sibling item icons caused repeated directory-map construction; 200 real PNG metadata samples 19.642s -> 0.334s, all fields/hashes equal. All 8,352 generated files match old bytes/timestamps; copy 56.242s -> 23.857s (51a312a).
+- ✅ Evaluate APK/exe parallelism and exact-commit green test proof; typecheck always runs — sequential on this 8-core/16-GB PC with only 1–3 GB available; opt-in SHA/full-suite/main proof, safe defaults and regression tests.
+- ✅ Retain existing arm64-v8a ABI — no new ABI dropped; x86/x86_64/armeabi-v7a already absent. Final Gradle 560.941s cold / 339.501s warm; no ABI approval needed.
+- ✅ Per-step start/duration, typecheck and full reference checks — final code 00336bc: both runs pass all 7 typecheck projects and 3333 reference tests / 40 skipped; 70 focused tests green. No timing budgets changed.
+- ✅ Final local preparation measured after publication gate — cold 19m55s / warm 18m21s, plus about 50s artifact audits per run; no suite bypass. Fixed stale Expo public config, normalized native EOL inputs, explicitly passed Expo `--no-clean`, and verified robust Windows cleanup. Both artifact/secret/art/payload checks pass; web version 0.2.1, Debug hidden, slime icons retained. No publish/tag/push/merge. Report: [release speed results](docs/superpowers/plans/2026-12-02-release-speed-results.md); Claude review remains.
+
+## 2026-12-03 — Review of cntt-atino/ro-music (background music), then merge to main (Claude reviewer)
+
+- ✅ No client files committed (no mp3/ogg in git; output only to git-ignored assets-out) — no audio file in the tree; assets-out/ and apps/mobile/assets/game/ ignored
+- ✅ Extractor: map → track spot-check 10 maps; ffmpeg use safe; tests meaningful — 13 maps match rdata.grf mp3NameTable (prontera 08, payon 14, geffen 13, izlude 26, morocc 11, alberta 15, prt_fild08 12, moc_fild01 24, pay_dun00 20, gef_dun01 21, prt_sewb1 19, mjolnir_02 33, new_1-3 30); job_sword1 has no line → keeps last track; spawnSync with arg array, no shell
+- ✅ App: map track, crossfade, login track, background pause, no leaks, silent without music, web autoplay, prefs on device, save v4 + game-core untouched — read through; web: real autoplay block waited for first tap, then 01 → 30 on Create with old voice released
+- ⚠️ Electron exe: music path resolves in the packaged app — by reading only (no build): extraResources copies mobile/dist incl. .ogg, app:// serves .ogg as audio/ogg, voice reads it whole as a blob
+- ✅ tools/release/* unchanged; size estimated only (~+66 MB, not built)
+- ✅ Fix real problems in small commits; typecheck + tests; web check 360 px, screenshots review-music-*.png — no fixes needed; typecheck clean; 312 files / 3,331 passed / 40 skipped, exit 0; screenshots C:/rAthena/assets-out/review-music-1..4-*.png; 0 console errors; server stopped
+- ✅ If READY: merge to main, push, no tag/release — READY; merged --no-ff into main and pushed
+
+## 2026-12-02 — RO background music per map (Claude worker; owner: "Yes, add music")
+
+- ✅ Extract: asset-extract step reads mp3nametable, keeps tracks of the game's maps, re-encodes; report count and size — `pnpm assets:extract music`: rdata.grf data\mp3NameTable.txt, 351 wanted maps (350 listed; job_sword1 not), 109 of 184 tracks, 193.5 MB mp3 → 66.4 MB Opus 32 kbps CVBR (ffmpeg); login track bgm\01.mp3 (named in Ragexe.exe)
+- ✅ Play: watched party's map track, looping, crossfade; login track on title/creation; pause in background; one track — 1.2 s crossfade, ≤2 voices then 1; web: 01 on /create, 30 on new_1-3, 12 → 24 → 26 on prt_fild08 → moc_fild01 → izlude; hidden → paused, visible → resumes; no audio in game-core
+- ✅ Settings (More): music volume slider, sound/mute toggle, "Music off" per device; default on, moderate volume; web first tap — Sound window: Sound, Music, Music volume (default on, 50%), device key audio-preferences; blocked play waits quietly for the first tap (stubbed block + real click in web, unit test)
+- ✅ Missing music fallback: no folder / no track → silent, no errors — ROIDLE_NO_MUSIC=1 build: no voices, 0 console errors; extractor without ffmpeg/folder exits 0 with warnings
+- ⚠️ Rules: game-core pure, save v4 untouched; typecheck + tests; web check screenshots music-*.png; size impact — typecheck clean; tests 312 files / 3,331 passed / 40 skipped, exit 0; screenshots C:/rAthena/assets-out/music-1..7 + notes; server stopped. Size not built (C:\rob busy with another worker's release): estimated APK +66 MB (~181 MB), exe installer +66 MB (~303 MB). Owner OK needed: client music in public builds (as O1), size. Report docs/superpowers/plans/2026-12-03-music-results.md
+
 ## 2026-12-02 — exact RO header stripes (Codex worker)
 
 - ✅ Replace shared window/section header fill with the 16 exact 1 dp stripes; dark centred title and reference border.

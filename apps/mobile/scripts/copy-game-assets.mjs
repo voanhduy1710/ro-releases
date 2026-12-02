@@ -1,10 +1,11 @@
 // Copies the art the app needs from assets-out/ into apps/mobile/assets/game/ (git-ignored) and writes
 // asset-index.generated.ts there: one static `require` per file, because Metro only bundles files it can see.
-// Run before `start`, `android` and `export:web`. Safe to run again: the target folder is rebuilt from scratch.
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+// Run before `start`, `android` and `export:web`. Unchanged bytes keep timestamps; stale files are removed.
+import { cpSync as copyFile, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { writeChanged } from '../../../tools/release/cache-files.mjs'
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const sourceDir = resolve(appDir, '../../assets-out')
@@ -15,8 +16,13 @@ if (!existsSync(join(sourceDir, 'manifest.json'))) {
 }
 const manifest = JSON.parse(readFileSync(join(sourceDir, 'manifest.json'), 'utf8'))
 
-rmSync(targetDir, { recursive: true, force: true })
 mkdirSync(targetDir, { recursive: true })
+const wanted = new Set()
+const cpSync = (from, to) => {
+  wanted.add(to)
+  if (!existsSync(to) || !readFileSync(from).equals(readFileSync(to))) copyFile(from, to)
+}
+const writeFileSync = (to, bytes) => { wanted.add(to); writeChanged(to, bytes) }
 
 /** Files already copied, so a sheet shared by several monster names is copied (and listed) once. */
 const copied = new Set()
@@ -161,6 +167,16 @@ const backgrounds = Object.entries(manifest.backgrounds ?? {}).map(([map, e]) =>
   return [map, `() => ${req(e.file)}`]
 })
 
+// Background music (`pnpm assets:extract music`): Opus tracks named by the client's mp3NameTable. Absent or
+// partial music is fine: a map whose track file is missing is left out, and the app then plays nothing new.
+// ROIDLE_NO_MUSIC=1 leaves all music out (a smaller build). Each track is a function, like the backdrops.
+const musicSection = process.env.ROIDLE_NO_MUSIC === '1' ? undefined : manifest.music
+const musicTracks = Object.entries(musicSection?.tracks ?? {}).filter(([, e]) => existsSync(join(sourceDir, e.file)))
+for (const [, e] of musicTracks) copy(e.file)
+const bundledTracks = new Set(musicTracks.map(([track]) => track))
+const musicMaps = Object.entries(musicSection?.maps ?? {}).filter(([, track]) => bundledTracks.has(track))
+const musicLogin = musicSection?.login && bundledTracks.has(musicSection.login) ? musicSection.login : null
+
 // The map-name table comes from `pnpm assets:extract tables`; until it has been run the app shows internal names.
 const tablePath = join(sourceDir, 'tables/map-names.json')
 mkdirSync(join(targetDir, 'tables'), { recursive: true })
@@ -185,10 +201,25 @@ section('items', items)
 section('ui', ui)
 section('skillIcons', skillIcons)
 section('backgrounds', backgrounds)
+lines.push('  music: {')
+lines.push(`    login: ${JSON.stringify(musicLogin)},`)
+lines.push(`    maps: ${JSON.stringify(Object.fromEntries(musicMaps))},`)
+lines.push('    tracks: {')
+for (const [track, e] of musicTracks) lines.push(`      ${JSON.stringify(track)}: () => ${req(e.file)},`)
+lines.push('    }')
+lines.push('  },')
 lines.push(`  mapNames: ${req('tables/map-names.json')},`)
 lines.push(`  skillDescriptions: ${req('tables/skill-descriptions.json')}`)
 lines.push('}')
 writeFileSync(join(targetDir, 'asset-index.generated.ts'), lines.join('\n') + '\n')
+function prune(dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const file = join(dir, entry.name)
+    if (entry.isDirectory()) { prune(file); if (readdirSync(file).length === 0) rmSync(file, { recursive: true }) }
+    else if (!wanted.has(file)) rmSync(file)
+  }
+}
+prune(targetDir)
 
 function sizeOf(dir) {
   let total = 0
@@ -201,5 +232,5 @@ function sizeOf(dir) {
 const mb = (bytes) => (bytes / 1024 / 1024).toFixed(1)
 console.log(
   `Copied ${copied.size} files to ${targetDir}: ${monsters.length} monster names, ${bodies.length} bodies, ` +
-    `${heads.length} heads (${bodyDyes.length} bodies and ${headDyes.length} heads with dyes), ${items.length} item icons, ${ui.length} UI pieces, ${skillIcons.length} skill icons, ${backgrounds.length} backgrounds, ${mb(sizeOf(targetDir))} MB`
+    `${heads.length} heads (${bodyDyes.length} bodies and ${headDyes.length} heads with dyes), ${items.length} item icons, ${ui.length} UI pieces, ${skillIcons.length} skill icons, ${backgrounds.length} backgrounds, ${musicTracks.length} music tracks (${mb(musicTracks.reduce((sum, [, e]) => sum + statSync(join(targetDir, e.file)).size, 0))} MB) for ${musicMaps.length} maps, ${mb(sizeOf(targetDir))} MB`
 )

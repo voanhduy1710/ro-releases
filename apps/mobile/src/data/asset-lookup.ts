@@ -48,6 +48,17 @@ export interface GeneratedAssets {
   backgrounds?: Record<string, () => number>
   /** The client's English skill description lines by AegisName (`pnpm assets:extract tables`; empty until then). */
   skillDescriptions?: Record<string, string[]>
+  /**
+   * The client's background music (`pnpm assets:extract music`): each track as a function giving its Metro asset
+   * id, the track of each map, and the login screen's track. Missing when the music was not extracted.
+   */
+  music?: GeneratedMusic
+}
+
+export interface GeneratedMusic {
+  login: string | null
+  maps: Record<string, string>
+  tracks: Record<string, () => number>
 }
 
 /** A sheet as the renderer uses it: `image` goes to the image loader, `json` says where each frame is. */
@@ -78,6 +89,12 @@ export interface AssetIndex {
   background(map: string): number | null
   /** The client's description of a skill, line by line; empty when the client table has none. */
   skillDescription(aegisName: string): readonly string[]
+  /** The track a map plays (the client's mp3NameTable), or null when it has none or it was not bundled. */
+  mapMusic(map: string): string | null
+  /** The login / character creation screen's track, or null. */
+  loginMusic(): string | null
+  /** The bundled file of a track, or null. */
+  musicSource(track: string): number | null
 }
 
 const genderLetter = (gender: Gender): 'm' | 'f' => (gender === 'Male' ? 'm' : 'f')
@@ -144,6 +161,15 @@ export function createAssetIndex(assets: GeneratedAssets): AssetIndex {
     skillIcon: (aegisName) => find(assets.skillIcons, aegisName),
     mapDisplayName: (map) => find(assets.mapNames, map) ?? readableMapName(map) ?? map,
     background: (map) => find(assets.backgrounds ?? {}, map)?.() ?? null,
-    skillDescription: (aegisName) => find(assets.skillDescriptions ?? {}, aegisName) ?? []
+    skillDescription: (aegisName) => find(assets.skillDescriptions ?? {}, aegisName) ?? [],
+    mapMusic: (map) => {
+      const track = find(assets.music?.maps ?? {}, map)
+      return track !== null && find(assets.music?.tracks ?? {}, track) !== null ? track : null
+    },
+    loginMusic: () => {
+      const track = assets.music?.login ?? null
+      return track !== null && find(assets.music?.tracks ?? {}, track) !== null ? track : null
+    },
+    musicSource: (track) => find(assets.music?.tracks ?? {}, track)?.() ?? null
   }
 }
