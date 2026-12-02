@@ -2,9 +2,10 @@
 
 ## 2026-12-02 — build and publish RO Idle v0.2.2 (Claude worker; owner: "release please")
 
-- release.mjs 0.2.2 --dry-run; fix real problems at the root, small commits
-- Real run without --publish: version bump 0.2.2 (+ versionCode, changelog entry), typecheck + tests, signed APK (short path), exe installer + latest.yml + blockmap
-- Checks: APK signer = secrets fingerprint; secret scan APK + exe; Debug hidden in release; slime icon everywhere; exe smoke (owner save backed up and restored byte-identical); update over v0.2.1; pnpm bench
+- ✅ release.mjs 0.2.2 --dry-run; fix real problems at the root — dry run clean; real problems were local setup only: generated art index missing (pnpm assets:copy) and the copied secrets/android-signing.env pointing at an old workspace keystore path (changed in the local, git-ignored copy to secrets/ro-idle-release.keystore); script cleanup of C:o again failed at "worktree remove" (long paths) and needed a manual robocopy-mirror removal
+- ✅ Real run without --publish: version bump 0.2.2 (versionCode 3 -> 4), changelog entry in apps/mobile/src/screens/more/release-notes.ts, typecheck + tests, signed APK, exe — tests 307 files / 3,304 passed / 40 skipped; APK RO-Idle-0.2.2.apk 115,097,379 B; RO-Idle-Setup-0.2.2.exe 236,368,497 B; blockmap 245,502 B; latest.yml 343 B
+- ✅ Checks: fingerprint, secret scan, Debug hidden, slime icon, exe smoke, update over v0.2.1 — APK signer SHA-256 e306a212…805f6f = secrets file; scan of APK, win-unpacked, 7z-extracted installer app: no update-token / ghp_ / github_pat_ / sbp_ / sb_secret_ / service_role / keystore password / JWT, only the sb_publishable_ key + project URL; exe web bundle has isDevBuild() = false and More shows no Debug; slime on APK adaptive icon, exe, setup, window, Start-menu shortcut; installer run silently over installed 0.2.1 (exit 0, now 0.2.2); exe smoke: new game "Smoke", fight Lv 1 -> 5 in ~1.5 min, More: version 0.2.2, Changelog lists 0.2.2, LogOn opens (closed with exit, not signed in), Storage tabs, Hard reset popup (Reset disabled until RESET) and Cancel, quit, relaunch, save loaded; owner save moved aside during the smoke and restored byte-identical (91 files, SHA-256)
+- ⚠️ pnpm bench: 158 passed / 3 failed, timing only — 8 h catch-up advanceByRates 3,055-3,631 ms (budget 1200 unchanged), plus 30-day catch-up 7,966 ms (limit 5,000) and predictAlerts; PC busy (another app ~30 % CPU); alternating re-runs of the one file: main 1.5-3.4 s, branch 2.4-5.1 s, same code in game-core. ⚠️ APK not installed on a device (no phone)
 - Publish: merge into C:/rAthena main, push, tag v0.2.2, GitHub release on voanhduy1710/ro-releases with APK, exe, latest.yml, blockmap, tester notes
 - Clean up apps/desktop/release, release-out, APK output, C:o
 
