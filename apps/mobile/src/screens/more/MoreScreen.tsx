@@ -5,23 +5,24 @@ import { SaveSection } from '../../save/SaveSection.tsx'
 import { Scroller } from '../../ui/Scroller.tsx'
 import { colors } from '../../ui/theme.ts'
 import { DebugSection } from './DebugSection.tsx'
-import { GameSection } from './GameSection.tsx'
+import { isDevBuild } from '../../platform/build-kind.ts'
+import { SettingsPages } from './SettingsPages.tsx'
 import { OnlineSaveSection } from './OnlineSaveSection.tsx'
 import { RatesSection } from './RatesSection.tsx'
 import { UpdatesSection } from './UpdatesSection.tsx'
 
-/** The More tab: the boss and gear pages, save, rates, updates and the debug tools, one panel each. */
+/** Settings, account, saves and information; debug tools exist only in development builds. */
 export function MoreScreen() {
   const insets = useSafeAreaInsets()
   return (
     <View style={{ flex: 1, backgroundColor: colors.screen.b, paddingTop: insets.top }}>
       <Scroller contentStyle={{ padding: 12, gap: 10 }}>
-        <GameSection />
+        <UpdatesSection />
         <SaveSection />
         <OnlineSaveSection online={onlineSave} />
         <RatesSection status={ratesSync.status} />
-        <UpdatesSection />
-        <DebugSection />
+        <SettingsPages />
+        {isDevBuild() ? <DebugSection /> : null}
       </Scroller>
     </View>
   )

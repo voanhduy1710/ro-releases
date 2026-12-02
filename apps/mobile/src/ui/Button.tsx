@@ -13,12 +13,13 @@ interface Props {
   minWidth?: number
   style?: StyleProp<ViewStyle>
   testID?: string
+  accessibilityLabel?: string
 }
 
 /** Drawn RO bevel, independent of client art, inside a 44 dp touch target. */
-export function Button({ label, onPress, disabled = false, selected = false, icon, minWidth = 72, style, testID }: Props) {
+export function Button({ label, onPress, disabled = false, selected = false, icon, minWidth = 72, style, testID, accessibilityLabel }: Props) {
   return (
-    <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ disabled, selected }} aria-pressed={selected} disabled={disabled} onPress={onPress}
+    <Pressable testID={testID} accessibilityLabel={accessibilityLabel} accessibilityRole="button" accessibilityState={{ disabled, selected }} aria-pressed={selected} disabled={disabled} onPress={onPress}
       style={[{ minHeight: minTouch, minWidth: Math.max(minWidth, minTouch), justifyContent: 'center', flexShrink: 1 }, style]}>
       {({ pressed }) => {
         const down = !disabled && (pressed || selected)
