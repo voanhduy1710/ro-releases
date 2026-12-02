@@ -1,3 +1,13 @@
+## 2026-12-03 — Opus review of speed-up-release-publish, then merge to main (Claude worker)
+
+- ✅ Safety: secrets only in ignored C:/rob/secrets, never printed, removed after APK (also on failure/Ctrl+C, and at next run start); .release-cache/ ignored; no RO files written into git
+- ✅ Same outputs and checks: artifact/fingerprint/latest.yml checks unchanged, web check now also rejects a stale embedded version, APK version/icon check added; version/tag logic and voanhduy1710/ro-releases publish unchanged
+- ✅ Test reuse only on exact clean SHA on main with a passed full-suite record, never for a version bump; failures never recorded
+- ✅ C:/rob stale state — fixed: Gradle's JS bundle task ignores game-core/game-data, art, music and app.json, so it is now always re-run (fcdc604); every rm stays inside C:/rob, its lock or the temp folder
+- ✅ Music — fixed: the cache mirror skipped assets-out/music, so a cached release would have shipped without music (aaed1cc)
+- ✅ Typecheck + full tests on the merged branch; dry-run plan checked (no build, tag or publish)
+- Merge to main and push; no tag, no release
+
 ## 2026-12-02 — Faster release preparation (Codex worker)
 
 - ✅ Persistent owned short-path build cache; signing inputs removed immediately after APK — e9a5c83; dependency/Metro/Gradle outputs retained; failure/ownership/dirty-folder tests.

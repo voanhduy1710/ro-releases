@@ -138,3 +138,15 @@ Adding support for those devices is a separate owner decision; no ABI approval b
 Remaining: Claude branch review/integration, then the owner's next real release. No upload timing or fresh-device
 installation is claimed. The validated `C:/rob` cache is retained for that release; source/native changes may make
 its next run partially cold.
+
+## Review fixes (2026-12-03, Claude)
+
+- **Music missing from the cache.** Main added ~66 MB of music under `assets-out/music` after this branch started.
+  The C:/rob input mirror only listed the older art folders, and the asset copier skips missing tracks silently, so
+  a cached release would have shipped with no music. `music` is now mirrored, with a test.
+- **Stale Android JS bundle.** Gradle's `createBundleReleaseJsAndAssets` only tracks `.js/.ts/.jsx/.tsx` files
+  inside `apps/mobile`; game-core/game-data, art, music, JSON tables and `app.json` are not its inputs. In a
+  retained folder it could be judged up to date and reuse an old bundle (e.g. re-running a failed release after a
+  game-core fix). It ran in the measured warm build, but not by design. The build now passes
+  `:app:createBundleReleaseJsAndAssets --rerun`; Metro's own cache keeps it fast (warm Metro ~19 s), so the
+  expected warm preparation time stays about 18–19 minutes.
