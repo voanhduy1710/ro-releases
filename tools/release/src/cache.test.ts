@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, wri
 import os from 'node:os'
 import path from 'node:path'
 import { buildInCache } from '../cached-build.mjs'
-import { syncTree, writeChanged } from '../cache-files.mjs'
+import { gameArtMirrorOptions, syncTree, writeChanged } from '../cache-files.mjs'
 import { timed } from '../timing.mjs'
 import { buildEnv } from '../build-android.mjs'
 import { nativeCacheKey } from '../native-cache.mjs'
@@ -20,6 +20,7 @@ function fixture({ existing = false, dirty = false, fail = '', cleanupFail = fal
   const key = (rel) => slash(path.join(folder, rel))
   const source = (rel) => slash(path.join(root, rel))
   for (const name of ['assets-out', 'packages/game-data/data']) content.set(source(name), 'input')
+  content.set(source('assets-out/manifest.json'), '{}')
   if (existing) { content.set(slash(folder), 'dir'); content.set(key('.release-cache/owner.json'), '{"common":"COMMON"}') }
   const deps = {
     exists: (file) => content.has(slash(file)),
@@ -97,6 +98,26 @@ describe('persistent release cache', () => {
 })
 
 describe('generated input mirror', () => {
+  it('excludes only unshipped custom palettes and unrelated asset-output files, pruning previous copies', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'ro-art-inputs-'))
+    try {
+      const from = path.join(dir, 'from'), to = path.join(dir, 'to')
+      for (const base of [from, to]) {
+        mkdirSync(path.join(base, 'palettes/hair'), { recursive: true })
+        for (const name of ['standard.pal', 'custom.pal']) writeFileSync(path.join(base, 'palettes/hair', name), name)
+        writeFileSync(path.join(base, 'profile.log'), 'unrelated')
+      }
+      writeFileSync(path.join(from, 'manifest.json'), '{}')
+      const options = gameArtMirrorOptions({ palettes: { heads: { head: {
+        1: { file: 'palettes/hair/standard.pal', archive: 'data.grf' },
+        2: { file: 'palettes/hair/custom.pal', archive: 'custom.grf' }
+      } } } })
+      syncTree(from, to, options)
+      expect(readFileSync(path.join(to, 'palettes/hair/standard.pal'), 'utf8')).toBe('standard.pal')
+      expect(() => statSync(path.join(to, 'palettes/hair/custom.pal'))).toThrow()
+      expect(() => statSync(path.join(to, 'profile.log'))).toThrow()
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
   it('preserves timestamps for equal bytes, updates equal-size edits and removes vanished files', () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), 'ro-inputs-'))
     try {

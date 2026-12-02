@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { artifactNames } from './release-lib.mjs'
 import { timed } from './timing.mjs'
+import { gameArtMirrorOptions } from './cache-files.mjs'
 
 /** Only a cache created by this tool for this repository may be reused. Never delete a build worktree. */
 export function buildInCache({ buildDir, root, outDir, version, node, files, deps, noUpdateToken }) {
@@ -45,7 +46,8 @@ export function buildInCache({ buildDir, root, outDir, version, node, files, dep
         const from = path.join(root, rel)
         if (!deps.exists(from)) throw new Error(`Required build input ${rel} is missing`)
         // Screenshots, profile dumps and prior benchmark workspaces in assets-out are not app inputs.
-        deps.syncTree(from, path.join(buildDir, rel), rel === 'assets-out' ? { rootNames: ['manifest.json', 'monsters', 'items', 'players', 'ui', 'palettes', 'backgrounds', 'tables'] } : {})
+        const mirror = rel === 'assets-out' ? gameArtMirrorOptions(JSON.parse(deps.readText(path.join(from, 'manifest.json')))) : {}
+        deps.syncTree(from, path.join(buildDir, rel), mirror)
       }
       versionsTouched = true
       for (const [rel, text] of Object.entries(files)) deps.writeText(path.join(buildDir, rel), text)

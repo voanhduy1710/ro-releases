@@ -11,18 +11,39 @@ export function writeChanged(file, bytes) {
 }
 
 /** Exact mirror of generated inputs; remove vanished files while preserving unchanged file timestamps. */
-export function syncTree(from, to, { rootNames } = {}) {
+export function syncTree(from, to, { rootNames, include, prefix = '' } = {}) {
   if (existsSync(to) && lstatSync(to).isSymbolicLink()) throw new Error('Build input destination cannot be a junction')
   mkdirSync(to, { recursive: true })
-  const entries = readdirSync(from, { withFileTypes: true }).filter(entry => !rootNames || rootNames.includes(entry.name))
+  const relative = (name) => prefix ? `${prefix}/${name}` : name
+  const entries = readdirSync(from, { withFileTypes: true }).filter(entry =>
+    (!rootNames || rootNames.includes(entry.name)) && (!include || include(relative(entry.name), entry.isDirectory())))
   const names = new Set(entries.map((entry) => entry.name))
   for (const name of readdirSync(to)) if (!names.has(name)) rmSync(path.join(to, name), { recursive: true, force: true })
   for (const entry of entries) {
     const source = path.join(from, entry.name), target = path.join(to, entry.name)
-    if (entry.isDirectory()) syncTree(source, target)
+    if (entry.isDirectory()) syncTree(source, target, { include, prefix: relative(entry.name) })
     else {
       if (existsSync(target) && lstatSync(target).isSymbolicLink()) throw new Error('Build input destination cannot be a symlink')
       if (!existsSync(target) || !readFileSync(source).equals(readFileSync(target))) cpSync(source, target, { dereference: true })
     }
+  }
+}
+
+/** The app offers only palettes from the standard archives; custom palettes are not read or shipped. */
+export function gameArtMirrorOptions(manifest) {
+  const palettes = new Set()
+  const ancestors = new Set()
+  for (const kind of ['bodies', 'heads']) for (const entries of Object.values(manifest.palettes?.[kind] ?? {})) {
+    for (const entry of Object.values(entries)) {
+      if (!['data.grf', 'rdata.grf'].includes(entry.archive)) continue
+      const file = entry.file.replaceAll('\\', '/')
+      palettes.add(file)
+      const parts = file.split('/')
+      for (let i = 1; i < parts.length; i++) ancestors.add(parts.slice(0, i).join('/'))
+    }
+  }
+  return {
+    rootNames: ['manifest.json', 'monsters', 'items', 'players', 'ui', 'palettes', 'backgrounds', 'tables'],
+    include: (file, directory) => file !== 'palettes' && !file.startsWith('palettes/') || (directory ? ancestors.has(file) : palettes.has(file))
   }
 }
