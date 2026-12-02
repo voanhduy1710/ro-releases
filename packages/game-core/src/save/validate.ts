@@ -7,6 +7,7 @@
 import { buildPlanProblem } from '../character/build-plan.ts'
 import { bossQueueFieldsProblem } from '../bosses/queue-types.ts'
 import { presetFieldsProblem } from '../presets.ts'
+import { roamFieldsProblem } from '../roam.ts'
 import { skillRulesProblem } from '../rules/skill-rules.ts'
 import { jobChangeFieldsProblem } from '../jobs/job-change-shape.ts'
 import { autoSellRulesProblem } from '../storage/auto-sell-rules.ts'
@@ -136,6 +137,7 @@ export function shapeProblem(save: unknown): string | null {
     fields(save, '', TOP) ??
     bossQueueFieldsProblem(save) ??
     presetFieldsProblem(save) ??
+    roamFieldsProblem(save) ??
     fields(get(save, 'nextIds'), 'nextIds', NEXT_IDS) ??
     fields(get(save, 'settings'), 'settings', SETTINGS) ??
     ratesFromProblem(get(get(save, 'settings'), 'ratesFrom')) ??

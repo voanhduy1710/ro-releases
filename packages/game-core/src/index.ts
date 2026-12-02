@@ -1,4 +1,5 @@
 export { createRng, mixSeed } from './rng.ts'
+export type { Roam } from './roam.ts'
 export type { Loadout, SavedParty } from './presets.ts'
 export type { BossList, BossQueue, BossQueueEntry } from './bosses/queue-types.ts'
 export { combatPower, characterPower, partyPower, monsterPower, mapPower, powerColour } from './power.ts'

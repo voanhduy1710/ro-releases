@@ -1,6 +1,7 @@
 import type { Stat, Stats } from '@ro-idle/game-data'
 import type { BossList } from '../bosses/queue-types.ts'
 import type { PresetCommand } from '../presets.ts'
+import type { RoamCommand } from '../roam.ts'
 import type { BuildPlanPresetId } from '../character/build-plan-presets.ts'
 import type { GameEvent } from '../fight/events.ts'
 import type { CompanionCommand } from '../companions/command-types.ts'
@@ -11,6 +12,7 @@ import type { AutoSellRule, BuildPlan, Character, CharacterId, GameState, ItemIn
  * Later stages add kinds.
  */
 export type Command =
+  | RoamCommand
   | PresetCommand
   | { kind: 'setBossQueue'; partyId: PartyId; list: BossList }
   | { kind: 'saveBossList'; list: BossList }

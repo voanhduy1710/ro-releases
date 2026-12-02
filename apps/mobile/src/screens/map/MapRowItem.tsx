@@ -1,4 +1,5 @@
 import { memo } from 'react'
+import { mapDropNames, mapKind } from './map-areas.ts'
 import { mapPower, partyPower } from '@ro-idle/game-core'
 import { useGame, useWatchedParty } from '../../store/use-game.ts'
 import { getGameData } from '../../data/game-data.ts'
@@ -63,6 +64,7 @@ export const MapRowItem = memo(function MapRowItem({ row, current, onPress, part
           </Text>
         ) : null}
       </View>
+      <Text kind="small" tone="muted">{mapKind(row.map)} · Drops: {mapDropNames(data, row.map).slice(0, 5).join(', ') || 'none'}</Text>
     </Pressable>
   )
 })

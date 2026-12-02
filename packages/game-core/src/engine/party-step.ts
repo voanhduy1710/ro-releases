@@ -1,5 +1,6 @@
 import type { GameData } from '../data/game-data.ts'
 import { advanceBossQueue } from '../bosses/queue.ts'
+import { stepRoam } from '../roam.ts'
 import { startEncounter } from '../fight/encounter.ts'
 import type { EncounterResult, GameEvent } from '../fight/events.ts'
 import { nextActionAt } from '../fight/schedule.ts'
@@ -99,6 +100,7 @@ function withoutExpired(character: Character, atMs: number): Character {
  */
 function beginFight(run: Run, partyRun: PartyRun): void {
   if (advanceBossQueue(run, partyRun, partyRun.dueAt, false)) return
+  if (stepRoam(run, partyRun, partyRun.dueAt)) return
   const party = partyRun.party
   const map = party.targetMap
   const atMs = party.activity.kind === 'fighting' ? party.activity.nextEncounterAtMs : null
@@ -241,6 +243,7 @@ function endFight(run: Run, partyRun: PartyRun, enc: Encounter, result: Exclude<
   partyRun.events?.push({ kind: 'encounterEnd', atMs, partyId: party.id, result })
 
   party.encounter = null
+  if (party.roam?.active) party.roam = { ...party.roam, kills: party.roam.kills + enc.monsters.filter(m => m.hp <= 0).length }
   // Stage 6 Task 3: the fight in which a hunt's boss died ends the hunt; a party that won leaves at once.
   const leftAfterBoss = afterBossFight(run, partyRun, enc, result !== 'playersDead', atMs)
   // A wipe (stage 4 Task 4, party/wipe.ts): the party is in its town at once. Any other end counts as fighting time
@@ -251,6 +254,7 @@ function endFight(run: Run, partyRun: PartyRun, enc: Encounter, result: Exclude<
   }
   countWipeFreeFight(party, atMs - enc.startedAtMs)
   if (leftAfterBoss) return
+  if (stepRoam(run, partyRun, atMs)) return
   if (!beginRest(run, partyRun, atMs)) lookForNextFight(run, partyRun, atMs)
 }
 

@@ -148,7 +148,7 @@ export function advance(
     let party = state.parties[id] as Party
     // A configured queue stays on exact events even after it ends: switching to rates only on the next call
     // would make a large catch-up differ from many small calls across the queue's final kill.
-    if (watch !== undefined && !watch.includes(id) && !party.bossQueue) {
+    if (watch !== undefined && !watch.includes(id) && !party.bossQueue && !party.roam) {
       // Not watched (stage 4 Task 6, background/apply.ts): untouched when nothing is due for it in this call.
       const background = backgroundRun(openRun(), party, state.clockMs, until, collect ? events : null, progress)
       if (background !== null) runs.push(background)

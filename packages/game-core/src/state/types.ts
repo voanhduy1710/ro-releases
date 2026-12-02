@@ -13,6 +13,7 @@ import type { Homunculus, Mercenary, MercenaryLoyalty, MercenaryOrder, Pet, Tame
 import type { Zone } from '../skills/zones.ts'
 import type { BossList, BossQueue } from '../bosses/queue-types.ts'
 import type { Loadout, SavedParty } from '../presets.ts'
+import type { Roam } from '../roam.ts'
 
 /**
  * The whole game as plain data. The save is exactly this object, so nothing in here may be a class, a Map, a Date
@@ -277,6 +278,7 @@ export type RestockRule = {
 }
 
 export type Party = {
+  roam?: Roam | null
   bossQueue?: BossQueue | null
   id: PartyId
   name: string

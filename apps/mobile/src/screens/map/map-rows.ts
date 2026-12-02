@@ -1,5 +1,6 @@
 import { farmableMaps, shortestRoute, travelMs, type GameData } from '@ro-idle/game-core'
 import type { Element } from '@ro-idle/game-data'
+import { mapDropNames } from './map-areas.ts'
 
 /** One monster living on a map, as the picker shows it. */
 export interface MapMonster {
@@ -90,7 +91,7 @@ export function mapRows(data: GameData, { from, level, query = '', nameOf }: Map
   for (const { name: map } of farmableMaps(data)) {
     const monsters = monstersOn(data, map)
     const name = nameOf(map)
-    if (needle !== '' && !matches(needle, map, name, monsters)) continue
+    if (needle !== '' && !matches(needle, map, name, monsters) && !mapDropNames(data, map).some(name => name.toLowerCase().includes(needle))) continue
     const route = shortestRoute(data, from, map)
     rows.push({
       map,
