@@ -1,5 +1,12 @@
 # Task list
 
+## 2026-12-02 — exact RO header stripes (Codex worker)
+
+- ✅ Replace shared window/section header fill with the 16 exact 1 dp stripes; dark centred title and reference border.
+- ✅ Every app header uses the shared component; remove old fill.
+- ✅ Typecheck, reference tests, stripe render tests, 360 px / DPR 2–3 screenshots and zoomed proof; stop server — 308 files / 3,311 passed / 40 skipped; 7 header render tests; screenshots and pixel checks in C:/rAthena/assets-out/header-*; port 8087 no longer listening. Bar: 16 dp plus 1 dp black border, bold 12 dp title / 16 dp line; popup positions snapped to whole pixels.
+
+
 ## 2026-12-02 — build and publish RO Idle v0.2.2 (Claude worker; owner: "release please")
 
 - ✅ release.mjs 0.2.2 --dry-run; fix real problems at the root — dry run clean; real problems were local setup only: generated art index missing (pnpm assets:copy) and the copied secrets/android-signing.env pointing at an old workspace keystore path (changed in the local, git-ignored copy to secrets/ro-idle-release.keystore); script cleanup of C:
