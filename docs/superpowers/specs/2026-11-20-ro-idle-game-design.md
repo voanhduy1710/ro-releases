@@ -334,8 +334,11 @@ Portrait only. A tab bar at thumb reach: Fight, Party, Character, Storage, More.
 - **More:** Settings: version/build date, existing updater, Connect (RO LogOn), local save/load/export/backups,
   online save/load with explicit conflicts, read-only server rates, working display preferences, draft legal/terms/
   privacy pages and repository release notes. Owner 2026-12-02: boss hunts open from Fight, Refine/Cards from
-  Storage; Debug and its routes exist only in development. No audio sliders until audio is implemented and approved.
-  Display preferences are device-local and outside the game save; save remains v4.
+  Storage; Debug and its routes exist only in development. Owner 2026-12-02 ("Yes, add music"): a Sound window with
+  Sound and Music switches and a Music volume slider (default on, 50%). Background music is the client's BGM: the
+  watched party's map track from `data\mp3NameTable.txt`, the login track (`bgm\01.mp3`) on creation, one looping
+  track with a short crossfade, paused while the app is in the background, silent when no music was bundled.
+  Display and sound preferences are device-local and outside the game save; save remains v4.
   Owner 2026-12-01: remove About, including its dead code.
 
 The look uses RO's real window art. The sketch in the conversation showed layout only; the owner asked for a better
