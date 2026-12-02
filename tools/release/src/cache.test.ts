@@ -7,7 +7,7 @@ import { buildInCache } from '../cached-build.mjs'
 import { gameArtMirrorOptions, syncTree, writeChanged } from '../cache-files.mjs'
 import { timed } from '../timing.mjs'
 import { buildEnv } from '../build-android.mjs'
-import { nativeCacheKey } from '../native-cache.mjs'
+import { nativeCacheKey, nativePrebuildFlags } from '../native-cache.mjs'
 import { signingEnv } from '../shared.mjs'
 import { removeTree } from '../remove-tree.mjs'
 import { verifyApkMetadata } from '../apk-metadata.mjs'
@@ -148,6 +148,11 @@ it('prints timing starts and failure durations', () => {
   expect(() => timed('test', () => { throw Error('failed') }, line => lines.push(line), () => clock += 1000)).toThrow('failed')
   expect(lines[0]).toContain('start=1970-01-01T00:00:01.000Z')
   expect(lines[1]).toContain('duration=1.000s status=failed')
+})
+
+it('explicitly disables Expo default cleaning when native inputs match', () => {
+  expect(nativePrebuildFlags(true)).toEqual(['--clean'])
+  expect(nativePrebuildFlags(false)).toEqual(['--no-clean'])
 })
 
 it('keeps native outputs for version bumps but invalidates changed icons, plugins and dependencies', () => {

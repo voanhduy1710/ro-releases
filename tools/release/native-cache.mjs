@@ -2,6 +2,9 @@ import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
+// Expo 58 defaults to cleaning; omission of --clean does not preserve native outputs.
+export const nativePrebuildFlags = (clean) => [clean ? '--clean' : '--no-clean']
+
 /** Regenerate native scaffolding when native config/dependencies/plugins change; version-only bumps can be applied in place. */
 export function nativeCacheKey(root) {
   const hash = createHash('sha256')

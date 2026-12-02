@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { apk, fail, isMainModule, mobile, root, run, signingEnv, fingerprintFile } from './shared.mjs'
 import { verifyFingerprint } from './fingerprint.mjs'
-import { nativeCacheKey } from './native-cache.mjs'
+import { nativeCacheKey, nativePrebuildFlags } from './native-cache.mjs'
 import { timed } from './timing.mjs'
 import { verifyApkMetadata } from './apk-metadata.mjs'
 
@@ -36,7 +36,8 @@ if (isMainModule(import.meta.url)) try {
     const marker = path.join(root, '.release-cache/native-key')
     const key = nativeCacheKey(root)
     const clean = !existsSync(marker) || readFileSync(marker, 'utf8') !== key || !existsSync(path.join(mobile, 'android/gradlew'))
-    timed('android-prebuild', () => run('pnpm', ['--filter', '@ro-idle/mobile', 'exec', 'expo', 'prebuild', ...(clean ? ['--clean'] : []), '--platform', 'android', '--no-install'], { env }))
+    console.log(`[native-cache] ${clean ? 'regenerating' : 'reusing'} Android outputs`)
+    timed('android-prebuild', () => run('pnpm', ['--filter', '@ro-idle/mobile', 'exec', 'expo', 'prebuild', ...nativePrebuildFlags(clean), '--platform', 'android', '--no-install'], { env }))
     mkdirSync(path.dirname(marker), { recursive: true })
     writeFileSync(marker, key)
     // No persistent signing daemon or configuration cache: credentials stay out of serialized configuration.
