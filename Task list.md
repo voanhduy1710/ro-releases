@@ -1,5 +1,16 @@
 # Task list
 
+## 2026-12-03 — Opus review of norvane-idle-research-features, then merge to main (Claude worker)
+
+- Determinism / purity: no random/clock/IO; deterministic roam/queue switches; slicing reproducible; pins unchanged
+- Save v4: new fields optional, old saves load, round-trip tests
+- Rules unchanged: boss cooldowns/fees/loss, equip rules, MoveConfirm, wipe streak (45e9f79 vs owner rule)
+- Performance: 8 h catch-up with roaming/queueing party; normal fast path unchanged
+- Require cycles: none can call undefined at startup
+- UI: 360 px, RO look, no overflow; power hint only
+- Typecheck + tests; bench same-minute vs main; web check 360 px, review-ideas-*.png
+- If READY: merge to main, push; no tag/release
+
 ## 2026-12-02 — Norvane ideas (Codex worker)
 
 - ✅ Power number: character / party / maps / bosses, hint only; typecheck + 9 focused tests including unchanged save proof; web party 360 px.
