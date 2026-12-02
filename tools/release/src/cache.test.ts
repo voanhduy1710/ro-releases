@@ -119,6 +119,17 @@ describe('generated input mirror', () => {
       expect(() => statSync(path.join(to, 'profile.log'))).toThrow()
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
+  it('mirrors every folder the asset copier reads, including optional music', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'ro-art-folders-'))
+    try {
+      const from = path.join(dir, 'from'), to = path.join(dir, 'to')
+      const folders = ['monsters', 'items', 'players', 'ui', 'backgrounds', 'tables', 'music']
+      for (const folder of folders) { mkdirSync(path.join(from, folder), { recursive: true }); writeFileSync(path.join(from, folder, 'f'), folder) }
+      writeFileSync(path.join(from, 'manifest.json'), '{}')
+      syncTree(from, to, gameArtMirrorOptions({}))
+      for (const folder of folders) expect(readFileSync(path.join(to, folder, 'f'), 'utf8')).toBe(folder)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
   it('preserves timestamps for equal bytes, updates equal-size edits and removes vanished files', () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), 'ro-inputs-'))
     try {
