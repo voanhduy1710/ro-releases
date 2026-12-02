@@ -74,8 +74,8 @@ export interface Engine {
 
 /** The watched party if it still exists, otherwise the account's first party, otherwise none. */
 function watchedIn(state: GameState, wanted: PartyId | null): PartyId | null {
-  if (wanted !== null && state.parties[wanted] !== undefined) return wanted
-  return Object.keys(state.parties).sort()[0] ?? null
+  if (wanted !== null && (state.parties[wanted]?.members.length ?? 0) > 0) return wanted
+  return Object.keys(state.parties).filter((id) => state.parties[id]!.members.length > 0).sort()[0] ?? null
 }
 
 /**
@@ -104,7 +104,8 @@ export function createGameStore(
       const before = get()
       const result = engine.applyCommand(before.state, data, command)
       if (result.error !== null) return result.error
-      set({ state: result.state, watchPartyId: watchedIn(result.state, before.watchPartyId) })
+      const watchPartyId = watchedIn(result.state, before.watchPartyId)
+      set({ state: result.state, watchPartyId, ...(watchPartyId !== before.watchPartyId && { feed: [] }) })
       return null
     },
 
@@ -152,8 +153,9 @@ export function createGameStore(
     },
 
     watch(partyId) {
-      if (partyId === get().watchPartyId) return
-      set({ watchPartyId: partyId, feed: [] })
+      const wanted = partyId === null ? null : watchedIn(get().state, partyId)
+      if (wanted === get().watchPartyId) return
+      set({ watchPartyId: wanted, feed: [] })
     },
 
     replaceState(state) {

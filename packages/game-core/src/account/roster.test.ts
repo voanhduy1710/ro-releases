@@ -72,11 +72,21 @@ describe('character slots', () => {
     expect(Object.keys(state.characters)).toContain('c13')
     expect(Object.keys(state.characters)).not.toContain('c12')
     expect(state.parties.p13).toBeDefined()
-    expect(state.parties.p12).toBeDefined()
+    expect(state.parties.p12).toBeUndefined()
   })
 })
 
 describe('deleting a character', () => {
+  it('removes the deleted character’s solo party from the Fight tabs’ source', () => {
+    const before = deepFreeze(play(createNewGame(7), data, make('Keep'), make('Delete')))
+    expect(Object.keys(before.parties)).toEqual(['p1', 'p2'])
+    const result = applyCommand(before, data, { kind: 'deleteCharacter', characterId: 'c2' })
+    expect(result.error).toBeNull()
+    expect(Object.keys(result.state.parties)).toEqual(['p1'])
+    expect(result.state.parties.p1).toBe(before.parties.p1)
+    expect(before.parties.p2?.members).toEqual(['c2'])
+  })
+
   it('refuses an unknown one', () => {
     expect(applyCommand(createNewGame(1), data, { kind: 'deleteCharacter', characterId: 'c9' }).error?.kind).toBe('unknownCharacter')
   })
@@ -97,8 +107,8 @@ describe('deleting a character', () => {
     expect(result.state.account.storage.pieces[knife.id]).toEqual({ ...knife })
     expect(result.state.account.storage.stacks[501]).toBe(5)
     expect(Object.values(result.state.characters).some((c) => Object.values(c.equipment).includes(knife.id))).toBe(false)
-    // The party had only this member: it is idle with no fight.
-    expect(result.state.parties.p1).toMatchObject({ members: [], activity: { kind: 'idle' }, encounter: null })
+    // The party had only this member: its fight and background go with it.
+    expect(result.state.parties.p1).toBeUndefined()
     expectConsistent(result.state)
     expect(before.characters.c1).toBeDefined()
   })

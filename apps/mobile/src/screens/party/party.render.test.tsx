@@ -80,7 +80,7 @@ describe('Party tab (stage 4 Task 9)', () => {
     fireEvent.change(screen.getByTestId('new-party-name'), { target: { value: 'Farmers' } })
     click('create-party')
     expect(runtime.commands.at(-1)).toEqual({ kind: 'createParty', name: 'Farmers' })
-    click('party-row-p3')
+    expect(screen.queryByTestId('party-row-p3')).toBeNull()
 
     fireEvent.change(screen.getByTestId('party-name'), { target: { value: 'Hunters' } })
     click('rename')
@@ -91,8 +91,6 @@ describe('Party tab (stage 4 Task 9)', () => {
     click('pick-c2')
     expect(runtime.commands.at(-1)).toEqual({ kind: 'assignToParty', characterId: 'c2', partyId: 'p3' })
     expect(state().parties.p3?.members).toEqual(['c2'])
-    click('remove-c2')
-    expect(runtime.commands.at(-1)).toEqual({ kind: 'assignToParty', characterId: 'c2', partyId: null })
 
     const kafra = state().parties.p3!.useKafra
     click('kafra')

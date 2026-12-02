@@ -35,7 +35,11 @@ export function PartyList({ onOpen }: { onOpen: (partyId: string) => void }) {
   const { note, send } = useSend()
   const create = (): void => {
     const wanted = name.trim() === '' ? `Party ${rows.length + 1}` : name.trim()
-    if (send({ kind: 'createParty', name: wanted }, `Made ${wanted}.`)) setName('')
+    const id = `p${gameStore.getState().state.nextIds.party}`
+    if (send({ kind: 'createParty', name: wanted }, `Made ${wanted}.`)) {
+      setName('')
+      onOpen(id)
+    }
   }
   return (
     <View style={{ gap: 8 }}>

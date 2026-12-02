@@ -1,8 +1,8 @@
-import type { GameState } from '@ro-idle/game-core'
+import { createNewGame, type GameState } from '@ro-idle/game-core'
 import type { StoreApi } from 'zustand/vanilla'
 import { elapsedSince } from '../store/elapsed.ts'
 import { createSaver, type SaveResult } from './autosave.ts'
-import { readEnvelope, type OnlineLink } from './envelope.ts'
+import { readEnvelope, wrapSave, type OnlineLink } from './envelope.ts'
 import { importSave } from './export-import.ts'
 import { SAVE_FILES, UNLOADABLE_SAVE, createSaveFile, type PassedOver } from './save-file.ts'
 import type { SaveStatus } from './save-status.ts'
@@ -33,6 +33,8 @@ export interface LocalSaveDeps {
 export type Done = { ok: true } | { ok: false; message: string }
 
 export interface LocalSave {
+  /** Keeps the current game as a Load Backup, then starts over locally, preserving the last rates. */
+  hardReset(): Promise<Done>
   /**
    * Reads the save once, at the start of the app. With a save: the game is swapped in and the time since it was
    * written is handed to the loop as time away; the result names both. Without one, or when the start is
@@ -47,7 +49,7 @@ export interface LocalSave {
   importSaveText(text: string): Promise<Done>
   /** Brings back the game the last import replaced (and keeps the imported one in its place, to undo again). */
   undoImport(): Promise<Done>
-  /** Newest usable backup, without changing any files. Loading uses the safe import path. */
+  /** Reset recovery copy, otherwise the newest usable backup; no files change. Loading uses the safe import path. */
   backupText(): Promise<string | null>
   /** While the start is blocked: the newest save file as it lies on the device, for the player to copy. */
   blockedSaveText(): Promise<string | null>
@@ -132,6 +134,35 @@ export function createLocalSave(deps: LocalSaveDeps): LocalSave {
   }
 
   return {
+    async hardReset() {
+      if (status.getState().phase !== 'ready' || status.getState().resetting || game.isCatchingUp()) {
+        return { ok: false, message: 'Wait until the game has finished loading and calculating time away.' }
+      }
+      status.setState({ resetting: true })
+      try {
+        // The loop waits while resetting, so this snapshot is exactly what the backup must restore.
+        const before = game.getState()
+        const fresh = createNewGame(deps.nowMs())
+        fresh.settings = { ...fresh.settings, expRate: before.settings.expRate, dropRate: before.settings.dropRate, ...(before.settings.ratesFrom !== undefined && { ratesFrom: before.settings.ratesFrom }) }
+        const kept = await saver.saveNow({ force: true })
+        if (kept.kind === 'notNow') return { ok: false, message: kept.why }
+        if (kept.kind !== 'saved') return { ok: false, message: 'Your current game could not be backed up, so nothing was reset.' }
+        const backup = wrapSave(kept.text, kept.atWallMs, deps.appVersion, link)
+        try {
+          await deps.storage.write(SAVE_FILES.beforeReset, backup)
+          if (await deps.storage.read(SAVE_FILES.beforeReset) !== backup) throw new Error('backup read-back did not match')
+        } catch (error) {
+          deps.log(`reset backup failed: ${error instanceof Error ? error.message : String(error)}`)
+          return { ok: false, message: 'Your current game could not be backed up, so nothing was reset.' }
+        }
+        // The normal replacement path keeps current as before-import before writing the fresh game.
+        // Clearing its ancestry makes a later automatic upload pause instead of replacing the online game.
+        return await replaceGame(fresh, 'The new game could not be saved, so nothing was reset. Your backup is kept.')
+      } finally {
+        status.setState({ resetting: false })
+      }
+    },
+
     async loadOnStart() {
       const outcome = await file.load()
       if (outcome.kind !== 'none') {
@@ -202,6 +233,12 @@ export function createLocalSave(deps: LocalSaveDeps): LocalSave {
     },
 
     async backupText() {
+      // Keep reset recovery available even after newer autosaves of the fresh game have rotated.
+      const resetBackup = await deps.storage.read(SAVE_FILES.beforeReset).catch(() => null)
+      if (resetBackup !== null) {
+        const read = readEnvelope(resetBackup)
+        if ('envelope' in read && importSave(read.envelope.save).ok) return read.envelope.save
+      }
       let newest: { at: number; save: string } | null = null
       for (const name of [SAVE_FILES.beforeImport, SAVE_FILES.beforeOnlineLoad, SAVE_FILES.previous, ...SAVE_FILES.backups]) {
         const text = await deps.storage.read(name).catch(() => null)

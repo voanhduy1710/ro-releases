@@ -79,7 +79,7 @@ describe('L3: a member leaving a watched fight loses it', () => {
     const before = watchedFight()
     const after = play(deepFreeze(before), data, { kind: 'assignToParty', characterId: 'c1', partyId: null })
     expectPaidOnce(after, before, 'c1')
-    expect(after.parties.p1).toMatchObject({ members: [], encounter: null, location: before.parties.p1!.town, activity: { kind: 'idle' }, wipeStreak: 1 })
+    expect(after.parties.p1).toBeUndefined()
     expectConsistent(after)
   })
 
@@ -191,7 +191,7 @@ describe('L3: a character joining a party in a watched fight (owner answer 2026-
     expect(after.parties.p1).toMatchObject({ activity: before.parties.p1!.activity, location: before.parties.p1!.location, wipeStreak: 0 })
     for (const member of ['c1', 'c2']) expect(characterIn(after, member)).toBe(characterIn(before, member))
     expect(characterIn(after, id)).toMatchObject({ hp: 20, baseExp: 30, jobExp: 20, partyId: 'p1' })
-    expect(after.parties[from]).toMatchObject({ members: [], activity: { kind: 'idle' } })
+    expect(after.parties[from]).toBeUndefined()
     expect(after.rngState).toBe(before.rngState)
     expectConsistent(after)
   })
@@ -376,15 +376,12 @@ describe('L3: a membership change of a party fighting by rates (background)', ()
   it('inside a fight: the member leaving loses it and pays once; earned exp fractions stay, rates, evidence and bag scale go', () => {
     const before = at(rated(), true)
     const party = before.parties.p1!
-    const settled = withoutRates(party).background!
     // Not vacuous: the bag had a scale, the chunk had paid fractions into the carry.
     expect(party.background!.bagScale).not.toBeNull()
     expect(party.background!.chunk).not.toBeNull()
     const after = play(deepFreeze(before), data, { kind: 'assignToParty', characterId: 'c1', partyId: null })
     expectPaidOnce(after, before, 'c1')
-    expect(after.parties.p1).toMatchObject({ members: [], activity: { kind: 'idle' }, location: party.town, wipeStreak: party.wipeStreak + 1 })
-    expect(after.parties.p1!.background).toMatchObject({ rates: null, chunk: null, bagScale: null, carry: settled.carry, wipeEvidence: noEvidence(), unrolledKills: settled.unrolledKills })
-    expect(after.parties.p1!.background!.homunculusEvidence).toBeUndefined()
+    expect(after.parties.p1).toBeUndefined()
     expectConsistent(after)
   })
 

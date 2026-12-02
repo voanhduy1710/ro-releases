@@ -56,7 +56,7 @@ export function partyRows(state: GameState, mapName: (map: string) => string): P
 
 /** Party ids by their number (`p2` before `p10`). */
 export function partyIds(state: GameState): PartyId[] {
-  return Object.keys(state.parties).sort((a, b) => idNumber(a) - idNumber(b) || a.localeCompare(b))
+  return Object.keys(state.parties).filter((id) => state.parties[id]!.members.length > 0).sort((a, b) => idNumber(a) - idNumber(b) || a.localeCompare(b))
 }
 
 /** Character ids by their number (`c2` before `c10`). */

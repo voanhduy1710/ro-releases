@@ -2,11 +2,12 @@ import { ScrollView, StyleSheet, View } from 'react-native'
 import { gameStore, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { colors } from '../../ui/theme.ts'
+import { partyIds } from '../party/party-rows.ts'
 
 /** Each party as `id|name|held`, one string, so the switcher draws again only when a party, a name or a hold changes. */
 function usePartyChips(): { id: string; name: string; held: boolean }[] {
   const joined = useGame((store) =>
-    Object.keys(store.state.parties)
+    partyIds(store.state)
       .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)) || a.localeCompare(b))
       .map((id) => {
         const party = store.state.parties[id]

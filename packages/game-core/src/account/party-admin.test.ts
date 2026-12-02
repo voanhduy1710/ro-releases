@@ -61,7 +61,7 @@ describe('party administration', () => {
   it('moves a character from p1 to p2', () => {
     let state = play(createNewGame(1), data, make('A'), make('B'))
     state = play(state, data, { kind: 'assignToParty', characterId: 'c1', partyId: 'p2' })
-    expect(state.parties.p1!.members).toEqual([])
+    expect(state.parties.p1).toBeUndefined()
     expect(state.parties.p2!.members).toEqual(['c2', 'c1'])
     expect(state.characters.c1!.partyId).toBe('p2')
     expectConsistent(state)
@@ -72,12 +72,12 @@ describe('party administration', () => {
 
   // Owner decision L3: a member leaving a fight, or a disband, loses it (cases in lose-fight-on-change.test.ts). The
   // Novice of midFight pays no death penalty, so its exp stays 0.
-  it('assigning away the last member of a fighting party loses the fight: it dies, the party is idle in its town', () => {
+  it('assigning away the last member loses the fight before removing the party', () => {
     const state = play(midFight(), data, make('B'))
     const before = deepFreeze(state)
     const result = applyCommand(before, data, { kind: 'assignToParty', characterId: 'c1', partyId: 'p2' })
     expect(result.error).toBeNull()
-    expect(result.state.parties.p1).toMatchObject({ members: [], activity: { kind: 'idle' }, encounter: null, location: state.parties.p1!.town })
+    expect(result.state.parties.p1).toBeUndefined()
     expect(result.state.characters.c1).toMatchObject({ hp: 0, partyId: 'p2', baseExp: 0 })
     expectConsistent(result.state)
   })
@@ -89,7 +89,7 @@ describe('party administration', () => {
     expect(result.state.parties.p1).toMatchObject({ members: ['c1', 'c2'], location: 'prt_fild08', wipeStreak: 0 })
     expect(result.state.parties.p1!.encounter).toEqual(state.parties.p1!.encounter)
     expect(result.state.characters.c1).toBe(state.characters.c1)
-    expect(result.state.parties.p2).toMatchObject({ members: [], activity: { kind: 'idle' } })
+    expect(result.state.parties.p2).toBeUndefined()
     expectConsistent(result.state)
   })
 
@@ -97,7 +97,7 @@ describe('party administration', () => {
     const result = applyCommand(midFight(), data, { kind: 'assignToParty', characterId: 'c1', partyId: null })
     expect(result.error).toBeNull()
     expect(result.state.characters.c1!.partyId).toBeNull()
-    expect(result.state.parties.p1).toMatchObject({ members: [], activity: { kind: 'idle' }, encounter: null })
+    expect(result.state.parties.p1).toBeUndefined()
     expectConsistent(result.state)
   })
 
@@ -119,13 +119,12 @@ describe('party administration', () => {
     expect(applyCommand(state, data, { kind: 'assignToParty', characterId: 'c1', partyId: null }).state).toBe(state)
   })
 
-  it('a party on the road with its last member removed stands idle on a valid map', () => {
+  it('removes a party on the road when its last member is deleted', () => {
     let state = play(createNewGame(1), data, make('A'))
     const route = { kind: 'travelling' as const, route: ['prt_fild08'], arriveAtMs: 120_000, to: 'map' as const }
     state = { ...state, parties: { p1: { ...state.parties.p1!, activity: route } } }
     expect(state.parties.p1!.activity.kind).toBe('travelling')
     state = play(state, data, { kind: 'deleteCharacter', characterId: 'c1' })
-    expect(state.parties.p1).toMatchObject({ members: [], activity: { kind: 'idle' }, encounter: null })
-    expect(data.map(state.parties.p1!.location)).toBeDefined()
+    expect(state.parties.p1).toBeUndefined()
   })
 })

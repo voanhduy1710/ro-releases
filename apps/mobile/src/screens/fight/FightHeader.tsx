@@ -6,10 +6,11 @@ import { Button } from '../../ui/Button.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { NewCharacterButton } from '../create/NewCharacterButton.tsx'
 import { CityWarp } from '../travel/CityWarp.tsx'
+import { partyIds } from '../party/party-rows.ts'
 
 /** The party ids in order, as one string so the header draws again only when parties come or go. */
 function usePartyIds(): string[] {
-  const joined = useGame((store) => Object.keys(store.state.parties).sort().join(','))
+  const joined = useGame((store) => partyIds(store.state).join(','))
   return joined === '' ? [] : joined.split(',')
 }
 

@@ -1,4 +1,5 @@
 import { parseSave, serializeSave, type GameState } from '@ro-idle/game-core'
+import { getGameData } from '../data/game-data.ts'
 import { readEnvelope, wrapSave, type OnlineLink } from './envelope.ts'
 import type { SaveStorage } from './save-storage.ts'
 
@@ -16,6 +17,7 @@ import type { SaveStorage } from './save-storage.ts'
  *   (Builds before 0.2.0 kept one `set-aside` file, written over each time; it is left where it is.)
  * - `before-import`: the game an import replaced.
  * - `before-online-load`: the game a "Load online" replaced (stage 7).
+ * - `before-reset`: the verified recovery copy made before Hard reset; Load Backup keeps offering it after autosaves.
  */
 export const SAVE_FILES = {
   current: 'current',
@@ -24,6 +26,7 @@ export const SAVE_FILES = {
   backups: ['backup-1', 'backup-2', 'backup-3'],
   setAside: 'set-aside',
   beforeImport: 'before-import',
+  beforeReset: 'before-reset',
   beforeOnlineLoad: 'before-online-load'
 } as const
 
@@ -104,7 +107,7 @@ const messageOf = (thrown: unknown): string => (thrown instanceof Error ? thrown
 function judgeText(text: string, onRepairs?: (repairs: readonly string[]) => void): Judged {
   const opened = readEnvelope(text)
   if ('problem' in opened) return opened.problem === 'newer' ? { kind: 'newer' } : { kind: 'bad', why: 'damaged', detail: opened.detail }
-  const parsed = parseSave(opened.envelope.save)
+  const parsed = parseSave(opened.envelope.save, undefined, getGameData())
   if ('state' in parsed && parsed.repairs !== undefined) onRepairs?.(parsed.repairs)
   if ('state' in parsed) return { kind: 'good', state: parsed.state, savedAtWallMs: opened.envelope.savedAtWallMs, online: opened.envelope.online }
   return parsed.error === 'newerVersion' ? { kind: 'newer' } : { kind: 'bad', why: 'invalid', detail: `${parsed.error}: ${parsed.detail}` }

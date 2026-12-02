@@ -87,7 +87,7 @@ export async function runSaveProof(data: GameData, nowMs: () => number, storage:
   const serializeMs = nowMs() - startedAt
 
   startedAt = nowMs()
-  const parsed = parseSave(text)
+  const parsed = parseSave(text, undefined, data)
   const parseMs = nowMs() - startedAt
   const cut = importSave(text.slice(0, Math.floor(text.length / 2)))
 

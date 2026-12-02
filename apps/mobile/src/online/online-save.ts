@@ -1,4 +1,5 @@
 import { parseSave, serializeSave, textChecksum, type GameState } from '@ro-idle/game-core'
+import { getGameData } from '../data/game-data.ts'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 import type { OnlineLink } from '../save/envelope.ts'
 import type { OnlineBackend, OnlineError, SessionInfo } from './backend.ts'
@@ -38,7 +39,7 @@ export interface OnlineStatus {
   conflict: OnlineMeta | null
 }
 
-export type OnlineDoing = 'signingIn' | 'signingUp' | 'signingOut' | 'saving' | 'loading'
+export type OnlineDoing = 'signingIn' | 'signingUp' | 'signingOut' | 'saving' | 'loading' | 'resetting'
 
 export function createOnlineStatus(configured: boolean): StoreApi<OnlineStatus> {
   return createStore<OnlineStatus>()(() => ({
@@ -76,6 +77,7 @@ export function onlineState(status: OnlineStatus): OnlineState {
 
 /** The local save, as much of it as online save needs (`LocalSave` from `save/local-save.ts` fits). */
 export interface LocalSide {
+  hardReset?(): Promise<Done>
   onlineLink(): OnlineLink | null
   setOnlineLink(link: OnlineLink | null): Promise<unknown>
   replaceWithOnline(state: GameState, link: OnlineLink, gapMs: number): Promise<{ ok: true } | { ok: false; message: string }>
@@ -115,6 +117,8 @@ export type DownloadOutcome = { kind: 'loaded'; gapMs: number } | { kind: 'faile
 export type Done = { ok: true } | { ok: false; message: string }
 
 export interface OnlineSave {
+  /** Serializes a local reset after pending uploads; no backend or session operation is performed. */
+  hardResetLocal(): Promise<Done>
   status: StoreApi<OnlineStatus>
   /** Reads the session kept on this device; then, if signed in, looks at the online save (`checkOnStart`). */
   init(): Promise<void>
@@ -304,7 +308,7 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
       set({ statusLine: UPDATE_FIRST })
       return { kind: 'failed', message: UPDATE_FIRST }
     }
-    const parsed = parseSave(row.save)
+    const parsed = parseSave(row.save, undefined, getGameData())
     if ('error' in parsed) {
       deps.log(`online save refused (${parsed.error}): ${parsed.detail}`)
       const message = parsed.error === 'newerVersion' ? UPDATE_FIRST : 'The online save could not be read, so nothing was changed.'
@@ -406,6 +410,13 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
         await backend?.signOut()
         set({ signedIn: null, offer: null, autoPaused: null, conflict: null, syncedAtMs: null, remote: null, statusLine: 'Signed out. The game on this device is unchanged.' })
       }),
+
+    hardResetLocal: () => busy('resetting', async () => {
+      if (local.hardReset === undefined) return { ok: false, message: 'Local reset is unavailable.' }
+      const result = await local.hardReset()
+      if (result.ok) set({ autoPaused: 'Automatic online save is paused after a local reset. Load online or confirm Save online to resume.', offer: null, conflict: null, syncedAtMs: null })
+      return result
+    }),
 
     uploadNow: (force) => busy('saving', () => upload('manualSave', force)),
     downloadNow: () => busy('loading', download),

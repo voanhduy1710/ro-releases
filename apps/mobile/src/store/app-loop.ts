@@ -14,6 +14,7 @@ export const loopStats = createLoopStats(performance.now())
 
 /** One frame's step, timed for the debug line. */
 function timedStep(realDtMs: number): void {
+  if (saveStatus.getState().resetting) return
   const store = gameStore.getState()
   const eventsBefore = store.eventCount
   const startedAt = performance.now()
@@ -53,7 +54,7 @@ const hiddenTicker =
         nowMs: () => Date.now(),
         setInterval: (callback, ms) => setInterval(callback, ms),
         clearInterval: (handle) => clearInterval(handle as ReturnType<typeof setInterval>),
-        canPlay: () => saveStatus.getState().phase === 'ready' && gameStore.getState().away?.done !== false,
+        canPlay: () => saveStatus.getState().phase === 'ready' && !saveStatus.getState().resetting && gameStore.getState().away?.done !== false,
         play: (ms) => {
           const events = gameStore.getState().stepUnwatched(ms)
           if (events.length > 0) notifyAlertEvents(events, gameStore.getState().state)

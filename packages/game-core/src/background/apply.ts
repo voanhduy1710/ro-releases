@@ -4,6 +4,7 @@ import type { UpkeepRun } from '../companions/upkeep-kit.ts'
 import type { GameData } from '../data/game-data.ts'
 import { withFullHpSp } from '../derive/hp-sp.ts'
 import { giveZeny, openDraft, putCharacter, putParty, storeItem, takeZeny } from '../engine/draft.ts'
+import type { Draft } from '../engine/draft.ts'
 import { worldOver } from '../engine/fight-world.ts'
 import { playerFighter, playerWeightState } from '../engine/fighter.ts'
 import { giveExp } from '../engine/grant-exp.ts'
@@ -719,6 +720,26 @@ function closeChunk(run: Run, partyRun: PartyRun, atMs: number): void {
   const tally = partyRun.background?.tally ?? null
   if (tally !== null) tally.zeny += paid
   party.background = { ...bg, chunk: null, carry: { ...carry, zeny: owed - Math.trunc(owed) + 0 } }
+}
+
+/** Pays already-earned shared rewards before a party is removed. No time or fight is advanced. */
+export function settlePartyRewards(draft: Draft, data: GameData, party: Party): Party {
+  if (party.background === undefined) return party
+  const run: Run = { draft, data, rng: createRng(draft.state.rngState), world: worldOver(draft, data) }
+  const partyRun: PartyRun = { party: { ...party }, dueAt: draft.state.clockMs, events: null }
+  const bg = party.background
+  if (bg.chunk !== null && bg.rates !== null) {
+    closeChunk(run, partyRun, bg.chunk.paidToMs)
+  } else {
+    // Commands in older builds closed chunks through withoutRates, retaining their unpaid zeny in carry.
+    const owed = bg.carry.zeny
+    const whole = Math.trunc(owed)
+    if (whole > 0) giveZeny(draft, whole)
+    else if (whole < 0) takeZeny(draft, Math.min(-whole, Math.max(0, draft.state.account.zeny)))
+    partyRun.party.background = { ...bg, carry: { ...bg.carry, zeny: owed - whole } }
+  }
+  rollKills(run, partyRun, draft.state.clockMs, SEED_PURPOSE.dropsOnLeaving)
+  return partyRun.party
 }
 
 /** The exp a homunculus still needs to reach the top level (`HOMUNCULUS_MAX_LEVEL`) from where it stands. */

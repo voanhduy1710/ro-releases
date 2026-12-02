@@ -1,5 +1,29 @@
 # Task list
 
+## 2026-12-02 — Opus review of fix-deleted-character-party, then merge to main (Claude worker)
+
+- ✅ Empty parties removed on delete / move out / job change; pending drops and zeny paid as normal; pointers and lists consistent — settlePartyRewards reuses closeChunk/rollKills at paidToMs before loseFightOnChange (rates kept, so the in-fight check is unchanged; no double pay); only characters reference party ids; watched pointer falls back to a populated party; web: 2 deletions via Roster left only Keep
+- ✅ Old saves with empty parties normalised on load, v4, migration test, nothing dropped, pins — all 4 app parseSave callers pass GameData; core refuses rather than drops without it; web import of ExeTester/test ghosts paid 200 Poring + 50 Wolf kills into storage; pins unchanged
+- ✅ Hard reset in More: RESET, Cancel default, verified backup + Load Backup, first-launch state, online save and settings kept, all platforms — web: Cancel focused, Reset disabled until RESET, /create with x5 rates kept, after reload Load Backup restored identical storage; `before-reset` fits the exe bridge name rule; not behind Debug. ⚠️ owner: Load Backup keeps preferring the pre-reset copy until the next Hard reset (Undo import still recovers); a user-created party left empty is hidden and removed on next load
+- ✅ game-core pure, tests real, no secrets or client art — no clock/random in settlement; regressions assert removal and exact account equality with normal exit
+- ✅ Typecheck + full tests; web check at 360 px; screenshots review-party-*.png — typecheck exit 0; 307 files / 3,304 passed / 40 skipped, exit 0; 7 screenshots in C:/rAthena/assets-out; no console errors; server stopped
+- Merge to main and push; no tag, no release
+
+## 2026-12-02 — Hard reset in More (Codex worker, coordinator follow-up)
+
+- ✅ Add a release-visible danger RO button at the bottom of More; requested confirmation and exact RESET; Cancel receives focus — bfbcc38; web confirmation screenshots verified.
+- ✅ Back up the current save before resetting to first launch; Load Backup restores it; preserve rates and device display settings — 125d126; verified read-back, failure tests, exact browser backup and recovery.
+- ✅ Keep the session and online save intact; use existing web/phone/exe storage paths; never touch the owner's real exe save — serialized online queue, detached ancestry and auto-upload pause; fake server and restart tests.
+- ✅ Test first-launch state, exact backup, failed writes and fake online server safety — 59 focused tests plus 8 creation/reset UI tests; full reference suite 307 files / 3,304 passed / 40 skipped, exit 0; typecheck all 7 projects green. Screenshots C:/rAthena/assets-out/fix-hard-reset-*.png; backupExact and displayAndSessionUnchanged true; recovery restored storage/zeny/settings. Server stopped; no merge/push.
+
+## 2026-12-02 — Remove empty parties after character deletion (Codex worker)
+
+- ✅ Find and reproduce empty party retention after deletion — putPartyWithout explicitly stored members: []; Fight listed every party key; two-character regression failed before the fix.
+- ✅ Remove parties emptied by deletion, moving the last member or job-change leave; preserve fight-loss rules and choose a remaining party — 7f34628, 49b8ec6; existing live/rate fight-loss tests pass.
+- ✅ Normalize old v4 saves after settling pending drops and zeny — coordinator approved settlement after the value gate; same closeChunk/rollKills path, idempotence, signed carry and dangling-reference tests; save stays v4 (7f34628, dd43e30).
+- ✅ Hide empty parties from Fight/header/Party/Roster/boss pickers; show a character creation empty state — 49b8ec6, 22b7b8f; actual Roster deletions and old-save import verified in web.
+- ✅ Verify typecheck, reference tests and web — final typecheck exit 0, RO_REFERENCE_DIR=C:/rAthena/reference pnpm test -- --maxWorkers=4: 307 files / 3,304 passed / 40 skipped, exit 0 (329.54 s). Screenshots C:/rAthena/assets-out/fix-delete-party-*.png; server 8117 stopped. Save v4 and pins unchanged; local commits only. Report docs/superpowers/plans/2026-12-02-delete-empty-party-and-hard-reset-results.md; no live exe/Android smoke, owner's exe save untouched.
+
 ## 2026-12-02 — Opus review of RO Settings/LogOn/Storage/Items branch, then merge to main (Claude worker)
 
 - ✅ More: Debug dev-only (release gate), Bosses and gear gone, boss hunt in Fight, refine+cards in Storage, Settings contents — MoreScreen, DebugSection, debug/_layout and /kit all gate on `isDevBuild()` (`__DEV__` inlined false by Metro in release/web export); GameSection deleted; Fight has "MVP boss hunts"; Storage/Items have Refine and Cards. ⚠️ owner: Settings also keeps the read-only Rates panel (not on the owner's list); no music/volume (app has no audio)

@@ -10,6 +10,7 @@ import { SettingsPages } from './SettingsPages.tsx'
 import { OnlineSaveSection } from './OnlineSaveSection.tsx'
 import { RatesSection } from './RatesSection.tsx'
 import { UpdatesSection } from './UpdatesSection.tsx'
+import { HardResetSection } from './HardResetSection.tsx'
 
 /** Settings, account, saves and information; debug tools exist only in development builds. */
 export function MoreScreen() {
@@ -23,6 +24,7 @@ export function MoreScreen() {
         <RatesSection status={ratesSync.status} />
         <SettingsPages />
         {isDevBuild() ? <DebugSection /> : null}
+        <HardResetSection />
       </Scroller>
     </View>
   )

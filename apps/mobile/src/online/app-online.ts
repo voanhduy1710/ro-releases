@@ -56,6 +56,7 @@ const backend: OnlineBackend | null = devFake
 
 /** A reason the game cannot be uploaded, loaded over or given new rates now (loading, making up time away), or null. */
 function heldBy(): string | null {
+  if (saveStatus.getState().resetting) return 'A local reset is being saved.'
   const { phase } = saveStatus.getState()
   if (phase !== 'ready') return 'Wait until the save on this device is loaded.'
   // After a load the game is behind the clock until the loop has made the gap up: an upload now would lose it.

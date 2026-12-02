@@ -4,6 +4,7 @@ import { getGameData } from '../data/game-data.ts'
 import { playDemo } from '../debug/play-demo.ts'
 import { FEED_LIMIT } from './feed.ts'
 import { createGameStore, type Engine } from './game-store.ts'
+import { dispatchRosterFixture } from './roster-fixture.ts'
 
 const data = getGameData()
 const newCharacter = (name: string): Command => ({ kind: 'createCharacter', name, gender: 'Male', hair: { style: 1, color: 1 } })
@@ -88,7 +89,7 @@ describe('step', () => {
   it('reports nothing of a party that is not watched', () => {
     const { store } = farming()
     const { dispatch, watch, step } = store.getState()
-    dispatch(newCharacter('Bo'))
+    dispatchRosterFixture(store, newCharacter('Bo'))
     watch('p2')
     for (let second = 0; second < 300; second++) step(1_000)
     // Stage 4 Task 6 (contract A4): a party nobody watches reports only its summary events (level ups, wipes, rare drops…).
@@ -149,11 +150,33 @@ describe('dispatch', () => {
 })
 
 describe('watch and replaceState', () => {
+  it('deletion switches to a populated party and clears the old feed, then to the creation empty state', () => {
+    const { store } = farming()
+    dispatchRosterFixture(store, newCharacter('Bo'))
+    dispatchRosterFixture(store, newCharacter('Cy'))
+    store.getState().step(60_000)
+    store.getState().dispatch({ kind: 'deleteCharacter', characterId: 'c1' })
+    expect(store.getState()).toMatchObject({ watchPartyId: 'p2', feed: [] })
+    store.getState().dispatch({ kind: 'deleteCharacter', characterId: 'c2' })
+    expect(store.getState().watchPartyId).toBe('p3')
+    store.getState().dispatch({ kind: 'deleteCharacter', characterId: 'c3' })
+    expect(store.getState()).toMatchObject({ watchPartyId: null, state: { parties: {} } })
+  })
+
+  it('never watches an empty party, including a newly created staging party', () => {
+    const { store } = spied()
+    store.getState().dispatch({ kind: 'createParty', name: 'Empty' })
+    store.getState().watch('p1')
+    expect(store.getState().watchPartyId).toBeNull()
+    store.getState().dispatch(newCharacter('Ann'))
+    store.getState().watch('p1')
+    expect(store.getState().watchPartyId).toBe('p2')
+  })
   it('watching another party empties the feed', () => {
     const { store } = farming()
     for (let second = 0; second < 60; second++) store.getState().step(1_000)
     expect(store.getState().feed.length).toBeGreaterThan(0)
-    store.getState().dispatch(newCharacter('Bo'))
+    dispatchRosterFixture(store, newCharacter('Bo'))
     store.getState().watch('p2')
     expect(store.getState()).toMatchObject({ watchPartyId: 'p2', feed: [] })
   })

@@ -79,6 +79,15 @@ describe('Fight screen party switcher (stage 4 Task 9, Look A)', () => {
     render(<PartySwitcher />)
     expect(screen.queryByTestId('switch-p1')).toBeNull()
   })
+
+  it('does not show empty parties even before a save is normalized', () => {
+    for (const name of ['Ann', 'Bob']) dispatchRosterFixture(runtime.store!, make(name))
+    runtime.store!.getState().dispatch({ kind: 'createParty', name: 'Empty' })
+    render(<PartySwitcher />)
+    expect(screen.getByTestId('switch-p1')).toBeTruthy()
+    expect(screen.getByTestId('switch-p2')).toBeTruthy()
+    expect(screen.queryByTestId('switch-p3')).toBeNull()
+  })
 })
 
 describe('compact status grid (stage 4 Task 9)', () => {

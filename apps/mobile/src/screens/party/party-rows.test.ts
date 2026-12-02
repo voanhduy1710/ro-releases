@@ -17,6 +17,10 @@ function run(state: GameState, ...commands: Command[]): GameState {
 const make = (n: string): Command => ({ kind: 'createCharacter', name: n, gender: 'Male', hair: { style: 1, color: 0 } })
 
 describe('partyRows (stage 4 Task 9)', () => {
+  it('hides parties with no members', () => {
+    const state = run(createNewGame(1), make('Ann'), { kind: 'createParty', name: 'Empty' })
+    expect(partyRows(state, name).map((row) => row.partyId)).toEqual(['p1'])
+  })
   it('lists every party in id order with its map as name + code, and marks a held party', () => {
     let state = run(createNewGame(1), make('Ann'), make('Bob'))
     state = run(state, { kind: 'setPartyMap', partyId: 'p1', map: 'prt_fild08' })
