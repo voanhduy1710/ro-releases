@@ -236,7 +236,8 @@ export function executeRelease({ options, root, node, feed, paths, deps }) {
       const head = deps.run('git', ['rev-parse', 'HEAD'], { cwd: root, capture: true })
       const marker = path.join(root, '.release-cache/tests-green.json')
       let green = false
-      if (options.skipTestsIfGreen && deps.exists(marker)) {
+      // A version bump creates a different release commit; proof for the pre-bump SHA cannot cover that tree.
+      if (options.skipTestsIfGreen && !next.mobileChanges && !next.desktopChanges && deps.exists(marker)) {
         try { const record = JSON.parse(deps.readText(marker)); green = record.sha === head && record.command === 'reference-tests-v1' && record.result === 'passed' } catch { /* invalid proof: run tests */ }
       }
       if (green) {

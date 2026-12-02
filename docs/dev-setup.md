@@ -70,7 +70,7 @@ Tests run by default. For a main commit already verified locally, `node tools/re
 complete reference suite with `RO_REFERENCE_DIR=C:/rAthena/reference` and four workers, then records a pass under
 the git-ignored `.release-cache/`. `release.mjs <version> --skip-tests-if-green` skips only when that record names
 the exact current SHA, the full suite and a passing result, and the SHA belongs to local `main`. Missing, malformed,
-stale, failed or selective-test proof falls back to running all tests; typecheck always runs. Updating main's
+stale, failed or selective-test proof, or a pending version bump, falls back to running all tests; typecheck always runs. Updating main's
 record requires running `test-green.mjs` in the main checkout. A new version commit needs new proof.
 
 The cache has an exclusive sibling `<build-dir>.release-lock` directory. If a process is forcibly killed, inspect

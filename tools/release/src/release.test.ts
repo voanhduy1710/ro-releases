@@ -185,9 +185,13 @@ describe('no update token', () => {
     { flag: true, proof: { sha: 'SHA', command: 'reference-tests-v1', result: 'failed' }, onMain: true, skipped: false },
     { flag: true, proof: { sha: 'SHA', command: 'selective', result: 'passed' }, onMain: true, skipped: false },
     { flag: true, proof: { sha: 'SHA', command: 'reference-tests-v1', result: 'passed' }, onMain: false, skipped: false },
-    { flag: true, proof: { sha: 'SHA', command: 'reference-tests-v1', result: 'passed' }, onMain: true, skipped: true }
-  ])('only skips proven full tests on the exact main commit: %j', ({ flag, proof, onMain, skipped }) => {
+    { flag: true, proof: { sha: 'SHA', command: 'reference-tests-v1', result: 'passed' }, onMain: true, skipped: true },
+    { flag: true, proof: { sha: 'SHA', command: 'reference-tests-v1', result: 'passed' }, onMain: true, skipped: false, bump: true }
+  ])('only skips proven full tests on the exact main commit: %j', ({ flag, proof, onMain, skipped, bump }) => {
     const deps = fakeDeps(); completing(deps)
+    if (!bump) for (const file of [paths.mobile, paths.mobilePackage, paths.desktop]) {
+      deps.files.set(file, patchVersionText(deps.files.get(file), { version: '0.2.0' }))
+    }
     deps.files.set('/repo/.release-cache/tests-green.json', JSON.stringify(proof))
     const run = deps.run
     deps.run = (cmd, args) => {
