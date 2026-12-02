@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Switch, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import type { OnlineSave } from '../../online/online-save.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Popup } from '../../ui/Popup.tsx'
@@ -105,10 +105,10 @@ export function LoginDialog({ mode, online, onClose, onMode }: Props) {
         />
           </View>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}>
-          <Switch accessibilityLabel="Keep signed in" value={keep} onValueChange={setKeep} disabled={busy} />
+        <Pressable accessibilityRole="checkbox" accessibilityLabel="Keep signed in" accessibilityState={{ checked: keep, disabled: busy }} aria-checked={keep} disabled={busy} onPress={() => setKeep(!keep)} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8 }}>
+          <View style={{ width: 16, height: 16, borderWidth: 1, borderColor: '#7988a2', borderRadius: 1, backgroundColor: '#f7f8fa', alignItems: 'center', justifyContent: 'center' }}><Text kind="small">{keep ? '✓' : ''}</Text></View>
           <Text kind="small">keep · stay signed in on this device</Text>
-        </View>
+        </Pressable>
         {signUp ? (
           <TextField
             testID="login-repeat"
