@@ -34,7 +34,7 @@ function filesUnder(dir, prefix = '') {
   return found
 }
 
-export function checkWebExport(dist) {
+export function checkWebExport(dist, expectedVersion) {
   const problems = []
   if (!existsSync(dist) || !statSync(dist).isDirectory()) return [`${dist} is not a folder: run the web export first`]
   if (!existsSync(path.join(dist, 'index.html'))) problems.push('index.html is missing')
@@ -42,13 +42,23 @@ export function checkWebExport(dist) {
   const files = filesUnder(dist)
   for (const file of files.filter((name) => name.endsWith('.map'))) problems.push(`${file}: source maps must not ship`)
   const scripts = files.filter((file) => file.endsWith('.js'))
+  const manifestVersions = []
   if (scripts.length === 0) problems.push('no JavaScript bundle found')
   for (const file of scripts) {
     const text = readFileSync(path.join(dist, file), 'utf8')
+    if (expectedVersion !== undefined) {
+      for (const match of text.matchAll(/get\s+manifest\s*\(\)\s*\{\s*return\s*("(?:\\.|[^"\\])*")/g)) {
+        try { manifestVersions.push(JSON.parse(JSON.parse(match[1])).version) }
+        catch { problems.push(`${file}: embedded Expo manifest is invalid`) }
+      }
+    }
     for (const pattern of NATIVE_ONLY) {
       const found = pattern.exec(text)
       if (found) problems.push(`${file} contains ${found[0]} (a native-only module in the web bundle)`)
     }
+  }
+  if (expectedVersion !== undefined && (manifestVersions.length === 0 || manifestVersions.some(version => version !== expectedVersion))) {
+    problems.push(`Embedded Expo manifest version does not match ${expectedVersion}`)
   }
   // Every script and stylesheet index.html loads must be in dist (served from the site root, app://game/).
   if (existsSync(path.join(dist, 'index.html'))) {

@@ -1,3 +1,22 @@
+## 2026-12-03 — Opus review of speed-up-release-publish, then merge to main (Claude worker)
+
+- ✅ Safety: secrets only in ignored C:/rob/secrets, never printed, removed after APK (also on failure/Ctrl+C, and at next run start); .release-cache/ ignored; no RO files written into git
+- ✅ Same outputs and checks: artifact/fingerprint/latest.yml checks unchanged, web check now also rejects a stale embedded version, APK version/icon check added; version/tag logic and voanhduy1710/ro-releases publish unchanged
+- ✅ Test reuse only on exact clean SHA on main with a passed full-suite record, never for a version bump; failures never recorded
+- ✅ C:/rob stale state — fixed: Gradle's JS bundle task ignores game-core/game-data, art, music and app.json, so it is now always re-run (fcdc604); every rm stays inside C:/rob, its lock or the temp folder
+- ✅ Music — fixed: the cache mirror skipped assets-out/music, so a cached release would have shipped without music (aaed1cc)
+- ✅ Typecheck + full tests on the merged branch; dry-run plan checked (no build, tag or publish)
+- Merge to main and push; no tag, no release
+
+## 2026-12-02 — Faster release preparation (Codex worker)
+
+- ✅ Persistent owned short-path build cache; signing inputs removed immediately after APK — e9a5c83; dependency/Metro/Gradle outputs retained; failure/ownership/dirty-folder tests.
+- ✅ Diagnose Metro cost and preserve unchanged assets without changing shipped contents — 5,808 sibling item icons caused repeated directory-map construction; 200 real PNG metadata samples 19.642s -> 0.334s, all fields/hashes equal. All 8,352 generated files match old bytes/timestamps; copy 56.242s -> 23.857s (51a312a).
+- ✅ Evaluate APK/exe parallelism and exact-commit green test proof; typecheck always runs — sequential on this 8-core/16-GB PC with only 1–3 GB available; opt-in SHA/full-suite/main proof, safe defaults and regression tests.
+- ✅ Retain existing arm64-v8a ABI — no new ABI dropped; x86/x86_64/armeabi-v7a already absent. Final Gradle 560.941s cold / 339.501s warm; no ABI approval needed.
+- ✅ Per-step start/duration, typecheck and full reference checks — final code 00336bc: both runs pass all 7 typecheck projects and 3333 reference tests / 40 skipped; 70 focused tests green. No timing budgets changed.
+- ✅ Final local preparation measured after publication gate — cold 19m55s / warm 18m21s, plus about 50s artifact audits per run; no suite bypass. Fixed stale Expo public config, normalized native EOL inputs, explicitly passed Expo `--no-clean`, and verified robust Windows cleanup. Both artifact/secret/art/payload checks pass; web version 0.2.1, Debug hidden, slime icons retained. No publish/tag/push/merge. Report: [release speed results](docs/superpowers/plans/2026-12-02-release-speed-results.md); Claude review remains.
+
 # Task list
 
 ## 2026-12-03 — Review of cntt-atino/ro-music (background music), then merge to main (Claude reviewer)
