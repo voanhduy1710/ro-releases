@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { loadTestData } from '../data/test-data.ts'
 import { addCharacter, debugGame, farmAt, play } from '../engine/test-kit.ts'
 import { advance } from '../engine/advance.ts'
+import { catchUp } from '../background/catch-up.ts'
 import { parseSave, serializeSave } from '../save/serialize.ts'
 import { applyCommand } from '../engine/commands.ts'
 import { bossSpawns } from './timers.ts'
@@ -48,4 +49,12 @@ it('keeps old v4 saves unchanged and round-trips the queue and named lists; refu
   bad.parties.p1!.bossQueue!.index = -1
   expect(parseSave(serializeSave(bad))).toHaveProperty('error', 'invalid')
   expect(applyCommand(old, data, { kind: 'saveBossList', list: { ...list, entries: [{ key, repeats: 0 }] } }).error).not.toBeNull()
+})
+it('reports the trip fee of each automatic next-boss trip once in the away summary', () => {
+  const rich = start(); rich.account.zeny = 1_000_000
+  const s = play(rich, data, { kind: 'setBossQueue', partyId: 'p1', list: { ...list, entries: [{ key, repeats: 1 }, { key: 'prt_sewb4:1086', repeats: 1 }] } })
+  const done = catchUp(s, data, 600_000)
+  const row = done.summary.parties.p1!
+  expect(row.zenySpent).toBeGreaterThan(0)
+  expect(done.state.account.zeny - s.account.zeny).toBe(row.zenyEarned - row.zenySpent)
 })

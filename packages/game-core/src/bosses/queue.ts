@@ -71,10 +71,14 @@ export function advanceBossQueue(run: Run, pr: PartyRun, atMs: number, defeated:
     updated.remaining = updated.entries[updated.index]?.repeats ?? 0
   }
   const clockMs = run.draft.state.clockMs
+  const before = run.draft.state.account.zeny
   const state = selectQueuedBoss(put({ ...run.draft.state, clockMs: atMs }, pr.party), run.data, pr.party, updated)
   const next = { ...state.parties[pr.party.id]!, wipeStreak: pr.party.wipeStreak, wipeFreeFightMs: pr.party.wipeFreeFightMs ?? 0 }
   run.draft.state = { ...put(state, next), clockMs }
+  const from = pr.party.location
   pr.party = next
+  // Reported as any trip is, so its Kafra fee reaches the away summary once (background/apply.ts `flush`).
+  if (next.activity.kind === 'travelling') pr.events?.push({ kind: 'travelStarted', atMs, partyId: next.id, from, route: next.activity.route, to: next.activity.to, arriveAtMs: next.activity.arriveAtMs, reason: 'toMap', zeny: before - state.account.zeny })
   return true
 }
 /** Explicit map/hunt actions replace queue automation. */
