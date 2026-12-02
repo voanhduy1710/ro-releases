@@ -49,7 +49,7 @@ export interface LocalSave {
   importSaveText(text: string): Promise<Done>
   /** Brings back the game the last import replaced (and keeps the imported one in its place, to undo again). */
   undoImport(): Promise<Done>
-  /** Newest usable backup, without changing any files. Loading uses the safe import path. */
+  /** Reset recovery copy, otherwise the newest usable backup; no files change. Loading uses the safe import path. */
   backupText(): Promise<string | null>
   /** While the start is blocked: the newest save file as it lies on the device, for the player to copy. */
   blockedSaveText(): Promise<string | null>
