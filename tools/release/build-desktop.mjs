@@ -6,18 +6,23 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fail, mobile, root, run } from './shared.mjs'
 import { timed } from './timing.mjs'
+import { checkWebExport } from '../../apps/mobile/scripts/check-web-export.mjs'
 
 try {
   const args = process.argv.slice(2)
   if (args.some((arg) => arg !== '--skip-web-export')) throw new Error('Usage: node tools/release/build-desktop.mjs [--skip-web-export]')
   const desktop = path.join(root, 'apps/desktop')
+  const version = JSON.parse(readFileSync(path.join(desktop, 'package.json'), 'utf8')).version
   const env = { ...process.env, CI: '1' }
   if (!args.includes('--skip-web-export')) timed('web-export', () => run('pnpm', ['--filter', '@ro-idle/mobile', 'export:web'], { env }))
-  timed('web-check', () => run(process.execPath, [path.join(mobile, 'scripts/check-web-export.mjs'), path.join(mobile, 'dist')], { env }))
+  timed('web-check', () => {
+    const problems = checkWebExport(path.join(mobile, 'dist'), version)
+    if (problems.length) throw new Error(problems.join('\n'))
+    console.log(`PASS web export: assets, native-module exclusion and embedded Expo version ${version}`)
+  })
   timed('electron-build', () => run('pnpm', ['--filter', '@ro-idle/desktop', 'build'], { env }))
   timed('nsis-package', () => run('pnpm', ['--filter', '@ro-idle/desktop', 'package'], { env }))
 
-  const version = JSON.parse(readFileSync(path.join(desktop, 'package.json'), 'utf8')).version
   const release = path.join(desktop, 'release')
   const setup = path.join(release, `RO-Idle-Setup-${version}.exe`)
   const outputs = [setup, `${setup}.blockmap`, path.join(release, 'latest.yml'), path.join(release, 'win-unpacked', 'RO Idle.exe')]
