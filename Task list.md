@@ -1,5 +1,13 @@
 # Task list
 
+## 2026-12-02 — build and publish RO Idle v0.2.2 (Claude worker; owner: "release please")
+
+- release.mjs 0.2.2 --dry-run; fix real problems at the root, small commits
+- Real run without --publish: version bump 0.2.2 (+ versionCode, changelog entry), typecheck + tests, signed APK (short path), exe installer + latest.yml + blockmap
+- Checks: APK signer = secrets fingerprint; secret scan APK + exe; Debug hidden in release; slime icon everywhere; exe smoke (owner save backed up and restored byte-identical); update over v0.2.1; pnpm bench
+- Publish: merge into C:/rAthena main, push, tag v0.2.2, GitHub release on voanhduy1710/ro-releases with APK, exe, latest.yml, blockmap, tester notes
+- Clean up apps/desktop/release, release-out, APK output, C:o
+
 ## 2026-12-02 — Opus review of fix-deleted-character-party, then merge to main (Claude worker)
 
 - ✅ Empty parties removed on delete / move out / job change; pending drops and zeny paid as normal; pointers and lists consistent — settlePartyRewards reuses closeChunk/rollKills at paidToMs before loseFightOnChange (rates kept, so the in-fight check is unchanged; no double pay); only characters reference party ids; watched pointer falls back to a populated party; web: 2 deletions via Roster left only Keep
