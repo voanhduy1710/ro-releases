@@ -38,6 +38,7 @@ function CellView({ cell, onOpen, onCreate, onBuy }: { cell: RosterCell; onOpen:
         <Text kind="small" tone="muted" numberOfLines={1}>
           {cell.line}
         </Text>
+        <Text kind="small">Power {characterPower(gameStore.getState().state.characters[cell.characterId]!, gameStore.getState().state, data)}</Text>
         <Text kind="small" tone={cell.party === null ? 'bad' : 'info'} numberOfLines={1}>
           {cell.party ?? 'no party'}
         </Text>
