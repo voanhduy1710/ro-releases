@@ -63,6 +63,21 @@ const state = () => runtime.store!.getState().state
 const click = (testId: string) => fireEvent.click(screen.getByTestId(testId))
 
 describe('Party tab (stage 4 Task 9)', () => {
+  it('applies saved parties only after MoveConfirm permits members leaving a fight', () => {
+    runtime.store!.getState().dispatch({ kind: 'saveParty', partyId: 'p1', name: 'Team' })
+    for (let n = 0; n < 2_000 && state().parties.p1?.encounter === null; n++) runtime.store!.getState().step(500)
+    expect(state().parties.p1?.encounter).not.toBeNull()
+    render(<PartyTabScreen />)
+    click('party-row-p2')
+    fireEvent.click(screen.getByRole('button', { name: 'Apply Team' }))
+    expect(screen.getByText('Lose the fight?')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(state().characters.c1!.partyId).toBe('p1')
+    fireEvent.click(screen.getByRole('button', { name: 'Apply Team' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move' }))
+    expect(state().characters.c1!.partyId).toBe('p2')
+    expect(state().parties.p2!.members).toEqual(['c2', 'c1'])
+  })
   it('lists the parties with the map as readable name + code; a held party reads red and can be resumed', () => {
     const before = state()
     runtime.store!.getState().replaceState({ ...before, parties: { ...before.parties, p2: { ...before.parties.p2!, activity: { kind: 'held', reason: 'wipes' } } } })

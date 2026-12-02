@@ -1,4 +1,5 @@
 import type { Spawn } from '@ro-idle/game-data'
+import { advanceBossQueue } from './queue.ts'
 import type { GameData } from '../data/game-data.ts'
 import { invalid, refuse } from '../engine/command-kit.ts'
 import type { Command, CommandResult } from '../engine/command-types.ts'
@@ -124,6 +125,10 @@ export function afterBossFight(run: Run, partyRun: PartyRun, enc: Encounter, won
   if (boss === undefined || order === null || order.key !== boss.key || order.auto) return false
   const killed = enc.monsters.some((monster) => monster.id === boss.monsterId && monster.hp <= 0)
   if (!killed) return false
+  if (party.bossQueue?.active) {
+    advanceBossQueue(run, partyRun, atMs, true)
+    return partyRun.party.activity.kind !== 'fighting'
+  }
   party.bossOrder = null
   const thenMap = order.thenMap
   if (thenMap === party.targetMap) return false

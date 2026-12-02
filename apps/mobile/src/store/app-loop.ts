@@ -37,6 +37,7 @@ const appLoop = createGameLoop({
       // Stage 4 Task 7: the same state as `skip`, plus the summary the away dialog shows.
       skip: (gameMs) => gameStore.getState().catchUpSkip(gameMs),
       beginSummary: () => gameStore.getState().beginAwaySummary(),
+      bankOverflow: (ms) => gameStore.getState().bankOverflow(ms),
       clearFeed: () => gameStore.getState().clearFeed(),
       setAway: (away) => gameStore.getState().setAway(away),
       nowMs: () => performance.now(),

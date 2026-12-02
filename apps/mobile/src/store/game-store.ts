@@ -1,5 +1,6 @@
 import {
   advance as coreAdvance,
+  creditTimeBank,
   applyCommand as coreApplyCommand,
   createNewGame,
   emptyCatchUpSummary,
@@ -16,13 +17,14 @@ import { createStore, type StoreApi } from 'zustand/vanilla'
 import { appendFeed, type FeedEntry } from './feed.ts'
 
 /** What the player is told after time away: how long it was, how much of it has been worked out so far. */
-export type AwayReport = { awayMs: number; coveredMs: number; done: boolean }
+export type AwayReport = { awayMs: number; coveredMs: number; done: boolean; kind?: 'bank'; bankedMs?: number }
 
 /**
  * Everything the screens read and the only ways to change it. Screens read slices through `useGame` and send
  * `Command`s through `dispatch`; they hold no game rules.
  */
 export interface GameStore {
+  commandNotices?: readonly string[]
   state: GameState
   data: GameData
   /** The newest events of the watched party, oldest first. Other parties report no events at all. */
@@ -64,6 +66,7 @@ export interface GameStore {
   /** Empties the feed: after time away its events no longer lead up to what the state shows. */
   clearFeed(): void
   setAway(away: AwayReport | null): void
+  bankOverflow(ms: number): number
 }
 
 /** The two engine calls the store makes; tests pass their own to see what the store hands them. */
@@ -105,7 +108,7 @@ export function createGameStore(
       const result = engine.applyCommand(before.state, data, command)
       if (result.error !== null) return result.error
       const watchPartyId = watchedIn(result.state, before.watchPartyId)
-      set({ state: result.state, watchPartyId, ...(watchPartyId !== before.watchPartyId && { feed: [] }) })
+      set({ state: result.state, commandNotices: result.notices ?? [], watchPartyId, ...(watchPartyId !== before.watchPartyId && { feed: [] }), ...(result.summary ? { feed: [], awaySummary: result.summary, away: { awayMs: result.summary.elapsedMs, coveredMs: result.summary.elapsedMs, done: true, kind: 'bank' as const } } : {}) })
       return null
     },
 
@@ -119,7 +122,7 @@ export function createGameStore(
       const watch = before.watchPartyId === null ? [] : [before.watchPartyId]
       const { state, events } = engine.advance(before.state, data, whole, watch)
       set({
-        state,
+        state: creditTimeBank(state, whole, 'played'),
         feed: appendFeed(before.feed, events, before.eventCount + 1),
         eventCount: before.eventCount + events.length
       })
@@ -150,6 +153,12 @@ export function createGameStore(
 
     beginAwaySummary() {
       set({ awaySummary: emptyCatchUpSummary(get().state, 0) })
+    },
+    bankOverflow(ms) {
+      const before = get().state
+      const state = creditTimeBank(before, ms, 'overflow')
+      if (state !== before) set({ state })
+      return (state.account.timeBank?.balanceMs ?? 0) - (before.account.timeBank?.balanceMs ?? 0)
     },
 
     watch(partyId) {

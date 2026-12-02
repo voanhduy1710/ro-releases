@@ -1,4 +1,5 @@
 import { View } from 'react-native'
+import { TimeBankPanel } from './TimeBankPanel.tsx'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { onlineSave, ratesSync } from '../../online/app-online.ts'
 import { SaveSection } from '../../save/SaveSection.tsx'
@@ -20,6 +21,7 @@ export function MoreScreen() {
       <Scroller contentStyle={{ padding: 12, gap: 10 }}>
         <UpdatesSection />
         <SaveSection />
+        <TimeBankPanel />
         <OnlineSaveSection online={onlineSave} />
         <RatesSection status={ratesSync.status} />
         <SettingsPages />

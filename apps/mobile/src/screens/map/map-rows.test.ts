@@ -36,6 +36,7 @@ describe('mapRows', () => {
     expect(rows('prontera', 1, 'PRT_FILD08')).toHaveLength(1)
     expect(rows('prontera', 1, 'poring').some((r) => r.map === 'prt_fild08')).toBe(true)
     expect(rows('prontera', 1, 'zzzz')).toEqual([])
+    expect(rows('prontera', 1, 'Jellopy').some(r => r.map === 'prt_fild08')).toBe(true)
   })
 
   it('judges difficulty from the monsters against the level', () => {

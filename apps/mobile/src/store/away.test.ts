@@ -25,6 +25,14 @@ function rig(costMs = 1) {
 }
 
 describe('makeUpGap', () => {
+  it('credits only unprocessed offline time and reports the actual bank credit', async () => {
+    const r = rig(9000)
+    const overflow: number[] = []
+    await makeUpGap(120_000, { ...r.deps, bankOverflow: ms => { overflow.push(ms); return 30_000 } })
+    expect(overflow).toEqual([60_000])
+    expect(r.reports.at(-1)).toMatchObject({ awayMs: 120_000, coveredMs: 60_000, bankedMs: 30_000, done: true })
+    expect(awayText(r.reports.at(-1)!)).toContain('30 s banked')
+  })
   it('plays a short gap at once, with events and without a notice', async () => {
     const r = rig()
     await makeUpGap(AWAY_MIN_MS - 1, r.deps)

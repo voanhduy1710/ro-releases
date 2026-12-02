@@ -1,0 +1,89 @@
+import type { GameData } from '../data/game-data.ts'
+import type { Command, CommandResult } from '../engine/command-types.ts'
+import { invalid } from '../engine/command-kit.ts'
+import type { PartyRun, Run } from '../engine/party-run.ts'
+import type { GameState, Party } from '../state/types.ts'
+import { setPartyMap } from '../engine/command-party.ts'
+import { huntBoss } from './hunt.ts'
+import { bossIsUp, bossTimer } from './timers.ts'
+import { bossListProblem, type BossQueue, type BossList } from './queue-types.ts'
+
+function put(state: GameState, party: Party): GameState {
+  return { ...state, parties: { ...state.parties, [party.id]: party } }
+}
+/** Bounded scan: blocked entries are skipped, including on a loop. An entirely blocked loop returns home. */
+export function selectQueuedBoss(state: GameState, data: GameData, party: Party, queue: BossQueue): GameState {
+  let next = put(state, { ...party, bossQueue: queue, bossOrder: null })
+  let q = { ...queue }
+  for (let attempts = 0; attempts < q.entries.length; attempts++) {
+    if (q.index >= q.entries.length) {
+      if (!q.loop) break
+      q.index = 0
+      q.remaining = q.entries[0]?.repeats ?? 0
+    }
+    const entry = q.entries[q.index]
+    if (!entry) break
+    const timer = bossTimer(next, data, entry.key)
+    const tried = timer && bossIsUp(timer, state.clockMs)
+      ? huntBoss(next, data, { kind: 'huntBoss', partyId: party.id, key: entry.key, auto: false }) : null
+    if (tried && tried.error === null) {
+      const sent = tried.state.parties[party.id]!
+      return put(tried.state, { ...sent, bossQueue: q, bossOrder: sent.bossOrder ? { ...sent.bossOrder, thenMap: q.returnMap } : null })
+    }
+    q.note = `${entry.key}: ${tried?.error?.message ?? 'cooldown or unavailable'}; skipped.`
+    q.index++
+    q.remaining = q.entries[q.index]?.repeats ?? 0
+  }
+  q.active = false
+  next = put(next, { ...next.parties[party.id]!, bossQueue: q, bossOrder: null })
+  const back = setPartyMap(next, data, { kind: 'setPartyMap', partyId: party.id, map: q.returnMap })
+  return back.error === null ? back.state : put(next, { ...next.parties[party.id]!, bossQueue: { ...q, note: back.error.message } })
+}
+export function queueCommand(state: GameState, data: GameData, command: Extract<Command, { kind: 'setBossQueue' | 'saveBossList' | 'deleteBossList' }>): CommandResult {
+  if (command.kind === 'deleteBossList') return { state: { ...state, account: { ...state.account, bossLists: (state.account.bossLists ?? []).filter(l => l.name !== command.name) } }, error: null }
+  const list: BossList = command.list
+  const problem = bossListProblem(list)
+  if (problem) return invalid(state, 'list', problem)
+  const copy = { name: list.name.trim(), entries: list.entries.map(e => ({ ...e })), loop: list.loop }
+  if (command.kind === 'saveBossList') {
+    const lists = (state.account.bossLists ?? []).filter(l => l.name !== copy.name)
+    if (lists.length >= 100) return invalid(state, 'list', 'Remove a saved list first (100 maximum).')
+    return { state: { ...state, account: { ...state.account, bossLists: [...lists, copy] } }, error: null }
+  }
+  const party = state.parties[command.partyId]
+  if (!party || !party.members.length) return invalid(state, 'partyId', 'Choose a populated party.')
+  const q: BossQueue = { ...copy, index: 0, remaining: copy.entries[0]?.repeats ?? 0, active: copy.entries.length > 0, returnMap: party.bossQueue?.active ? party.bossQueue.returnMap : party.bossOrder?.thenMap ?? party.targetMap }
+  return { state: selectQueuedBoss(state, data, party, q), error: null }
+}
+/** Called only between encounters. Uses the actual event time, never the call's start time. */
+export function advanceBossQueue(run: Run, pr: PartyRun, atMs: number, defeated: boolean): boolean {
+  const q = pr.party.bossQueue
+  if (!q?.active) return false
+  const updated = { ...q }
+  if (defeated) {
+    updated.remaining--
+    if (updated.remaining <= 0) { updated.index++; updated.remaining = updated.entries[updated.index]?.repeats ?? 0 }
+  } else {
+    const entry = updated.entries[updated.index]
+    const timer = entry ? bossTimer(run.draft.state, run.data, entry.key) : undefined
+    if (timer && bossIsUp(timer, atMs)) return false
+    updated.index++
+    updated.remaining = updated.entries[updated.index]?.repeats ?? 0
+  }
+  const clockMs = run.draft.state.clockMs
+  const before = run.draft.state.account.zeny
+  const state = selectQueuedBoss(put({ ...run.draft.state, clockMs: atMs }, pr.party), run.data, pr.party, updated)
+  const next = { ...state.parties[pr.party.id]!, wipeStreak: pr.party.wipeStreak, wipeFreeFightMs: pr.party.wipeFreeFightMs ?? 0 }
+  run.draft.state = { ...put(state, next), clockMs }
+  const from = pr.party.location
+  pr.party = next
+  // Reported as any trip is, so its Kafra fee reaches the away summary once (background/apply.ts `flush`).
+  if (next.activity.kind === 'travelling') pr.events?.push({ kind: 'travelStarted', atMs, partyId: next.id, from, route: next.activity.route, to: next.activity.to, arriveAtMs: next.activity.arriveAtMs, reason: 'toMap', zeny: before - state.account.zeny })
+  return true
+}
+/** Explicit map/hunt actions replace queue automation. */
+export function stopQueue(result: CommandResult, partyId: string): CommandResult {
+  const party = result.state.parties[partyId]
+  if (result.error || !party?.bossQueue?.active) return result
+  return { ...result, state: put(result.state, { ...party, bossQueue: { ...party.bossQueue, active: false } }) }
+}
