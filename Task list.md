@@ -39,6 +39,20 @@
 - ✅ Per-step start/duration, typecheck and full reference checks — final code 00336bc: both runs pass all 7 typecheck projects and 3333 reference tests / 40 skipped; 70 focused tests green. No timing budgets changed.
 - ✅ Final local preparation measured after publication gate — cold 19m55s / warm 18m21s, plus about 50s artifact audits per run; no suite bypass. Fixed stale Expo public config, normalized native EOL inputs, explicitly passed Expo `--no-clean`, and verified robust Windows cleanup. Both artifact/secret/art/payload checks pass; web version 0.2.1, Debug hidden, slime icons retained. No publish/tag/push/merge. Report: [release speed results](docs/superpowers/plans/2026-12-02-release-speed-results.md); Claude review remains.
 
+
+## 2026-12-03 — Review of cntt-atino/fix-lose-fight-confirm (popup stacking), then merge to main (Claude reviewer)
+
+- ✅ Root cause right; native path unchanged; no popup loses state; close order and Escape work — confirmed in RN Web 0.21.4 source; no code fix needed
+- ✅ Tests real — both fail on main's Popup.tsx; one fails with only the early return removed
+- ✅ Typecheck and reference tests after merging main — 317 files, 3,363 passed, 40 skipped
+- ✅ Web check at 360 px, map and nested roster case, server stopped — review-popup-*.png in C:/rAthena/assets-out
+
+## 2026-12-03 — Nested popup confirmation stacking (Codex worker)
+
+- ✅ Find Popup/Modal root cause on web/native; fix shared stacking without game-core or tools/release changes — 005d66c; hidden RN Web portals retained mount order at equal z-index; shared Popup mounts on opening, activates keyboard immediately; native Modal props preserved.
+- ✅ Check map fight warning, roster move, storage confirms and delete; 360 px screenshots popup-*.png; stop server — 5 screenshots in C:/rAthena/assets-out; cancel/reopen/confirm and top-button hit tests passed; Escape keeps opener; port 8137 stopped. Phone/packaged exe not run (native source checked; Electron uses web).
+- ✅ Add stacking regression, pass typecheck and reference tests; small local commits, no merge/push — 2 real portal regressions; typecheck exit 0; final reference suite 313 files / 3,333 passed / 40 skipped, exit 0. Report docs/superpowers/plans/2026-12-03-popup-stacking-results.md; Claude review next.
+
 ## 2026-12-03 — Review of cntt-atino/ro-music (background music), then merge to main (Claude reviewer)
 
 - ✅ No client files committed (no mp3/ogg in git; output only to git-ignored assets-out) — no audio file in the tree; assets-out/ and apps/mobile/assets/game/ ignored
