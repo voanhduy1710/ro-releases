@@ -37,3 +37,12 @@ it('automatic map rotation does not reset a pre-existing wipe streak', () => {
   expect(done.parties.p1!.targetMap).toBe('prt_fild07')
   expect(done.parties.p1!.wipeStreak).toBe(2)
 })
+it('reports each automatic trip fee once in the away summary', () => {
+  // Far-apart maps so the rotation pays Kafra fees; the purse change must equal earned minus spent.
+  const rich = start(); rich.account.zeny = 1_000_000
+  const s = play(rich, data, { kind: 'setRoam', partyId: 'p1', maps: ['prt_fild08', 'moc_fild17'], mode: 'kills', every: 3 })
+  const done = catchUp(s, data, 1_800_000)
+  const row = done.summary.parties.p1!
+  expect(row.zenySpent).toBeGreaterThan(0)
+  expect(done.state.account.zeny - s.account.zeny).toBe(row.zenyEarned - row.zenySpent)
+})

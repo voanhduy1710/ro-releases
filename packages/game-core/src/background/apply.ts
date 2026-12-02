@@ -921,13 +921,16 @@ function flush(partyRun: PartyRun, fightZeny?: number): void {
   const tally = partyRun.background?.tally ?? null
   if (tally !== null) for (const event of own) if (event.kind === 'travelStarted') tally.travelZeny += event.zeny
   let autoSold = 0
+  let travelFees = 0
   if (tally !== null && fightZeny !== undefined) for (const event of own) {
     if (event.kind === 'drop') {
       tally.drops[event.itemId] = (tally.drops[event.itemId] ?? 0) + event.amount
       if (event.pieceId !== null) tally.pieces.push(event.pieceId)
     } else if (event.kind === 'autoSold') { tally.autoSoldZeny += event.zeny; autoSold += event.zeny }
+    else if (event.kind === 'travelStarted') travelFees += event.zeny
   }
-  if (tally !== null && fightZeny !== undefined) tally.zeny += fightZeny - autoSold
+  // Trip fees paid in this step are already in `travelZeny`; leave them out of the fight's own zeny change.
+  if (tally !== null && fightZeny !== undefined) tally.zeny += fightZeny - autoSold + travelFees
   if (out !== null) for (const event of own) if (BACKGROUND_SUMMARY_KINDS.has(event.kind) || event.kind === 'backgroundProgress') out.push(event)
   own.length = 0
 }
