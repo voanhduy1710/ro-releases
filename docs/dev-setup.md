@@ -57,7 +57,8 @@ The legacy `--no-update-token` flag remains accepted but is unnecessary. Online 
 Every release/build step prints `[timing] <step> start=<UTC>` and a duration/status line, including failed steps.
 Android uses `CI=1` so Expo preserves Metro's transform cache even though React Native passes `--reset-cache`.
 Prebuild cleans only when native configuration, plugins, icon inputs or the lockfile change; version-only updates
-are applied in place. Gradle uses parallel work and its build cache, retaining the existing arm64-v8a-only output.
+are applied in place. Cache hits explicitly pass `--no-clean`: this Expo version cleans by default when that flag
+is omitted. Gradle uses parallel work and its build cache, retaining the existing arm64-v8a-only output.
 Text inputs in the native cache key normalize Windows line endings, so a checkout/pnpm EOL rewrite cannot cause
 an unnecessary clean. Metro's cache version includes the resolved public Expo config and public build environment:
 Expo's inlined web manifest must refresh when the app version, build date or other public values change.

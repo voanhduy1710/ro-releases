@@ -64,6 +64,8 @@ Android builds fail in long paths because of the Windows 260-character limit. `r
 persistent short-path cache at `C:\rob` for both apps, retaining dependencies/Metro/Gradle outputs and removing
 only copied Android signing inputs immediately after the APK. Never use another session's build folder.
 See `docs/dev-setup.md` for cache ownership, timing, optional exact-SHA green test proof and interrupted-run recovery.
+Measured preparation on code `00336bc`: cold 19m55s, warm 18m21s with full reference tests; artifact audits add
+about 50s each. See `docs/superpowers/plans/2026-12-02-release-speed-results.md` for the measured steps and limits.
 
 ## Hard rules
 

@@ -1,92 +1,140 @@
-# Faster release preparation — 2026-12-02
+# Faster release preparation — measured 2026-12-02 UTC
 
-Branch: `cntt-atino/speed-up-release-publish`. No merge, push, tag or publication is authorized here.
+Local release preparation completed in **19m55s cold** and **18m21s warm**, including typecheck and
+the full reference suite on both runs. Neither run used `--publish` or `--skip-tests-if-green`. Nothing was merged, pushed,
+tagged or published. The branch is `cntt-atino/speed-up-release-publish`; benchmark code is `00336bc`.
 
-## Baseline
+## Measurements
 
-Source: read-only `release022.log`, `release-run.log`, `release-run2.log` under
-`C:/Users/Administrator/orca/workspaces/rAthena/`. The owner's reported complete v0.2.2 run was about 90 minutes.
-The logs lack per-step timestamps, so the unmeasured phases cannot be reconstructed precisely.
+Both commands were `RO_REFERENCE_DIR=C:/rAthena/reference node tools/release/release.mjs 0.2.1`, using the
+default `C:/rob`. `gh release view v0.2.2 -R voanhduy1710/ro-releases` succeeded immediately before each run;
+v0.2.2 was published at 11:16:59 UTC. The already committed 0.2.1 version avoids creating a release/version commit
+or replacing the published 0.2.2 artifacts. No installer or APK was installed on the owner's device.
 
-| Phase | Previous run | New cold | New warm |
+**Cold means a newly created project worktree**, with the machine's existing pnpm store, global Gradle/toolchain
+and global Metro caches retained. Warm reuses that same worktree at the same code SHA and version. A future version,
+public config change or source edit can invalidate Metro; changed native inputs cause a clean prebuild. These are
+local preparation measurements, **excluding publication/upload**. They are not an end-to-end 90-to-20-minute claim.
+
+The previous logs (`release022.log`, `release-run.log`, `release-run2.log` in the parent workspace) lack complete
+per-step timestamps. The owner's roughly 90-minute total included checks/upload. Unavailable split timings are
+left unmeasured. Durations below are seconds; nested phases are labelled and must not be added twice.
+
+| Phase | Previous run (s) | Cold (s) | Warm (s) |
 |---|---:|---:|---:|
-| Typecheck + temporary worktree/input setup | About 19 min, owner observation including install | Pending publication gate | Pending |
-| Worktree pnpm install | 26.8 s (within the combined setup above) | Pending | Pending |
-| Full tests | 321.19 s | Pending | Pending |
-| Gradle assembleRelease (includes Android Metro) | 29 min 3 s | Pending | Pending |
-| Android Metro alone (within Gradle) | 868.020 s, 10,652 modules | Pending | Pending |
-| Web Metro alone | 716.787 s, 10,341 modules | Pending | Pending |
-| Electron/NSIS, artifact checks, upload | No separate duration recorded | Pending; no upload | Pending; no upload |
-| Worktree deletion | Failed every recorded attempt | Persistent cache; signing-only cleanup | Same |
+| Clean-tree check | Unmeasured | 0.170 | 0.068 |
+| Prepare version | Unmeasured | 0.001 | 0.002 |
+| Source art preparation | Unmeasured | 23.062 | 20.382 |
+| Typecheck | Part of roughly 19 min setup | 62.709 | 70.771 |
+| Full reference tests | 321.190 | 254.190 | 324.077 |
+| Worktree/input mirror | Part of roughly 19 min setup | 19.061 | 37.138 |
+| Frozen pnpm install | 26.800 (within setup) | 20.125 | 5.448 |
+| Android art preparation (within APK) | Unmeasured | 24.577 | 37.266 |
+| Android prebuild (within APK) | Unmeasured | 5.527 | 6.144 |
+| Gradle incl. Android Metro (within APK) | 1743 | 560.941 | 339.501 |
+| Android Metro (within Gradle) | 868.020 | 146.546 | 19.493 |
+| APK total | Unmeasured | 593.126 | 386.295 |
+| Remove signing inputs | Unmeasured | 0.006 | 0.003 |
+| Web export (within exe) | Unmeasured | 78.251 | 97.702 |
+| Web Metro (within export) | 716.787 | 15.129 | 25.147 |
+| Web export checks (within exe) | Unmeasured | 0.462 | 0.307 |
+| Electron JS build (within exe) | Unmeasured | 2.141 | 3.061 |
+| NSIS packaging (within exe) | Unmeasured | 139.484 | 152.847 |
+| Exe total | Unmeasured | 220.424 | 254.057 |
+| Final artifact checks | Unmeasured | 1.916 | 2.022 |
+| Release preparation total | Not separated from ~90 min incl. upload | 1195.493 | 1100.650 |
 
-## Changes and direct measurements
+Post-build audit durations are separate from `release-total`:
 
-- Persistent, explicitly owned detached `C:/rob` worktree for both APK and exe. Reuse the exact checked-out SHA,
-  dependencies, Metro and Gradle outputs; reject an unmanaged or dirty folder and lock concurrent users out.
-  Source version edits are restored in the cache after a build. No running build or `C:/ro` is touched.
-- Mirror generated inputs by bytes, remove vanished entries, retain timestamps on equal files. Mirror only the
-  art input directories, excluding screenshots, profiles and benchmark workspaces in `assets-out/`.
-- Keep all existing game art. Old/new asset generation produced the same **8,352 files**, byte for byte and with
-  unchanged timestamps on the second run. Measured old copy **56.242 s**, new copy **23.857 s** on this PC.
-- Root cause in Metro 0.87.1: `getAbsoluteAssetRecord` reads a directory and `buildAssetMap` reparses every sibling
-  for each asset. 5,808 item icons cause about 33.7 million sibling parses per pass. The pinned patch coalesces
-  concurrent directory reads and reuses a bounded directory/platform map while checking fresh names each time.
-  It caches no file contents or hashes and clones arrays before returning metadata.
-- Microbenchmark on **200 actual item PNGs**: original Metro **19.642 s**, patched **0.334 s**. Every metadata field,
-  content hash, file path, scale, dimension and order compared equal. This is a component benchmark, not a claim
-  of an equivalent speedup for the complete release. The regression fails before patching (200 directory reads
-  versus 1); selection, add/remove/rename, byte-edit rehashing and array-isolation checks accompany it.
-- `CI=1` makes this installed Expo ignore React Native's unconditional Android `--reset-cache`. Native prebuild
-  cleans only when config/plugins/icon inputs/dependencies change; version-only bumps update in place.
-- Gradle parallel/build cache enabled, four workers; keep `--no-daemon` and disable configuration caching to
-  avoid retaining signing configuration. Remove global `gradlew --stop` cleanup: the earlier Gradle failure
-  explicitly reported **"Gradle build daemon has been stopped: stop command received"**.
-- Copy only the keystore, signing env and fingerprint into cache `secrets/` immediately before Android and delete
-  them immediately afterwards, including failures. Desktop starts after that cleanup. A hard process kill cannot
-  run JavaScript cleanup: inspect/delete cache `secrets/` before removing a stale exclusive lock.
-- Resolve stale Android keystore paths by filename inside this checkout's `secrets/`. Windows cleanup retries
-  extended paths and falls back to empty-folder `robocopy /MIR /XJ`; legacy temporary cleanup only logs failures.
-- Per-step UTC start time, duration and success/failure lines, including total release, Gradle, web export and NSIS.
-- Opt-in exact-SHA test reuse through `test-green.mjs` and `--skip-tests-if-green`. Default still runs the complete
-  suite; no skip unless the recorded full reference pass is on this exact SHA and that SHA belongs to local main.
-  Typecheck always runs. No selective suite can be recorded through the proof command.
+| Additional check | Cold (s) | Warm (s) |
+|---|---:|---:|
+| APK/desktop/Gradle secret scan | 1.798 | 1.992 |
+| Generated art byte comparison | 15.499 | 16.189 |
+| Extracted installer payload comparison | 30.954 | 29.982 |
+| Extracted payload secret scan | 1.685 | 2.198 |
+| Audit total | 49.936 | 50.361 |
 
-## Parallelism and ABIs
+Production browser/visual checks were manual and overlapped these audits. Cold build start through completion
+of those checks and starting warm was **21m16s**, meeting the roughly 20–25-minute local preparation target with
+those checks included. Upload remains unmeasured. Full-suite and filesystem phases varied with machine load;
+their timing differences are not attributed to test-code changes.
 
-This PC has 8 logical processors and 16 GB RAM; available physical memory during investigation was about 1–3 GB.
-APK/exe remain sequential to avoid overlapping Gradle, two Metro processes and NSIS under this memory pressure.
-Both build in the same persistent cache and asset generation no longer rewrites identical files.
+Cold started **2026-12-02T16:51:40.576Z**, warm **2026-12-02T17:12:56.236Z**. Full step UTC starts and durations are in
+`.release-cache/release-confirmed-cold.log`, `release-confirmed-warm.log` and `timings.json` in this workspace.
+These ignored evidence files remain available locally; the tables here are committed for the reviewer.
 
-The previous build script already requested **only arm64-v8a**. No additional ABI has been dropped: x86, x86_64
-and armeabi-v7a were already absent from the baseline. There is no further ABI size/time saving to claim and no
-new ABI approval requested. Adding support for those devices would be a separate owner decision.
+## What changed
 
-## Cache correctness findings during end-to-end QA
+- An exclusively locked, explicitly owned detached worktree at `C:/rob` checks out the exact source HEAD and
+  retains dependencies, native outputs and caches. It refuses unmanaged, foreign or dirty folders. Generated
+  inputs are mirrored by bytes, pruning removed files and preserving equal-file timestamps. Both apps use it.
+- Asset generation preserves unchanged files. On identical inputs, the original and new copier produced exactly
+  **8,352 files with equal paths/bytes**; the new second copy preserved all mtimes. Component timing was
+  **56.242 → 23.857 s**. Input mirroring excludes screenshots/profiles and custom palettes already excluded by the
+  app copier: **62,185 → 833 palette inputs**, with all shipped art retained.
+- Metro 0.87.1 repeatedly rebuilt directory maps for **5,808 sibling item icons**, roughly 33.7 million sibling
+  parses per pass. The pinned patch shares concurrent directory reads and keeps a bounded directory/platform map,
+  checking fresh directory names and cloning returned arrays. File contents and hashes are never cached here.
+  For **200 actual PNGs**, the component benchmark improved **19.642 → 0.334 s** with every metadata field/hash
+  equal. Selection, add/remove/rename, edited-content hashing and array isolation have regression coverage.
+- `CI=1` lets this pinned Expo preserve Metro transforms despite React Native passing `--reset-cache`.
+  Native input hashes cover config, lockfile, plugins and root icon files, normalizing text EOLs while retaining
+  exact binary hashes. Matching inputs explicitly pass **`expo prebuild --no-clean`**: Expo 58 cleans by default
+  even when `--clean` is omitted. Version-only changes can update native scaffolding in place.
+- Metro cache versions include canonical resolved public Expo config/public environment. A real QA run exposed
+  an old inlined `APP_MANIFEST` version from another cached build. The cache key now invalidates that case, and
+  desktop export rejects a version different from the installer package. APK verification also rejects stale
+  package/version/versionCode or missing launcher icons, in addition to verifying the signing fingerprint.
+- Gradle runs parallel work/build cache with four workers. `--no-daemon` stays and configuration cache is explicitly
+  disabled to avoid serializing signing configuration. Global `gradlew --stop` is removed: an earlier failed build
+  reported “Gradle build daemon has been stopped: stop command received”.
+- Only the keystore, signing env and fingerprint are copied into cache `secrets/`, immediately before Android,
+  and removed immediately afterwards, including failures. The exe starts after removal. Keystore settings resolve
+  by filename inside the current checkout's `secrets/`, recovering stale workspace paths without using old files.
+- Default builds retain the worktree, eliminating repeated deletion. Legacy temporary cleanup retries Node extended
+  paths, then uses empty-directory `robocopy /MIR /XJ` and prunes stale Git worktree registrations. Robocopy gets
+  a normal absolute path: this Windows build rejects its `\\?\` form with ERROR 53. Real diagnostic-worktree
+  removal passed after that fix. Cleanup errors in the legacy path are logged and do not replace a build result.
+- Every phase prints UTC start, elapsed duration and outcome. Tests remain on by default. Opt-in
+  `test-green.mjs`/`--skip-tests-if-green` requires a recorded complete reference pass on this exact SHA, that SHA
+  on local main, and no pending version changes; otherwise the full suite runs. Typecheck always runs. Tests cover
+  missing/stale/malformed/failed/selective proofs, main ancestry and pre-version-bump invalidation.
 
-An early fresh-worktree run at ad4c7c1 completed in 1014.601 s (16m55s), but is **not** an accepted final timing.
-Production browser QA found that Expo's cached `APP_MANIFEST` still said 0.2.2 while the benchmark configuration
-and APK were 0.2.1. A warm attempt also ran prebuild with `--clean`: Git/pnpm changed lockfile LF/CRLF bytes despite
-identical dependency contents. These findings were fixed in 573e673 before repeating the final pair.
+## Decisions and owner approval
 
-Metro cache keys now include canonical resolved public Expo config and public environment, excluding private
-signing environment and checkout-specific `_internal` data. Desktop packaging rejects an embedded web version
-different from its package version. Native input text hashes normalize EOLs while image inputs remain binary.
-69 focused tests pass; a real isolated production-web preflight reproduced the old mismatch, then passed with
-the configured 0.2.1 version after the fix. The preflight used a separate public cache namespace to avoid priming
-the final benchmark's normal transform namespace.
+APK/exe remain sequential. This PC has 8 logical processors and 16 GB RAM; measured available RAM during native
+compilation was about 2.5 GB (earlier readings 1–3 GB). Running two Metro/packaging processes alongside Gradle
+would add pressure. Both now benefit from the same persistent folder and unchanged generated assets.
 
-## Verification and remaining work
+**No new ABI was dropped.** The old build script already requested only **arm64-v8a**, confirmed in the built APK.
+x86, x86_64 and armeabi-v7a were already absent, so no extra ABI size/time saving or approval is claimed.
+Adding support for those devices is a separate owner decision; no ABI approval blocks this change.
 
-- `pnpm install`: 27.2 s, succeeded (805 reused packages, one download).
-- Typecheck: all seven projects passed.
-- Initial complete reference suite: 308 passed files / 4 skipped, 3,321 passed / 40 skipped, 333.34 s. The proof
-  command correctly refused to record a green marker because new work was added during that run; final proof
-  must be rerun after the Metro patch and commits are finished.
-- v0.2.2 was published at 11:16:59 UTC; its release view has succeeded before every real build. Accepted final
-  cold/warm builds on the corrected source remain in progress. No publish, tag, push or owner-app install was run.
-- Diagnostic audits passed: 8,871 APK/desktop/Gradle-state entries have no exact signing passwords/keystore or
-  private token/key patterns; all 8,352 generated art files equal the baseline; all 7,766 installer payload files
-  equal win-unpacked by path and SHA-256; APK signature/version/launcher icon verified. Final audits and cleanup pending.
-- Shared plan is `C:/rAthena/.tasks/ro-idle-release-speed.md`. The supplied task-plan skill defines no
-  `task-sync.mjs` protocol; no such command/report script or configured Agent Ops reporter was found. No Workboard
-  refresh is claimed. Passive Orca task notes record the actual execution milestones.
+## Verification and handoff
+
+- Initial `pnpm install` succeeded in 27.2 s (805 reused packages, one download).
+- **70 focused tests passed** after the final cache/cleanup fixes. Both full builds passed all seven typecheck
+  projects and **3,333 reference tests, 40 skipped**, with `--maxWorkers=4`; no timing budgets, gameplay, save code,
+  test pins or ABI settings were changed.
+- Final native decisions: cold **regenerating**, warm **reusing**. Warm bundle task: **executed, Metro 19.493 s; Gradle 25 tasks executed / 586 up to date**;
+  no Android scaffold deletion. Persisted native hashes matched after packaging.
+- Cold and warm audits each scanned **8,871 APK/desktop/Gradle-state entries**, including exact signing-password
+  and keystore bytes plus private-token/key patterns; no matches, and cache `secrets/` was absent. Extracted NSIS
+  payloads were scanned too. All **8,352 generated art files** and **7,766 installer payload files** matched by
+  path and bytes/SHA-256. Signature/fingerprint, APK metadata/icon, feed version/setup hash checks passed.
+- Production web QA displayed **0.2.1**, hid Debug commands/screens and redirected `/debug/loop` to More.
+  Actual EXE/setup PE icons and generated Android launcher icons visually retained the pink Poring/slime.
+  Only temporary local browser pages/servers were used; the owner's installed app and saves were untouched.
+- Earlier diagnostic timings are not the final pair: one found stale public manifest cache, and another still
+  cleaned native outputs because of Expo's default. The final pair above includes both correctness fixes.
+- Release outputs/extracted installers, owned diagnostic worktrees and this workspace’s three signing copies were removed. The validated C:/rob dependencies/native caches remain; its secrets and release lock are absent. Main-checkout signing inputs are untouched.
+- Main advanced while this work ran. The branch base is `806b5de633132f21c3211fba8cb16cd89d3929e2`;
+  this branch does not modify version files or gameplay/UI relative to that base. Review the branch's own changes
+  against its merge base, then integrate with current main through the planned Claude review. No merge/rebase was run.
+- Shared execution plan: `C:/rAthena/.tasks/ro-idle-release-speed.md`. The installed task-plan skill supplies no
+  `task-sync.mjs`, and no such command/configured reporter or Workboard tool was found. No Workboard sync is claimed;
+  the shared plan and passive Orca execution notes contain the observed milestones.
+
+Remaining: Claude branch review/integration, then the owner's next real release. No upload timing or fresh-device
+installation is claimed. The validated `C:/rob` cache is retained for that release; source/native changes may make
+its next run partially cold.
