@@ -2,13 +2,13 @@
 
 ## 2026-12-03 — Opus review of norvane-idle-research-features, then merge to main (Claude worker)
 
-- Determinism / purity: no random/clock/IO; deterministic roam/queue switches; slicing reproducible; pins unchanged
-- Save v4: new fields optional, old saves load, round-trip tests
-- Rules unchanged: boss cooldowns/fees/loss, equip rules, MoveConfirm, wipe streak (45e9f79 vs owner rule)
-- Performance: 8 h catch-up with roaming/queueing party; normal fast path unchanged
-- Require cycles: none can call undefined at startup
-- UI: 360 px, RO look, no overflow; power hint only
-- Typecheck + tests; bench same-minute vs main; web check 360 px, review-ideas-*.png
+- ✅ Determinism / purity: no random/clock/IO; deterministic roam/queue switches; slicing reproducible; pins unchanged — switches only at encounter boundaries at event time; 8 h one call = 7/32/61/480 slices for roam (kills, minutes), queue, stopped roam, 6 roaming parties; pins pass in full suite
+- ✅ Save v4: new fields optional, old saves load, round-trip tests — validators per feature, old-save and bad-cursor tests
+- ✅ Rules unchanged: boss cooldowns/fees/loss, equip rules, MoveConfirm, wipe streak (45e9f79 vs owner rule) — automation goes through huntBoss/setPartyMap (dead member → town first, fees charged), never leaves a fight; 45e9f79 only keeps the streak (automatic travel is not a player intervention, no fight lost), matches owner rule
+- ✅ Performance: 8 h catch-up with roaming/queueing party; normal fast path unchanged — fixed: a stopped/finished queue or roam kept the party on exact events forever (664 ms vs 53 ms per 8 h); now back to rates (1977c5d). Roam 8 h: 1 party 0.8-1.0 s, 6-member party 0.9 s, 6 roaming parties 2.6 s on PC; app slices 1 min with 8 s budget, no freeze. Also fixed summary fee double count (df96163, e48bf5b)
+- ✅ Require cycles: none can call undefined at startup — all 267 game-core modules import cleanly as standalone entry points; web app loads with no errors
+- ✅ UI: 360 px, RO look, no overflow; power hint only — fixed Stop queue with empty name and Load→Run label (5d1849e). ⚠️ minor: some area labels are raw codes (alde, arug); MVP recommended power ~127k vs party 4.5k (HP weight) for owner tuning
+- ✅ Typecheck + tests; bench same-minute vs main; web check 360 px, review-ideas-*.png — 322 files / 3,386 passed / 40 skipped; bench 8 h advanceByRates main 1,100 ms vs branch 1,049 / 1,015 ms (05:18); 11 screenshots; server stopped
 - If READY: merge to main, push; no tag/release
 
 ## 2026-12-02 — Norvane ideas (Codex worker)

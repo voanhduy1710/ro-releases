@@ -99,3 +99,21 @@ longer listening. Reference art was viewed from `ro-idle-web/`; none was committ
 ## Workboard
 
 The installed task-plan skill defines no task-sync.mjs command. Its report command is not configured; plan retained under C:/rAthena/.tasks as explicitly requested. No successful Workboard refresh claimed.
+
+## Claude review (2026-12-03)
+
+Verdict: ready to merge, with the fixes below.
+
+- `1977c5d` A party whose boss queue or roam had ended (stopped, finished, or fully blocked) still ran on exact events
+  forever because only the field's presence was checked: 8 h catch-up 664 ms instead of 53 ms per party. Exact mode now
+  needs an active queue or roam; slicing stays reproducible (7 / 32 / 61 / 480 slices equal one 8 h call).
+- `df96163` Trip fees paid inside an exact fight step were counted twice in the away summary (in `travelZeny` and in the
+  fight's own zeny change).
+- `e48bf5b` Automatic boss-queue trips now emit `travelStarted` with their Kafra fee, as roam trips do.
+- `5d1849e` Boss queue: Stop works when the name field is empty; saved lists say "Run" because they start at once.
+
+Checks: all 267 game-core modules import as standalone entry points (no require-cycle startup failure); full suite
+322 files / 3,386 passed / 40 skipped; 8 h `advanceByRates` same-minute pair main 1,100 ms, branch 1,049 / 1,015 ms.
+Roaming 8 h catch-up on this PC: one party 0.8-1.0 s, six roaming parties 2.6 s (the app works in 1-minute slices
+within its 8 s budget, so it does not freeze; a slow phone may drop the remainder, which the notice reports).
+Web check at 360 px: `C:/rAthena/assets-out/review-ideas-*.png`.
