@@ -51,9 +51,7 @@ export function catchupBenchState(data: GameData): GameState {
         rules: [{ id: 'p', when: { kind: 'selfHpBelow', percent: 40 }, then: { kind: 'item', itemId: potion.id } }]
       })
       if (member > 0) {
-        const own = `p${n}`
         state = apply(state, data, { kind: 'assignToParty', characterId: id, partyId: leader })
-        state = apply(state, data, { kind: 'disbandParty', partyId: own })
       }
     }
     state = apply(state, data, { kind: 'setPartyMap', partyId: leader, map: CATCHUP_MAPS[party] as string })
