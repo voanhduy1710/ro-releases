@@ -4,7 +4,7 @@
 
 - ✅ Power number: character / party / maps / bosses, hint only; typecheck + 9 focused tests including unchanged save proof; web party 360 px.
 - ✅ Boss queue and saved lists; 9 focused queue/boss UI tests plus 21 existing hunt tests; 360 px saved list and running queue verified.
-- Saved character loadouts and parties with existing MoveConfirm warnings.
+- ✅ Saved character loadouts and parties with existing MoveConfirm warnings; 14 focused tests pass, full typecheck clean; save/equip/apply seen at 360 px.
 - Area map picker and deterministic roam.
 - Offline bank (proposed tuning, disabled) and welcome-back summary.
 - Typecheck, reference tests, bench and 360 px screenshots; local commits only.

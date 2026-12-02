@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { LoadoutsPanel } from './LoadoutsPanel.tsx'
 import { StyleSheet, View } from 'react-native'
 import { shootsAmmo, type Character, type WornSlot } from '@ro-idle/game-core'
 import { useGame } from '../../store/use-game.ts'
@@ -62,6 +63,7 @@ export function EquipmentTab({ character, initialSlot }: { character: Character;
 
   return (
     <>
+      <LoadoutsPanel character={character} />
       <Window title="Equipment">
         <PaperDoll character={character} state={state} data={data} selected={place} onSelect={setSelected} />
         {bowUser ? (

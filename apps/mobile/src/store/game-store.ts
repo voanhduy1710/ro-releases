@@ -23,6 +23,7 @@ export type AwayReport = { awayMs: number; coveredMs: number; done: boolean }
  * `Command`s through `dispatch`; they hold no game rules.
  */
 export interface GameStore {
+  commandNotices?: readonly string[]
   state: GameState
   data: GameData
   /** The newest events of the watched party, oldest first. Other parties report no events at all. */
@@ -105,7 +106,7 @@ export function createGameStore(
       const result = engine.applyCommand(before.state, data, command)
       if (result.error !== null) return result.error
       const watchPartyId = watchedIn(result.state, before.watchPartyId)
-      set({ state: result.state, watchPartyId, ...(watchPartyId !== before.watchPartyId && { feed: [] }) })
+      set({ state: result.state, commandNotices: result.notices ?? [], watchPartyId, ...(watchPartyId !== before.watchPartyId && { feed: [] }) })
       return null
     },
 

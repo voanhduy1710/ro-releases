@@ -12,6 +12,7 @@ import type { BonusSet } from '../equipment/bonus-set.ts'
 import type { Homunculus, Mercenary, MercenaryLoyalty, MercenaryOrder, Pet, TameOrder } from '../companions/types.ts'
 import type { Zone } from '../skills/zones.ts'
 import type { BossList, BossQueue } from '../bosses/queue-types.ts'
+import type { Loadout, SavedParty } from '../presets.ts'
 
 /**
  * The whole game as plain data. The save is exactly this object, so nothing in here may be a class, a Map, a Date
@@ -64,6 +65,7 @@ export type Settings = {
 }
 
 export type Account = {
+  savedParties?: SavedParty[]
   bossLists?: BossList[]
   /** One purse for every character. */
   zeny: number
@@ -107,6 +109,8 @@ export type AutoSellRule = {
 }
 
 export type Character = {
+  loadouts?: Loadout[]
+  currentLoadout?: string
   id: CharacterId
   name: string
   gender: 'Male' | 'Female'

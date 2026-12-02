@@ -1,5 +1,6 @@
 import type { Stat, Stats } from '@ro-idle/game-data'
 import type { BossList } from '../bosses/queue-types.ts'
+import type { PresetCommand } from '../presets.ts'
 import type { BuildPlanPresetId } from '../character/build-plan-presets.ts'
 import type { GameEvent } from '../fight/events.ts'
 import type { CompanionCommand } from '../companions/command-types.ts'
@@ -10,6 +11,7 @@ import type { AutoSellRule, BuildPlan, Character, CharacterId, GameState, ItemIn
  * Later stages add kinds.
  */
 export type Command =
+  | PresetCommand
   | { kind: 'setBossQueue'; partyId: PartyId; list: BossList }
   | { kind: 'saveBossList'; list: BossList }
   | { kind: 'deleteBossList'; name: string }
@@ -363,6 +365,7 @@ export type CommandError =
 
 /** The state after the command, or the very state given when it was refused. */
 export type CommandResult = {
+  notices?: string[]
   state: GameState
   error: CommandError | null
   /** What the command made happen, for the commands that roll dice (refine); left out by the others. */

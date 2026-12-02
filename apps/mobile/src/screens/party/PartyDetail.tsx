@@ -1,4 +1,5 @@
 import { placeOf, partyPower } from '@ro-idle/game-core'
+import { SavedPartiesPanel } from './SavedPartiesPanel.tsx'
 import { PowerHint } from '../../ui/PowerHint.tsx'
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
@@ -118,6 +119,7 @@ export function PartyDetail({ partyId, onBack, onChooseMap }: Props) {
       </Window>
 
       <PartyRestock members={members} />
+      <SavedPartiesPanel partyId={partyId} />
 
       <Window title="Name">
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
