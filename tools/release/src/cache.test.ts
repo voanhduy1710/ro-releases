@@ -1,0 +1,151 @@
+// @ts-nocheck -- release helpers are plain JavaScript.
+import { describe, expect, it } from 'vitest'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { buildInCache } from '../cached-build.mjs'
+import { syncTree, writeChanged } from '../cache-files.mjs'
+import { timed } from '../timing.mjs'
+import { buildEnv } from '../build-android.mjs'
+import { nativeCacheKey } from '../native-cache.mjs'
+
+const slash = (file) => file.replaceAll('\\', '/')
+function fixture({ existing = false, dirty = false, fail = '', cleanupFail = false } = {}) {
+  const calls = []
+  const content = new Map()
+  const folder = path.resolve(os.tmpdir(), 'ro-cache-fake')
+  const root = path.resolve(os.tmpdir(), 'ro-source-fake')
+  const key = (rel) => slash(path.join(folder, rel))
+  const source = (rel) => slash(path.join(root, rel))
+  for (const name of ['assets-out', 'packages/game-data/data']) content.set(source(name), 'input')
+  if (existing) { content.set(slash(folder), 'dir'); content.set(key('.release-cache/owner.json'), '{"common":"COMMON"}') }
+  const deps = {
+    exists: (file) => content.has(slash(file)),
+    readText: (file) => content.get(slash(file)),
+    writeText: (file, text) => content.set(slash(file), text),
+    lock: () => { calls.push('lock'); return () => calls.push('unlock') },
+    log: (line) => calls.push(line),
+    mkdirp: () => {},
+    syncTree: () => calls.push('sync'),
+    copySigning: () => { calls.push('signing'); content.set(key('secrets'), 'secret') },
+    copy: () => calls.push('copy-output'),
+    remove: (file) => { calls.push(`remove:${slash(file)}`); if (cleanupFail && content.has(key('secrets'))) throw Error('cleanup failure'); content.delete(slash(file)) },
+    run: (cmd, args, options) => {
+      const call = [cmd, ...args].join(' ')
+      calls.push(call)
+      if (args.includes('--git-common-dir')) return 'COMMON'
+      if (args.includes('--porcelain')) return dirty ? ' M changed-file' : ''
+      if (args.includes('HEAD')) return 'SHA'
+      if (call.includes('build-android')) {
+        if (fail === 'apk') throw Error('apk failure')
+        content.set(key('apps/mobile/android/app/build/outputs/apk/release/app-release.apk'), 'apk')
+      }
+      if (call.includes('build-desktop')) {
+        expect(content.has(key('secrets'))).toBe(false)
+        if (fail === 'exe') throw Error('exe failure')
+        for (const name of ['RO-Idle-Setup-1.0.0.exe', 'RO-Idle-Setup-1.0.0.exe.blockmap', 'latest.yml']) content.set(key(`apps/desktop/release/${name}`), 'built')
+      }
+      if (fail === 'install' && cmd === 'pnpm') throw Error('install failure')
+      return ''
+    }
+  }
+  return { deps, calls, content, key, run: () => buildInCache({ buildDir: folder, root, outDir: path.join(root, 'out'), version: '1.0.0', node: 'node', files: { 'apps/mobile/app.json': '{}' }, deps }) }
+}
+
+describe('persistent release cache', () => {
+  it('checks out the exact SHA, retains the worktree and removes signing inputs before the exe', () => {
+    const f = fixture({ existing: true })
+    f.run()
+    expect(f.calls).toContain('git checkout --detach SHA')
+    expect(f.calls.some(c => c.includes('worktree remove') || c.includes('--stop'))).toBe(false)
+    expect(f.calls.at(-1)).toBe('unlock')
+    expect(f.calls).toContain('git restore -- apps/mobile/app.json')
+    expect(f.calls.filter(c => c === 'copy-output')).toHaveLength(4)
+  })
+  it.each(['apk', 'exe', 'install'])('removes secrets and releases the lock after %s failure', (fail) => {
+    const f = fixture({ existing: true, fail })
+    expect(f.run).toThrow(`${fail} failure`)
+    expect(f.content.has(f.key('secrets'))).toBe(false)
+    expect(f.calls.at(-1)).toBe('unlock')
+    expect(f.calls.some(c => c.includes('git restore'))).toBe(true)
+  })
+  it('refuses dirty owned caches without overwriting tracked changes', () => {
+    const f = fixture({ existing: true, dirty: true })
+    f.content.set(f.key('secrets'), 'leftover')
+    expect(f.run).toThrow('local changes')
+    expect(f.content.has(f.key('secrets'))).toBe(false)
+    expect(f.calls.some(c => c.includes('checkout') || c.includes('restore') || c === 'sync')).toBe(false)
+    expect(f.calls.at(-1)).toBe('unlock')
+  })
+  it('refuses an unmanaged existing directory without deleting anything in it', () => {
+    const f = fixture({ existing: true })
+    f.content.delete(f.key('.release-cache/owner.json'))
+    expect(f.run).toThrow('not an owned release cache')
+    expect(f.calls.some(c => c.startsWith('remove:'))).toBe(false)
+  })
+  it('fails the build when signing cleanup fails and still unlocks', () => {
+    const f = fixture({ existing: true, cleanupFail: true })
+    expect(f.run).toThrow('cleanup failure')
+    expect(f.calls.at(-1)).toBe('unlock')
+    expect(f.calls.some(c => c.includes('build-desktop'))).toBe(false)
+  })
+  it('sets CI so Expo preserves Metro caches even when Gradle passes --reset-cache', () => {
+    expect(buildEnv([], { CI: '0' }).CI).toBe('1')
+  })
+})
+
+describe('generated input mirror', () => {
+  it('preserves timestamps for equal bytes, updates equal-size edits and removes vanished files', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'ro-inputs-'))
+    try {
+      const from = path.join(dir, 'from'), to = path.join(dir, 'to')
+      mkdirSync(from); mkdirSync(to)
+      writeFileSync(path.join(from, 'a'), 'one')
+      syncTree(from, to)
+      const file = path.join(to, 'a')
+      utimesSync(file, 1, 1)
+      syncTree(from, to)
+      expect(statSync(file).mtimeMs).toBe(1000)
+      writeFileSync(path.join(to, 'stale'), 'remove')
+      writeFileSync(path.join(from, 'a'), 'two')
+      syncTree(from, to)
+      expect(readFileSync(file, 'utf8')).toBe('two')
+      expect(() => statSync(path.join(to, 'stale'))).toThrow()
+      utimesSync(file, 1, 1)
+      expect(writeChanged(file, 'two')).toBe(false)
+      expect(statSync(file).mtimeMs).toBe(1000)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+})
+
+it('prints timing starts and failure durations', () => {
+  const lines = []
+  let clock = 0
+  expect(() => timed('test', () => { throw Error('failed') }, line => lines.push(line), () => clock += 1000)).toThrow('failed')
+  expect(lines[0]).toContain('start=1970-01-01T00:00:01.000Z')
+  expect(lines[1]).toContain('duration=1.000s status=failed')
+})
+
+it('keeps native outputs for version bumps but invalidates changed icons, plugins and dependencies', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'ro-native-key-'))
+  try {
+    for (const rel of ['apps/mobile/plugins', 'apps/mobile/assets']) mkdirSync(path.join(dir, rel), { recursive: true })
+    const config = path.join(dir, 'apps/mobile/app.json')
+    writeFileSync(config, JSON.stringify({ expo: { version: '1.0.0', android: { versionCode: 1 } } }))
+    writeFileSync(path.join(dir, 'pnpm-lock.yaml'), 'dependencies')
+    writeFileSync(path.join(dir, 'apps/mobile/app.config.js'), 'config')
+    writeFileSync(path.join(dir, 'apps/mobile/assets/icon.png'), 'icon')
+    writeFileSync(path.join(dir, 'apps/mobile/plugins/signing.js'), 'plugin')
+    const before = nativeCacheKey(dir)
+    writeFileSync(config, JSON.stringify({ expo: { version: '2.0.0', android: { versionCode: 2 } } }))
+    expect(nativeCacheKey(dir)).toBe(before)
+    writeFileSync(path.join(dir, 'apps/mobile/assets/icon.png'), 'changed')
+    const icon = nativeCacheKey(dir)
+    expect(icon).not.toBe(before)
+    rmSync(path.join(dir, 'apps/mobile/plugins/signing.js'))
+    const plugin = nativeCacheKey(dir)
+    expect(plugin).not.toBe(icon)
+    writeFileSync(path.join(dir, 'pnpm-lock.yaml'), 'new dependency')
+    expect(nativeCacheKey(dir)).not.toBe(plugin)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

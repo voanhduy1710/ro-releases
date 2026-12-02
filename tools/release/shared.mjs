@@ -29,9 +29,9 @@ export function run(command, args = [], options = {}) {
   return result.stdout?.toString().trim() ?? ''
 }
 
-export function signingEnv() {
+export function signingEnv(sourceRoot = root) {
   const env = { ...process.env }
-  const text = readFileSync(signingFile, 'utf8')
+  const text = readFileSync(path.join(sourceRoot, 'secrets/android-signing.env'), 'utf8')
   for (const line of text.split(/\r?\n/)) {
     if (!line.trim() || line.trim().startsWith('#')) continue
     const at = line.indexOf('=')
@@ -42,7 +42,7 @@ export function signingEnv() {
     catch { throw new Error('Invalid quoted value in android-signing.env') }
   }
   if (signingNames.some((name) => typeof env[name] !== 'string' || env[name] === '')) throw new Error('Android signing environment is incomplete')
-  env.ROIDLE_ANDROID_KEYSTORE_PATH = path.resolve(root, env.ROIDLE_ANDROID_KEYSTORE_PATH)
+  env.ROIDLE_ANDROID_KEYSTORE_PATH = path.resolve(sourceRoot, env.ROIDLE_ANDROID_KEYSTORE_PATH)
   return env
 }
 

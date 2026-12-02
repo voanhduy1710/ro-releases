@@ -1,12 +1,14 @@
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
-import { apk, fail, isMainModule, mobile, run, signingEnv, fingerprintFile } from './shared.mjs'
+import { apk, fail, isMainModule, mobile, root, run, signingEnv, fingerprintFile } from './shared.mjs'
 import { verifyFingerprint } from './fingerprint.mjs'
+import { nativeCacheKey } from './native-cache.mjs'
+import { timed } from './timing.mjs'
 
 /** The build's environment from the parsed arguments: only --no-update-token may enable ROIDLE_ALLOW_NO_UPDATE_TOKEN. */
 export function buildEnv(args, base) {
-  const env = { ...base, ROIDLE_REQUIRE_RELEASE: 'true', ROIDLE_ANDROID_REQUIRE_RELEASE_SIGNING: 'true' }
+  const env = { ...base, CI: '1', ROIDLE_REQUIRE_RELEASE: 'true', ROIDLE_ANDROID_REQUIRE_RELEASE_SIGNING: 'true' }
   // Legacy flag retained for callers; nothing reads it: public updates need no token and no build takes one.
   if (args.includes('--no-update-token')) env.ROIDLE_ALLOW_NO_UPDATE_TOKEN = 'true'
   else delete env.ROIDLE_ALLOW_NO_UPDATE_TOKEN // only the flag may enable it, never a stray shell variable
@@ -29,9 +31,15 @@ if (isMainModule(import.meta.url)) try {
     if (!signer) throw new Error('Android SDK build-tools apksigner is unavailable')
     const javaVersion = spawnSync('java', ['-version'], { encoding: 'utf8', env })
     if (javaVersion.status !== 0 || !/version "17(?:\.|\")/.test(javaVersion.stderr ?? '')) throw new Error('JDK 17 is required for the release build')
-    run('pnpm', ['--filter', '@ro-idle/mobile', 'assets:copy'], { env })
-    run('pnpm', ['--filter', '@ro-idle/mobile', 'exec', 'expo', 'prebuild', '--clean', '--platform', 'android', '--no-install'], { env })
-    run(path.join(mobile, 'android', process.platform === 'win32' ? 'gradlew.bat' : 'gradlew'), ['assembleRelease', '--no-daemon', '-PreactNativeArchitectures=arm64-v8a'], { cwd: path.join(mobile, 'android'), env })
+    timed('android-assets', () => run('pnpm', ['--filter', '@ro-idle/mobile', 'assets:copy'], { env }))
+    const marker = path.join(root, '.release-cache/native-key')
+    const key = nativeCacheKey(root)
+    const clean = !existsSync(marker) || readFileSync(marker, 'utf8') !== key || !existsSync(path.join(mobile, 'android/gradlew'))
+    timed('android-prebuild', () => run('pnpm', ['--filter', '@ro-idle/mobile', 'exec', 'expo', 'prebuild', ...(clean ? ['--clean'] : []), '--platform', 'android', '--no-install'], { env }))
+    mkdirSync(path.dirname(marker), { recursive: true })
+    writeFileSync(marker, key)
+    // No persistent signing daemon or configuration cache: credentials stay out of serialized configuration.
+    timed('gradle-assemble', () => run(path.join(mobile, 'android', process.platform === 'win32' ? 'gradlew.bat' : 'gradlew'), ['assembleRelease', '--no-daemon', '--parallel', '--build-cache', '--max-workers=4', '-Dorg.gradle.configuration-cache=false', '-PreactNativeArchitectures=arm64-v8a'], { cwd: path.join(mobile, 'android'), env }))
     if (!existsSync(apk)) throw new Error('Gradle finished without a release APK')
     const certificate = run(signer, ['verify', '--print-certs', apk], { stdio: 'pipe', env })
     verifyFingerprint(expectedFingerprint, certificate)

@@ -114,7 +114,7 @@ describe('three-file version bump', () => {
     deps.files.set(paths.mobilePackage, '{\n  "version": "0.1.0"\n}\n')
     deps.files.set(paths.desktop, '{\n  "version": "0.1.0"\n}\n')
     deps.run = (cmd, args) => { deps.calls.push([cmd, ...args].join(' ')); if (args.some((a) => String(a).endsWith('build-android.mjs'))) throw new Error('stop'); return '' }
-    expect(() => executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro']), root, node, feed, paths, deps })).toThrow('stop')
+    expect(() => executeRelease({ options: parseArgs(['0.2.0', '--temporary-build', '--build-dir', '/ro']), root, node, feed, paths, deps })).toThrow('stop')
     // the worktree got all three bumped files, then a failure restored the originals
     expect(deps.files.get('/ro/apps/mobile/package.json')).toContain('0.2.0')
     expect(deps.files.get('/ro/apps/mobile/app.json')).toContain('"versionCode": 5')
@@ -146,7 +146,7 @@ describe('no update token', () => {
     const read: string[] = []
     const readText = deps.readText
     deps.readText = (p) => { read.push(p); return readText(p) }
-    expect(() => executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro']), root, node, feed, paths, deps })).not.toThrow()
+    expect(() => executeRelease({ options: parseArgs(['0.2.0', '--temporary-build', '--build-dir', '/ro']), root, node, feed, paths, deps })).not.toThrow()
     expect(deps.calls.some(c => c.endsWith('build-android.mjs'))).toBe(true)
     expect(read.filter(p => p.includes('token'))).toEqual([])
   })
@@ -161,16 +161,16 @@ describe('no update token', () => {
       if (cmd === 'git' && args[0] === 'commit') throw new Error('nothing to commit')
       return run(cmd, args)
     }
-    expect(() => executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro']), root, node, feed, paths, deps })).not.toThrow()
+    expect(() => executeRelease({ options: parseArgs(['0.2.0', '--temporary-build', '--build-dir', '/ro']), root, node, feed, paths, deps })).not.toThrow()
     expect(deps.calls.some((c) => c.endsWith('build-android.mjs'))).toBe(true)
     expect(JSON.parse(deps.files.get(paths.mobile)).expo.android.versionCode).toBe(5)
   })
   it('--no-update-token is still accepted and passed to build-android; without it none is passed', () => {
     const without = fakeDeps(); completing(without)
-    executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro', '--no-update-token']), root, node, feed, paths, deps: without })
+    executeRelease({ options: parseArgs(['0.2.0', '--temporary-build', '--build-dir', '/ro', '--no-update-token']), root, node, feed, paths, deps: without })
     expect(without.calls.some((c) => c.endsWith('build-android.mjs --no-update-token'))).toBe(true)
     const plain = fakeDeps(); completing(plain)
-    executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro']), root, node, feed, paths, deps: plain })
+    executeRelease({ options: parseArgs(['0.2.0', '--temporary-build', '--build-dir', '/ro']), root, node, feed, paths, deps: plain })
     expect(plain.calls.some((c) => c.endsWith('build-android.mjs'))).toBe(true)
     expect(plain.calls.some((c) => c.includes('--no-update-token'))).toBe(false)
   })
@@ -178,6 +178,27 @@ describe('no update token', () => {
     const deps = fakeDeps()
     executeRelease({ options: parseArgs(['0.2.0', '--dry-run']), root, node, feed, paths, deps })
     expect(deps.calls.join('\n')).toContain('public updates need no token')
+  })
+  it.each([
+    { flag: false, proof: { sha: 'SHA', command: 'reference-tests-v1', result: 'passed' }, onMain: true, skipped: false },
+    { flag: true, proof: { sha: 'OTHER', command: 'reference-tests-v1', result: 'passed' }, onMain: true, skipped: false },
+    { flag: true, proof: { sha: 'SHA', command: 'reference-tests-v1', result: 'failed' }, onMain: true, skipped: false },
+    { flag: true, proof: { sha: 'SHA', command: 'selective', result: 'passed' }, onMain: true, skipped: false },
+    { flag: true, proof: { sha: 'SHA', command: 'reference-tests-v1', result: 'passed' }, onMain: false, skipped: false },
+    { flag: true, proof: { sha: 'SHA', command: 'reference-tests-v1', result: 'passed' }, onMain: true, skipped: true }
+  ])('only skips proven full tests on the exact main commit: %j', ({ flag, proof, onMain, skipped }) => {
+    const deps = fakeDeps(); completing(deps)
+    deps.files.set('/repo/.release-cache/tests-green.json', JSON.stringify(proof))
+    const run = deps.run
+    deps.run = (cmd, args) => {
+      const result = run(cmd, args)
+      if (args[0] === 'rev-parse' && args[1] === 'HEAD') return 'SHA'
+      if (args[0] === 'merge-base' && !onMain) throw Error('not on main')
+      return result
+    }
+    executeRelease({ options: parseArgs(['0.2.0', '--temporary-build', '--build-dir', '/ro', ...(flag ? ['--skip-tests-if-green'] : [])]), root, node, feed, paths, deps })
+    expect(deps.calls.includes('pnpm test -- --maxWorkers=4')).toBe(!skipped)
+    expect(deps.calls.includes('pnpm typecheck')).toBe(true)
   })
 })
 
@@ -231,8 +252,8 @@ describe('real run with fakes', () => {
         return ''
       }
     })
-    expect(() => executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro']), root, node, feed, paths, deps })).toThrow('build failed')
-    expect(deps.calls).toContain('git -c core.longpaths=true worktree remove --force /ro')
+    expect(() => executeRelease({ options: parseArgs(['0.2.0', '--temporary-build', '--build-dir', '/ro']), root, node, feed, paths, deps })).toThrow('build failed')
+    expect(deps.calls).toContain('git worktree prune')
     expect(deps.calls).toContain('remove /ro')
     expect(deps.calls.some((c) => c.startsWith('git commit'))).toBe(false)
     expect(JSON.parse(deps.files.get(paths.mobile)).expo.version).toBe('0.1.0')
@@ -242,7 +263,7 @@ describe('real run with fakes', () => {
     expect(() => executeRelease({ options: parseArgs(['0.2.0']), root, node, feed, paths, deps: fakeDeps({ run: (c, a) => (a[0] === 'status' ? ' M x' : '') }) })).toThrow('clean')
     const deps = fakeDeps()
     deps.files.set('/ro', 'dir')
-    expect(() => executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro']), root, node, feed, paths, deps })).toThrow('already exists')
+    expect(() => executeRelease({ options: parseArgs(['0.2.0', '--temporary-build', '--build-dir', '/ro']), root, node, feed, paths, deps })).toThrow('already exists')
     const noSecrets = fakeDeps()
     noSecrets.files.delete('/repo/secrets')
     expect(() => buildApkInWorktree({ buildDir: '/ro', root, outDir: '/o', version: '0.2.0', node, files: {}, deps: noSecrets })).toThrow('secrets/')
@@ -259,11 +280,11 @@ describe('real run with fakes', () => {
       }
       return ''
     }
-    executeRelease({ options: parseArgs(['0.2.0', '--build-dir', '/ro']), root, node, feed, paths, deps })
+    executeRelease({ options: parseArgs(['0.2.0', '--temporary-build', '--build-dir', '/ro']), root, node, feed, paths, deps })
     expect(deps.calls.some((c) => c.startsWith('git commit -m Release 0.2.0'))).toBe(true)
     expect(deps.calls.some((c) => c.startsWith('gh '))).toBe(false)
     expect(JSON.parse(deps.files.get(paths.mobile)).expo.android.versionCode).toBe(5)
-    expect(deps.calls).toContain('git -c core.longpaths=true worktree remove --force /ro')
+    expect(deps.calls).toContain('git worktree prune')
   })
 })
 
@@ -273,7 +294,6 @@ describe('cleanup of the temporary worktree', () => {
       run: (cmd, args) => {
         deps.calls.push([cmd, ...args].join(' '))
         if (args.some((a) => String(a).endsWith('build-android.mjs'))) throw new Error('original build error')
-        if (args.includes('worktree') && args.includes('remove')) throw new Error('remove failed')
         return ''
       },
       remove: (p) => { deps.calls.push(`remove ${p}`); if (p === '/ro/secrets') throw new Error('secrets busy') }
@@ -283,16 +303,17 @@ describe('cleanup of the temporary worktree', () => {
     try { buildApkInWorktree({ buildDir: '/ro', root, outDir: '/o', version: '0.2.0', node, files: {}, deps }) } catch (e) { thrown = e }
     expect(thrown.message).toBe('original build error')
     const calls = deps.calls
-    expect(calls.indexOf('remove /ro/secrets')).toBeLessThan(calls.indexOf('git -c core.longpaths=true worktree remove --force /ro'))
+    expect(calls.indexOf('remove /ro/secrets')).toBeLessThan(calls.indexOf('remove /ro'))
     expect(calls).toContain('remove /ro')
     expect(calls).toContain('git worktree prune')
   })
-  it('stops gradle in the worktree when its android folder exists, ignoring failure', () => {
-    const deps = fakeDeps({ run: (cmd, args) => { deps.calls.push([cmd, ...args].join(' ')); if (args[0] === '--stop') throw new Error('no daemon'); return '' } })
+  it('does not stop unrelated Gradle builds and prunes after Node removes the folder', () => {
+    const deps = fakeDeps()
     deps.files.set('/ro/apps/mobile/android', 'dir')
     const errors = cleanupWorktree({ buildDir: '/ro', root, added: true, deps })
-    expect(errors).toHaveLength(1)
-    expect(deps.calls.some((c) => c.includes('--stop'))).toBe(true)
+    expect(errors).toHaveLength(0)
+    expect(deps.calls.some((c) => c.includes('--stop') || c.includes('worktree remove'))).toBe(false)
+    expect(deps.calls.indexOf('remove /ro')).toBeLessThan(deps.calls.indexOf('git worktree prune'))
     expect(deps.calls).toContain('git worktree prune')
   })
   it('runs the cleanup from a termination signal handler only once', () => {
