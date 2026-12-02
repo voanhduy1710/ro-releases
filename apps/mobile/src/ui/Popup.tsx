@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { Modal, StyleSheet, View } from 'react-native'
 import { Button } from './Button.tsx'
 import { Window } from './Window.tsx'
@@ -19,18 +19,28 @@ interface FrameProps {
 
 /** The popup itself, over a dimmed backdrop that fills its parent. `Popup` puts this in a modal; the kit gallery shows it inline. */
 export function PopupFrame({ title, children, buttons = [], variant }: FrameProps) {
+  const [pixelOffset, setPixelOffset] = useState({ x: 0, y: 0 })
+  const frame = useRef<ComponentRef<typeof View>>(null)
   return (
     <View style={styles.scrim}>
-      <Window title={title} {...(variant && { variant })} style={styles.window}>
-        {children}
-        {buttons.length > 0 ? (
-          <View style={styles.buttons}>
-            {buttons.map((button) => (
-              <Button key={button.label} label={button.label} onPress={button.onPress} {...(button.disabled && { disabled: true })} {...(variant && { variant })} style={{ flex: 1 }} />
-            ))}
-          </View>
-        ) : null}
-      </Window>
+      <View
+        ref={frame}
+        // Flex centring can land an odd-height dialog on a half dp. Snap the whole window,
+        // so the title rows stay crisp at DPR 1, 2 and 3 (including in CSS-pixel captures).
+        onLayout={() => frame.current?.measureInWindow((x, y) => setPixelOffset({ x: Math.round(x) - x, y: Math.round(y) - y }))}
+        style={styles.window}
+      >
+        <Window title={title} {...(variant && { variant })} style={{ left: pixelOffset.x, top: pixelOffset.y }}>
+          {children}
+          {buttons.length > 0 ? (
+            <View style={styles.buttons}>
+              {buttons.map((button) => (
+                <Button key={button.label} label={button.label} onPress={button.onPress} {...(button.disabled && { disabled: true })} {...(variant && { variant })} style={{ flex: 1 }} />
+              ))}
+            </View>
+          ) : null}
+        </Window>
+      </View>
     </View>
   )
 }
