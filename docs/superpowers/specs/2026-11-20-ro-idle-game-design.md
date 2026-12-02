@@ -323,8 +323,19 @@ Portrait only. A tab bar at thumb reach: Fight, Party, Character, Storage, More.
 - **Make Your Character:** manual 48-point stat allocation, plus/minus and a live hexagon/table; Create stays
   disabled until every usable point is spent, the name is valid, and the level-30 roster rule allows another character.
   No plan picker; triangular hexagon labels raise stats, with table minus buttons and Reset.
-- **Storage:** the shared storage.
-- **More:** save and load, export / import text, settings (rate multiplier), updates.
+- **Storage:** the shared storage, shop, Refine and card slotting. Owner 2026-12-02: compact RO windows;
+  Usable / Equipment (Weapon, Armor) / Ammo / Pets / Misc / Premium, no All tab and no shop card sales.
+  Plain unworn copies share a visual stack while their equipment ids remain distinct. Select quantities or many
+  item types for one confirmed sale; worn gear is never sold and refined/carded gear needs the extra tick.
+  Stack transfers to a character are atomic and obey the existing carry restrictions and weight limit.
+- **Items:** another view of the account's shared inventory, opened from Storage. Owner 2026-12-02:
+  Usable / Weapon / Armor / Card / Premium / Misc, with the same quantities and multi-select. This adds no second
+  inventory to the save. Equipment stays shared and is equipped from Character.
+- **More:** Settings: version/build date, existing updater, Connect (RO LogOn), local save/load/export/backups,
+  online save/load with explicit conflicts, read-only server rates, working display preferences, draft legal/terms/
+  privacy pages and repository release notes. Owner 2026-12-02: boss hunts open from Fight, Refine/Cards from
+  Storage; Debug and its routes exist only in development. No audio sliders until audio is implemented and approved.
+  Display preferences are device-local and outside the game save; save remains v4.
   Owner 2026-12-01: remove About, including its dead code.
 
 The look uses RO's real window art. The sketch in the conversation showed layout only; the owner asked for a better
