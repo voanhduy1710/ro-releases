@@ -2,6 +2,7 @@ import { memo } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { ItemIcon } from '../../ui/ItemIcon.tsx'
 import { Text } from '../../ui/Text.tsx'
+import { Button } from '../../ui/Button.tsx'
 import { colors } from '../../ui/theme.ts'
 
 /** Every row of the list is this high, so the list can jump to any place without measuring (`getItemLayout`). */
@@ -16,12 +17,14 @@ interface Props {
   right: string
   /** Called with `rowKey` when the row is tapped. */
   onPress: (key: string) => void
+  onQuantity?: ((key: string) => void) | undefined
 }
 
 /** One row of the Items or Shop list: icon, name, a line of facts and a number. Tapping it opens the item. */
-export const StorageRowItem = memo(function StorageRowItem({ rowKey, itemId, name, subtitle, right, onPress }: Props) {
+export const StorageRowItem = memo(function StorageRowItem({ rowKey, itemId, name, subtitle, right, onPress, onQuantity }: Props) {
   return (
-    <Pressable onPress={() => onPress(rowKey)} accessibilityRole="button" style={styles.row}>
+    <View style={styles.row}>
+    <Pressable onPress={() => onPress(rowKey)} accessibilityRole="button" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 }}>
       <ItemIcon itemId={itemId} name={name} />
       <View style={styles.text}>
         <Text kind="heading" numberOfLines={1}>
@@ -33,6 +36,8 @@ export const StorageRowItem = memo(function StorageRowItem({ rowKey, itemId, nam
       </View>
       <Text kind="number">{right}</Text>
     </Pressable>
+    {onQuantity ? <Button label="Qty" minWidth={44} onPress={() => onQuantity(rowKey)} testID={`quantity-${rowKey}`} /> : null}
+    </View>
   )
 })
 

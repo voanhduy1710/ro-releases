@@ -29,6 +29,16 @@ const all = [jellopy, fluff, card, knife, refined, carded, worn, unsold]
 const keys = (rows: StorageRow[]) => new Set(rows.map((one) => one.key))
 
 describe('bulk sell plan', () => {
+  it('uses chosen partial quantities and never expands them when a stack grows', () => {
+    const selected = new Set([jellopy.key, fluff.key])
+    const quantities = { [jellopy.key]: 10, [fluff.key]: 2 }
+    const plan = sellPlan([jellopy, fluff], selected, false, quantities)
+    expect(plan.stacks).toEqual([{ itemId: 909, amount: 10 }, { itemId: 914, amount: 2 }])
+    expect(plan.items).toBe(12)
+    expect(plan.zeny).toBe(38)
+    expect(sellPlan([{ ...jellopy, amount: 1000 }, fluff], selected, false, quantities)).toEqual(plan)
+    expect(sellPlan([jellopy], selected, false, { [jellopy.key]: -1 }).items).toBe(0)
+  })
   it('adds up stacks and plain pieces; keeps worn, refined/carded (without the tick) and unbought', () => {
     const plan = sellPlan(all, keys(all), false)
     expect(plan.stacks).toEqual([{ itemId: 909, amount: 150 }, { itemId: 914, amount: 20 }, { itemId: 4001, amount: 1 }])

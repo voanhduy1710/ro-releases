@@ -31,7 +31,7 @@ export interface SellPlan {
 }
 
 /** What a sale of the `selected` rows would sell and pay. Rows that cannot be sold are counted, not sold. */
-export function sellPlan(rows: readonly StorageRow[], selected: ReadonlySet<string>, refinedOrCarded: boolean): SellPlan {
+export function sellPlan(rows: readonly StorageRow[], selected: ReadonlySet<string>, refinedOrCarded: boolean, quantities: Readonly<Record<string, number>> = {}): SellPlan {
   const plan: SellPlan = { stacks: [], pieceIds: [], items: 0, zeny: 0, skipped: { worn: 0, notBought: 0, special: 0 } }
   for (const row of rows) {
     if (!selected.has(row.key)) continue
@@ -40,10 +40,13 @@ export function sellPlan(rows: readonly StorageRow[], selected: ReadonlySet<stri
       plan.skipped[block] += 1
       continue
     }
-    if (row.pieceId === undefined) plan.stacks.push({ itemId: row.itemId, amount: row.amount })
+    const requested = quantities[row.key] ?? row.amount
+    const amount = Number.isSafeInteger(requested) && requested > 0 ? Math.min(requested, row.amount) : 0
+    if (amount === 0) continue
+    if (row.pieceId === undefined) plan.stacks.push({ itemId: row.itemId, amount })
     else plan.pieceIds.push(row.pieceId)
-    plan.items += row.amount
-    plan.zeny += row.sellEach * row.amount
+    plan.items += amount
+    plan.zeny += row.sellEach * amount
   }
   return plan
 }

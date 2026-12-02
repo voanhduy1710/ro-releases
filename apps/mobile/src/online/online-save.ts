@@ -118,12 +118,12 @@ export interface OnlineSave {
   status: StoreApi<OnlineStatus>
   /** Reads the session kept on this device; then, if signed in, looks at the online save (`checkOnStart`). */
   init(): Promise<void>
-  signIn(email: string, password: string): Promise<Done>
+  signIn(email: string, password: string, keep?: boolean): Promise<Done>
   /**
    * Makes an account and signs in with it. With no online save yet, this device's game is uploaded at once; an
    * existing one is never replaced without asking (the same checks as signing in).
    */
-  signUp(email: string, password: string): Promise<Done & { confirmEmail?: boolean }>
+  signUp(email: string, password: string, keep?: boolean): Promise<Done & { confirmEmail?: boolean }>
   signOut(): Promise<void>
   /**
    * "Save online". Uploads over the revision this device descends from, or over `force.overwriteRevision` once
@@ -361,9 +361,10 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
       if (session !== null) await inTurn(check)
     },
 
-    signIn: (email, password) =>
+    signIn: (email, password, keep = true) =>
       busy('signingIn', async (): Promise<Done> => {
         if (backend === null) return { ok: false, message: NOT_SET_UP }
+        await backend.setRememberSession?.(keep)
         const result = await backend.signIn(email.trim(), password)
         if (!result.ok) {
           const message = result.error.kind === 'wrongLogin' ? 'Wrong email or password.' : `Could not sign in: ${reasonOf(result.error)}.`
@@ -376,9 +377,10 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
         return { ok: true }
       }),
 
-    signUp: (email, password) =>
+    signUp: (email, password, keep = true) =>
       busy('signingUp', async (): Promise<Done & { confirmEmail?: boolean }> => {
         if (backend === null) return { ok: false, message: NOT_SET_UP }
+        await backend.setRememberSession?.(keep)
         const result = await backend.signUp(email.trim(), password)
         if (!result.ok) {
           const message = result.error.kind === 'refused' ? result.error.message : `Could not make the account: ${reasonOf(result.error)}.`

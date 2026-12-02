@@ -2,7 +2,7 @@ import type { GameState } from '@ro-idle/game-core'
 import type { StoreApi } from 'zustand/vanilla'
 import { elapsedSince } from '../store/elapsed.ts'
 import { createSaver, type SaveResult } from './autosave.ts'
-import type { OnlineLink } from './envelope.ts'
+import { readEnvelope, type OnlineLink } from './envelope.ts'
 import { importSave } from './export-import.ts'
 import { SAVE_FILES, UNLOADABLE_SAVE, createSaveFile, type PassedOver } from './save-file.ts'
 import type { SaveStatus } from './save-status.ts'
@@ -47,6 +47,8 @@ export interface LocalSave {
   importSaveText(text: string): Promise<Done>
   /** Brings back the game the last import replaced (and keeps the imported one in its place, to undo again). */
   undoImport(): Promise<Done>
+  /** Newest usable backup, without changing any files. Loading uses the safe import path. */
+  backupText(): Promise<string | null>
   /** While the start is blocked: the newest save file as it lies on the device, for the player to copy. */
   blockedSaveText(): Promise<string | null>
   /**
@@ -197,6 +199,18 @@ export function createLocalSave(deps: LocalSaveDeps): LocalSave {
       if (kept.kind === 'notNow') return { ok: false, message: kept.why }
       if (kept.kind === 'failed') return { ok: false, message: 'Your current game could not be saved first, so nothing was changed.' }
       return replaceGame(before, 'The earlier game could not be written to this device, so nothing was changed.')
+    },
+
+    async backupText() {
+      let newest: { at: number; save: string } | null = null
+      for (const name of [SAVE_FILES.beforeImport, SAVE_FILES.beforeOnlineLoad, SAVE_FILES.previous, ...SAVE_FILES.backups]) {
+        const text = await deps.storage.read(name).catch(() => null)
+        if (text === null) continue
+        const read = readEnvelope(text)
+        if ('problem' in read) continue
+        if ((newest === null || read.envelope.savedAtWallMs > newest.at) && importSave(read.envelope.save).ok) newest = { at: read.envelope.savedAtWallMs, save: read.envelope.save }
+      }
+      return newest?.save ?? null
     },
 
     blockedSaveText: () => file.rawText(),

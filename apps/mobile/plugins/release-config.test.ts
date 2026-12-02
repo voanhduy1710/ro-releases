@@ -6,7 +6,7 @@ describe('release configuration', () => {
   it('points native builds at the public feed, retaining other extras and adding no credential', () => {
     const { configureApp } = require('../app.config.js')
     const config = configureApp({ extra: { existing: 1 } }, { env: {} })
-    expect(config.extra).toEqual({ existing: 1, updateOwner: 'voanhduy1710', updateRepo: 'ro-releases' })
+    expect(config.extra).toEqual({ existing: 1, buildDate: new Date().toISOString().slice(0, 10), updateOwner: 'voanhduy1710', updateRepo: 'ro-releases' })
   })
   it('allows a release build without any token', () => {
     const { configureApp } = require('../app.config.js')

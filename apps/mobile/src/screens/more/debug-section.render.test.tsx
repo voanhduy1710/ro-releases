@@ -48,7 +48,7 @@ describe('More: debug section', () => {
     expect(runtime.commands).toEqual([{ kind: 'setDebug', on: true }])
   })
 
-  it('release build: hides the switch even when the saved debug setting is on, keeps the Debug screens row', () => {
+  it('release build: hides the whole section even when the saved debug setting is on', () => {
     runtime.dev = false
     runtime.store!.getState().dispatch({ kind: 'setDebug', on: true })
     expect(runtime.store!.getState().state.settings.debug).toBe(true)
@@ -56,8 +56,9 @@ describe('More: debug section', () => {
     render(<DebugSection />)
     expect(screen.queryByRole('switch')).toBeNull()
     expect(screen.queryByText(/give items/)).toBeNull()
-    fireEvent.click(screen.getByText('Debug screens'))
-    expect(runtime.routes).toEqual(['/debug'])
+    expect(screen.queryByText('Debug screens')).toBeNull()
+    expect(screen.queryByText('Debug')).toBeNull()
+    expect(runtime.routes).toEqual([])
     expect(runtime.commands).toEqual([])
   })
 })

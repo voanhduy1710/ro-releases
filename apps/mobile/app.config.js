@@ -4,6 +4,7 @@ function configureApp(config, { env }) {
     ...config,
     extra: {
       ...config.extra,
+      buildDate: env.ROIDLE_BUILD_DATE || new Date().toISOString().slice(0, 10),
       updateOwner: env.ROIDLE_UPDATE_OWNER || 'voanhduy1710',
       updateRepo: env.ROIDLE_UPDATE_REPO || 'ro-releases'
     }

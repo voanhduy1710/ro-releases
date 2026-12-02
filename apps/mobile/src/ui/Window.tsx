@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
-import { ArtImage, useBoxSize } from './art.tsx'
-import { NineSliceArt, ThreeSliceArt, trio } from './FrameArt.tsx'
+import { useBoxSize } from './art.tsx'
+import { NineSliceArt } from './FrameArt.tsx'
 import { useLook } from './look.tsx'
 import { Text } from './Text.tsx'
+import { TitleBar } from './TitleBar.tsx'
 import { colors, minTouch, type Look } from './theme.ts'
 
 /** Height of the art title bar (the client's 17 px bar at 2×). */
@@ -22,7 +23,7 @@ interface Props {
   contentStyle?: StyleProp<ViewStyle>
 }
 
-/** A panel with an optional title bar: the client's nine-slice window in look A, a flat rounded panel in look B. */
+/** Client frame in look A, compact drawn frame in B; both use the owner's RO title-bar fill. */
 export function Window({ variant, ...rest }: Props) {
   return useLook(variant) === 'a' ? <ArtWindow {...rest} /> : <FlatWindow {...rest} />
 }
@@ -34,18 +35,10 @@ function ArtWindow({ title, onClose, children, style, contentStyle }: Inner) {
   return (
     <View style={[styles.window, style]} onLayout={onLayout}>
       {size ? <NineSliceArt width={size.width} height={size.height} /> : null}
-      {title !== undefined && size ? (
-        <View style={styles.titleBar}>
-          <ThreeSliceArt pieces={trio('titlebar_')} width={size.width} height={titleHeight} scale={2} />
-          <Text kind="title" style={{ color: colors.navy, marginLeft: 12, flex: 1 }} numberOfLines={1}>
-            {title}
-          </Text>
-          {onClose ? <ClosePress onClose={onClose} look="a" /> : null}
-        </View>
-      ) : null}
+      {title !== undefined ? <View style={[styles.titleBar, onClose !== undefined && { height: minTouch }]}><View style={{ flex: 1 }}><TitleBar title={title}>{onClose ? <ClosePress onClose={onClose} /> : null}</TitleBar></View></View> : null}
       <View
         style={[
-          { paddingHorizontal: frameBorder + 2, paddingBottom: frameBorder, paddingTop: title !== undefined ? titleHeight + 8 : frameBorder + 2 },
+          { paddingHorizontal: frameBorder + 2, paddingBottom: frameBorder, paddingTop: title !== undefined ? (onClose ? minTouch : titleHeight) + 8 : frameBorder + 2 },
           contentStyle
         ]}
       >
@@ -58,23 +51,16 @@ function ArtWindow({ title, onClose, children, style, contentStyle }: Inner) {
 function FlatWindow({ title, onClose, children, style, contentStyle }: Inner) {
   return (
     <View style={[styles.window, styles.flat, style]}>
-      {title !== undefined ? (
-        <View style={styles.flatTitle}>
-          <Text kind="title" style={{ color: colors.navy, flex: 1 }} numberOfLines={1}>
-            {title}
-          </Text>
-          {onClose ? <ClosePress onClose={onClose} look="b" /> : null}
-        </View>
-      ) : null}
+      {title !== undefined ? <TitleBar title={title}>{onClose ? <ClosePress onClose={onClose} /> : null}</TitleBar> : null}
       <View style={[{ padding: 10 }, contentStyle]}>{children}</View>
     </View>
   )
 }
 
-function ClosePress({ onClose, look }: { onClose: () => void; look: Look }) {
+function ClosePress({ onClose }: { onClose: () => void }) {
   return (
     <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={styles.close}>
-      {look === 'a' ? <ArtImage name="sys_close_a" scale={2} /> : <Text kind="heading">x</Text>}
+      <View style={{ borderRadius: 8, borderWidth: 1, borderColor: '#4f6998', backgroundColor: '#c1d5f0', width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}><Text kind="small">×</Text></View>
     </Pressable>
   )
 }
@@ -83,14 +69,5 @@ const styles = StyleSheet.create({
   window: { position: 'relative' },
   titleBar: { position: 'absolute', left: 0, top: 0, right: 0, height: titleHeight, flexDirection: 'row', alignItems: 'center' },
   close: { width: minTouch, height: minTouch, alignItems: 'center', justifyContent: 'center', marginRight: 4 },
-  flat: { backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelBorder, borderRadius: 10, overflow: 'hidden' },
-  flatTitle: {
-    height: 36,
-    paddingLeft: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.titleFlat,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.titleLine
-  }
+  flat: { backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelBorder, borderRadius: 3, overflow: 'hidden' },
 })

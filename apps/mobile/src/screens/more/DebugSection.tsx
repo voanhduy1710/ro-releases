@@ -8,13 +8,13 @@ import { Window } from '../../ui/Window.tsx'
 import { colors } from '../../ui/theme.ts'
 
 /**
- * The row that opens the Debug screens (always shown, release builds too), and, in development builds only, the
- * switch for the debug commands (set level, give items). Release builds hide the switch (owner decision L15).
+ * Developer-only commands and diagnostics. Release builds return no UI, even with debug in an old save.
  */
 export function DebugSection() {
   const router = useRouter()
   const dev = isDevBuild()
   const on = useGame((store) => store.state.settings.debug)
+  if (!dev) return null
   return (
     <Window title="Debug">
       {dev ? (

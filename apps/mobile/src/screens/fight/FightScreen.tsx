@@ -1,4 +1,6 @@
 import { View } from 'react-native'
+import { useRouter } from 'expo-router'
+import { Button } from '../../ui/Button.tsx'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useWatchedParty } from '../../store/use-game.ts'
 import { useBoxSize } from '../../ui/art.tsx'
@@ -20,6 +22,7 @@ import { useScene } from './use-scene.ts'
  * watched party and the event feed; it decides nothing about the fight. Look A (the client's windows).
  */
 export function FightScreen() {
+  const router = useRouter()
   const party = useWatchedParty()
   const insets = useSafeAreaInsets()
   const { size, onLayout } = useBoxSize()
@@ -32,6 +35,7 @@ export function FightScreen() {
         <>
           <PartySwitcher />
           <FightHeader party={party} />
+          <View style={{ paddingHorizontal: 6 }}><Button label="MVP boss hunts" onPress={() => router.push('/bosses')} testID="fight-bosses" /></View>
           <ActivityBanner partyId={party.id} />
           <View style={{ height: 6 }} />
           {size === null ? null : <FightScene party={party} width={size.width} scene={scene} wakes={wakes} drop={drop} />}

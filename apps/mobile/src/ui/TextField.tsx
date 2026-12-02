@@ -2,6 +2,7 @@ import { StyleSheet, TextInput } from 'react-native'
 import { colors, minTouch } from './theme.ts'
 
 interface Props {
+  compact?: boolean
   value: string
   onChangeText: (text: string) => void
   placeholder?: string
@@ -15,12 +16,12 @@ interface Props {
 }
 
 /** A one-line box to type in: white, with the kit's border, at least 44 px high. It never limits the length itself. */
-export function TextField({ value, onChangeText, placeholder, invalid = false, onSubmitEditing, accessibilityLabel, testID, kind = 'text' }: Props) {
+export function TextField({ compact = false, value, onChangeText, placeholder, invalid = false, onSubmitEditing, accessibilityLabel, testID, kind = 'text' }: Props) {
   return (
     <TextInput
       testID={testID}
       accessibilityLabel={accessibilityLabel}
-      style={[styles.field, invalid && { borderColor: colors.bad }]}
+      style={[styles.field, compact && { minHeight: 32, height: 32, paddingHorizontal: 6, borderWidth: 1, fontSize: 13 }, invalid && { borderColor: colors.bad }]}
       value={value}
       onChangeText={onChangeText}
       {...(placeholder !== undefined && { placeholder })}

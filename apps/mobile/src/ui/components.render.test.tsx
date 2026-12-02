@@ -162,6 +162,7 @@ describe('rendered screens dispatch to the real store', () => {
     const pieces = Object.fromEntries(Array.from({ length: 50_000 }, (_, n) => [`p${n}`, { id: `p${n}`, itemId: 1201, refine: 0, cards: [] }]))
     runtime.store!.getState().replaceState({ ...before, account: { ...before.account, storage: { stacks: {}, pieces } } })
     render(<StorageScreen />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Equipment' }))
     const rows = screen.getAllByRole('button').filter((button) => button.textContent?.includes('Knife'))
     expect(rows.length).toBeGreaterThan(0)
     expect(rows.length).toBeLessThan(40)

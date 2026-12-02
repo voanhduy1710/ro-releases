@@ -70,6 +70,20 @@ async function playing(fake?: FakeStorage) {
 }
 
 describe('the start of the app', () => {
+  it('offers a valid backup, safely loads it and preserves the replaced game for undo', async () => {
+    const run = await playing()
+    expect(await run.save.backupText()).toBeNull()
+    await run.save.saveNow()
+    run.wait(60_000)
+    run.store.getState().replaceState({ ...run.state(), account: { ...run.state().account, zeny: 1234 } })
+    await run.save.saveNow()
+    const backup = await run.save.backupText()
+    expect(backup).not.toBeNull()
+    expect(await run.save.importSaveText(backup!)).toEqual({ ok: true })
+    expect(run.state().account.zeny).toBe(0)
+    expect(await run.save.undoImport()).toEqual({ ok: true })
+    expect(run.state().account.zeny).toBe(1234)
+  })
   it('with no save: a new game, ready to be saved', async () => {
     const run = app()
     const before = run.state()

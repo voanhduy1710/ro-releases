@@ -5,6 +5,7 @@ import { DamageNumber } from '../../render/DamageNumber.tsx'
 import { SpriteCanvas, type SpriteSpec, spriteNowMs } from '../../render/SpriteCanvas.tsx'
 import { useGame } from '../../store/use-game.ts'
 import { Gauge } from '../../ui/Gauge.tsx'
+import { useVisualPreferences } from '../../ui/preferences.ts'
 import { Background } from './Background.tsx'
 import { fightLayout } from './fight-layout.ts'
 import { MEMBER_HEIGHT, SCENE_HEIGHT, SPRITE_SCALE, backgroundFor, monsterHeight } from './scene-layout.ts'
@@ -42,6 +43,7 @@ interface Props {
 }
 
 export function FightScene({ party, width, scene, wakes, drop }: Props) {
+  const visuals = useVisualPreferences()
   const data = useGame((store) => store.data)
   const appearances = useAppearances(party.members)
   const inTown = party.activity.kind === 'restocking' || party.activity.kind === 'held'
@@ -114,16 +116,16 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
   return (
     <View style={[styles.scene, { width, height: SCENE_HEIGHT, backgroundColor: backgroundFor(party.location, inTown) }]}>
       <Background map={party.location} width={width} height={SCENE_HEIGHT} />
-      <SpriteCanvas width={width} height={SCENE_HEIGHT} sprites={view.sprites}>
+      <SpriteCanvas width={width} height={SCENE_HEIGHT} sprites={visuals.reduceAnimations ? view.sprites.map((sprite) => ({ ...sprite, frame: 0 })) : view.sprites}>
         {view.bars.map((bar) => (
           <View key={bar.key} style={[styles.bar, { left: bar.x - BAR_WIDTH / 2, top: bar.y }]}>
             <Gauge kind="hp" size="mini" value={bar.hp} max={bar.max} />
           </View>
         ))}
-        {scene.numbers.map((number) => {
+        {visuals.damageNumbers && !visuals.reduceAnimations ? scene.numbers.map((number) => {
           const spot = numberSpot(number.targetId, number.id)
           return spot === null ? null : <DamageNumber key={number.id} kind={number.kind} value={number.value} x={spot.x} y={spot.y} onDone={() => drop(number.id)} />
-        })}
+        }) : null}
       </SpriteCanvas>
     </View>
   )

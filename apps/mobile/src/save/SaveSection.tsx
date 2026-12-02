@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { Button } from '../ui/Button.tsx'
 import { Text } from '../ui/Text.tsx'
 import { Window } from '../ui/Window.tsx'
+import { Popup } from '../ui/Popup.tsx'
 import { localSave, saveNow, useSaveStatus } from './app-save.ts'
 import { ExportDialog } from './ExportDialog.tsx'
 import { ImportDialog } from './ImportDialog.tsx'
@@ -21,6 +22,13 @@ export function SaveSection() {
   const [busy, setBusy] = useState(false)
   const [exported, setExported] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
+  const [backup, setBackup] = useState<string | null>(null)
+  const [loadBackup, setLoadBackup] = useState<string | null>(null)
+  useEffect(() => {
+    let alive = true
+    void localSave.backupText().then((text) => { if (alive) setBackup(text) })
+    return () => { alive = false }
+  }, [lastSavedAt, canUndoImport])
 
   /** Runs one button's action with the buttons off, then shows what came of it. */
   const run = async (action: () => Promise<Note | null>): Promise<void> => {
@@ -59,11 +67,12 @@ export function SaveSection() {
         </View>
         {problem !== null ? <Text tone="bad">{problem}</Text> : null}
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button label="Save now" onPress={() => void save()} disabled={busy} style={{ flex: 1 }} testID="save-now" />
+          <Button label="Save" onPress={() => void save()} disabled={busy} style={{ flex: 1 }} testID="save-now" />
           <Button label="Export" onPress={() => void exportSave()} disabled={busy} style={{ flex: 1 }} testID="save-export" />
-          <Button label="Import" onPress={() => setImporting(true)} disabled={busy} style={{ flex: 1 }} testID="save-import" />
+          <Button label="Load" onPress={() => setImporting(true)} disabled={busy} style={{ flex: 1 }} testID="save-import" />
         </View>
         {canUndoImport ? <Button label="Undo the last import" onPress={() => void undoImport()} disabled={busy} testID="save-undo-import" /> : null}
+        {backup !== null ? <Button label="Load Backup" onPress={() => setLoadBackup(backup)} disabled={busy} testID="load-backup" /> : null}
         {note !== null ? (
           <View testID="save-note">
             <Text tone={note.tone}>{note.text}</Text>
@@ -71,6 +80,16 @@ export function SaveSection() {
         ) : null}
       </View>
       <ExportDialog text={exported} onClose={() => setExported(null)} />
+      <Popup visible={loadBackup !== null} title="Load Backup?" onRequestClose={() => setLoadBackup(null)} buttons={[
+        { label: 'Cancel', onPress: () => setLoadBackup(null) },
+        { label: 'Load', disabled: busy || loadBackup === null, onPress: () => {
+          setLoadBackup(null)
+          if (loadBackup !== null) void run(async () => {
+            const result = await localSave.importSaveText(loadBackup)
+            return result.ok ? { text: 'Backup loaded. The game it replaced is kept for undo.', tone: 'good' } : { text: result.message, tone: 'bad' }
+          })
+        } }
+      ]}><Text>This replaces the running game with a local backup. Your current game is saved first and kept for undo.</Text></Popup>
       <ImportDialog
         visible={importing}
         onClose={(imported) => {
