@@ -8,6 +8,8 @@ import { syncTree, writeChanged } from '../cache-files.mjs'
 import { timed } from '../timing.mjs'
 import { buildEnv } from '../build-android.mjs'
 import { nativeCacheKey } from '../native-cache.mjs'
+import { signingEnv } from '../shared.mjs'
+import { removeTree } from '../remove-tree.mjs'
 
 const slash = (file) => file.replaceAll('\\', '/')
 function fixture({ existing = false, dirty = false, fail = '', cleanupFail = false } = {}) {
@@ -148,4 +150,27 @@ it('keeps native outputs for version bumps but invalidates changed icons, plugin
     writeFileSync(path.join(dir, 'pnpm-lock.yaml'), 'new dependency')
     expect(nativeCacheKey(dir)).not.toBe(plugin)
   } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+it('resolves a stale absolute keystore setting to this checkout secrets folder', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'ro-signing-env-'))
+  try {
+    mkdirSync(path.join(dir, 'secrets'))
+    writeFileSync(path.join(dir, 'secrets/android-signing.env'), [
+      'ROIDLE_ANDROID_KEYSTORE_PATH="C:/deleted/workspace/secrets/release.keystore"',
+      'ROIDLE_ANDROID_KEYSTORE_PASSWORD=test-placeholder',
+      'ROIDLE_ANDROID_KEY_ALIAS=test-placeholder',
+      'ROIDLE_ANDROID_KEY_PASSWORD=test-placeholder'
+    ].join('\n'))
+    expect(signingEnv(dir).ROIDLE_ANDROID_KEYSTORE_PATH).toBe(path.join(dir, 'secrets/release.keystore'))
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+it('removes generated trees longer than the Windows path limit', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'ro-long-cleanup-'))
+  const nested = path.join(dir, ...Array.from({ length: 9 }, (_, i) => `dependency-${i}-${'x'.repeat(30)}`))
+  mkdirSync(path.toNamespacedPath(nested), { recursive: true })
+  writeFileSync(path.toNamespacedPath(path.join(nested, 'file')), 'generated')
+  removeTree(dir)
+  expect(() => statSync(dir)).toThrow()
 })

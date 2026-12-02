@@ -79,6 +79,10 @@ and delete `<build-dir>/secrets/` before unlocking. Never reuse an arbitrary exi
 For an isolated disposable build, use `--temporary-build --build-dir C:\rob-once`; its cleanup removes the folder
 with Node (which supports long paths), then prunes its Git registration. To measure cold versus warm, use a new
 cache path and repeat the same command. Local build outputs are not published without `--publish`.
+Windows removal uses extended paths and retries, with an empty-folder `robocopy /MIR /XJ` fallback for stubborn
+dependency trees. Temporary-worktree cleanup errors are logged without replacing a build result; signing-input
+cleanup in the persistent cache must succeed before desktop packaging continues. A stale keystore path in the
+local env file is resolved by filename inside this checkout's `secrets/` at runtime.
 
 ## Release preparation and publication
 

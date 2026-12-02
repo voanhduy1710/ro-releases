@@ -42,7 +42,10 @@ export function signingEnv(sourceRoot = root) {
     catch { throw new Error('Invalid quoted value in android-signing.env') }
   }
   if (signingNames.some((name) => typeof env[name] !== 'string' || env[name] === '')) throw new Error('Android signing environment is incomplete')
-  env.ROIDLE_ANDROID_KEYSTORE_PATH = path.resolve(sourceRoot, env.ROIDLE_ANDROID_KEYSTORE_PATH)
+  // Local env files have outlived renamed/deleted workspaces. The key always lives in this checkout's secrets/.
+  const keyName = path.posix.basename(env.ROIDLE_ANDROID_KEYSTORE_PATH.replaceAll('\\', '/'))
+  if (!keyName || keyName === '.' || keyName === '..') throw new Error('Android keystore filename is invalid')
+  env.ROIDLE_ANDROID_KEYSTORE_PATH = path.resolve(sourceRoot, 'secrets', keyName)
   return env
 }
 

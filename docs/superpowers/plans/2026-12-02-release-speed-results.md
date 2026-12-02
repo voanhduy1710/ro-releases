@@ -44,6 +44,8 @@ The logs lack per-step timestamps, so the unmeasured phases cannot be reconstruc
 - Copy only the keystore, signing env and fingerprint into cache `secrets/` immediately before Android and delete
   them immediately afterwards, including failures. Desktop starts after that cleanup. A hard process kill cannot
   run JavaScript cleanup: inspect/delete cache `secrets/` before removing a stale exclusive lock.
+- Resolve stale Android keystore paths by filename inside this checkout's `secrets/`. Windows cleanup retries
+  extended paths and falls back to empty-folder `robocopy /MIR /XJ`; legacy temporary cleanup only logs failures.
 - Per-step UTC start time, duration and success/failure lines, including total release, Gradle, web export and NSIS.
 - Opt-in exact-SHA test reuse through `test-green.mjs` and `--skip-tests-if-green`. Default still runs the complete
   suite; no skip unless the recorded full reference pass is on this exact SHA and that SHA belongs to local main.

@@ -8,6 +8,7 @@ import { verifyFingerprint } from './fingerprint.mjs'
 import { executeRelease, parseArgs } from './release-lib.mjs'
 import { syncTree } from './cache-files.mjs'
 import { timed } from './timing.mjs'
+import { removeTree } from './remove-tree.mjs'
 
 const listDir = (dir) => { try { return readdirSync(dir) } catch { return [] } }
 
@@ -39,7 +40,7 @@ export function productionDeps() {
     // Workspaces may junction generated art to the main checkout; copy bytes, not a privileged Windows symlink.
     copy: (from, to) => { mkdirSync(path.dirname(to), { recursive: true }); cpSync(from, to, { recursive: true, dereference: true }) },
     mkdirp: (dir) => mkdirSync(dir, { recursive: true }),
-    remove: (dir) => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }),
+    remove: removeTree,
     sha512: (file) => createHash('sha512').update(readFileSync(file)).digest('base64'),
     // Re-check the copied APK's signer against the stored fingerprint (build-android checked the original).
     verifyApk: (file) => {
