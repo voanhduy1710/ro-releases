@@ -31,12 +31,13 @@ export function syncTree(from, to, { rootNames, include, prefix = '' } = {}) {
 
 /** The app offers only palettes from the standard archives; custom palettes are not read or shipped. */
 export function gameArtMirrorOptions(manifest) {
+  const keyFor = (file) => process.platform === 'win32' ? file.toLowerCase() : file
   const palettes = new Set()
   const ancestors = new Set()
   for (const kind of ['bodies', 'heads']) for (const entries of Object.values(manifest.palettes?.[kind] ?? {})) {
     for (const entry of Object.values(entries)) {
       if (!['data.grf', 'rdata.grf'].includes(entry.archive)) continue
-      const file = entry.file.replaceAll('\\', '/')
+      const file = keyFor(entry.file.replaceAll('\\', '/'))
       palettes.add(file)
       const parts = file.split('/')
       for (let i = 1; i < parts.length; i++) ancestors.add(parts.slice(0, i).join('/'))
@@ -44,6 +45,6 @@ export function gameArtMirrorOptions(manifest) {
   }
   return {
     rootNames: ['manifest.json', 'monsters', 'items', 'players', 'ui', 'palettes', 'backgrounds', 'tables'],
-    include: (file, directory) => file !== 'palettes' && !file.startsWith('palettes/') || (directory ? ancestors.has(file) : palettes.has(file))
+    include: (file, directory) => file !== 'palettes' && !file.startsWith('palettes/') || (directory ? ancestors.has(keyFor(file)) : palettes.has(keyFor(file)))
   }
 }
