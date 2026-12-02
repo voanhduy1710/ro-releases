@@ -6,7 +6,7 @@
 - ✅ C:/rob stale state — fixed: Gradle's JS bundle task ignores game-core/game-data, art, music and app.json, so it is now always re-run (fcdc604); every rm stays inside C:/rob, its lock or the temp folder
 - ✅ Music — fixed: the cache mirror skipped assets-out/music, so a cached release would have shipped without music (aaed1cc)
 - ✅ Typecheck + full tests on the merged branch; dry-run plan checked (no build, tag or publish)
-- Merge to main and push; no tag, no release
+- ✅ Merge to main and push; no tag, no release — merge cf8b1a9 pushed to origin/main; tests 3,361 passed / 40 skipped
 
 ## 2026-12-02 — Faster release preparation (Codex worker)
 
