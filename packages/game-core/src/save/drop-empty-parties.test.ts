@@ -38,6 +38,13 @@ function normalAccount(state: GameState) {
 }
 
 describe('empty party removal and v4 load normalization', () => {
+  it('refuses an empty party still referenced by a character, preserving the original save', () => {
+    const state = play(createNewGame(7), data, make('Keep'))
+    const broken = deepFreeze({ ...state, parties: { p1: { ...state.parties.p1!, members: [] } } })
+    expect(parseSave(serializeSave(broken), undefined, data)).toMatchObject({ error: 'invalid', detail: expect.stringContaining('still referenced') })
+    expect(broken.characters.c1!.partyId).toBe('p1')
+    expect(broken.account).toBe(state.account)
+  })
   it.each([true, false])('settles rewards on last-member deletion exactly like normal background exit (open chunk: %s)', (open) => {
     const state = earned(open)
     const result = applyCommand(state, data, { kind: 'deleteCharacter', characterId: 'c2' })
