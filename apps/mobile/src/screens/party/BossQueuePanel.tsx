@@ -59,10 +59,10 @@ export function BossQueuePanel() {
         <Button label={`Loop: ${loop ? 'on' : 'off'}`} selected={loop} onPress={() => setLoop(!loop)} />
         <Button label="Start queue" disabled={!party || !entries.length} onPress={() => start(list)} />
         <Button label="Save list" disabled={!name.trim()} onPress={() => send({ kind: 'saveBossList', list }, 'List saved.')} />
-        <Button label="Stop queue" disabled={!party?.bossQueue?.active} onPress={() => { if (party) confirm.ask(`Stopping ${party.name}'s queue`, partiesFightRisk(gameStore.getState().state, [party.id]), () => send({ kind: 'setBossQueue', partyId: party.id, list: { ...list, entries: [] } })) }} />
+        <Button label="Stop queue" disabled={!party?.bossQueue?.active} onPress={() => { if (party) confirm.ask(`Stopping ${party.name}'s queue`, partiesFightRisk(gameStore.getState().state, [party.id]), () => send({ kind: 'setBossQueue', partyId: party.id, list: { name: party.bossQueue?.name ?? 'Stop', entries: [], loop: false } })) }} />
       </View>
       {(lists ?? []).map(l => <View key={l.name} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
-        <Button label={`Load ${l.name}`} onPress={() => { setName(l.name); setEntries(l.entries.map(e => ({ ...e }))); setLoop(l.loop); start(l) }} />
+        <Button label={`Run ${l.name}`} onPress={() => { setName(l.name); setEntries(l.entries.map(e => ({ ...e }))); setLoop(l.loop); start(l) }} />
         <Button label="Delete list" onPress={() => send({ kind: 'deleteBossList', name: l.name })} />
       </View>)}
       <NoteLine note={note} />
