@@ -29,6 +29,8 @@ describe('release tools without an SDK or credentials', () => {
     expect(build).toContain('assembleRelease')
     expect(build).toContain('--clean')
     expect(build).toContain('arm64-v8a')
+    // A retained build folder must never reuse an old JS bundle: Gradle does not track game-core, art or music.
+    expect(build).toContain(':app:createBundleReleaseJsAndAssets --rerun assembleRelease')
     expect(build).toContain('apksigner verify --print-certs')
     const key = execFileSync(process.execPath, [script('make-keystore'), '--dry-run'], { cwd: root, encoding: 'utf8' })
     expect(key).toContain('android-signing.env')
