@@ -1,4 +1,5 @@
 import type { GameData } from '../data/game-data.ts'
+import { advanceBossQueue } from '../bosses/queue.ts'
 import { startEncounter } from '../fight/encounter.ts'
 import type { EncounterResult, GameEvent } from '../fight/events.ts'
 import { nextActionAt } from '../fight/schedule.ts'
@@ -97,6 +98,7 @@ function withoutExpired(character: Character, atMs: number): Character {
  * so that an ally can revive it; the fight needs one living member.
  */
 function beginFight(run: Run, partyRun: PartyRun): void {
+  if (advanceBossQueue(run, partyRun, partyRun.dueAt, false)) return
   const party = partyRun.party
   const map = party.targetMap
   const atMs = party.activity.kind === 'fighting' ? party.activity.nextEncounterAtMs : null

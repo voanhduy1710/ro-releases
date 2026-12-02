@@ -1,4 +1,5 @@
 import type { Stat, Stats } from '@ro-idle/game-data'
+import type { BossList } from '../bosses/queue-types.ts'
 import type { BuildPlanPresetId } from '../character/build-plan-presets.ts'
 import type { GameEvent } from '../fight/events.ts'
 import type { CompanionCommand } from '../companions/command-types.ts'
@@ -9,6 +10,9 @@ import type { AutoSellRule, BuildPlan, Character, CharacterId, GameState, ItemIn
  * Later stages add kinds.
  */
 export type Command =
+  | { kind: 'setBossQueue'; partyId: PartyId; list: BossList }
+  | { kind: 'saveBossList'; list: BossList }
+  | { kind: 'deleteBossList'; name: string }
   /**
    * Makes a level 1 Novice with full HP and SP, and a party of its own that belongs to Prontera and has no map
    * to farm yet. Refused when every character slot is used.

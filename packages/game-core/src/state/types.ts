@@ -11,6 +11,7 @@ import type {
 import type { BonusSet } from '../equipment/bonus-set.ts'
 import type { Homunculus, Mercenary, MercenaryLoyalty, MercenaryOrder, Pet, TameOrder } from '../companions/types.ts'
 import type { Zone } from '../skills/zones.ts'
+import type { BossList, BossQueue } from '../bosses/queue-types.ts'
 
 /**
  * The whole game as plain data. The save is exactly this object, so nothing in here may be a class, a Map, a Date
@@ -63,6 +64,7 @@ export type Settings = {
 }
 
 export type Account = {
+  bossLists?: BossList[]
   /** One purse for every character. */
   zeny: number
   /** Character slots owned: 12 at the start, up to 30. */
@@ -271,6 +273,7 @@ export type RestockRule = {
 }
 
 export type Party = {
+  bossQueue?: BossQueue | null
   id: PartyId
   name: string
   /** 1 to 12 characters. */

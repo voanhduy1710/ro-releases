@@ -1,4 +1,5 @@
 import { isHairStyleRemoved, STATS } from '@ro-idle/game-data'
+import { queueCommand, stopQueue } from '../bosses/queue.ts'
 import type { Stat } from '@ro-idle/game-data'
 import { createCharacter as newCharacter } from '../character/create.ts'
 import { creationProblem, startingAllocation, startingStatsProblem } from '../character/creation-rules.ts'
@@ -65,6 +66,10 @@ function dispatch(state: GameState, data: GameData, command: Command): CommandRe
   // Commands may come from saved input or from outside TypeScript, so the shape is checked, not trusted.
   const kind: unknown = typeof command === 'object' && command !== null ? command.kind : undefined
   switch (command?.kind) {
+    case 'setBossQueue':
+    case 'saveBossList':
+    case 'deleteBossList':
+      return queueCommand(state, data, command)
     case 'createCharacter':
       return createCharacter(state, data, command)
     case 'raiseStat':
@@ -77,9 +82,9 @@ function dispatch(state: GameState, data: GameData, command: Command): CommandRe
     case 'unequip':
       return unequip(state, data, command)
     case 'setPartyMap':
-      return setPartyMap(state, data, command)
+      return stopQueue(setPartyMap(state, data, command), command.partyId)
     case 'sendPartyToTown':
-      return sendPartyToTown(state, data, command)
+      return stopQueue(sendPartyToTown(state, data, command), command.partyId)
     case 'chooseJob':
       return chooseJob(state, data, command)
     case 'setRestock':
@@ -172,9 +177,9 @@ function dispatch(state: GameState, data: GameData, command: Command): CommandRe
     case 'resumeParty':
       return resumeParty(state, data, command)
     case 'huntBoss':
-      return huntBoss(state, data, command)
+      return stopQueue(huntBoss(state, data, command), command.partyId)
     case 'cancelBossHunt':
-      return cancelBossHunt(state, data, command)
+      return stopQueue(cancelBossHunt(state, data, command), command.partyId)
     case 'orderTame':
     case 'cancelTame':
     case 'assignPet':

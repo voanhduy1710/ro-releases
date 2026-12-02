@@ -1,4 +1,5 @@
 import type { Command, PartyId } from '@ro-idle/game-core'
+import { BossQueuePanel } from './BossQueuePanel.tsx'
 import { monsterPower, partyPower } from '@ro-idle/game-core'
 import { PowerHint } from '../../ui/PowerHint.tsx'
 import { useMemo, useState } from 'react'
@@ -44,6 +45,7 @@ export function BossesScreen() {
 
   return (
     <Scroller contentStyle={{ padding: 12, gap: 10 }}>
+      <BossQueuePanel />
       <Text kind="small" tone="muted">
         {`${rows.length} MVP spawns · ${up} alive now. Watched bosses raise an alert when they are back. Tap a boss to send a party.`}
       </Text>

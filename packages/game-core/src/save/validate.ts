@@ -5,6 +5,7 @@
  * from reaching the rules as a half-built state.
  */
 import { buildPlanProblem } from '../character/build-plan.ts'
+import { bossQueueFieldsProblem } from '../bosses/queue-types.ts'
 import { skillRulesProblem } from '../rules/skill-rules.ts'
 import { jobChangeFieldsProblem } from '../jobs/job-change-shape.ts'
 import { autoSellRulesProblem } from '../storage/auto-sell-rules.ts'
@@ -132,6 +133,7 @@ const APPROACH: Record<string, Kind> = { fromMs: 'wholeMs', cells: 'nonNegative'
 export function shapeProblem(save: unknown): string | null {
   return (
     fields(save, '', TOP) ??
+    bossQueueFieldsProblem(save) ??
     fields(get(save, 'nextIds'), 'nextIds', NEXT_IDS) ??
     fields(get(save, 'settings'), 'settings', SETTINGS) ??
     ratesFromProblem(get(get(save, 'settings'), 'ratesFrom')) ??

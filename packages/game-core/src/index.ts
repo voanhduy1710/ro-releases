@@ -1,4 +1,5 @@
 export { createRng, mixSeed } from './rng.ts'
+export type { BossList, BossQueue, BossQueueEntry } from './bosses/queue-types.ts'
 export { combatPower, characterPower, partyPower, monsterPower, mapPower, powerColour } from './power.ts'
 export type { Rng } from './rng.ts'
 export { createGameData } from './data/game-data.ts'
