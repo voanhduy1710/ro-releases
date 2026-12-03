@@ -3,8 +3,7 @@ import { useMemo, useRef } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { DamageNumber } from '../../render/DamageNumber.tsx'
 import { SpriteCanvas, type SpriteSpec, spriteNowMs } from '../../render/SpriteCanvas.tsx'
-import { useGame } from '../../store/use-game.ts'
-import { Gauge } from '../../ui/Gauge.tsx'
+import { gameStore, useGame } from '../../store/use-game.ts'
 import { useVisualPreferences } from '../../ui/preferences.ts'
 import { Background } from './Background.tsx'
 import { fightLayout } from './fight-layout.ts'
@@ -13,6 +12,7 @@ import { type Scene, monsterShown, poseAt } from './scene-model.ts'
 import { bodySheetOf, headSheetOf, monsterSheetOf } from './sheets.ts'
 import { useAppearances } from './use-appearances.ts'
 import { coordinateAt } from '../../render/scene-motion.ts'
+import { maximaOf } from './maxima.ts'
 
 /** Facing 4 is the back of a character: the party looks at the monsters, which face the viewer (0). */
 const MEMBER_FACING = 4
@@ -58,7 +58,6 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
     const memberAt = layout.players
     const rest = restingGroup(party, scene, nowMs)
     const sprites: SpriteSpec[] = []
-    const bars: { key: string; x: number; y: number; hp: number; max: number }[] = []
 
     scene.monsters.forEach((monster, at) => {
       const spot = monsterAt[at]
@@ -75,6 +74,7 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
         x: spot.x,
         y: spot.y,
         scale: SPRITE_SCALE * spot.scale,
+        ...(monster.hp > 0 ? { bars: { hp: monster.hp, maxHp: monster.maxHp, top: -monsterHeight(mob.size) * spot.scale - 14, width: BAR_WIDTH } } : {}),
         startedAtMs: pose.startedAtMs,
         ...(!visuals.reduceAnimations && entry !== undefined && nowMs < entry + 360 ? {
           motion: { startedAtMs: entry, attackAtMs: entry + 360, returnAtMs: entry + 360, untilMs: entry + 360, fromX: width + 36 + at * 12, fromY: spot.y, targetX: spot.x, targetY: spot.y },
@@ -82,7 +82,6 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
         } : {}),
         ...(pose.durationMs === null ? {} : { durationMs: pose.durationMs })
       })
-      if (monster.hp > 0) bars.push({ key: monster.id, x: spot.x, y: Math.max(3, spot.y - monsterHeight(mob.size) * spot.scale - 14), hp: monster.hp, max: monster.maxHp })
     })
 
     appearances.forEach((who, at) => {
@@ -90,6 +89,9 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
       if (spot === undefined) return
       const pose = poseAt(scene.members[who.id]?.pose ?? null, rest, nowMs)
       const member = scene.members[who.id]
+      const state = gameStore.getState().state
+      const character = state.characters[who.id]
+      const maxima = character ? maximaOf(character, state, data) : null
       const timing = member?.motion
       const targetIndex = scene.monsters.findIndex((one) => one.id === member?.targetId)
       const target = monsterAt[targetIndex]
@@ -111,12 +113,13 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
         x: spot.x,
         y: pose.group === 'die' ? spot.y - FALLEN_LIFT * spot.scale : spot.y,
         scale: SPRITE_SCALE * spot.scale,
+        ...(character && maxima ? { bars: { hp: member?.hp ?? character.hp, maxHp: maxima.maxHp, sp: member?.sp ?? character.sp, maxSp: maxima.maxSp, top: -MEMBER_HEIGHT * spot.scale - 12, width: 34 } } : {}),
         startedAtMs: pose.startedAtMs,
         ...(pose.durationMs === null ? {} : { durationMs: pose.durationMs })
       })
     })
     previous.current = { partyId: party.id, sprites }
-    return { sprites, bars, monsterAt, memberAt }
+    return { sprites, monsterAt, memberAt }
   }, [scene, wakes, party, appearances, width, data, visuals.reduceAnimations])
 
   /** Where a number over a combatant starts: above the head, a little to either side so neighbours do not stack. */
@@ -137,11 +140,6 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
     <View style={[styles.scene, { width, height: SCENE_HEIGHT, backgroundColor: backgroundFor(party.location, inTown) }]}>
       <Background map={party.location} width={width} height={SCENE_HEIGHT} />
       <SpriteCanvas width={width} height={SCENE_HEIGHT} sprites={visuals.reduceAnimations ? view.sprites.map((sprite) => ({ ...sprite, frame: 0 })) : view.sprites}>
-        {view.bars.map((bar) => (
-          <View key={bar.key} style={[styles.bar, { left: bar.x - BAR_WIDTH / 2, top: bar.y }]}>
-            <Gauge kind="hp" size="mini" value={bar.hp} max={bar.max} />
-          </View>
-        ))}
         {visuals.damageNumbers && !visuals.reduceAnimations ? scene.numbers.map((number) => {
           const spot = numberSpot(number.targetId, number.id)
           return spot === null ? null : <DamageNumber key={number.id} kind={number.kind} value={number.value} x={spot.x} y={spot.y} onDone={() => drop(number.id)} />

@@ -19,13 +19,14 @@ import { type Box, type CompiledSprite, type DrawOp, planSprite } from './draw-l
 import { type PlayMode, frameIndexOf } from './sheet-math.ts'
 import { spriteCache, useSheetImages } from './sprite-cache.ts'
 import { useSrgbBuffer } from './use-srgb-buffer.ts'
-import { coordinateAt, type SpriteMotion } from './scene-motion.ts'
+import { barFraction, hpColor, coordinateAt, type SpriteMotion } from './scene-motion.ts'
 
 /** The clock sprite animations are timed on. Pass `spriteNowMs()` as `startedAtMs` to start an action now. */
 export const spriteNowMs = (): number => performance.now()
 
 /** One sprite in a scene. */
 export interface SpriteSpec {
+  bars?: { hp: number; maxHp: number; sp?: number; maxSp?: number; top: number; width: number }
   motion?: SpriteMotion
   /** Facing used for walking to the target; returning uses its opposite. */
   walkFacing?: number
@@ -78,6 +79,7 @@ interface ReadyOp {
 }
 
 interface ReadySprite {
+  bars: ReadyBar[]
   motion: SpriteMotion | null
   walkFrames: ReadyOp[][]
   returnFrames: ReadyOp[][]
@@ -92,6 +94,37 @@ interface ReadySprite {
   x: number
   y: number
   scale: number
+}
+
+interface ReadyBar {
+  track: Box
+  fill: Box
+  paint: SkPaint
+}
+
+const barTrackPaint = Skia.Paint()
+barTrackPaint.setColor(Skia.Color('#182338'))
+const barPaints = new Map<string, SkPaint>()
+function barPaint(color: string): SkPaint {
+  let paint = barPaints.get(color)
+  if (!paint) {
+    paint = Skia.Paint()
+    paint.setColor(Skia.Color(color))
+    barPaints.set(color, paint)
+  }
+  return paint
+}
+
+function readyBars(bars: SpriteSpec['bars']): ReadyBar[] {
+  if (!bars) return []
+  const make = (value: number, max: number, top: number, color: string): ReadyBar => ({
+    track: { x: -bars.width / 2, y: top, width: bars.width, height: 4 },
+    fill: { x: -bars.width / 2 + 1, y: top + 1, width: Math.round((bars.width - 2) * barFraction(value, max)), height: 2 },
+    paint: barPaint(color)
+  })
+  const result = [make(bars.hp, bars.maxHp, bars.top, hpColor(barFraction(bars.hp, bars.maxHp)))]
+  if (bars.sp !== undefined) result.push(make(bars.sp, bars.maxSp ?? 0, bars.top + 5, '#4e9ef6'))
+  return result
 }
 
 /**
@@ -178,6 +211,7 @@ export function SpriteCanvas({ width, height, sprites, children }: SpriteCanvasP
       const walk = planSprite({ sheet: sprite.sheet?.json ?? null, head: sprite.head?.json ?? null, label: sprite.label, group: 'walk', facing: sprite.walkFacing ?? sprite.facing })
       const back = planSprite({ sheet: sprite.sheet?.json ?? null, head: sprite.head?.json ?? null, label: sprite.label, group: 'walk', facing: ((sprite.walkFacing ?? sprite.facing) + 4) % 8 })
       drawn.push({
+        bars: readyBars(sprite.bars),
         motion: sprite.motion ?? null,
         walkFrames: walk.kind === 'placeholder' ? frames : readyFrames(walk.compiled, body, head),
         returnFrames: back.kind === 'placeholder' ? frames : readyFrames(back.compiled, body, head),
@@ -224,6 +258,20 @@ export function SpriteCanvas({ width, height, sprites, children }: SpriteCanvasP
           canvas.scale(op.scaleX, op.scaleY)
           canvas.drawImageRectOptions(op.image, op.src, op.dst, FilterMode.Nearest, MipmapMode.None, op.paint)
           canvas.restore()
+        }
+        canvas.restore()
+      }
+      // Draw bars last so a neighbour's sprite cannot cover them. Rectangles/paints are built on events only.
+      for (const sprite of ready) {
+        if (sprite.bars.length === 0) continue
+        const motion = sprite.motion
+        const x = motion ? coordinateAt(sprite.x, motion.fromX, motion.targetX, motion, nowMs) : sprite.x
+        const y = motion ? coordinateAt(sprite.y, motion.fromY, motion.targetY, motion, nowMs) : sprite.y
+        canvas.save()
+        canvas.translate(Math.round(x), Math.round(y))
+        for (const bar of sprite.bars) {
+          canvas.drawRect(bar.track, barTrackPaint)
+          canvas.drawRect(bar.fill, bar.paint)
         }
         canvas.restore()
       }
