@@ -3,11 +3,7 @@
  * "builder's call" (the owner can overrule those).
  */
 export const tuning = {
-  /** PROPOSED ONLY — owner has NOT approved these values. Keep disabled until approved. */
-  offlineBank: { enabled: false, capMs: 6 * 60 * 60_000, playedCreditPercent: 200, rewardPercent: 70 },
-  /** UI redemption shortcuts only; no automatic spend. */
-  offlineBankSpendChoicesMs: [15 * 60_000, 60 * 60_000],
-  /** PROPOSED editor starting values, owner's review pending; roam is opt-in and the player can edit N. */
+  /** Owner 2026-12-03: roam starts at 5 minutes; kills remains an editable alternative. */
   roamDefaultKills: 25,
   roamDefaultMinutes: 5,
   /** Owner 2026-12-01: at least one existing character must reach this base level before another is made. */

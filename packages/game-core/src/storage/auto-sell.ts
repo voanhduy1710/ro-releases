@@ -38,7 +38,7 @@ export function applyAutoSell(draft: Draft, data: GameData, itemId: number, atMs
   const each = priceToSell(draft.state, data, itemId)
   if (each <= 0) return null
   const full = each * amount
-  const zeny = draft.state.settings.bankZenyPercent === undefined ? full : Math.trunc(full * draft.state.settings.bankZenyPercent / 100)
+  const zeny = full
   changeStack(draft, itemId, -amount)
   giveZeny(draft, zeny)
   return { kind: 'autoSold', atMs, itemId, amount, zeny }

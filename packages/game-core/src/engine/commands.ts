@@ -2,7 +2,6 @@ import { isHairStyleRemoved, STATS } from '@ro-idle/game-data'
 import { queueCommand, stopQueue } from '../bosses/queue.ts'
 import { presetCommand } from '../presets.ts'
 import { roamCommand, stopRoam } from '../roam.ts'
-import { spendTimeBank } from '../time-bank.ts'
 import type { Stat } from '@ro-idle/game-data'
 import { createCharacter as newCharacter } from '../character/create.ts'
 import { creationProblem, startingAllocation, startingStatsProblem } from '../character/creation-rules.ts'
@@ -55,8 +54,6 @@ import { searchMs } from '../world/crowding.ts'
 export function applyCommand(state: GameState, data: GameData, command: Command): CommandResult {
   const result = dispatch(state, data, command)
   if (result.error !== null || result.state === state) return result
-  // A redemption advances time; it is not a gear/map intervention that forgives an existing wipe streak.
-  if (command.kind === 'spendTimeBank') return result
   // Stage 4 Task 4: the player did something about a party's wipes (party/wipe.ts), checked once for every command.
   // Stage 6 Task 3: a party sent away from its boss's map has given up its hunt (bosses/hunt.ts).
   const hunts = dropHuntsAfterCommand(state, result.state, data)
@@ -71,8 +68,6 @@ function dispatch(state: GameState, data: GameData, command: Command): CommandRe
   // Commands may come from saved input or from outside TypeScript, so the shape is checked, not trusted.
   const kind: unknown = typeof command === 'object' && command !== null ? command.kind : undefined
   switch (command?.kind) {
-    case 'spendTimeBank':
-      return spendTimeBank(state, data, command.ms)
     case 'setRoam':
     case 'stopRoam':
       return roamCommand(state, data, command)
