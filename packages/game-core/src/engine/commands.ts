@@ -1,5 +1,5 @@
 import { isHairStyleRemoved, STATS } from '@ro-idle/game-data'
-import { queueCommand, stopQueue } from '../bosses/queue.ts'
+import { queueCommand, stopQueue, wakeStoppedWaits } from '../bosses/queue.ts'
 import { presetCommand } from '../presets.ts'
 import { roamCommand, stopRoam } from '../roam.ts'
 import type { Stat } from '@ro-idle/game-data'
@@ -56,7 +56,9 @@ export function applyCommand(state: GameState, data: GameData, command: Command)
   if (result.error !== null || result.state === state) return result
   // Stage 4 Task 4: the player did something about a party's wipes (party/wipe.ts), checked once for every command.
   // Stage 6 Task 3: a party sent away from its boss's map has given up its hunt (bosses/hunt.ts).
-  const hunts = dropHuntsAfterCommand(state, result.state, data)
+  // Owner 2026-12-03: Stop queue ends a respawn wait at once (bosses/queue.ts).
+  const woken = wakeStoppedWaits(state, result.state, data)
+  const hunts = dropHuntsAfterCommand(state, woken, data)
   const reset = resetStreakAfterCommand(state, hunts, command)
   // Stage 4 Task 6: a command that touched a party, its members, their worn pieces or pets, or the game's rates
   // throws the party's measured rates away at once (background/rates.ts), by the same before/after comparison.

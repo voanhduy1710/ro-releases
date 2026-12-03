@@ -6,6 +6,7 @@ import type { GameState, Party } from '../state/types.ts'
 import { setPartyMap } from '../engine/command-party.ts'
 import { huntBoss } from './hunt.ts'
 import { bossIsUp, bossTimer } from './timers.ts'
+import { searchMs } from '../world/crowding.ts'
 import { bossListProblem, type BossQueue, type BossList } from './queue-types.ts'
 
 function put(state: GameState, party: Party): GameState {
@@ -43,8 +44,10 @@ export function selectQueuedBoss(state: GameState, data: GameData, party: Party,
   if (waiting) {
     q = { ...q, index: waiting.index, remaining: waiting.remaining, waitUntilMs: waiting.atMs, note: 'Waiting here for the next boss to respawn.' }
     const here = next.parties[party.id]!
-    // Finish an existing encounter first. Otherwise wait in place, without an extra trip, fee or RNG roll.
-    return put(next, { ...here, bossQueue: q, ...(here.encounter === null ? { activity: { kind: 'fighting', nextEncounterAtMs: waiting.atMs } as const } : {}) })
+    // Finish an existing encounter, trip, rest or restock first (the next encounter boundary parks the party via
+    // advanceBossQueue). Otherwise wait in place, without an extra trip, fee or RNG roll.
+    const idle = here.encounter === null && here.activity.kind === 'fighting'
+    return put(next, { ...here, bossQueue: q, ...(idle ? { activity: { kind: 'fighting', nextEncounterAtMs: waiting.atMs } as const } : {}) })
   }
   q.active = false
   next = put(next, { ...next.parties[party.id]!, bossQueue: q, bossOrder: null })
@@ -102,4 +105,21 @@ export function stopQueue(result: CommandResult, partyId: string): CommandResult
   const party = result.state.parties[partyId]
   if (result.error || !party?.bossQueue?.active) return result
   return { ...result, state: put(result.state, { ...party, bossQueue: { ...party.bossQueue, active: false } }) }
+}
+/**
+ * A party parked for a queue's respawn wait sleeps until that time. When a command ends or replaces the wait (Stop,
+ * a new list, a map, hunt or roam order that leaves the party where it is), it looks for its next fight from now,
+ * as after any fight, instead of idling until the old respawn time.
+ */
+export function wakeStoppedWaits(before: GameState, after: GameState, data: GameData): GameState {
+  let next = after
+  for (const old of Object.values(before.parties)) {
+    const waitMs = old.bossQueue?.active ? old.bossQueue.waitUntilMs : undefined
+    if (waitMs === undefined) continue
+    const party = next.parties[old.id]
+    if (!party || party.encounter !== null || (party.bossQueue?.active && party.bossQueue.waitUntilMs !== undefined)) continue
+    if (party.activity.kind !== 'fighting' || party.activity.nextEncounterAtMs !== waitMs) continue
+    next = put(next, { ...party, activity: party.targetMap === null ? { kind: 'idle' } : { kind: 'fighting', nextEncounterAtMs: next.clockMs + searchMs(data, party.targetMap) } })
+  }
+  return next
 }

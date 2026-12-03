@@ -65,7 +65,11 @@ it('waits for the earliest cooldown, keeps queue order on ties, and resumes at t
 
 it('replays 8 hours of waiting and repeated respawns identically in one call or minute slices', () => {
   const s = play(start(), data, { kind: 'setBossQueue', partyId: 'p1', list: { ...list, loop: true } })
-  const whole = catchUp(s, data, 8 * 3_600_000).state
+  const result = catchUp(s, data, 8 * 3_600_000)
+  const whole = result.state
+  // Several respawn waits in the window, and the run ends mid-wait: the test covers waiting, not one lucky kill.
+  expect(whole.bosses[key]?.lastKilledAtMs).toBeGreaterThan(3 * 3_600_000)
+  expect(whole.parties.p1?.bossQueue?.waitUntilMs).toBe(whole.bosses[key]?.respawnAtMs)
   let sliced = s
   for (let i = 0; i < 480; i++) sliced = catchUp(sliced, data, 60_000).state
   expect(sliced).toEqual(whole)
@@ -96,4 +100,35 @@ it('reports the trip fee of each automatic next-boss trip once in the away summa
   const row = done.summary.parties.p1!
   expect(row.zenySpent).toBeGreaterThan(0)
   expect(done.state.account.zeny - s.account.zeny).toBe(row.zenyEarned - row.zenySpent)
+})
+
+it('a queue started mid-trip keeps travelling and waits once it arrives, without skipping the trip', () => {
+  let s = play(start(), data, { kind: 'setPartyMap', partyId: 'p1', map: 'prt_fild08' })
+  const trip = s.parties.p1!.activity
+  expect(trip.kind).toBe('travelling')
+  const spawn = bossSpawns(data).get(key)!
+  s = { ...s, bosses: { [key]: { map: spawn.map, mobId: spawn.mobId, respawnAtMs: 9_999_999, lastKilledAtMs: 0, lastMvp: null, watched: false } } }
+  s = play(s, data, { kind: 'setBossQueue', partyId: 'p1', list: { ...list, entries: [{ key, repeats: 1 }] } })
+  expect(s.parties.p1?.bossQueue?.waitUntilMs).toBe(9_999_999)
+  expect(s.parties.p1?.activity).toEqual(trip)
+  const arrived = advance(s, data, 1_200_000, []).state.parties.p1!
+  expect(arrived.location).toBe('prt_fild08')
+  expect(arrived.encounter).toBeNull()
+  expect(arrived.activity).toEqual({ kind: 'fighting', nextEncounterAtMs: 9_999_999 })
+})
+
+it('Stop during a long respawn wait lets the party farm again at once, not at the old respawn time', () => {
+  let s = start()
+  const spawn = bossSpawns(data).get(key)!
+  s = { ...s, bosses: { [key]: { map: spawn.map, mobId: spawn.mobId, respawnAtMs: 40 * 86_400_000, lastKilledAtMs: 0, lastMvp: null, watched: false } } }
+  s = play(s, data, { kind: 'setBossQueue', partyId: 'p1', list: { ...list, loop: true } })
+  expect(s.parties.p1?.activity).toEqual({ kind: 'fighting', nextEncounterAtMs: 40 * 86_400_000 })
+  const stopped = play(s, data, { kind: 'setBossQueue', partyId: 'p1', list: { ...list, entries: [] } })
+  const activity = stopped.parties.p1!.activity
+  expect(activity.kind === 'fighting' && activity.nextEncounterAtMs !== null && activity.nextEncounterAtMs < s.clockMs + 60_000).toBe(true)
+  expect(advance(stopped, data, 600_000, ['p1']).events.some(e => e.kind === 'encounterStart')).toBe(true)
+  // A same-map order also ends the queue and its wait.
+  const sent = play(s, data, { kind: 'setPartyMap', partyId: 'p1', map: 'moc_fild17' })
+  expect(sent.parties.p1?.bossQueue?.active).toBe(false)
+  expect(sent.parties.p1?.activity).toEqual(activity)
 })

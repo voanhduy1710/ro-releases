@@ -1,5 +1,15 @@
 # Task list
 
+## 2026-12-03 — Opus review of norvane-followup-fight-zoom, then merge to main (Claude worker)
+
+- ✅ Nothing left of power/bank; old saves with those fields load (test) — grep clean (only Maximize/Magic Power skills); retired-fields.test covers object, string and null bank values
+- ✅ Welcome-back summary kept; no offline-only reward cut left — bank 70% payout hooks (giveZeny, auto-sell) gone; normal catch-up pays 100%
+- ✅ Boss wait deterministic, slicing-reproducible, Stop ends at once, no hot spin — fixed: queue started mid-trip cancelled the trip (party fought the target map from where it stood); Stop / same-map order left the party idle until the old respawn time. 8 h test now asserts several kills and an open wait (6 kills); 40-day wait catch-up 0-2 ms
+- Pins unchanged (960/2444163362, 36864/1260513644)
+- Fight zoom: crisp, readable at 360 px and exe width, nothing clipped
+- Typecheck + tests; bench same-minute vs main; web check 360 px, review-followup-*.png
+- If READY: merge to main, push; no tag/release
+
 ## 2026-12-03 — Norvane follow-up (Codex worker)
 
 - ✅ Remove power functions, tuning, UI, tests and docs; old saves stay v4.
