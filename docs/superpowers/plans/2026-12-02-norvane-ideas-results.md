@@ -9,7 +9,6 @@ release or owner's exe-save access. Validation completed 2026-12-03.
 
 | Feature | Local commits |
 | --- | --- |
-| Power hints | `ad58398`, `b88d339` |
 | Boss queue and saved lists | `f8de8c9`; automatic-transition loss fix `45e9f79` |
 | Character loadouts and saved parties | `d656063` |
 | Area picker and roam | `73eae3c`; automatic-transition loss fix `45e9f79` |
@@ -17,29 +16,12 @@ release or owner's exe-save access. Validation completed 2026-12-03.
 
 ## Implemented behavior
 
-- Power appears on Party detail, roster cells, Character Status, map cards and boss rows. It never gates entry and no fight calculation reads it.
 - Boss queue supports adding/removing/reordering entries, 1–100 repeat attempts per entry, loops, named save/load/delete and a party choice. A kill advances after that encounter ends. Cooldown, rival hunt and route/entry refusals skip to the next entry. The end returns to the original farming map through normal travel. An entirely blocked loop stops and returns rather than spinning. Manual map/town/hunt commands replace the queue; automatic transitions preserve wipe streaks. Existing rewards, fees, cooldowns and holds remain.
 - Loadouts capture exact piece ids, item ids, refine/cards, ammunition and optionally skill rules. Apply uses normal unequip/equip/ammo/rule commands. Missing, changed, worn-by-other or ineligible pieces are reported; available pieces are equipped. No replacement of refined/carded copies, no transfers from another wearer, no skill-point respec. Saved parties capture member ids and chosen loadout names; Apply moves those members into the selected party through existing assign rules. Existing destination members remain and the 12-member limit remains. MoveConfirm is required before members leave risky fights; Cancel changes nothing.
-- Map cards are grouped by the existing nearest tool-dealer town (`townOf`), with region, Field/Dungeon and text filters; text also searches drops. Field/Dungeon is a browsing label from the reference map code, with no access effects. Cards show monsters, elements, power and drops. Roam accepts a selected ordered list or the filtered area. Kills/minutes rotate in order at safe encounter boundaries, using normal routes/fees. Minute intervals count elapsed game time, including travel; an overdue switch waits for arrival/current encounter completion. Explicit map/town commands stop roam. No new RNG draws are introduced.
+- Map cards are grouped by the existing nearest tool-dealer town (`townOf`), with region, Field/Dungeon and text filters; text also searches drops. Field/Dungeon is a browsing label from the reference map code, with no access effects. Cards show monsters, elements and drops. Roam accepts a selected ordered list or the filtered area. Kills/minutes rotate in order at safe encounter boundaries, using normal routes/fees. Minute intervals count elapsed game time, including travel; an overdue switch waits for arrival/current encounter completion. Explicit map/town commands stop roam. No new RNG draws are introduced.
 - Queue/roam-configured parties use exact events while unwatched, including after stopping, to retain slicing reproducibility. Their progress still passes through the background summary wrapper, including kills/exp/deaths from a partially completed fight, drops and zeny. This is more expensive than rate simulation for very long absences with automation configured; parties without these fields keep the original fast path.
 - Welcome-back retains the existing 30-second away threshold and 8-second calculation-work budget. It now includes all parties (even idle), bank balance, exp, kills, deaths/wipes, zeny, level-ups and expandable full item details. Reopen proof used a generated test save; no real exe save was touched.
 - Bank is implemented but `tuning.offlineBank.enabled` is **false**. When enabled after approval: foreground whole-ms play credits the proposed share, unprocessed offline overflow credits its actual remainder, credits cap at the proposed balance limit, and explicit redemption runs existing catch-up. Fractional earning carries across calls. Existing pending rewards settle before switching rates; bank rewards settle before settings/rates are restored. Exp uses the normal exp-rate pipeline scaled by the proposed payout (integer truncation); auto-sale and combat-generated zeny use the payout percentage. Drops, costs and death penalties keep existing rules. It adds no normal-play bank fields while disabled. No Android/exe browser redemption was claimed with the flag off; enabled-path behavior is unit-tested.
-
-## Power formula
-
-For an existing computed combatant, integer operations in this order:
-
-```
-attack = max(0, baseAtk + atkMax, matkMax)
-power = max(1,
-  trunc(attack * 4 * 1000 / max(1, attackDelayMs))
-  + max(0, def + mdef) * 8
-  + max(0, def2 + mdef2)
-  + max(0, hit + flee) * 2
-  + trunc(max(0, maxHp) / 10))
-```
-
-Characters use `playerFighter`, monsters use `monsterCombatant`, party power is the member sum. Map recommendation is the spawn-count-weighted mean of ordinary monster power, falling back to boss spawns when no ordinary monster exists. Spawn level overrides are honored. Green: party >= recommendation; yellow: party >= 75% recommendation; red: below 75%. These are presentation estimates, not win predictions.
 
 ## New tuning
 
@@ -91,7 +73,6 @@ longer listening. Reference art was viewed from `ro-idle-web/`; none was committ
 
 ## Needs the owner's OK
 
-- Power weights and green/yellow/red thresholds are presentation hints for review.
 - Offline bank proposed defaults (disabled pending approval): 6 h cap, 2 h credit per hour played, 70% exp/zeny payout.
 - Roam editor starting values of 25 kills / 5 minutes. Existing combat/travel/loss/loot rates were not changed.
 - If the owner wants a blocked loop to stay scheduled for future respawns, or saved-party Apply to evict other destination members, those are follow-up behavior choices; current UI explicitly describes stop-on-all-blocked and retaining existing members.

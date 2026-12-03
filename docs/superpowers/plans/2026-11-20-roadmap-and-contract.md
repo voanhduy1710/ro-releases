@@ -123,7 +123,7 @@ parseSave(text: string): { state: GameState } | { error: SaveError; detail: stri
 `Command` and `GameEvent` are discriminated unions (`{ kind: 'equip', … }`, `{ kind: 'damage', … }`). The app
 animates and logs from `GameEvent`s only; it never looks inside an `Encounter` to decide what to draw.
 
-Owner request 2026-12-02 (Norvane ideas): power is a read-only hint. Optional `Party.bossQueue` / `Party.roam`
+Owner request 2026-12-02 (Norvane ideas), updated 2026-12-03: Optional `Party.bossQueue` / `Party.roam`
 configurations use exact encounter events even while unwatched, including after a queue stops, so call boundaries
 cannot switch their simulation mode; the background wrapper still reports their offline summaries. Parties without
 either field keep the existing rate simulation and pins. Named lists, loadouts, saved parties and bank fields are
