@@ -24,6 +24,7 @@ export function Background({ map, width, height, travelling = false }: { map: st
       <View style={{ position: 'absolute', top: height * 0.55 + 12, left: width / 3, width: 24, height: 3, backgroundColor: '#b4b17c' }} />
     </View> : <Image key={tile} source={source} resizeMode="cover" style={{ width, height }} />)}
   </Animated.View>
+  if (source === null) return null
   return (
     <Image
       testID="fight-background"
