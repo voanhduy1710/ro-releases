@@ -41,7 +41,8 @@ it('shows event HP/SP with state fallback, melee motion, a stationary archer/cas
   expect(byKey('member-c1').bars).toMatchObject({ hp: 90, sp: 40, maxHp: 100, maxSp: 50 })
   expect(byKey('member-c3').bars).toMatchObject({ hp: 25, sp: 5 })
   expect(byKey('member-c1').motion?.attackAtMs).toBe(1160)
-  expect(byKey('member-c1').facing).toBe(6)
+  expect(byKey('member-c1').facing).toBe(4)
+  expect(byKey('member-c1').walkFacing).toBe(byKey('member-c1').motion!.targetX < byKey('member-c1').x ? 2 : 6)
   expect(byKey('member-c2').motion).toBeUndefined()
   expect(byKey('member-c3').motion).toBeUndefined()
   expect(byKey('member-c3').effect?.castUntilMs).toBe(1900)
@@ -66,6 +67,14 @@ it('anchors a counterattack number above the melee member at the hit position, r
   const counter = applyEvent(scene(), { kind: 'attack', atMs: 0, partyId: 'p1', sourceId: 'm1', targetId: 'c1', outcome: 'hit', damage: 10, hits: 1, leftHandDamage: 0, targetHp: 80, killed: false }, ctx, 1200)
   render(<FightScene party={party} width={360} scene={counter} wakes={0} drop={() => {}} />)
   expect(fixture.numbers.find((number) => number.kind === 'taken')).toMatchObject({ x: 144, y: 70.5 })
+})
+
+it('drops a finished approach so the member faces the monsters again', () => {
+  fixture.nowMs = 5000
+  render(<FightScene party={party} width={360} scene={scene()} wakes={0} drop={() => {}} />)
+  const member = fixture.sprites.find((sprite) => sprite.key === 'member-c1')!
+  expect(member.motion).toBeUndefined()
+  expect(member.facing).toBe(4)
 })
 
 it('keeps sprite plans and bars when the encounter clock changes without a display event', () => {

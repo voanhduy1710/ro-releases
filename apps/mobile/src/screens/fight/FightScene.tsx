@@ -116,7 +116,8 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
       const oldMotion = old?.motion
       const fromX = oldMotion && old ? coordinateAt(old.x, oldMotion.fromX, oldMotion.targetX, oldMotion, nowMs) : spot.x
       const fromY = oldMotion && old ? coordinateAt(old.y, oldMotion.fromY, oldMotion.targetY, oldMotion, nowMs) : spot.y
-      const motion = !visuals.reduceAnimations && timing && target ? oldMotion?.startedAtMs === timing.startedAtMs ? oldMotion : {
+      // A finished approach is dropped, so the member goes back to facing the monsters instead of keeping its walk facing.
+      const motion = !visuals.reduceAnimations && timing && target && timing.untilMs > nowMs ? oldMotion?.startedAtMs === timing.startedAtMs ? oldMotion : {
         ...timing, fromX, fromY, targetX: target.x - 22, targetY: target.y + 24
       } : undefined
       sprites.push({
@@ -125,8 +126,9 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
         head: headSheetOf(who.hairStyle, who.gender, who.hairColor),
         label: who.job,
         group: pose.group,
-        facing: motion || party.activity.kind === 'travelling' ? 6 : MEMBER_FACING,
-        ...(motion ? { motion, walkFacing: 6 } : {}),
+        // Walks face the way they go (2 left, 6 right) and return the other way; the swing itself faces the monsters.
+        facing: party.activity.kind === 'travelling' ? 6 : MEMBER_FACING,
+        ...(motion ? { motion, walkFacing: motion.targetX < motion.fromX ? 2 : 6 } : {}),
         x: spot.x,
         y: pose.group === 'die' ? spot.y - FALLEN_LIFT * spot.scale : spot.y,
         scale: SPRITE_SCALE * spot.scale,
