@@ -1,5 +1,6 @@
 import type { Encounter, GameEvent, PartyId } from '@ro-idle/game-core'
 import type { FeedEntry } from '../../store/feed.ts'
+import type { MotionTiming } from '../../render/scene-motion.ts'
 
 /**
  * What the Fight scene shows, worked out from the event feed alone. Pure: no React, no clock of its own (the
@@ -21,6 +22,9 @@ export interface SceneContext {
   swingMs(characterId: string): number
   /** The attack action the character's body plays with the weapon held (`attack1` … `attack3`). */
   attackGroup(characterId: string): string
+  /** Display classification from the equipped weapon, never a combat rule. */
+  staysAtRange?(characterId: string): boolean
+  attackIntervalMs?(characterId: string): number
 }
 
 /** Speed of the death animation and how long a dead monster stays before it is taken off the scene. */
@@ -45,6 +49,7 @@ export interface Pose {
 }
 
 export interface SceneMonster {
+  enteredAtMs?: number
   id: string
   mobId: number
   hp: number
@@ -55,6 +60,7 @@ export interface SceneMonster {
 }
 
 export interface SceneMember {
+  motion?: MotionTiming | null
   id: string
   /** Last HP and SP an event gave; null until one does (the character's own numbers are right then). */
   hp: number | null
@@ -132,19 +138,27 @@ function landBlow(scene: Scene, ctx: SceneContext, targetId: string, damage: num
 }
 
 /** The attacker plays its attack action. */
-function swing(scene: Scene, ctx: SceneContext, sourceId: string, targetId: string, nowMs: number): Scene {
+function swing(scene: Scene, ctx: SceneContext, sourceId: string, targetId: string, nowMs: number, inPlace = false): Scene {
   if (isMonsterId(sourceId)) {
     const monster = scene.monsters.find((one) => one.id === sourceId)
     return monster === undefined ? scene : withMonster(scene, { ...monster, pose: playing('attack', nowMs, ctx.mobAttackMs(monster.mobId)) })
   }
   const member = memberOf(scene, sourceId)
-  return withMember(scene, { ...member, targetId, pose: playing(ctx.attackGroup(sourceId), nowMs, ctx.swingMs(sourceId)) })
+  const budget = Math.max(100, ctx.attackIntervalMs?.(sourceId) ?? 1200)
+  const duration = Math.min(600, Math.max(60, Math.min(ctx.swingMs(sourceId), budget * 0.55)))
+  // Busy attackers shorten their next approach, without accumulating an animation queue.
+  const walk = Math.min(member.motion && member.motion.untilMs > nowMs ? 65 : 160, budget * 0.2)
+  const motion = inPlace || ctx.staysAtRange?.(sourceId) ? null : {
+    startedAtMs: nowMs, attackAtMs: nowMs + walk,
+    returnAtMs: nowMs + walk + duration, untilMs: nowMs + walk + duration + Math.min(180, budget * 0.2)
+  }
+  return withMember(scene, { ...member, targetId, motion, pose: playing(ctx.attackGroup(sourceId), nowMs, ctx.swingMs(sourceId)) })
 }
 
-function startFight(scene: Scene, event: Extract<GameEvent, { kind: 'encounterStart' }>, ctx: SceneContext): Scene {
-  const monsters = event.monsters.map((one): SceneMonster => ({ id: one.id, mobId: one.mobId, hp: ctx.mobHp(one.mobId), maxHp: ctx.mobHp(one.mobId), pose: null, removeAtMs: null }))
+function startFight(scene: Scene, event: Extract<GameEvent, { kind: 'encounterStart' }>, ctx: SceneContext, nowMs: number): Scene {
+  const monsters = event.monsters.map((one): SceneMonster => ({ id: one.id, mobId: one.mobId, hp: ctx.mobHp(one.mobId), maxHp: ctx.mobHp(one.mobId), pose: null, removeAtMs: null, enteredAtMs: nowMs }))
   // The party stands up for a fight: whatever pose the last one left (a death) is over.
-  const members = Object.fromEntries(Object.entries(scene.members).map(([id, member]) => [id, { ...member, pose: null, targetId: null, skillId: null, dead: false }]))
+  const members = Object.fromEntries(Object.entries(scene.members).map(([id, member]) => [id, { ...member, pose: null, motion: null, targetId: null, skillId: null, dead: false }]))
   return { ...scene, monsters, members }
 }
 
@@ -153,14 +167,14 @@ export const DEATH_LINGER_MS = 1800
 
 function leaveForRoad(member: SceneMember, nowMs: number): SceneMember {
   const lying = member.dead && member.pose !== null ? { ...member.pose, untilMs: nowMs + DEATH_LINGER_MS } : null
-  return { ...member, pose: lying, dead: false, hp: null, sp: null }
+  return { ...member, pose: lying, motion: null, dead: false, hp: null, sp: null }
 }
 
 /** Takes one event into the scene. An event kind the scene has no use for leaves it as it was. */
 export function applyEvent(scene: Scene, event: GameEvent, ctx: SceneContext, nowMs: number): Scene {
   switch (event.kind) {
     case 'encounterStart':
-      return startFight(scene, event, ctx)
+      return startFight(scene, event, ctx, nowMs)
     case 'attack': {
       const swung = swing(scene, ctx, event.sourceId, event.targetId, nowMs)
       const landed = landBlow(swung, ctx, event.targetId, event.damage, event.targetHp, event.killed, nowMs)
@@ -170,14 +184,14 @@ export function applyEvent(scene: Scene, event: GameEvent, ctx: SceneContext, no
       // A caster has just finished its cast pose; a skill with no cast time swings like a normal attack.
       const caster = isMonsterId(event.sourceId) ? undefined : scene.members[event.sourceId]
       const justCast = caster?.pose?.group === 'cast' && caster.pose.untilMs > nowMs - CAST_END_SLACK_MS
-      const swung = justCast ? scene : swing(scene, ctx, event.sourceId, event.targetId, nowMs)
+      const swung = justCast ? scene : swing(scene, ctx, event.sourceId, event.targetId, nowMs, true)
       const landed = landBlow(swung, ctx, event.targetId, event.damage, event.targetHp, event.killed, nowMs)
       return blowNumber(landed, event.targetId, event.outcome, event.damage, nowMs)
     }
     case 'castStart': {
       if (isMonsterId(event.sourceId)) return scene
       const member = memberOf(scene, event.sourceId)
-      return withMember(scene, { ...member, targetId: event.targetId, skillId: event.skillId, pose: playing('cast', nowMs, Math.max(event.castMs, 200)) })
+      return withMember(scene, { ...member, motion: null, targetId: event.targetId, skillId: event.skillId, pose: playing('cast', nowMs, Math.max(event.castMs, 200)) })
     }
     case 'castCancel': {
       if (isMonsterId(event.sourceId)) return scene
@@ -209,7 +223,7 @@ export function applyEvent(scene: Scene, event: GameEvent, ctx: SceneContext, no
         if (monster === undefined) return scene
         return withMonster(scene, { ...monster, hp: 0, pose: playing('die', nowMs, MONSTER_DIE_MS, true), removeAtMs: nowMs + MONSTER_DIE_MS })
       }
-      return withMember(scene, { ...memberOf(scene, event.id), hp: 0, pose: playing('die', nowMs, null, true), dead: true })
+      return withMember(scene, { ...memberOf(scene, event.id), motion: null, hp: 0, pose: playing('die', nowMs, null, true), dead: true })
     }
     case 'encounterEnd':
       // Whatever monster is still standing (a timeout) leaves; the state now holds the party's real HP and SP.
@@ -287,6 +301,7 @@ export function nextWakeMs(scene: Scene, nowMs: number): number | null {
     if (monster.removeAtMs !== null && monster.removeAtMs + NUMBER_LIFE_MS > nowMs) times.push(monster.removeAtMs + NUMBER_LIFE_MS)
   }
   for (const member of Object.values(scene.members)) {
+    if (member.motion) for (const time of [member.motion.attackAtMs, member.motion.returnAtMs, member.motion.untilMs]) if (time > nowMs) times.push(time)
     if (member.pose !== null && member.pose.untilMs > nowMs && member.pose.untilMs !== Infinity) times.push(member.pose.untilMs)
   }
   return times.length === 0 ? null : Math.min(...times)

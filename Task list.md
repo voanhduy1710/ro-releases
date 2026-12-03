@@ -1,5 +1,13 @@
 # Task list
 
+## 2026-12-03 — Livelier Fight view (Codex worker)
+
+- Moving and hitting: melee walk/attack/return, ranged/casters in place, monster entry.
+- HP/SP bars over every party member; keep monster HP bars.
+- Travel ground scroll, arrival map, toggle minimap; extract client minimaps with fallback.
+- Hit flash, heavy/critical knockback, cast circle; respect reduce animations.
+- Typecheck/reference tests at low priority with 2 workers; silent web 360/450 px, screenshots/frame strip, before/after render timings; stop server; local commits only.
+
 ## 2026-12-03 — Opus review of norvane-followup-fight-zoom, then merge to main (Claude worker)
 
 - ✅ Nothing left of power/bank; old saves with those fields load (test) — grep clean (only Maximize/Magic Power skills); retired-fields.test covers object, string and null bank values

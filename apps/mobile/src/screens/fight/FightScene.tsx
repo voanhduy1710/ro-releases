@@ -1,5 +1,5 @@
 import type { Party } from '@ro-idle/game-core'
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { DamageNumber } from '../../render/DamageNumber.tsx'
 import { SpriteCanvas, type SpriteSpec, spriteNowMs } from '../../render/SpriteCanvas.tsx'
@@ -12,6 +12,7 @@ import { MEMBER_HEIGHT, SCENE_HEIGHT, SPRITE_SCALE, backgroundFor, monsterHeight
 import { type Scene, monsterShown, poseAt } from './scene-model.ts'
 import { bodySheetOf, headSheetOf, monsterSheetOf } from './sheets.ts'
 import { useAppearances } from './use-appearances.ts'
+import { coordinateAt } from '../../render/scene-motion.ts'
 
 /** Facing 4 is the back of a character: the party looks at the monsters, which face the viewer (0). */
 const MEMBER_FACING = 4
@@ -47,6 +48,7 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
   const data = useGame((store) => store.data)
   const appearances = useAppearances(party.members)
   const inTown = party.activity.kind === 'restocking' || party.activity.kind === 'held'
+  const previous = useRef<{ partyId: string; sprites: SpriteSpec[] }>({ partyId: party.id, sprites: [] })
 
   const view = useMemo(() => {
     const nowMs = spriteNowMs()
@@ -63,6 +65,7 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
       const mob = data.mob(monster.mobId)
       if (spot === undefined || mob === undefined || !monsterShown(monster, nowMs)) return
       const pose = poseAt(monster.pose, 'idle', nowMs)
+      const entry = monster.enteredAtMs
       sprites.push({
         key: `monster-${monster.id}`,
         sheet: monsterSheetOf(mob.aegisName),
@@ -73,6 +76,10 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
         y: spot.y,
         scale: SPRITE_SCALE * spot.scale,
         startedAtMs: pose.startedAtMs,
+        ...(!visuals.reduceAnimations && entry !== undefined && nowMs < entry + 360 ? {
+          motion: { startedAtMs: entry, attackAtMs: entry + 360, returnAtMs: entry + 360, untilMs: entry + 360, fromX: width + 36 + at * 12, fromY: spot.y, targetX: spot.x, targetY: spot.y },
+          walkFacing: 2
+        } : {}),
         ...(pose.durationMs === null ? {} : { durationMs: pose.durationMs })
       })
       if (monster.hp > 0) bars.push({ key: monster.id, x: spot.x, y: Math.max(3, spot.y - monsterHeight(mob.size) * spot.scale - 14), hp: monster.hp, max: monster.maxHp })
@@ -82,13 +89,25 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
       const spot = memberAt[at]
       if (spot === undefined) return
       const pose = poseAt(scene.members[who.id]?.pose ?? null, rest, nowMs)
+      const member = scene.members[who.id]
+      const timing = member?.motion
+      const targetIndex = scene.monsters.findIndex((one) => one.id === member?.targetId)
+      const target = monsterAt[targetIndex]
+      const old = previous.current.partyId === party.id ? previous.current.sprites.find((sprite) => sprite.key === `member-${who.id}`) : undefined
+      const oldMotion = old?.motion
+      const fromX = oldMotion && old ? coordinateAt(old.x, oldMotion.fromX, oldMotion.targetX, oldMotion, nowMs) : spot.x
+      const fromY = oldMotion && old ? coordinateAt(old.y, oldMotion.fromY, oldMotion.targetY, oldMotion, nowMs) : spot.y
+      const motion = !visuals.reduceAnimations && timing && target ? oldMotion?.startedAtMs === timing.startedAtMs ? oldMotion : {
+        ...timing, fromX, fromY, targetX: target.x - 22, targetY: target.y + 24
+      } : undefined
       sprites.push({
         key: `member-${who.id}`,
         sheet: bodySheetOf(who.job, who.gender, who.clothesColor),
         head: headSheetOf(who.hairStyle, who.gender, who.hairColor),
         label: who.job,
         group: pose.group,
-        facing: MEMBER_FACING,
+        facing: motion ? 6 : MEMBER_FACING,
+        ...(motion ? { motion, walkFacing: 6 } : {}),
         x: spot.x,
         y: pose.group === 'die' ? spot.y - FALLEN_LIFT * spot.scale : spot.y,
         scale: SPRITE_SCALE * spot.scale,
@@ -96,8 +115,9 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
         ...(pose.durationMs === null ? {} : { durationMs: pose.durationMs })
       })
     })
+    previous.current = { partyId: party.id, sprites }
     return { sprites, bars, monsterAt, memberAt }
-  }, [scene, wakes, party, appearances, width, data])
+  }, [scene, wakes, party, appearances, width, data, visuals.reduceAnimations])
 
   /** Where a number over a combatant starts: above the head, a little to either side so neighbours do not stack. */
   const numberSpot = (targetId: string, numberId: number): { x: number; y: number } | null => {

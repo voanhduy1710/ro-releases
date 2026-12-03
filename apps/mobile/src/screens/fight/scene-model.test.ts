@@ -35,6 +35,15 @@ function play(events: GameEvent[], nowMs = 1000): Scene {
 }
 
 describe('applyEvent', () => {
+  it('gives melee an approach/swing/return timeline and shortens an interrupted approach', () => {
+    const scene = play([start, hit()])
+    expect(scene.members.c1?.motion).toEqual({ startedAtMs: 1000, attackAtMs: 1160, returnAtMs: 1708, untilMs: 1888 })
+    const fast = applyEvent(scene, hit(), ctx, 1100)
+    expect(fast.members.c1?.motion?.attackAtMs).toBe(1165)
+    const ranged = applyEvent(scene, hit(), { ...ctx, staysAtRange: () => true }, 1100)
+    expect(ranged.members.c1?.motion).toBeNull()
+    expect(scene.monsters[0]?.enteredAtMs).toBe(1000)
+  })
   it('puts the monsters of an encounter on screen at full HP', () => {
     const scene = play([start])
     expect(scene.monsters.map((m) => [m.id, m.hp, m.maxHp])).toEqual([['m1', 50, 50], ['m2', 50, 50]])
@@ -146,7 +155,7 @@ describe('poseAt, nextWakeMs, dropNumber', () => {
 
   it('names the next moment something changes by itself', () => {
     const scene = play([start, hit()])
-    expect(nextWakeMs(scene, 1000)).toBe(1300)
+    expect(nextWakeMs(scene, 1000)).toBe(1160)
     expect(nextWakeMs(emptyScene('p1'), 1000)).toBeNull()
   })
 

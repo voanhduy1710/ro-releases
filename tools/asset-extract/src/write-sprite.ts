@@ -23,9 +23,9 @@ export interface ExtractContext {
  * screens that show a character from the front.
  */
 const NEEDED_DIRECTIONS: Record<SpriteKind, readonly number[]> = {
-  monster: [0, 7],
-  body: [0, 3, 4, 5],
-  head: [0, 3, 4, 5]
+  monster: [0, 2, 6, 7],
+  body: [0, 2, 3, 4, 5, 6],
+  head: [0, 2, 3, 4, 5, 6]
 }
 
 /** Sheets taller than this may not load as one texture on a phone. */

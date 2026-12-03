@@ -19,12 +19,16 @@ import { type Box, type CompiledSprite, type DrawOp, planSprite } from './draw-l
 import { type PlayMode, frameIndexOf } from './sheet-math.ts'
 import { spriteCache, useSheetImages } from './sprite-cache.ts'
 import { useSrgbBuffer } from './use-srgb-buffer.ts'
+import { coordinateAt, type SpriteMotion } from './scene-motion.ts'
 
 /** The clock sprite animations are timed on. Pass `spriteNowMs()` as `startedAtMs` to start an action now. */
 export const spriteNowMs = (): number => performance.now()
 
 /** One sprite in a scene. */
 export interface SpriteSpec {
+  motion?: SpriteMotion
+  /** Facing used for walking to the target; returning uses its opposite. */
+  walkFacing?: number
   /** Stable name within the scene, e.g. the combatant's id. */
   key: string
   /** Monster or body sheet from `assetIndex`; null when there is no art, which shows the placeholder. */
@@ -74,6 +78,10 @@ interface ReadyOp {
 }
 
 interface ReadySprite {
+  motion: SpriteMotion | null
+  walkFrames: ReadyOp[][]
+  returnFrames: ReadyOp[][]
+  walkDelayMs: number
   frames: ReadyOp[][]
   delayMs: number
   mode: PlayMode
@@ -167,7 +175,13 @@ export function SpriteCanvas({ width, height, sprites, children }: SpriteCanvasP
       // Still loading: nothing is drawn for a moment, then the cache re-renders this component.
       if (body === null) continue
       const frames = readyFrames(plan.compiled, body, head)
+      const walk = planSprite({ sheet: sprite.sheet?.json ?? null, head: sprite.head?.json ?? null, label: sprite.label, group: 'walk', facing: sprite.walkFacing ?? sprite.facing })
+      const back = planSprite({ sheet: sprite.sheet?.json ?? null, head: sprite.head?.json ?? null, label: sprite.label, group: 'walk', facing: ((sprite.walkFacing ?? sprite.facing) + 4) % 8 })
       drawn.push({
+        motion: sprite.motion ?? null,
+        walkFrames: walk.kind === 'placeholder' ? frames : readyFrames(walk.compiled, body, head),
+        returnFrames: back.kind === 'placeholder' ? frames : readyFrames(back.compiled, body, head),
+        walkDelayMs: walk.kind === 'placeholder' ? 100 : walk.compiled.delayMs,
         frames,
         delayMs: plan.compiled.delayMs,
         mode: sprite.mode ?? plan.compiled.mode,
@@ -188,14 +202,20 @@ export function SpriteCanvas({ width, height, sprites, children }: SpriteCanvasP
     const nowMs = originMs + clock.value
     return createPicture((canvas) => {
       for (const sprite of ready) {
+        const motion = sprite.motion
+        const walking = motion !== null && nowMs < motion.untilMs && (nowMs < motion.attackAtMs || nowMs >= motion.returnAtMs)
+        const frames = walking ? (nowMs < motion!.attackAtMs ? sprite.walkFrames : sprite.returnFrames) : sprite.frames
+        const start = motion && !walking ? motion.attackAtMs : sprite.startedAtMs
         const index =
           sprite.frozenFrame >= 0
             ? sprite.frozenFrame
-            : frameIndexOf(sprite.frames.length, sprite.delayMs, nowMs - sprite.startedAtMs, sprite.mode, sprite.durationMs)
-        const ops = sprite.frames[index]
+            : frameIndexOf(frames.length, walking ? sprite.walkDelayMs : sprite.delayMs, nowMs - start, walking ? 'loop' : sprite.mode, walking ? null : sprite.durationMs)
+        const ops = frames[index]
         if (ops === undefined) continue
         canvas.save()
-        canvas.translate(sprite.x, sprite.y)
+        const x = motion ? coordinateAt(sprite.x, motion.fromX, motion.targetX, motion, nowMs) : sprite.x
+        const y = motion ? coordinateAt(sprite.y, motion.fromY, motion.targetY, motion, nowMs) : sprite.y
+        canvas.translate(Math.round(x), Math.round(y))
         canvas.scale(sprite.scale, sprite.scale)
         for (const op of ops) {
           canvas.save()
