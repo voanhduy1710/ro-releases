@@ -6,7 +6,7 @@
 - ✅ HP/SP bars over every party member; keep monster HP bars — 31bc754; event/state resources, 4 px tracks.
 - ✅ Travel ground scroll, arrival map, toggle minimap; extract client minimaps with fallback — 6aa0c08; 749/751 minimaps, two decode gaps.
 - ✅ Hit flash, heavy/critical knockback, cast circle; respect reduce animations — a3bd498; scene render tests and browser proof.
-- Typecheck/reference tests at low priority with 2 workers; silent web 360/450 px, screenshots/frame strip, before/after render timings; stop server; local commits only.
+- ✅ Typecheck exit 0; reference suite 3,400 passed / 40 skipped, final focused checks green; pins unchanged. Silent web 360/450 px, screenshots + GIF/frame strip in C:/rAthena/assets-out/fightview-*; fresh-load sample 56.4 → 58.8 fps, main-canvas recording 0.241 → 0.221 ms; server 8143/browser stopped. Local commits only; report docs/superpowers/plans/2026-12-03-fight-view-results.md; Claude review next.
 
 ## 2026-12-03 — Opus review of norvane-followup-fight-zoom, then merge to main (Claude worker)
 
