@@ -12,8 +12,8 @@ import { partiesFightRisk } from '../party/party-rows.ts'
 
 export function RoamPanel({ partyId, maps, areaMaps, expanded, onToggle, onUseArea, onClear }: { partyId: string; maps: string[]; areaMaps: string[]; expanded: boolean; onToggle(): void; onUseArea(): void; onClear(): void }) {
   const roam = useGame(s => s.state.parties[partyId]?.roam)
-  const [mode, setMode] = useState<'kills' | 'minutes'>('kills')
-  const [every, setEvery] = useState(String(tuning.roamDefaultKills))
+  const [mode, setMode] = useState<'kills' | 'minutes'>('minutes')
+  const [every, setEvery] = useState(String(tuning.roamDefaultMinutes))
   const { note, send } = useSend()
   const confirm = useSendConfirm()
   return <Window title="Roam">
