@@ -41,7 +41,7 @@ export function BossQueuePanel() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
         {Object.values(parties).filter(p => p.members.length).map(p => <Button key={p.id} label={p.name} selected={party?.id === p.id} onPress={() => setChosen(p.id)} />)}
       </View>
-      <Text kind="small">Fight bosses in order. Cooldowns and blocked entries are skipped; the end returns to the farming map. A fully blocked loop ends.</Text>
+      <Text kind="small">Fight bosses in order. Try available bosses first; when all are on cooldown, wait here for the earliest respawn. A completed queue returns to the farming map.</Text>
       {party?.bossQueue ? <Text kind="small">{party.bossQueue.active ? `Running ${party.bossQueue.name}: ${party.bossQueue.index + 1} / ${party.bossQueue.entries.length}` : 'Queue stopped'}{party.bossQueue.note ? ` · ${party.bossQueue.note}` : ''}</Text> : null}
       <TextField value={name} onChangeText={setName} accessibilityLabel="Queue name" />
       {entries.map((entry, at) => <View key={at} style={{ gap: 3 }}>

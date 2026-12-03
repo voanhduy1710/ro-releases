@@ -11,10 +11,12 @@ import { bossListProblem, type BossQueue, type BossList } from './queue-types.ts
 function put(state: GameState, party: Party): GameState {
   return { ...state, parties: { ...state.parties, [party.id]: party } }
 }
-/** Bounded scan: blocked entries are skipped, including on a loop. An entirely blocked loop returns home. */
+/** Bounded scan: try available entries first; if all are blocked, stay here until the earliest existing respawn. */
 export function selectQueuedBoss(state: GameState, data: GameData, party: Party, queue: BossQueue): GameState {
   let next = put(state, { ...party, bossQueue: queue, bossOrder: null })
   let q = { ...queue }
+  delete q.waitUntilMs
+  let waiting: { index: number; remaining: number; atMs: number } | undefined
   for (let attempts = 0; attempts < q.entries.length; attempts++) {
     if (q.index >= q.entries.length) {
       if (!q.loop) break
@@ -24,15 +26,25 @@ export function selectQueuedBoss(state: GameState, data: GameData, party: Party,
     const entry = q.entries[q.index]
     if (!entry) break
     const timer = bossTimer(next, data, entry.key)
+    if (timer?.respawnAtMs != null && timer.respawnAtMs > state.clockMs && (!waiting || timer.respawnAtMs < waiting.atMs)) {
+      waiting = { index: q.index, remaining: q.remaining, atMs: timer.respawnAtMs }
+    }
     const tried = timer && bossIsUp(timer, state.clockMs)
       ? huntBoss(next, data, { kind: 'huntBoss', partyId: party.id, key: entry.key, auto: false }) : null
     if (tried && tried.error === null) {
+      delete q.note
       const sent = tried.state.parties[party.id]!
       return put(tried.state, { ...sent, bossQueue: q, bossOrder: sent.bossOrder ? { ...sent.bossOrder, thenMap: q.returnMap } : null })
     }
     q.note = `${entry.key}: ${tried?.error?.message ?? 'cooldown or unavailable'}; skipped.`
     q.index++
     q.remaining = q.entries[q.index]?.repeats ?? 0
+  }
+  if (waiting) {
+    q = { ...q, index: waiting.index, remaining: waiting.remaining, waitUntilMs: waiting.atMs, note: `Waiting for the next boss at game time ${waiting.atMs} ms.` }
+    const here = next.parties[party.id]!
+    // Finish an existing encounter first. Otherwise wait in place, without an extra trip, fee or RNG roll.
+    return put(next, { ...here, bossQueue: q, ...(here.encounter === null ? { activity: { kind: 'fighting', nextEncounterAtMs: waiting.atMs } as const } : {}) })
   }
   q.active = false
   next = put(next, { ...next.parties[party.id]!, bossQueue: q, bossOrder: null })
@@ -60,10 +72,14 @@ export function advanceBossQueue(run: Run, pr: PartyRun, atMs: number, defeated:
   const q = pr.party.bossQueue
   if (!q?.active) return false
   const updated = { ...q }
+  if (!defeated && q.waitUntilMs !== undefined && atMs < q.waitUntilMs) {
+    pr.party = { ...pr.party, activity: { kind: 'fighting', nextEncounterAtMs: q.waitUntilMs } }
+    return true
+  }
   if (defeated) {
     updated.remaining--
     if (updated.remaining <= 0) { updated.index++; updated.remaining = updated.entries[updated.index]?.repeats ?? 0 }
-  } else {
+  } else if (q.waitUntilMs === undefined) {
     const entry = updated.entries[updated.index]
     const timer = entry ? bossTimer(run.draft.state, run.data, entry.key) : undefined
     if (timer && bossIsUp(timer, atMs)) return false
