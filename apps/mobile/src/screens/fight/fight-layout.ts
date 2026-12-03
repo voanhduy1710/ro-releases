@@ -31,12 +31,12 @@ export const PER_ROW = 6
 export const TWO_ROW_SCALE = 0.5
 
 /**
- * The on-screen size of a sprite at scale 1 (that is, at the scene's `SPRITE_SCALE` of 2): a character with its head
- * is 170 px tall (`MEMBER_HEIGHT`) and about 70 px wide; a Medium monster 76 px tall (`monsterHeight`) and about 64
+ * The on-screen size of a sprite at scale 1 (the scene's `SPRITE_SCALE` is 1): a character with its head
+ * is 85 px tall (`MEMBER_HEIGHT`) and about 35 px wide; a Medium monster 38 px tall (`monsterHeight`) and about 32
  * wide. Large monsters are taller; a crowd of them overlaps more (they are rare on the maps a party of 12 farms).
  */
-export const MEMBER_BOX = { width: 70, height: 170 }
-export const MONSTER_BOX = { width: 64, height: 76 }
+export const MEMBER_BOX = { width: 35, height: 85 }
+export const MONSTER_BOX = { width: 32, height: 38 }
 
 /** How big one side of `count` is drawn. */
 export function crowdScale(count: number): number {

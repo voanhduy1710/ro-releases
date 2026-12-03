@@ -16,9 +16,9 @@ import { useAppearances } from './use-appearances.ts'
 /** Facing 4 is the back of a character: the party looks at the monsters, which face the viewer (0). */
 const MEMBER_FACING = 4
 const MONSTER_FACING = 0
-const BAR_WIDTH = 64
+const BAR_WIDTH = 48
 /** A character that falls lies lower than where it stood; it is lifted this much so the whole body stays in the scene. */
-const FALLEN_LIFT = 26
+const FALLEN_LIFT = 13
 
 /** The pose a character takes when no event is playing: sitting, walking, ready for a fight, or just standing. */
 function restingGroup(party: Party, scene: Scene, nowMs: number): string {
