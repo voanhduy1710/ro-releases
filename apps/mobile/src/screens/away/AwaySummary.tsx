@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Button } from '../../ui/Button.tsx'
-import { tuning } from '@ro-idle/game-core'
 import { View } from 'react-native'
 import { mapDisplayName } from '../../data/map-names.ts'
-import { awayText, durationText } from '../../store/away.ts'
+import { awayText } from '../../store/away.ts'
 import { gameStore, useGame } from '../../store/use-game.ts'
 import { Popup } from '../../ui/Popup.tsx'
 import { Scroller } from '../../ui/Scroller.tsx'
@@ -60,7 +59,6 @@ function PartyBlock({ row, first, items }: { row: AwayPartyRow; first: boolean; 
 export function AwaySummary() {
   const away = useGame((store) => store.away)
   const summary = useGame((store) => store.awaySummary)
-  const bank = useGame((store) => store.state.account.timeBank?.balanceMs ?? 0)
   const done = away?.done === true
   const rows = useMemo(
     () => (done && summary !== null ? awaySummaryRows(summary, gameStore.getState().state, gameStore.getState().data, mapDisplayName) : []),
@@ -78,7 +76,6 @@ export function AwaySummary() {
   return (
     <Popup visible title="While you were away" onRequestClose={close} buttons={[{ label: 'OK', onPress: close, disabled: !away.done }]}>
       <Text>{awayText(away)}</Text>
-      <Text kind="small">{away.kind === 'bank' ? 'Bank balance' : 'Welcome back · bank balance'}: {durationText(bank)}{tuning.offlineBank.enabled ? '' : ' · bank off'}</Text>
       {done && summary !== null ? (
         <Scroller style={{ flexGrow: 0, flexShrink: 1, flexBasis: 'auto', maxHeight: 380, marginTop: 6 }}>
           {jobChanges.length > 0 ? (

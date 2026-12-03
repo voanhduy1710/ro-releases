@@ -11,12 +11,14 @@ import { Scroller } from '../../ui/Scroller.tsx'
 import { NoteLine, useSend } from './use-send.tsx'
 import { useSendConfirm } from './SendConfirm.tsx'
 import { partiesFightRisk } from './party-rows.ts'
+import { durationText } from '../../store/away.ts'
 
 export function BossQueuePanel() {
   const watched = useGame(s => s.state.parties[s.watchPartyId ?? ''])
   const parties = useGame(s => s.state.parties)
   const [chosen, setChosen] = useState<string | null>(null)
   const party = parties[chosen ?? watched?.id ?? '']
+  const clockMs = useGame(s => Math.floor(s.state.clockMs / 1000) * 1000)
   const lists = useGame(s => s.state.account.bossLists)
   const data = useGame(s => s.data)
   const [name, setName] = useState('Boss run')
@@ -41,8 +43,8 @@ export function BossQueuePanel() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
         {Object.values(parties).filter(p => p.members.length).map(p => <Button key={p.id} label={p.name} selected={party?.id === p.id} onPress={() => setChosen(p.id)} />)}
       </View>
-      <Text kind="small">Fight bosses in order. Cooldowns and blocked entries are skipped; the end returns to the farming map. A fully blocked loop ends.</Text>
-      {party?.bossQueue ? <Text kind="small">{party.bossQueue.active ? `Running ${party.bossQueue.name}: ${party.bossQueue.index + 1} / ${party.bossQueue.entries.length}` : 'Queue stopped'}{party.bossQueue.note ? ` · ${party.bossQueue.note}` : ''}</Text> : null}
+      <Text kind="small">Fight bosses in order. Try available bosses first; when all are on cooldown, wait here for the earliest respawn. A completed queue returns to the farming map.</Text>
+      {party?.bossQueue ? <Text kind="small">{party.bossQueue.active ? `${party.bossQueue.waitUntilMs === undefined ? 'Running' : 'Waiting'} ${party.bossQueue.name}: ${party.bossQueue.index + 1} / ${party.bossQueue.entries.length}` : 'Queue stopped'}{party.bossQueue.active && party.bossQueue.waitUntilMs !== undefined ? ` · ${durationText(Math.max(0, party.bossQueue.waitUntilMs - clockMs))} until respawn` : ''}{party.bossQueue.note ? ` · ${party.bossQueue.note}` : ''}</Text> : null}
       <TextField value={name} onChangeText={setName} accessibilityLabel="Queue name" />
       {entries.map((entry, at) => <View key={at} style={{ gap: 3 }}>
         <Text kind="small">{at + 1}. {data.mob(Number(entry.key.split(':')[1]))?.name ?? entry.key} · ×{entry.repeats}</Text>

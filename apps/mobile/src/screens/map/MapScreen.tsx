@@ -5,7 +5,7 @@ import { Button } from '../../ui/Button.tsx'
 import { Popup } from '../../ui/Popup.tsx'
 import { Scroller } from '../../ui/Scroller.tsx'
 import { RoamPanel } from './RoamPanel.tsx'
-import { mapRegion, mapKind } from './map-areas.ts'
+import { mapRegion, mapRegionName, mapKind } from './map-areas.ts'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { mapDisplayName } from '../../data/map-names.ts'
 import { getGameData } from '../../data/game-data.ts'
@@ -59,20 +59,20 @@ export function MapScreen({ partyId: chosenId }: { partyId?: string } = {}) {
         </Window>
       ) : (
         <>
-          <PartyPanel party={party} />
+          {roamEditor ? <Text kind="small">{party.name} · {mapDisplayName(place)} · {party.members.length} members</Text> : <PartyPanel party={party} />}
           <RoamPanel partyId={party.id} maps={roamMaps} areaMaps={filtered.map(r => r.map)} expanded={roamEditor} onToggle={() => setRoamEditor(!roamEditor)} onUseArea={() => setRoamMaps(filtered.map(r => r.map))} onClear={() => setRoamMaps([])} />
           <View style={{ height: 8 }} />
           <TextField value={query} onChangeText={setQuery} placeholder="Search maps, monsters or drops" accessibilityLabel="Search maps" testID="map-search" />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
-            <Button label={`Area: ${region === 'All' ? 'All' : mapDisplayName(region)}`} onPress={() => setChoosingArea(true)} />
+            <Button label={`Area: ${region === 'All' ? 'All' : mapRegionName(region)}`} onPress={() => setChoosingArea(true)} />
             {(['All', 'Field', 'Dungeon'] as const).map(k => <Button key={k} label={k} selected={kind === k} onPress={() => setKind(k)} />)}
           </View>
           <SectionList
-            style={{ flex: 1, marginTop: 8, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelBorder, borderRadius: 10 }}
+            style={{ flex: 1, minHeight: 180, marginTop: 8, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelBorder, borderRadius: 10 }}
             contentContainerStyle={{ paddingHorizontal: 8 }}
             sections={sections}
             stickySectionHeadersEnabled={false}
-            renderSectionHeader={({ section }) => <Text kind="heading">{mapDisplayName(section.title)}</Text>}
+            renderSectionHeader={({ section }) => <Text kind="heading">{mapRegionName(section.title)}</Text>}
             keyExtractor={(row) => row.map}
             renderItem={({ item }) => <View><MapRowItem row={item} current={item.map === target} onPress={open} partyId={party.id} />{roamEditor ? <Button label={`${roamMaps.includes(item.map) ? `${roamMaps.indexOf(item.map) + 1}. Selected` : 'Add to roam'}`} selected={roamMaps.includes(item.map)} onPress={() => setRoamMaps(roamMaps.includes(item.map) ? roamMaps.filter(m => m !== item.map) : [...roamMaps, item.map])} /> : null}</View>}
             initialNumToRender={12}
@@ -85,7 +85,7 @@ export function MapScreen({ partyId: chosenId }: { partyId?: string } = {}) {
           />
           <Popup visible={choosingArea} title="Choose an area" onRequestClose={() => setChoosingArea(false)} buttons={[{ label: 'Close', onPress: () => setChoosingArea(false) }]}>
             <Scroller style={{ maxHeight: 360 }}>
-              {['All', ...regions].map(r => <Button key={r} label={r === 'All' ? 'All areas' : mapDisplayName(r)} selected={region === r} onPress={() => { setRegion(r); setChoosingArea(false) }} />)}
+              {['All', ...regions].map(r => <Button key={r} label={r === 'All' ? 'All areas' : mapRegionName(r)} selected={region === r} onPress={() => { setRegion(r); setChoosingArea(false) }} />)}
             </Scroller>
           </Popup>
           <MapDetailPopup

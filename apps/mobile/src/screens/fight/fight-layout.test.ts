@@ -55,8 +55,8 @@ describe('fightLayout (stage 4 Task 9), checked on the real sprite boxes', () =>
     expect(new Set(monsters.map((slot) => slot.y)).size).toBeGreaterThan(2)
   })
 
-  it('draws a crowd smaller: 1 up to 4, 0.8 for 5 or 6, 0.5 in two rows', () => {
-    expect([1, 4, 5, 6, 7, 12].map(crowdScale)).toEqual([1, 1, 0.8, 0.8, 0.5, 0.5])
+  it('draws every crowd at the client pixel size, so nearest sampling never drops pixel rows', () => {
+    expect([1, 4, 5, 6, 7, 12].map(crowdScale)).toEqual([1, 1, 1, 1, 1, 1])
   })
 
   it('keeps the stage 3 places for a small fight', () => {

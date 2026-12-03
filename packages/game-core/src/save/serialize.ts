@@ -43,7 +43,7 @@ export function parseSave(text: string, table: Migrations = migrations, data?: G
 
   const migrated = migrate(raw, table)
   if ('error' in migrated) return migrated
-  const dropped = dropRemovedArt(migrated.value)
+  const dropped = dropRemovedArt(withoutRetiredBank(migrated.value))
   const problem = shapeProblem(dropped.value)
   if (problem !== null) return { error: 'invalid', detail: problem }
   const draft = openDraft(dropped.value as GameState)
@@ -66,4 +66,19 @@ export function parseSave(text: string, table: Migrations = migrations, data?: G
   return dropped.repairs.length === 0
     ? { state: draft.state }
     : { state: draft.state, repairs: dropped.repairs }
+}
+
+/** Owner 2026-12-03: retired optional v4 fields are ignored, including malformed legacy values. */
+function withoutRetiredBank(raw: unknown): unknown {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return raw
+  const save = raw as Record<string, unknown>
+  const next = { ...save }
+  for (const [section, field] of [['account', 'timeBank'], ['settings', 'bankZenyPercent']] as const) {
+    const value = save[section]
+    if (typeof value !== 'object' || value === null || Array.isArray(value) || !(field in value)) continue
+    const cleaned = { ...value } as Record<string, unknown>
+    delete cleaned[field]
+    next[section] = cleaned
+  }
+  return next
 }

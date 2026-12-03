@@ -1,9 +1,6 @@
 import { memo } from 'react'
 import { mapDropNames, mapKind } from './map-areas.ts'
-import { mapPower, partyPower } from '@ro-idle/game-core'
-import { useGame, useWatchedParty } from '../../store/use-game.ts'
 import { getGameData } from '../../data/game-data.ts'
-import { PowerHint } from '../../ui/PowerHint.tsx'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '../../ui/Text.tsx'
 import { colors } from '../../ui/theme.ts'
@@ -22,12 +19,7 @@ interface Props {
 
 /** One map in the picker: name, how far, the monsters with level and element, a difficulty hint. Grey when no route. */
 export const MapRowItem = memo(function MapRowItem({ row, current, onPress, partyId }: Props) {
-  const watched = useWatchedParty()
   const data = getGameData()
-  const power = useGame(store => {
-    const party = store.state.parties[partyId ?? watched?.id ?? '']
-    return party ? partyPower(party, store.state, data) : 0
-  })
   return (
     <Pressable onPress={() => onPress(row.map)} accessibilityRole="button" style={[styles.row, !row.reachable && { opacity: 0.55 }]}>
       <View style={styles.head}>
@@ -49,7 +41,6 @@ export const MapRowItem = memo(function MapRowItem({ row, current, onPress, part
         {row.difficulty !== null ? <Text kind="small" tone={hintTone[row.difficulty]}>{difficultyText[row.difficulty]}</Text> : null}
       </Text>
       <View style={styles.monsters}>
-        <PowerHint power={power} recommended={mapPower(data, row.map)} />
         {row.monsters.map((monster) => (
           <View key={monster.id} style={styles.monster}>
             <Text kind="small" numberOfLines={1}>
