@@ -260,7 +260,8 @@ export function SpriteCanvas({ width, height, sprites, children }: SpriteCanvasP
     'worklet'
     const nowMs = originMs + clock.value
     return createPicture((canvas) => {
-      for (const sprite of ready) {
+      for (let at = 0; at < ready.length; at++) {
+        const sprite = ready[at]!
         const motion = sprite.motion
         const walking = motion !== null && nowMs < motion.untilMs && (nowMs < motion.attackAtMs || nowMs >= motion.returnAtMs)
         const frames = walking ? (nowMs < motion!.attackAtMs ? sprite.walkFrames : sprite.returnFrames) : sprite.frames
@@ -294,7 +295,8 @@ export function SpriteCanvas({ width, height, sprites, children }: SpriteCanvasP
         canvas.restore()
       }
       // Draw bars last so a neighbour's sprite cannot cover them. Rectangles/paints are built on events only.
-      for (const sprite of ready) {
+      for (let at = 0; at < ready.length; at++) {
+        const sprite = ready[at]!
         if (sprite.bars.length === 0) continue
         const motion = sprite.motion
         const effect = sprite.effect
@@ -303,7 +305,8 @@ export function SpriteCanvas({ width, height, sprites, children }: SpriteCanvasP
         const y = motion ? coordinateAt(sprite.y, motion.fromY, motion.targetY, motion, nowMs) : sprite.y
         canvas.save()
         canvas.translate(Math.round(x), Math.round(y))
-        for (const bar of sprite.bars) {
+        for (let barAt = 0; barAt < sprite.bars.length; barAt++) {
+          const bar = sprite.bars[barAt]!
           canvas.drawRect(bar.track, barTrackPaint)
           canvas.drawRect(bar.fill, bar.paint)
         }
