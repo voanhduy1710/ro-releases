@@ -5,10 +5,10 @@
 - ✅ Nothing left of power/bank; old saves with those fields load (test) — grep clean (only Maximize/Magic Power skills); retired-fields.test covers object, string and null bank values
 - ✅ Welcome-back summary kept; no offline-only reward cut left — bank 70% payout hooks (giveZeny, auto-sell) gone; normal catch-up pays 100%
 - ✅ Boss wait deterministic, slicing-reproducible, Stop ends at once, no hot spin — fixed: queue started mid-trip cancelled the trip (party fought the target map from where it stood); Stop / same-map order left the party idle until the old respawn time. 8 h test now asserts several kills and an open wait (6 kills); 40-day wait catch-up 0-2 ms
-- Pins unchanged (960/2444163362, 36864/1260513644)
-- Fight zoom: crisp, readable at 360 px and exe width, nothing clipped
-- Typecheck + tests; bench same-minute vs main; web check 360 px, review-followup-*.png
-- If READY: merge to main, push; no tag/release
+- ✅ Pins unchanged (960/2444163362, 36864/1260513644) — pin sources untouched by the branch; pin tests pass in the full suite
+- ✅ Fight zoom: crisp, readable at 360 px and exe width, nothing clipped — fixed: crowd factors 0.8 / 0.5 shrank sprites below native size (12-member party ~42 px, pixel rows dropped); every crowd now at 1× native. 12-member party checked at 360 and 450 px (exe default)
+- ✅ Typecheck + tests; bench same-minute vs main; web check 360 px, review-followup-*.png — typecheck 0; 322 files / 3,388 passed / 40 skipped; bench main 09:12 failed only the load-sensitive 8 h advanceByRates gate (1,082 / 1,284 / 1,817 ms), branch 09:17 all 11 files green (1,168 / 1,138 / 1,105 ms); 6 screenshots (12-member fight 360 + 450 px, boss waiting 1 h 31 min, Stop → fighting at once, roam editor 5 min / list 275 px); music off in test browser only; server 8142 stopped
+- ✅ If READY: merge to main, push; no tag/release — READY after fixes 031ddf6, 67ac959
 
 ## 2026-12-03 — Norvane follow-up (Codex worker)
 
