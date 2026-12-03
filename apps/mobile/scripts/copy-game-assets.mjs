@@ -201,6 +201,11 @@ section('items', items)
 section('ui', ui)
 section('skillIcons', skillIcons)
 section('backgrounds', backgrounds)
+const minimaps = Object.entries(manifest.minimaps ?? {}).filter(([, e]) => existsSync(join(sourceDir, e.file))).map(([map, e]) => {
+  copy(e.file)
+  return [map, `() => ${req(e.file)}`]
+})
+section('minimaps', minimaps)
 lines.push('  music: {')
 lines.push(`    login: ${JSON.stringify(musicLogin)},`)
 lines.push(`    maps: ${JSON.stringify(Object.fromEntries(musicMaps))},`)

@@ -13,6 +13,7 @@ import { bodySheetOf, headSheetOf, monsterSheetOf } from './sheets.ts'
 import { useAppearances } from './use-appearances.ts'
 import { coordinateAt } from '../../render/scene-motion.ts'
 import { maximaOf } from './maxima.ts'
+import { Minimap } from './Minimap.tsx'
 
 /** Facing 4 is the back of a character: the party looks at the monsters, which face the viewer (0). */
 const MEMBER_FACING = 4
@@ -138,13 +139,14 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
 
   return (
     <View style={[styles.scene, { width, height: SCENE_HEIGHT, backgroundColor: backgroundFor(party.location, inTown) }]}>
-      <Background map={party.location} width={width} height={SCENE_HEIGHT} />
+      <Background map={party.location} width={width} height={SCENE_HEIGHT} travelling={party.activity.kind === 'travelling' && !visuals.reduceAnimations} />
       <SpriteCanvas width={width} height={SCENE_HEIGHT} sprites={visuals.reduceAnimations ? view.sprites.map((sprite) => ({ ...sprite, frame: 0 })) : view.sprites}>
         {visuals.damageNumbers && !visuals.reduceAnimations ? scene.numbers.map((number) => {
           const spot = numberSpot(number.targetId, number.id)
           return spot === null ? null : <DamageNumber key={number.id} kind={number.kind} value={number.value} x={spot.x} y={spot.y} onDone={() => drop(number.id)} />
         }) : null}
       </SpriteCanvas>
+      <Minimap map={party.location} />
     </View>
   )
 }
