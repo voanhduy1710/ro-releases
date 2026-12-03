@@ -1,5 +1,16 @@
 # Task list
 
+## 2026-12-03 — Opus review of livelier-fight-view, then merge to main (Claude worker)
+
+- ✅ Display only: no game-core/results/catch-up/save change; pins unchanged; scene follows event feed only — branch touches no packages/, save, store or sim files; scene still built from feed events (motion/effects are display timings on the sprite clock)
+- ✅ No client art committed (minimaps in assets-out only, .gitignore); fallback when art missing — no png/bmp/jpg in the diff; 749 minimaps in assets-out + bundled copy, both git-ignored; new_1-3/new_1-1 (no client art) show drawn map box and drawn ground in browser
+- ✅ Asset extractor: Korean paths, safe writes, tests — Korean folder via existing GRF reader; only plain basenames written (traversal/nested names skipped, tested); corrupt bmp reported as gap (tested); writes same as other sections
+- ⚠️ Animation: walk/attack/step back, ranged+casters stay, bursts no pile-up/teleport, dead, party 12, reduce animations — fixed 92032b7: melee kept the side walk facing for the rest of the fight after its first swing, and walked facing right even when the target was to the left. Ranged/casters stay, bursts restart from the current spot, reduce animations clears walks/knockback/flash (tests). Left as is: the hit flash and damage number start at the event, up to 160 ms before the walker arrives; a member killed during its walk snaps home. No 12-member party in browser (needs level 30)
+- ✅ Performance: no hot-loop allocs, timers/RAF cleanup on unmount/background, no memory growth, 4x throttle usable — draw loop index-based with pre-built paints/rects; ground RAF cancelled on unmount and AppState background; 1x 56.7 fps (median 16.7 ms); heap 90-126 MB sawtooth over 2 min, no climb. 4x throttle dev build: median frame 16.7 ms but ~1 s stalls; trace shows dev React rendering the whole screen (TitleBar, FeedLog, createTask/logComponentRender), Fight view components ≈0.7% of samples, so not from this branch; release build not measured
+- ✅ UI: bars + minimap readable at 360 px and exe width, nothing covered; minimap tap toggle — 360 px checked live (bars crisp, minimap in corner clear of party; tap → aria-expanded false, panel 76×15); exe width from Codex's 450 px shots
+- ✅ Typecheck + tests (--maxWorkers=2); one web check 360 px, review-fightview-*.png; server stopped — typecheck 0; 326 files / 3,403 passed / 40 skipped (pins in suite); 6 screenshots incl. melee and travel frame strips; sound off in the test browser only; server 8144 stopped
+- ✅ If READY: merge to main, push; no tag/release — READY after 92032b7
+
 ## 2026-12-03 — Livelier Fight view (Codex worker)
 
 - ✅ Moving and hitting: melee walk/attack/return, ranged/casters in place, monster entry — c74cc9e; timing/continuity tests.
