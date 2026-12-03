@@ -15,7 +15,7 @@ it('extracts Korean GRF map bitmaps, ignores other folders and reports corrupt a
   bmp.writeInt32LE(1, 18); bmp.writeInt32LE(1, 22); bmp.writeUInt16LE(24, 28)
   bmp[54] = 10; bmp[55] = 20; bmp[56] = 30
   const out = folder()
-  const result = extractMinimaps({ list: () => [MINIMAP_FOLDER + 'prt_fild08.bmp', MINIMAP_FOLDER + 'broken.bmp', 'data\\texture\\other.bmp'], read: (name) => name.endsWith('broken.bmp') ? Buffer.alloc(0) : bmp }, out)
+  const result = extractMinimaps({ list: () => [MINIMAP_FOLDER + 'prt_fild08.bmp', MINIMAP_FOLDER + 'broken.bmp', MINIMAP_FOLDER + '..\\escape.bmp', MINIMAP_FOLDER + 'nested\\map.bmp', 'data\\texture\\other.bmp'], read: (name) => name.endsWith('broken.bmp') ? Buffer.alloc(0) : bmp }, out)
   expect(result.report).toMatchObject({ wanted: 2, found: 1, gaps: [{ name: 'broken' }] })
   const image = PNG.sync.read(readFileSync(join(out, 'minimaps/prt_fild08.png')))
   expect([...image.data]).toEqual([30, 20, 10, 255])

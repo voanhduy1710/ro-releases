@@ -12,7 +12,7 @@ export function extractMinimaps(grf: Pick<GrfSet, 'list' | 'read'>, outDir: stri
   const started = performance.now()
   const maps: Record<string, { file: string; width: number; height: number }> = {}
   const gaps: { name: string; reason: string }[] = []
-  const names = grf.list().filter((name) => name.toLowerCase().startsWith(MINIMAP_FOLDER) && /\\[a-z0-9_-]+\.bmp$/i.test(name))
+  const names = grf.list().filter((name) => name.toLowerCase().startsWith(MINIMAP_FOLDER) && /^[a-z0-9_-]+\.bmp$/i.test(name.slice(MINIMAP_FOLDER.length)))
   mkdirSync(join(outDir, 'minimaps'), { recursive: true })
   for (const name of names) {
     const map = name.slice(MINIMAP_FOLDER.length, -4).toLowerCase()
