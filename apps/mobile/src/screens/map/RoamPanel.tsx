@@ -5,6 +5,7 @@ import { gameStore, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { TextField } from '../../ui/TextField.tsx'
+import { Scroller } from '../../ui/Scroller.tsx'
 import { Window } from '../../ui/Window.tsx'
 import { NoteLine, useSend } from '../party/use-send.tsx'
 import { useSendConfirm } from '../party/SendConfirm.tsx'
@@ -22,7 +23,7 @@ export function RoamPanel({ partyId, maps, areaMaps, expanded, onToggle, onUseAr
       <Button label={expanded ? 'Close roam editor' : 'Choose roam maps'} selected={expanded} onPress={onToggle} />
       {roam?.active ? <Button label="Stop roaming" onPress={() => send({ kind: 'stopRoam', partyId }, 'Roam stopped; the party keeps its current map.')} /> : null}
     </View>
-    {expanded ? <View style={{ gap: 5 }}>
+    {expanded ? <Scroller style={{ flex: 0, flexShrink: 1, flexBasis: 'auto', maxHeight: 180 }} contentStyle={{ gap: 5 }}>
       <Text kind="small">Select maps below in visit order, or use the filtered area. Switches happen between encounters; travel and fight rules still apply.</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
         <Button label={`Use area (${areaMaps.length})`} disabled={!areaMaps.length} onPress={onUseArea} />
@@ -31,7 +32,7 @@ export function RoamPanel({ partyId, maps, areaMaps, expanded, onToggle, onUseAr
       </View>
       <TextField value={every} onChangeText={setEvery} accessibilityLabel="Roam interval" />
       <Button label={`Start roaming (${maps.length} maps)`} disabled={!maps.length || !Number.isSafeInteger(Number(every)) || Number(every) < 1} onPress={() => confirm.ask('Starting roam', partiesFightRisk(gameStore.getState().state, [partyId]), () => send({ kind: 'setRoam', partyId, maps, mode, every: Number(every) }, 'Roam started.'))} />
-    </View> : null}
+    </Scroller> : null}
     <NoteLine note={note} />
     {confirm.popup}
   </Window>
