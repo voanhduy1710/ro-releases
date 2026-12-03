@@ -109,7 +109,7 @@ describe('a party with only job exp', () => {
     render(<AwaySummary />)
     expect(screen.getByTestId('away-p1').textContent).toContain('Exp: 0 base / 250 job')
     expect(screen.getByTestId('away-p2').textContent).toContain('0 kills')
-    expect(screen.getByText(/bank balance/).textContent).toContain('bank off')
+    expect(screen.queryByText(/bank balance/)).toBeNull()
     expect(screen.queryByText('No party gained anything.')).toBeNull()
   })
 })

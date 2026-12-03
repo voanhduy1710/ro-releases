@@ -41,7 +41,7 @@ export function selectQueuedBoss(state: GameState, data: GameData, party: Party,
     q.remaining = q.entries[q.index]?.repeats ?? 0
   }
   if (waiting) {
-    q = { ...q, index: waiting.index, remaining: waiting.remaining, waitUntilMs: waiting.atMs, note: `Waiting for the next boss at game time ${waiting.atMs} ms.` }
+    q = { ...q, index: waiting.index, remaining: waiting.remaining, waitUntilMs: waiting.atMs, note: 'Waiting here for the next boss to respawn.' }
     const here = next.parties[party.id]!
     // Finish an existing encounter first. Otherwise wait in place, without an extra trip, fee or RNG roll.
     return put(next, { ...here, bossQueue: q, ...(here.encounter === null ? { activity: { kind: 'fighting', nextEncounterAtMs: waiting.atMs } as const } : {}) })
