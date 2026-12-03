@@ -131,17 +131,21 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
   }, [scene, wakes, party, appearances, width, data, visuals.reduceAnimations])
 
   /** Where a number over a combatant starts: above the head, a little to either side so neighbours do not stack. */
-  const numberSpot = (targetId: string, numberId: number): { x: number; y: number } | null => {
+  const numberSpot = (targetId: string, numberId: number, hitAtMs: number): { x: number; y: number } | null => {
     const jitter = ((numberId % 3) - 1) * 14
+    const sprite = view.sprites.find((one) => one.key === `monster-${targetId}` || one.key === `member-${targetId}`)
+    const motion = sprite?.motion
+    const x = sprite && motion ? coordinateAt(sprite.x, motion.fromX, motion.targetX, motion, hitAtMs) : sprite?.x
+    const y = sprite && motion ? coordinateAt(sprite.y, motion.fromY, motion.targetY, motion, hitAtMs) : sprite?.y
     const at = scene.monsters.findIndex((one) => one.id === targetId)
     if (at >= 0) {
       const spot = view.monsterAt[at]
       const mob = data.mob(scene.monsters[at]?.mobId ?? 0)
-      return spot === undefined ? null : { x: spot.x + jitter, y: spot.y - monsterHeight(mob?.size ?? 'Medium') * spot.scale - 6 }
+      return spot === undefined ? null : { x: (x ?? spot.x) + jitter, y: (y ?? spot.y) - monsterHeight(mob?.size ?? 'Medium') * spot.scale - 6 }
     }
     const memberAt = appearances.findIndex((one) => one.id === targetId)
     const spot = view.memberAt[memberAt]
-    return spot === undefined ? null : { x: spot.x + jitter, y: spot.y - MEMBER_HEIGHT * spot.scale * 0.7 }
+    return spot === undefined ? null : { x: (x ?? spot.x) + jitter, y: (y ?? spot.y) - MEMBER_HEIGHT * spot.scale * 0.7 }
   }
 
   return (
@@ -149,7 +153,7 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
       <Background map={party.location} width={width} height={SCENE_HEIGHT} travelling={party.activity.kind === 'travelling' && !visuals.reduceAnimations} />
       <SpriteCanvas width={width} height={SCENE_HEIGHT} sprites={visuals.reduceAnimations ? view.sprites.map((sprite) => ({ ...sprite, frame: 0 })) : view.sprites}>
         {visuals.damageNumbers && !visuals.reduceAnimations ? scene.numbers.map((number) => {
-          const spot = numberSpot(number.targetId, number.id)
+          const spot = numberSpot(number.targetId, number.id, number.startedAtMs)
           return spot === null ? null : <DamageNumber key={number.id} kind={number.kind} value={number.value} x={spot.x} y={spot.y} onDone={() => drop(number.id)} />
         }) : null}
       </SpriteCanvas>

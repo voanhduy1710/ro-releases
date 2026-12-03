@@ -3,16 +3,18 @@ import type { Party } from '@ro-idle/game-core'
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { SpriteSpec } from '../../render/SpriteCanvas.tsx'
+import type { ReactNode } from 'react'
 import { applyEvent, emptyScene, type SceneContext } from './scene-model.ts'
 
-const fixture = vi.hoisted(() => ({ sprites: [] as SpriteSpec[], reduceAnimations: false }))
-vi.mock('../../render/SpriteCanvas.tsx', () => ({ spriteNowMs: () => 1000, SpriteCanvas: ({ sprites }: { sprites: SpriteSpec[] }) => { fixture.sprites = sprites; return null } }))
+const fixture = vi.hoisted(() => ({ sprites: [] as SpriteSpec[], reduceAnimations: false, nowMs: 1000, showNumbers: false, numbers: [] as { kind: string; x: number; y: number }[] }))
+vi.mock('../../render/SpriteCanvas.tsx', () => ({ spriteNowMs: () => fixture.nowMs, SpriteCanvas: ({ sprites, children }: { sprites: SpriteSpec[]; children?: ReactNode }) => { fixture.sprites = sprites; return children ?? null } }))
+vi.mock('../../render/DamageNumber.tsx', () => ({ DamageNumber: (props: { kind: string; x: number; y: number }) => { fixture.numbers.push(props); return null } }))
 vi.mock('../../store/use-game.ts', () => {
   const state = { characters: { c1: { hp: 90, sp: 40 }, c2: { hp: 70, sp: 30 }, c3: { hp: 60, sp: 20 } } }
   const data = { mob: () => ({ aegisName: 'PORING', name: 'Poring', size: 'Small' }) }
   return { gameStore: { getState: () => ({ state }) }, useGame: (selector: (store: unknown) => unknown) => selector({ state, data }) }
 })
-vi.mock('../../ui/preferences.ts', () => ({ useVisualPreferences: () => ({ reduceAnimations: fixture.reduceAnimations, damageNumbers: false }) }))
+vi.mock('../../ui/preferences.ts', () => ({ useVisualPreferences: () => ({ reduceAnimations: fixture.reduceAnimations, damageNumbers: fixture.showNumbers }) }))
 vi.mock('./maxima.ts', () => ({ maximaOf: () => ({ maxHp: 100, maxSp: 50 }) }))
 vi.mock('./sheets.ts', () => ({ bodySheetOf: () => null, headSheetOf: () => null, monsterSheetOf: () => null }))
 vi.mock('./use-appearances.ts', () => ({ useAppearances: () => ['c1', 'c2', 'c3'].map((id) => ({ id, job: 'Novice', gender: 'Male', hairStyle: 1, hairColor: 0 })) }))
@@ -28,7 +30,7 @@ function scene() {
   result = applyEvent(result, { kind: 'castStart', atMs: 0, partyId: 'p1', sourceId: 'c3', targetId: 'm1', skillId: 19, level: 1, castMs: 900 }, ctx, 1000)
   return applyEvent(result, { kind: 'skillUsed', atMs: 0, partyId: 'p1', sourceId: 'c3', skillId: 19, level: 1, hp: 25, sp: 5 } as Parameters<typeof applyEvent>[1], ctx, 1000)
 }
-afterEach(() => { cleanup(); fixture.reduceAnimations = false })
+afterEach(() => { cleanup(); fixture.reduceAnimations = false; fixture.nowMs = 1000; fixture.showNumbers = false; fixture.numbers = [] })
 
 it('shows event HP/SP with state fallback, melee motion, a stationary archer/caster and critical/cast effects', () => {
   render(<FightScene party={party} width={360} scene={scene()} wakes={0} drop={() => {}} />)
@@ -53,4 +55,12 @@ it('removes motion and effects and freezes poses with reduce animations', () => 
     expect(sprite.frame).toBe(0)
     expect(sprite.bars).toBeDefined()
   }
+})
+
+it('anchors a counterattack number above the melee member at the hit position, rather than its empty home slot', () => {
+  fixture.nowMs = 1200
+  fixture.showNumbers = true
+  const counter = applyEvent(scene(), { kind: 'attack', atMs: 0, partyId: 'p1', sourceId: 'm1', targetId: 'c1', outcome: 'hit', damage: 10, hits: 1, leftHandDamage: 0, targetHp: 80, killed: false }, ctx, 1200)
+  render(<FightScene party={party} width={360} scene={counter} wakes={0} drop={() => {}} />)
+  expect(fixture.numbers.find((number) => number.kind === 'taken')).toMatchObject({ x: 144, y: 70.5 })
 })
