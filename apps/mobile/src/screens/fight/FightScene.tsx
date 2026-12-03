@@ -53,7 +53,7 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
 
   const view = useMemo(() => {
     const nowMs = spriteNowMs()
-    // Stage 4 Task 9: up to 12 a side in two rows, drawn smaller as the crowd grows.
+    // Up to 12 a side in two rows, preserving the client's native pixel size.
     const layout = fightLayout(appearances.length, scene.monsters.length, width, SCENE_HEIGHT)
     const monsterAt = layout.monsters
     const memberAt = layout.players
@@ -115,7 +115,7 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
         head: headSheetOf(who.hairStyle, who.gender, who.hairColor),
         label: who.job,
         group: pose.group,
-        facing: motion ? 6 : MEMBER_FACING,
+        facing: motion || party.activity.kind === 'travelling' ? 6 : MEMBER_FACING,
         ...(motion ? { motion, walkFacing: 6 } : {}),
         x: spot.x,
         y: pose.group === 'die' ? spot.y - FALLEN_LIFT * spot.scale : spot.y,
@@ -159,6 +159,5 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
 }
 
 const styles = StyleSheet.create({
-  scene: { overflow: 'hidden', borderTopWidth: 2, borderBottomWidth: 2, borderColor: '#2f3b66' },
-  bar: { position: 'absolute', width: BAR_WIDTH }
+  scene: { overflow: 'hidden', borderTopWidth: 2, borderBottomWidth: 2, borderColor: '#2f3b66' }
 })

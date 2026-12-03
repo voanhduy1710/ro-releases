@@ -20,7 +20,7 @@ export interface ExtractContext {
  * Facings kept by default. The fight screen shows monsters at the top looking down at the party and the party
  * below looking up at them. Monster files hold only two views and their mirrors (direction 0 = 1, 6 = 7), so 0 and
  * 7 give "down-left" and "down-right". Players have a real back view (4) with 3 and 5 beside it; 0 is kept for
- * screens that show a character from the front.
+ * screens that show a character from the front. Directions 2/6 are retained for side-facing walks and returns.
  */
 const NEEDED_DIRECTIONS: Record<SpriteKind, readonly number[]> = {
   monster: [0, 2, 6, 7],

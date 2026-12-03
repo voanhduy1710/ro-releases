@@ -21,9 +21,10 @@ import { type PlayMode, frameIndexOf } from './sheet-math.ts'
 import { spriteCache, useSheetImages } from './sprite-cache.ts'
 import { useSrgbBuffer } from './use-srgb-buffer.ts'
 import { barFraction, hpColor, coordinateAt, knockbackAt, type SpriteMotion } from './scene-motion.ts'
+import { spriteNowMs } from './sprite-clock.ts'
 
 /** The clock sprite animations are timed on. Pass `spriteNowMs()` as `startedAtMs` to start an action now. */
-export const spriteNowMs = (): number => performance.now()
+export { spriteNowMs } from './sprite-clock.ts'
 
 /** One sprite in a scene. */
 export interface SpriteSpec {
@@ -197,6 +198,14 @@ function readyFrames(compiled: CompiledSprite, body: SkImage, head: SkImage | nu
   return frames
 }
 
+/** Older extracted sheets keep fewer directions. Keep their walk action until art is re-extracted. */
+function planFacing(sprite: SpriteSpec, group: string, facing: number) {
+  const source = { sheet: sprite.sheet?.json ?? null, head: sprite.head?.json ?? null, label: sprite.label, group, facing }
+  const plan = planSprite(source)
+  if (plan.kind !== 'placeholder' || (facing !== 2 && facing !== 6)) return plan
+  return planSprite({ ...source, facing: sprite.sheet?.json.kind === 'monster' ? 0 : facing === 6 ? 5 : 3 })
+}
+
 /**
  * Draws a whole scene of animated sprites in one Skia canvas. All sprites share one clock; on every display frame
  * a worklet picks each sprite's frame from the clock and records the draw calls into one picture, so React does
@@ -213,13 +222,7 @@ export function SpriteCanvas({ width, height, sprites, children }: SpriteCanvasP
     const drawn: ReadySprite[] = []
     const placeholders: SpriteSpec[] = []
     for (const sprite of [...sprites].sort((a, b) => a.y - b.y)) {
-      const plan = planSprite({
-        sheet: sprite.sheet?.json ?? null,
-        head: sprite.head?.json ?? null,
-        label: sprite.label,
-        group: sprite.group,
-        facing: sprite.facing
-      })
+      const plan = planFacing(sprite, sprite.group, sprite.facing)
       if (plan.kind === 'placeholder' || (sprite.sheet && spriteCache.state(sprite.sheet) === 'failed')) {
         placeholders.push(sprite)
         continue
@@ -229,8 +232,8 @@ export function SpriteCanvas({ width, height, sprites, children }: SpriteCanvasP
       // Still loading: nothing is drawn for a moment, then the cache re-renders this component.
       if (body === null) continue
       const frames = readyFrames(plan.compiled, body, head)
-      const walk = planSprite({ sheet: sprite.sheet?.json ?? null, head: sprite.head?.json ?? null, label: sprite.label, group: 'walk', facing: sprite.walkFacing ?? sprite.facing })
-      const back = planSprite({ sheet: sprite.sheet?.json ?? null, head: sprite.head?.json ?? null, label: sprite.label, group: 'walk', facing: ((sprite.walkFacing ?? sprite.facing) + 4) % 8 })
+      const walk = planFacing(sprite, 'walk', sprite.walkFacing ?? sprite.facing)
+      const back = planFacing(sprite, 'walk', ((sprite.walkFacing ?? sprite.facing) + 4) % 8)
       drawn.push({
         effect: sprite.effect ?? null,
         bars: readyBars(sprite.bars),
@@ -318,6 +321,10 @@ export function SpriteCanvas({ width, height, sprites, children }: SpriteCanvasP
         {missing.map((sprite) => (
           <View key={sprite.key} style={[styles.placeholder, { left: sprite.x - PLACEHOLDER_WIDTH / 2, top: sprite.y - PLACEHOLDER_FEET }]}>
             <Placeholder label={sprite.label} />
+            {sprite.bars ? <View style={{ position: 'absolute', top: PLACEHOLDER_FEET + sprite.bars.top, left: (PLACEHOLDER_WIDTH - sprite.bars.width) / 2, width: sprite.bars.width, gap: 1 }}>
+              <View style={{ height: 4, backgroundColor: '#182338', padding: 1 }}><View style={{ height: 2, width: `${barFraction(sprite.bars.hp, sprite.bars.maxHp) * 100}%`, backgroundColor: hpColor(barFraction(sprite.bars.hp, sprite.bars.maxHp)) }} /></View>
+              {sprite.bars.sp === undefined ? null : <View style={{ height: 4, backgroundColor: '#182338', padding: 1 }}><View style={{ height: 2, width: `${barFraction(sprite.bars.sp, sprite.bars.maxSp ?? 0) * 100}%`, backgroundColor: '#4e9ef6' }} /></View>}
+            </View> : null}
           </View>
         ))}
         {children}

@@ -2,10 +2,10 @@
 
 ## 2026-12-03 — Livelier Fight view (Codex worker)
 
-- Moving and hitting: melee walk/attack/return, ranged/casters in place, monster entry.
-- HP/SP bars over every party member; keep monster HP bars.
-- Travel ground scroll, arrival map, toggle minimap; extract client minimaps with fallback.
-- Hit flash, heavy/critical knockback, cast circle; respect reduce animations.
+- ✅ Moving and hitting: melee walk/attack/return, ranged/casters in place, monster entry — c74cc9e; timing/continuity tests.
+- ✅ HP/SP bars over every party member; keep monster HP bars — 31bc754; event/state resources, 4 px tracks.
+- ✅ Travel ground scroll, arrival map, toggle minimap; extract client minimaps with fallback — 6aa0c08; 749/751 minimaps, two decode gaps.
+- ✅ Hit flash, heavy/critical knockback, cast circle; respect reduce animations — a3bd498; scene render tests and browser proof.
 - Typecheck/reference tests at low priority with 2 workers; silent web 360/450 px, screenshots/frame strip, before/after render timings; stop server; local commits only.
 
 ## 2026-12-03 — Opus review of norvane-followup-fight-zoom, then merge to main (Claude worker)

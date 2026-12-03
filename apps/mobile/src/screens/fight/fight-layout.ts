@@ -89,8 +89,7 @@ export function fightLayout(members: number, monsters: number, width: number, he
   const monsterBack = Math.round(height * MONSTER_BACK_ROW)
   return {
     // Row 0 is the back of the screen for monsters (higher up) and the front for the party (bottom), see the file note.
-    // With two rows of monsters the party is drawn no bigger than 0.75, so its heads stay below the monsters' front row.
-    players: side(playerCount, width, back, [back, back - Math.round(height * PARTY_ROW_GAP)], 0, 0, monsterCount > PER_ROW ? 0.75 : 1),
+    players: side(playerCount, width, back, [back, back - Math.round(height * PARTY_ROW_GAP)], 0, 0),
     monsters: side(
       monsterCount,
       width,
