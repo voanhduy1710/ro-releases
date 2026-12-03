@@ -123,13 +123,13 @@ parseSave(text: string): { state: GameState } | { error: SaveError; detail: stri
 `Command` and `GameEvent` are discriminated unions (`{ kind: 'equip', … }`, `{ kind: 'damage', … }`). The app
 animates and logs from `GameEvent`s only; it never looks inside an `Encounter` to decide what to draw.
 
-Owner request 2026-12-02 (Norvane ideas), updated 2026-12-03: Optional active Party.bossQueue / Party.roam
+Owner request 2026-12-02 (Norvane ideas), updated 2026-12-03: Optional active `Party.bossQueue` / `Party.roam`
 configurations use exact encounter events even while unwatched; the background wrapper reports their offline
 summaries. Parties without active automation keep the existing rate simulation and pins. Named lists, loadouts
 and saved parties are optional in save v4. Offline and online share reward rules and rates; the welcome-back
 summary remains. Retired optional bank fields are ignored and dropped when old v4 saves load. Automatic queue/roam
 transitions preserve wipe streaks and use existing hunt, routing, entry and equipment/assignment rules.
-CommandResult.notices reports partial preset application and is not saved as game state.
+`CommandResult.notices` reports partial preset application and is not saved as game state.
 
 ### A5. Fights
 

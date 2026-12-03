@@ -1,6 +1,6 @@
 # Norvane ideas results
 
-Agent: Codex. Executor: Codex. Base: 9ab28f4. Local branch only; no merge or push.
+Agent: Codex. Executor: Codex. Base: 9ab28f4. Original implementation record; current behavior is updated in [the follow-up results](2026-12-03-norvane-followup-results.md).
 
 Built in the requested order and ready for Claude review, with the timing exception below. No merge, push,
 release or owner's exe-save access. Validation completed 2026-12-03.
@@ -23,17 +23,14 @@ release or owner's exe-save access. Validation completed 2026-12-03.
 
 ## New tuning
 
-- `powerHint`: attack 4, hardDefense 8, softDefense 1, accuracy 2, HP divisor 10, greenPercent 100, yellowPercent 75 — **proposed UI hints for review**.
-- `roamDefaultKills: 25`, `roamDefaultMinutes: 5` — **proposed editor defaults**, editable by the player before opting in.
-- `offlineBank`: `enabled: false`, cap 21,600,000 ms (6 h), active-play credit 200% (2 h/hour), reward 70% — **PROPOSED, NOT OWNER-APPROVED**.
-- `offlineBankSpendChoicesMs`: 900,000 / 3,600,000 (15 min / 1 h); UI shortcuts, plus explicit Spend all, no automatic redemption.
+- `roamDefaultKills: 25`, `roamDefaultMinutes: 5` — editable intervals; the owner chose minutes by default on 2026-12-03.
 - Saved-name limit 80 characters, 100 named presets/lists and queue entries, repeat attempts 1–100, roam list at most 1000 distinct farmable maps and editable interval 1–1,000,000. These are input bounds, not reward/progression rates.
 
 ## Verification
 
 - `pnpm install --frozen-lockfile`: exit 0, already up to date (pnpm 11.19.0).
 - Final stable-tree `pnpm typecheck`: exit 0, all seven projects green.
-- Focused feature checks passed: power/roster/save proof; queue and existing hunt rules; loadout safety/round-trip; saved-party MoveConfirm cancellation; kill/minute roam replay; welcome summary. Save remains v4. Self-test/save-proof pins have not been edited.
+- Focused feature checks passed: roster/save proof; queue and existing hunt rules; loadout safety/round-trip; saved-party MoveConfirm cancellation; kill/minute roam replay; welcome summary. Save remains v4. Self-test/save-proof pins have not been edited.
 - Final `RO_REFERENCE_DIR=C:/rAthena/reference pnpm test -- --maxWorkers=4`: exit 0; **313 files passed / 4 skipped; 3,331 tests passed / 40 skipped**, 281.38 s (2026-12-03 00:24 local start). Logs: `ideas-typecheck.txt`, `ideas-full-tests-final.txt` in the local artifact folder.
 - Pins unchanged: self-test length 960 / checksum 2444163362; save proof length 36,864 / checksum 1260513644. Both test suites passed. Purity checks passed.
 - `pnpm bench`: **160 passed / 1 failed / 4 skipped**, 205.23 s. The only failure is the existing 8 h `advanceByRates` wall-clock gate: median **1,249 ms** (1,397 / 1,249 / 1,091), budget **1,200 ms unchanged**. This command is **not green**. No functional benchmark assertion failed.
@@ -57,11 +54,10 @@ release or owner's exe-save access. Validation completed 2026-12-03.
 
 All artifacts are local, git-ignored under `C:/rAthena/assets-out/`, checked at 360 × 800:
 
-- `ideas-1-power-party.png`, `ideas-1-power-character.png`, `ideas-1-power-roster.png`, `ideas-1-power-maps.png`, `ideas-1-power-bosses.png`.
 - `ideas-2-boss-queue.png`, `ideas-2-boss-queue-running.png`.
 - `ideas-3-loadouts.png`, `ideas-3-saved-parties.png`.
 - `ideas-4-areas.png`, `ideas-4-roam.png`.
-- `ideas-5-bank-disabled.png`, `ideas-5-welcome-back.png`, `ideas-5-welcome-items.png`.
+- `ideas-5-welcome-back.png`, `ideas-5-welcome-items.png`.
 
 All listed screenshots were inspected. Browser document width/scroll width was 360 px. No browser console errors;
 Metro reports require-cycle warnings in the engine's existing module graph (the new queue/hunt/roam hooks add some
@@ -71,8 +67,7 @@ longer listening. Reference art was viewed from `ro-idle-web/`; none was committ
 
 ## Needs the owner's OK
 
-- Roam editor starting values of 25 kills / 5 minutes. Existing combat/travel/loss/loot rates were not changed.
-- If the owner wants a blocked loop to stay scheduled for future respawns, or saved-party Apply to evict other destination members, those are follow-up behavior choices; current UI explicitly describes stop-on-all-blocked and retaining existing members.
+- Saved-party Apply retains existing destination members; eviction would be a separate owner decision. The 2026-12-03 follow-up implements the owner's queue-wait and 5-minute roam decisions. Existing combat/travel/loss/loot rates are unchanged.
 
 ## Workboard
 

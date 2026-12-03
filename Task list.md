@@ -1,5 +1,15 @@
 # Task list
 
+## 2026-12-03 — Norvane follow-up (Codex worker)
+
+- ✅ Remove power functions, tuning, UI, tests and docs; old saves stay v4.
+- ✅ Remove offline time bank; keep welcome-back summary; audit offline = online rewards.
+- ✅ Roam defaults to every 5 minutes; kills remains selectable.
+- ✅ Boss queue waits deterministically for the first available boss; Stop ends immediately.
+- ✅ Proper area names with sources; map list stays usable at 360 px with roam editor open.
+- ✅ Zoom out Fight with crisp art; before/after screenshots.
+- ✅ Typecheck; 322 files / 3,386 reference tests passed, 40 skipped; bench 161 passed / 4 skipped; pins unchanged; 15 inspected web screenshots; server 8141 stopped; results in docs/superpowers/plans/2026-12-03-norvane-followup-results.md. Same-minute 8 h benchmark: main 1,656 ms (timing fail), branch 1,122 ms (pass). Local commits only; Claude review next.
+
 ## 2026-12-03 — Opus review of norvane-idle-research-features, then merge to main (Claude worker)
 
 - ✅ Determinism / purity: no random/clock/IO; deterministic roam/queue switches; slicing reproducible; pins unchanged — switches only at encounter boundaries at event time; 8 h one call = 7/32/61/480 slices for roam (kills, minutes), queue, stopped roam, 6 roaming parties; pins pass in full suite
