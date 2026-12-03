@@ -1,9 +1,10 @@
 /**
  * Stage 4 Task 9: where up to 12 party members and 12 or more monsters stand in the Fight scene, and how big they are
  * drawn. Each side has one row up to `PER_ROW`, and two rows above that (never a third: a crowd past 12 squeezes the
- * two rows). Scales are builder's calls, checked against the real sprite boxes in the test: 1 up to 4, 0.8 for 5 or 6
- * (one row), `TWO_ROW_SCALE` for two rows. With one row of 4 or fewer, the places are those of the stage 3 scene
- * (`scene-layout.ts`), so a small party looks as before.
+ * two rows), checked against the real sprite boxes in the test. Since the owner's zoom-out (2026-12-03) every crowd is
+ * drawn at scale 1, the client's own pixel size: a smaller scale would drop pixel rows from the art, and two rows at
+ * scale 1 are exactly the size the old two-row crowd had (2 x 0.5). With one row of 4 or fewer, the places are those
+ * of the stage 3 scene (`scene-layout.ts`), so a small party looks as before.
  *
  * Drawing order: `SpriteCanvas` draws a lower foot line over a higher one. The party is seen from behind, so its lower
  * row (bottom of the screen) is the one nearer the viewer and rightly covers the row above it; the monsters face the
@@ -27,8 +28,8 @@ export interface Box {
 }
 
 export const PER_ROW = 6
-/** Scale of a side standing in two rows. */
-export const TWO_ROW_SCALE = 0.5
+/** Scale of a side standing in two rows: the client's pixel size, as a single row (see above). */
+export const TWO_ROW_SCALE = 1
 
 /**
  * The on-screen size of a sprite at scale 1 (the scene's `SPRITE_SCALE` is 1): a character with its head
@@ -41,7 +42,7 @@ export const MONSTER_BOX = { width: 32, height: 38 }
 /** How big one side of `count` is drawn. */
 export function crowdScale(count: number): number {
   if (count <= 4) return 1
-  if (count <= PER_ROW) return 0.8
+  if (count <= PER_ROW) return 1
   return TWO_ROW_SCALE
 }
 
