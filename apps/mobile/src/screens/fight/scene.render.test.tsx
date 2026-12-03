@@ -17,7 +17,10 @@ vi.mock('../../store/use-game.ts', () => {
 vi.mock('../../ui/preferences.ts', () => ({ useVisualPreferences: () => ({ reduceAnimations: fixture.reduceAnimations, damageNumbers: fixture.showNumbers }) }))
 vi.mock('./maxima.ts', () => ({ maximaOf: () => ({ maxHp: 100, maxSp: 50 }) }))
 vi.mock('./sheets.ts', () => ({ bodySheetOf: () => null, headSheetOf: () => null, monsterSheetOf: () => null }))
-vi.mock('./use-appearances.ts', () => ({ useAppearances: () => ['c1', 'c2', 'c3'].map((id) => ({ id, job: 'Novice', gender: 'Male', hairStyle: 1, hairColor: 0 })) }))
+vi.mock('./use-appearances.ts', () => {
+  const appearances = ['c1', 'c2', 'c3'].map((id) => ({ id, job: 'Novice', gender: 'Male', hairStyle: 1, hairColor: 0 }))
+  return { useAppearances: () => appearances }
+})
 vi.mock('./Background.tsx', () => ({ Background: () => null }))
 vi.mock('./Minimap.tsx', () => ({ Minimap: () => null }))
 import { FightScene } from './FightScene.tsx'
@@ -63,4 +66,14 @@ it('anchors a counterattack number above the melee member at the hit position, r
   const counter = applyEvent(scene(), { kind: 'attack', atMs: 0, partyId: 'p1', sourceId: 'm1', targetId: 'c1', outcome: 'hit', damage: 10, hits: 1, leftHandDamage: 0, targetHp: 80, killed: false }, ctx, 1200)
   render(<FightScene party={party} width={360} scene={counter} wakes={0} drop={() => {}} />)
   expect(fixture.numbers.find((number) => number.kind === 'taken')).toMatchObject({ x: 144, y: 70.5 })
+})
+
+it('keeps sprite plans and bars when the encounter clock changes without a display event', () => {
+  const snapshot = scene()
+  const drop = () => {}
+  const view = render(<FightScene party={party} width={360} scene={snapshot} wakes={0} drop={drop} />)
+  const sprites = fixture.sprites
+  const clockOnly = { ...party, members: [...party.members], encounter: { ...party.encounter, nowMs: 9000 } } as Party
+  view.rerender(<FightScene party={clockOnly} width={360} scene={snapshot} wakes={0} drop={drop} />)
+  expect(fixture.sprites).toBe(sprites)
 })

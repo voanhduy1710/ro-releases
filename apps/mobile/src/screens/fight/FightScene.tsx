@@ -1,5 +1,5 @@
 import type { Party } from '@ro-idle/game-core'
-import { useMemo, useRef } from 'react'
+import { memo, useMemo, useRef } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { DamageNumber } from '../../render/DamageNumber.tsx'
 import { SpriteCanvas, type SpriteSpec, spriteNowMs } from '../../render/SpriteCanvas.tsx'
@@ -44,9 +44,19 @@ interface Props {
   drop: (numberId: number) => void
 }
 
-export function FightScene({ party, width, scene, wakes, drop }: Props) {
+/** Encounter clock updates alone must not rebuild sprite plans, paints or bars every frame. */
+function samePicture(before: Props, after: Props): boolean {
+  if (before.scene !== after.scene || before.wakes !== after.wakes || before.width !== after.width || before.drop !== after.drop ||
+    before.party.id !== after.party.id || before.party.location !== after.party.location || before.party.activity.kind !== after.party.activity.kind ||
+    before.party.members.length !== after.party.members.length) return false
+  for (let at = 0; at < before.party.members.length; at++) if (before.party.members[at] !== after.party.members[at]) return false
+  return true
+}
+
+export const FightScene = memo(function FightScene({ party, width, scene, wakes, drop }: Props) {
   const visuals = useVisualPreferences()
   const data = useGame((store) => store.data)
+  const characters = useGame((store) => store.state.characters)
   const appearances = useAppearances(party.members)
   const inTown = party.activity.kind === 'restocking' || party.activity.kind === 'held'
   const previous = useRef<{ partyId: string; sprites: SpriteSpec[] }>({ partyId: party.id, sprites: [] })
@@ -128,7 +138,7 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
     })
     previous.current = { partyId: party.id, sprites }
     return { sprites, monsterAt, memberAt }
-  }, [scene, wakes, party, appearances, width, data, visuals.reduceAnimations])
+  }, [scene, wakes, party, appearances, width, data, characters, visuals.reduceAnimations])
 
   /** Where a number over a combatant starts: above the head, a little to either side so neighbours do not stack. */
   const numberSpot = (targetId: string, numberId: number, hitAtMs: number): { x: number; y: number } | null => {
@@ -160,7 +170,7 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
       <Minimap map={party.location} />
     </View>
   )
-}
+}, samePicture)
 
 const styles = StyleSheet.create({
   scene: { overflow: 'hidden', borderTopWidth: 2, borderBottomWidth: 2, borderColor: '#2f3b66' }
