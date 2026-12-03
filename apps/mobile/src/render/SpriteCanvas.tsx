@@ -4,6 +4,7 @@ import {
   FilterMode,
   MipmapMode,
   Picture,
+  PaintStyle,
   type SkImage,
   type SkPaint,
   Skia,
@@ -19,13 +20,14 @@ import { type Box, type CompiledSprite, type DrawOp, planSprite } from './draw-l
 import { type PlayMode, frameIndexOf } from './sheet-math.ts'
 import { spriteCache, useSheetImages } from './sprite-cache.ts'
 import { useSrgbBuffer } from './use-srgb-buffer.ts'
-import { barFraction, hpColor, coordinateAt, type SpriteMotion } from './scene-motion.ts'
+import { barFraction, hpColor, coordinateAt, knockbackAt, type SpriteMotion } from './scene-motion.ts'
 
 /** The clock sprite animations are timed on. Pass `spriteNowMs()` as `startedAtMs` to start an action now. */
 export const spriteNowMs = (): number => performance.now()
 
 /** One sprite in a scene. */
 export interface SpriteSpec {
+  effect?: { hitAtMs: number; heavy: boolean; direction: number; castUntilMs: number } | undefined
   bars?: { hp: number; maxHp: number; sp?: number; maxSp?: number; top: number; width: number }
   motion?: SpriteMotion
   /** Facing used for walking to the target; returning uses its opposite. */
@@ -67,6 +69,7 @@ export interface SpriteCanvasProps {
 
 /** A `DrawOp` with its sheet image and paint attached, as the drawing worklet reads it. */
 interface ReadyOp {
+  flashPaint: SkPaint
   image: SkImage
   paint: SkPaint
   src: Box
@@ -79,6 +82,7 @@ interface ReadyOp {
 }
 
 interface ReadySprite {
+  effect: SpriteSpec['effect'] | null
   bars: ReadyBar[]
   motion: SpriteMotion | null
   walkFrames: ReadyOp[][]
@@ -105,6 +109,23 @@ interface ReadyBar {
 const barTrackPaint = Skia.Paint()
 barTrackPaint.setColor(Skia.Color('#182338'))
 const barPaints = new Map<string, SkPaint>()
+const castPaint = Skia.Paint()
+castPaint.setColor(Skia.Color('#b9dcff'))
+castPaint.setStyle(PaintStyle.Stroke)
+castPaint.setStrokeWidth(1)
+const castOuter = { x: -23, y: -7, width: 46, height: 14 }
+const castInner = { x: -17, y: -5, width: 34, height: 10 }
+const flashPaints = new Map<number, SkPaint>()
+function flashPaintFor(alpha: number): SkPaint {
+  let paint = flashPaints.get(alpha)
+  if (!paint) {
+    paint = Skia.Paint()
+    paint.setAlphaf(alpha)
+    paint.setColorFilter(Skia.ColorFilter.MakeBlend(Skia.Color('#fff2cb'), BlendMode.SrcATop))
+    flashPaints.set(alpha, paint)
+  }
+  return paint
+}
 function barPaint(color: string): SkPaint {
   let paint = barPaints.get(color)
   if (!paint) {
@@ -169,7 +190,7 @@ function readyFrames(compiled: CompiledSprite, body: SkImage, head: SkImage | nu
       const image = op.from === 'body' ? body : head
       if (image === null) return []
       const { from: _from, tint, dst, ...placed } = op
-      return [{ ...placed, dst: { ...dst, x: dst.x - TIE_NUDGE, y: dst.y - TIE_NUDGE }, image, paint: paintFor(tint) }]
+      return [{ ...placed, dst: { ...dst, x: dst.x - TIE_NUDGE, y: dst.y - TIE_NUDGE }, image, paint: paintFor(tint), flashPaint: flashPaintFor(tint[3]) }]
     })
   )
   builtFrames.set(compiled, { body, head, frames })
@@ -211,6 +232,7 @@ export function SpriteCanvas({ width, height, sprites, children }: SpriteCanvasP
       const walk = planSprite({ sheet: sprite.sheet?.json ?? null, head: sprite.head?.json ?? null, label: sprite.label, group: 'walk', facing: sprite.walkFacing ?? sprite.facing })
       const back = planSprite({ sheet: sprite.sheet?.json ?? null, head: sprite.head?.json ?? null, label: sprite.label, group: 'walk', facing: ((sprite.walkFacing ?? sprite.facing) + 4) % 8 })
       drawn.push({
+        effect: sprite.effect ?? null,
         bars: readyBars(sprite.bars),
         motion: sprite.motion ?? null,
         walkFrames: walk.kind === 'placeholder' ? frames : readyFrames(walk.compiled, body, head),
@@ -247,16 +269,23 @@ export function SpriteCanvas({ width, height, sprites, children }: SpriteCanvasP
         const ops = frames[index]
         if (ops === undefined) continue
         canvas.save()
-        const x = motion ? coordinateAt(sprite.x, motion.fromX, motion.targetX, motion, nowMs) : sprite.x
+        const effect = sprite.effect
+        const knock = effect ? knockbackAt(effect.hitAtMs, nowMs, effect.heavy) * effect.direction : 0
+        const x = (motion ? coordinateAt(sprite.x, motion.fromX, motion.targetX, motion, nowMs) : sprite.x) + knock
         const y = motion ? coordinateAt(sprite.y, motion.fromY, motion.targetY, motion, nowMs) : sprite.y
         canvas.translate(Math.round(x), Math.round(y))
+        if (effect && nowMs < effect.castUntilMs) {
+          canvas.drawOval(castOuter, castPaint)
+          canvas.drawOval(castInner, castPaint)
+        }
         canvas.scale(sprite.scale, sprite.scale)
         for (const op of ops) {
           canvas.save()
           canvas.translate(op.x, op.y)
           if (op.rotationDeg !== 0) canvas.rotate(op.rotationDeg, 0, 0)
           canvas.scale(op.scaleX, op.scaleY)
-          canvas.drawImageRectOptions(op.image, op.src, op.dst, FilterMode.Nearest, MipmapMode.None, op.paint)
+          canvas.drawImageRectOptions(op.image, op.src, op.dst, FilterMode.Nearest, MipmapMode.None,
+            effect && nowMs >= effect.hitAtMs && nowMs < effect.hitAtMs + 110 ? op.flashPaint : op.paint)
           canvas.restore()
         }
         canvas.restore()
@@ -265,7 +294,9 @@ export function SpriteCanvas({ width, height, sprites, children }: SpriteCanvasP
       for (const sprite of ready) {
         if (sprite.bars.length === 0) continue
         const motion = sprite.motion
-        const x = motion ? coordinateAt(sprite.x, motion.fromX, motion.targetX, motion, nowMs) : sprite.x
+        const effect = sprite.effect
+        const knock = effect ? knockbackAt(effect.hitAtMs, nowMs, effect.heavy) * effect.direction : 0
+        const x = (motion ? coordinateAt(sprite.x, motion.fromX, motion.targetX, motion, nowMs) : sprite.x) + knock
         const y = motion ? coordinateAt(sprite.y, motion.fromY, motion.targetY, motion, nowMs) : sprite.y
         canvas.save()
         canvas.translate(Math.round(x), Math.round(y))

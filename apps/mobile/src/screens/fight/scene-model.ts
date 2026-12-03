@@ -73,6 +73,7 @@ export interface SceneMember {
 }
 
 export interface SceneNumber {
+  critical?: boolean
   id: number
   kind: NumberKind
   value: number
@@ -113,8 +114,8 @@ function playing(group: string, nowMs: number, durationMs: number | null, holds 
   return { group, startedAtMs: nowMs, durationMs, untilMs: holds ? Infinity : nowMs + (durationMs ?? 600) }
 }
 
-function addNumber(scene: Scene, kind: NumberKind, value: number, targetId: string, nowMs: number): Scene {
-  const made: SceneNumber = { id: scene.nextNumberId, kind, value, targetId, startedAtMs: nowMs }
+function addNumber(scene: Scene, kind: NumberKind, value: number, targetId: string, nowMs: number, critical = false): Scene {
+  const made: SceneNumber = { id: scene.nextNumberId, kind, value, targetId, startedAtMs: nowMs, ...(critical ? { critical: true } : {}) }
   return { ...scene, numbers: [...scene.numbers, made], nextNumberId: scene.nextNumberId + 1 }
 }
 
@@ -122,7 +123,7 @@ function addNumber(scene: Scene, kind: NumberKind, value: number, targetId: stri
 function blowNumber(scene: Scene, targetId: string, outcome: string, damage: number, nowMs: number): Scene {
   if (outcome === 'miss' || outcome === 'perfectDodge') return addNumber(scene, 'miss', 0, targetId, nowMs)
   const kind: NumberKind = isMonsterId(targetId) ? (outcome === 'critical' ? 'critical' : 'normal') : 'taken'
-  return addNumber(scene, kind, damage, targetId, nowMs)
+  return addNumber(scene, kind, damage, targetId, nowMs, outcome === 'critical')
 }
 
 /** The target of a blow flinches and its HP drops to what the event says. */
@@ -152,7 +153,7 @@ function swing(scene: Scene, ctx: SceneContext, sourceId: string, targetId: stri
     startedAtMs: nowMs, attackAtMs: nowMs + walk,
     returnAtMs: nowMs + walk + duration, untilMs: nowMs + walk + duration + Math.min(180, budget * 0.2)
   }
-  return withMember(scene, { ...member, targetId, motion, pose: playing(ctx.attackGroup(sourceId), nowMs, ctx.swingMs(sourceId)) })
+  return withMember(scene, { ...member, targetId, motion, pose: playing(ctx.attackGroup(sourceId), motion?.attackAtMs ?? nowMs, motion ? duration : ctx.swingMs(sourceId)) })
 }
 
 function startFight(scene: Scene, event: Extract<GameEvent, { kind: 'encounterStart' }>, ctx: SceneContext, nowMs: number): Scene {

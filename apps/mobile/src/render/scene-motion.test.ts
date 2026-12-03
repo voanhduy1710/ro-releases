@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { approachAt, barFraction, coordinateAt, hpColor, travelOffset } from './scene-motion.ts'
+import { approachAt, barFraction, coordinateAt, hpColor, travelOffset, knockbackAt } from './scene-motion.ts'
 
 const timing = { startedAtMs: 1000, attackAtMs: 1160, returnAtMs: 1500, untilMs: 1680 }
 
@@ -28,6 +28,12 @@ describe('sprite-clock movement', () => {
 })
 
 describe('overhead bars', () => {
+  it('limits heavy knockback to seven pixels and settles without accumulating drift', () => {
+    expect(knockbackAt(1000, 1120, true)).toBe(7)
+    expect(knockbackAt(1000, 1120, false)).toBe(0)
+    expect(knockbackAt(1000, 1240, true)).toBe(0)
+    expect(knockbackAt(1000, 999, true)).toBe(0)
+  })
   it('clamps event resources and changes HP colour at half and quarter health', () => {
     expect(barFraction(-1, 100)).toBe(0)
     expect(barFraction(120, 100)).toBe(1)

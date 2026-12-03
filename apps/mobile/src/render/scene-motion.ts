@@ -45,3 +45,9 @@ export function barFraction(value: number, maximum: number): number {
 export function hpColor(fraction: number): string {
   return fraction <= 0.25 ? '#ed4949' : fraction <= 0.5 ? '#eed34c' : '#53cf62'
 }
+
+export function knockbackAt(startedAtMs: number, nowMs: number, heavy: boolean): number {
+  'worklet'
+  const elapsed = nowMs - startedAtMs
+  return heavy && elapsed > 0 && elapsed < 240 ? Math.sin(elapsed / 240 * Math.PI) * 7 : 0
+}

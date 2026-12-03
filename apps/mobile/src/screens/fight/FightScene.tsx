@@ -59,6 +59,11 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
     const memberAt = layout.players
     const rest = restingGroup(party, scene, nowMs)
     const sprites: SpriteSpec[] = []
+    const effectFor = (id: string, maxHp: number, direction: number, castUntilMs = 0): SpriteSpec['effect'] => {
+      if (visuals.reduceAnimations) return undefined
+      const hit = scene.numbers.findLast((number) => number.targetId === id && number.kind !== 'miss' && number.kind !== 'heal' && number.value > 0)
+      return { hitAtMs: hit?.startedAtMs ?? -Infinity, heavy: hit?.critical === true || hit?.kind === 'critical' || (hit?.value ?? 0) >= maxHp * 0.2, direction, castUntilMs }
+    }
 
     scene.monsters.forEach((monster, at) => {
       const spot = monsterAt[at]
@@ -75,6 +80,7 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
         x: spot.x,
         y: spot.y,
         scale: SPRITE_SCALE * spot.scale,
+        effect: effectFor(monster.id, monster.maxHp, 1),
         ...(monster.hp > 0 ? { bars: { hp: monster.hp, maxHp: monster.maxHp, top: -monsterHeight(mob.size) * spot.scale - 14, width: BAR_WIDTH } } : {}),
         startedAtMs: pose.startedAtMs,
         ...(!visuals.reduceAnimations && entry !== undefined && nowMs < entry + 360 ? {
@@ -114,6 +120,7 @@ export function FightScene({ party, width, scene, wakes, drop }: Props) {
         x: spot.x,
         y: pose.group === 'die' ? spot.y - FALLEN_LIFT * spot.scale : spot.y,
         scale: SPRITE_SCALE * spot.scale,
+        effect: effectFor(who.id, maxima?.maxHp ?? 1, -1, member?.pose?.group === 'cast' ? member.pose.untilMs : 0),
         ...(character && maxima ? { bars: { hp: member?.hp ?? character.hp, maxHp: maxima.maxHp, sp: member?.sp ?? character.sp, maxSp: maxima.maxSp, top: -MEMBER_HEIGHT * spot.scale - 12, width: 34 } } : {}),
         startedAtMs: pose.startedAtMs,
         ...(pose.durationMs === null ? {} : { durationMs: pose.durationMs })

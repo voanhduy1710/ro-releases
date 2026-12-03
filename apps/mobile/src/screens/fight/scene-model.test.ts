@@ -51,7 +51,7 @@ describe('applyEvent', () => {
 
   it('makes the character swing for its swing time, flinches the monster and shows the damage', () => {
     const scene = play([start, hit()])
-    expect(scene.members.c1?.pose).toMatchObject({ group: 'attack2', startedAtMs: 1000, durationMs: 548, untilMs: 1548 })
+    expect(scene.members.c1?.pose).toMatchObject({ group: 'attack2', startedAtMs: 1160, durationMs: 548, untilMs: 1708 })
     expect(scene.monsters[0]).toMatchObject({ hp: 13, pose: { group: 'hurt', durationMs: 300 } })
     expect(scene.numbers).toEqual([{ id: 1, kind: 'normal', value: 37, targetId: 'm1', startedAtMs: 1000 }])
   })
@@ -150,7 +150,7 @@ describe('poseAt, nextWakeMs, dropNumber', () => {
     const scene = play([start, hit()])
     const pose = scene.members.c1?.pose ?? null
     expect(poseAt(pose, 'ready', 1100).group).toBe('attack2')
-    expect(poseAt(pose, 'ready', 1548).group).toBe('ready')
+    expect(poseAt(pose, 'ready', 1708).group).toBe('ready')
   })
 
   it('names the next moment something changes by itself', () => {
