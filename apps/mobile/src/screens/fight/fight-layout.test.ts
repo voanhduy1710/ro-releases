@@ -57,6 +57,10 @@ describe('fightLayout (stage 4 Task 9), checked on the real sprite boxes', () =>
 
   it('draws every crowd at the client pixel size, so nearest sampling never drops pixel rows', () => {
     expect([1, 4, 5, 6, 7, 12].map(crowdScale)).toEqual([1, 1, 1, 1, 1, 1])
+    for (const count of [1, 6, 7, 12, 16]) {
+      const layout = fightLayout(12, count, 360, SCENE_HEIGHT)
+      expect([...layout.players, ...layout.monsters].every((slot) => slot.scale === 1)).toBe(true)
+    }
   })
 
   it('keeps the stage 3 places for a small fight', () => {

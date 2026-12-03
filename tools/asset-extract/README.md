@@ -7,6 +7,7 @@ Turns the RO client's archives into PNG sprite sheets and JSON for the game. Rea
 
 ```
 pnpm assets:extract all                         monsters, items, players, ui and palettes
+pnpm assets:extract minimaps                    minimaps/<map>.png from the Korean user-interface map folder; missing/corrupt art is reported and the app draws a map box
 pnpm assets:extract monsters [--names A,B]      monsters/<AegisName>.png + .json
 pnpm assets:extract items [--names 501,Name]    items/<id>.png (24×24 inventory icon)
 pnpm assets:extract players                     players/<Job>_<m|f>.png + .json, players/head_<style>_<m|f>.png + .json

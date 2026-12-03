@@ -46,6 +46,7 @@ export interface GeneratedAssets {
   mapNames: Record<string, string>
   /** The fight backdrop (480 × 336 JPEG of the map's ground) by map, as a function giving its Metro asset id. */
   backgrounds?: Record<string, () => number>
+  minimaps?: Record<string, () => number>
   /** The client's English skill description lines by AegisName (`pnpm assets:extract tables`; empty until then). */
   skillDescriptions?: Record<string, string[]>
   /**
@@ -87,6 +88,7 @@ export interface AssetIndex {
   mapDisplayName(map: string): string
   /** The fight backdrop of a map, or null: the scene then shows its plain colour. */
   background(map: string): number | null
+  minimap(map: string): number | null
   /** The client's description of a skill, line by line; empty when the client table has none. */
   skillDescription(aegisName: string): readonly string[]
   /** The track a map plays (the client's mp3NameTable), or null when it has none or it was not bundled. */
@@ -161,6 +163,7 @@ export function createAssetIndex(assets: GeneratedAssets): AssetIndex {
     skillIcon: (aegisName) => find(assets.skillIcons, aegisName),
     mapDisplayName: (map) => find(assets.mapNames, map) ?? readableMapName(map) ?? map,
     background: (map) => find(assets.backgrounds ?? {}, map)?.() ?? null,
+    minimap: (map) => find(assets.minimaps ?? {}, map)?.() ?? null,
     skillDescription: (aegisName) => find(assets.skillDescriptions ?? {}, aegisName) ?? [],
     mapMusic: (map) => {
       const track = find(assets.music?.maps ?? {}, map)

@@ -10,11 +10,12 @@ import { extractPalettes } from './palettes.ts'
 import { extractBackgrounds } from './backgrounds/extract.ts'
 import { extractTables } from './tables.ts'
 import { extractMusic, type MusicManifest } from './music.ts'
+import { extractMinimaps } from './minimaps.ts'
 import type { ExtractContext } from './write-sprite.ts'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const USAGE = `Usage: pnpm assets:extract <monsters|items|players|ui|palettes|backgrounds|tables|music|all> [options]
+const USAGE = `Usage: pnpm assets:extract <monsters|items|players|ui|palettes|backgrounds|tables|music|minimaps|all> [options]
 
   --names a,b,c      with monsters, items or backgrounds: extract only these (internal names; for items also ids;
                      for backgrounds map names)
@@ -27,7 +28,7 @@ const USAGE = `Usage: pnpm assets:extract <monsters|items|players|ui|palettes|ba
 The client folder is read from RO_CLIENT_DIR (default F:/ro-client) and is never written to. Music reads the
 client's mp3 files from RO_BGM_DIR (default <RO_CLIENT_DIR>/BGM) and needs ffmpeg (FFMPEG_PATH or the PATH).`
 
-const SECTIONS: readonly SectionName[] = ['monsters', 'items', 'players', 'ui', 'palettes', 'backgrounds', 'tables', 'music']
+const SECTIONS: readonly SectionName[] = ['monsters', 'items', 'players', 'ui', 'palettes', 'backgrounds', 'tables', 'music', 'minimaps']
 
 /**
  * Runs the command line and returns the process exit code. Missing art is not an error: it is listed in
@@ -56,6 +57,8 @@ export function run(args: readonly string[], log: (line: string) => void = conso
       if (section === 'palettes') {
         if(options.paletteArchives)grf.includeOptionalArchives(clientDir,['pal.grf','hair-dyes.grf'],archiveNames.length)
         result=extractPalettes({grf,outDir})
+      } else if (section === 'minimaps') {
+        result = extractMinimaps(grf, outDir)
       } else if (section === 'tables') {
         result = extractTables(grf, outDir)
       } else if (section === 'music') {
@@ -95,7 +98,7 @@ function previousSection(outDir: string, name: string): Partial<MusicManifest> |
   }
 }
 
-function extractSection(section: Exclude<SectionName, 'palettes' | 'backgrounds' | 'tables' | 'music'>, context: ExtractContext, names: string[] | undefined): SectionResult {
+function extractSection(section: Exclude<SectionName, 'palettes' | 'backgrounds' | 'tables' | 'music' | 'minimaps'>, context: ExtractContext, names: string[] | undefined): SectionResult {
   switch (section) {
     case 'monsters':
       return extractMonsters(context, names)

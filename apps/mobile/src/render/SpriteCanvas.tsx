@@ -4,6 +4,7 @@ import {
   FilterMode,
   MipmapMode,
   Picture,
+  PaintStyle,
   type SkImage,
   type SkPaint,
   Skia,
@@ -19,12 +20,19 @@ import { type Box, type CompiledSprite, type DrawOp, planSprite } from './draw-l
 import { type PlayMode, frameIndexOf } from './sheet-math.ts'
 import { spriteCache, useSheetImages } from './sprite-cache.ts'
 import { useSrgbBuffer } from './use-srgb-buffer.ts'
+import { barFraction, hpColor, coordinateAt, knockbackAt, type SpriteMotion } from './scene-motion.ts'
+import { spriteNowMs } from './sprite-clock.ts'
 
 /** The clock sprite animations are timed on. Pass `spriteNowMs()` as `startedAtMs` to start an action now. */
-export const spriteNowMs = (): number => performance.now()
+export { spriteNowMs } from './sprite-clock.ts'
 
 /** One sprite in a scene. */
 export interface SpriteSpec {
+  effect?: { hitAtMs: number; heavy: boolean; direction: number; castUntilMs: number } | undefined
+  bars?: { hp: number; maxHp: number; sp?: number; maxSp?: number; top: number; width: number }
+  motion?: SpriteMotion
+  /** Facing used for walking to the target; returning uses its opposite. */
+  walkFacing?: number
   /** Stable name within the scene, e.g. the combatant's id. */
   key: string
   /** Monster or body sheet from `assetIndex`; null when there is no art, which shows the placeholder. */
@@ -62,6 +70,7 @@ export interface SpriteCanvasProps {
 
 /** A `DrawOp` with its sheet image and paint attached, as the drawing worklet reads it. */
 interface ReadyOp {
+  flashPaint: SkPaint
   image: SkImage
   paint: SkPaint
   src: Box
@@ -74,6 +83,12 @@ interface ReadyOp {
 }
 
 interface ReadySprite {
+  effect: SpriteSpec['effect'] | null
+  bars: ReadyBar[]
+  motion: SpriteMotion | null
+  walkFrames: ReadyOp[][]
+  returnFrames: ReadyOp[][]
+  walkDelayMs: number
   frames: ReadyOp[][]
   delayMs: number
   mode: PlayMode
@@ -84,6 +99,54 @@ interface ReadySprite {
   x: number
   y: number
   scale: number
+}
+
+interface ReadyBar {
+  track: Box
+  fill: Box
+  paint: SkPaint
+}
+
+const barTrackPaint = Skia.Paint()
+barTrackPaint.setColor(Skia.Color('#182338'))
+const barPaints = new Map<string, SkPaint>()
+const castPaint = Skia.Paint()
+castPaint.setColor(Skia.Color('#b9dcff'))
+castPaint.setStyle(PaintStyle.Stroke)
+castPaint.setStrokeWidth(1)
+const castOuter = { x: -23, y: -7, width: 46, height: 14 }
+const castInner = { x: -17, y: -5, width: 34, height: 10 }
+const flashPaints = new Map<number, SkPaint>()
+function flashPaintFor(alpha: number): SkPaint {
+  let paint = flashPaints.get(alpha)
+  if (!paint) {
+    paint = Skia.Paint()
+    paint.setAlphaf(alpha)
+    paint.setColorFilter(Skia.ColorFilter.MakeBlend(Skia.Color('#fff2cb'), BlendMode.SrcATop))
+    flashPaints.set(alpha, paint)
+  }
+  return paint
+}
+function barPaint(color: string): SkPaint {
+  let paint = barPaints.get(color)
+  if (!paint) {
+    paint = Skia.Paint()
+    paint.setColor(Skia.Color(color))
+    barPaints.set(color, paint)
+  }
+  return paint
+}
+
+function readyBars(bars: SpriteSpec['bars']): ReadyBar[] {
+  if (!bars) return []
+  const make = (value: number, max: number, top: number, color: string): ReadyBar => ({
+    track: { x: -bars.width / 2, y: top, width: bars.width, height: 4 },
+    fill: { x: -bars.width / 2 + 1, y: top + 1, width: Math.round((bars.width - 2) * barFraction(value, max)), height: 2 },
+    paint: barPaint(color)
+  })
+  const result = [make(bars.hp, bars.maxHp, bars.top, hpColor(barFraction(bars.hp, bars.maxHp)))]
+  if (bars.sp !== undefined) result.push(make(bars.sp, bars.maxSp ?? 0, bars.top + 5, '#4e9ef6'))
+  return result
 }
 
 /**
@@ -128,11 +191,19 @@ function readyFrames(compiled: CompiledSprite, body: SkImage, head: SkImage | nu
       const image = op.from === 'body' ? body : head
       if (image === null) return []
       const { from: _from, tint, dst, ...placed } = op
-      return [{ ...placed, dst: { ...dst, x: dst.x - TIE_NUDGE, y: dst.y - TIE_NUDGE }, image, paint: paintFor(tint) }]
+      return [{ ...placed, dst: { ...dst, x: dst.x - TIE_NUDGE, y: dst.y - TIE_NUDGE }, image, paint: paintFor(tint), flashPaint: flashPaintFor(tint[3]) }]
     })
   )
   builtFrames.set(compiled, { body, head, frames })
   return frames
+}
+
+/** Older extracted sheets keep fewer directions. Keep their walk action until art is re-extracted. */
+function planFacing(sprite: SpriteSpec, group: string, facing: number) {
+  const source = { sheet: sprite.sheet?.json ?? null, head: sprite.head?.json ?? null, label: sprite.label, group, facing }
+  const plan = planSprite(source)
+  if (plan.kind !== 'placeholder' || (facing !== 2 && facing !== 6)) return plan
+  return planSprite({ ...source, facing: sprite.sheet?.json.kind === 'monster' ? 0 : facing === 6 ? 5 : 3 })
 }
 
 /**
@@ -151,13 +222,7 @@ export function SpriteCanvas({ width, height, sprites, children }: SpriteCanvasP
     const drawn: ReadySprite[] = []
     const placeholders: SpriteSpec[] = []
     for (const sprite of [...sprites].sort((a, b) => a.y - b.y)) {
-      const plan = planSprite({
-        sheet: sprite.sheet?.json ?? null,
-        head: sprite.head?.json ?? null,
-        label: sprite.label,
-        group: sprite.group,
-        facing: sprite.facing
-      })
+      const plan = planFacing(sprite, sprite.group, sprite.facing)
       if (plan.kind === 'placeholder' || (sprite.sheet && spriteCache.state(sprite.sheet) === 'failed')) {
         placeholders.push(sprite)
         continue
@@ -167,7 +232,15 @@ export function SpriteCanvas({ width, height, sprites, children }: SpriteCanvasP
       // Still loading: nothing is drawn for a moment, then the cache re-renders this component.
       if (body === null) continue
       const frames = readyFrames(plan.compiled, body, head)
+      const walk = planFacing(sprite, 'walk', sprite.walkFacing ?? sprite.facing)
+      const back = planFacing(sprite, 'walk', ((sprite.walkFacing ?? sprite.facing) + 4) % 8)
       drawn.push({
+        effect: sprite.effect ?? null,
+        bars: readyBars(sprite.bars),
+        motion: sprite.motion ?? null,
+        walkFrames: walk.kind === 'placeholder' ? frames : readyFrames(walk.compiled, body, head),
+        returnFrames: back.kind === 'placeholder' ? frames : readyFrames(back.compiled, body, head),
+        walkDelayMs: walk.kind === 'placeholder' ? 100 : walk.compiled.delayMs,
         frames,
         delayMs: plan.compiled.delayMs,
         mode: sprite.mode ?? plan.compiled.mode,
@@ -187,23 +260,55 @@ export function SpriteCanvas({ width, height, sprites, children }: SpriteCanvasP
     'worklet'
     const nowMs = originMs + clock.value
     return createPicture((canvas) => {
-      for (const sprite of ready) {
+      for (let at = 0; at < ready.length; at++) {
+        const sprite = ready[at]!
+        const motion = sprite.motion
+        const walking = motion !== null && nowMs < motion.untilMs && (nowMs < motion.attackAtMs || nowMs >= motion.returnAtMs)
+        const frames = walking ? (nowMs < motion!.attackAtMs ? sprite.walkFrames : sprite.returnFrames) : sprite.frames
+        const start = motion && !walking ? motion.attackAtMs : sprite.startedAtMs
         const index =
           sprite.frozenFrame >= 0
             ? sprite.frozenFrame
-            : frameIndexOf(sprite.frames.length, sprite.delayMs, nowMs - sprite.startedAtMs, sprite.mode, sprite.durationMs)
-        const ops = sprite.frames[index]
+            : frameIndexOf(frames.length, walking ? sprite.walkDelayMs : sprite.delayMs, nowMs - start, walking ? 'loop' : sprite.mode, walking ? null : sprite.durationMs)
+        const ops = frames[index]
         if (ops === undefined) continue
         canvas.save()
-        canvas.translate(sprite.x, sprite.y)
+        const effect = sprite.effect
+        const knock = effect ? knockbackAt(effect.hitAtMs, nowMs, effect.heavy) * effect.direction : 0
+        const x = (motion ? coordinateAt(sprite.x, motion.fromX, motion.targetX, motion, nowMs) : sprite.x) + knock
+        const y = motion ? coordinateAt(sprite.y, motion.fromY, motion.targetY, motion, nowMs) : sprite.y
+        canvas.translate(Math.round(x), Math.round(y))
+        if (effect && nowMs < effect.castUntilMs) {
+          canvas.drawOval(castOuter, castPaint)
+          canvas.drawOval(castInner, castPaint)
+        }
         canvas.scale(sprite.scale, sprite.scale)
         for (const op of ops) {
           canvas.save()
           canvas.translate(op.x, op.y)
           if (op.rotationDeg !== 0) canvas.rotate(op.rotationDeg, 0, 0)
           canvas.scale(op.scaleX, op.scaleY)
-          canvas.drawImageRectOptions(op.image, op.src, op.dst, FilterMode.Nearest, MipmapMode.None, op.paint)
+          canvas.drawImageRectOptions(op.image, op.src, op.dst, FilterMode.Nearest, MipmapMode.None,
+            effect && nowMs >= effect.hitAtMs && nowMs < effect.hitAtMs + 110 ? op.flashPaint : op.paint)
           canvas.restore()
+        }
+        canvas.restore()
+      }
+      // Draw bars last so a neighbour's sprite cannot cover them. Rectangles/paints are built on events only.
+      for (let at = 0; at < ready.length; at++) {
+        const sprite = ready[at]!
+        if (sprite.bars.length === 0) continue
+        const motion = sprite.motion
+        const effect = sprite.effect
+        const knock = effect ? knockbackAt(effect.hitAtMs, nowMs, effect.heavy) * effect.direction : 0
+        const x = (motion ? coordinateAt(sprite.x, motion.fromX, motion.targetX, motion, nowMs) : sprite.x) + knock
+        const y = motion ? coordinateAt(sprite.y, motion.fromY, motion.targetY, motion, nowMs) : sprite.y
+        canvas.save()
+        canvas.translate(Math.round(x), Math.round(y))
+        for (let barAt = 0; barAt < sprite.bars.length; barAt++) {
+          const bar = sprite.bars[barAt]!
+          canvas.drawRect(bar.track, barTrackPaint)
+          canvas.drawRect(bar.fill, bar.paint)
         }
         canvas.restore()
       }
@@ -219,6 +324,10 @@ export function SpriteCanvas({ width, height, sprites, children }: SpriteCanvasP
         {missing.map((sprite) => (
           <View key={sprite.key} style={[styles.placeholder, { left: sprite.x - PLACEHOLDER_WIDTH / 2, top: sprite.y - PLACEHOLDER_FEET }]}>
             <Placeholder label={sprite.label} />
+            {sprite.bars ? <View style={{ position: 'absolute', top: PLACEHOLDER_FEET + sprite.bars.top, left: (PLACEHOLDER_WIDTH - sprite.bars.width) / 2, width: sprite.bars.width, gap: 1 }}>
+              <View style={{ height: 4, backgroundColor: '#182338', padding: 1 }}><View style={{ height: 2, width: `${barFraction(sprite.bars.hp, sprite.bars.maxHp) * 100}%`, backgroundColor: hpColor(barFraction(sprite.bars.hp, sprite.bars.maxHp)) }} /></View>
+              {sprite.bars.sp === undefined ? null : <View style={{ height: 4, backgroundColor: '#182338', padding: 1 }}><View style={{ height: 2, width: `${barFraction(sprite.bars.sp, sprite.bars.maxSp ?? 0) * 100}%`, backgroundColor: '#4e9ef6' }} /></View>}
+            </View> : null}
           </View>
         ))}
         {children}
