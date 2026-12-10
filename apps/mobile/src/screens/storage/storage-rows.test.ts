@@ -284,9 +284,10 @@ describe('jobKeep (Task 5.3 fix 1)', () => {
     const changing = { ...state, characters: { c1: { ...state.characters.c1!, jobChange: { toJob: 'Swordman', readyAtMs: 1 } } } }
     expect(jobKeep(changing, data).size).toBe(0)
   })
-  it('keeps the largest amount any character asks for', () => {
+  it('per character the largest amount its next jobs ask for, added up over characters (fix F2: one shared storage)', () => {
     expect(jobKeep(withJobs({ c1: { job: 'Archer' } }), data).get(JELLOPY)).toBe(3)
-    expect(jobKeep(withJobs({ c1: { job: 'Archer' }, c2: { job: 'Novice' } }), data).get(JELLOPY)).toBe(20)
-    expect(jobKeep(withJobs({ c1: { job: 'Novice' }, c2: { job: 'Archer' } }), data).get(JELLOPY)).toBe(20)
+    expect(jobKeep(withJobs({ c1: { job: 'Archer' }, c2: { job: 'Novice' } }), data).get(JELLOPY)).toBe(23)
+    expect(jobKeep(withJobs({ c1: { job: 'Novice' }, c2: { job: 'Archer' } }), data).get(JELLOPY)).toBe(23)
+    expect(jobKeep(withJobs({ c1: { job: 'Novice' }, c2: { job: 'Novice' }, c3: { job: 'Novice' } }), data).get(JELLOPY)).toBe(60)
   })
 })

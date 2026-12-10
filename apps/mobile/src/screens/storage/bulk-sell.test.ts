@@ -201,6 +201,23 @@ describe('Sell loot keeps the supplies the game takes from storage (fix F1)', ()
   })
 })
 
+describe('Sell loot keeps job items for every character (fix F2)', () => {
+  const start = applyCommand(createNewGame(1), data, { kind: 'createCharacter', name: 'Aldric', gender: 'Male', hair: { style: 1, color: 0 } }).state
+  const twoNovices = (jellopy: number): GameState => ({
+    ...start,
+    characters: { c1: start.characters.c1!, c2: { ...start.characters.c1!, id: 'c2' } },
+    account: { ...start.account, storage: { ...start.account.storage, stacks: { 909: jellopy } } }
+  })
+  const jellopySold = (state: GameState) =>
+    lootPlan(stackRows(state, data), jobKeep(state, data), refineOres(data), supplyKeep(state, data)).stacks.find((stack) => stack.itemId === 909)?.amount ?? 0
+  it('two Novices and 40 Jellopy: none sells', () => {
+    expect(jellopySold(twoNovices(40))).toBe(0)
+  })
+  it('two Novices and 50 Jellopy: 10 sell', () => {
+    expect(jellopySold(twoNovices(50))).toBe(10)
+  })
+})
+
 describe('jobWarning', () => {
   const needs = new Map([[909, { job: 'Swordman', count: 1, missing: 20 }], [914, { job: '2 jobs', count: 2, missing: 35 }]])
   it('names each selected item a job still needs, with the need', () => {

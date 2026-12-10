@@ -393,16 +393,20 @@ export function jobGoalSignature(state: GameState): string {
 }
 
 /**
- * What Sell loot keeps, per item id (Task 5.3 fix 1): the largest amount any character's next job change asks for,
- * whatever its goal and whether it is met already. Read from `jobChangeRows` (every job each character can change to
- * next), so the rules stay in game-core. Selling cannot be undone, so only the excess above this is loot.
+ * What Sell loot keeps, per item id (Task 5.3 fix 1, fix F2): the sum over characters of the largest amount each
+ * character's next job change asks for, whatever its goal and whether it is met already. Each character changes job
+ * once, so per character the largest ask of its next offers counts; the hand-in items all come from the one shared
+ * storage, so the characters' amounts add up. Read from `jobChangeRows` (every job each character can change to next),
+ * so the rules stay in game-core. Selling cannot be undone, so only the excess above this is loot.
  */
 export function jobKeep(state: GameState, data: GameData): Map<number, number> {
   const keep = new Map<number, number>()
   for (const character of Object.values(state.characters)) {
+    const own = new Map<number, number>()
     for (const { row } of jobChangeRows(character, data)) {
-      for (const need of row.items) keep.set(need.itemId, Math.max(keep.get(need.itemId) ?? 0, need.amount))
+      for (const need of row.items) own.set(need.itemId, Math.max(own.get(need.itemId) ?? 0, need.amount))
     }
+    for (const [itemId, amount] of own) keep.set(itemId, (keep.get(itemId) ?? 0) + amount)
   }
   return keep
 }
