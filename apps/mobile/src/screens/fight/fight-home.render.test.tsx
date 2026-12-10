@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Command, GameState, Party } from '@ro-idle/game-core'
 import type { StoreApi } from 'zustand/vanilla'
@@ -47,12 +47,19 @@ vi.mock('../../ui/art.tsx', async () => ({
   useBoxSize: () => ({ size: { width: 200, height: 20 }, onLayout: () => {} })
 }))
 // The map list is its own screen with its own tests; here only that the sheet opens on the right party matters.
-vi.mock('../map/MapScreen.tsx', () => ({ MapScreen: ({ partyId }: { partyId?: string }) => <div data-testid={`map-screen-${partyId ?? 'none'}`} /> }))
+vi.mock('../map/MapScreen.tsx', () => ({
+  MapScreen: ({ partyId, onSent }: { partyId?: string; onSent?: () => void }) => (
+    <div data-testid={`map-screen-${partyId ?? 'none'}`}>
+      <button data-testid="map-sent" onClick={() => onSent?.()} />
+    </div>
+  )
+}))
 
 import { getGameData } from '../../data/game-data.ts'
 import { createGameStore } from '../../store/game-store.ts'
 import { dispatchRosterFixture } from '../../store/roster-fixture.ts'
 import { LookScope } from '../../ui/look.tsx'
+import { hideToast, toastStore } from '../../ui/toast-store.ts'
 import { CharacterScreen } from '../character/CharacterScreen.tsx'
 import { FightScreen } from './FightScreen.tsx'
 
@@ -77,7 +84,11 @@ beforeEach(() => {
   dispatchRosterFixture(runtime.store, make('Aldric'))
   runtime.store.getState().watch('p1')
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  hideToast()
+})
+const toast = (): string | undefined => toastStore.getState().current?.text
 
 describe('Fight home layout (Task 2.5)', () => {
   it('has no arrows, no + New, no reasons line and no full-width boss button', () => {
@@ -105,7 +116,9 @@ describe('Fight home layout (Task 2.5)', () => {
     expect(getComputedStyle(row).flexWrap).not.toBe('wrap')
     fireEvent.click(screen.getByTestId('action-rules'))
     fireEvent.click(screen.getByTestId('action-bosses'))
-    expect(runtime.routes).toEqual(['/character?tab=rules&id=c1', '/bosses'])
+    expect(runtime.routes).toHaveLength(2)
+    expect(runtime.routes[0]).toMatch(/^\/character\?tab=rules&id=c1&at=\d+$/)
+    expect(runtime.routes[1]).toBe('/bosses')
   })
 
   it('Map opens a full sheet on the party watched when it was pressed', () => {
@@ -118,12 +131,16 @@ describe('Fight home layout (Task 2.5)', () => {
   it('a held party shows Resume, which sends resumeParty, and Change map', () => {
     changeParty('p1', { activity: { kind: 'held', reason: 'wipes' }, wipeStreak: 3, location: state().parties.p1!.town })
     show()
-    expect(screen.getByText(/^Held in .+ after 3 wipes$/)).toBeTruthy()
+    expect(screen.getByText('Held: 3 wipes in a row')).toBeTruthy()
+    expect(screen.getByTestId('goal-strip').textContent).toMatch(/Held: 3 wipes in a rowWaiting in /)
     expect(screen.getByTestId('switch-p1').textContent).toContain('Held')
     fireEvent.click(screen.getByTestId('goal-change-map'))
     expect(screen.getByTestId('map-screen-p1')).toBeTruthy()
     fireEvent.click(screen.getByTestId('goal-resume'))
     expect(runtime.commands).toContainEqual({ kind: 'resumeParty', partyId: 'p1' })
+    // The toast says what resuming did, not always "sets out again".
+    const party = state().parties.p1!
+    expect(toast()).toBe(party.targetMap === null ? `${party.name} is back in ${party.town}.` : `${party.name} sets out for ${party.targetMap}.`)
   })
 
   it('the goal strip goes where the goal points', () => {
@@ -131,13 +148,34 @@ describe('Fight home layout (Task 2.5)', () => {
     runtime.store!.getState().replaceState({ ...before, characters: { ...before.characters, c1: { ...before.characters.c1!, statPoints: 5 } } })
     show()
     fireEvent.click(screen.getByTestId('goal-strip'))
-    expect(runtime.routes).toEqual(['/character?tab=status&id=c1'])
+    expect(runtime.routes).toHaveLength(1)
+    expect(runtime.routes[0]).toMatch(/^\/character\?tab=status&id=c1&at=\d+$/)
   })
 
-  it('shows Town\'s reason above the row only when Town is off', () => {
+  it('has no standing Town reason line; a tap on the disabled Town says why in a toast', () => {
+    changeParty('p1', { targetMap: null, activity: { kind: 'travelling', route: [state().parties.p1!.town], arriveAtMs: state().clockMs + 600_000, to: 'town' } })
     show()
-    const disabled = screen.getByTestId('action-town').getAttribute('aria-disabled') === 'true'
-    expect(screen.queryByTestId('town-reason') !== null).toBe(disabled)
+    expect(screen.getByTestId('action-town').getAttribute('aria-disabled')).toBe('true')
+    expect(screen.queryByTestId('town-reason')).toBeNull()
+    expect(screen.queryByText(/^On the way to /)).toBeNull()
+    fireEvent.click(screen.getByTestId('action-town-why'))
+    expect(toast()).toMatch(/^On the way to /)
+  })
+
+  it('the Map sheet closes after a party is sent, and when its party is gone', () => {
+    dispatchRosterFixture(runtime.store!, make('Bob'))
+    show()
+    fireEvent.click(screen.getByTestId('action-map'))
+    fireEvent.click(screen.getByTestId('map-sent'))
+    expect(screen.queryByTestId('map-screen-p1')).toBeNull()
+    fireEvent.click(screen.getByTestId('action-map'))
+    expect(screen.getByTestId('map-screen-p1')).toBeTruthy()
+    act(() => {
+      const before = state()
+      const { p1: _gone, ...parties } = before.parties
+      runtime.store!.getState().replaceState({ ...before, parties })
+    })
+    expect(screen.queryByTestId('map-screen-p1')).toBeNull()
   })
 
   it('12 parties and a 24-letter name: the chips scroll sideways and the place line stays one line', () => {
@@ -159,6 +197,17 @@ describe('Fight home layout (Task 2.5)', () => {
 })
 
 describe('Character screen route params (Task 2.5)', () => {
+  it('applies every push again, even after the player changed tab or character by hand', () => {
+    dispatchRosterFixture(runtime.store!, make('Bob'))
+    const { rerender } = render(<CharacterScreen tab="rules" characterId="c2" at="1" />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Status' }))
+    fireEvent.click(screen.getByText(/^Aldric · /))
+    expect(screen.getByRole('tab', { name: 'Status' }).getAttribute('aria-selected')).toBe('true')
+    rerender(<CharacterScreen tab="rules" characterId="c2" at="2" />)
+    expect(screen.getByRole('tab', { name: 'Rules' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByText(/^Bob · /).closest('[role="button"]')?.getAttribute('aria-pressed')).toBe('true')
+  })
+
   it('opens the asked sub-tab on the asked character and ignores unknown values', () => {
     dispatchRosterFixture(runtime.store!, make('Bob'))
     const { unmount } = render(<CharacterScreen tab="rules" characterId="c2" />)

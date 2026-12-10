@@ -11,6 +11,9 @@ import type { Scene } from './scene-model.ts'
 import { headSheetOf } from './sheets.ts'
 
 const PORTRAIT = 64
+/** The bar label's column (HP, SP) and the numbers' column: the exp line keeps both, so its bar lines up with theirs. */
+const LABEL_WIDTH = 18
+const VALUE_WIDTH = 74
 /** A head sheet draws the head about 67 px above its origin, so the origin sits this far below the box's centre. */
 const HEAD_ORIGIN_BELOW_CENTRE = 134
 
@@ -66,10 +69,11 @@ export function StatusRow({ characterId, party, scene }: { characterId: string; 
         <BarLine label="HP" kind="hp" value={view.hp} max={view.maxHp} />
         <BarLine label="SP" kind="sp" value={view.sp} max={view.maxSp} />
         <View style={styles.expLine}>
+          <View style={styles.barLabel} />
           <View style={styles.gauge}>
             <Gauge kind="exp" size="mini" value={view.baseExp} max={Math.max(1, view.baseExpNeeded)} />
           </View>
-          <View testID="exp-text">
+          <View testID="exp-text" style={styles.expValue}>
             <Text kind="small" tone="muted" numberOfLines={1} style={styles.expText}>
               {expBarText(view.baseExp, view.baseExpNeeded)}
             </Text>
@@ -81,16 +85,19 @@ export function StatusRow({ characterId, party, scene }: { characterId: string; 
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
   portrait: { width: PORTRAIT, height: PORTRAIT, overflow: 'hidden', backgroundColor: colors.iconBox, borderWidth: 1, borderColor: colors.iconBoxBorder },
   body: { flex: 1, minWidth: 0, gap: 2 },
-  nameLine: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  nameLine: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   job: { flexShrink: 1 },
   action: { flexShrink: 1, marginLeft: 'auto', textAlign: 'right' },
-  barLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  barLabel: { width: 18, fontWeight: '700' },
+  barLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  barLabel: { width: LABEL_WIDTH, fontWeight: '700' },
   gauge: { flex: 1 },
-  barValue: { width: 74, textAlign: 'right', fontVariant: ['tabular-nums'] },
-  expLine: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
-  expText: { fontVariant: ['tabular-nums'] }
+  barValue: { width: VALUE_WIDTH, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  expLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // At least the numbers' width, so the exp bar ends where the HP and SP bars end; a long "12,050 / 25,000 · 48%"
+  // takes a little more room rather than being cut.
+  expValue: { minWidth: VALUE_WIDTH, alignItems: 'flex-end' },
+  expText: { textAlign: 'right', fontVariant: ['tabular-nums'] }
 })

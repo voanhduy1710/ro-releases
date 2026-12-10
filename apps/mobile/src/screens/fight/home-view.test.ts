@@ -1,7 +1,7 @@
 import { applyCommand, createNewGame, type Party, type PartyActivity } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
-import { heldText, partyStateTag, placeLine } from './home-view.ts'
+import { heldText, partyStateTag, placeLine, resumeText } from './home-view.ts'
 
 const data = getGameData()
 const start = applyCommand(createNewGame(1), data, { kind: 'createCharacter', name: 'Aldric', gender: 'Male', hair: { style: 1, color: 0 } }).state
@@ -42,9 +42,17 @@ describe('placeLine', () => {
 })
 
 describe('heldText', () => {
-  it('says where and why the party waits', () => {
-    expect(heldText(with_({ kind: 'held', reason: 'wipes' }, { location: town, wipeStreak: 3 }), name)).toBe(`Held in Place ${town} after 3 wipes`)
-    expect(heldText(with_({ kind: 'held', reason: 'restockFailed' }, { location: town }), name)).toBe(`Held in Place ${town}: restock items missing`)
+  it('says why the party waits in a short line, and where on a second one', () => {
+    expect(heldText(with_({ kind: 'held', reason: 'wipes' }, { location: town, wipeStreak: 3 }), name)).toEqual({ text: 'Held: 3 wipes in a row', detail: `Waiting in Place ${town}` })
+    expect(heldText(with_({ kind: 'held', reason: 'wipes' }, { location: town, wipeStreak: 1 }), name)?.text).toBe('Held: 1 wipe')
+    expect(heldText(with_({ kind: 'held', reason: 'restockFailed' }, { location: town }), name)).toEqual({ text: 'Held: restock items missing', detail: `Waiting in Place ${town}` })
     expect(heldText(with_({ kind: 'idle' }), name)).toBeNull()
+  })
+})
+
+describe('resumeText', () => {
+  it('says where the resumed party goes: out to its map, or staying in town', () => {
+    expect(resumeText(with_({ kind: 'travelling', route: [field], arriveAtMs: 1, to: 'map' }, { targetMap: field }), name)).toBe(`${base.name} sets out for Place ${field}.`)
+    expect(resumeText(with_({ kind: 'idle' }, { targetMap: null, location: town }), name)).toBe(`${base.name} is back in Place ${town}.`)
   })
 })

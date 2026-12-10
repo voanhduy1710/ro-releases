@@ -18,10 +18,12 @@ interface Props {
   current: boolean
   townName(town: string): string
   onClose: () => void
+  /** Called after Go here sent the party (phase 2 fix 10: the Fight map sheet closes then). */
+  onSent?: () => void
 }
 
 /** Everything about one map: the way there, the nearest town, each monster's facts, and the Go here button. */
-export function MapDetailPopup({ row, data, partyId, current, townName, onClose }: Props) {
+export function MapDetailPopup({ row, data, partyId, current, townName, onClose, onSent }: Props) {
   const details = useMemo(() => (row === null ? null : mapDetails(data, row.map)), [row, data])
   const goHere = useGoHere()
   const problem = goHere.error
@@ -30,7 +32,12 @@ export function MapDetailPopup({ row, data, partyId, current, townName, onClose 
     onClose()
   }
   const go = () => {
-    if (row !== null) goHere.go(partyId, row.map, row.name, close)
+    if (row !== null) {
+      goHere.go(partyId, row.map, row.name, () => {
+        close()
+        onSent?.()
+      })
+    }
   }
   return (
     <>

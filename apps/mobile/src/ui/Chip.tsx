@@ -17,6 +17,9 @@ interface Props {
   testID?: string
 }
 
+/** The widest a label gets; a longer one (a 24-letter party name) ends in an ellipsis. */
+const LABEL_MAX_WIDTH = 160
+
 const tagBg = { bad: colors.badBg, warn: colors.warnBg, good: colors.goodBg, info: colors.infoBg } as const
 const tagText = { bad: colors.bad, warn: colors.warn, good: colors.good, info: colors.link } as const
 
@@ -33,7 +36,7 @@ export function Chip({ label, selected = false, tag, badge, icon, onPress, disab
       style={[styles.chip, selected && styles.selected, disabled && styles.disabled]}
     >
       {icon}
-      <Text kind="label" style={disabled ? styles.disabledText : selected ? styles.selectedText : null} numberOfLines={1}>{label}</Text>
+      <Text kind="label" style={[styles.label, disabled ? styles.disabledText : selected ? styles.selectedText : null]} numberOfLines={1}>{label}</Text>
       {tag ? (
         <View style={[styles.tag, { backgroundColor: tagBg[tag.tone] }]}>
           <Text kind="small" style={{ color: tagText[tag.tone] }} numberOfLines={1}>{tag.text}</Text>
@@ -57,6 +60,7 @@ const styles = StyleSheet.create({
     borderColor: colors.chipBorder,
     backgroundColor: colors.chip
   },
+  label: { maxWidth: LABEL_MAX_WIDTH, flexShrink: 1 },
   selected: { backgroundColor: colors.chipSelected, borderColor: colors.chipSelected },
   selectedText: { color: colors.white },
   disabled: { backgroundColor: colors.buttonDisabled, borderColor: colors.buttonDisabled },

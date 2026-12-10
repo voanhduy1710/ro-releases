@@ -31,9 +31,8 @@ const NOVICE_JOB_LEVEL = 10
  * The leader's goal, first that applies: unspent status points, unspent skill points, a Novice's job level 10, Basic
  * Skill 9, the chosen job's hand-in item, choosing a job, then the next base level. Null for an empty party, a
  * leader that cannot be read, or one at the highest base level with nothing else to do.
- * `placeName` is taken for goals that name a place; none of today's do.
  */
-export function goalOf(state: GameState, data: GameData, party: Party, _placeName: (map: string) => string): Goal | null {
+export function goalOf(state: GameState, data: GameData, party: Party): Goal | null {
   const leaderId = party.members[0]
   const leader = leaderId === undefined ? undefined : state.characters[leaderId]
   if (leader === undefined) return null

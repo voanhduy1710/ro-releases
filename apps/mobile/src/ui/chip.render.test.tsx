@@ -51,3 +51,12 @@ describe('Chip', () => {
     expect(onPress).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('Chip label width (phase 2 fix 9)', () => {
+  it('caps a long label at 160 and ends it with an ellipsis, so a 24-letter name does not fill the strip', () => {
+    render(<Chip label="Abcdefghijklmnopqrstuvwx" tag={{ text: 'Fighting', tone: 'good' }} />)
+    const label = screen.getByText('Abcdefghijklmnopqrstuvwx')
+    expect(getComputedStyle(label).maxWidth).toBe('160px')
+    expect(getComputedStyle(label).textOverflow).toBe('ellipsis')
+  })
+})

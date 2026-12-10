@@ -1,6 +1,6 @@
-import type { Party } from '@ro-idle/game-core'
+import { placeOf, type Party } from '@ro-idle/game-core'
 import { colors } from '../../ui/theme.ts'
-import { memo, useMemo, useRef } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { DamageNumber } from '../../render/DamageNumber.tsx'
 import { SpriteCanvas, type SpriteSpec, spriteNowMs } from '../../render/SpriteCanvas.tsx'
@@ -25,6 +25,8 @@ const BAR_WIDTH = 48
 const FALLEN_LIFT = 13
 /** A monster's name starts this far below the top of its HP bar (the bar is 4 tall). */
 const NAME_BELOW_BAR = 4
+/** How long a monster walks in from the right edge to its slot. */
+const WALK_IN_MS = 360
 
 /** The pose a character takes when no event is playing: sitting, walking, ready for a fight, or just standing. */
 function restingGroup(party: Party, scene: Scene, nowMs: number): string {
@@ -64,6 +66,13 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
   const appearances = useAppearances(party.members)
   const inTown = party.activity.kind === 'restocking' || party.activity.kind === 'held'
   const previous = useRef<{ partyId: string; sprites: SpriteSpec[] }>({ partyId: party.id, sprites: [] })
+  // Bumped when a walk-in ends, so the names hidden during it show up even if nothing else changes.
+  const [walkedIn, setWalkedIn] = useState(0)
+  // The minimap shows where the party is now: on the way, the last map it passed (not the one it set out from).
+  const place = useGame((store) => {
+    const current = store.state.parties[party.id]
+    return current === undefined ? party.location : placeOf(current, store.state.clockMs)
+  })
 
   const view = useMemo(() => {
     const nowMs = spriteNowMs()
@@ -74,6 +83,8 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
     const rest = restingGroup(party, scene, nowMs)
     const sprites: SpriteSpec[] = []
     const names: { id: string; text: string; left: number; top: number }[] = []
+    // The latest moment a monster still walking in reaches its slot; its name waits until then.
+    let walkingUntil = 0
     const nameWidth = monsterNameWidth(scene.monsters.length, width)
     const effectFor = (id: string, maxHp: number, direction: number, castUntilMs = 0): SpriteSpec['effect'] => {
       if (visuals.reduceAnimations) return undefined
@@ -87,8 +98,10 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
       if (spot === undefined || mob === undefined || !monsterShown(monster, nowMs)) return
       const pose = poseAt(monster.pose, 'idle', nowMs)
       const barTop = -monsterHeight(mob.size) * spot.scale - 14
-      if (monster.hp > 0) names.push({ id: monster.id, text: mob.name, left: Math.round(spot.x - nameWidth / 2), top: spot.y + barTop + NAME_BELOW_BAR })
       const entry = monster.enteredAtMs
+      const walking = !visuals.reduceAnimations && entry !== undefined && nowMs < entry + WALK_IN_MS
+      if (walking) walkingUntil = Math.max(walkingUntil, entry + WALK_IN_MS)
+      else if (monster.hp > 0) names.push({ id: monster.id, text: mob.name, left: Math.round(spot.x - nameWidth / 2), top: spot.y + barTop + NAME_BELOW_BAR })
       sprites.push({
         key: `monster-${monster.id}`,
         sheet: monsterSheetOf(mob.aegisName),
@@ -101,8 +114,8 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
         effect: effectFor(monster.id, monster.maxHp, 1),
         ...(monster.hp > 0 ? { bars: { hp: monster.hp, maxHp: monster.maxHp, top: barTop, width: BAR_WIDTH } } : {}),
         startedAtMs: pose.startedAtMs,
-        ...(!visuals.reduceAnimations && entry !== undefined && nowMs < entry + 360 ? {
-          motion: { startedAtMs: entry, attackAtMs: entry + 360, returnAtMs: entry + 360, untilMs: entry + 360, fromX: width + 36 + at * 12, fromY: spot.y, targetX: spot.x, targetY: spot.y },
+        ...(walking ? {
+          motion: { startedAtMs: entry, attackAtMs: entry + WALK_IN_MS, returnAtMs: entry + WALK_IN_MS, untilMs: entry + WALK_IN_MS, fromX: width + 36 + at * 12, fromY: spot.y, targetX: spot.x, targetY: spot.y },
           walkFacing: 2
         } : {}),
         ...(pose.durationMs === null ? {} : { durationMs: pose.durationMs })
@@ -147,8 +160,15 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
       })
     })
     previous.current = { partyId: party.id, sprites }
-    return { sprites, monsterAt, memberAt, names, nameWidth }
-  }, [scene, wakes, party, appearances, width, data, characters, visuals.reduceAnimations])
+    return { sprites, monsterAt, memberAt, names, nameWidth, walkingUntil }
+    // `walkedIn` only asks for the picture again once a walk-in is over.
+  }, [scene, wakes, party, appearances, width, data, characters, visuals.reduceAnimations, walkedIn])
+
+  useEffect(() => {
+    if (view.walkingUntil === 0) return
+    const timer = setTimeout(() => setWalkedIn((count) => count + 1), Math.max(0, view.walkingUntil - spriteNowMs()))
+    return () => clearTimeout(timer)
+  }, [view.walkingUntil])
 
   /** Where a number over a combatant starts: above the head, a little to either side so neighbours do not stack. */
   const numberSpot = (targetId: string, numberId: number, hitAtMs: number): { x: number; y: number } | null => {
@@ -182,7 +202,7 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
           <Text kind="small" tone="onDark" numberOfLines={1} style={styles.nameText}>{one.text}</Text>
         </View>
       ))}
-      <Minimap map={party.location} />
+      <Minimap map={place} />
     </View>
   )
 }, samePicture)

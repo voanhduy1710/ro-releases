@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import type { PartyId } from '@ro-idle/game-core'
-import type { StyleProp, ViewStyle } from 'react-native'
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import { mapPlaceName } from '../../data/map-names.ts'
 import { dispatch, gameStore, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Text } from '../../ui/Text.tsx'
+import { showToast } from '../../ui/toast-store.ts'
 import { sendLosesFight } from '../party/party-rows.ts'
 import { useSendConfirm } from '../party/SendConfirm.tsx'
 import { CityWarp } from './CityWarp.tsx'
@@ -16,6 +17,8 @@ interface Props {
   testID?: string
   /** Shows why the button is off as a muted line (default); a parent that has its own reason line turns it off. */
   showReason?: boolean
+  /** Phase 2 fix 8: no standing line; a tap on the button while it is off says why in a toast instead. */
+  reasonOnTap?: boolean
   /** Passed on to the button, e.g. the Fight action row's height. */
   style?: StyleProp<ViewStyle>
 }
@@ -25,7 +28,7 @@ interface Props {
  * party to its home town after the usual lost-fight confirmation, and when it is there already the button is off and
  * says why.
  */
-export function TownButton({ partyId, label = 'Town', testID = 'town', showReason = true, style }: Props) {
+export function TownButton({ partyId, label = 'Town', testID = 'town', showReason = true, reasonOnTap = false, style }: Props) {
   const [open, setOpen] = useState(false)
   // Whole minutes are enough for the travel state; everything else changes the party object itself.
   useGame((store) => Math.floor(store.state.clockMs / 60_000))
@@ -42,18 +45,30 @@ export function TownButton({ partyId, label = 'Town', testID = 'town', showReaso
       confirm.ask(`Sending ${party?.name ?? partyId} to ${mapPlaceName(action.town)}`, sendLosesFight(party, null), send)
     }
   }
+  const button = (
+    <Button
+      label={label}
+      minWidth={64}
+      disabled={action.kind === 'none'}
+      {...(action.kind === 'none' ? { accessibilityHint: action.reason } : {})}
+      onPress={press}
+      testID={testID}
+      {...(style === undefined ? {} : { style })}
+    />
+  )
+  // A disabled button takes no tap, so a clear cover over it catches the tap and tells why (screen readers get the hint).
+  const reason = action.kind === 'none' ? action.reason : null
   return (
     <>
-      <Button
-        label={label}
-        minWidth={64}
-        disabled={action.kind === 'none'}
-        {...(action.kind === 'none' ? { accessibilityHint: action.reason } : {})}
-        onPress={press}
-        testID={testID}
-        {...(style === undefined ? {} : { style })}
-      />
-      {action.kind === 'none' && showReason ? (
+      {reasonOnTap && reason !== null ? (
+        <View>
+          {button}
+          <Pressable accessible={false} focusable={false} aria-hidden onPress={() => showToast(reason)} style={StyleSheet.absoluteFill} testID={`${testID}-why`} />
+        </View>
+      ) : (
+        button
+      )}
+      {action.kind === 'none' && showReason && !reasonOnTap ? (
         <Text kind="small" tone="muted" numberOfLines={1}>
           {action.reason}
         </Text>

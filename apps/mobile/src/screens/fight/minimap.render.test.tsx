@@ -22,3 +22,9 @@ it('labels the minimap with the place name, never the map code', () => {
   expect(screen.getByText('Training Ground 1')).toBeTruthy()
   expect(screen.queryByText('new_1-3')).toBeNull()
 })
+
+it('lets a long place name take a second line instead of cutting it (phase 2 fix 13)', () => {
+  render(<Minimap map="new_1-3" />)
+  const label = screen.getByText('Training Ground 1')
+  expect(getComputedStyle(label).whiteSpace).not.toBe('nowrap')
+})

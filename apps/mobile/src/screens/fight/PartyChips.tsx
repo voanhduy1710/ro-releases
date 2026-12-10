@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { gameStore, useGame } from '../../store/use-game.ts'
 import { Chip } from '../../ui/Chip.tsx'
@@ -38,7 +39,7 @@ function useChipRows(): ChipRow[] {
  * Phase 2 Task 2.5: every party across the top of the Fight home, always shown, each with what it is doing (a held
  * one in red); the account's zeny at the right. A tap only changes which party is watched: it sends no command.
  */
-export function PartyChips() {
+export const PartyChips = memo(function PartyChips() {
   const rows = useChipRows()
   const watched = useGame((store) => store.watchPartyId)
   const zeny = useGame((store) => store.state.account.zeny)
@@ -61,7 +62,7 @@ export function PartyChips() {
       </Text>
     </View>
   )
-}
+})
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingRight: spacing.md },

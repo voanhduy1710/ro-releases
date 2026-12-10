@@ -48,9 +48,18 @@ export function placeLine(party: Party, clockMs: number, placeName: (map: string
   return `${placeName(party.location)} · ${members}`
 }
 
-/** "Held in Prontera after 3 wipes" for a held party; null for one that is not held. */
-export function heldText(party: Party, placeName: (map: string) => string): string | null {
+/**
+ * A held party's strip: why it waits in a short line ("Held: 3 wipes in a row"), and where on the second
+ * ("Waiting in Prontera"), so the reason is never cut at 360 px. Null for a party that is not held.
+ */
+export function heldText(party: Party, placeName: (map: string) => string): { text: string; detail: string } | null {
   if (party.activity.kind !== 'held') return null
-  const where = `Held in ${placeName(party.location)}`
-  return party.activity.reason === 'wipes' ? `${where} after ${party.wipeStreak} wipes` : `${where}: restock items missing`
+  const why = party.activity.reason === 'wipes' ? (party.wipeStreak === 1 ? '1 wipe' : `${party.wipeStreak} wipes in a row`) : 'restock items missing'
+  return { text: `Held: ${why}`, detail: `Waiting in ${placeName(party.location)}` }
+}
+
+/** The toast after Resume, from where the party is going now: out to its map, or staying in its town. */
+export function resumeText(party: Party, placeName: (map: string) => string): string {
+  if (party.targetMap !== null) return `${party.name} sets out for ${placeName(party.targetMap)}.`
+  return `${party.name} is back in ${placeName(party.town)}.`
 }

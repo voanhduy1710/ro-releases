@@ -1,53 +1,60 @@
-import type { Party } from '@ro-idle/game-core'
 import { useRouter } from 'expo-router'
+import { memo } from 'react'
 import { View } from 'react-native'
 import { mapPlaceName } from '../../data/map-names.ts'
-import { dispatch, useGame } from '../../store/use-game.ts'
+import { dispatch, gameStore, useGame } from '../../store/use-game.ts'
 import { Strip } from '../../ui/Strip.tsx'
 import { spacing } from '../../ui/theme.ts'
 import { showToast } from '../../ui/toast-store.ts'
-import { useMapSheet } from './ActionRow.tsx'
+import { characterRoute, useMapSheet } from './ActionRow.tsx'
 import { goalOf, type Goal } from './goal-view.ts'
-import { heldText } from './home-view.ts'
+import { heldText, resumeText } from './home-view.ts'
+
+/** Joins a strip's words into one string for a selector (so the strip draws again only when they change). */
+const SEP = '\u0001'
 
 /** The route a goal's target opens; null for the map sheet. */
 function goalRoute(goal: Goal): string | null {
   const target = goal.target
   if ('sheet' in target) return null
   if (target.tab === 'storage') return '/storage'
-  return `/character?tab=${target.sub}&id=${target.characterId}`
+  return characterRoute(target.sub, target.characterId)
 }
 
 /**
  * Phase 2 Task 2.5: one strip under the place line. A held party: why it waits, with Resume and Change map.
- * Otherwise the leader's next goal (guidance only, no reward); a tap goes where the goal points.
+ * Otherwise the leader's next goal (guidance only, no reward); a tap goes where the goal points. Memoised on
+ * `partyId`, and its selectors return strings, so the fight's ticks do not draw it again; the handlers read the
+ * party afresh from the store.
  */
-export function GoalStrip({ party }: { party: Party }) {
-  const partyId = party.id
+export const GoalStrip = memo(function GoalStrip({ partyId }: { partyId: string }) {
   const router = useRouter()
   const map = useMapSheet()
-  // Strings only, so the strip draws again when its words change and not on every tick.
   const held = useGame((store) => {
     const one = store.state.parties[partyId]
-    return one === undefined ? null : heldText(one, mapPlaceName)
+    const words = one === undefined ? null : heldText(one, mapPlaceName)
+    return words === null ? '' : `${words.text}${SEP}${words.detail}`
   })
-  const goalJson = useGame((store) => {
+  const goalLine = useGame((store) => {
     const one = store.state.parties[partyId]
-    return one === undefined ? 'null' : JSON.stringify(goalOf(store.state, store.data, one, mapPlaceName))
+    const goal = one === undefined ? null : goalOf(store.state, store.data, one)
+    return goal === null ? '' : goal.progress === null ? goal.text : `${goal.text} · ${goal.progress}`
   })
-  const goal = JSON.parse(goalJson) as Goal | null
 
   let strip = null
-  if (held !== null) {
+  if (held !== '') {
+    const [text = '', detail = ''] = held.split(SEP)
     const resume = (): void => {
       const error = dispatch({ kind: 'resumeParty', partyId })
-      if (error === null) showToast(`${party.name} sets out again.`, 'good')
-      else showToast(error.message, 'bad')
+      const party = gameStore.getState().state.parties[partyId]
+      if (error !== null) showToast(error.message, 'bad')
+      else if (party !== undefined) showToast(resumeText(party, mapPlaceName), 'good')
     }
     strip = (
       <Strip
         tone="bad"
-        text={held}
+        text={text}
+        detail={detail}
         testID="goal-strip"
         actions={[
           { label: 'Resume', onPress: resume, testID: 'goal-resume' },
@@ -55,13 +62,17 @@ export function GoalStrip({ party }: { party: Party }) {
         ]}
       />
     )
-  } else if (goal !== null) {
+  } else if (goalLine !== '') {
     const go = (): void => {
+      const { state, data } = gameStore.getState()
+      const party = state.parties[partyId]
+      const goal = party === undefined ? null : goalOf(state, data, party)
+      if (goal === null) return
       const route = goalRoute(goal)
       if (route === null) map.open(partyId)
       else router.push(route)
     }
-    strip = <Strip tone="info" text={goal.progress === null ? goal.text : `${goal.text} · ${goal.progress}`} onPress={go} testID="goal-strip" />
+    strip = <Strip tone="info" text={goalLine} onPress={go} testID="goal-strip" />
   }
   // The sheet stays mounted even if the strip goes away while it is open (e.g. the goal is reached).
   return (
@@ -70,4 +81,4 @@ export function GoalStrip({ party }: { party: Party }) {
       {map.sheet}
     </>
   )
-}
+})

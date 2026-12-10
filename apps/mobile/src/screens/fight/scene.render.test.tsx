@@ -1,16 +1,16 @@
 // @vitest-environment happy-dom
 import type { Party } from '@ro-idle/game-core'
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { SpriteSpec } from '../../render/SpriteCanvas.tsx'
 import type { ReactNode } from 'react'
 import { applyEvent, emptyScene, type SceneContext } from './scene-model.ts'
 
-const fixture = vi.hoisted(() => ({ sprites: [] as SpriteSpec[], reduceAnimations: false, nowMs: 1000, showNumbers: false, numbers: [] as { kind: string; x: number; y: number }[] }))
+const fixture = vi.hoisted(() => ({ sprites: [] as SpriteSpec[], reduceAnimations: false, nowMs: 1000, showNumbers: false, numbers: [] as { kind: string; x: number; y: number }[], minimap: '', parties: {} as Record<string, unknown> }))
 vi.mock('../../render/SpriteCanvas.tsx', () => ({ spriteNowMs: () => fixture.nowMs, SpriteCanvas: ({ sprites, children }: { sprites: SpriteSpec[]; children?: ReactNode }) => { fixture.sprites = sprites; return children ?? null } }))
 vi.mock('../../render/DamageNumber.tsx', () => ({ DamageNumber: (props: { kind: string; x: number; y: number }) => { fixture.numbers.push(props); return null } }))
 vi.mock('../../store/use-game.ts', () => {
-  const state = { characters: { c1: { hp: 90, sp: 40 }, c2: { hp: 70, sp: 30 }, c3: { hp: 60, sp: 20 } } }
+  const state = { clockMs: 0, parties: fixture.parties, characters: { c1: { hp: 90, sp: 40 }, c2: { hp: 70, sp: 30 }, c3: { hp: 60, sp: 20 } } }
   const data = { mob: () => ({ aegisName: 'PORING', name: 'Poring', size: 'Small' }) }
   return { gameStore: { getState: () => ({ state }) }, useGame: (selector: (store: unknown) => unknown) => selector({ state, data }) }
 })
@@ -22,7 +22,7 @@ vi.mock('./use-appearances.ts', () => {
   return { useAppearances: () => appearances }
 })
 vi.mock('./Background.tsx', () => ({ Background: () => null }))
-vi.mock('./Minimap.tsx', () => ({ Minimap: () => null }))
+vi.mock('./Minimap.tsx', () => ({ Minimap: ({ map }: { map: string }) => { fixture.minimap = map; return null } }))
 import { FightScene } from './FightScene.tsx'
 
 const ctx: SceneContext = { mobHp: () => 100, mobAttackMs: () => 500, mobHurtMs: () => 200, swingMs: () => 400, attackGroup: () => 'attack2', staysAtRange: (id) => id !== 'c1' }
@@ -51,12 +51,35 @@ it('shows event HP/SP with state fallback, melee motion, a stationary archer/cas
 })
 
 it('names a living monster under its HP bar, one line, clipped to its slot', () => {
-  render(<FightScene party={party} width={360} scene={scene()} wakes={0} drop={() => {}} />)
+  const made = scene()
+  // Past the 360 ms walk-in: the monster stands in its slot.
+  fixture.nowMs = 1400
+  render(<FightScene party={party} width={360} scene={made} wakes={0} drop={() => {}} />)
   const name = screen.getByTestId('monster-name-m1')
   expect(name.textContent).toBe('Poring')
   const bar = fixture.sprites.find((sprite) => sprite.key === 'monster-m1')!
   expect(name.style.width).toBe('180px')
-  expect(name.style.top).toBe(`${106 - 22 * 0 + bar.bars!.top + 4}px`)
+  expect(name.style.top).toBe(`${106 + bar.bars!.top + 4}px`)
+})
+
+it('gives each of three monsters a third of the width plus one slot for its name', () => {
+  const made = applyEvent(emptyScene('p1'), { kind: 'encounterStart', atMs: 0, partyId: 'p1', map: party.location, monsters: [{ id: 'm1', mobId: 1002 }, { id: 'm2', mobId: 1002 }, { id: 'm3', mobId: 1002 }] }, ctx, 1000)
+  fixture.nowMs = 1400
+  render(<FightScene party={party} width={360} scene={made} wakes={0} drop={() => {}} />)
+  for (const id of ['m1', 'm2', 'm3']) expect(screen.getByTestId(`monster-name-${id}`).style.width).toBe('90px')
+})
+
+it("hides a monster's name while it walks in, and shows it once it reaches its slot (phase 2 fix 12)", () => {
+  vi.useFakeTimers()
+  try {
+    render(<FightScene party={party} width={360} scene={scene()} wakes={0} drop={() => {}} />)
+    expect(screen.queryByTestId('monster-name-m1')).toBeNull()
+    fixture.nowMs = 1360
+    act(() => { vi.advanceTimersByTime(400) })
+    expect(screen.getByTestId('monster-name-m1').textContent).toBe('Poring')
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 it('keeps names with reduce animations on', () => {
@@ -100,4 +123,15 @@ it('keeps sprite plans and bars when the encounter clock changes without a displ
   const clockOnly = { ...party, members: [...party.members], encounter: { ...party.encounter, nowMs: 9000 } } as Party
   view.rerender(<FightScene party={clockOnly} width={360} scene={snapshot} wakes={0} drop={drop} />)
   expect(fixture.sprites).toBe(sprites)
+})
+
+it('shows on the minimap the map the party has reached on its way, not the one it set out from (phase 2 fix 13)', () => {
+  const travelling = { ...party, location: 'prt_fild08', activity: { kind: 'travelling', route: ['prt_fild09', 'prt_fild10'], arriveAtMs: 1, to: 'map' } } as Party
+  fixture.parties.p1 = travelling
+  try {
+    render(<FightScene party={travelling} width={360} scene={emptyScene('p1')} wakes={0} drop={() => {}} />)
+    expect(fixture.minimap).toBe('prt_fild09')
+  } finally {
+    delete fixture.parties.p1
+  }
 })

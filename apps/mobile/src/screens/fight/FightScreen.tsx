@@ -4,7 +4,7 @@ import { useWatchedParty } from '../../store/use-game.ts'
 import { useBoxSize } from '../../ui/art.tsx'
 import { Scroller } from '../../ui/Scroller.tsx'
 import { Window } from '../../ui/Window.tsx'
-import { colors } from '../../ui/theme.ts'
+import { colors, spacing } from '../../ui/theme.ts'
 import { ActionRow } from './ActionRow.tsx'
 import { ActivityBanner } from './ActivityBanner.tsx'
 import { CompactStatusGrid, usesCompactGrid } from './CompactStatusGrid.tsx'
@@ -25,7 +25,8 @@ const LOG_MIN_HEIGHT = 32
  * The Fight tab, the game's home. Top for reading: the party chips, the place line, the goal (or held) strip, the
  * banner, the scene and the earnings line; then the party panel and the log, which scroll; bottom for acting: the
  * action row (Map · Town · Rules · Bosses), fixed above the tab bar. Reads the watched party and the event feed; it
- * decides nothing about the fight. Look A (the client's windows).
+ * decides nothing about the fight. Look A (the client's windows). The watched party changes on every blow, so the
+ * top lines and the action row take only its id and are memoised: they draw again only when their own words change.
  */
 export function FightScreen() {
   const party = useWatchedParty()
@@ -40,12 +41,12 @@ export function FightScreen() {
         <>
           <PartyChips />
           <FightHeader partyId={party.id} />
-          <GoalStrip party={party} />
+          <GoalStrip partyId={party.id} />
           <ActivityBanner partyId={party.id} />
-          <View style={{ height: 6 }} />
+          <View style={{ height: spacing.md }} />
           {size === null ? null : <FightScene party={party} width={size.width} scene={scene} wakes={wakes} drop={drop} />}
           <EarningsLine partyId={party.id} />
-          <Scroller contentStyle={{ padding: 4, gap: 6 }}>
+          <Scroller contentStyle={{ padding: spacing.sm, gap: spacing.md }}>
             <Window title="Party">
               {usesCompactGrid(party.members.length) ? (
                 <CompactStatusGrid party={party} scene={scene} />

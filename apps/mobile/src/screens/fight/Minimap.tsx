@@ -12,7 +12,7 @@ export function Minimap({ map }: { map: string }) {
   const source = found === failed ? null : found
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={open ? 'Hide minimap' : 'Show minimap'} accessibilityState={{ expanded: open }} aria-expanded={open} onPress={() => setOpen(!open)} style={styles.corner} testID="fight-minimap-toggle">
-      <Text numberOfLines={1} style={styles.label}>{open ? mapPlaceName(map) : 'Map +'}</Text>
+      <Text numberOfLines={2} style={styles.label}>{open ? mapPlaceName(map) : 'Map +'}</Text>
       {open ? <View pointerEvents="none" style={styles.map} testID="fight-minimap">
         {source === null ? <View style={styles.road} /> : <Image source={source} onError={() => setFailed(source)} resizeMode="contain" style={{ position: 'absolute', left: 0, top: 0, width: 74, height: 58 }} />}
         <View accessibilityLabel="Party" style={styles.dot} />

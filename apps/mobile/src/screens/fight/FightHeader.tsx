@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { mapPlaceName } from '../../data/map-names.ts'
 import { useGame } from '../../store/use-game.ts'
@@ -10,7 +11,7 @@ import { placeLine } from './home-view.ts'
  * "→ Payon Field 03 · 3 min · 3 members". The selector returns the line itself, so it draws again only when the
  * words change.
  */
-export function FightHeader({ partyId }: { partyId: string }) {
+export const FightHeader = memo(function FightHeader({ partyId }: { partyId: string }) {
   const line = useGame((store) => {
     const party = store.state.parties[partyId]
     return party === undefined ? '' : placeLine(party, store.state.clockMs, mapPlaceName)
@@ -22,7 +23,7 @@ export function FightHeader({ partyId }: { partyId: string }) {
       </Text>
     </View>
   )
-}
+})
 
 const styles = StyleSheet.create({
   box: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm }
