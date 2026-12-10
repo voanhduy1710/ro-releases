@@ -2,13 +2,13 @@
 
 ## 2026-12-11 — Three owner-approved rule changes (Claude worker, branch rule-fixes)
 
-- Offline catch-up never drops time: finish all owed time in chunks, yield between chunks, progress state for Welcome back; same results for time that fit the old budget; remove "dropped" text
-- Job change keeps the party: keep slot, rejoin same party/map when wait ends; handle disbanded/moved, full, fighting (not a loss), catch-up crossing wait end
-- New-character rules: rest below 50% HP (was 90%), First Aid rule at 60% HP for characters with the skill (rAthena id/name)
-- Record each change in design doc / tuning / contract with the code
-- Typecheck + tests incl. new tests per change
-- Silent web check with fresh character; one dev server, stopped after; say what was not tested
-- One PR, own it until ready; no push to main / merge / publish
+- ✅ Offline catch-up never drops time: finish all owed time in chunks, yield between chunks, progress state for Welcome back; same results for time that fit the old budget; remove "dropped" text — 7198e0c; 8 s cut-off removed, same 1-min slices and 50 ms yields, progress via existing away notice; tests: 20 min B1 repro, 30 days, slice list
+- ✅ Job change keeps the party: keep slot, rejoin same party/map when wait ends; handle disbanded/moved, full, fighting (not a loss), catch-up crossing wait end — b433ee7, e45c949; rejoins its party wherever it is, a solo party is re-created on its map (same id); gone/full → stays out with event; joining a fighting party loses nothing; catch-up across the wait end = sliced advance (tests)
+- ✅ New-character rules: rest below 50% HP (was 90%), First Aid rule at 60% HP for characters with the skill (rAthena id/name) — a3f60a4, c23a9f9; rules: potion <30%, First Aid (NV_FIRSTAID 142) <60%, sit <50% HP, sit <20% SP; First Aid heals in a real fight step (test); pins changed 960/2444163362→968/3270425389 and 36864/1260513644→36988/3140519365 (new rules only). ⚠️ owner: fresh Novice+Knife now wipes 3×/h, level 2 after 1 h (was >5); by-rates drift 65% for a default-rules Knight+Lif (test fixture keeps old rules, it.skip shows the gap)
+- ✅ Record each change in design doc / tuning / contract with the code
+- ✅ Typecheck + tests incl. new tests per change — typecheck 0; full suite 327 files / 3,439 passed / 42 skipped (2 new skips show the homunculus drift); Opus whole-branch review → fixes 75c0884 (long catch-up kept its summary), 17492cf (two waiting members), 15ce4e6, 91ef52f (hidden-tab double play, watch after reload); re-reviews clean
+- ✅ Silent web check with fresh character; one dev server, stopped after; say what was not tested — headless Chrome --mute-audio, fresh profile, 360 px, port 8151, stopped after. Seen: 4 new rules; 3 d away fully calculated (Lv 6→49, no "dropped" text); Swordman change: confirm text, solo party gone during wait, back after (idle in Izlude as before), watched again after reload. Not tested in browser: First Aid cast in a live fight (test only), rejoin of a multi-member / full / fighting party (tests only), phone/exe builds
+- ✅ One PR, own it until ready; no push to main / merge / publish — see PR link in worker report
 
 ## 2026-12-11 — RO Idle UX overhaul, subagent-driven (Claude coordinator)
 
@@ -561,7 +561,7 @@ o
 ✅ Save stays written v2 with both idempotent helpers chained (migrateStatusFields → normalizeCopiedSkills → normalizeJobChanges → detachWaitingCharacters)
 ⚠️ Tasks 14/15: kept whole on stage5-merged (extras depend on them, integration's rules are not on this branch); duplicates to drop at the integration merge
 ✅ SELF_TEST_EXPECTED not recomputed: merged output equals the pin from the monster-skill commit {972, 3860696695}
-✅ Typecheck + full suite green (1,933 tests), Opus review done: nothing severe, 4 fixes in f5b3c1f
+- ✅ Typecheck + full suite green (1,933 tests), Opus review done: nothing severe, 4 fixes in f5b3c1f
 ✅ Do not touch codex-parallel
 ✅ Report when done
 
