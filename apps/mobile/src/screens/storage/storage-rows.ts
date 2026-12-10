@@ -11,9 +11,10 @@ import {
 } from '@ro-idle/game-core'
 import { gameDataFiles } from '@ro-idle/game-data/bundle'
 import { type Item, type ItemType } from '@ro-idle/game-data'
+import type { FeedEntry } from '../../store/feed.ts'
 
 /** The filter tabs above the list. */
-export type StorageFilter = 'all' | 'usable' | 'equipment' | 'cards' | 'etc' | 'ammo' | 'pets' | 'premium' | 'weapon' | 'armor'
+export type StorageFilter = 'recent' | 'all' | 'usable' | 'equipment' | 'cards' | 'etc' | 'ammo' | 'pets' | 'premium' | 'weapon' | 'armor'
 export const FILTERS: readonly { key: StorageFilter; label: string }[] = [
   { key: 'usable', label: 'Usable' }, { key: 'equipment', label: 'Equipment' },
   { key: 'ammo', label: 'Ammo' }, { key: 'pets', label: 'Pets' },
@@ -57,7 +58,7 @@ export interface StorageRow {
   refine: number
   cards: string[]
   type: ItemType
-  filter: Exclude<StorageFilter, 'all'>
+  filter: Exclude<StorageFilter, 'all' | 'recent'>
   /** What an NPC pays for one (0 when they do not buy it). */
   sellEach: number
   /** Worn by a character: it cannot be sold. */
@@ -66,7 +67,7 @@ export interface StorageRow {
 }
 
 /** Which filter tab an item belongs under. */
-export function filterOf(type: ItemType | 'ShadowGear'): Exclude<StorageFilter, 'all'> {
+export function filterOf(type: ItemType | 'ShadowGear'): Exclude<StorageFilter, 'all' | 'recent'> {
   // rAthena db/pre-re/item_db.yml:28; item_db_usable.yml:95,879,1057,9491;
   // item_db_equip.yml:95,14406,36492,36778; item_db_etc.yml:2096,2544.
   switch (type) {
@@ -78,11 +79,11 @@ export function filterOf(type: ItemType | 'ShadowGear'): Exclude<StorageFilter, 
     default: return 'etc'
   }
 }
-export function itemFilter(item: Item): Exclude<StorageFilter, 'all'> {
+export function itemFilter(item: Item): Exclude<StorageFilter, 'all' | 'recent'> {
   return tameItems.has(item.id) || item.effects.some((effect) => effect.kind === 'tamePet') ? 'pets' : filterOf(item.type)
 }
 export function matchesFilter(item: Item, filter: StorageFilter, inventory = false): boolean {
-  if (filter === 'all') return true
+  if (filter === 'all' || filter === 'recent') return true
   if (filter === 'cards') return item.type === 'Card'
   if (filter === 'weapon') return item.type === 'Weapon'
   if (filter === 'armor') return item.type === 'Armor'
@@ -171,7 +172,7 @@ export function allRows(state: GameState, data: GameData): StorageRow[] {
 }
 
 /** The item types under each filter tab, for `queryStorage`. */
-const TYPES_OF: Record<Exclude<StorageFilter, 'all'>, ItemType[] | null> = {
+const TYPES_OF: Record<Exclude<StorageFilter, 'all' | 'recent'>, ItemType[] | null> = {
   usable: ['Healing', 'Usable', 'DelayConsume'], equipment: ['Weapon', 'Armor'],
   weapon: ['Weapon'], armor: ['Armor'], cards: ['Card'], etc: ['Etc', 'Card'],
   ammo: ['Ammo'], pets: null, premium: ['Cash']
@@ -197,7 +198,7 @@ export function queryOf({ filter, sort, query, reversed = false }: StorageView):
   }
   return {
     text: words.join(' '),
-    types: filter === 'all' ? null : TYPES_OF[filter],
+    types: filter === 'all' || filter === 'recent' ? null : TYPES_OF[filter],
     slot: null,
     onlyUnique: false,
     sort,
@@ -281,7 +282,7 @@ export function storageRows(rows: readonly StorageRow[], { filter, sort, query, 
   const needle = query.trim().toLowerCase()
   const order = compare[sort]
   return rows
-    .filter((row) => filter === 'all' || (filter === 'cards' ? row.type === 'Card' : row.filter === filter))
+    .filter((row) => filter === 'all' || filter === 'recent' || (filter === 'cards' ? row.type === 'Card' : row.filter === filter))
     .filter((row) => needle === '' || row.name.toLowerCase().includes(needle) || row.cards.some((card) => card.toLowerCase().includes(needle)))
     .sort(reversed ? (a, b) => order(b, a) : order)
 }
@@ -292,7 +293,7 @@ export interface ShopRow {
   itemId: number
   name: string
   type: ItemType
-  filter: Exclude<StorageFilter, 'all'>
+  filter: Exclude<StorageFilter, 'all' | 'recent'>
   price: number
   subtitle: string
 }
@@ -311,4 +312,14 @@ export function shopRows(state: GameState, data: GameData, { filter, query }: Pi
     rows.push({ key: `b:${itemId}`, itemId, name: item.name, type: item.type, filter: kind, price, subtitle: `${zeny(price)} · weight ${item.weight / 10}` })
   }
   return rows.sort((a, b) => a.name.localeCompare(b.name) || a.itemId - b.itemId)
+}
+
+/** The item ids of the latest `drop` and `autoSold` events, newest first, each once. */
+export function recentItemIds(feed: readonly FeedEntry[]): number[] {
+  const seen = new Set<number>()
+  for (let at = feed.length - 1; at >= 0; at--) {
+    const event = feed[at]!.event
+    if (event.kind === 'drop' || event.kind === 'autoSold') seen.add(event.itemId)
+  }
+  return [...seen]
 }

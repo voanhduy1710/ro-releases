@@ -25,6 +25,7 @@ vi.mock('../../store/use-game.ts', async () => {
     useGame,
     useCharacter: (id: string) => useGame((store) => store.state.characters[id]),
     useParty: (id: string) => useGame((store) => store.state.parties[id]),
+    useFeed: () => useGame((store) => store.feed),
     dispatch: (command: Command) => {
       runtime.commands.push(command)
       return runtime.store!.getState().dispatch(command)
@@ -81,7 +82,7 @@ describe('Storage: sell many at once (owner 2026-12-01)', () => {
   it('one tap picks all 100 copies beyond the first page; a quantity keeps the other 75', () => {
     runtime.store!.getState().dispatch({ kind: 'debugGiveItem', itemId: 2262, amount: 100 })
     render(<StorageScreen inventory />)
-    fireEvent.click(screen.getByRole('tab', { name: 'Armor' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Armor' }))
     fireEvent.click(screen.getByTestId('open-sell-many'))
     const row = screen.getAllByRole('button').find((button) => button.textContent?.includes('Clown Nose') && button.textContent.includes('×100'))!
     fireEvent.click(row)
@@ -115,7 +116,7 @@ describe('Storage: sell many at once (owner 2026-12-01)', () => {
 
   it('does not silently add incoming drops to a sale that is already confirmed on screen', () => {
     render(<StorageScreen inventory />)
-    fireEvent.click(screen.getByRole('tab', { name: 'Misc' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Misc' }))
     fireEvent.click(screen.getByTestId('open-sell-many'))
     fireEvent.click(screen.getAllByText('Jellopy')[0]!)
     fireEvent.click(screen.getByTestId('sell-many'))
@@ -126,9 +127,9 @@ describe('Storage: sell many at once (owner 2026-12-01)', () => {
   })
   it('Etc tab, select all, one confirm with the zeny total, one sellMany', () => {
     render(<StorageScreen inventory />)
-    fireEvent.click(screen.getByRole('tab', { name: 'Misc' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Misc' }))
     fireEvent.click(screen.getByTestId('open-sell-many'))
-    fireEvent.click(screen.getByRole('tab', { name: 'Misc' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Misc' }))
     fireEvent.click(screen.getByTestId('sell-select-all'))
     const each = (id: number) => data.item(id)!.sell
     const total = 150 * each(909) + 20 * each(914)
@@ -147,7 +148,7 @@ describe('Storage: sell many at once (owner 2026-12-01)', () => {
 
   it('a tap picks a row instead of opening it; up to a price each', () => {
     render(<StorageScreen inventory />)
-    fireEvent.click(screen.getByRole('tab', { name: 'Misc' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Misc' }))
     fireEvent.click(screen.getByTestId('open-sell-many'))
     fireEvent.click(screen.getAllByText('Fluff')[0]!)
     expect(screen.queryByText('Sell 1')).toBeNull()
@@ -170,8 +171,8 @@ describe('Storage: sell many at once (owner 2026-12-01)', () => {
     const plain = knives().filter((piece) => piece.refine === 0 && piece.cards.length === 0 && !worn.has(piece.id))
     expect(plain.length).toBeGreaterThanOrEqual(3)
     render(<StorageScreen inventory />)
-    fireEvent.click(screen.getByRole('tab', { name: 'Misc' }))
-    fireEvent.click(screen.getByRole('tab', { name: 'Weapon' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Misc' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Weapon' }))
     fireEvent.click(screen.getAllByText('Knife [3]')[0]!)
     fireEvent.click(screen.getByTestId('piece-sell-all'))
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^Sell ${plain.length} for `) }))
@@ -183,7 +184,7 @@ describe('Storage: sell many at once (owner 2026-12-01)', () => {
     for (let n = 0; n < 3; n++) runtime.store!.getState().dispatch({ kind: 'debugGiveItem', itemId: 1201 })
     render(<StorageScreen inventory />)
     fireEvent.click(screen.getByTestId('open-sell-many'))
-    fireEvent.click(screen.getByRole('tab', { name: 'Weapon' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Weapon' }))
     fireEvent.click(screen.getByTestId('sell-special'))
     const plainRow = screen.getAllByRole('button').find((button) => button.textContent?.includes('Knife') && button.textContent.includes('×3'))!
     fireEvent.click(plainRow)
@@ -199,9 +200,9 @@ describe('Storage: sell many at once (owner 2026-12-01)', () => {
 
   it('never sells worn gear; refined gear only with the extra tick', () => {
     render(<StorageScreen inventory />)
-    fireEvent.click(screen.getByRole('tab', { name: 'Misc' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Misc' }))
     fireEvent.click(screen.getByTestId('open-sell-many'))
-    fireEvent.click(screen.getByRole('tab', { name: 'Weapon' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Weapon' }))
     fireEvent.click(screen.getByTestId('sell-select-all'))
     const refinedId = Object.values(state().account.storage.pieces).find((piece) => piece.refine === 4)!.id
     // Without the tick: the +4 Knife and worn starter gear are not picked.

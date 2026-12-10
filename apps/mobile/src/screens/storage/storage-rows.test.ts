@@ -1,10 +1,12 @@
+import type { GameEvent } from '@ro-idle/game-core'
+import type { FeedEntry } from '../../store/feed.ts'
 import { applyCommand, createNewGame, type GameState } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
 import { buyCommand, effectLine, parseAmount, sellCommand } from './item-facts.ts'
 import { queryStorage } from '@ro-idle/game-core'
 import { gameDataFiles } from '@ro-idle/game-data/bundle'
-import { allRows, filterOf, itemFilter, matchesFilter, FILTERS, INVENTORY_FILTERS, nextSort, presenceOf, priceLevels, queryOf, rowByKey, rowsOf, shopRows, storageRows } from './storage-rows.ts'
+import { allRows, filterOf, itemFilter, matchesFilter, FILTERS, INVENTORY_FILTERS, nextSort, presenceOf, priceLevels, queryOf, recentItemIds, rowByKey, rowsOf, shopRows, storageRows } from './storage-rows.ts'
 
 const data = getGameData()
 const JELLOPY = 909
@@ -208,5 +210,26 @@ describe('item actions', () => {
   it('writes a plain line for a potion and nothing for a Jellopy', () => {
     expect(effectLine(data.item(RED_POTION)!)).toBe('Restores 45 to 65 HP.')
     expect(effectLine(data.item(JELLOPY)!)).toBeNull()
+  })
+})
+
+describe('recentItemIds', () => {
+  const entry = (seq: number, event: GameEvent): FeedEntry => ({ seq, atMs: seq, event })
+  const drop = (itemId: number): GameEvent => ({ kind: 'drop', atMs: 0, partyId: 'p1', mobId: 1, itemId, amount: 1, pieceId: null })
+
+  it('lists item ids from drop and autoSold events, newest first, each once', () => {
+    const feed = [
+      entry(1, drop(909)), entry(2, drop(914)),
+      entry(3, { kind: 'autoSold', atMs: 0, itemId: 501, amount: 5, zeny: 50 }),
+      entry(4, { kind: 'death', atMs: 0, partyId: 'p1', id: 'm1' }),
+      entry(5, drop(909))
+    ]
+    expect(recentItemIds(feed)).toEqual([909, 501, 914])
+    expect(recentItemIds([])).toEqual([])
+  })
+
+  it('a recent filter keeps every item whatever its type', () => {
+    expect(matchesFilter(data.item(KNIFE)!, 'recent')).toBe(true)
+    expect(matchesFilter(data.item(JELLOPY)!, 'recent')).toBe(true)
   })
 })

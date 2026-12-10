@@ -14,6 +14,7 @@ vi.mock('../store/use-game.ts', async () => {
     gameStore: { getState: () => runtime.store!.getState() }, useGame,
     useCharacter: (id: string) => useGame((store) => store.state.characters[id]),
     useParty: (id: string) => useGame((store) => store.state.parties[id]),
+    useFeed: () => useGame((store) => store.feed),
     dispatch: (command: Command) => { runtime.commands.push(command); return runtime.store!.getState().dispatch(command) }
   }
 })
@@ -78,7 +79,7 @@ describe('rendered screens dispatch to the real store', () => {
   it('uses Look B in Status, Equipment and Skills, and removes worn gear with one command', () => {
     const view = render(<CharacterScreen />)
     for (const tab of ['Status', 'Equipment', 'Skills']) {
-      fireEvent.click(screen.getByRole('tab', { name: tab }))
+      fireEvent.click(screen.getByRole('tab', { name: new RegExp('^' + tab) }))
       expect(view.container.querySelector('img[src*="sysbox_"]')).toBeNull()
       if (tab === 'Equipment') {
         fireEvent.click(screen.getByTestId('remove-piece'))
@@ -91,7 +92,7 @@ describe('rendered screens dispatch to the real store', () => {
     const before = runtime.store!.getState().state
     runtime.store!.getState().replaceState({ ...before, characters: { c1: { ...before.characters.c1!, job: 'Wizard', skills: { 1: 9, 142: 1 }, skillPoints: 20 } } })
     render(<CharacterScreen />)
-    fireEvent.click(screen.getByRole('tab', { name: 'Skills' }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Skills/ }))
     const skill = data.skillByName('WZ_ICEWALL')!
     expect(screen.getAllByText(skill.name).length).toBeGreaterThan(0)
     expect(screen.queryByTestId(`learn-${skill.id}`)).toBeNull()
@@ -170,7 +171,7 @@ describe('rendered screens dispatch to the real store', () => {
     const pieces = Object.fromEntries(Array.from({ length: 50_000 }, (_, n) => [`p${n}`, { id: `p${n}`, itemId: 1201, refine: 0, cards: [] }]))
     runtime.store!.getState().replaceState({ ...before, account: { ...before.account, storage: { stacks: {}, pieces } } })
     render(<StorageScreen />)
-    fireEvent.click(screen.getByRole('tab', { name: 'Equipment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Equipment' }))
     const rows = screen.getAllByRole('button').filter((button) => button.textContent?.includes('Knife'))
     expect(rows.length).toBeGreaterThan(0)
     expect(rows.length).toBeLessThan(40)

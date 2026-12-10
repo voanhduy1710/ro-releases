@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { View } from 'react-native'
+import { ScrollView, View } from 'react-native'
 import { Button } from '../../ui/Button.tsx'
-import { Tabs } from '../../ui/Tabs.tsx'
+import { Chip } from '../../ui/Chip.tsx'
 import { TextField } from '../../ui/TextField.tsx'
+import { spacing } from '../../ui/theme.ts'
 import { FILTERS, INVENTORY_FILTERS, SORTS, nextSort, type StorageFilter, type StorageSort } from './storage-rows.ts'
 
 /** Typing waits this long before the list is searched again (stage 4 Task 8: 50,000 pieces). */
 export const SEARCH_DELAY_MS = 200
+
+/** The category chips in order: Recent and All first (the carried inventory has neither, the shop has no Recent), then the types. */
+export function categoryChips(page: 'items' | 'shop', inventory: boolean): readonly { key: StorageFilter; label: string }[] {
+  if (inventory) return INVENTORY_FILTERS
+  return [...(page === 'items' ? [{ key: 'recent' as const, label: 'Recent' }] : []), { key: 'all', label: 'All' }, ...FILTERS]
+}
 
 interface Props {
   page: 'items' | 'shop'
@@ -55,7 +62,11 @@ export function FilterBar({ page, inventory = false, onQuery, filter, onFilter, 
           </>
         ) : null}
       </View>
-      <Tabs tabs={(inventory ? INVENTORY_FILTERS : FILTERS).map(({ key, label }) => ({ key, label }))} activeKey={filter} onSelect={(key) => onFilter(key as StorageFilter)} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginBottom: spacing.md }} contentContainerStyle={{ flexDirection: 'row', gap: spacing.md }}>
+        {categoryChips(page, inventory).map(({ key, label }) => (
+          <Chip key={key} label={label} selected={key === filter} onPress={() => onFilter(key)} />
+        ))}
+      </ScrollView>
       {page === 'items' ? (
         <View style={{ flexDirection: 'row', gap: 6, marginBottom: 4 }}>
           {!sellingMany ? <Button label={`Auto-sell rules (${autoSellCount})`} onPress={onAutoSell} style={{ flex: 1 }} testID="open-auto-sell" /> : null}
