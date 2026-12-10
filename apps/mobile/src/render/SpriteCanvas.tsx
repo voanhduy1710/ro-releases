@@ -307,9 +307,20 @@ export function clearStillSpriteImages(): void {
   stillImages.clear()
 }
 
-/** What a still picture depends on: the box, the pixel ratio and, per sprite, its sheets, action, frame and spot. */
+/** Where a sheet stands for a still picture: none, loading, ready (its image is in the cache) or failed. */
+function sheetState(ref: SheetRef | null | undefined): 'none' | 'loading' | 'ready' | 'failed' {
+  if (!ref) return 'none'
+  if (spriteCache.get(ref) !== null) return 'ready'
+  return spriteCache.state(ref) === 'failed' ? 'failed' : 'loading'
+}
+
+/**
+ * What a still picture depends on: the box, the pixel ratio and, per sprite, its sheets with their load states,
+ * action, frame and spot. The states are in the key so a picture drawn without a failed sheet is not shown again
+ * once that sheet loads.
+ */
 function stillKey(width: number, height: number, ratio: number, sprites: readonly SpriteSpec[]): string {
-  return JSON.stringify([width, height, ratio, sprites.map((s) => [s.sheet?.image ?? null, s.sheet?.dye ?? null, s.head?.image ?? null, s.head?.dye ?? null, s.group, s.facing, s.frame, s.x, s.y, s.scale ?? 1])])
+  return JSON.stringify([width, height, ratio, sprites.map((s) => [s.sheet?.image ?? null, s.sheet?.dye ?? null, sheetState(s.sheet), s.head?.image ?? null, s.head?.dye ?? null, sheetState(s.head), s.group, s.facing, s.frame, s.x, s.y, s.scale ?? 1])])
 }
 
 /**
@@ -368,7 +379,9 @@ function StillSpriteImage(props: SpriteCanvasProps) {
   const cacheVersion = useSheetImages(sprites.flatMap((sprite) => [sprite.sheet, sprite.head]))
   const { ready, missing } = useMemo(() => readySprites(sprites), [sprites, cacheVersion])
   const ratio = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1
-  const loading = ready.length + missing.length < sprites.length
+  // Nothing is drawn (or cached) until the body and the head of every sprite are in, or have failed: a picture drawn
+  // while the head still loads would lack it.
+  const loading = ready.length + missing.length < sprites.length || sprites.some((s) => sheetState(s.sheet) === 'loading' || sheetState(s.head) === 'loading')
   const uri = useMemo(
     () => (loading || ready.length === 0 ? null : stillImageUri(stillKey(width, height, ratio, sprites), width, height, ratio, ready)),
     [loading, ready, width, height, ratio, sprites]

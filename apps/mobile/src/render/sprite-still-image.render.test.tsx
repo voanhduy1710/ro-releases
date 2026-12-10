@@ -9,6 +9,10 @@ const skia = vi.hoisted(() => {
     made: [] as { width: number; height: number }[],
     disposed: [] as string[],
     drawn: 0,
+    /** Sheet image ids that are not loaded yet; `failed` ones failed. */
+    pending: new Set<number>(),
+    failed: new Set<number>(),
+    uri: 'AAAA',
     useClock: null as unknown as ReturnType<typeof import('vitest').vi.fn>
   }
   return state
@@ -33,7 +37,7 @@ vi.mock('@shopify/react-native-skia', async () => {
           return {
             getCanvas: canvas,
             flush: () => {},
-            makeImageSnapshot: () => ({ encodeToBase64: () => 'AAAA', dispose: () => skia.disposed.push('image') }),
+            makeImageSnapshot: () => ({ encodeToBase64: () => skia.uri, dispose: () => skia.disposed.push('image') }),
             dispose: () => skia.disposed.push('surface')
           }
         }
@@ -45,11 +49,17 @@ vi.mock('@shopify/react-native-skia', async () => {
 })
 vi.mock('react-native-reanimated', () => ({ useDerivedValue: () => ({ value: {} }) }))
 vi.mock('./use-srgb-buffer.ts', () => ({ useSrgbBuffer: () => null }))
-vi.mock('./sprite-cache.ts', () => ({ spriteCache: { state: () => 'loaded', get: () => ({ id: 'sheet' }) }, useSheetImages: () => 0 }))
+vi.mock('./sprite-cache.ts', () => ({
+  spriteCache: {
+    state: (ref: { image: number }) => (skia.failed.has(ref.image) ? 'failed' : skia.pending.has(ref.image) ? 'loading' : 'ready'),
+    get: (ref: { image: number }) => (skia.pending.has(ref.image) || skia.failed.has(ref.image) ? null : { id: ref.image })
+  },
+  useSheetImages: () => skia.pending.size * 10 + skia.failed.size
+}))
 vi.mock('./draw-list.ts', () => ({
   planSprite: () => ({
     kind: 'sprite',
-    compiled: { frames: [[{ from: 'body', tint: [1, 1, 1, 1], src: { x: 0, y: 0, width: 4, height: 4 }, dst: { x: -2, y: -4, width: 4, height: 4 }, x: 0, y: 0, rotationDeg: 0, scaleX: 1, scaleY: 1 }]], delayMs: 100, mode: 'loop' }
+    compiled: { frames: [[{ from: 'head', tint: [1, 1, 1, 1], src: { x: 0, y: 0, width: 4, height: 4 }, dst: { x: -2, y: -8, width: 4, height: 4 }, x: 0, y: 0, rotationDeg: 0, scaleX: 1, scaleY: 1 }, { from: 'body', tint: [1, 1, 1, 1], src: { x: 0, y: 0, width: 4, height: 4 }, dst: { x: -2, y: -4, width: 4, height: 4 }, x: 0, y: 0, rotationDeg: 0, scaleX: 1, scaleY: 1 }]], delayMs: 100, mode: 'loop' }
   })
 }))
 
@@ -63,6 +73,9 @@ beforeEach(() => {
   skia.made.length = 0
   skia.disposed.length = 0
   skia.drawn = 0
+  skia.pending.clear()
+  skia.failed.clear()
+  skia.uri = 'AAAA'
 })
 afterEach(cleanup)
 
@@ -100,4 +113,30 @@ it('the animated path (Fight) is still a live Skia canvas on the clock', () => {
   expect(container.querySelector('[data-testid="skia-canvas"]')).not.toBeNull()
   expect(skia.useClock).toHaveBeenCalled()
   expect(skia.made).toHaveLength(0)
+})
+
+const head = { image: 8, json: {} } as unknown as NonNullable<SpriteSpec['sheet']>
+
+it('waits for the head sheet: the body alone is not drawn or cached, and the picture drawn once the head is in has it', () => {
+  skia.pending.add(8)
+  const { container, rerender } = render(<SpriteCanvas width={40} height={56} sprites={[sprite({ frame: 0, head })]} />)
+  expect(skia.made).toHaveLength(0)
+  expect(container.innerHTML).not.toContain('data:image/png')
+  skia.pending.delete(8)
+  skia.uri = 'HEAD'
+  rerender(<SpriteCanvas width={40} height={56} sprites={[sprite({ frame: 0, head })]} />)
+  expect(skia.made).toHaveLength(1)
+  expect(skia.drawn).toBe(2)
+  expect(container.innerHTML).toContain('data:image/png;base64,HEAD')
+})
+
+it('a picture drawn with a failed head is not reused once the head loads', () => {
+  skia.failed.add(8)
+  const { container, rerender } = render(<SpriteCanvas width={40} height={56} sprites={[sprite({ frame: 0, head })]} />)
+  expect(skia.drawn).toBe(1)
+  skia.failed.delete(8)
+  skia.uri = 'HEAD'
+  rerender(<SpriteCanvas width={40} height={56} sprites={[sprite({ frame: 0, head })]} />)
+  expect(skia.drawn).toBe(3)
+  expect(container.innerHTML).toContain('data:image/png;base64,HEAD')
 })
