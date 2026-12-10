@@ -122,7 +122,7 @@ describe('rendered screens dispatch to the real store', () => {
     expect(screen.getByText('Knife')).toBeTruthy()
     // Knife 17 + status attack 1 (STR 1) on the left; no refine on the right (pc.hpp:1255-1256).
     expect(screen.getByText('18 + 0')).toBeTruthy()
-    expect(screen.getByText('48')).toBeTruthy()
+    expect(screen.getAllByText('48').length).toBeTruthy()
     fireEvent.click(screen.getByTestId('ro-slot-armor'))
     expect(screen.getByText('Body armour: choose')).toBeTruthy()
   })

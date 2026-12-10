@@ -56,7 +56,7 @@ afterEach(cleanup)
 
 function openSkills() {
   render(<CharacterScreen />)
-  fireEvent.click(screen.getByRole('tab', { name: 'Skills' }))
+  fireEvent.click(screen.getByRole('tab', { name: /^Skills/ }))
 }
 
 describe('Character screen: skill tree', () => {
@@ -64,7 +64,7 @@ describe('Character screen: skill tree', () => {
     openSkills()
     expect(screen.getByText('Skill tree')).toBeTruthy()
     expect(screen.getByText('4 skill points')).toBeTruthy()
-    for (const tab of ['Novice', 'Swordman', 'Knight']) expect(screen.getByRole('tab', { name: tab })).toBeTruthy()
+    for (const tab of ['Novice', 'Swordman', 'Knight']) expect(screen.getByRole('tab', { name: new RegExp('^' + tab) })).toBeTruthy()
     expect(screen.getByLabelText('Details: Pierce')).toBeTruthy()
   })
 

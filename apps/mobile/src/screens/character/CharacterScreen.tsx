@@ -6,7 +6,7 @@ import { useCharacter, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { LookScope } from '../../ui/look.tsx'
 import { Scroller } from '../../ui/Scroller.tsx'
-import { Tabs } from '../../ui/Tabs.tsx'
+import { SegmentedTabs } from '../../ui/SegmentedTabs.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { Window } from '../../ui/Window.tsx'
 import { colors } from '../../ui/theme.ts'
@@ -17,6 +17,7 @@ import { NoticeLine, NoticeProvider, useNotice } from './notice.tsx'
 import { RulesTab } from './RulesTab.tsx'
 import { SkillsTab } from './SkillsTab.tsx'
 import { StatusTab } from './StatusTab.tsx'
+import { unspentPoints } from './points-view.ts'
 
 type TabKey = 'status' | 'equipment' | 'skills' | 'rules' | 'allies'
 
@@ -93,7 +94,7 @@ function CharacterScreenBody({ askedTab, askedId, askedAt }: { askedTab: string 
               ))}
             </View>
             <View style={{ paddingHorizontal: 4 }}>
-              <Tabs tabs={TABS} activeKey={tab} onSelect={(key) => setTab(key as TabKey)} />
+              <CharacterTabs characterId={id} activeKey={tab} onSelect={setTab} />
             </View>
             <View style={{ paddingHorizontal: 8 }}>
               <NoticeLine />
@@ -115,6 +116,17 @@ function CharacterScreenBody({ askedTab, askedId, askedAt }: { askedTab: string 
       </View>
     </LookScope>
   )
+}
+
+/** The sub-tab row; Status and Skills carry the character's unspent points. */
+function CharacterTabs({ characterId, activeKey, onSelect }: { characterId: string; activeKey: TabKey; onSelect: (key: TabKey) => void }) {
+  const character = useCharacter(characterId)
+  const points = character === undefined ? { status: 0, skill: 0 } : unspentPoints(character)
+  const items = TABS.map((item) => {
+    const badge = item.key === 'status' ? points.status : item.key === 'skills' ? points.skill : 0
+    return { ...item, testID: `character-tab-${item.key}`, badge, badgeTone: 'warn' as const }
+  })
+  return <SegmentedTabs items={items} activeKey={activeKey} onSelect={(key) => onSelect(key as TabKey)} variant="underline" />
 }
 
 function TabBody({ tab, characterId, slot, onOpenSlot }: { tab: TabKey; characterId: string; slot: WornSlot | null; onOpenSlot: (slot: WornSlot) => void }) {

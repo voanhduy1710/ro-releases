@@ -8,6 +8,8 @@ export interface SegmentedItem {
   key: string
   label: string
   badge?: number | null
+  /** Colour of the badge: red by default, amber for "waiting" counts. */
+  badgeTone?: 'bad' | 'warn' | 'info'
   testID?: string
 }
 
@@ -51,7 +53,7 @@ export function SegmentedTabs({ items, activeKey, onSelect, variant = 'underline
               style={[styles.segmentItem, index > 0 && styles.segmentDivider, active && styles.segmentActive]}
             >
               <Text kind="label" style={active ? styles.segmentActiveText : null} numberOfLines={1}>{item.label}</Text>
-              <Badge count={item.badge} />
+              <Badge count={item.badge} tone={item.badgeTone} />
             </Pressable>
           )
         })}
@@ -79,7 +81,7 @@ export function SegmentedTabs({ items, activeKey, onSelect, variant = 'underline
               style={[styles.tab, { borderBottomColor: active ? colors.accent : 'transparent' }]}
             >
               <Text kind="label" tone={active ? 'normal' : 'muted'} style={styles.tabText} numberOfLines={1}>{item.label}</Text>
-              <Badge count={item.badge} />
+              <Badge count={item.badge} tone={item.badgeTone} />
             </Pressable>
           )
         })}

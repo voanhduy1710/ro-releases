@@ -11,6 +11,8 @@ export interface TabBarItem {
   icon: string
   /** A count drawn on the icon's corner; nothing for 0 or none. */
   badge?: number
+  /** Colour of the badge: red by default, amber for "waiting" counts. */
+  badgeTone?: 'bad' | 'warn' | 'info'
 }
 
 interface Props {
@@ -49,7 +51,7 @@ function NavItem({ item, active, onSelect }: { item: TabBarItem; active: boolean
       {active ? <View style={styles.marker} /> : null}
       <View>
         <ArtImage name={`menu_bt_${item.icon}${active ? '_press' : ''}`} />
-        {badged ? <View pointerEvents="none" style={styles.badge}><Badge count={item.badge} /></View> : null}
+        {badged ? <View pointerEvents="none" style={styles.badge}><Badge count={item.badge} tone={item.badgeTone} /></View> : null}
       </View>
       <Text kind="small" style={{ color: colors.tabBar.text, fontWeight: active ? '700' : '400' }} numberOfLines={1}>
         {item.label}

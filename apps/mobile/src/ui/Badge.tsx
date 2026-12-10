@@ -5,7 +5,7 @@ import { colors, radius, spacing } from './theme.ts'
 interface Props {
   count?: number | null | undefined
   label?: string
-  tone?: 'bad' | 'warn' | 'info'
+  tone?: 'bad' | 'warn' | 'info' | undefined
 }
 
 const toneBg = { bad: colors.bad, warn: colors.warn, info: colors.link } as const

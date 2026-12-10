@@ -51,13 +51,13 @@ afterEach(cleanup)
 
 function openAllies() {
   render(<CharacterScreen />)
-  fireEvent.click(screen.getByRole('tab', { name: 'Allies' }))
+  fireEvent.click(screen.getByRole('tab', { name: /^Allies/ }))
 }
 
 describe('Character screen: Allies (pet, homunculus, mercenary)', () => {
   it('keeps the other tabs and shows the three windows', () => {
     openAllies()
-    for (const tab of ['Status', 'Equipment', 'Skills', 'Rules']) expect(screen.getByRole('tab', { name: tab })).toBeTruthy()
+    for (const tab of ['Status', 'Equipment', 'Skills', 'Rules']) expect(screen.getByRole('tab', { name: new RegExp('^' + tab) })).toBeTruthy()
     expect(screen.getByText('Pet')).toBeTruthy()
     expect(screen.getByText('Homunculus')).toBeTruthy()
     expect(screen.getByText('Mercenary')).toBeTruthy()
