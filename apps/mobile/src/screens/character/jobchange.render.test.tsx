@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { jobChangeTable, type Command } from '@ro-idle/game-core'
+import { emptyBackground, jobChangeTable, type Command } from '@ro-idle/game-core'
 import type { StoreApi } from 'zustand/vanilla'
 import type { GameStore } from '../../store/game-store.ts'
 
@@ -168,6 +168,23 @@ describe('Status: choose a job (owner 2026-11-30)', () => {
     fireEvent.click(screen.getByTestId('choose-again'))
     expect(store().state.characters.c1?.jobGoal).toBeNull()
     expect(screen.getByTestId('choose-job')).toBeTruthy()
+  })
+})
+
+describe('Status: Farm shortcut', () => {
+  it('asks the lost-fight question first; nothing changes until Send', () => {
+    render(<CharacterScreen />)
+    fireEvent.click(screen.getByTestId('choose-Archer'))
+    const before = store().state
+    runtime.store!.setState({ state: { ...before, parties: { ...before.parties, p1: { ...before.parties.p1!, location: 'payon', targetMap: 'payon', activity: { kind: 'fighting', nextEncounterAtMs: null }, background: emptyBackground(1) } } } })
+    runtime.commands.length = 0
+    const trunk = data.itemByName('Tree_Of_Archer_3')!.id
+    fireEvent.click(screen.getByTestId(`farm-${trunk}-pay_fild08`))
+    expect(screen.getByText('Lose the fight?')).toBeTruthy()
+    expect(runtime.commands.some((c) => c.kind === 'setPartyMap')).toBe(false)
+    expect(store().state.parties.p1!.targetMap).toBe('payon')
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(runtime.commands.at(-1)).toEqual({ kind: 'setPartyMap', partyId: 'p1', map: 'pay_fild08' })
   })
 })
 

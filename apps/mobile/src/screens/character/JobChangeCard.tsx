@@ -13,6 +13,7 @@ import { colors } from '../../ui/theme.ts'
 import { CharacterPreview } from './CharacterCard.tsx'
 import { checklist, gameTimeText, itemHint, jobChoices, missingText, startCommand, waitText } from './job-change-view.ts'
 import { lossText, partiesFightRisk } from '../party/party-rows.ts'
+import { useGoHere } from '../map/use-go-here.tsx'
 import { NoticeLine, useNotice } from './notice.tsx'
 
 const REBIRTH_TEXT =
@@ -30,6 +31,7 @@ export function JobChangeCard({ character }: { character: Character }) {
   // Whole minutes are enough for the countdown, so the tab does not redraw on every frame.
   const minute = useGame((store) => Math.floor(store.state.clockMs / 60_000))
   const { send, say } = useNotice()
+  const goHere = useGoHere()
   const [asking, setAsking] = useState<string | null>(null)
   // Another character on the same tab starts with no question open.
   useEffect(() => setAsking(null), [character.id])
@@ -92,6 +94,8 @@ export function JobChangeCard({ character }: { character: Character }) {
   return (
     <>
       {lineText}
+      {goHere.popup}
+      {goHere.error === null ? null : <Text kind="small" tone="bad" style={{ marginBottom: 6 }}>{goHere.error}</Text>}
       {goalOffer !== undefined ? null : (
         <View style={{ marginBottom: 6 }} testID="choose-job">
           <Window title="Choose a job">
@@ -148,7 +152,7 @@ export function JobChangeCard({ character }: { character: Character }) {
                             key={spot.map}
                             label={`Farm ${spot.name} (${spot.chance})`}
                             disabled={party === undefined}
-                            onPress={() => party !== undefined && send({ kind: 'setPartyMap', partyId: party.id, map: spot.map })}
+                            onPress={() => party !== undefined && goHere.go(party.id, spot.map, spot.name)}
                             testID={`farm-${row.itemId}-${spot.map}`}
                           />
                         ))}
