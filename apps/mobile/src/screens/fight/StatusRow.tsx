@@ -6,7 +6,7 @@ import { Gauge } from '../../ui/Gauge.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { colors } from '../../ui/theme.ts'
 import { maximaOf } from './maxima.ts'
-import { memberView } from './member-view.ts'
+import { expBarText, memberView } from './member-view.ts'
 import type { Scene } from './scene-model.ts'
 import { headSheetOf } from './sheets.ts'
 
@@ -65,7 +65,16 @@ export function StatusRow({ characterId, party, scene }: { characterId: string; 
         </View>
         <BarLine label="HP" kind="hp" value={view.hp} max={view.maxHp} />
         <BarLine label="SP" kind="sp" value={view.sp} max={view.maxSp} />
-        <Gauge kind="exp" size="mini" value={view.baseExp} max={Math.max(1, view.baseExpNeeded)} style={styles.exp} />
+        <View style={styles.expLine}>
+          <View style={styles.gauge}>
+            <Gauge kind="exp" size="mini" value={view.baseExp} max={Math.max(1, view.baseExpNeeded)} />
+          </View>
+          <View testID="exp-text">
+            <Text kind="small" tone="muted" numberOfLines={1} style={styles.expText}>
+              {expBarText(view.baseExp, view.baseExpNeeded)}
+            </Text>
+          </View>
+        </View>
       </View>
     </View>
   )
@@ -82,5 +91,6 @@ const styles = StyleSheet.create({
   barLabel: { width: 18, fontWeight: '700' },
   gauge: { flex: 1 },
   barValue: { width: 74, textAlign: 'right', fontVariant: ['tabular-nums'] },
-  exp: { marginTop: 2 }
+  expLine: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
+  expText: { fontVariant: ['tabular-nums'] }
 })

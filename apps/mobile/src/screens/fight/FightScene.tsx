@@ -7,7 +7,7 @@ import { SpriteCanvas, type SpriteSpec, spriteNowMs } from '../../render/SpriteC
 import { gameStore, useGame } from '../../store/use-game.ts'
 import { useVisualPreferences } from '../../ui/preferences.ts'
 import { Background } from './Background.tsx'
-import { fightLayout } from './fight-layout.ts'
+import { fightLayout, monsterNameWidth } from './fight-layout.ts'
 import { MEMBER_HEIGHT, SCENE_HEIGHT, SPRITE_SCALE, backgroundFor, monsterHeight } from './scene-layout.ts'
 import { type Scene, monsterShown, poseAt } from './scene-model.ts'
 import { bodySheetOf, headSheetOf, monsterSheetOf } from './sheets.ts'
@@ -15,6 +15,7 @@ import { useAppearances } from './use-appearances.ts'
 import { coordinateAt } from '../../render/scene-motion.ts'
 import { maximaOf } from './maxima.ts'
 import { Minimap } from './Minimap.tsx'
+import { Text } from '../../ui/Text.tsx'
 
 /** Facing 4 is the back of a character: the party looks at the monsters, which face the viewer (0). */
 const MEMBER_FACING = 4
@@ -22,6 +23,8 @@ const MONSTER_FACING = 0
 const BAR_WIDTH = 48
 /** A character that falls lies lower than where it stood; it is lifted this much so the whole body stays in the scene. */
 const FALLEN_LIFT = 13
+/** A monster's name starts this far below the top of its HP bar (the bar is 4 tall). */
+const NAME_BELOW_BAR = 4
 
 /** The pose a character takes when no event is playing: sitting, walking, ready for a fight, or just standing. */
 function restingGroup(party: Party, scene: Scene, nowMs: number): string {
@@ -70,6 +73,8 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
     const memberAt = layout.players
     const rest = restingGroup(party, scene, nowMs)
     const sprites: SpriteSpec[] = []
+    const names: { id: string; text: string; left: number; top: number }[] = []
+    const nameWidth = monsterNameWidth(scene.monsters.length, width)
     const effectFor = (id: string, maxHp: number, direction: number, castUntilMs = 0): SpriteSpec['effect'] => {
       if (visuals.reduceAnimations) return undefined
       const hit = scene.numbers.findLast((number) => number.targetId === id && number.kind !== 'miss' && number.kind !== 'heal' && number.value > 0)
@@ -81,6 +86,8 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
       const mob = data.mob(monster.mobId)
       if (spot === undefined || mob === undefined || !monsterShown(monster, nowMs)) return
       const pose = poseAt(monster.pose, 'idle', nowMs)
+      const barTop = -monsterHeight(mob.size) * spot.scale - 14
+      if (monster.hp > 0) names.push({ id: monster.id, text: mob.name, left: Math.round(spot.x - nameWidth / 2), top: spot.y + barTop + NAME_BELOW_BAR })
       const entry = monster.enteredAtMs
       sprites.push({
         key: `monster-${monster.id}`,
@@ -92,7 +99,7 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
         y: spot.y,
         scale: SPRITE_SCALE * spot.scale,
         effect: effectFor(monster.id, monster.maxHp, 1),
-        ...(monster.hp > 0 ? { bars: { hp: monster.hp, maxHp: monster.maxHp, top: -monsterHeight(mob.size) * spot.scale - 14, width: BAR_WIDTH } } : {}),
+        ...(monster.hp > 0 ? { bars: { hp: monster.hp, maxHp: monster.maxHp, top: barTop, width: BAR_WIDTH } } : {}),
         startedAtMs: pose.startedAtMs,
         ...(!visuals.reduceAnimations && entry !== undefined && nowMs < entry + 360 ? {
           motion: { startedAtMs: entry, attackAtMs: entry + 360, returnAtMs: entry + 360, untilMs: entry + 360, fromX: width + 36 + at * 12, fromY: spot.y, targetX: spot.x, targetY: spot.y },
@@ -140,7 +147,7 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
       })
     })
     previous.current = { partyId: party.id, sprites }
-    return { sprites, monsterAt, memberAt }
+    return { sprites, monsterAt, memberAt, names, nameWidth }
   }, [scene, wakes, party, appearances, width, data, characters, visuals.reduceAnimations])
 
   /** Where a number over a combatant starts: above the head, a little to either side so neighbours do not stack. */
@@ -170,11 +177,18 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
           return spot === null ? null : <DamageNumber key={number.id} kind={number.kind} value={number.value} x={spot.x} y={spot.y} onDone={() => drop(number.id)} />
         }) : null}
       </SpriteCanvas>
+      {view.names.map((one) => (
+        <View key={one.id} testID={`monster-name-${one.id}`} pointerEvents="none" style={[styles.name, { left: one.left, top: one.top, width: view.nameWidth }]}>
+          <Text kind="small" tone="onDark" numberOfLines={1} style={styles.nameText}>{one.text}</Text>
+        </View>
+      ))}
       <Minimap map={party.location} />
     </View>
   )
 }, samePicture)
 
 const styles = StyleSheet.create({
+  name: { position: 'absolute', alignItems: 'center' },
+  nameText: { textAlign: 'center' },
   scene: { overflow: 'hidden', borderTopWidth: 2, borderBottomWidth: 2, borderColor: colors.sceneBorder }
 })

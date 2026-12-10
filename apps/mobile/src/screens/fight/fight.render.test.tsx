@@ -112,5 +112,8 @@ describe('compact status grid (stage 4 Task 9)', () => {
     // The full row adds its HP and SP gauges and the exp bar.
     expect(screen.getAllByRole('progressbar')).toHaveLength(13)
     expect(screen.getAllByText(/Novice Lv 1/).length).toBeGreaterThan(0)
+    // Compact cells show just a percent; the opened full row shows the numbers.
+    expect(screen.getByTestId('cell-exp-c1').textContent).toMatch(/^\d+%$/)
+    expect(screen.getByTestId('exp-text').textContent).toMatch(/^[\d,]+ \/ [\d,]+ · \d+%$/)
   })
 })

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { Party } from '@ro-idle/game-core'
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { SpriteSpec } from '../../render/SpriteCanvas.tsx'
 import type { ReactNode } from 'react'
@@ -48,6 +48,21 @@ it('shows event HP/SP with state fallback, melee motion, a stationary archer/cas
   expect(byKey('member-c3').effect?.castUntilMs).toBe(1900)
   expect(byKey('monster-m1').effect?.heavy).toBe(true)
   expect(byKey('monster-m1').bars).toMatchObject({ hp: 80, maxHp: 100 })
+})
+
+it('names a living monster under its HP bar, one line, clipped to its slot', () => {
+  render(<FightScene party={party} width={360} scene={scene()} wakes={0} drop={() => {}} />)
+  const name = screen.getByTestId('monster-name-m1')
+  expect(name.textContent).toBe('Poring')
+  const bar = fixture.sprites.find((sprite) => sprite.key === 'monster-m1')!
+  expect(name.style.width).toBe('180px')
+  expect(name.style.top).toBe(`${106 - 22 * 0 + bar.bars!.top + 4}px`)
+})
+
+it('keeps names with reduce animations on', () => {
+  fixture.reduceAnimations = true
+  render(<FightScene party={party} width={360} scene={scene()} wakes={0} drop={() => {}} />)
+  expect(screen.getByTestId('monster-name-m1')).toBeTruthy()
 })
 
 it('removes motion and effects and freezes poses with reduce animations', () => {

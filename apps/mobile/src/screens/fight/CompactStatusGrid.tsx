@@ -10,7 +10,7 @@ import { Gauge } from '../../ui/Gauge.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { colors } from '../../ui/theme.ts'
 import { maximaOf } from './maxima.ts'
-import { memberView } from './member-view.ts'
+import { expPercentText, memberView } from './member-view.ts'
 import type { Scene } from './scene-model.ts'
 import { StatusRow } from './StatusRow.tsx'
 
@@ -47,9 +47,18 @@ function Cell({ characterId, party, scene, open, onPress }: { characterId: strin
       {look === 'a' && size !== null ? (
         <ThreeSliceArt pieces={trio(open ? 'btn_press_' : 'btn_out_')} width={size.width} height={size.height} scale={2} />
       ) : null}
-      <Text kind="small" tone={down ? 'bad' : 'normal'} numberOfLines={1} style={{ fontWeight: '700' }}>
-        {view.name}
-      </Text>
+      <View style={styles.nameLine}>
+        <View style={styles.nameBox}>
+          <Text kind="small" tone={down ? 'bad' : 'normal'} numberOfLines={1} style={{ fontWeight: '700' }}>
+            {view.name}
+          </Text>
+        </View>
+        <View testID={`cell-exp-${characterId}`}>
+          <Text kind="small" tone="muted" numberOfLines={1}>
+            {expPercentText(view.baseExp, view.baseExpNeeded)}
+          </Text>
+        </View>
+      </View>
       <Gauge kind="hp" size="mini" value={view.hp} max={view.maxHp} />
       <Gauge kind="sp" size="mini" value={view.sp} max={view.maxSp} style={{ marginTop: 2 }} />
     </Pressable>
@@ -78,6 +87,8 @@ export function CompactStatusGrid({ party, scene }: { party: Party; scene: Scene
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   cell: { width: '32%', flexGrow: 1, minHeight: 44, paddingVertical: 5, paddingHorizontal: 8, gap: 2 },
+  nameLine: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
+  nameBox: { flex: 1, minWidth: 0 },
   art: { position: 'relative' },
   flat: { borderWidth: 1, borderColor: colors.line, borderRadius: 4 },
   flatOpen: { borderColor: colors.accent, backgroundColor: colors.buttonFlat }

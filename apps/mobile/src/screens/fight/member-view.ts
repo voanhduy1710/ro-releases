@@ -83,3 +83,16 @@ export function memberView(
     baseExpNeeded: table?.exp[character.baseLevel - 1] ?? 0
   }
 }
+
+/** The numbers beside the base exp bar: `540 / 1,420 · 38%` (percent rounded down); `MAX` when nothing is left to earn. */
+export function expBarText(current: number, next: number): string {
+  if (!(next > 0)) return 'MAX'
+  const percent = Math.floor((Math.max(0, current) / next) * 100)
+  return `${current.toLocaleString('en-US')} / ${next.toLocaleString('en-US')} · ${percent}%`
+}
+
+/** Just the percent, for the compact grid. */
+export function expPercentText(current: number, next: number): string {
+  if (!(next > 0)) return 'MAX'
+  return `${Math.floor((Math.max(0, current) / next) * 100)}%`
+}

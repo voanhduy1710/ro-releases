@@ -1,7 +1,7 @@
 import { applyCommand, createNewGame, type GameState } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
-import { actionText, memberView } from './member-view.ts'
+import { actionText, expBarText, memberView } from './member-view.ts'
 import { type Scene, emptyScene } from './scene-model.ts'
 
 const data = getGameData()
@@ -57,5 +57,16 @@ describe('memberView', () => {
     expect(memberView(character, maxima, party({ kind: 'idle' }), emptyScene('p1'), data, 0)).toMatchObject({ name: 'Aldric', jobText: 'Novice Lv 1', hp: character.hp, maxHp: 100 })
     const hurt = fightScene({ members: { c1: { id: 'c1', hp: 12, sp: 3, pose: null, targetId: null, skillId: null, dead: false } } })
     expect(memberView(character, maxima, party({ kind: 'fighting', nextEncounterAtMs: null }), hurt, data, 0)).toMatchObject({ hp: 12, sp: 3 })
+  })
+})
+
+describe('expBarText', () => {
+  it('shows exp, the need and the floored percent with thousands grouping', () => {
+    expect(expBarText(540, 1420)).toBe('540 / 1,420 · 38%')
+    expect(expBarText(0, 100)).toBe('0 / 100 · 0%')
+    expect(expBarText(999, 1000)).toBe('999 / 1,000 · 99%')
+  })
+  it('says MAX at the highest level', () => {
+    expect(expBarText(5000, 0)).toBe('MAX')
   })
 })
