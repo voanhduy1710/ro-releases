@@ -2,7 +2,7 @@ import { applyCommand, createNewGame, emptyPartySummary, type CatchUpSummary, ty
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
 import { readableMapName } from '../../data/map-name-table.ts'
-import { AWAY_TOP_DROPS, awayJobChangeLines, awaySummaryRows, topDrops } from './summary-text.ts'
+import { AWAY_TOP_DROPS, awayJobChangeLines, awaySummaryRows, needsYou, topDrops, welcomeLine } from './summary-text.ts'
 
 const data = getGameData()
 const placeName = (map: string): string => readableMapName(map) ?? map
@@ -119,5 +119,83 @@ describe('homunculus exp in the away rows (final review F3)', () => {
     expect(rows[0]?.lines).toContain('Homunculus Lif: +12,345 exp (+2 levels)')
     expect(rows[1]?.homunculi).toEqual([])
     expect(rows[1]?.lines.some((line) => line.startsWith('Homunculus'))).toBe(false)
+  })
+})
+
+describe('needsYou (Task 6.2, "Needs you" first)', () => {
+  function needy(): GameState {
+    const base = game()
+    const p1 = base.parties.p1!
+    const p2 = base.parties.p2!
+    return {
+      ...base,
+      parties: {
+        p1: { ...p1, activity: { kind: 'held', reason: 'wipes' }, wipeStreak: 3 },
+        p2: { ...p2, activity: { kind: 'held', reason: 'restockFailed' } }
+      },
+      characters: {
+        ...base.characters,
+        c1: { ...base.characters.c1!, statPoints: 12, skillPoints: 0 },
+        c2: { ...base.characters.c2!, statPoints: 0, skillPoints: 0, partyId: null }
+      }
+    }
+  }
+  const summary: CatchUpSummary = { elapsedMs: 3_600_000, parties: {}, jobChanges: [{ characterId: 'c2', job: 'Swordman', atMs: 10 }] }
+
+  it('held first (Resume, bad), then a failed restock (bad), then job changes and unspent points (warn)', () => {
+    const rows = needsYou(summary, needy(), data)
+    expect(rows.map((row) => [row.kind, row.tone])).toEqual([
+      ['held', 'bad'],
+      ['restockFailed', 'bad'],
+      ['jobDone', 'warn'],
+      ['points', 'warn']
+    ])
+    const [held, restock, job, points] = rows
+    expect(held?.text).toBe('Hunters is held after 3 wipes')
+    expect(held?.action).toEqual({ label: 'Resume', command: { kind: 'resumeParty', partyId: 'p1' } })
+    expect(restock?.text).toBe('Farmers could not buy its restock items')
+    expect(restock?.action.label).toBe('Restock')
+    expect(restock?.action.route).toMatch(/^\/character\?tab=rules&id=/)
+    expect(job?.text).toBe('Bob is now a Swordman · not in a party yet')
+    expect(job?.action.route).toMatch(/^\/character\?tab=status&id=c2&/)
+    expect(points?.text).toBe('Ann has 12 status points to spend')
+    expect(points?.action).toMatchObject({ label: 'Spend' })
+    expect(points?.action.route).toMatch(/^\/character\?tab=status&id=c1&/)
+  })
+
+  it('nothing needs you in a quiet game', () => {
+    const base = game()
+    const quiet: GameState = { ...base, characters: Object.fromEntries(Object.entries(base.characters).map(([key, c]) => [key, { ...c, statPoints: 0, skillPoints: 0 }])) }
+    expect(needsYou({ elapsedMs: 1, parties: {} }, quiet, data)).toEqual([])
+  })
+
+  it('skill points alone send you to Skills', () => {
+    const base = game()
+    const state: GameState = { ...base, characters: { c1: { ...base.characters.c1!, statPoints: 0, skillPoints: 1 } } }
+    const rows = needsYou({ elapsedMs: 1, parties: {} }, state, data)
+    expect(rows.map((row) => row.text)).toEqual(['Ann has 1 skill point to spend'])
+    expect(rows[0]?.action.route).toMatch(/tab=skills/)
+  })
+})
+
+describe('away drops and lines (Task 6.2)', () => {
+  it('merges drops that share one name: "Club ×7, Club ×3" is "Club ×10"', () => {
+    const rows = topDrops({ 1501: 7, 1503: 3 }, data)
+    expect(rows.map((row) => row.text)).toEqual(['Club ×10'])
+    expect(rows[0]).toMatchObject({ itemId: 1501, amount: 10 })
+  })
+
+  it('no zeny line when nothing was earned or spent', () => {
+    const rows = awaySummaryRows({ elapsedMs: 1, parties: { p1: emptyPartySummary() } }, game(), data, placeName)
+    expect(rows[0]?.lines.some((line) => line.startsWith('Zeny'))).toBe(false)
+  })
+
+  it('welcomeLine drops "Every party carried on" when there is no party', () => {
+    const away = { awayMs: 3_600_000, coveredMs: 3_600_000, done: true }
+    const state = game()
+    expect(welcomeLine(away, state)).toContain('Every party carried on')
+    const lonely: GameState = { ...state, parties: {} }
+    expect(welcomeLine(away, lonely)).toBe('You were away for 1 h 00 min.')
+    expect(welcomeLine({ ...away, coveredMs: 60_000, done: false }, state)).toBe('Working out 59 min…')
   })
 })

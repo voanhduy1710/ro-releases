@@ -1,6 +1,9 @@
-import type { CatchUpAlertKind, CatchUpSummary, CharacterId, GameData, GameState, LevelUpLine, PartyId, PartySummary } from '@ro-idle/game-core'
+import type { CatchUpAlertKind, CatchUpSummary, CharacterId, Command, GameData, GameState, LevelUpLine, PartyId, PartySummary } from '@ro-idle/game-core'
 import { REBIRTH_JOB } from '@ro-idle/game-core'
 import { alertSentence } from '../../notify/schedule.ts'
+import { awayText, durationText } from '../../store/away.ts'
+import type { AwayReport } from '../../store/game-store.ts'
+import { characterRoute } from '../fight/character-route.ts'
 
 /**
  * Stage 4 Task 7, the pure half of the away dialog: a `CatchUpSummary` turned into the rows the dialog shows, per
@@ -45,16 +48,32 @@ function plural(value: number, one: string, many: string): string {
   return `${count(value)} ${value === 1 ? one : many}`
 }
 
-/** The ten most valuable drops: cards first, then the higher `Item.sell`, then the larger amount, then item id. */
+/**
+ * The ten most valuable drops: cards first, then the higher `Item.sell`, then the larger amount, then item id. Items
+ * that share one name (the slot variants of "Club") are one row, so the list never reads "Club ×7, Club ×3"; the row
+ * keeps the id of the variant there is most of.
+ */
 export function topDrops(drops: Record<number, number>, data: GameData, limit = AWAY_TOP_DROPS): AwayDropRow[] {
-  const rows: AwayDropRow[] = []
+  const byName = new Map<string, AwayDropRow & { most: number }>()
   for (const [key, amount] of Object.entries(drops)) {
     if (!(amount > 0)) continue
     const itemId = Number(key)
     const item = data.item(itemId)
     const name = item?.name ?? `Item ${itemId}`
-    rows.push({ itemId, name, amount, sellEach: item?.sell ?? 0, card: item?.type === 'Card', text: `${name} ×${count(amount)}` })
+    const seen = byName.get(name)
+    if (seen === undefined) {
+      byName.set(name, { itemId, name, amount, most: amount, sellEach: item?.sell ?? 0, card: item?.type === 'Card', text: '' })
+      continue
+    }
+    seen.amount += amount
+    if (amount > seen.most || (amount === seen.most && itemId < seen.itemId)) {
+      seen.most = amount
+      seen.itemId = itemId
+      seen.sellEach = item?.sell ?? 0
+      seen.card = item?.type === 'Card'
+    }
   }
+  const rows: AwayDropRow[] = [...byName.values()].map(({ most: _most, ...row }) => ({ ...row, text: `${row.name} ×${count(row.amount)}` }))
   rows.sort((a, b) => Number(b.card) - Number(a.card) || b.sellEach - a.sellEach || b.amount - a.amount || a.itemId - b.itemId)
   return rows.slice(0, limit)
 }
@@ -154,4 +173,72 @@ export function awayJobChangeLines(summary: CatchUpSummary, state: GameState, da
     const now = change.job === REBIRTH_JOB ? `${name} is reborn as ${article(job)} ${job}` : `${name} is now ${article(job)} ${job}`
     return character?.partyId === null ? `${now} · not in a party yet` : now
   })
+}
+
+/** One "Needs you" line of the Welcome back sheet (Task 6.2) and its one action: a command to send or a route to open. */
+export type NeedRow = {
+  kind: 'held' | 'restockFailed' | 'jobDone' | 'points'
+  text: string
+  tone: 'bad' | 'warn'
+  action: { label: string; route?: string; command?: Command }
+}
+
+/**
+ * What needs the player after time away, most urgent first: parties held now (Resume), parties waiting for a restock
+ * they could not buy (their leader's Rules), job changes finished while away, then characters with points to spend.
+ * Read from the game as it is now, so a hold already lifted is not listed.
+ */
+export function needsYou(summary: CatchUpSummary, state: GameState, data: GameData): NeedRow[] {
+  const held: NeedRow[] = []
+  const restock: NeedRow[] = []
+  for (const partyId of Object.keys(state.parties).sort()) {
+    const party = state.parties[partyId]
+    if (party === undefined || party.activity.kind !== 'held') continue
+    if (party.activity.reason === 'wipes') {
+      held.push({ kind: 'held', tone: 'bad', text: `${party.name} is held after ${plural(party.wipeStreak, 'wipe', 'wipes')}`, action: { label: 'Resume', command: { kind: 'resumeParty', partyId } } })
+    } else {
+      const leader = party.members[0]
+      restock.push({
+        kind: 'restockFailed',
+        tone: 'bad',
+        text: `${party.name} could not buy its restock items`,
+        action: leader === undefined ? { label: 'Resume', command: { kind: 'resumeParty', partyId } } : { label: 'Restock', route: characterRoute('rules', leader) }
+      })
+    }
+  }
+  const jobLines = awayJobChangeLines(summary, state, data)
+  const jobs: NeedRow[] = (summary.jobChanges ?? []).map((change, index) => ({
+    kind: 'jobDone',
+    tone: 'warn',
+    text: jobLines[index] ?? '',
+    action: { label: 'View', route: characterRoute('status', change.characterId) }
+  }))
+  const points: NeedRow[] = []
+  for (const characterId of Object.keys(state.characters).sort()) {
+    const character = state.characters[characterId]
+    if (character === undefined) continue
+    const parts: string[] = []
+    if (character.statPoints > 0) parts.push(`${count(character.statPoints)} status`)
+    if (character.skillPoints > 0) parts.push(`${count(character.skillPoints)} skill`)
+    if (parts.length === 0) continue
+    const one = parts.length === 1 && (character.statPoints === 1 || (character.statPoints === 0 && character.skillPoints === 1))
+    points.push({
+      kind: 'points',
+      tone: 'warn',
+      text: `${character.name} has ${parts.join(' and ')} ${one ? 'point' : 'points'} to spend`,
+      action: { label: 'Spend', route: characterRoute(character.statPoints > 0 ? 'status' : 'skills', characterId) }
+    })
+  }
+  return [...held, ...restock, ...jobs, ...points]
+}
+
+/**
+ * The sheet's top line: while the time away is being worked out, what is left ("Working out 59 min…"); then the
+ * notice's sentence, without "Every party carried on meanwhile." when there is no party to carry on (bug 9).
+ */
+export function welcomeLine(away: AwayReport, state: GameState): string {
+  if (!away.done) return `Working out ${durationText(Math.max(0, away.awayMs - away.coveredMs))}…`
+  const text = awayText(away)
+  const anyParty = Object.values(state.parties).some((party) => party !== undefined && party.members.length > 0)
+  return anyParty ? text : text.replace(/\s*Every party carried on meanwhile\./, '')
 }

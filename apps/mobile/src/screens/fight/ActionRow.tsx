@@ -5,17 +5,13 @@ import { useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { spacing } from '../../ui/theme.ts'
 import { TownButton } from '../travel/TownButton.tsx'
+import { characterRoute } from './character-route.ts'
 
 /** The action row's buttons are a little taller than the 44 dp minimum: they are the screen's main controls. */
 const ACTION_HEIGHT = 48
 
-/**
- * A route to the Character tab with a new `at` each time, so the same tab and character are applied again even
- * after the player moved away by hand (phase 2 fix 4).
- */
-export function characterRoute(sub: string, characterId: string): string {
-  return `/character?tab=${sub}&id=${characterId}&at=${Date.now()}`
-}
+/** Kept here for the screens that import it from the action row. */
+export { characterRoute }
 
 /**
  * Phase 2 Task 2.5: the Fight home's bottom row, Map · Town · Rules · Bosses, fixed above the tab bar. When Town is
