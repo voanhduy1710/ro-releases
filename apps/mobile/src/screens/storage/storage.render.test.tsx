@@ -288,3 +288,18 @@ describe('Storage navigation: one row, Recent first', () => {
     expect(screen.getByText('Nothing in Pets yet')).toBeTruthy()
   })
 })
+
+describe('Job hand-in items (Task 5.2)', () => {
+  it('marks the item a character job goal still needs, and only that row', () => {
+    const store = runtime.store!
+    store.getState().dispatch({ kind: 'debugGiveItem', itemId: 1068, amount: 6 }) // Barren Trunk
+    store.setState((now) => ({ state: { ...now.state, characters: { ...now.state.characters, c1: { ...now.state.characters.c1!, jobGoal: 'Archer' } } } }))
+    render(<StorageScreen />)
+    expect(screen.getAllByText(/Archer needs 7/)).toHaveLength(1)
+  })
+  it('shows no mark without a job goal', () => {
+    render(<StorageScreen />)
+    expect(screen.queryAllByText(/needs/)).toHaveLength(0)
+  })
+})
+

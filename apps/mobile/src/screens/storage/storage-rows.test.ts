@@ -6,7 +6,7 @@ import { getGameData } from '../../data/game-data.ts'
 import { buyCommand, effectLine, parseAmount, sellCommand } from './item-facts.ts'
 import { queryStorage } from '@ro-idle/game-core'
 import { gameDataFiles } from '@ro-idle/game-data/bundle'
-import { allRows, filterOf, itemFilter, matchesFilter, FILTERS, INVENTORY_FILTERS, nextSort, presenceOf, priceLevels, queryOf, recentItemIds, rowByKey, rowsOf, shopRows, storageRows } from './storage-rows.ts'
+import { allRows, filterOf, itemFilter, matchesFilter, FILTERS, INVENTORY_FILTERS, nextSort, presenceOf, priceLevels, queryOf, recentItemIds, jobNeeds, needText, rowByKey, rowsOf, shopRows, storageRows } from './storage-rows.ts'
 
 const data = getGameData()
 const JELLOPY = 909
@@ -231,5 +231,30 @@ describe('recentItemIds', () => {
   it('a recent filter keeps every item whatever its type', () => {
     expect(matchesFilter(data.item(KNIFE)!, 'recent')).toBe(true)
     expect(matchesFilter(data.item(JELLOPY)!, 'recent')).toBe(true)
+  })
+})
+
+describe('jobNeeds', () => {
+  const start = applyCommand(createNewGame(1), data, { kind: 'createCharacter', name: 'Aldric', gender: 'Male', hair: { style: 1, color: 0 } }).state
+  const BARREN_TRUNK = 1068
+  function withGoals(goals: Record<string, string | null>, stacks: Record<number, number>): GameState {
+    const base = start.characters.c1!
+    const characters = Object.fromEntries(Object.entries(goals).map(([id, jobGoal]) => [id, { ...base, id, jobLevel: 10, skills: { ...base.skills, 1: 9 }, jobGoal }]))
+    return { ...start, characters, account: { ...start.account, storage: { ...start.account.storage, stacks } } }
+  }
+  it('lists the items a job goal still lacks with the amount missing', () => {
+    const needs = jobNeeds(withGoals({ c1: 'Archer' }, { [BARREN_TRUNK]: 6 }), data)
+    expect(needs.get(BARREN_TRUNK)).toEqual({ job: 'Archer', missing: 7 })
+    expect(needText(needs.get(BARREN_TRUNK)!)).toBe('Archer needs 7')
+  })
+  it('is empty with no job goal, and omits items already held', () => {
+    expect(jobNeeds(withGoals({ c1: null }, {}), data).size).toBe(0)
+    expect(jobNeeds(withGoals({ c1: 'Archer' }, { [BARREN_TRUNK]: 13 }), data).size).toBe(0)
+  })
+  it('keeps the larger shortfall when several jobs need one item', () => {
+    const state = withGoals({ c1: 'Archer', c2: 'Swordman' }, { [BARREN_TRUNK]: 0 })
+    const needs = jobNeeds(state, data)
+    for (const [, need] of needs) expect(need.missing).toBeGreaterThan(0)
+    expect(needText({ job: '2 jobs', missing: 35 })).toBe('2 jobs need 35')
   })
 })

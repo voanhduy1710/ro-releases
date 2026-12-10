@@ -21,7 +21,7 @@ import { ItemPopup } from './ItemPopup.tsx'
 import { PieceDetail } from './PieceDetail.tsx'
 import { SellManyBar } from './SellManyBar.tsx'
 import { ROW_HEIGHT, StorageRowItem } from './StorageRowItem.tsx'
-import { FILTERS, matchesFilter, presenceOf, priceLevels, queryOf, recentItemIds, rowByKey, rowsOf, shopRows, wornPieceIds, type StorageFilter, type StorageRow, type StorageSort } from './storage-rows.ts'
+import { FILTERS, jobNeeds, needText, matchesFilter, presenceOf, priceLevels, queryOf, recentItemIds, rowByKey, rowsOf, shopRows, wornPieceIds, type StorageFilter, type StorageRow, type StorageSort } from './storage-rows.ts'
 import { useThrottled } from './throttle.ts'
 
 const data = getGameData()
@@ -44,6 +44,8 @@ interface Line {
   name: string
   subtitle: string
   right: string
+  /** "Swordman needs 20" when a job goal still needs this item. */
+  need?: string | undefined
   /** Whether "Qty" can pick part of this row (false for worn, unsellable or, without the tick, refined/carded). */
   canPick: boolean
 }
@@ -180,8 +182,15 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
     }
     return groups
   }, [results])
+  // Once per list, not per row: re-read when the characters or the shared storage change.
+  const charactersNow = useGame((store) => (focused ? store.state.characters : null))
+  const needs = useMemo(() => jobNeeds(gameStore.getState().state, data), [charactersNow, storage])
   const lines: Line[] = useMemo(
     () => {
+      const needOf = (itemId: number): string | undefined => {
+        const need = needs.get(itemId)
+        return need === undefined ? undefined : needText(need)
+      }
       return page === 'items'
         ? itemRows.map((row) => {
             const copies = row.pieceId !== undefined && !row.worn && row.refine === 0 && row.cards.length === 0 ? plainCopies.get(row.itemId) : undefined
@@ -190,11 +199,11 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
             const picked = copies?.filter((key) => selected.has(key)).length ?? (selected.has(row.key) ? quantities[row.key] ?? row.amount : 0)
             // While "Sell many" is on, each row shows whether it is picked.
             const right = sellingMany ? `${picked > 0 ? '☑' : '☐'} ${picked > 0 && picked < count ? `${picked}/${count}` : amount}`.trim() : amount
-            return { key: row.key, itemId: row.itemId, name: row.name, subtitle: row.subtitle, right, canPick: sellBlock(row, refinedOrCarded) === null }
+            return { key: row.key, itemId: row.itemId, name: row.name, subtitle: row.subtitle, right, need: needOf(row.itemId), canPick: sellBlock(row, refinedOrCarded) === null }
           })
         : buyRows.map((row) => ({ key: row.key, itemId: row.itemId, name: row.name, subtitle: row.subtitle, right: zenyText(row.price), canPick: false }))
     },
-    [page, itemRows, buyRows, sellingMany, selected, quantities, plainCopies, refinedOrCarded]
+    [page, itemRows, buyRows, needs, sellingMany, selected, quantities, plainCopies, refinedOrCarded]
   )
 
   const open = useCallback(
@@ -342,7 +351,7 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
         data={lines}
         keyExtractor={(line) => line.key}
         renderItem={({ item }) => (
-          <StorageRowItem rowKey={item.key} itemId={item.itemId} name={item.name} subtitle={item.subtitle} right={item.right} onPress={open}
+          <StorageRowItem rowKey={item.key} itemId={item.itemId} name={item.name} subtitle={item.subtitle} right={item.right} need={item.need} onPress={open}
             onQuantity={sellingMany && item.canPick ? (key) => { setQuantityKey(key); setQuantityText('1') } : undefined} />
         )}
         getItemLayout={(_, index) => ({ length: ROW_HEIGHT, offset: ROW_HEIGHT * index, index })}

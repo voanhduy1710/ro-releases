@@ -1,4 +1,5 @@
 import {
+  jobChangeRows,
   priceToBuy,
   priceToSell,
   itemsOnSale,
@@ -12,6 +13,7 @@ import {
 import { gameDataFiles } from '@ro-idle/game-data/bundle'
 import { type Item, type ItemType } from '@ro-idle/game-data'
 import type { FeedEntry } from '../../store/feed.ts'
+import { checklist } from '../character/job-change-view.ts'
 
 /** The filter tabs above the list. */
 export type StorageFilter = 'recent' | 'all' | 'usable' | 'equipment' | 'cards' | 'etc' | 'ammo' | 'pets' | 'premium' | 'weapon' | 'armor'
@@ -322,4 +324,43 @@ export function recentItemIds(feed: readonly FeedEntry[]): number[] {
     if (event.kind === 'drop' || event.kind === 'autoSold') seen.add(event.itemId)
   }
   return [...seen]
+}
+
+/** What the characters' job goals still need from storage, per item id: the largest shortfall and the job(s) asking. */
+export interface JobNeed {
+  /** The job name when one job needs it, else "2 jobs" (the count). */
+  job: string
+  missing: number
+}
+
+/**
+ * Every character's job goal checklist, folded by hand-in item: how many are still missing (need minus have) and for
+ * which job. Several characters needing one item keep the larger shortfall. Uses the same rows as the job card.
+ */
+export function jobNeeds(state: GameState, data: GameData): Map<number, JobNeed> {
+  const found = new Map<number, { jobs: Set<string>; missing: number }>()
+  for (const character of Object.values(state.characters)) {
+    const goal = character.jobGoal ?? null
+    if (goal === null) continue
+    const offer = jobChangeRows(character, data, state).find((candidate) => candidate.row.toJob === goal)
+    if (offer === undefined) continue
+    const jobName = data.job(goal)?.displayName ?? goal
+    for (const row of checklist(character, offer, data, state)) {
+      if (row.itemId === undefined || row.ok) continue
+      const missing = Number(row.need) - Number(row.have)
+      if (!(missing > 0)) continue
+      const entry = found.get(row.itemId) ?? { jobs: new Set<string>(), missing: 0 }
+      entry.jobs.add(jobName)
+      entry.missing = Math.max(entry.missing, missing)
+      found.set(row.itemId, entry)
+    }
+  }
+  const needs = new Map<number, JobNeed>()
+  for (const [itemId, { jobs, missing }] of found) needs.set(itemId, { job: jobs.size === 1 ? [...jobs][0]! : `${jobs.size} jobs`, missing })
+  return needs
+}
+
+/** "Swordman needs 20", or "2 jobs need 35". */
+export function needText(need: JobNeed): string {
+  return `${need.job} ${need.job.endsWith('jobs') ? 'need' : 'needs'} ${need.missing.toLocaleString('en-US')}`
 }
