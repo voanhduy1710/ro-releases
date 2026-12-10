@@ -43,6 +43,9 @@ vi.mock('../../ui/art.tsx', async () => ({
   useBoxSize: () => ({ size: { width: 200, height: 20 }, onLayout: () => {} })
 }))
 
+import { placeOf } from '@ro-idle/game-core'
+import { mapPlaceName } from '../../data/map-names.ts'
+import { partyStateTag } from '../fight/home-view.ts'
 import { getGameData } from '../../data/game-data.ts'
 import { createGameStore } from '../../store/game-store.ts'
 import { dispatchRosterFixture } from '../../store/roster-fixture.ts'
@@ -83,12 +86,55 @@ describe('Party tab (stage 4 Task 9)', () => {
     const before = state()
     runtime.store!.getState().replaceState({ ...before, parties: { ...before.parties, p2: { ...before.parties.p2!, activity: { kind: 'held', reason: 'wipes' } } } })
     render(<PartyTabScreen />)
-    expect(screen.getByTestId('party-row-p1').textContent).toContain('Prontera Field 08')
-    expect(screen.getByTestId('party-row-p2').textContent).toContain('Held: defeated three times in a row')
+    expect(screen.getByTestId('party-row-p1').textContent).toContain(mapPlaceName(placeOf(state().parties.p1!, state().clockMs)))
+    expect(screen.getByTestId('party-row-p2').textContent).toContain('Held')
     click('party-row-p2')
     click('resume')
     expect(runtime.commands).toEqual([{ kind: 'resumeParty', partyId: 'p2' }])
     expect(state().parties.p2?.activity.kind).not.toBe('held')
+  })
+
+  it('shows one card per party: name, place, state tag, exp/h and the wipe streak', () => {
+    const before = state()
+    runtime.store!.getState().replaceState({ ...before, parties: { ...before.parties, p2: { ...before.parties.p2!, wipeStreak: 2 } } })
+    render(<PartyTabScreen />)
+    const p1 = screen.getByTestId('party-row-p1').textContent!
+    expect(p1).toContain(state().parties.p1!.name)
+    expect(p1).toContain(mapPlaceName(placeOf(state().parties.p1!, state().clockMs)))
+    expect(p1).toContain(partyStateTag(state().parties.p1!, data).text)
+    expect(p1).toContain('Measuring')
+    expect(p1).not.toContain('wipe')
+    expect(screen.getByTestId('party-row-p2').textContent).toContain('2 wipes in a row')
+  })
+
+  it('shows measured exp/h on a card (background rates for a party that is not watched)', () => {
+    const before = state()
+    const p2 = before.parties.p2!
+    const background = { ...(p2.background as object), rates: { measuredAtMs: 1, expPerHour: { c2: { base: 1234, job: 600 } }, killsPerHour: { c2: 80 } } }
+    runtime.store!.getState().replaceState({ ...before, parties: { ...before.parties, p2: { ...p2, background } as unknown as typeof p2 } })
+    render(<PartyTabScreen />)
+    expect(screen.getByTestId('party-row-p2').textContent).toContain('1,234 base exp/h')
+  })
+
+  it('with no party shows the empty state, whose New party action makes one and opens it', () => {
+    const before = state()
+    runtime.store!.getState().replaceState({ ...before, parties: {} })
+    render(<PartyTabScreen />)
+    expect(screen.getByText('No party yet')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'New party' }))
+    expect(runtime.commands.at(-1)).toEqual({ kind: 'createParty', name: 'Party 1' })
+  })
+
+  it('has no standing loss warning on a party page, and keeps the Town button', () => {
+    render(<PartyTabScreen />)
+    click('party-row-p1')
+    expect(screen.queryByText(/loses that fight/i)).toBeNull()
+    expect(screen.getByTestId('party-town')).toBeTruthy()
+  })
+
+  it('has Parties and Roster tabs only (no Map tab)', () => {
+    render(<PartyTabScreen />)
+    expect(screen.getAllByRole('tab').map((tab) => tab.getAttribute('aria-label') ?? tab.textContent)).toEqual(['Parties', 'Roster'])
   })
 
   it('creates a party, renames it, adds and removes a member, switches Kafra and disbands it', () => {

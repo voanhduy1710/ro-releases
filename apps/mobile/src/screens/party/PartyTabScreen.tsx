@@ -4,22 +4,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Scroller } from '../../ui/Scroller.tsx'
 import { Tabs } from '../../ui/Tabs.tsx'
 import { colors } from '../../ui/theme.ts'
-import { MapScreen } from '../map/MapScreen.tsx'
 import { Roster } from '../roster/Roster.tsx'
 import { PartyDetail } from './PartyDetail.tsx'
 import { PartyList } from './PartyList.tsx'
 
-type Page = 'parties' | 'roster' | 'map'
+type Page = 'parties' | 'roster'
 const PAGES: { key: Page; label: string }[] = [
   { key: 'parties', label: 'Parties' },
-  { key: 'roster', label: 'Roster' },
-  { key: 'map', label: 'Map' }
+  { key: 'roster', label: 'Roster' }
 ]
 
 /**
- * Tab 2 (stage 4 Task 9), Look B: Parties (the list, a party's page), Roster (the 30 character cells, build plans) and
- * Map (stage 3's map picker for the watched party). "Choose map" on a party's page opens the map sheet for that party
- * instead (Task 3.3), which leaves the watched party and the Fight feed alone.
+ * Tab 2 (stage 4 Task 9), Look B: Parties (the list, a party's page) and Roster (the 30 character cells, build plans;
+ * it moves to Character in Task 4.1). The map is a sheet now: "Choose map" on a party's page opens it for that party
+ * (Task 3.3), which leaves the watched party and the Fight feed alone.
  */
 export function PartyTabScreen() {
   const insets = useSafeAreaInsets()
@@ -35,16 +33,9 @@ export function PartyTabScreen() {
           onSelect={(key) => setPage(key as Page)}
         />
       </View>
-      {page === 'map' ? (
-        // MapScreen pads itself for the status bar again: harmless on the web, a little gap on a phone.
-        <View style={{ flex: 1 }}>
-          <MapScreen />
-        </View>
-      ) : (
-        <Scroller contentStyle={{ paddingHorizontal: 12, paddingBottom: 16, gap: 8 }}>
-          {page === 'roster' ? <Roster /> : openId === null ? <PartyList onOpen={setOpenId} /> : <PartyDetail partyId={openId} onBack={back} />}
-        </Scroller>
-      )}
+      <Scroller contentStyle={{ paddingHorizontal: 12, paddingBottom: 16, gap: 8 }}>
+        {page === 'roster' ? <Roster /> : openId === null ? <PartyList onOpen={setOpenId} /> : <PartyDetail partyId={openId} onBack={back} />}
+      </Scroller>
     </View>
   )
 }

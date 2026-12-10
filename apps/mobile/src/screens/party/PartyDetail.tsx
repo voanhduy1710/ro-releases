@@ -114,9 +114,6 @@ export function PartyDetail({ partyId, onBack }: Props) {
           <MemberLine key={id} characterId={id} last={index === members.length - 1} onRemove={() => move.ask(id, null, () => send({ kind: 'assignToParty', characterId: id, partyId: null }))} />
         ))}
         <Button label="Add member" disabled={!partyHasRoom(party)} onPress={() => setPicking(true)} style={{ marginTop: 6 }} testID="add-member" />
-        <Text kind="small" tone="muted" style={{ marginTop: 4 }}>
-          Moving a character out of a party in a fight loses that fight: the members still standing die and pay the death penalty. So does sending the party to another map or home, or starting or calling off a boss hunt, during a fight. A character who joins during a fight fights from the next one.
-        </Text>
       </Window>
 
       <PartyRestock members={members} />
