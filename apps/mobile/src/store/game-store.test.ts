@@ -223,6 +223,26 @@ describe('watch and replaceState', () => {
     expect(store.getState().watchPartyId).toBe('p2')
   })
 
+  it('after a reload during a solo job change wait, the party is watched once the change makes it again', () => {
+    const { store } = ayaReadyForSwordman()
+    const waiting = store.getState().state
+    // Reload: a game with no populated party at all (the only one is away), so nothing is watched.
+    const { store: reloaded } = farming()
+    const readyAtMs = waiting.characters.c1!.jobChange!.readyAtMs
+    reloaded.getState().replaceState({ ...waiting, parties: { ...waiting.parties, p2: { ...waiting.parties.p2!, members: [] } } })
+    expect(reloaded.getState().watchPartyId).toBeNull()
+    reloaded.getState().skip(readyAtMs - waiting.clockMs + 1_000)
+    expect(reloaded.getState().state.parties.p1?.members).toEqual(['c1'])
+    expect(reloaded.getState().watchPartyId).toBe('p1')
+  })
+
+  it('does not watch a party after the player chose to watch nobody', () => {
+    const { store } = farming()
+    store.getState().watch(null)
+    store.getState().step(1_000)
+    expect(store.getState().watchPartyId).toBeNull()
+  })
+
   it('a replaced game starts with an empty feed and watches its own first party', () => {
     const other = spied().store
     other.getState().dispatch(newCharacter('Cy'))

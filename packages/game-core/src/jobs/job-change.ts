@@ -21,8 +21,9 @@ import { withQuestSkills } from './quest-skills.ts'
 /**
  * Job change quests and Rebirth (stage 5 Task 14). A change is started by a command, which pays the row's items
  * (from the shared storage) and zeny (from the purse) at once; the character then waits out of its party (and
- * goes back to it when the wait ends, see below), and `advance` finishes the change when the game clock reaches `Character.jobChange.readyAtMs`. The wait is game time
- * in the state, so it runs on while the app is closed and survives a save being exported and imported.
+ * goes back to it when the wait ends, see below), and `advance` finishes the change when the game clock reaches
+ * `Character.jobChange.readyAtMs`. The wait is game time in the state, so it runs on while the app is closed and
+ * survives a save being exported and imported.
  *
  * Owner 2026-12-11: the character keeps its party. It leaves the fight while it waits (`startJobChange`) and is put
  * back in the same party, wherever that party is by then, when the wait ends (`finishJobChanges`); if the party is

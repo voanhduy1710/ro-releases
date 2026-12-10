@@ -55,7 +55,12 @@ export function createHiddenTicker(deps: HiddenTickerDeps): HiddenTicker {
       if (elapsed > HIDDEN_TICK_MAX_MS) deps.dropped(elapsed)
       return
     }
-    if (!deps.canPlay()) return
+    if (!deps.canPlay()) {
+      // A catch-up is being made up: the time that passes meanwhile is made up by it (its extra rounds), so it is
+      // not played again here once it is done.
+      fromMs = now
+      return
+    }
     const whole = Math.floor(elapsed)
     if (whole <= 0) return
     deps.play(whole)

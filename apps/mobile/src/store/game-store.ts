@@ -103,12 +103,23 @@ export function createGameStore(
   // as soon as the player chooses a party to watch.
   let fellBackFrom: PartyId | null = null
 
-  /** The watch going back to the party it fell back from, once that party is there again with members. */
+  // The player chose to watch nobody (`watch(null)`): that is not overridden by the fallback below.
+  let watchingNone = false
+
+  /**
+   * The watch after a step: back to the party it fell back from once that party is there again with members, and
+   * otherwise (nothing watched, or the watched party gone or empty, and no explicit choice of nobody) the first
+   * populated party, so a game loaded while its only party was away for a job change watches it again later.
+   */
   const watchBack = (state: GameState, watching: PartyId | null): { watchPartyId: PartyId; feed: FeedEntry[] } | null => {
-    if (fellBackFrom === null || (state.parties[fellBackFrom]?.members.length ?? 0) === 0) return null
-    const id = fellBackFrom
-    fellBackFrom = null
-    return id === watching ? null : { watchPartyId: id, feed: [] }
+    let id: PartyId | null = null
+    if (fellBackFrom !== null && (state.parties[fellBackFrom]?.members.length ?? 0) > 0) {
+      id = fellBackFrom
+      fellBackFrom = null
+    } else if (!watchingNone && (watching === null || (state.parties[watching]?.members.length ?? 0) === 0)) {
+      id = watchedIn(state, null)
+    }
+    return id === null || id === watching ? null : { watchPartyId: id, feed: [] }
   }
 
   return createStore<GameStore>()((set, get) => ({
@@ -194,6 +205,7 @@ export function createGameStore(
 
     watch(partyId) {
       fellBackFrom = null
+      watchingNone = partyId === null
       const wanted = partyId === null ? null : watchedIn(get().state, partyId)
       if (wanted === get().watchPartyId) return
       set({ watchPartyId: wanted, feed: [], live: null })
@@ -202,6 +214,7 @@ export function createGameStore(
     replaceState(state) {
       carryMs = 0
       fellBackFrom = null
+      watchingNone = false
       set({ state, feed: [], live: null, watchPartyId: watchedIn(state, get().watchPartyId) })
     },
 

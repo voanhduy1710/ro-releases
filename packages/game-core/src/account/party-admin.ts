@@ -295,7 +295,7 @@ export function assignToParty(state: GameState, data: GameData, command: AssignT
     return { state: draft.state, error: null }
   }
   if ((target?.id ?? null) === character.partyId) return { state, error: null }
-  // Stage 5 Task 14: a character waiting for its job change stays out of every party until it is done.
+  // Stage 5 Task 14: a character waiting for its job change stays out of every party until it is done (it goes back to its party when the wait ends).
   if (target !== null && tuning.jobChangeAwayDuringWait && waiting !== null) {
     return refuse(state, { kind: 'rule', rule: 'changingJob', message: `${character.name} is away for a job change.` })
   }

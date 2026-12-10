@@ -100,13 +100,30 @@ describe('the game while the page is hidden', () => {
     expect(run.advanceCalls).toEqual([])
     run.setCanPlay(true)
     vi.advanceTimersByTime(1_000)
-    expect(run.advanceCalls).toEqual([{ ms: 3_000, watch: [] }])
+    // The 2 s that went by while it could not be played belong to whatever held it (a catch-up makes them up).
+    expect(run.advanceCalls).toEqual([{ ms: 1_000, watch: [] }])
     // The PC slept: the next tick comes far too late, and that time is left alone.
     vi.setSystemTime(Date.now() + HIDDEN_TICK_MAX_MS + 1)
     vi.advanceTimersByTime(1_000)
     expect(run.advanceCalls).toHaveLength(1)
     vi.advanceTimersByTime(1_000)
     expect(run.advanceCalls).toHaveLength(2)
+  })
+
+  it('a long catch-up while hidden: the time it made up is not played again once it is done', () => {
+    const run = rig()
+    run.ticker.start()
+    const startedAt = Date.now()
+    // A catch-up (it makes up the real time that passes meanwhile itself) holds the game for 90 s.
+    run.setCanPlay(false)
+    vi.advanceTimersByTime(90_000)
+    expect(run.advanceCalls).toEqual([])
+    run.setCanPlay(true)
+    vi.advanceTimersByTime(5_000)
+    const played = run.advanceCalls.reduce((sum, call) => sum + call.ms, 0)
+    // Only the 5 s after the catch-up are played here; the 90 s are the catch-up's.
+    expect(played).toBe(5_000)
+    expect(played + 90_000).toBe(Date.now() - startedAt)
   })
 
   it('stepUnwatched returns the summary events and leaves the feed alone', () => {
