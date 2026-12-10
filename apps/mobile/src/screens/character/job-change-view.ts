@@ -128,8 +128,8 @@ export function chanceText(perTenThousand: number): string {
 
 /** The hint for an item, the maps a party standing on `from` can reach only (`farmSpots`). */
 export function itemHint(data: GameData, itemId: number, from: string | undefined, mapName: (map: string) => string, leaderLevel = 1, maps = 2): ItemHint {
-  // A few more than shown, so the safest of the best chances come first.
-  const spots = farmSpots(data, itemId, from, maps * 2).map((spot) => ({ map: spot.map, name: mapName(spot.map), chance: chanceText(spot.perTenThousand), difficulty: difficultyOn(data, spot.map, leaderLevel) }))
+  // Every reachable spot, so an easy one with a low chance still shows; ties keep the chance order.
+  const spots = farmSpots(data, itemId, from, Infinity).map((spot) => ({ map: spot.map, name: mapName(spot.map), chance: chanceText(spot.perTenThousand), difficulty: difficultyOn(data, spot.map, leaderLevel) }))
   return {
     farm: safestFirst(spots).slice(0, maps),
     shops: shopTowns(data, itemId).map(mapName),

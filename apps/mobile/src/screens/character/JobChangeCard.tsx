@@ -105,7 +105,7 @@ export function JobChangeCard({ character }: { character: Character }) {
     const rebirth = offer.row.toJob === REBIRTH_JOB
     const guild = jobGuild(offer.row.toJob, data)
     return (
-      <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', gap: spacing.lg, alignItems: 'center' }}>
         <CharacterPreview character={character} width={56} height={80} />
         <View style={{ flex: 1 }}>
           <Text kind="heading">{rebirth ? 'Rebirth → High Novice' : (data.job(offer.row.toJob)?.displayName ?? offer.row.toJob)}</Text>
@@ -124,7 +124,7 @@ export function JobChangeCard({ character }: { character: Character }) {
           const hint = (chosen || offer.row.source === 'chosen') && row.itemId !== undefined && !row.ok ? itemHint(data, row.itemId, from, mapPlaceName, leaderLevel) : null
           return (
             <View key={row.key} style={{ borderBottomWidth: 1, borderBottomColor: colors.line, paddingBottom: hint === null ? 0 : spacing.sm }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 34 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 34 }}>
                 <View style={{ width: 28, alignItems: 'center' }}>
                   {row.itemId !== undefined ? <ItemIcon itemId={row.itemId} name={row.label} scale={1} /> : <Text kind="heading" tone={row.ok ? 'good' : 'bad'}>{row.ok ? '✓' : '✗'}</Text>}
                 </View>
@@ -138,6 +138,7 @@ export function JobChangeCard({ character }: { character: Character }) {
                     <View key={spot.map} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
                       <Button
                         label={`Farm ${spot.name} (${spot.chance})`}
+                        accessibilityLabel={`Farm ${spot.name} (${spot.chance})${spot.difficulty === null ? '' : ` · ${difficultyText[spot.difficulty]}`}`}
                         disabled={party === undefined}
                         onPress={() => party !== undefined && goHere.go(party.id, spot.map, spot.name)}
                         testID={`farm-${row.itemId}-${spot.map}`}
@@ -152,10 +153,10 @@ export function JobChangeCard({ character }: { character: Character }) {
             </View>
           )
         })}
-        {missing === null ? null : <Text kind="small" tone="bad" style={{ marginTop: 6 }}>{missing}</Text>}
+        {missing === null ? null : <Text kind="small" tone="bad" style={{ marginTop: spacing.md }}>{missing}</Text>}
         {chosen ? (
           <View>
-            <Button label="Choose another job" disabled={chooseProblem !== null} onPress={() => send({ kind: 'chooseJob', characterId: character.id, toJob: null })} testID="choose-again" style={{ marginTop: 8 }} />
+            <Button label="Choose another job" disabled={chooseProblem !== null} onPress={() => { setOpened(null); send({ kind: 'chooseJob', characterId: character.id, toJob: null }) }} testID="choose-again" style={{ marginTop: spacing.md }} />
             {chooseProblem === null ? null : <Text kind="small" tone="muted">{chooseProblem}</Text>}
           </View>
         ) : choosable.has(offer.row.toJob) ? (
@@ -164,16 +165,16 @@ export function JobChangeCard({ character }: { character: Character }) {
             disabled={chooseProblem !== null}
             onPress={() => send({ kind: 'chooseJob', characterId: character.id, toJob: offer.row.toJob })}
             testID={`choose-${offer.row.toJob}`}
-            style={{ marginTop: 8 }}
+            style={{ marginTop: spacing.md }}
           />
         ) : null}
-        {rebirth ? <Text kind="small" style={{ marginTop: 6 }}>{`After the wait: ${REBIRTH_TEXT}`}</Text> : null}
+        {rebirth ? <Text kind="small" style={{ marginTop: spacing.md }}>{`After the wait: ${REBIRTH_TEXT}`}</Text> : null}
         <Button
           label={rebirth ? `Start Rebirth (${waitText(offer.row.waitMs)})` : 'Start job change'}
           disabled={offer.missing.length > 0}
           onPress={() => setAsking(offer.row.toJob)}
           testID={`start-${offer.row.toJob}`}
-          style={{ marginTop: 8, marginBottom: spacing.md }}
+          style={{ marginTop: spacing.md, marginBottom: spacing.md }}
         />
       </View>
     )

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { emptyBackground, jobChangeRows, jobChangeTable, type Command } from '@ro-idle/game-core'
+import { emptyBackground, farmSpots, jobChangeRows, jobChangeTable, type Command } from '@ro-idle/game-core'
 import type { StoreApi } from 'zustand/vanilla'
 import type { GameStore } from '../../store/game-store.ts'
 
@@ -219,8 +219,10 @@ describe('Status: one job card (task 4.4)', () => {
     const maps = Array.from(hint.querySelectorAll('[data-testid^="farm-"]')).map((el) => el.getAttribute('data-testid')!.split('-').pop()!)
     const level = store().state.characters.c1!.baseLevel
     const order = ['easy', 'fair', 'hard', 'deadly']
-    const ranks = maps.map((m) => { const d = difficultyOn(data, m, level); return d === null ? 4 : order.indexOf(d) })
-    expect(ranks).toEqual([...ranks].sort((a, b) => a - b))
+    const rank = (m: string) => { const d = difficultyOn(data, m, level); return d === null ? 4 : order.indexOf(d) }
+    // Exactly the safest two of every reachable spot, ties in chance order.
+    const expected = farmSpots(data, trunk, 'payon', Infinity).map((s, i) => ({ map: s.map, i })).sort((x, y) => rank(x.map) - rank(y.map) || x.i - y.i).slice(0, 2).map((x) => x.map)
+    expect(maps).toEqual(expected)
     expect(hint.textContent).toMatch(/Easy|Fair|Hard|Deadly/)
   })
 })
