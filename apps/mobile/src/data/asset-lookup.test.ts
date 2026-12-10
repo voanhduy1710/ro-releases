@@ -135,3 +135,18 @@ describe('fight backdrops (stage 6 Task 9)', () => {
     expect(index.skillDescription('SM_BASH')).toEqual([])
   })
 })
+
+describe('sound cues (Task 8.3)', () => {
+  const base: GeneratedAssets = { monsters: {}, bodies: {}, heads: {}, items: {}, ui: {}, skillIcons: {}, mapNames: {} }
+  it('answers null for every cue when no sounds were bundled', () => {
+    const none = createAssetIndex(base)
+    expect(none.soundSource('levelUp')).toBeNull()
+    expect(none.soundSource('wipe')).toBeNull()
+  })
+  it('gives a bundled cue its asset id and null for a cue whose file is missing', () => {
+    const some = createAssetIndex({ ...base, sounds: { cues: { levelUp: () => 11, cardDrop: () => 12 } } })
+    expect(some.soundSource('levelUp')).toBe(11)
+    expect(some.soundSource('cardDrop')).toBe(12)
+    expect(some.soundSource('jobDone')).toBeNull()
+  })
+})
