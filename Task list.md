@@ -13,10 +13,10 @@
 - Phase 8: Feel: toasts, motion off under Reduce animations, sound cues (level up, card drop, wipe, job done) following Sound switch
 - ⚠️ One draft PR after phase 0, keep pushing; checks green — draft PR https://github.com/voanhduy1710/ro-releases/pull/1 opened; checks watched per phase
 - Each phase: typecheck + test, web play at 360x800 and 450 px, screenshots, report to coordinator
-- (Added 2026-12-11) Unspent-points badge + Build plan link — badge 0416219, plan link in Spend card fdbc05a; review open
+- ✅ (Added 2026-12-11) Unspent-points badge + Build plan link — badge 0416219, plan link in Spend card fdbc05a, plan editable from Roster sheet 74c89d3
 - ✅ (Added) Monster names and exp numbers on Fight — 5472fb2 (names over monsters, exp bar numbers)
 - ✅ (Added) Readable minimap/place name — bd3ead3 (place names, larger minimap label)
-- (Added) Map list nearest-first, all drops + chances, exp at current rate
+- ✅ (Added) Map list nearest-first, all drops + chances, exp at current rate — bacd663..e0b8127 (nearest first, Suited chip), a14501e (all drops with engine chances, exp at rate, labelled 'alone')
 - ⚠️ (Added) Small text bugs from review-fable-5.2.md — done in phase 0: log clock, job countdown, rule popup error, roster tile; minimap name/focus ring/away text come in phases 1, 2, 6
 - ✅ (Added) Dev web start runs data import (pnpm mobile:web works on clean checkout) — scripts/ensure-data.mjs (7e04c05)
 - (Added) Do not touch catch-up.ts / away.ts / job-change keep-party / rest % (rule-fixes worker); keep edits there minimal
