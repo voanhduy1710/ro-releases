@@ -17,8 +17,8 @@ interface Props {
 }
 
 /**
- * One tap sells the loot (Task 5.3): misc stacks only, never cards, equipment, refined or carded gear or what a job
- * goal still needs (`lootPlan` decides). One confirm with the count and total, then one `sellMany` and a toast. With
+ * One tap sells the loot (Task 5.3): misc stacks only, never cards, equipment, refined or carded gear, refine ores,
+ * supplies the game takes from storage or what a next job asks for (`lootPlan` decides). One confirm with the count and total, then one `sellMany` and a toast. With
  * nothing to sell the button stays, disabled, with the reason.
  */
 export function SellLootButton({ plan, replan }: Props) {
@@ -50,7 +50,7 @@ export function SellLootButton({ plan, replan }: Props) {
         label={command === null ? 'Sell loot · Nothing to sell' : `Sell loot · ${zeny(plan.zeny)}`}
         disabled={command === null}
         onPress={() => { if (command !== null) setConfirmed({ stacks: plan.stacks, items: plan.items, zeny: plan.zeny }) }}
-        accessibilityHint={command === null ? 'Nothing to sell' : 'Sells misc loot; cards, equipment, refine ores and job items are kept'}
+        accessibilityHint={command === null ? 'Nothing to sell' : 'Sells misc loot. Cards, equipment, refine ores, supplies your characters use and what a next job asks for are kept.'}
         testID="sell-loot"
       />
       <Popup
@@ -63,7 +63,7 @@ export function SellLootButton({ plan, replan }: Props) {
         ]}
       >
         <Text testID="sell-loot-confirm">
-          {`Sell ${items(confirmed?.items ?? 0)} for ${zeny(confirmed?.zeny ?? 0)}? Cards, equipment, refine ores and what a next job asks for are kept.`}
+          {`Sell ${items(confirmed?.items ?? 0)} for ${zeny(confirmed?.zeny ?? 0)}? Cards, equipment, refine ores, supplies your characters use and what a next job asks for are kept.`}
         </Text>
       </Popup>
     </>

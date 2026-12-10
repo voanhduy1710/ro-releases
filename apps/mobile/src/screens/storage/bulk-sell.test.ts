@@ -1,10 +1,13 @@
+import { applyCommand, createNewGame, EMBRYO_ITEM_ID, homunculusRow, newHomunculus, type GameState } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
 import { boundedStacks, jobWarning, lootPlan, parseMaxEach, pickKeys, plainPiecesOf, planText, sellManyCommand, sellPlan } from './bulk-sell.ts'
 import { getGameData } from '../../data/game-data.ts'
-import { refineOres, type StorageRow } from './storage-rows.ts'
+import { gameDataFiles } from '@ro-idle/game-data/bundle'
+import { jobKeep, refineOres, stackRows, supplyKeep, type StorageRow } from './storage-rows.ts'
 
 const data = getGameData()
 const NO_ORES: ReadonlySet<number> = new Set()
+const NO_SUPPLIES: ReadonlySet<number> = new Set()
 
 const row = (over: Partial<StorageRow> & { key: string }): StorageRow => ({
   itemId: 909,
@@ -105,7 +108,7 @@ describe('Sell loot (Review Focus 4)', () => {
   const loot = [jellopy, fluff, realCard, card, knife, refined, carded, worn, unsold, potion, trunk, tameItem]
 
   it('sells only plain misc stacks that an NPC buys', () => {
-    const plan = lootPlan(loot, new Map(), NO_ORES)
+    const plan = lootPlan(loot, new Map(), NO_ORES, NO_SUPPLIES)
     expect(plan.stacks).toEqual([{ itemId: 909, amount: 150 }, { itemId: 914, amount: 20 }, { itemId: 1068, amount: 6 }])
     expect(plan.pieceIds).toEqual([])
     expect(plan.items).toBe(176)
@@ -113,24 +116,24 @@ describe('Sell loot (Review Focus 4)', () => {
     expect(sellManyCommand(plan, false)).toEqual({ kind: 'sellMany', stacks: plan.stacks, pieceIds: [] })
   })
   it('never sells cards', () => {
-    const plan = lootPlan([realCard, card], new Map(), NO_ORES)
+    const plan = lootPlan([realCard, card], new Map(), NO_ORES, NO_SUPPLIES)
     expect(plan.stacks).toEqual([])
     expect(plan.items).toBe(0)
   })
   it('never sells equipment, plain, worn, refined or carded', () => {
-    const plan = lootPlan([knife, refined, carded, worn], new Map(), NO_ORES)
+    const plan = lootPlan([knife, refined, carded, worn], new Map(), NO_ORES, NO_SUPPLIES)
     expect(plan.pieceIds).toEqual([])
     expect(plan.items).toBe(0)
     // Even a gear stack row (no piece id) stays.
-    expect(lootPlan([row({ key: 's:1201', itemId: 1201, type: 'Weapon', filter: 'etc', amount: 2 })], new Map(), NO_ORES).items).toBe(0)
+    expect(lootPlan([row({ key: 's:1201', itemId: 1201, type: 'Weapon', filter: 'etc', amount: 2 })], new Map(), NO_ORES, NO_SUPPLIES).items).toBe(0)
   })
   it('keeps what a next job change asks for and sells only the excess', () => {
     // A met requirement (150 held, 20 asked) still keeps its 20; a stack at or under its keep amount stays whole.
-    const plan = lootPlan(loot, new Map([[909, 20], [1068, 13]]), NO_ORES)
+    const plan = lootPlan(loot, new Map([[909, 20], [1068, 13]]), NO_ORES, NO_SUPPLIES)
     expect(plan.stacks).toEqual([{ itemId: 909, amount: 130 }, { itemId: 914, amount: 20 }])
     expect(plan.items).toBe(150)
     expect(plan.zeny).toBe(130 * 3 + 20 * 4)
-    expect(lootPlan([jellopy], new Map([[909, 150]]), NO_ORES).items).toBe(0)
+    expect(lootPlan([jellopy], new Map([[909, 150]]), NO_ORES, NO_SUPPLIES).items).toBe(0)
   })
   it('never sells refine ores (from the refine data)', () => {
     const oridecon = row({ key: 's:984', itemId: 984, name: 'Oridecon', baseName: 'Oridecon', amount: 4, sellEach: 550 })
@@ -138,12 +141,63 @@ describe('Sell loot (Review Focus 4)', () => {
     const ores = refineOres(data)
     for (const id of [984, 985, 756, 757, 1010, 1011]) expect(ores.has(id)).toBe(true)
     expect(ores.has(909)).toBe(false)
-    expect(lootPlan([oridecon, rough, fluff], new Map(), ores).stacks).toEqual([{ itemId: 914, amount: 20 }])
+    expect(lootPlan([oridecon, rough, fluff], new Map(), ores, NO_SUPPLIES).stacks).toEqual([{ itemId: 914, amount: 20 }])
   })
   it('nothing to sell: an empty plan and no command', () => {
-    const plan = lootPlan([realCard, knife, potion, unsold, worn], new Map(), NO_ORES)
+    const plan = lootPlan([realCard, knife, potion, unsold, worn], new Map(), NO_ORES, NO_SUPPLIES)
     expect(plan.items).toBe(0)
     expect(sellManyCommand(plan, false)).toBeNull()
+  })
+})
+
+describe('Sell loot keeps the supplies the game takes from storage (fix F1)', () => {
+  const BLUE_GEMSTONE = 717
+  const SCELL = 911
+  const start = applyCommand(createNewGame(1), data, { kind: 'createCharacter', name: 'Aldric', gender: 'Male', hair: { style: 1, color: 0 } }).state
+  const withStorage = (state: GameState, stacks: Record<number, number>): GameState =>
+    ({ ...state, account: { ...state.account, storage: { ...state.account.storage, stacks: { ...state.account.storage.stacks, ...stacks } } } })
+  const withC1 = (state: GameState, change: Partial<GameState['characters'][string]>): GameState =>
+    ({ ...state, characters: { ...state.characters, c1: { ...state.characters.c1!, ...change } } })
+  const planOf = (state: GameState) => lootPlan(stackRows(state, data), jobKeep(state, data), refineOres(data), supplyKeep(state, data))
+  const sold = (state: GameState) => planOf(state).stacks.map((stack) => stack.itemId)
+
+  it('a restock rule on Blue Gemstone with 50 in storage: none of it is loot', () => {
+    const plain = withStorage(start, { [BLUE_GEMSTONE]: 50 })
+    expect(data.item(BLUE_GEMSTONE)!.type).toBe('Etc')
+    expect(sold(plain)).toContain(BLUE_GEMSTONE)
+    const restocking = withC1(plain, { restock: [{ itemId: BLUE_GEMSTONE, amount: 30 }] })
+    expect(supplyKeep(restocking, data).has(BLUE_GEMSTONE)).toBe(true)
+    expect(sold(restocking)).not.toContain(BLUE_GEMSTONE)
+  })
+  it('a character with a Vanilmirth and Scell in storage: Scell is not loot', () => {
+    const plain = withStorage(start, { [SCELL]: 40 })
+    expect(sold(plain)).toContain(SCELL)
+    const row = homunculusRow(data, 'Vanilmirth')!
+    expect(row.foodItemId).toBe(SCELL)
+    const owning = withC1(plain, { homunculus: newHomunculus(row, 0) })
+    expect(supplyKeep(owning, data).has(SCELL)).toBe(true)
+    expect(sold(owning)).not.toContain(SCELL)
+  })
+  it('a skill rule that uses a gemstone keeps it; a switched-off one does not', () => {
+    const SAFETY_WALL = 12 // uses a Blue Gemstone
+    const rule = { id: 'r1', when: { kind: 'all' as const, conditions: [] }, then: { kind: 'skill' as const, skillId: SAFETY_WALL, level: 1, target: 'self' as const } }
+    const on = withC1(withStorage(start, { [BLUE_GEMSTONE]: 50 }), { skillRules: [rule] as never })
+    expect(supplyKeep(on, data).has(BLUE_GEMSTONE)).toBe(true)
+    const off = withC1(on, { skillRules: [{ ...rule, enabled: false }] as never })
+    expect(supplyKeep(off, data).has(BLUE_GEMSTONE)).toBe(false)
+  })
+  it('the pet out with a character keeps its food', () => {
+    const pet = gameDataFiles['pets.json'].find((row) => row.foodItemId !== null && data.item(row.foodItemId)?.type === 'Etc')!
+    const owning = withC1({ ...start, account: { ...start.account, pets: { pet1: { id: 'pet1', mobId: pet.mobId, name: 'P', intimacy: 250, hunger: 100, accessory: false, nextHungerAtMs: 0, upkeepStopped: null } } } }, { petId: 'pet1' })
+    expect(supplyKeep(owning, data).has(pet.foodItemId!)).toBe(true)
+    expect(supplyKeep(start, data).has(pet.foodItemId!)).toBe(false)
+  })
+  it('always keeps Embryo', () => {
+    expect(supplyKeep(start, data).has(EMBRYO_ITEM_ID)).toBe(true)
+    expect(sold(withStorage(start, { [EMBRYO_ITEM_ID]: 3 }))).not.toContain(EMBRYO_ITEM_ID)
+  })
+  it('lootPlan leaves out every supply item, as it does ores', () => {
+    expect(lootPlan([jellopy, fluff], new Map(), NO_ORES, new Set([914])).stacks).toEqual([{ itemId: 909, amount: 150 }])
   })
 })
 

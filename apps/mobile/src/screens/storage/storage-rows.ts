@@ -1,5 +1,8 @@
 import {
+  EMBRYO_ITEM_ID,
+  homunculusRow,
   jobChangeRows,
+  ruleSupplies,
   ROUGH_ORE,
   priceToBuy,
   priceToSell,
@@ -402,6 +405,53 @@ export function jobKeep(state: GameState, data: GameData): Map<number, number> {
     }
   }
   return keep
+}
+
+/**
+ * The plain items the game itself takes from the shared storage (fix F1), which Sell loot must never sell: every
+ * character's restock list (`restockParty` takes from storage first), what its switched-on rules use up
+ * (`ruleSupplies`: gemstones, traps, Acid Bottle …), the food of the pet out with it and of its homunculus (the
+ * fields companion upkeep reads: `Character.petId` into `Account.pets`, then the pet row; `Character.homunculus` kind,
+ * then its row), and the Embryo a homunculus is made from.
+ */
+export function supplyKeep(state: GameState, data: GameData): ReadonlySet<number> {
+  const ids = new Set<number>([EMBRYO_ITEM_ID])
+  const pets = state.account.pets ?? {}
+  for (const character of Object.values(state.characters)) {
+    for (const rule of character.restock) ids.add(rule.itemId)
+    for (const itemId of ruleSupplies(character, data, state)) ids.add(itemId)
+    const petId = character.petId ?? null
+    const pet = petId !== null && Object.hasOwn(pets, petId) ? pets[petId] : undefined
+    const petFood = pet === undefined ? null : (data.pet(pet.mobId)?.foodItemId ?? null)
+    if (petFood !== null) ids.add(petFood)
+    const homunculus = character.homunculus ?? null
+    const homunculusFood = homunculus === null ? undefined : homunculusRow(data, homunculus.kind)?.foodItemId
+    if (homunculusFood !== undefined) ids.add(homunculusFood)
+  }
+  return ids
+}
+
+/**
+ * Everything `supplyKeep` reads from the characters, as one short string: restock item ids, the switched-on rules'
+ * actions, the pet out and the homunculus kind. A combat tick leaves it as it was. (Worn gear, which can make
+ * gemstones free, is followed by the screen's worn-pieces string.)
+ */
+export function supplySignature(state: GameState): string {
+  const pets = state.account.pets ?? {}
+  let out = ''
+  for (const id in state.characters) {
+    const character = state.characters[id]!
+    out += `${id}:${character.restock.map((rule) => rule.itemId).join(',')}:`
+    for (const rule of character.skillRules) {
+      if (rule.enabled === false) continue
+      const action = rule.then
+      out += action.kind === 'item' ? `i${action.itemId},` : action.kind === 'skill' ? `s${action.skillId}.${action.level},` : ''
+    }
+    const petId = character.petId ?? null
+    const pet = petId !== null && Object.hasOwn(pets, petId) ? pets[petId] : undefined
+    out += `:${pet?.mobId ?? ''}:${character.homunculus?.kind ?? ''}|`
+  }
+  return out
 }
 
 const oresOf = new WeakMap<GameData, ReadonlySet<number>>()

@@ -234,7 +234,7 @@ describe('Sell loot: one tap (Task 5.3, Review Focus 4)', () => {
     const button = screen.getByTestId('sell-loot')
     expect(button.textContent).toBe(`Sell loot · ${zenyOf(total)}`)
     fireEvent.click(button)
-    expect(screen.getByTestId('sell-loot-confirm').textContent).toBe(`Sell 130 items for ${zenyOf(total)}? Cards, equipment, refine ores and what a next job asks for are kept.`)
+    expect(screen.getByTestId('sell-loot-confirm').textContent).toBe(`Sell 130 items for ${zenyOf(total)}? Cards, equipment, refine ores, supplies your characters use and what a next job asks for are kept.`)
     const zenyBefore = state().account.zeny
     fireEvent.click(screen.getByRole('button', { name: `Sell for ${zenyOf(total)}` }))
     expect(runtime.commands.filter((command) => command.kind === 'sellMany')).toEqual([{ kind: 'sellMany', stacks: [{ itemId: 909, amount: 130 }], pieceIds: [] }])
@@ -252,6 +252,17 @@ describe('Sell loot: one tap (Task 5.3, Review Focus 4)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Sell for / }))
     expect(runtime.commands.find((command) => command.kind === 'sellMany')).toMatchObject({ stacks: [{ itemId: 909, amount: 130 }, { itemId: BARREN_TRUNK, amount: 7 }] })
     expect(state().account.storage.stacks[BARREN_TRUNK]).toBe(13)
+  })
+
+  it('keeps a restock item: 50 Blue Gemstone with a restock rule on it stay (fix F1)', () => {
+    const BLUE_GEMSTONE = 717
+    runtime.store!.getState().dispatch({ kind: 'debugGiveItem', itemId: BLUE_GEMSTONE, amount: 50 })
+    runtime.store!.setState((now) => ({ state: { ...now.state, characters: { ...now.state.characters, c1: { ...now.state.characters.c1!, restock: [{ itemId: BLUE_GEMSTONE, amount: 30 }] } } } }))
+    render(<StorageScreen />)
+    fireEvent.click(screen.getByTestId('sell-loot'))
+    fireEvent.click(screen.getByRole('button', { name: /^Sell for / }))
+    expect(runtime.commands.find((command) => command.kind === 'sellMany')).toMatchObject({ stacks: [{ itemId: 909, amount: 130 }] })
+    expect(state().account.storage.stacks[BLUE_GEMSTONE]).toBe(50)
   })
 
   it('nothing to sell: disabled with the reason, no confirm', () => {

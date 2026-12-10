@@ -81,13 +81,14 @@ export const CHANGED_TEXT = 'The items or prices changed. Review and confirm aga
 /**
  * The one-tap "Sell loot" (Task 5.3, Review Focus 4): misc stacks an NPC buys. Pieces of gear (so every refined or
  * carded one) are never loot, nor gear-typed or card stacks, nor refine ores (`ores`, from `refineOres`). Of an item a
- * next job change asks for (`keep`, from `jobKeep`), only the amount above that is sold.
+ * next job change asks for (`keep`, from `jobKeep`), only the amount above that is sold. Supplies the game takes from
+ * storage (`supplies`, from `supplyKeep`: restock items, rule items, companion food, Embryo) are never loot.
  */
-export function lootPlan(rows: readonly StorageRow[], keep: ReadonlyMap<number, number>, ores: ReadonlySet<number>): SellPlan {
+export function lootPlan(rows: readonly StorageRow[], keep: ReadonlyMap<number, number>, ores: ReadonlySet<number>, supplies: ReadonlySet<number>): SellPlan {
   const quantities: Record<string, number> = {}
   const loot = rows.filter((row) => {
     if (row.pieceId !== undefined || row.filter !== 'etc' || row.type === 'Card' || GEAR_TYPES.has(row.type)) return false
-    if (ores.has(row.itemId) || sellBlock(row, false) !== null) return false
+    if (ores.has(row.itemId) || supplies.has(row.itemId) || sellBlock(row, false) !== null) return false
     const excess = row.amount - (keep.get(row.itemId) ?? 0)
     quantities[row.key] = excess
     return excess > 0

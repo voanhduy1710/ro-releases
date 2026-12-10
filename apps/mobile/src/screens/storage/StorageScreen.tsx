@@ -23,7 +23,7 @@ import { PieceDetail } from './PieceDetail.tsx'
 import { SellLootButton } from './SellLootButton.tsx'
 import { SellManyBar, SellManyTools } from './SellManyBar.tsx'
 import { ROW_HEIGHT, StorageRowItem } from './StorageRowItem.tsx'
-import { FILTERS, jobGoalSignature, jobNeeds, needText, matchesFilter, presenceOf, priceLevels, queryOf, recentItemIds, jobKeep, refineOres, rowByKey, rowsOf, shopRows, stackRows, zeny as zenyText, wornPieceIds, type StorageFilter, type StorageRow, type StorageSort } from './storage-rows.ts'
+import { FILTERS, jobGoalSignature, jobNeeds, needText, matchesFilter, presenceOf, priceLevels, queryOf, recentItemIds, jobKeep, refineOres, supplyKeep, supplySignature, rowByKey, rowsOf, shopRows, stackRows, zeny as zenyText, wornPieceIds, type StorageFilter, type StorageRow, type StorageSort } from './storage-rows.ts'
 import { useThrottled } from './throttle.ts'
 
 const data = getGameData()
@@ -40,10 +40,10 @@ export const STORAGE_REFRESH_MS = 1_000
 
 /** What a hidden tab reads in place of the feed, so a game event does not re-render it. */
 const EMPTY_FEED: readonly FeedEntry[] = []
-/** Sell loot from the state as it is at this moment (the tap that sells): fresh storage, prices and job keeps. */
+/** Sell loot from the state as it is at this moment (the tap that sells): fresh storage, prices, job keeps and supplies. */
 function replanLootNow(): SellPlan {
   const now = gameStore.getState().state
-  return lootPlan(stackRows(now, data), jobKeep(now, data), refineOres(data))
+  return lootPlan(stackRows(now, data), jobKeep(now, data), refineOres(data), supplyKeep(now, data))
 }
 /** What "Sell loot" reads while it is not on screen. */
 const NO_LOOT: SellPlan = { stacks: [], pieceIds: [], items: 0, zeny: 0, skipped: { worn: 0, notBought: 0, special: 0 } }
@@ -209,7 +209,11 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
   const showLoot = focused && page === 'items' && !sellingMany
   // What every character's next job changes ask for: it changes with a job or a job change, which the signature follows.
   const keep = useMemo(() => jobKeep(gameStore.getState().state, data), [goals])
-  const loot = useMemo(() => (showLoot ? lootPlan(stackRows(gameStore.getState().state, data), keep, refineOres(data)) : NO_LOOT), [showLoot, storage, pricing, keep])
+  // What the game takes from storage by itself (restock, rule items, companion food, Embryo): a small signature too.
+  const suppliesNow = useGame((store) => (focused ? supplySignature(store.state) : ''))
+  const suppliesKey = useThrottled(suppliesNow, STORAGE_REFRESH_MS, focused)
+  const supplies = useMemo(() => supplyKeep(gameStore.getState().state, data), [suppliesKey, worn])
+  const loot = useMemo(() => (showLoot ? lootPlan(stackRows(gameStore.getState().state, data), keep, refineOres(data), supplies) : NO_LOOT), [showLoot, storage, pricing, keep, supplies])
   const lines: Line[] = useMemo(
     () => {
       const needOf = (itemId: number): string | undefined => {
