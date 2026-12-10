@@ -2,9 +2,8 @@ import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { SaveNotices } from '../src/save/SaveNotices.tsx'
 import { ToastHost } from '../src/ui/Toast.tsx'
-import { colors } from '../src/ui/theme.ts'
 import { useLocalSave, useSaveStatus } from '../src/save/app-save.ts'
-import { View, Text } from 'react-native'
+import { LoadingScreen } from '../src/ui/LoadingScreen.tsx'
 import { AwayDialog } from '../src/store/AwayDialog.tsx'
 import { useGameLoop } from '../src/store/app-loop.ts'
 import { useAppUpdate } from '../src/app-update/use-app-update'
@@ -29,7 +28,7 @@ export default function RootLayout() {
   return (
     <>
       <StatusBar style="light" />
-      {phase === 'ready' ? <Stack screenOptions={{ headerShown: false }} /> : <View style={{ flex: 1, backgroundColor: colors.screen.b, justifyContent: 'center', alignItems: 'center' }}><Text>{phase === 'loading' ? 'Loading game…' : 'Local save needs attention'}</Text></View>}
+      {phase === 'ready' ? <Stack screenOptions={{ headerShown: false }} /> : <LoadingScreen text={phase === 'loading' ? 'Loading save…' : 'Local save needs attention'} />}
       <AwayDialog />
       <SaveNotices />
       <ToastHost />
