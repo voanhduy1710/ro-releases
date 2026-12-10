@@ -5,6 +5,7 @@ import {
   MipmapMode,
   Picture,
   PaintStyle,
+  type SkCanvas,
   type SkImage,
   type SkPaint,
   Skia,
@@ -12,7 +13,7 @@ import {
   useClock
 } from '@shopify/react-native-skia'
 import { type ReactNode, useMemo, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Image, Platform, StyleSheet, View } from 'react-native'
 import { useDerivedValue } from 'react-native-reanimated'
 import type { SheetRef } from '../data/asset-lookup.ts'
 import { Placeholder } from './Placeholder.tsx'
@@ -270,7 +271,118 @@ const isStill = (sprite: SpriteSpec): boolean => sprite.frame !== undefined && !
  * components so the hooks of each stay in the same order.
  */
 export function SpriteCanvas(props: SpriteCanvasProps) {
-  return props.sprites.length > 0 && props.sprites.every(isStill) ? <StillSpriteCanvas {...props} /> : <AnimatedSpriteCanvas {...props} />
+  if (props.sprites.length === 0 || !props.sprites.every(isStill)) return <AnimatedSpriteCanvas {...props} />
+  // On web every Skia canvas is a WebGL context and the browser keeps only about 16 (F7): a list of still sprites
+  // is drawn into images there instead. Native canvases are not WebGL contexts and keep their canvas.
+  return Platform.OS === 'web' ? <StillSpriteImage {...props} /> : <StillSpriteCanvas {...props} />
+}
+
+/** Draws still sprites at their fixed frame: the one draw code for the still canvas and the still image. */
+function drawStill(canvas: SkCanvas, ready: readonly ReadySprite[]): void {
+  for (const sprite of ready) {
+    const ops = sprite.frames[Math.max(0, sprite.frozenFrame)]
+    if (ops === undefined) continue
+    canvas.save()
+    canvas.translate(Math.round(sprite.x), Math.round(sprite.y))
+    canvas.scale(sprite.scale, sprite.scale)
+    for (const op of ops) {
+      canvas.save()
+      canvas.translate(op.x, op.y)
+      if (op.rotationDeg !== 0) canvas.rotate(op.rotationDeg, 0, 0)
+      canvas.scale(op.scaleX, op.scaleY)
+      canvas.drawImageRectOptions(op.image, op.src, op.dst, FilterMode.Nearest, MipmapMode.None, op.paint)
+      canvas.restore()
+    }
+    canvas.restore()
+  }
+}
+
+/** PNG data URIs of still pictures by their key, least recently used first. Strings only: no Skia object is kept. */
+const stillImages = new Map<string, string>()
+/** How many still pictures are kept (a few KB each); the Map sheet shows a few dozen rows. */
+const STILL_IMAGES_MAX = 256
+
+/** Empties the still picture cache (tests). */
+export function clearStillSpriteImages(): void {
+  stillImages.clear()
+}
+
+/** What a still picture depends on: the box, the pixel ratio and, per sprite, its sheets, action, frame and spot. */
+function stillKey(width: number, height: number, ratio: number, sprites: readonly SpriteSpec[]): string {
+  return JSON.stringify([width, height, ratio, sprites.map((s) => [s.sheet?.image ?? null, s.sheet?.dye ?? null, s.head?.image ?? null, s.head?.dye ?? null, s.group, s.facing, s.frame, s.x, s.y, s.scale ?? 1])])
+}
+
+/**
+ * Draws still sprites once into a CPU raster surface (`Skia.Surface.Make`, no WebGL) and encodes it as a PNG data
+ * URI. The surface is sized and scaled by the device pixel ratio exactly as Skia's web canvas sizes its own, so the
+ * image shows one of its pixels per screen pixel. Null when the platform cannot make the surface.
+ */
+function stillImageUri(key: string, width: number, height: number, ratio: number, ready: readonly ReadySprite[]): string | null {
+  const known = stillImages.get(key)
+  if (known !== undefined) {
+    stillImages.delete(key)
+    stillImages.set(key, known)
+    return known
+  }
+  // Like the canvas element's own size: a fractional pixel count is cut off.
+  const pixelWidth = Math.floor(width * ratio)
+  const pixelHeight = Math.floor(height * ratio)
+  if (pixelWidth <= 0 || pixelHeight <= 0) return null
+  let uri: string | null = null
+  try {
+    const surface = Skia.Surface.Make(pixelWidth, pixelHeight)
+    if (surface === null) return null
+    try {
+      const canvas = surface.getCanvas()
+      canvas.save()
+      canvas.scale(ratio, ratio)
+      drawStill(canvas, ready)
+      canvas.restore()
+      surface.flush()
+      const image = surface.makeImageSnapshot()
+      try {
+        uri = `data:image/png;base64,${image.encodeToBase64()}`
+      } finally {
+        image.dispose()
+      }
+    } finally {
+      surface.dispose()
+    }
+  } catch {
+    return null
+  }
+  stillImages.set(key, uri)
+  if (stillImages.size > STILL_IMAGES_MAX) {
+    const oldest = stillImages.keys().next().value
+    if (oldest !== undefined) stillImages.delete(oldest)
+  }
+  return uri
+}
+
+/**
+ * Web: the picture of still sprites as an RN Image (F7), drawn once per key and cached, so a list of rows opens no
+ * WebGL context. Empty until every sheet has loaded, then drawn; it falls back to the canvas when it cannot draw.
+ */
+function StillSpriteImage(props: SpriteCanvasProps) {
+  const { width, height, sprites, children } = props
+  const cacheVersion = useSheetImages(sprites.flatMap((sprite) => [sprite.sheet, sprite.head]))
+  const { ready, missing } = useMemo(() => readySprites(sprites), [sprites, cacheVersion])
+  const ratio = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1
+  const loading = ready.length + missing.length < sprites.length
+  const uri = useMemo(
+    () => (loading || ready.length === 0 ? null : stillImageUri(stillKey(width, height, ratio, sprites), width, height, ratio, ready)),
+    [loading, ready, width, height, ratio, sprites]
+  )
+  if (!loading && ready.length > 0 && uri === null) return <StillSpriteCanvas {...props} />
+  return (
+    <View style={{ width, height }}>
+      {uri === null ? null : <Image source={{ uri, width, height }} style={{ width, height }} accessibilityIgnoresInvertColors />}
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Placeholders missing={missing} />
+        {children}
+      </View>
+    </View>
+  )
 }
 
 /** The picture of still sprites, recorded once: no clock, no worklet. */
@@ -278,28 +390,7 @@ function StillSpriteCanvas({ width, height, sprites, children }: SpriteCanvasPro
   const cacheVersion = useSheetImages(sprites.flatMap((sprite) => [sprite.sheet, sprite.head]))
   const wrapper = useSrgbBuffer()
   const { ready, missing } = useMemo(() => readySprites(sprites), [sprites, cacheVersion])
-  const picture = useMemo(
-    () =>
-      createPicture((canvas) => {
-        for (const sprite of ready) {
-          const ops = sprite.frames[Math.max(0, sprite.frozenFrame)]
-          if (ops === undefined) continue
-          canvas.save()
-          canvas.translate(Math.round(sprite.x), Math.round(sprite.y))
-          canvas.scale(sprite.scale, sprite.scale)
-          for (const op of ops) {
-            canvas.save()
-            canvas.translate(op.x, op.y)
-            if (op.rotationDeg !== 0) canvas.rotate(op.rotationDeg, 0, 0)
-            canvas.scale(op.scaleX, op.scaleY)
-            canvas.drawImageRectOptions(op.image, op.src, op.dst, FilterMode.Nearest, MipmapMode.None, op.paint)
-            canvas.restore()
-          }
-          canvas.restore()
-        }
-      }),
-    [ready]
-  )
+  const picture = useMemo(() => createPicture((canvas) => drawStill(canvas, ready)), [ready])
   return (
     <View ref={wrapper} style={{ width, height }}>
       <Canvas style={{ width, height }}>
