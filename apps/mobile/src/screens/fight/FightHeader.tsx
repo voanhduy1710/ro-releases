@@ -23,7 +23,7 @@ export function FightHeader({ party }: { party: Party }) {
     const action = townAction(store.state, store.data, party.id)
     return action.kind === 'none' ? action.reason : ''
   })
-  const reasons = [townReason === '' ? '' : `Town: ${townReason}`, newProblem === null ? '' : `New character: ${newProblem}`].filter((one) => one !== '').join(' · ')
+  const reasons = [townReason === '' ? '' : `Town: ${townReason}`, newProblem === null ? '' : `New character: ${newProblem}`].filter((one) => one !== '').join(' Â· ')
   const at = ids.indexOf(party.id)
   const watch = (offset: number): void => {
     const next = ids[at + offset]

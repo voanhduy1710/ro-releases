@@ -20,7 +20,8 @@ const names: LogNames = {
 export function FeedLog({ partyId }: { partyId?: PartyId | null }) {
   const feed = useFeed()
   const data = useGame((store) => store.data)
-  const clockMs = useGame((store) => store.state.clockMs)
+  // Read, not subscribed: the log draws again when the feed changes, and a whole-minute time needs nothing more.
+  const clockMs = gameStore.getState().state.clockMs
   const lines = useMemo(() => {
     // The running encounter names monsters whose start is not in the feed (after a reload).
     const encounter = partyId == null ? null : gameStore.getState().state.parties[partyId]?.encounter
