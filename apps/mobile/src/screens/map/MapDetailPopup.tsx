@@ -1,13 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { View } from 'react-native'
-import { dispatch, gameStore } from '../../store/use-game.ts'
-import { sendLosesFight } from '../party/party-rows.ts'
-import { useSendConfirm } from '../party/SendConfirm.tsx'
 import { Popup } from '../../ui/Popup.tsx'
 import { Scroller } from '../../ui/Scroller.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { colors } from '../../ui/theme.ts'
 import { ElementChip } from './ElementChip.tsx'
+import { useGoHere } from './use-go-here.tsx'
 import { mapDetails } from './map-details.ts'
 import { difficultyText, tripText, type MapRow } from './map-rows.ts'
 import type { GameData } from '@ro-idle/game-core'
@@ -24,27 +22,19 @@ interface Props {
 
 /** Everything about one map: the way there, the nearest town, each monster's facts, and the Go here button. */
 export function MapDetailPopup({ row, data, partyId, current, townName, onClose }: Props) {
-  const [problem, setProblem] = useState<string | null>(null)
   const details = useMemo(() => (row === null ? null : mapDetails(data, row.map)), [row, data])
+  const goHere = useGoHere()
+  const problem = goHere.error
   const close = () => {
-    setProblem(null)
+    goHere.clear()
     onClose()
   }
-  const confirm = useSendConfirm()
-  const send = () => {
-    if (row === null) return
-    const error = dispatch({ kind: 'setPartyMap', partyId, map: row.map })
-    if (error === null) close()
-    else setProblem(error.message)
-  }
   const go = () => {
-    if (row === null) return
-    const party = gameStore.getState().state.parties[partyId]
-    confirm.ask(`Sending ${party?.name ?? partyId} to ${row.name}`, sendLosesFight(party, row.map), send)
+    if (row !== null) goHere.go(partyId, row.map, row.name, close)
   }
   return (
     <>
-      {confirm.popup}
+      {goHere.popup}
       <Popup
         visible={row !== null}
         title={row?.name ?? ''}

@@ -1,0 +1,65 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Command } from '@ro-idle/game-core'
+import type { StoreApi } from 'zustand/vanilla'
+import type { GameStore } from '../../store/game-store.ts'
+
+const runtime = vi.hoisted(() => ({ store: null as StoreApi<GameStore> | null, commands: [] as Command[] }))
+vi.mock('../../store/use-game.ts', async () => {
+  const { useStore } = await import('zustand')
+  const useGame = <T,>(selector: (store: GameStore) => T): T => useStore(runtime.store!, selector)
+  return {
+    gameStore: { getState: () => runtime.store!.getState() },
+    useGame,
+    dispatch: (command: Command) => {
+      runtime.commands.push(command)
+      return runtime.store!.getState().dispatch(command)
+    }
+  }
+})
+vi.mock('../../data/asset-index.ts', () => ({
+  assetIndex: { uiPiece: () => null, mapDisplayName: (map: string) => map }
+}))
+
+import { getGameData } from '../../data/game-data.ts'
+import { createGameStore } from '../../store/game-store.ts'
+import { useGoHere } from './use-go-here.tsx'
+
+const data = getGameData()
+const state = () => runtime.store!.getState().state
+
+function Harness() {
+  const { go, popup, error } = useGoHere()
+  return (
+    <>
+      <button data-testid="go" onClick={() => go('p1', 'pay_fild03', 'Payon Field 3')} />
+      {error === null ? null : <span>{error}</span>}
+      {popup}
+    </>
+  )
+}
+
+beforeEach(() => {
+  runtime.store = createGameStore(data, 7)
+  runtime.commands.length = 0
+  expect(runtime.store.getState().dispatch({ kind: 'createCharacter', name: 'Ann', gender: 'Female', hair: { style: 1, color: 0 } })).toBeNull()
+  const before = state()
+  runtime.store.setState({ state: { ...before, parties: { ...before.parties, p1: { ...before.parties.p1!, location: 'new_1-3', targetMap: 'new_1-3', activity: { kind: 'idle' } } } } })
+})
+afterEach(cleanup)
+
+describe('useGoHere', () => {
+  it('warns on the training ground; Cancel changes nothing, Leave sends the party', () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByTestId('go'))
+    expect(screen.getByText('Leave the training ground?')).toBeTruthy()
+    expect(screen.getByText(/You cannot come back to the training ground\./)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(runtime.commands.some((c) => c.kind === 'setPartyMap')).toBe(false)
+    expect(state().parties.p1!.targetMap).toBe('new_1-3')
+    fireEvent.click(screen.getByTestId('go'))
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Leave' })))
+    expect(state().parties.p1!.targetMap).toBe('pay_fild03')
+  })
+})
