@@ -22,7 +22,7 @@ import { ItemPopup } from './ItemPopup.tsx'
 import { PieceDetail } from './PieceDetail.tsx'
 import { SellManyBar } from './SellManyBar.tsx'
 import { ROW_HEIGHT, StorageRowItem } from './StorageRowItem.tsx'
-import { FILTERS, jobNeeds, needText, matchesFilter, presenceOf, priceLevels, queryOf, recentItemIds, rowByKey, rowsOf, shopRows, wornPieceIds, type StorageFilter, type StorageRow, type StorageSort } from './storage-rows.ts'
+import { FILTERS, jobGoalSignature, jobNeeds, needText, matchesFilter, presenceOf, priceLevels, queryOf, recentItemIds, rowByKey, rowsOf, shopRows, wornPieceIds, type StorageFilter, type StorageRow, type StorageSort } from './storage-rows.ts'
 import { useThrottled } from './throttle.ts'
 
 const data = getGameData()
@@ -194,8 +194,10 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
     return groups
   }, [results])
   // Once per list, not per row: re-read when the characters or the shared storage change.
-  const charactersNow = useGame((store) => (focused ? store.state.characters : null))
-  const needs = useMemo(() => jobNeeds(gameStore.getState().state, data), [charactersNow, storage])
+  // Goals only change on a tap, so the memo follows a small signature (not the characters, which change every tick).
+  const goalsNow = useGame((store) => (focused ? jobGoalSignature(store.state) : ''))
+  const goals = useThrottled(goalsNow, STORAGE_REFRESH_MS, focused)
+  const needs = useMemo(() => jobNeeds(gameStore.getState().state, data), [goals, storage, worn])
   const lines: Line[] = useMemo(
     () => {
       const needOf = (itemId: number): string | undefined => {

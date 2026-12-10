@@ -244,7 +244,7 @@ describe('jobNeeds', () => {
   }
   it('lists the items a job goal still lacks with the amount missing', () => {
     const needs = jobNeeds(withGoals({ c1: 'Archer' }, { [BARREN_TRUNK]: 6 }), data)
-    expect(needs.get(BARREN_TRUNK)).toEqual({ job: 'Archer', missing: 7 })
+    expect(needs.get(BARREN_TRUNK)).toEqual({ job: 'Archer', count: 1, missing: 7 })
     expect(needText(needs.get(BARREN_TRUNK)!)).toBe('Archer needs 7')
   })
   it('is empty with no job goal, and omits items already held', () => {
@@ -252,9 +252,9 @@ describe('jobNeeds', () => {
     expect(jobNeeds(withGoals({ c1: 'Archer' }, { [BARREN_TRUNK]: 13 }), data).size).toBe(0)
   })
   it('keeps the larger shortfall when several jobs need one item', () => {
-    const state = withGoals({ c1: 'Archer', c2: 'Swordman' }, { [BARREN_TRUNK]: 0 })
-    const needs = jobNeeds(state, data)
-    for (const [, need] of needs) expect(need.missing).toBeGreaterThan(0)
-    expect(needText({ job: '2 jobs', missing: 35 })).toBe('2 jobs need 35')
+    const JELLOPY = 909 // Swordman asks 20, Mage asks 3
+    const needs = jobNeeds(withGoals({ c1: 'Swordman', c2: 'Mage' }, {}), data)
+    expect(needs.get(JELLOPY)).toEqual({ job: '2 jobs', count: 2, missing: 20 })
+    expect(needText({ job: '2 jobs', count: 2, missing: 35 })).toBe('2 jobs need 35')
   })
 })

@@ -330,6 +330,8 @@ export function recentItemIds(feed: readonly FeedEntry[]): number[] {
 export interface JobNeed {
   /** The job name when one job needs it, else "2 jobs" (the count). */
   job: string
+  /** How many jobs ask for the item. */
+  count: number
   missing: number
 }
 
@@ -356,11 +358,21 @@ export function jobNeeds(state: GameState, data: GameData): Map<number, JobNeed>
     }
   }
   const needs = new Map<number, JobNeed>()
-  for (const [itemId, { jobs, missing }] of found) needs.set(itemId, { job: jobs.size === 1 ? [...jobs][0]! : `${jobs.size} jobs`, missing })
+  for (const [itemId, { jobs, missing }] of found) needs.set(itemId, { job: jobs.size === 1 ? [...jobs][0]! : `${jobs.size} jobs`, count: jobs.size, missing })
   return needs
 }
 
 /** "Swordman needs 20", or "2 jobs need 35". */
 export function needText(need: JobNeed): string {
-  return `${need.job} ${need.job.endsWith('jobs') ? 'need' : 'needs'} ${need.missing.toLocaleString('en-US')}`
+  return `${need.job} ${need.count > 1 ? 'need' : 'needs'} ${need.missing.toLocaleString('en-US')}`
+}
+
+/**
+ * Everything `jobNeeds` reads from the characters, as one short string: who aims at which job from which job (and
+ * whether a change is running). Levels, skill points and exp do not change an item line, so a combat tick leaves it as it was.
+ */
+export function jobGoalSignature(state: GameState): string {
+  return Object.values(state.characters)
+    .map((character) => `${character.id}:${character.job}:${character.jobGoal ?? ''}:${(character.jobChange ?? null) === null ? 0 : 1}`)
+    .join('|')
 }

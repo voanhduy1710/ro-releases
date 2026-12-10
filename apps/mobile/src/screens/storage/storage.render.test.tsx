@@ -324,5 +324,24 @@ describe('Job hand-in items (Task 5.2)', () => {
     render(<StorageScreen />)
     expect(screen.queryAllByText(/needs/)).toHaveLength(0)
   })
+  it('a characters-only change (exp, hp) does not redo the rows, a job goal change does', () => {
+    vi.useFakeTimers()
+    const store = runtime.store!
+    store.getState().dispatch({ kind: 'debugGiveItem', itemId: 1068, amount: 6 })
+    const patch = (change: Record<string, unknown>) =>
+      act(() => store.setState((now) => ({ state: { ...now.state, characters: { ...now.state.characters, c1: { ...now.state.characters.c1!, ...change } } } })))
+    let commits = 0
+    render(<Profiler id="s" onRender={() => { commits++ }}><StorageScreen /></Profiler>)
+    expect(screen.queryAllByText(/Archer needs/)).toHaveLength(0)
+    const before = commits
+    patch({ exp: 5 })
+    act(() => void vi.advanceTimersByTime(5000))
+    patch({ exp: 9, hp: 1 })
+    act(() => void vi.advanceTimersByTime(5000))
+    expect(commits).toBe(before)
+    patch({ jobGoal: 'Archer' })
+    act(() => void vi.advanceTimersByTime(5000))
+    expect(screen.getAllByText(/Archer needs 7/)).toHaveLength(1)
+  })
 
 })
