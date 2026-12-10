@@ -23,6 +23,7 @@ vi.mock('../../data/asset-index.ts', () => ({
 }))
 // The panel's own words ("Fighting Poring", "Resting") change with the fight; it redraws by itself for those. This
 // test counts the list around it.
+vi.mock('../../render/SpriteCanvas.tsx', () => ({ SpriteCanvas: () => null, spriteNowMs: () => 0 }))
 vi.mock('./PartyPanel.tsx', () => ({ PartyPanel: () => null }))
 
 import { getGameData } from '../../data/game-data.ts'
