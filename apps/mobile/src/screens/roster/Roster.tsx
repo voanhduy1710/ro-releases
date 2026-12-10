@@ -1,6 +1,6 @@
 import { creationProblem, tuning } from '@ro-idle/game-core'
 import { useRouter } from 'expo-router'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { getGameData } from '../../data/game-data.ts'
 import { gameStore, useGame } from '../../store/use-game.ts'
@@ -9,7 +9,7 @@ import { Popup } from '../../ui/Popup.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { TextField } from '../../ui/TextField.tsx'
 import { Window } from '../../ui/Window.tsx'
-import { colors, minTouch, spacing } from '../../ui/theme.ts'
+import { colors, minTouch, radius, spacing } from '../../ui/theme.ts'
 import { lossText, partiesFightRisk, partyIds } from '../party/party-rows.ts'
 import { useMoveConfirm } from '../party/MoveConfirm.tsx'
 import { NoteLine, useSend } from '../party/use-send.tsx'
@@ -217,6 +217,11 @@ function CharacterSheet({ characterId, onClose }: { characterId: string; onClose
   )
 }
 
+/** The roster's own RO window, or no frame at all inside a sheet that already has a title. */
+function Frame({ title, children }: { title: string | null; children: ReactNode }) {
+  return title === null ? <View>{children}</View> : <Window title={title}>{children}</Window>
+}
+
 interface RosterProps {
   /** Character cells pick the character (the Character tab's switcher); their "⋯" opens the character's page. */
   onPick?: (id: string) => void
@@ -246,9 +251,10 @@ export function Roster({ onPick, currentId, onLeave }: RosterProps = {}) {
   const used = cells.filter((cell) => cell.kind === 'character').length
   const slots = cells.filter((cell) => cell.kind !== 'locked').length
   return (
-    <Window title={`Roster · ${used} / ${slots} slots`}>
-      <Text kind="small" tone="muted" style={{ marginBottom: 6 }}>
-        Zeny: {priceText(zeny)}
+    // In the switcher's sheet the sheet's title names it: the count is a small line, not a second window title.
+    <Frame title={onPick === undefined ? `Roster · ${used} / ${slots} slots` : null}>
+      <Text kind="small" tone="muted" style={styles.count} testID="roster-count">
+        {onPick === undefined ? `Zeny: ${priceText(zeny)}` : `${used} / ${slots} slots used · Zeny: ${priceText(zeny)}`}
       </Text>
       <View style={styles.grid}>
         {cells.map((cell) => (
@@ -263,7 +269,7 @@ export function Roster({ onPick, currentId, onLeave }: RosterProps = {}) {
             onPick={onPick}
             onCreate={() => {
               onLeave?.()
-              router.push('/create')
+              router.push(onPick === undefined ? '/create' : '/create?from=character')
             }}
             onBuy={() => setBuying(true)}
           />
@@ -292,20 +298,22 @@ export function Roster({ onPick, currentId, onLeave }: RosterProps = {}) {
         </Text>
       </Popup>
       {openId !== null ? <CharacterSheet characterId={openId} onClose={() => setOpenId(null)} /> : null}
-    </Window>
+    </Frame>
   )
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  cell: { width: '31%', flexGrow: 1, minHeight: 72, padding: 6, borderRadius: 8, borderWidth: 1, justifyContent: 'center', gap: 1 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  cell: { width: '31%', flexGrow: 1, minHeight: 72, padding: spacing.md, borderRadius: radius.card, borderWidth: 1, justifyContent: 'center', gap: spacing.xs },
   used: { borderColor: colors.panelBorder, backgroundColor: colors.panel },
   open: { borderColor: colors.accent, borderStyle: 'dashed', backgroundColor: colors.buttonFlat, alignItems: 'center' },
   blocked: { opacity: 0.6 },
   locked: { borderColor: colors.line, backgroundColor: colors.placeholder, alignItems: 'center' },
   half: { width: '48%' },
-  pickCell: { padding: 0, flexDirection: 'row', alignItems: 'stretch' },
+  // A 2 dp border on every pick tile, so the chosen one's colour change moves nothing.
+  pickCell: { padding: 0, flexDirection: 'row', alignItems: 'stretch', gap: spacing.md, borderWidth: 2 },
   pickArea: { flex: 1, minWidth: 0, minHeight: 72, padding: spacing.sm, justifyContent: 'center' },
   manage: { width: minTouch, minHeight: minTouch, alignItems: 'center', justifyContent: 'center' },
-  current: { borderColor: colors.chipSelected, borderWidth: 2 }
+  current: { borderColor: colors.chipSelected },
+  count: { marginBottom: spacing.md }
 })

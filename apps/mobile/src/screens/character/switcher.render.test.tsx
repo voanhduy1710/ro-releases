@@ -125,6 +125,9 @@ describe('Character switcher (Task 4.1)', () => {
     dispatchRosterFixture(runtime.store!, make('Bob'))
     render(<CharacterScreen />)
     fireEvent.click(screen.getByRole('button', { name: 'Switch' }))
+    // The sheet repeats no "Roster · n / m slots" window title; the count is a small line.
+    expect(screen.queryByText(/^Roster · /)).toBeNull()
+    expect(screen.getByTestId('roster-count').textContent).toContain('2 / 12 slots used')
     const tiles = screen.getAllByTestId('roster-open')
     expect(tiles.length).toBeGreaterThan(0)
     expect(tiles[0]!.textContent).toBe('+ NewNeeds base Lv 30')
@@ -135,7 +138,8 @@ describe('Character switcher (Task 4.1)', () => {
     const grown = state()
     act(() => runtime.store!.getState().replaceState({ ...grown, characters: { ...grown.characters, c1: { ...grown.characters.c1!, baseLevel: 30 } } }))
     fireEvent.click(screen.getAllByTestId('roster-open')[0]!)
-    expect(runtime.routes).toEqual(['/create'])
+    // It says where it came from, so the new character opens on the Character tab afterwards.
+    expect(runtime.routes).toEqual(['/create?from=character'])
     expect(screen.queryByTestId('switch-sheet-panel')).toBeNull()
   })
 

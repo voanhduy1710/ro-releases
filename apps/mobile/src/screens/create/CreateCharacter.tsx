@@ -58,9 +58,10 @@ function ArrowButton({ art, label, onPress, testID }: { art: string; label: stri
  * table; the name. Under it the gender and hair style grid. Starting stats are allocated by hand, with no build
  * plan at creation (owner 2026-12-01). Triangular stat labels raise a stat; minus refunds it and Reset starts over.
  * "Create" sends the engine's command; the screen decides nothing about the rules. With no character yet there
- * Cancel is offered for an existing roster; an empty roster can open Save / Settings to recover a backup.
+ * Cancel is offered for an existing roster; an empty roster can open Save / Settings to recover a backup. `from`
+ * (the route's `from` param) is where creation was opened; `character` returns to the Character tab on the new one.
  */
-export function CreateCharacter() {
+export function CreateCharacter({ from }: { from?: string | undefined } = {}) {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const hasCharacter = useGame((store) => Object.keys(store.state.characters).length > 0)
@@ -98,7 +99,7 @@ export function CreateCharacter() {
   const create = (): void => {
     setTouched(true)
     if (problem !== null || statProblem !== null || locked !== null) return
-    const outcome = submitCharacter(gameStore, name, gender, style, color, start.stats)
+    const outcome = submitCharacter(gameStore, name, gender, style, color, start.stats, from)
     if (outcome.ok) router.replace(outcome.route)
     else setRefusal({ place: refusalPlace(outcome.error), text: outcome.error.message })
   }

@@ -8,7 +8,7 @@ import { Scroller } from '../../ui/Scroller.tsx'
 import { SegmentedTabs } from '../../ui/SegmentedTabs.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { Window } from '../../ui/Window.tsx'
-import { colors } from '../../ui/theme.ts'
+import { colors, spacing } from '../../ui/theme.ts'
 import { CharacterSwitcher } from './CharacterSwitcher.tsx'
 import { CompanionsTab } from './CompanionsTab.tsx'
 import { EquipmentTab } from './EquipmentTab.tsx'
@@ -79,9 +79,9 @@ function CharacterScreenBody({ askedTab, askedId, askedAt }: { askedTab: string 
 
   return (
     <LookScope surface="lists">
-      <View style={[styles.screen, { backgroundColor: colors.screen.b, paddingTop: insets.top + 6 }]}>
+      <View style={[styles.screen, { backgroundColor: colors.screen.b, paddingTop: insets.top + spacing.md }]}>
         {id === null ? (
-          <View style={{ padding: 8 }}>
+          <View style={{ padding: spacing.md }}>
             <Window title="No character yet">
               <Text kind="body">Create a character on the Fight tab and it will show up here.</Text>
             </Window>
@@ -89,10 +89,10 @@ function CharacterScreenBody({ askedTab, askedId, askedAt }: { askedTab: string 
         ) : (
           <>
             <CharacterSwitcher characterId={id} onPick={setChosen} />
-            <View style={{ paddingHorizontal: 4 }}>
+            <View style={{ paddingHorizontal: spacing.sm }}>
               <CharacterTabs characterId={id} activeKey={tab} onSelect={setTab} />
             </View>
-            <View style={{ paddingHorizontal: 8 }}>
+            <View style={{ paddingHorizontal: spacing.md }}>
               <NoticeLine />
             </View>
             <Scroller contentStyle={styles.content}>
@@ -144,5 +144,5 @@ function TabBody({ tab, characterId, slot, onOpenSlot }: { tab: TabKey; characte
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: 4, paddingBottom: 16 }
+  content: { padding: spacing.sm, paddingBottom: spacing.xl }
 })

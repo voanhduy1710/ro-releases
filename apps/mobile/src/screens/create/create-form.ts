@@ -139,8 +139,12 @@ export function refusalPlace(error: CommandError): 'name' | 'form' {
   return error.kind === 'invalidInput' && error.field === 'name' ? 'name' : 'form'
 }
 
-/** The stage 3 plan opens Fight after creation. The Party tab chooses a farming map. */
-export function routeAfterCreate(_targetMap: string | null): '/fight' {
+/**
+ * The stage 3 plan opens Fight after creation. The Party tab chooses a farming map. Task 4.1: creation started from
+ * the Character tab's switcher goes back there on the new character; `at` is the route's fresh nonce.
+ */
+export function routeAfterCreate(_targetMap: string | null, opened: { from?: string | undefined; characterId?: string; at?: string } = {}): string {
+  if (opened.from === 'character' && opened.characterId !== undefined) return `/character?id=${opened.characterId}&at=${opened.at ?? ''}`
   return '/fight'
 }
 

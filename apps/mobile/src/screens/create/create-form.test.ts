@@ -144,6 +144,12 @@ describe('command and routes', () => {
   it('opens Fight after creation, including before a map is chosen', () => {
     expect(routeAfterCreate(null)).toBe('/fight')
     expect(routeAfterCreate('prt_fild08')).toBe('/fight')
+    expect(routeAfterCreate('prt_fild08', { characterId: 'c2', at: '5' })).toBe('/fight')
+    expect(routeAfterCreate('prt_fild08', { from: 'party', characterId: 'c2', at: '5' })).toBe('/fight')
+  })
+  it('opens the new character on the Character tab when creation began from its switcher (Task 4.1)', () => {
+    expect(routeAfterCreate('prt_fild08', { from: 'character', characterId: 'c2', at: '5' })).toBe('/character?id=c2&at=5')
+    expect(routeAfterCreate(null, { from: 'character', characterId: 'c7', at: '9' })).toBe('/character?id=c7&at=9')
   })
   it('knows when the slots are used', () => {
     expect(slotsFull(11, 12)).toBe(false)
@@ -171,6 +177,15 @@ describe('submitCharacter on the real engine', () => {
     store.getState().dispatch({ kind: 'debugSetLevel', characterId: 'c1', baseLevel: 30, jobLevel: 1 })
     submitCharacter(store, 'Two', 'Male', 2)
     expect(store.getState().watchPartyId).toBe('p2')
+  })
+
+  it('from the Character switcher points at the new character on the Character tab, with a fresh nonce', () => {
+    const store = createGameStore(data, 1)
+    submitCharacter(store, 'One', 'Male', 1)
+    store.getState().dispatch({ kind: 'setDebug', on: true })
+    store.getState().dispatch({ kind: 'debugSetLevel', characterId: 'c1', baseLevel: 30, jobLevel: 1 })
+    const outcome = submitCharacter(store, 'Two', 'Male', 2, undefined, undefined, 'character')
+    expect(outcome.ok && outcome.route).toMatch(/^\/character\?id=c2&at=\d+$/)
   })
 
   it('hands back the engine\'s refusal of an empty name and of a 24-letter name, and changes nothing', () => {
