@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AWAY_MIN_MS, awayText, durationText, makeUpGap } from './away.ts'
+import { createGameLoop } from './game-loop.ts'
 import type { AwayReport } from './game-store.ts'
 
 /** The pieces `makeUpGap` works with, noting what it does; every engine call costs `costMs` on a fake clock. */
@@ -52,8 +53,83 @@ describe('makeUpGap', () => {
 
   it('covers all of a long gap however much work it takes', async () => {
     const r = rig(1_000)
-    await makeUpGap(33_000_000, r.deps)
-    expect(r.reports.at(-1)).toEqual({ awayMs: 33_000_000, coveredMs: 33_000_000, done: true })
+    // 550 slices take 550 s of work, made up too (in 10 slices, whose 10 s are left for the next frame).
+    expect(await makeUpGap(33_000_000, r.deps)).toBe(550_000)
+    expect(r.reports.at(-1)).toEqual({ awayMs: 33_550_000, coveredMs: 33_550_000, done: true })
+  })
+})
+
+describe('a catch-up that takes 30 s or more of real time', () => {
+  it('makes up the time it took as well, in the same notice and summary', async () => {
+    // 60 slices of a second each: the catch-up of an hour takes a minute, which is made up in one more slice.
+    const r = rig(1_000)
+    const deps = { ...r.deps, beginSummary: () => void r.log.push('beginSummary') }
+    const alsoPlayed = await makeUpGap(3_600_000, deps)
+    expect(alsoPlayed).toBe(60_000)
+    expect(r.log.filter((line) => line === 'beginSummary')).toHaveLength(1)
+    // The original gap is sliced exactly as before; the extra minute comes after it.
+    expect(r.log.slice(1, 61).every((line) => line === 'skip 60000')).toBe(true)
+    expect(r.log.slice(61)).toEqual(['skip 60000', 'clearFeed'])
+    expect(r.reports.at(-1)).toEqual({ awayMs: 3_660_000, coveredMs: 3_660_000, done: true })
+    const covered = r.reports.map((report) => report?.coveredMs ?? 0)
+    expect(covered.every((done, i) => i === 0 || done >= covered[i - 1]!)).toBe(true)
+  })
+
+  it('leaves less than 30 s for the next frame: the notice is kept and the game carries on with a short step', async () => {
+    // One clock for everything (the wall clock and the work clock), moved by the test and by the work.
+    let clock = 0
+    const log: string[] = []
+    const reports: (AwayReport | null)[] = []
+    let summaries = 0
+    let frame: (() => void) | null = null
+    let gapDone: Promise<unknown> = Promise.resolve()
+    const away = {
+      step: (ms: number) => void log.push(`step ${ms}`),
+      skip: (ms: number) => {
+        log.push(`skip ${ms}`)
+        clock += 1_000
+      },
+      beginSummary: () => void (summaries += 1),
+      clearFeed: () => undefined,
+      setAway: (report: AwayReport | null) => void reports.push(report),
+      nowMs: () => clock,
+      pause: async () => undefined
+    }
+    const loop = createGameLoop({
+      nowMs: () => clock,
+      requestFrame: (callback) => {
+        frame = callback
+        return 1
+      },
+      cancelFrame: () => void (frame = null),
+      step: (ms) => void log.push(`frame ${ms}`),
+      makeUpGap: (gapMs) => {
+        const done = makeUpGap(gapMs, away)
+        gapDone = done
+        return done
+      }
+    })
+    const runFrame = async (afterMs: number): Promise<void> => {
+      clock += afterMs
+      const callback = frame
+      frame = null
+      callback?.()
+      await gapDone
+      await Promise.resolve()
+    }
+    loop.start()
+    await runFrame(3_600_000)
+    // The hour took 60 s to work out, and that minute took 1 s more: a second is left for the next frame.
+    expect(reports.at(-1)).toEqual({ awayMs: 3_660_000, coveredMs: 3_660_000, done: true })
+    const reportsBefore = reports.length
+    log.length = 0
+    await runFrame(16)
+    expect(log).toEqual(['step 1016'])
+    await runFrame(16)
+    expect(log).toEqual(['step 1016', 'frame 16'])
+    expect(summaries).toBe(1)
+    expect(reports.length).toBe(reportsBefore)
+    expect(loop.owesTime()).toBe(false)
   })
 })
 

@@ -1,4 +1,5 @@
 import { runCatchUp, type CatchUpDeps } from './catch-up.ts'
+import { elapsedSince } from './elapsed.ts'
 import type { AwayReport } from './game-store.ts'
 
 /**
@@ -18,18 +19,36 @@ export interface AwayDeps extends CatchUpDeps {
 
 /**
  * Makes up a gap the frame loop will not play as one frame. Returns when the game is up to date and frames may go on.
+ *
+ * A long catch-up takes real time itself. That time is made up here too, in further rounds, until what is left is
+ * shorter than `AWAY_MIN_MS`: the next frame then plays the rest as a short gap, and the notice and the summary of
+ * this time away stay as they are (with the extra time counted in both). Returns the real time after `gapMs` that
+ * was made up this way, which the frame loop must not play again (0 for a short gap).
  */
-export async function makeUpGap(gapMs: number, deps: AwayDeps): Promise<void> {
+export async function makeUpGap(gapMs: number, deps: AwayDeps): Promise<number> {
   if (gapMs < AWAY_MIN_MS) {
     deps.step(gapMs)
-    return
+    return 0
   }
+  const startedAt = deps.nowMs()
   deps.beginSummary?.()
   deps.setAway({ awayMs: gapMs, coveredMs: 0, done: false })
-  const { coveredMs } = await runCatchUp(gapMs, (doneMs) => deps.setAway({ awayMs: gapMs, coveredMs: doneMs, done: false }), deps)
+  let { coveredMs } = await runCatchUp(gapMs, (doneMs) => deps.setAway({ awayMs: gapMs, coveredMs: doneMs, done: false }), deps)
+  // The real time this catch-up has taken, and how much of it has been made up.
+  let extraMs = 0
+  for (;;) {
+    const owedMs = Math.floor(elapsedSince(startedAt, deps.nowMs())) - extraMs
+    if (owedMs < AWAY_MIN_MS) break
+    const awayMs = gapMs + extraMs + owedMs
+    const before = coveredMs
+    const round = await runCatchUp(owedMs, (doneMs) => deps.setAway({ awayMs, coveredMs: before + doneMs, done: false }), deps)
+    coveredMs += round.coveredMs
+    extraMs += owedMs
+  }
   // The events in the feed are from before the gap; nothing connects them to what the state shows now.
   deps.clearFeed()
-  deps.setAway({ awayMs: gapMs, coveredMs, done: true })
+  deps.setAway({ awayMs: gapMs + extraMs, coveredMs, done: true })
+  return extraMs
 }
 
 /** A length of time as the notice shows it: `45 s`, `12 min`, `9 h 10 min`, `3 d 02 h`. */

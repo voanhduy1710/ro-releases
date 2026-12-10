@@ -8,8 +8,11 @@ export interface LoopDeps {
   cancelFrame(handle: number): void
   /** Plays one frame's worth of real time. */
   step(realDtMs: number): void
-  /** Makes up a gap too long for one frame. Frames wait until the promise settles. */
-  makeUpGap(gapMs: number): Promise<void>
+  /**
+   * Makes up a gap too long for one frame. Frames wait until the promise settles. It may resolve to the real time
+   * after the gap it also made up (the time the catch-up itself took): the next frame does not play that again.
+   */
+  makeUpGap(gapMs: number): Promise<number | void>
 }
 
 export interface GameLoop {
@@ -44,7 +47,8 @@ export interface GameLoop {
  * The frame loop. Every frame hands the engine exactly the real time since the frame before, measured on the
  * wall clock: a slow frame gets a longer step, so no time is lost and none is counted twice, at any frame rate.
  * A gap above `FRAME_DT_MAX_MS` (a frozen frame, a hidden tab, the app in the background) goes to `makeUpGap`
- * and the frames wait for it; the time that takes is measured too and played afterwards.
+ * and the frames wait for it; the time that takes is measured too and played afterwards (or made up by
+ * `makeUpGap` itself, when it says so).
  */
 export function createGameLoop(deps: LoopDeps): GameLoop {
   let running = false
@@ -77,7 +81,12 @@ export function createGameLoop(deps: LoopDeps): GameLoop {
       makingUp = false
       schedule()
     }
-    deps.makeUpGap(plan.gapMs).then(resume, resume)
+    deps.makeUpGap(plan.gapMs).then((alsoPlayedMs) => {
+      if (typeof alsoPlayedMs === 'number' && alsoPlayedMs > 0 && lastWallMs !== null) {
+        lastWallMs = Math.min(lastWallMs + alsoPlayedMs, deps.nowMs())
+      }
+      resume()
+    }, resume)
   }
 
   return {
