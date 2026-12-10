@@ -35,6 +35,8 @@ export function JobChangeCard({ character }: { character: Character }) {
   const [asking, setAsking] = useState<string | null>(null)
   // Another character on the same tab starts with no question open.
   useEffect(() => setAsking(null), [character.id])
+  const clearGoHere = goHere.clear
+  useEffect(() => clearGoHere(), [character.id])
   const state: JobChangeView = { account, characters }
   const job = data.job(character.job)
   const jobLine = `${character.name} · ${job?.displayName ?? character.job} · base level ${character.baseLevel} · job level ${character.jobLevel} / ${job?.maxJobLevel ?? '?'}`

@@ -62,4 +62,15 @@ describe('useGoHere', () => {
     act(() => fireEvent.click(screen.getByRole('button', { name: 'Leave' })))
     expect(state().parties.p1!.targetMap).toBe('pay_fild03')
   })
+
+  it('re-reads the party after the warning: a fight that started meanwhile asks the lost-fight confirm', () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByTestId('go'))
+    expect(screen.getByText('Leave the training ground?')).toBeTruthy()
+    const before = state()
+    act(() => runtime.store!.setState({ state: { ...before, parties: { ...before.parties, p1: { ...before.parties.p1!, encounter: { monsters: [] } as never } } } }))
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Leave' })))
+    expect(screen.getByText('Lose the fight?')).toBeTruthy()
+    expect(runtime.commands.some((c) => c.kind === 'setPartyMap')).toBe(false)
+  })
 })

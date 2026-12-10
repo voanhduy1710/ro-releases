@@ -67,7 +67,7 @@ describe('Town button', () => {
     render(<TownButton partyId="p1" />)
     const button = screen.getByTestId('town') as HTMLButtonElement
     expect(button.disabled).toBe(true)
-    // react-native-web draws no accessibilityHint; the reason itself is covered by townAction's tests.
+    expect(screen.getByText('On the way to prontera')).toBeTruthy()
   })
 
   it('opens the city list for a party in a town', () => {
@@ -75,5 +75,11 @@ describe('Town button', () => {
     render(<TownButton partyId="p1" />)
     fireEvent.click(screen.getByTestId('town'))
     expect(screen.getByTestId('city-list')).toBeTruthy()
+  })
+
+  it('shows the reason as text when the button is off', () => {
+    patchParty({ location: 'prontera', town: 'prontera', targetMap: null, activity: { kind: 'idle' }, members: [] })
+    render(<TownButton partyId="p1" />)
+    expect(screen.getByText('No members')).toBeTruthy()
   })
 })

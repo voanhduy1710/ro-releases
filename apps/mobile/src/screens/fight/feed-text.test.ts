@@ -99,8 +99,9 @@ describe('minutesText', () => {
 })
 
 describe('clockText', () => {
-  it('writes the local clock time as HH:MM', () => {
-    expect(clockText(new Date(2026, 11, 11, 13, 5, 42).getTime())).toBe('13:05')
-    expect(clockText(new Date(2026, 11, 11, 0, 7).getTime())).toBe('00:07')
+  it('writes the real local time the event happened as HH:MM', () => {
+    const now = new Date(2026, 11, 11, 13, 10).getTime()
+    expect(clockText(60_000, 300_000, now)).toBe('13:06')
+    expect(clockText(300_000, 300_000, new Date(2026, 11, 11, 0, 7).getTime())).toBe('00:07')
   })
 })

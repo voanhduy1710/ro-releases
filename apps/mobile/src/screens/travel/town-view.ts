@@ -14,7 +14,11 @@ export function townAction(state: GameState, data: GameData, partyId: PartyId): 
   if (party === undefined) return { kind: 'none', reason: 'No party' }
   if (party.members.length === 0) return { kind: 'none', reason: 'No members' }
   if (cityAccessProblem(data, party) === null) return { kind: 'cityList' }
-  const headingHome = party.targetMap === null && (isTown(data, party.location) || (party.activity.kind === 'travelling' && party.activity.to === 'town'))
-  if (headingHome) return { kind: 'none', reason: `Already in ${mapDisplayName(party.town)}` }
+  const travelling = party.activity.kind === 'travelling'
+  if (party.targetMap === null && travelling && party.activity.kind === 'travelling' && party.activity.to === 'town') {
+    return { kind: 'none', reason: `On the way to ${mapDisplayName(party.town)}` }
+  }
+  const home = party.targetMap === null && !travelling && (isTown(data, party.location) || party.location === party.town)
+  if (home) return { kind: 'none', reason: `Already in ${mapDisplayName(party.town)}` }
   return { kind: 'home', town: party.town }
 }

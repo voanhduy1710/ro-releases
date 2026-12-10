@@ -6,6 +6,7 @@ import { Button } from '../../ui/Button.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { NewCharacterButton } from '../create/NewCharacterButton.tsx'
 import { TownButton } from '../travel/TownButton.tsx'
+import { townAction } from '../travel/town-view.ts'
 import { partyIds } from '../party/party-rows.ts'
 
 /** The party ids in order, as one string so the header draws again only when parties come or go. */
@@ -18,7 +19,11 @@ function usePartyIds(): string[] {
 export function FightHeader({ party }: { party: Party }) {
   const ids = usePartyIds()
   const newProblem = useGame((store) => creationProblem(store.state))
-  const reasons = newProblem === null ? '' : `New character: ${newProblem}`
+  const townReason = useGame((store) => {
+    const action = townAction(store.state, store.data, party.id)
+    return action.kind === 'none' ? action.reason : ''
+  })
+  const reasons = [townReason === '' ? '' : `Town: ${townReason}`, newProblem === null ? '' : `New character: ${newProblem}`].filter((one) => one !== '').join(' · ')
   const at = ids.indexOf(party.id)
   const watch = (offset: number): void => {
     const next = ids[at + offset]
@@ -38,10 +43,10 @@ export function FightHeader({ party }: { party: Party }) {
         </Text>
       </View>
       <Button label="â€º" minWidth={44} disabled={at < 0 || at >= ids.length - 1} onPress={() => watch(1)} testID="party-next" />
-      <TownButton partyId={party.id} label="Town" />
+      <TownButton partyId={party.id} label="Town" showReason={false} />
       <NewCharacterButton label="+ New" minWidth={64} showReason={false} />
       </View>
-      {reasons === '' ? null : <Text kind="small" tone="onDark" style={{ paddingHorizontal: 6, paddingBottom: 4 }}>{reasons}</Text>}
+      {reasons === '' ? null : <Text kind="small" tone="onDark" numberOfLines={1} style={{ paddingHorizontal: 6, paddingBottom: 4 }}>{reasons}</Text>}
     </View>
   )
 }

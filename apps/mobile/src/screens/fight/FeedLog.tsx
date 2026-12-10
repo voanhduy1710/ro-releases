@@ -20,6 +20,7 @@ const names: LogNames = {
 export function FeedLog({ partyId }: { partyId?: PartyId | null }) {
   const feed = useFeed()
   const data = useGame((store) => store.data)
+  const clockMs = useGame((store) => store.state.clockMs)
   const lines = useMemo(() => {
     // The running encounter names monsters whose start is not in the feed (after a reload).
     const encounter = partyId == null ? null : gameStore.getState().state.parties[partyId]?.encounter
@@ -39,7 +40,7 @@ export function FeedLog({ partyId }: { partyId?: PartyId | null }) {
       {lines.map((line, at) => (
         <View key={line.seq} style={[styles.line, at < lines.length - 1 && styles.rule]}>
           <Text kind="small" tone="muted" style={styles.time}>
-            {clockText(line.atMs)}
+            {clockText(line.atMs, clockMs)}
           </Text>
           {line.itemId === undefined ? null : <ItemIcon itemId={line.itemId} name="" scale={1} />}
           <Text kind="label" tone={line.tone} numberOfLines={1} style={styles.text}>

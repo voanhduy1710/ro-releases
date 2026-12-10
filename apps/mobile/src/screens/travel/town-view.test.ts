@@ -36,11 +36,15 @@ describe('townAction', () => {
     const state = withParty(fresh(), { location: 'prt_fild08', targetMap: null, town: 'prontera', activity: { kind: 'travelling', route: ['prontera'], arriveAtMs: 1e9, to: 'town' } })
     const action = townAction(state, data, 'p1')
     expect(action.kind).toBe('none')
-    expect(action.kind === 'none' && action.reason).toContain('Already')
+    expect(action.kind === 'none' && action.reason).toBe('On the way to prontera')
   })
   it('sends a party on the training ground home', () => {
     const state = withParty(fresh(), { location: 'new_1-3', targetMap: 'new_1-3', activity: { kind: 'idle' } })
     expect(townAction(state, data, 'p1').kind).toBe('home')
+  })
+  it('does nothing for an idle party already at its home on the training ground', () => {
+    const state = withParty(fresh(), { location: 'new_1-1', town: 'new_1-1', targetMap: null, activity: { kind: 'idle' } })
+    expect(townAction(state, data, 'p1')).toEqual({ kind: 'none', reason: 'Already in new_1-1' })
   })
   it('does nothing for a party with no members', () => {
     const state = withParty(fresh(), { members: [] })

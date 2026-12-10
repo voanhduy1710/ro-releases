@@ -37,7 +37,11 @@ export function useGoHere(): {
       if (refusal === null) after?.()
       else setError(refusal.message)
     }
-    const proceed = (): void => confirm.ask(`Sending ${party?.name ?? partyId} to ${placeName}`, sendLosesFight(party, map), send)
+    const proceed = (): void => {
+      // Read again: a fight may have started while the warning was open.
+      const now = gameStore.getState().state.parties[partyId]
+      confirm.ask(`Sending ${now?.name ?? partyId} to ${placeName}`, sendLosesFight(now, map), send)
+    }
     if (party !== undefined && leavesTrainingGround(party, map)) setPending({ text: trainingWarning(state, data, party), proceed })
     else proceed()
   }

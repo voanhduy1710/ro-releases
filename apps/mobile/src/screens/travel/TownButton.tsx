@@ -3,6 +3,7 @@ import type { PartyId } from '@ro-idle/game-core'
 import { mapDisplayName } from '../../data/map-names.ts'
 import { dispatch, gameStore, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
+import { Text } from '../../ui/Text.tsx'
 import { sendLosesFight } from '../party/party-rows.ts'
 import { useSendConfirm } from '../party/SendConfirm.tsx'
 import { CityWarp } from './CityWarp.tsx'
@@ -12,6 +13,8 @@ interface Props {
   partyId: PartyId
   label?: string
   testID?: string
+  /** Shows why the button is off as a muted line (default); a parent that has its own reason line turns it off. */
+  showReason?: boolean
 }
 
 /**
@@ -19,7 +22,7 @@ interface Props {
  * party to its home town after the usual lost-fight confirmation, and when it is there already the button is off and
  * says why.
  */
-export function TownButton({ partyId, label = 'Town', testID = 'town' }: Props) {
+export function TownButton({ partyId, label = 'Town', testID = 'town', showReason = true }: Props) {
   const [open, setOpen] = useState(false)
   // Whole minutes are enough for the travel state; everything else changes the party object itself.
   useGame((store) => Math.floor(store.state.clockMs / 60_000))
@@ -46,6 +49,11 @@ export function TownButton({ partyId, label = 'Town', testID = 'town' }: Props) 
         onPress={press}
         testID={testID}
       />
+      {action.kind === 'none' && showReason ? (
+        <Text kind="small" tone="muted" numberOfLines={1}>
+          {action.reason}
+        </Text>
+      ) : null}
       <CityWarp partyId={partyId} open={open} onClose={() => setOpen(false)} />
       {confirm.popup}
     </>
