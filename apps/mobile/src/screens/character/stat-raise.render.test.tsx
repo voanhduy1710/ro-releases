@@ -37,6 +37,10 @@ describe('StatRaiseButtons', () => {
   })
   it('shows the x10 count in the label', () => {
     render(<StatRaiseButtons character={hero(48)} perPress={10} onRaise={() => {}} />)
-    expect(screen.getByTestId('raise-str').textContent).toContain('STR +')
+    expect(screen.getByTestId('raise-str').textContent).toContain('STR +10')
+  })
+  it('shows no x10 in the label at x1', () => {
+    render(<StatRaiseButtons character={hero(48)} perPress={1} onRaise={() => {}} />)
+    expect(screen.getByTestId('raise-str').textContent).not.toContain('+10')
   })
 })
