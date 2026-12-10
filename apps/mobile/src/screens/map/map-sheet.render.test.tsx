@@ -126,6 +126,24 @@ describe('MapSheet (Task 3.3)', () => {
     expect(screen.queryByTestId('map-sheet-panel')).toBeNull()
   })
 
+  it('Roam from the training ground asks the training-ground warning first (F4)', () => {
+    changeParty('p1', { location: 'new_1-3', targetMap: 'new_1-3', town: 'prontera' })
+    render(<Harness />)
+    fireEvent.click(screen.getByTestId('open'))
+    fireEvent.click(screen.getByRole('button', { name: 'Roam…' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Use area/ }))
+    act(() => fireEvent.click(screen.getByRole('button', { name: /^Start roaming \([1-9]/ })))
+    expect(screen.getByText('Leave the training ground?')).toBeTruthy()
+    expect(screen.getByText(/You cannot come back to the training ground\./)).toBeTruthy()
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Cancel' })))
+    expect(runtime.commands.some((c) => c.kind === 'setRoam')).toBe(false)
+    expect(screen.getByTestId('map-sheet-panel')).toBeTruthy()
+    act(() => fireEvent.click(screen.getByRole('button', { name: /^Start roaming \([1-9]/ })))
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Leave' })))
+    expect(runtime.commands.find((c) => c.kind === 'setRoam')).toMatchObject({ kind: 'setRoam', partyId: 'p1' })
+    expect(screen.queryByTestId('map-sheet-panel')).toBeNull()
+  })
+
   it('Town home closes the sheet once the party is sent', () => {
     changeParty('p1', { location: 'prt_fild08', targetMap: 'prt_fild08' })
     render(<Harness />)

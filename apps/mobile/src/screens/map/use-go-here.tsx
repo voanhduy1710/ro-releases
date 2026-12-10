@@ -15,6 +15,45 @@ interface Pending {
 export { leavesTrainingGround, trainingWarning } from './go-here.ts'
 
 /**
+ * The training-ground gate before any order that moves a party to `map`: when it would leave the training ground for
+ * good, `check` shows "Leave the training ground?" and runs `proceed` only on Leave; otherwise it runs `proceed` at
+ * once. `popup` is to be rendered by the screen.
+ */
+export function useLeaveTrainingGate(): {
+  check: (partyId: PartyId, map: string, proceed: () => void) => void
+  popup: ReactNode
+} {
+  const [pending, setPending] = useState<Pending | null>(null)
+  const check = (partyId: PartyId, map: string, proceed: () => void): void => {
+    const { state, data } = gameStore.getState()
+    const party = state.parties[partyId]
+    if (party !== undefined && leavesTrainingGround(party, map)) setPending({ text: trainingWarning(state, data, party), proceed })
+    else proceed()
+  }
+  const popup = (
+    <Popup
+      visible={pending !== null}
+      title="Leave the training ground?"
+      onRequestClose={() => setPending(null)}
+      buttons={[
+        { label: 'Cancel', onPress: () => setPending(null) },
+        {
+          label: 'Leave',
+          onPress: () => {
+            const run = pending?.proceed
+            setPending(null)
+            run?.()
+          }
+        }
+      ]}
+    >
+      <Text>{pending === null ? '' : pending.text}</Text>
+    </Popup>
+  )
+  return { check, popup }
+}
+
+/**
  * The one way to send a party to a map: first the training-ground warning (when it leaves for good), then the usual
  * lost-fight confirmation, then `setPartyMap`. A refusal lands in `error`; `after` runs when the order was accepted.
  * `popup` (both dialogs) is to be rendered by the screen.
@@ -25,46 +64,25 @@ export function useGoHere(): {
   error: string | null
   clear: () => void
 } {
-  const [pending, setPending] = useState<Pending | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const gate = useLeaveTrainingGate()
   const confirm = useSendConfirm()
   const go = (partyId: PartyId, map: string, placeName: string, after?: () => void): void => {
     setError(null)
-    const { state, data } = gameStore.getState()
-    const party = state.parties[partyId]
     const send = (): void => {
       const refusal = dispatch({ kind: 'setPartyMap', partyId, map })
       if (refusal === null) after?.()
       else setError(refusal.message)
     }
-    const proceed = (): void => {
+    gate.check(partyId, map, () => {
       // Read again: a fight may have started while the warning was open.
       const now = gameStore.getState().state.parties[partyId]
       confirm.ask(`Sending ${now?.name ?? partyId} to ${placeName}`, sendLosesFight(now, map), send)
-    }
-    if (party !== undefined && leavesTrainingGround(party, map)) setPending({ text: trainingWarning(state, data, party), proceed })
-    else proceed()
+    })
   }
   const popup = (
     <>
-      <Popup
-        visible={pending !== null}
-        title="Leave the training ground?"
-        onRequestClose={() => setPending(null)}
-        buttons={[
-          { label: 'Cancel', onPress: () => setPending(null) },
-          {
-            label: 'Leave',
-            onPress: () => {
-              const run = pending?.proceed
-              setPending(null)
-              run?.()
-            }
-          }
-        ]}
-      >
-        <Text>{pending === null ? '' : pending.text}</Text>
-      </Popup>
+      {gate.popup}
       {confirm.popup}
     </>
   )
