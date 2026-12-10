@@ -23,6 +23,7 @@ vi.mock('../data/asset-index.ts', () => ({ assetIndex: {
   bodySheet: () => null, headSheet: () => null, bodyColors: () => [0], hairColors: () => [0], monsterSheet: () => null, itemIcon: () => null, skillIcon: () => null,
   uiPiece: (name: string) => ({ source: { uri: `https://assets.invalid/${name}.png` }, width: 4, height: 4 }), background: () => null, mapDisplayName: (map: string) => map
 } }))
+vi.mock('./preferences.ts', () => ({ useVisualPreferences: () => ({ reduceAnimations: true, damageNumbers: true }) }))
 vi.mock('../render/SpriteCanvas.tsx', () => ({ SpriteCanvas: () => null, spriteNowMs: () => 0 }))
 vi.mock('./art.tsx', async () => ({ ...(await vi.importActual('./art.tsx')), useBoxSize: () => ({ size: { width: 200, height: 20 }, onLayout: () => {} }) }))
 
@@ -98,20 +99,25 @@ describe('rendered screens dispatch to the real store', () => {
     expect(screen.queryByTestId(`learn-${skill.id}`)).toBeNull()
     expect(screen.getAllByText('Not in this version').length).toBeGreaterThan(0)
   })
-  it('disables unaffordable stat raises and sends exactly one affordable raise', () => {
+  it('offers Spend only with points, and sends exactly one raise drafted in the Spend sheet', () => {
     const before = runtime.store!.getState().state
     runtime.store!.getState().replaceState({ ...before, characters: { c1: { ...before.characters.c1!, statPoints: 0 } } })
     render(<CharacterScreen />)
-    expect(screen.queryByTestId('raise-str')).toBeNull()
+    expect(screen.queryByTestId('attention-spend')).toBeNull()
     act(() => runtime.store!.getState().replaceState(before))
+    fireEvent.click(screen.getByTestId('attention-spend'))
     fireEvent.click(screen.getByTestId('raise-str'))
+    expect(runtime.commands).toEqual([])
+    fireEvent.click(screen.getByTestId('spend-apply'))
     expect(runtime.commands).toEqual([{ kind: 'raiseStat', characterId: 'c1', stat: 'str' }])
     expect(runtime.store!.getState().state.characters.c1!.stats.str).toBe(2)
   })
-  it('sends one raiseStat per affordable point at x10 from the big buttons', () => {
+  it('sends one raiseStat per affordable point at x10 from the Spend sheet', () => {
     render(<CharacterScreen />)
+    fireEvent.click(screen.getByTestId('attention-spend'))
     fireEvent.click(screen.getByTestId('per-press-10'))
     fireEvent.click(screen.getByTestId('raise-str'))
+    fireEvent.click(screen.getByTestId('spend-apply'))
     expect(runtime.commands).toHaveLength(10)
     expect(runtime.commands.every((command) => command.kind === 'raiseStat')).toBe(true)
     expect(runtime.store!.getState().state.characters.c1!.stats.str).toBe(11)
