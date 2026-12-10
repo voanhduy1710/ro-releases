@@ -1,4 +1,5 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Badge } from './Badge.tsx'
 import { Text } from './Text.tsx'
 import { colors, minTouch, radius, spacing } from './theme.ts'
 
@@ -34,7 +35,7 @@ export function SegmentedTabs({ items, activeKey, onSelect, variant = 'underline
               style={[styles.segmentItem, index > 0 && styles.segmentDivider, active && styles.segmentActive]}
             >
               <Text kind="label" tone={active ? 'onDark' : 'normal'} numberOfLines={1}>{item.label}</Text>
-              <BadgePill value={item.badge} />
+              <Badge count={item.badge} />
             </Pressable>
           )
         })}
@@ -56,21 +57,11 @@ export function SegmentedTabs({ items, activeKey, onSelect, variant = 'underline
             style={[styles.tab, { borderBottomColor: active ? colors.accent : 'transparent' }]}
           >
             <Text kind="label" tone={active ? 'normal' : 'muted'} style={{ fontWeight: active ? '700' : '400' }} numberOfLines={1}>{item.label}</Text>
-            <BadgePill value={item.badge} />
+            <Badge count={item.badge} />
           </Pressable>
         )
       })}
     </ScrollView>
-  )
-}
-
-// Task 1.4 swaps this for the shared Badge.
-function BadgePill({ value }: { value: number | null | undefined }) {
-  if (!value || value <= 0) return null
-  return (
-    <View style={styles.badge}>
-      <Text kind="small" tone="onDark">{value > 99 ? '99+' : String(value)}</Text>
-    </View>
   )
 }
 
@@ -105,12 +96,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md
   },
   segmentDivider: { borderLeftWidth: 1, borderLeftColor: colors.line },
-  segmentActive: { backgroundColor: colors.chipSelected },
-  badge: {
-    minWidth: 20,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.chip,
-    backgroundColor: colors.bad,
-    alignItems: 'center'
-  }
+  segmentActive: { backgroundColor: colors.chipSelected }
 })

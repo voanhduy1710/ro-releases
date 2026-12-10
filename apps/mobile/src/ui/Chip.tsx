@@ -1,0 +1,63 @@
+import type { ReactNode } from 'react'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { Badge } from './Badge.tsx'
+import { Text } from './Text.tsx'
+import { colors, minTouch, radius, spacing } from './theme.ts'
+
+type TagTone = 'bad' | 'warn' | 'good' | 'info'
+
+interface Props {
+  label: string
+  selected?: boolean
+  tag?: { text: string; tone: TagTone }
+  badge?: number
+  icon?: ReactNode
+  onPress?: () => void
+  disabled?: boolean
+  testID?: string
+}
+
+const tagBg = { bad: colors.badBg, warn: colors.warnBg, good: colors.goodBg, info: colors.infoBg } as const
+const tagText = { bad: colors.bad, warn: colors.warn, good: colors.good, info: colors.link } as const
+
+/** One flat pill for filters, pickers and choices. */
+export function Chip({ label, selected = false, tag, badge, icon, onPress, disabled = false, testID }: Props) {
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{ selected, disabled }}
+      aria-selected={selected}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.chip, selected && styles.selected, disabled && styles.disabled]}
+    >
+      {icon}
+      <Text kind="label" tone={selected ? 'onDark' : 'normal'} numberOfLines={1}>{label}</Text>
+      {tag ? (
+        <View style={[styles.tag, { backgroundColor: tagBg[tag.tone] }]}>
+          <Text kind="small" style={{ color: tagText[tag.tone] }} numberOfLines={1}>{tag.text}</Text>
+        </View>
+      ) : null}
+      {badge !== undefined ? <Badge count={badge} /> : null}
+    </Pressable>
+  )
+}
+
+const styles = StyleSheet.create({
+  chip: {
+    minHeight: minTouch,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.chip,
+    borderWidth: 1,
+    borderColor: colors.chipBorder,
+    backgroundColor: colors.chip
+  },
+  selected: { backgroundColor: colors.chipSelected, borderColor: colors.chipSelected },
+  disabled: { opacity: 0.5 },
+  tag: { paddingHorizontal: spacing.sm, borderRadius: radius.chip }
+})
