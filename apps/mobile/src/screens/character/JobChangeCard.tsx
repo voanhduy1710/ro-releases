@@ -255,7 +255,7 @@ export function JobChangeCard({ character }: { character: Character }) {
             {asked.row.zeny > 0 ? <Text kind="body">{`• ${asked.row.zeny.toLocaleString('en-US')} zeny`}</Text> : null}
             {asked.row.items.length === 0 && asked.row.zeny === 0 ? <Text kind="body">• nothing</Text> : null}
             <Text kind="body" style={{ marginTop: 6 }}>{party === undefined
-              ? `The wait is ${waitText(asked.row.waitMs)}. ${character.name} leaves the fight until it is done and cannot fight.`
+              ? `The wait is ${waitText(asked.row.waitMs)}. ${character.name} cannot fight until it is done.`
               : `The wait is ${waitText(asked.row.waitMs)}. ${character.name} leaves the fight until it is done and then rejoins ${party.name} if there is room.`}</Text>
             {startLoss === '' || asked.row.waitMs <= 0 || !tuning.jobChangeAwayDuringWait ? null : <Text kind="body" tone="bad" style={{ marginTop: 6 }}>{startLoss}</Text>}
             <NoticeLine />

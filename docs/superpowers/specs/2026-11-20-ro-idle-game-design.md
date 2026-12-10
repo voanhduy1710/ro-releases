@@ -302,7 +302,9 @@ The owner's eight points, in order:
   and reachable farm maps; the training grounds cannot be re-entered after leaving.
 - Owner 2026-12-11: the character keeps its party: it leaves the fight while it waits and is put back in the same
   party (wherever that party is) when the wait ends; if the party is gone or full it stays out. Rejoining a fighting
-  party is not a loss (owner rule 2026-11-30).
+  party is not a loss (owner rule 2026-11-30). A character alone in its party: the emptied party is removed as
+  always, its settings (name, map, town, Kafra, roam; boss queue stopped) are kept with the change, and the party
+  is made again under the same id on its map (no trip, no fee) when the wait ends.
 - The player first chooses the job to work toward; that warps the party to the guild's town (6.5a point 6). Built in
   stage 5 Task 14 (the table, the wait, Rebirth); the choice, the guild towns and the farm hints were added
   2026-11-30.

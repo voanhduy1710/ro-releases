@@ -1,5 +1,5 @@
 import type { Job, Stats } from '@ro-idle/game-data'
-import { joinParty, partyIsFull, putPartyWithout } from '../account/party-admin.ts'
+import { joinParty, partyIsFull, partySnapshot, putPartyWithout, recreateParty } from '../account/party-admin.ts'
 import { spendByPlan } from '../character/build-plan.ts'
 import { inNewJob } from '../character/in-new-job.ts'
 import { countsAsSpent } from '../character/skill-points.ts'
@@ -12,7 +12,7 @@ import type { Draft } from '../engine/draft.ts'
 import { playerFighter } from '../engine/fighter.ts'
 import type { GameEvent } from '../fight/events.ts'
 import { SKILL } from '../skills/ids.ts'
-import type { Character, CharacterId, EquipmentPiece, GameState } from '../state/types.ts'
+import type { Character, CharacterId, EquipmentPiece, GameState, JobChange } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { ANY_SECOND_JOB, REBIRTH_JOB, jobChangeTable } from './job-change-table.ts'
 import type { JobChangeRow } from './job-change-table.ts'
@@ -26,7 +26,9 @@ import { withQuestSkills } from './quest-skills.ts'
  *
  * Owner 2026-12-11: the character keeps its party. It leaves the fight while it waits (`startJobChange`) and is put
  * back in the same party, wherever that party is by then, when the wait ends (`finishJobChanges`); if the party is
- * gone or full it stays out. The place is not kept: others may join meanwhile.
+ * gone or full it stays out. The place is not kept: others may join meanwhile. A party the character was the only
+ * member of is removed when it leaves (empty parties never stay), so its settings are kept in the change
+ * (`JobChange.party`) and it is made again under the same id when the wait ends (fix round 1).
  */
 
 /** Something a character lacks for one row of the table. */
@@ -267,7 +269,9 @@ export function startJobChange(state: GameState, data: GameData, command: Extrac
   if (leaves) putPartyWithout(draft, data, party, character.id)
   // Read after the party's fight was written back: it may have changed the character's HP.
   const current = draft.state.characters[character.id] ?? character
-  const jobChange = party !== undefined && leaves ? { toJob, readyAtMs, partyId: party.id } : { toJob, readyAtMs }
+  const jobChange: JobChange = party !== undefined && leaves ? { toJob, readyAtMs, partyId: party.id } : { toJob, readyAtMs }
+  // Fix round 1: the only member leaving removes the party, so its settings go with the change to make it again.
+  if (party !== undefined && leaves && party.members.every((id) => id === character.id)) jobChange.party = partySnapshot(party)
   putCharacter(draft, { ...current, partyId: leaves ? null : current.partyId, jobChange })
   return { state: draft.state, error: null, events }
 }
@@ -381,14 +385,23 @@ function leadsTo(character: Character, toJob: string, data: GameData): boolean {
 /**
  * Owner 2026-12-11: puts a character whose wait just ended back in the party it left for it (`partyId`, from
  * `JobChange.partyId`), wherever that party is now, with a `jobChangeRejoined` event; joining a party in a fight
- * loses nothing (owner rule 2026-11-30, `joinParty`, the same join as `assignToParty`). A party that no longer
- * exists or is full is not joined: a `jobChangeNotRejoined` event says why and the character stays in no party.
- * Nothing is done for a character with no party to go back to, or one already in a party.
+ * loses nothing (owner rule 2026-11-30, `joinParty`, the same join as `assignToParty`). A party it was the only
+ * member of (`JobChange.party`, fix round 1) was removed when it left and is made again (`recreateParty`). A party
+ * that no longer exists (with no snapshot: it had other members and was disbanded or deleted) or is full is not
+ * joined: a `jobChangeNotRejoined` event says why and the character stays in no party. Nothing is done for a
+ * character with no party to go back to, or one already in a party.
  */
-function rejoinParty(draft: Draft, characterId: CharacterId, partyId: unknown, atMs: number, events: GameEvent[] | null): void {
+function rejoinParty(draft: Draft, data: GameData, characterId: CharacterId, change: JobChange, atMs: number, events: GameEvent[] | null): void {
+  const partyId: unknown = change.partyId
   if (typeof partyId !== 'string') return
   const character = draft.state.characters[characterId]
   if (character === undefined || character.partyId !== null) return
+  if (change.party !== undefined) {
+    // Made first: `events?.push(...)` would skip making it when no events are collected.
+    const madeId = recreateParty(draft, data, change.party, characterId)
+    events?.push({ kind: 'jobChangeRejoined', atMs, characterId, partyId: madeId })
+    return
+  }
   const party = Object.hasOwn(draft.state.parties, partyId) ? draft.state.parties[partyId] : undefined
   if (party === undefined || partyIsFull(party)) {
     events?.push({ kind: 'jobChangeNotRejoined', atMs, characterId, partyId, reason: party === undefined ? 'gone' : 'full' })
@@ -422,7 +435,7 @@ export function finishJobChanges(state: GameState, data: GameData, events: GameE
       putCharacter(draft, { ...character, jobChange: null })
       events?.push({ kind: 'jobChangeDropped', atMs: state.clockMs, characterId: character.id, toJob: String(toJob) })
     }
-    rejoinParty(draft, character.id, change.partyId, state.clockMs, events)
+    rejoinParty(draft, data, character.id, change, state.clockMs, events)
   }
   return draft.state
 }

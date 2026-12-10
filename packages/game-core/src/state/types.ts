@@ -196,10 +196,28 @@ export type Character = {
 /**
  * A job change under way: the job the character becomes, and the game time at which it does. `partyId` (owner
  * 2026-12-11): the party the character left when the wait started, which it is put back in when the wait ends if
- * that party still exists and has room (jobs/job-change.ts `finishJobChanges`). Left out (saves from before it, a
- * character that was in no party, or one the player took out with `assignToParty` to no party): it stays in none.
+ * that party still exists and has room, or is made again from `party` when it was the only member (jobs/job-change.ts
+ * `finishJobChanges`). Left out (saves from before it, a character that was in no party, or one the player took out
+ * with `assignToParty` to no party): it stays in none.
  */
-export type JobChange = { toJob: string; readyAtMs: number; partyId?: PartyId }
+export type JobChange = { toJob: string; readyAtMs: number; partyId?: PartyId; party?: JobChangePartySnapshot }
+
+/**
+ * Owner 2026-12-11 (fix round 1): the settings of a party the character was the only member of, kept in
+ * `JobChange.party` when the wait starts, because the emptied party is removed then (empty parties never stay,
+ * 2026-12-02). When the wait ends the party is made again from it under the same id (`account/party-admin.ts`
+ * `recreateParty`). Only what the player set is kept: no fight, rates, hunt or wipe streak.
+ */
+export type JobChangePartySnapshot = {
+  id: PartyId
+  name: string
+  targetMap: string | null
+  town: string
+  location: string
+  useKafra: boolean
+  roam?: Roam | null
+  bossQueue?: BossQueue | null
+}
 
 /** A place on the character. Unlike `EquipSlot`, the two accessory places are told apart. */
 export type WornSlot = Exclude<EquipSlot, 'accessory'> | 'accessoryLeft' | 'accessoryRight'

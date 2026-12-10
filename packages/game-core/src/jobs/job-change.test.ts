@@ -78,8 +78,9 @@ describe('startJobChange', () => {
     expect(state.account.storage.stacks[itemId(data, 'Moth_Dust')]).toBe(2)
     for (const [name] of KNIGHT_ITEMS.filter(([name]) => name !== 'Moth_Dust')) expect(state.account.storage.stacks[itemId(data, name)]).toBeUndefined()
     const waiting = characterIn(state, 'c1')
-    // Owner 2026-12-11: the party is remembered for the return, but a party whose last member left is removed.
-    expect(waiting.jobChange).toEqual({ toJob: 'Knight', readyAtMs: before.clockMs + 14_400_000, partyId: 'p1' })
+    // Owner 2026-12-11: the party is remembered for the return; as its only member left, it is removed and its
+    // settings go with the change (fix round 1).
+    expect(waiting.jobChange).toMatchObject({ toJob: 'Knight', readyAtMs: before.clockMs + 14_400_000, partyId: 'p1', party: { id: 'p1' } })
     expect(waiting.partyId).toBeNull()
     expect(state.parties.p1).toBeUndefined()
     expect(started.events).toEqual([{ kind: 'jobChangeStarted', atMs: before.clockMs, characterId: 'c1', toJob: 'Knight', readyAtMs: before.clockMs + 14_400_000 }])
@@ -89,9 +90,9 @@ describe('startJobChange', () => {
 
     const { state: done, events } = advance(withTarget, data, 14_400_000 + 5_000)
     const knight = characterIn(done, 'c1')
-    expect(knight).toMatchObject({ job: 'Knight', jobLevel: 1, jobExp: 0, baseLevel: 50, skillPoints: 0, jobChange: null, partyId: null })
+    expect(knight).toMatchObject({ job: 'Knight', jobLevel: 1, jobExp: 0, baseLevel: 50, skillPoints: 0, jobChange: null, partyId: 'p1' })
     expect(events).toContainEqual({ kind: 'jobChanged', atMs: before.clockMs + 14_400_000, characterId: 'c1', job: 'Knight' })
-    expect(events).toContainEqual({ kind: 'jobChangeNotRejoined', atMs: before.clockMs + 14_400_000, characterId: 'c1', partyId: 'p1', reason: 'gone' })
+    expect(events).toContainEqual({ kind: 'jobChangeRejoined', atMs: before.clockMs + 14_400_000, characterId: 'c1', partyId: 'p1' })
     const fighter = playerFighter(knight, done, data)
     expect([knight.hp, knight.sp]).toEqual([fighter.maxHp, fighter.maxSp])
     // With a skill point the Knight learns Spear Mastery: the Swordman's 49 points open the Knight tree.
@@ -112,7 +113,7 @@ describe('startJobChange', () => {
     expect(characterIn(exactly.state, 'c1').job).toBe('Knight')
     expect(exactly.events).toEqual([
       { kind: 'jobChanged', atMs: readyAtMs, characterId: 'c1', job: 'Knight' },
-      { kind: 'jobChangeNotRejoined', atMs: readyAtMs, characterId: 'c1', partyId: 'p1', reason: 'gone' }
+      { kind: 'jobChangeRejoined', atMs: readyAtMs, characterId: 'c1', partyId: 'p1' }
     ])
     expect(advance(state, data, readyAtMs - state.clockMs).state).toEqual(exactly.state)
   })
@@ -224,14 +225,14 @@ describe('rebirth', () => {
     const started = applyCommand(before, data, { kind: 'rebirth', characterId: 'c1' })
     expect(started.error).toBeNull()
     expect(started.state.account.zeny).toBe(0)
-    expect(characterIn(started.state, 'c1').jobChange).toEqual({ toJob: REBIRTH_JOB, readyAtMs: before.clockMs + 28_800_000, partyId: 'p1' })
+    expect(characterIn(started.state, 'c1').jobChange).toMatchObject({ toJob: REBIRTH_JOB, readyAtMs: before.clockMs + 28_800_000, partyId: 'p1', party: { id: 'p1' } })
 
     const halfway = advance(started.state, data, 28_800_000 - 1).state
     expect(characterIn(halfway, 'c1').job).toBe('Knight')
     const { state, events } = advance(halfway, data, 1)
     expect(events).toEqual([
       { kind: 'jobChanged', atMs: before.clockMs + 28_800_000, characterId: 'c1', job: REBIRTH_JOB },
-      { kind: 'jobChangeNotRejoined', atMs: before.clockMs + 28_800_000, characterId: 'c1', partyId: 'p1', reason: 'gone' }
+      { kind: 'jobChangeRejoined', atMs: before.clockMs + 28_800_000, characterId: 'c1', partyId: 'p1' }
     ])
     const reborn = characterIn(state, 'c1')
     // 100 stat points (pc.cpp:9270); the kept build plan (STR to 5) spends 8 of them at once, 2 for each point of STR.

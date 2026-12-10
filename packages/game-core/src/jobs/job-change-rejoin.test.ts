@@ -15,6 +15,7 @@ import { deepFreeze, itemId } from '../fight/test-kit.ts'
 import { parseSave, serializeSave } from '../save/serialize.ts'
 import type { Character, GameState, JobChange } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
+import { searchMs } from '../world/crowding.ts'
 import { finishJobChanges } from './job-change.ts'
 
 /**
@@ -276,5 +277,157 @@ describe('offline catch-up across the end of the wait', () => {
     const away = catchUp(state, data, HOUR)
     expect(away.state).toEqual(whole.state)
     expect(away.summary.jobChanges).toEqual([{ characterId: 'c2', job: 'Swordman', atMs: readyAtMs }])
+  })
+})
+
+/** c1 alone in p1 (renamed, no Kafra, a roam and a running boss queue set), a Swordman ready for Knight, farming prt_fild08. */
+function soloOnField(): GameState {
+  let state = withCharacterOf(debugGame(), { job: 'Swordman', baseLevel: 50, jobLevel: 40, skills: SPENT_SWORDMAN }).state
+  state = play(state, data, ...KNIGHT_ITEMS.map(([name, amount]): Command => ({ kind: 'debugGiveItem', itemId: itemId(data, name), amount })))
+  state = play(state, data, { kind: 'renameParty', partyId: 'p1', name: 'Lone' })
+  state = farmAt(state, data, 'prt_fild08')
+  const p1 = state.parties.p1!
+  return {
+    ...state,
+    parties: {
+      ...state.parties,
+      p1: {
+        ...p1,
+        useKafra: false,
+        wipeStreak: 1,
+        roam: { maps: ['prt_fild08', 'prt_fild07'], mode: 'minutes', every: 30, index: 0, kills: 5, nextAtMs: state.clockMs + 60_000, active: true },
+        bossQueue: { name: 'Q', entries: [{ key: 'prt_maze03:1159', repeats: 1 }], loop: false, index: 0, remaining: 1, returnMap: 'prt_fild08', active: true, waitUntilMs: state.clockMs + 5_000 }
+      }
+    }
+  }
+}
+
+describe('a party the character was the only member of (fix round 1)', () => {
+  it('is kept as settings in the change and made again under the same id on the same map when the wait ends', () => {
+    const before = soloOnField()
+    const started = applyCommand(before, data, { kind: 'startJobChange', characterId: 'c1', toJob: 'Knight' })
+    expect(started.error).toBeNull()
+    const waiting = started.state
+    expect(waiting.parties.p1).toBeUndefined()
+    const readyAtMs = waiting.clockMs + KNIGHT_WAIT
+    expect(characterIn(waiting, 'c1').jobChange).toEqual({
+      toJob: 'Knight',
+      readyAtMs,
+      partyId: 'p1',
+      party: {
+        id: 'p1',
+        name: 'Lone',
+        targetMap: 'prt_fild08',
+        town: before.parties.p1!.town,
+        location: 'prt_fild08',
+        useKafra: false,
+        roam: before.parties.p1!.roam,
+        bossQueue: before.parties.p1!.bossQueue
+      }
+    })
+    // The settings survive a save.
+    const loaded = parseSave(serializeSave(waiting))
+    if ('error' in loaded) throw new Error(loaded.detail)
+    expect(loaded.state).toEqual(waiting)
+
+    const { state, events } = advance(loaded.state, data, KNIGHT_WAIT)
+    expect(state.clockMs).toBe(readyAtMs)
+    expect(jobEvents(events)).toEqual([
+      { kind: 'jobChanged', atMs: readyAtMs, characterId: 'c1', job: 'Knight' },
+      { kind: 'jobChangeRejoined', atMs: readyAtMs, characterId: 'c1', partyId: 'p1' }
+    ])
+    expect(characterIn(state, 'c1')).toMatchObject({ job: 'Knight', partyId: 'p1', jobChange: null })
+    // Straight onto its map, looking for monsters: no trip, no Kafra fee; no fight, rates, hunt or streak kept.
+    expect(state.parties.p1).toEqual({
+      id: 'p1',
+      name: 'Lone',
+      members: ['c1'],
+      targetMap: 'prt_fild08',
+      town: before.parties.p1!.town,
+      location: 'prt_fild08',
+      activity: { kind: 'fighting', nextEncounterAtMs: readyAtMs + searchMs(data, 'prt_fild08') },
+      encounter: null,
+      wipeStreak: 0,
+      useKafra: false,
+      roam: { ...before.parties.p1!.roam!, kills: 0, nextAtMs: readyAtMs + 30 * 60_000 },
+      bossQueue: { name: 'Q', entries: [{ key: 'prt_maze03:1159', repeats: 1 }], loop: false, index: 0, remaining: 1, returnMap: 'prt_fild08', active: false }
+    })
+    expect(state.account.zeny).toBe(waiting.account.zeny)
+    expect(state.nextIds.party).toBe(waiting.nextIds.party)
+    expectConsistent(state)
+    // And it fights there afterwards.
+    const later = advance(state, data, 10 * 60_000, ['p1'])
+    expect(later.events.some((e) => e.kind === 'encounterStart' || e.kind === 'encounterEnd')).toBe(true)
+  })
+
+  it('gives the same result in one step, in minute steps and through catchUp, nobody watching', () => {
+    const started = applyCommand(soloOnField(), data, { kind: 'startJobChange', characterId: 'c1', toJob: 'Knight' })
+    expect(started.error).toBeNull()
+    const state = started.state
+    const span = KNIGHT_WAIT + 30 * 60_000 + 7
+
+    const whole = advance(state, data, span, [])
+    let sliced = state
+    const slicedEvents: GameEvent[] = []
+    for (let at = 0; at < span; at += 60_000) {
+      const stepped = advance(sliced, data, Math.min(60_000, span - at), [])
+      sliced = stepped.state
+      slicedEvents.push(...stepped.events)
+    }
+    expect(sliced).toEqual(whole.state)
+    expect(slicedEvents).toEqual(whole.events)
+    expect(jobEvents(whole.events).map((e) => e.kind)).toEqual(['jobChanged', 'jobChangeRejoined'])
+    expect(whole.state.parties.p1!.members).toEqual(['c1'])
+    // It farmed after coming back (its roam keeps it blow by blow): the new Knight earned job exp.
+    expect(characterIn(whole.state, 'c1')).toMatchObject({ job: 'Knight' })
+    expect(characterIn(whole.state, 'c1').jobExp > 0 || characterIn(whole.state, 'c1').jobLevel > 1).toBe(true)
+
+    const away = catchUp(state, data, span)
+    expect(away.state).toEqual(whole.state)
+  })
+
+  it('with no roam the re-made party farms by rates, the same in one step and in minute steps', () => {
+    const solo = soloOnField()
+    const plain = { ...solo, parties: { ...solo.parties, p1: { ...solo.parties.p1!, roam: null, bossQueue: null } } }
+    const state = applyCommand(plain, data, { kind: 'startJobChange', characterId: 'c1', toJob: 'Knight' }).state
+    const span = KNIGHT_WAIT + 30 * 60_000
+    const whole = advance(state, data, span, [])
+    let sliced = state
+    for (let at = 0; at < span; at += 60_000) sliced = advance(sliced, data, 60_000, []).state
+    expect(sliced).toEqual(whole.state)
+    expect(whole.state.parties.p1!.members).toEqual(['c1'])
+    expect(whole.state.parties.p1!.background?.measures ?? 0).toBeGreaterThan(0)
+    expect(catchUp(state, data, span).state).toEqual(whole.state)
+  })
+
+  it('does not clash with a party the player made meanwhile; a hand-edited party under the old id makes it take a new one', () => {
+    const started = applyCommand(soloOnField(), data, { kind: 'startJobChange', characterId: 'c1', toJob: 'Knight' })
+    const withOther = play(started.state, data, { kind: 'createParty', name: 'Other' })
+    expect(Object.keys(withOther.parties)).toEqual(['p2'])
+    const { state } = advance(withOther, data, KNIGHT_WAIT)
+    expect(Object.keys(state.parties).sort()).toEqual(['p1', 'p2'])
+    expect(state.parties.p1).toMatchObject({ name: 'Lone', members: ['c1'] })
+    expect(state.parties.p2).toEqual(withOther.parties.p2)
+    expect(state.nextIds.party).toBe(3)
+
+    // Not normal play: something else holds p1.
+    const squatter = { ...withOther.parties.p2!, id: 'p1', name: 'Squatter' }
+    const clash = { ...withOther, parties: { ...withOther.parties, p1: squatter } }
+    const after = advance(clash, data, KNIGHT_WAIT)
+    expect(jobEvents(after.events)[1]).toEqual({ kind: 'jobChangeRejoined', atMs: characterIn(clash, 'c1').jobChange!.readyAtMs, characterId: 'c1', partyId: 'p3' })
+    expect(after.state.parties.p1).toEqual(squatter)
+    expect(after.state.parties.p3).toMatchObject({ id: 'p3', name: 'Lone', members: ['c1'] })
+    expect(characterIn(after.state, 'c1').partyId).toBe('p3')
+    expect(after.state.nextIds.party).toBe(4)
+  })
+
+  it('assigning the waiting character to no party forgets the settings too', () => {
+    const started = applyCommand(soloOnField(), data, { kind: 'startJobChange', characterId: 'c1', toJob: 'Knight' })
+    const kept = play(started.state, data, { kind: 'assignToParty', characterId: 'c1', partyId: null })
+    expect(characterIn(kept, 'c1').jobChange).toEqual({ toJob: 'Knight', readyAtMs: started.state.clockMs + KNIGHT_WAIT })
+    const { state, events } = advance(kept, data, KNIGHT_WAIT)
+    expect(jobEvents(events).map((e) => e.kind)).toEqual(['jobChanged'])
+    expect(state.parties).toEqual({})
+    expect(characterIn(state, 'c1').partyId).toBeNull()
   })
 })
