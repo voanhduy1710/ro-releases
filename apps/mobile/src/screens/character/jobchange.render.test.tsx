@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { emptyBackground, jobChangeTable, type Command } from '@ro-idle/game-core'
+import { emptyBackground, jobChangeRows, jobChangeTable, type Command } from '@ro-idle/game-core'
 import type { StoreApi } from 'zustand/vanilla'
 import type { GameStore } from '../../store/game-store.ts'
 
@@ -31,6 +31,8 @@ vi.mock('../../data/asset-index.ts', () => ({
 vi.mock('../../render/SpriteCanvas.tsx', () => ({ SpriteCanvas: () => null, spriteNowMs: () => 0 }))
 vi.mock('../../ui/art.tsx', async () => ({ ...(await vi.importActual('../../ui/art.tsx')), useBoxSize: () => ({ size: { width: 200, height: 20 }, onLayout: () => {} }) }))
 
+import { checklist } from './job-change-view.ts'
+import { difficultyOn } from '../map/map-rows.ts'
 import { getGameData } from '../../data/game-data.ts'
 import { createGameStore } from '../../store/game-store.ts'
 import { CharacterScreen } from './CharacterScreen.tsx'
@@ -67,16 +69,21 @@ describe('Status: job change card', () => {
     giveAll('Crusader')
     render(<CharacterScreen />)
     expect(screen.getByText('Bran · Swordman · base level 51 · job level 42 / 50')).toBeTruthy()
-    expect(screen.getByText('Job change: Knight')).toBeTruthy()
-    expect(screen.getByText('Job change: Crusader')).toBeTruthy()
+    expect(screen.getByText(/^Knight · .* · \d of \d done$/)).toBeTruthy()
+    expect(screen.getByText(/^Crusader · .* · \d of \d done$/)).toBeTruthy()
+    fireEvent.click(screen.getByTestId('job-line-Knight'))
     expect(screen.getAllByText('Moth Dust').length).toBeGreaterThan(0)
     expect(screen.getByText(/Missing: Moth Dust ×5/)).toBeTruthy()
     expect((screen.getByTestId('start-Knight') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByTestId('job-line-Crusader'))
     expect((screen.getByTestId('start-Crusader') as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(screen.getByTestId('job-line-Knight'))
 
     act(() => give({ kind: 'debugGiveItem', itemId: data.itemByName('Moth_Dust')!.id, amount: 5 }))
     expect((screen.getByTestId('start-Knight') as HTMLButtonElement).disabled).toBe(false)
 
+    fireEvent.click(screen.getByTestId('job-line-Crusader'))
+    expect(screen.queryByTestId('start-Knight')).toBeNull()
     fireEvent.click(screen.getByTestId('start-Crusader'))
     expect(runtime.commands.some((c) => c.kind === 'startJobChange')).toBe(false)
     expect(screen.getByText(/Taken now from the storage/)).toBeTruthy()
@@ -86,13 +93,14 @@ describe('Status: job change card', () => {
 
     expect(screen.getByTestId('job-change-waiting').textContent).toMatch(/Becoming a Crusader/)
     expect(screen.getByTestId('job-change-waiting').textContent).toMatch(/4 h left/)
-    expect(screen.queryByText('Job change: Knight')).toBeNull()
+    expect(screen.queryByTestId('job-line-Knight')).toBeNull()
   })
 
   it('closes the question when its offer can no longer be paid, and does not bring it back later', () => {
     swordman()
     giveAll('Crusader')
     render(<CharacterScreen />)
+    fireEvent.click(screen.getByTestId('job-line-Crusader'))
     fireEvent.click(screen.getByTestId('start-Crusader'))
     expect(screen.getByText(/Taken now from the storage/)).toBeTruthy()
     const setJobLevel = (jobLevel: number) => {
@@ -109,7 +117,8 @@ describe('Status: job change card', () => {
   it('shows the Rebirth card to a Knight at 99 / 50', () => {
     give({ kind: 'debugSetLevel', characterId: 'c1', baseLevel: 99, jobLevel: 50, job: 'Knight' })
     render(<CharacterScreen />)
-    expect(screen.getByText('Rebirth')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('job-line-Novice_High'))
+    expect(screen.getByText(/^Rebirth · (.* · )?\d of \d done$/)).toBeTruthy()
     expect(screen.getByText('A 2nd job (Knight)')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Start Rebirth (8 h)' })).toBeTruthy()
     expect(screen.getByText(/After the wait:/)).toBeTruthy()
@@ -121,6 +130,7 @@ describe('Status: choose a job (owner 2026-11-30)', () => {
     const state = store().state
     runtime.store!.setState({ state: { ...state, parties: { ...state.parties, p1: { ...state.parties.p1!, location: 'prt_fild08', targetMap: 'prt_fild08' } } } })
     render(<><CharacterScreen /><TownButton partyId="p1" /></>)
+    fireEvent.click(screen.getByTestId('job-line-Swordman'))
     expect((screen.getByTestId('choose-Swordman') as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getAllByText('Go to a town first').length).toBeGreaterThan(0)
     fireEvent.click(screen.getByTestId('choose-Swordman'))
@@ -140,6 +150,7 @@ describe('Status: choose a job (owner 2026-11-30)', () => {
     const state = store().state
     runtime.store!.setState({ state: { ...state, parties: { ...state.parties, p1: { ...state.parties.p1!, location: 'new_1-3', targetMap: 'new_1-3', town: 'new_1-1', activity: { kind: 'idle' } } } } })
     render(<CharacterScreen />)
+    fireEvent.click(screen.getByTestId('job-line-Swordman'))
     // In the training ground the hints say to collect there before leaving (Swordman: 2 rows, Acolyte: 2 rows).
     expect(screen.getAllByText(/Novice training ground; collect before leaving/).length).toBeGreaterThanOrEqual(2)
     fireEvent.click(screen.getByTestId('choose-Swordman'))
@@ -155,6 +166,7 @@ describe('Status: choose a job (owner 2026-11-30)', () => {
   it('lets a Novice choose Archer: the party is warped to Payon and only the Archer checklist stays, with where to farm', () => {
     render(<CharacterScreen />)
     expect(screen.getByTestId('choose-job')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('job-line-Archer'))
     fireEvent.click(screen.getByTestId('choose-Archer'))
     expect(runtime.commands.at(-1)).toEqual({ kind: 'chooseJob', characterId: 'c1', toJob: 'Archer' })
     expect(store().state.parties.p1).toMatchObject({ town: 'payon', location: 'payon', targetMap: null })
@@ -172,9 +184,51 @@ describe('Status: choose a job (owner 2026-11-30)', () => {
   })
 })
 
+describe('Status: one job card (task 4.4)', () => {
+  it('shows one collapsed line per job, and a tap opens only that job', () => {
+    render(<CharacterScreen />)
+    const lines = screen.getAllByTestId(/^job-line-/)
+    expect(lines).toHaveLength(6)
+    expect(screen.getByText(/^Swordman · izlude · \d of \d done$/i)).toBeTruthy()
+    expect(screen.queryAllByTestId(/^start-/)).toHaveLength(0)
+    fireEvent.click(screen.getByTestId('job-line-Swordman'))
+    expect(screen.getAllByTestId(/^start-/)).toHaveLength(1)
+    expect(screen.getByTestId('start-Swordman')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('job-line-Mage'))
+    expect(screen.getAllByTestId(/^start-/)).toHaveLength(1)
+    expect(screen.getByTestId('start-Mage')).toBeTruthy()
+    expect(screen.queryByTestId('start-Swordman')).toBeNull()
+    fireEvent.click(screen.getByTestId('job-line-Mage'))
+    expect(screen.queryByTestId('start-Mage')).toBeNull()
+  })
+
+  it('counts the met checklist lines in the progress text', () => {
+    render(<CharacterScreen />)
+    const rows = jobChangeRows(store().state.characters.c1!, data, store().state)
+    const offer = rows.find((r) => r.row.toJob === 'Swordman')!
+    const list = checklist(store().state.characters.c1!, offer, data, store().state)
+    expect(screen.getByText(new RegExp(`^Swordman · izlude · ${list.filter((r) => r.ok).length} of ${list.length} done$`, 'i'))).toBeTruthy()
+  })
+
+  it('lists the easiest farm spot first with a difficulty tag', () => {
+    render(<CharacterScreen />)
+    fireEvent.click(screen.getByTestId('job-line-Archer'))
+    fireEvent.click(screen.getByTestId('choose-Archer'))
+    const trunk = data.itemByName('Tree_Of_Archer_3')!.id
+    const hint = screen.getByTestId(`hint-${trunk}`)
+    const maps = Array.from(hint.querySelectorAll('[data-testid^="farm-"]')).map((el) => el.getAttribute('data-testid')!.split('-').pop()!)
+    const level = store().state.characters.c1!.baseLevel
+    const order = ['easy', 'fair', 'hard', 'deadly']
+    const ranks = maps.map((m) => { const d = difficultyOn(data, m, level); return d === null ? 4 : order.indexOf(d) })
+    expect(ranks).toEqual([...ranks].sort((a, b) => a - b))
+    expect(hint.textContent).toMatch(/Easy|Fair|Hard|Deadly/)
+  })
+})
+
 describe('Status: Farm shortcut', () => {
   it('asks the lost-fight question first; nothing changes until Send', () => {
     render(<CharacterScreen />)
+    fireEvent.click(screen.getByTestId('job-line-Archer'))
     fireEvent.click(screen.getByTestId('choose-Archer'))
     const before = store().state
     runtime.store!.setState({ state: { ...before, parties: { ...before.parties, p1: { ...before.parties.p1!, location: 'payon', targetMap: 'payon', activity: { kind: 'fighting', nextEncounterAtMs: null }, background: emptyBackground(1) } } } })

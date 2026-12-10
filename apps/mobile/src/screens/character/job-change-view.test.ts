@@ -1,7 +1,7 @@
 import { jobChangeRows, applyCommand, createNewGame, type GameState } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
-import { requirementLines, startCommand, waitingLine, waitText } from './job-change-view.ts'
+import { checklist, doneText, safestFirst, requirementLines, startCommand, waitingLine, waitText } from './job-change-view.ts'
 
 const data = getGameData()
 const state: GameState = applyCommand(createNewGame(1), data, { kind: 'createCharacter', name: 'Aldric', gender: 'Male', hair: { style: 1, color: 0 } }).state
@@ -47,5 +47,21 @@ describe('job change card helpers', () => {
     expect(rows.find((r) => r.key === 'item1057')).toMatchObject({ have: '2', need: '5', ok: false })
     expect(missingText(offer, data)).toContain('Moth Dust ×3')
     expect(gameTimeText(14_400_000 + 120_000)).toBe('day 1, 04:02')
+  })
+})
+
+describe('one job card helpers', () => {
+  it('counts the checklist lines that are met', () => {
+    const offer = jobChangeRows(character, data, state)[0]!
+    const rows = checklist(character, offer, data, state)
+    const met = rows.filter((row) => row.ok).length
+    expect(doneText(rows)).toBe(`${met} of ${rows.length} done`)
+    expect(doneText([{ ok: true }, { ok: false }])).toBe('1 of 2 done')
+  })
+
+  it('sorts farm spots easiest first, unknown last, ties in the old order', () => {
+    const spot = (map: string, difficulty: 'easy' | 'fair' | 'hard' | 'deadly' | null) => ({ map, name: map, chance: '1%', difficulty })
+    const sorted = safestFirst([spot('a', null), spot('b', 'deadly'), spot('c', 'fair'), spot('d', 'easy'), spot('e', 'fair'), spot('f', 'hard')])
+    expect(sorted.map((s) => s.map)).toEqual(['d', 'c', 'e', 'f', 'b', 'a'])
   })
 })
