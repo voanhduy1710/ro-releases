@@ -1,5 +1,5 @@
 import type { Command } from '@ro-idle/game-core'
-import type { StorageRow } from './storage-rows.ts'
+import { needText, type JobNeed, type StorageRow } from './storage-rows.ts'
 
 /**
  * Selling many things at once from the Storage tab (owner 2026-12-01): pick rows, or pick everything the filter and
@@ -55,6 +55,33 @@ export function sellPlan(rows: readonly StorageRow[], selected: ReadonlySet<stri
 export function sellManyCommand(plan: SellPlan, refinedOrCarded: boolean): Command | null {
   if (plan.stacks.length + plan.pieceIds.length === 0) return null
   return { kind: 'sellMany', stacks: plan.stacks, pieceIds: plan.pieceIds, ...(refinedOrCarded && { refinedOrCarded: true }) }
+}
+
+/** Gear types: never loot, even as a stack row. */
+const GEAR_TYPES: ReadonlySet<string> = new Set(['Weapon', 'Armor', 'ShadowGear'])
+
+/**
+ * The one-tap "Sell loot" (Task 5.3, Review Focus 4): every misc stack an NPC buys, never a card, a piece or type of
+ * equipment, a refined or carded piece, or an item some character's job goal still needs (`needs`, from `jobNeeds`).
+ */
+export function lootPlan(rows: readonly StorageRow[], needs: ReadonlyMap<number, unknown>): SellPlan {
+  const loot = rows.filter((row) =>
+    row.pieceId === undefined && row.filter === 'etc' && row.type !== 'Card' && !GEAR_TYPES.has(row.type)
+    && !isSpecial(row) && sellBlock(row, false) === null && !needs.has(row.itemId))
+  return sellPlan(loot, new Set(loot.map((row) => row.key)), false)
+}
+
+/** The confirm's warning when a manual sale takes items a job goal still needs; null when it takes none. */
+export function jobWarning(rows: readonly StorageRow[], needs: ReadonlyMap<number, JobNeed>): string | null {
+  const named: string[] = []
+  const seen = new Set<number>()
+  for (const row of rows) {
+    const need = needs.get(row.itemId)
+    if (need === undefined || seen.has(row.itemId)) continue
+    seen.add(row.itemId)
+    named.push(`${row.baseName} (${needText(need)})`)
+  }
+  return named.length === 0 ? null : `Job items: ${named.join(', ')}. They will be sold too.`
 }
 
 /**

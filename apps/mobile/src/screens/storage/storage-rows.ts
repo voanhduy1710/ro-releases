@@ -173,6 +173,16 @@ export function allRows(state: GameState, data: GameData): StorageRow[] {
   return rows
 }
 
+/** Every stack in the shared storage (no pieces), by id: what "Sell loot" looks at, cheap even with 50,000 pieces. */
+export function stackRows(state: GameState, data: GameData): StorageRow[] {
+  const rows: StorageRow[] = []
+  for (const [id, amount] of Object.entries(state.account.storage.stacks)) {
+    const row = stackRow(state, data, Number(id), amount)
+    if (row !== null) rows.push(row)
+  }
+  return rows
+}
+
 /** The item types under each filter tab, for `queryStorage`. */
 const TYPES_OF: Record<Exclude<StorageFilter, 'all' | 'recent'>, ItemType[] | null> = {
   usable: ['Healing', 'Usable', 'DelayConsume'], equipment: ['Weapon', 'Armor'],

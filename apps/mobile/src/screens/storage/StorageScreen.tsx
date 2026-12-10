@@ -8,7 +8,7 @@ import { gameStore, useGame } from '../../store/use-game.ts'
 import { TitleBar } from '../../ui/TitleBar.tsx'
 import { Popup } from '../../ui/Popup.tsx'
 import { TextField } from '../../ui/TextField.tsx'
-import { sellBlock } from './bulk-sell.ts'
+import { lootPlan, sellBlock, type SellPlan } from './bulk-sell.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Chip } from '../../ui/Chip.tsx'
 import { EmptyState } from '../../ui/EmptyState.tsx'
@@ -20,9 +20,10 @@ import { AutoSellRules } from './AutoSellRules.tsx'
 import { FilterBar, categoryChips } from './FilterBar.tsx'
 import { ItemPopup } from './ItemPopup.tsx'
 import { PieceDetail } from './PieceDetail.tsx'
-import { SellManyBar } from './SellManyBar.tsx'
+import { SellLootButton } from './SellLootButton.tsx'
+import { SellManyBar, SellManyTools } from './SellManyBar.tsx'
 import { ROW_HEIGHT, StorageRowItem } from './StorageRowItem.tsx'
-import { FILTERS, jobGoalSignature, jobNeeds, needText, matchesFilter, presenceOf, priceLevels, queryOf, recentItemIds, rowByKey, rowsOf, shopRows, wornPieceIds, type StorageFilter, type StorageRow, type StorageSort } from './storage-rows.ts'
+import { FILTERS, jobGoalSignature, jobNeeds, needText, matchesFilter, presenceOf, priceLevels, queryOf, recentItemIds, rowByKey, rowsOf, shopRows, stackRows, wornPieceIds, type StorageFilter, type StorageRow, type StorageSort } from './storage-rows.ts'
 import { useThrottled } from './throttle.ts'
 
 const data = getGameData()
@@ -40,6 +41,8 @@ export const STORAGE_REFRESH_MS = 1_000
 
 /** What a hidden tab reads in place of the feed, so a game event does not re-render it. */
 const EMPTY_FEED: readonly FeedEntry[] = []
+/** What "Sell loot" reads while it is not on screen. */
+const NO_LOOT: SellPlan = { stacks: [], pieceIds: [], items: 0, zeny: 0, skipped: { worn: 0, notBought: 0, special: 0 } }
 
 /** A row the list draws: from the Items tab or the Shop tab, in the one shape the row component takes. */
 interface Line {
@@ -198,6 +201,9 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
   const goalsNow = useGame((store) => (focused ? jobGoalSignature(store.state) : ''))
   const goals = useThrottled(goalsNow, STORAGE_REFRESH_MS, focused)
   const needs = useMemo(() => jobNeeds(gameStore.getState().state, data), [goals, storage, worn])
+  // "Sell loot" follows the same throttled storage, prices and job needs; nothing is worked out while it is not shown.
+  const showLoot = focused && page === 'items' && !sellingMany
+  const loot = useMemo(() => (showLoot ? lootPlan(stackRows(gameStore.getState().state, data), needs) : NO_LOOT), [showLoot, storage, pricing, needs])
   const lines: Line[] = useMemo(
     () => {
       const needOf = (itemId: number): string | undefined => {
@@ -276,6 +282,12 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
     setQuantities(counts)
     setQuantityKey(null)
   }
+  // Picks from "Select all" are whole rows: a chosen quantity of those rows is dropped.
+  const onSelected = (keys: ReadonlySet<string>, fullKeys: readonly string[] = []): void => {
+    setSelected(keys)
+    const full = new Set(fullKeys)
+    setQuantities((counts) => Object.fromEntries(Object.entries(counts).filter(([key]) => keys.has(key) && !full.has(key))))
+  }
   const categoryLabel = categoryChips(page === 'shop' ? 'shop' : 'items', inventory).find((chip) => chip.key === filter)?.label ?? 'All'
   const emptyText =
     page !== 'items' || query.trim() !== '' ? 'No item matches.'
@@ -342,16 +354,16 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
         </View>
       ) : null}
       {filter === 'premium' ? <Text kind="small" tone="muted">Premium items you own. Special farming is planned by the owner.</Text> : null}
+      {page === 'items' && !sellingMany ? (
+        <View style={{ marginBottom: spacing.md }}>
+          <SellLootButton plan={loot} />
+        </View>
+      ) : null}
       {sellingMany && page === 'items' ? (
-        <SellManyBar
+        <SellManyTools
           results={results}
           selected={selected}
-          quantities={quantities}
-          onSelected={(keys, fullKeys = []) => {
-            setSelected(keys)
-            const full = new Set(fullKeys)
-            setQuantities((counts) => Object.fromEntries(Object.entries(counts).filter(([key]) => keys.has(key) && !full.has(key))))
-          }}
+          onSelected={onSelected}
           refinedOrCarded={refinedOrCarded}
           onRefinedOrCarded={setRefinedOrCarded}
           onDone={() => {
@@ -378,6 +390,10 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
           <EmptyState text={emptyText} />
         }
       />
+      {/* Under the list (not over it), so the last row is never hidden and the list keeps scrolling. */}
+      {sellingMany && page === 'items' ? (
+        <SellManyBar selected={selected} quantities={quantities} onSelected={onSelected} refinedOrCarded={refinedOrCarded} needs={needs} />
+      ) : null}
       {pickedRow !== null && pickedRow.pieceId !== undefined ? (
         <PieceDetail row={{ ...pickedRow, pieceId: pickedRow.pieceId }} onClose={() => setPickedKey(null)} {...(onOpenRoute !== undefined && { onOpenRoute })} />
       ) : pickedItemId !== undefined ? (

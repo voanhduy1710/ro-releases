@@ -53,7 +53,9 @@ vi.mock('../../ui/art.tsx', async () => ({
 import { getGameData } from '../../data/game-data.ts'
 import { createGameStore } from '../../store/game-store.ts'
 import { SEARCH_DELAY_MS } from './FilterBar.tsx'
+import { SELL_BAR_HEIGHT } from './SellManyBar.tsx'
 import { STORAGE_PAGE_SIZE, StorageScreen } from './StorageScreen.tsx'
+import { toastStore } from '../../ui/toast-store.ts'
 
 const data = getGameData()
 const state = () => runtime.store!.getState().state
@@ -86,12 +88,12 @@ describe('Storage: sell many at once (owner 2026-12-01)', () => {
     fireEvent.click(screen.getByTestId('open-sell-many'))
     const row = screen.getAllByRole('button').find((button) => button.textContent?.includes('Clown Nose') && button.textContent.includes('×100'))!
     fireEvent.click(row)
-    expect(screen.getByTestId('sell-many').textContent).toMatch(/^Sell 100 items/)
+    expect(screen.getByTestId('sell-many-summary').textContent).toMatch(/^100 items/)
     const copy = Object.values(state().account.storage.pieces).find((piece) => piece.itemId === 2262)!
     fireEvent.click(screen.getByTestId(`quantity-p:${copy.id}`))
     fireEvent.change(screen.getByTestId('selection-quantity'), { target: { value: '25' } })
     fireEvent.click(screen.getByRole('button', { name: 'Select' }))
-    expect(screen.getByTestId('sell-many').textContent).toMatch(/^Sell 25 items/)
+    expect(screen.getByTestId('sell-many-summary').textContent).toMatch(/^25 items/)
     fireEvent.click(screen.getByTestId('sell-many'))
     fireEvent.click(screen.getByRole('button', { name: /^Sell for/ }))
     expect(Object.values(state().account.storage.pieces).filter((piece) => piece.itemId === 2262)).toHaveLength(75)
@@ -133,17 +135,17 @@ describe('Storage: sell many at once (owner 2026-12-01)', () => {
     fireEvent.click(screen.getByTestId('sell-select-all'))
     const each = (id: number) => data.item(id)!.sell
     const total = 150 * each(909) + 20 * each(914)
-    expect(screen.getByTestId('sell-many').textContent).toBe(`Sell 170 items · ${total.toLocaleString('en-US')}z`)
+    expect(screen.getByTestId('sell-many-summary').textContent).toBe(`170 items · ${total.toLocaleString('en-US')} z`)
     const zenyBefore = state().account.zeny
     fireEvent.click(screen.getByTestId('sell-many'))
     expect(screen.getByTestId('sell-confirm-text').textContent).toBe(`Sell 2 stacks (170 items) for ${total.toLocaleString('en-US')}z?`)
-    fireEvent.click(screen.getByRole('button', { name: `Sell for ${total.toLocaleString('en-US')}z` }))
+    fireEvent.click(screen.getByRole('button', { name: `Sell for ${total.toLocaleString('en-US')} z` }))
     expect(runtime.commands.filter((command) => command.kind === 'sellMany')).toHaveLength(1)
     expect(state().account.storage.stacks[909]).toBeUndefined()
     expect(state().account.storage.stacks[914]).toBeUndefined()
     expect(state().account.storage.stacks[4001]).toBe(1)
     expect(state().account.zeny - zenyBefore).toBe(total)
-    expect(screen.getByTestId('sell-note').textContent).toBe(`Sold 170 items for ${total.toLocaleString('en-US')}z.`)
+    expect(toastStore.getState().current).toMatchObject({ text: `Sold 170 items for ${total.toLocaleString('en-US')} z`, tone: 'good' })
   })
 
   it('a tap picks a row instead of opening it; up to a price each', () => {
@@ -154,12 +156,12 @@ describe('Storage: sell many at once (owner 2026-12-01)', () => {
     expect(screen.queryByText('Sell 1')).toBeNull()
     expect(screen.getByText('☑ ×20')).toBeTruthy()
     expect(screen.getByText('☐ ×150')).toBeTruthy()
-    expect(screen.getByTestId('sell-many').textContent).toBe(`Sell 20 items · ${(20 * data.item(914)!.sell).toLocaleString('en-US')}z`)
+    expect(screen.getByTestId('sell-many-summary').textContent).toBe(`20 items · ${(20 * data.item(914)!.sell).toLocaleString('en-US')} z`)
     fireEvent.click(screen.getByTestId('sell-clear'))
     fireEvent.change(screen.getByTestId('sell-max-each'), { target: { value: String(data.item(909)!.sell) } })
     fireEvent.click(screen.getByTestId('sell-select-all'))
     // Only what pays at most that much each (Jellopy, the cheapest).
-    expect(screen.getByTestId('sell-many').textContent).toMatch(/^Sell 150 items · /)
+    expect(screen.getByTestId('sell-many-summary').textContent).toMatch(/^150 items · /)
   })
 
   it('a piece of gear: "Sell all plain Knife" sells every plain unworn one, keeps the +4 and the worn one', () => {
@@ -188,11 +190,11 @@ describe('Storage: sell many at once (owner 2026-12-01)', () => {
     fireEvent.click(screen.getByTestId('sell-special'))
     const plainRow = screen.getAllByRole('button').find((button) => button.textContent?.includes('Knife') && button.textContent.includes('×3'))!
     fireEvent.click(plainRow)
-    expect(screen.getByTestId('sell-many').textContent).toMatch(/^Sell 3 items/)
+    expect(screen.getByTestId('sell-many-summary').textContent).toMatch(/^3 items/)
     const refined = Object.values(state().account.storage.pieces).find((piece) => piece.refine === 4)!
     // Its own row still picks it on its own.
     fireEvent.click(screen.getAllByRole('button').find((button) => button.textContent?.includes('+4'))!)
-    expect(screen.getByTestId('sell-many').textContent).toMatch(/^Sell 4 items/)
+    expect(screen.getByTestId('sell-many-summary').textContent).toMatch(/^4 items/)
     fireEvent.click(screen.getByTestId('sell-many'))
     fireEvent.click(screen.getAllByRole('button').find((button) => /^Sell for /.test(button.textContent ?? ''))!)
     expect(state().account.storage.pieces[refined.id]).toBeUndefined()
@@ -215,5 +217,93 @@ describe('Storage: sell many at once (owner 2026-12-01)', () => {
     expect(sold).toMatchObject({ kind: 'sellMany', refinedOrCarded: true })
     expect(state().account.storage.pieces[refinedId]).toBeUndefined()
     for (const id of wornIds()) if (id !== undefined) expect(state().account.storage.pieces[id]).toBeDefined()
+  })
+})
+
+const BARREN_TRUNK = 1068
+const aimAtArcher = () => runtime.store!.setState((now) => ({ state: { ...now.state, characters: { ...now.state.characters, c1: { ...now.state.characters.c1!, jobGoal: 'Archer' } } } }))
+const zenyOf = (n: number) => `${n.toLocaleString('en-US')} z`
+const isDisabled = (element: HTMLElement) => element.getAttribute('aria-disabled') === 'true'
+
+describe('Sell loot: one tap (Task 5.3, Review Focus 4)', () => {
+  it('shows the loot total, confirms count and total, sells with one sellMany and toasts', () => {
+    const total = 150 * data.item(909)!.sell + 20 * data.item(914)!.sell
+    render(<StorageScreen />)
+    const button = screen.getByTestId('sell-loot')
+    expect(button.textContent).toBe(`Sell loot · ${zenyOf(total)}`)
+    fireEvent.click(button)
+    expect(screen.getByTestId('sell-loot-confirm').textContent).toBe(`Sell 170 items for ${zenyOf(total)}? Cards, equipment and items a job still needs are kept.`)
+    const zenyBefore = state().account.zeny
+    fireEvent.click(screen.getByRole('button', { name: `Sell for ${zenyOf(total)}` }))
+    expect(runtime.commands.filter((command) => command.kind === 'sellMany')).toEqual([{ kind: 'sellMany', stacks: [{ itemId: 909, amount: 150 }, { itemId: 914, amount: 20 }], pieceIds: [] }])
+    expect(state().account.zeny - zenyBefore).toBe(total)
+    // The card and the refined Knife stay.
+    expect(state().account.storage.stacks[4001]).toBe(1)
+    expect(Object.values(state().account.storage.pieces).some((piece) => piece.itemId === 1201 && piece.refine === 4)).toBe(true)
+    expect(toastStore.getState().current).toMatchObject({ text: `Sold 170 items for ${zenyOf(total)}`, tone: 'good' })
+  })
+
+  it('keeps an item a job goal still needs', () => {
+    runtime.store!.getState().dispatch({ kind: 'debugGiveItem', itemId: BARREN_TRUNK, amount: 6 })
+    aimAtArcher()
+    render(<StorageScreen />)
+    fireEvent.click(screen.getByTestId('sell-loot'))
+    fireEvent.click(screen.getByRole('button', { name: /^Sell for / }))
+    expect(runtime.commands.find((command) => command.kind === 'sellMany')).toMatchObject({ stacks: [{ itemId: 909 }, { itemId: 914 }] })
+    expect(state().account.storage.stacks[BARREN_TRUNK]).toBe(6)
+  })
+
+  it('nothing to sell: disabled with the reason, no confirm', () => {
+    runtime.store!.getState().dispatch({ kind: 'sellMany', stacks: [{ itemId: 909, amount: 150 }, { itemId: 914, amount: 20 }], pieceIds: [] })
+    render(<StorageScreen />)
+    const button = screen.getByTestId('sell-loot')
+    expect(button.textContent).toBe('Sell loot · Nothing to sell')
+    expect(isDisabled(button)).toBe(true)
+    fireEvent.click(button)
+    expect(screen.queryByTestId('sell-loot-confirm')).toBeNull()
+  })
+
+  it('a failed sale shows the error and no success toast', () => {
+    render(<StorageScreen />)
+    fireEvent.click(screen.getByTestId('sell-loot'))
+    // The stacks are sold elsewhere while the confirm is open.
+    act(() => void runtime.store!.getState().dispatch({ kind: 'sellMany', stacks: [{ itemId: 909, amount: 150 }], pieceIds: [] }))
+    fireEvent.click(screen.getByRole('button', { name: /^Sell for / }))
+    const toast = toastStore.getState().current
+    expect(toast?.tone).toBe('bad')
+    expect(toast?.text).not.toMatch(/^Sold/)
+    expect(state().account.storage.stacks[914]).toBe(20)
+  })
+})
+
+describe('Sell many: the bottom selection bar (Task 5.3)', () => {
+  it('is a 64 dp bar under the list, which stays on screen', () => {
+    expect(SELL_BAR_HEIGHT).toBe(64)
+    render(<StorageScreen />)
+    fireEvent.click(screen.getByTestId('open-sell-many'))
+    fireEvent.click(screen.getAllByText('Jellopy')[0]!)
+    const bar = screen.getByTestId('sell-many-bar')
+    expect(bar.contains(screen.getByTestId('sell-many'))).toBe(true)
+    expect(bar.contains(screen.getByTestId('sell-many-summary'))).toBe(true)
+    const row = screen.getAllByText('Fluff')[0]!
+    expect(row.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Sell loot gives way to the bar while picking.
+    expect(screen.queryByTestId('sell-loot')).toBeNull()
+  })
+
+  it('a selected job item adds a warning line to the confirm', () => {
+    runtime.store!.getState().dispatch({ kind: 'debugGiveItem', itemId: BARREN_TRUNK, amount: 6 })
+    aimAtArcher()
+    render(<StorageScreen />)
+    fireEvent.click(screen.getByTestId('open-sell-many'))
+    fireEvent.click(screen.getAllByText('Jellopy')[0]!)
+    fireEvent.click(screen.getByTestId('sell-many'))
+    expect(screen.queryByTestId('sell-job-warning')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getAllByText('Barren Trunk')[0]!)
+    fireEvent.click(screen.getByTestId('sell-many'))
+    expect(screen.getByTestId('sell-job-warning').textContent).toBe('Job items: Barren Trunk (Archer needs 7). They will be sold too.')
+    fireEvent.click(screen.getByRole('button', { name: /^Sell for / }))
+    expect(state().account.storage.stacks[BARREN_TRUNK]).toBeUndefined()
   })
 })

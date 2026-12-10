@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseMaxEach, pickKeys, plainPiecesOf, planText, sellManyCommand, sellPlan } from './bulk-sell.ts'
+import { jobWarning, lootPlan, parseMaxEach, pickKeys, plainPiecesOf, planText, sellManyCommand, sellPlan } from './bulk-sell.ts'
 import type { StorageRow } from './storage-rows.ts'
 
 const row = (over: Partial<StorageRow> & { key: string }): StorageRow => ({
@@ -88,5 +88,54 @@ describe('bulk sell plan', () => {
       i6: { id: 'i6', itemId: 1101, refine: 0, cards: [] }
     }
     expect(plainPiecesOf(pieces, 1201, new Set(['i4']))).toEqual(['i1', 'i5'])
+  })
+})
+
+describe('Sell loot (Review Focus 4)', () => {
+  // A real card's filter tab is 'etc' (itemFilter sends type Card to the default), so the type has to keep it out.
+  const realCard = row({ key: 's:4001', itemId: 4001, type: 'Card', filter: 'etc', sellEach: 10 })
+  const potion = row({ key: 's:501', itemId: 501, type: 'Healing', filter: 'usable', sellEach: 25 })
+  const trunk = row({ key: 's:1068', itemId: 1068, amount: 6, sellEach: 5 })
+  const tameItem = row({ key: 's:619', itemId: 619, type: 'Etc', filter: 'pets', sellEach: 7 })
+  const loot = [jellopy, fluff, realCard, card, knife, refined, carded, worn, unsold, potion, trunk, tameItem]
+
+  it('sells only plain misc stacks that an NPC buys', () => {
+    const plan = lootPlan(loot, new Map())
+    expect(plan.stacks).toEqual([{ itemId: 909, amount: 150 }, { itemId: 914, amount: 20 }, { itemId: 1068, amount: 6 }])
+    expect(plan.pieceIds).toEqual([])
+    expect(plan.items).toBe(176)
+    expect(plan.zeny).toBe(150 * 3 + 20 * 4 + 6 * 5)
+    expect(sellManyCommand(plan, false)).toEqual({ kind: 'sellMany', stacks: plan.stacks, pieceIds: [] })
+  })
+  it('never sells cards', () => {
+    const plan = lootPlan([realCard, card], new Map())
+    expect(plan.stacks).toEqual([])
+    expect(plan.items).toBe(0)
+  })
+  it('never sells equipment, plain, worn, refined or carded', () => {
+    const plan = lootPlan([knife, refined, carded, worn], new Map())
+    expect(plan.pieceIds).toEqual([])
+    expect(plan.items).toBe(0)
+    // Even a gear stack row (no piece id) stays.
+    expect(lootPlan([row({ key: 's:1201', itemId: 1201, type: 'Weapon', filter: 'etc', amount: 2 })], new Map()).items).toBe(0)
+  })
+  it('never sells an item a job goal still needs', () => {
+    const plan = lootPlan(loot, new Map([[1068, { job: 'Archer', count: 1, missing: 7 }], [909, { job: 'Swordman', count: 1, missing: 20 }]]))
+    expect(plan.stacks).toEqual([{ itemId: 914, amount: 20 }])
+  })
+  it('nothing to sell: an empty plan and no command', () => {
+    const plan = lootPlan([realCard, knife, potion, unsold, worn], new Map())
+    expect(plan.items).toBe(0)
+    expect(sellManyCommand(plan, false)).toBeNull()
+  })
+})
+
+describe('jobWarning', () => {
+  const needs = new Map([[909, { job: 'Swordman', count: 1, missing: 20 }], [914, { job: '2 jobs', count: 2, missing: 35 }]])
+  it('names each selected item a job still needs, with the need', () => {
+    expect(jobWarning([jellopy, fluff, knife], needs)).toBe('Job items: Jellopy (Swordman needs 20), Jellopy (2 jobs need 35). They will be sold too.')
+  })
+  it('is null when no selected item is needed', () => {
+    expect(jobWarning([knife], needs)).toBeNull()
   })
 })
