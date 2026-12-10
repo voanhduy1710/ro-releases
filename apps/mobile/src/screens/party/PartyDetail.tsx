@@ -3,7 +3,7 @@ import { SavedPartiesPanel } from './SavedPartiesPanel.tsx'
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { getGameData } from '../../data/game-data.ts'
-import { mapDisplayName } from '../../data/map-names.ts'
+import { mapPlaceName } from '../../data/map-names.ts'
 import { gameStore, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { ListRow } from '../../ui/ListRow.tsx'
@@ -68,16 +68,16 @@ export function PartyDetail({ partyId, onBack, onChooseMap }: Props) {
   if (party === undefined) return null
 
   const held = holdOf(party)
-  const banner = bannerOf({ party, clockMs, mapName: mapDisplayName, missingShare: 0 })
+  const banner = bannerOf({ party, clockMs, mapName: mapPlaceName, missingShare: 0 })
   const members = party.members
   const disbandLoss = lossText(`Disbanding ${party.name}`, partiesFightRisk(gameStore.getState().state, [party.id]))
   return (
     <View style={{ gap: 8 }}>
       <Window title={party.name} onClose={onBack}>
         <View style={{ gap: 2 }}>
-          <Text>{party.targetMap === null ? 'No map chosen yet' : `Farms ${mapDisplayName(party.targetMap)}`}</Text>
+          <Text>{party.targetMap === null ? 'No map chosen yet' : `Farms ${mapPlaceName(party.targetMap)}`}</Text>
           <Text kind="small" tone="muted">
-            At {mapDisplayName(placeOf(party, clockMs))} · home town {mapDisplayName(party.town)}
+            At {mapPlaceName(placeOf(party, clockMs))} · home town {mapPlaceName(party.town)}
           </Text>
           <Text kind="heading">
             {banner.title}

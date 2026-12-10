@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Button } from '../../ui/Button.tsx'
 import { View } from 'react-native'
-import { mapDisplayName } from '../../data/map-names.ts'
+import { mapPlaceName } from '../../data/map-names.ts'
 import { awayText } from '../../store/away.ts'
 import { gameStore, useGame } from '../../store/use-game.ts'
 import { Popup } from '../../ui/Popup.tsx'
@@ -61,7 +61,7 @@ export function AwaySummary() {
   const summary = useGame((store) => store.awaySummary)
   const done = away?.done === true
   const rows = useMemo(
-    () => (done && summary !== null ? awaySummaryRows(summary, gameStore.getState().state, gameStore.getState().data, mapDisplayName) : []),
+    () => (done && summary !== null ? awaySummaryRows(summary, gameStore.getState().state, gameStore.getState().data, mapPlaceName) : []),
     [done, summary]
   )
   const jobChanges = useMemo(

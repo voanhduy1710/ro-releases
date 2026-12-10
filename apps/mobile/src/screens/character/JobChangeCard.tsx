@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { cityAccessProblem, jobChangeRows, jobChangeTable, jobGuild, placeOf, REBIRTH_JOB, tuning, type Character, type JobChangeView } from '@ro-idle/game-core'
-import { mapDisplayName } from '../../data/map-names.ts'
+import { mapPlaceName } from '../../data/map-names.ts'
 import { gameStore, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Gauge } from '../../ui/Gauge.tsx'
@@ -104,7 +104,7 @@ export function JobChangeCard({ character }: { character: Character }) {
             <Text kind="small" tone="muted">{`Choosing sends ${party?.name ?? 'the party'} to the town of the job's guild at once, for free. Then meet the checklist and start the change there.`}</Text>
             {chooseProblem === null ? null : <Text kind="small" tone="muted">{chooseProblem}</Text>}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-              {jobChoices(character, data, mapDisplayName).map((choice) => (
+              {jobChoices(character, data, mapPlaceName).map((choice) => (
                 <Button
                   key={choice.toJob}
                   label={`${choice.name} · ${choice.townName}`}
@@ -132,11 +132,11 @@ export function JobChangeCard({ character }: { character: Character }) {
                 <View style={{ flex: 1 }}>
                   <Text kind="heading">{rebirth ? 'Rebirth → High Novice' : name}</Text>
                   <Text kind="small" tone="muted">{`from ${job?.displayName ?? character.job} · wait ${waitText(offer.row.waitMs)}`}</Text>
-                  {guild === undefined ? null : <Text kind="small" tone={chosen ? 'good' : 'muted'}>{`${chosen ? 'Your goal · ' : ''}guild in ${mapDisplayName(guild.town)}`}</Text>}
+                  {guild === undefined ? null : <Text kind="small" tone={chosen ? 'good' : 'muted'}>{`${chosen ? 'Your goal · ' : ''}guild in ${mapPlaceName(guild.town)}`}</Text>}
                 </View>
               </View>
               {checklist(character, offer, data, state).map((row) => {
-                const hint = (chosen || offer.row.source === 'chosen') && row.itemId !== undefined && !row.ok ? itemHint(data, row.itemId, from, mapDisplayName) : null
+                const hint = (chosen || offer.row.source === 'chosen') && row.itemId !== undefined && !row.ok ? itemHint(data, row.itemId, from, mapPlaceName) : null
                 return (
                   <View key={row.key} style={{ borderBottomWidth: 1, borderBottomColor: colors.line, paddingBottom: hint === null ? 0 : 4 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 34 }}>

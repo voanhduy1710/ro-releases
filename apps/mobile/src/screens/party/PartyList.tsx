@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { View } from 'react-native'
-import { mapDisplayName } from '../../data/map-names.ts'
+import { mapPlaceName } from '../../data/map-names.ts'
 import { gameStore, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { ListRow } from '../../ui/ListRow.tsx'
@@ -30,7 +30,7 @@ function useRowsKey(): string {
 export function PartyList({ onOpen }: { onOpen: (partyId: string) => void }) {
   const key = useRowsKey()
   const watched = useGame((store) => store.watchPartyId)
-  const rows = useMemo(() => partyRows(gameStore.getState().state, mapDisplayName), [key])
+  const rows = useMemo(() => partyRows(gameStore.getState().state, mapPlaceName), [key])
   const [name, setName] = useState('')
   const { note, send } = useSend()
   const create = (): void => {

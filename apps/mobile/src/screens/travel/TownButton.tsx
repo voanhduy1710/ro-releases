@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { PartyId } from '@ro-idle/game-core'
-import { mapDisplayName } from '../../data/map-names.ts'
+import { mapPlaceName } from '../../data/map-names.ts'
 import { dispatch, gameStore, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Text } from '../../ui/Text.tsx'
@@ -36,7 +36,7 @@ export function TownButton({ partyId, label = 'Town', testID = 'town', showReaso
       const send = (): void => {
         dispatch({ kind: 'setPartyMap', partyId, map: null })
       }
-      confirm.ask(`Sending ${party?.name ?? partyId} to ${mapDisplayName(action.town)}`, sendLosesFight(party, null), send)
+      confirm.ask(`Sending ${party?.name ?? partyId} to ${mapPlaceName(action.town)}`, sendLosesFight(party, null), send)
     }
   }
   return (

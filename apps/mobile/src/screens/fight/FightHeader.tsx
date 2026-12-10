@@ -1,6 +1,6 @@
 import { creationProblem, type Party } from '@ro-idle/game-core'
 import { StyleSheet, View } from 'react-native'
-import { mapDisplayName } from '../../data/map-names.ts'
+import { mapPlaceName } from '../../data/map-names.ts'
 import { gameStore, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Text } from '../../ui/Text.tsx'
@@ -39,7 +39,7 @@ export function FightHeader({ party }: { party: Party }) {
           {party.name}
         </Text>
         <Text kind="small" tone="onDark" numberOfLines={3} style={{ textAlign: 'center' }}>
-          {mapDisplayName(party.targetMap ?? party.location)} · {members}
+          {mapPlaceName(party.targetMap ?? party.location)} · {members}
         </Text>
       </View>
       <Button label="›" minWidth={44} disabled={at < 0 || at >= ids.length - 1} onPress={() => watch(1)} testID="party-next" />

@@ -7,7 +7,7 @@ import { Scroller } from '../../ui/Scroller.tsx'
 import { RoamPanel } from './RoamPanel.tsx'
 import { mapRegion, mapRegionName, mapKind } from './map-areas.ts'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { mapDisplayName } from '../../data/map-names.ts'
+import { mapPlaceName } from '../../data/map-names.ts'
 import { getGameData } from '../../data/game-data.ts'
 import { useGame, useWatchedParty } from '../../store/use-game.ts'
 import { Text } from '../../ui/Text.tsx'
@@ -43,7 +43,7 @@ export function MapScreen({ partyId: chosenId }: { partyId?: string } = {}) {
   const [choosingArea, setChoosingArea] = useState(false)
   const [roamEditor, setRoamEditor] = useState(false)
   const [roamMaps, setRoamMaps] = useState<string[]>([])
-  const rows = useMemo(() => (place === '' ? [] : mapRows(data, { from: place, level, query, nameOf: mapDisplayName })), [place, level, query])
+  const rows = useMemo(() => (place === '' ? [] : mapRows(data, { from: place, level, query, nameOf: mapPlaceName })), [place, level, query])
   const regions = useMemo(() => [...new Set(rows.map(r => mapRegion(data, r.map)))].sort(), [rows])
   const filtered = useMemo(() => rows.filter(r => (region === 'All' || mapRegion(data, r.map) === region) && (kind === 'All' || mapKind(r.map) === kind)), [rows, region, kind])
   const sections = useMemo(() => [...new Set(filtered.map(r => mapRegion(data, r.map)))].sort().map(area => ({ title: area, data: filtered.filter(r => mapRegion(data, r.map) === area) })), [filtered])
@@ -59,7 +59,7 @@ export function MapScreen({ partyId: chosenId }: { partyId?: string } = {}) {
         </Window>
       ) : (
         <>
-          {roamEditor ? <Text kind="small">{party.name} · {mapDisplayName(place)} · {party.members.length} members</Text> : <PartyPanel party={party} />}
+          {roamEditor ? <Text kind="small">{party.name} · {mapPlaceName(place)} · {party.members.length} members</Text> : <PartyPanel party={party} />}
           <RoamPanel partyId={party.id} maps={roamMaps} areaMaps={filtered.map(r => r.map)} expanded={roamEditor} onToggle={() => setRoamEditor(!roamEditor)} onUseArea={() => setRoamMaps(filtered.map(r => r.map))} onClear={() => setRoamMaps([])} />
           <View style={{ height: 8 }} />
           <TextField value={query} onChangeText={setQuery} placeholder="Search maps, monsters or drops" accessibilityLabel="Search maps" testID="map-search" />
@@ -93,7 +93,7 @@ export function MapScreen({ partyId: chosenId }: { partyId?: string } = {}) {
             data={data}
             partyId={party.id}
             current={pickedRow !== null && pickedRow.map === target}
-            townName={mapDisplayName}
+            townName={mapPlaceName}
             onClose={() => setPicked(null)}
           />
         </>

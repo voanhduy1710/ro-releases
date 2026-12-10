@@ -82,7 +82,7 @@ describe('Party tab (stage 4 Task 9)', () => {
     const before = state()
     runtime.store!.getState().replaceState({ ...before, parties: { ...before.parties, p2: { ...before.parties.p2!, activity: { kind: 'held', reason: 'wipes' } } } })
     render(<PartyTabScreen />)
-    expect(screen.getByTestId('party-row-p1').textContent).toContain('Prontera Field 08 (prt_fild08)')
+    expect(screen.getByTestId('party-row-p1').textContent).toContain('Prontera Field 08')
     expect(screen.getByTestId('party-row-p2').textContent).toContain('Held: defeated three times in a row')
     click('party-row-p2')
     click('resume')

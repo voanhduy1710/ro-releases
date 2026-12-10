@@ -1,6 +1,6 @@
 import type { Party } from '@ro-idle/game-core'
 import { StyleSheet, View } from 'react-native'
-import { mapDisplayName } from '../../data/map-names.ts'
+import { mapPlaceName } from '../../data/map-names.ts'
 import type { GameStore } from '../../store/game-store.ts'
 import { useGame } from '../../store/use-game.ts'
 import { Text } from '../../ui/Text.tsx'
@@ -24,7 +24,7 @@ function bannerFor(partyId: string, store: GameStore): Banner {
   const party = store.state.parties[partyId]
   if (party === undefined) return { title: '', detail: '' }
   const share = party.activity.kind === 'resting' ? missingShare(party, store) : 0
-  return bannerOf({ party, clockMs: store.state.clockMs, mapName: mapDisplayName, missingShare: share })
+  return bannerOf({ party, clockMs: store.state.clockMs, mapName: mapPlaceName, missingShare: share })
 }
 
 /** What the party is doing now: fighting, resting with the seconds left, travelling to X with the time left. */
