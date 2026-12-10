@@ -11,6 +11,7 @@ vi.mock('../../store/use-game.ts', async () => {
   return { gameStore: { getState: () => runtime.store!.getState() }, useGame, dispatch: () => undefined }
 })
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
+vi.mock('../../ui/preferences.ts', () => ({ useVisualPreferences: () => ({ reduceAnimations: true, damageNumbers: true }) }))
 vi.mock('../../data/asset-index.ts', () => ({
   assetIndex: { uiPiece: () => null, itemIcon: () => null, monsterSheet: () => null, mapDisplayName: (map: string) => map }
 }))
@@ -62,3 +63,14 @@ it('roam Use area counts every map of the area, whether Suited is on or off', ()
   expect(suitedOn).toBeGreaterThan(50)
 })
 
+
+it('opens a map in the detail sheet; Add to roam puts it in the roam editor', () => {
+  render(<MapScreen partyId="p1" />)
+  const first = screen.getAllByRole('button').find((b) => / · Lv /.test(b.textContent ?? ''))!
+  fireEvent.click(first)
+  expect(screen.getByTestId('map-detail-panel')).toBeTruthy()
+  expect(screen.getByRole('button', { name: /^Go here|^Farming here|^No route yet/ })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Add to roam' }))
+  expect(screen.queryByTestId('map-detail-panel')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Start roaming (1 maps)' })).toBeTruthy()
+})

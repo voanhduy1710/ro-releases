@@ -25,6 +25,7 @@ vi.mock('expo-router', () => ({
   useRouter: () => ({ push: (route: string) => runtime.routes.push(route), replace: (route: string) => runtime.routes.push(route), back: () => {}, canGoBack: () => false })
 }))
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
+vi.mock('../../ui/preferences.ts', () => ({ useVisualPreferences: () => ({ reduceAnimations: true, damageNumbers: true }) }))
 vi.mock('../../data/asset-index.ts', () => ({
   assetIndex: {
     bodySheet: () => null,

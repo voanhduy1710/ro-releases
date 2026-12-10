@@ -18,6 +18,7 @@ vi.mock('../../store/use-game.ts', async () => {
   }
 })
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
+vi.mock('../../ui/preferences.ts', () => ({ useVisualPreferences: () => ({ reduceAnimations: true, damageNumbers: true }) }))
 vi.mock('../../data/asset-index.ts', () => ({
   assetIndex: { uiPiece: () => null, itemIcon: () => null, monsterSheet: () => null, mapDisplayName: (map: string) => map }
 }))

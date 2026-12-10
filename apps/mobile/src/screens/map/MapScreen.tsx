@@ -15,7 +15,7 @@ import { Text } from '../../ui/Text.tsx'
 import { TextField } from '../../ui/TextField.tsx'
 import { Window } from '../../ui/Window.tsx'
 import { colors, spacing } from '../../ui/theme.ts'
-import { MapDetailPopup } from './MapDetailPopup.tsx'
+import { MapDetailSheet } from './MapDetailSheet.tsx'
 import { MapRowItem } from './MapRowItem.tsx'
 import { PartyPanel } from './PartyPanel.tsx'
 import { mapRows, type MapRow } from './map-rows.ts'
@@ -47,6 +47,10 @@ export const MapScreen = memo(function MapScreen({ partyId: chosenId, onSent }: 
   // Strings and numbers, so the list is worked out again only when the party moves a map or the leader levels.
   const place = useGame((store) => (partyId === null || store.state.parties[partyId] === undefined ? '' : placeOf(store.state.parties[partyId], store.state.clockMs)))
   const level = useGame((store) => store.state.characters[(partyId === null ? undefined : store.state.parties[partyId]?.members[0]) ?? '']?.baseLevel ?? 1)
+  // The game's exp and drop rates, as two numbers: the detail sheet shows chances and exp at them.
+  const expRate = useGame((store) => store.state.settings.expRate)
+  const dropRate = useGame((store) => store.state.settings.dropRate)
+  const rates = useMemo(() => ({ expRate, dropRate, debug: false }), [expRate, dropRate])
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<string | null>(null)
   const [region, setRegion] = useState('All')
@@ -66,6 +70,12 @@ export const MapScreen = memo(function MapScreen({ partyId: chosenId, onSent }: 
   const sections = useMemo(() => !byArea ? [] : [...new Set(filtered.map(r => mapRegion(data, r.map)))].sort().map(area => ({ title: area, data: filtered.filter(r => mapRegion(data, r.map) === area) })), [filtered, byArea])
   const pickedRow: MapRow | null = picked === null ? null : (allRows.find((row) => row.map === picked) ?? null)
   const open = useCallback((map: string) => setPicked(map), [])
+  // From the detail sheet: the map joins the roam list and the roam editor opens to show it.
+  const addToRoam = useCallback((map: string) => {
+    setRoamMaps((maps) => (maps.includes(map) ? maps : [...maps, map]))
+    setRoamEditor(true)
+    setPicked(null)
+  }, [])
 
   const listStyle = { flex: 1, minHeight: 180, marginTop: spacing.md, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelBorder, borderRadius: 10 } as const
   const empty = (
@@ -128,12 +138,15 @@ export const MapScreen = memo(function MapScreen({ partyId: chosenId, onSent }: 
               {['All', ...regions].map(r => <Button key={r} label={r === 'All' ? 'All areas' : mapRegionName(r)} selected={region === r} onPress={() => { setRegion(r); setChoosingArea(false) }} />)}
             </Scroller>
           </Popup>
-          <MapDetailPopup
+          <MapDetailSheet
             row={pickedRow}
             data={data}
             partyId={partyId}
             current={pickedRow !== null && pickedRow.map === target}
+            rates={rates}
             townName={mapPlaceName}
+            inRoam={pickedRow !== null && roamMaps.includes(pickedRow.map)}
+            onAddToRoam={addToRoam}
             onClose={() => setPicked(null)}
             {...(onSent === undefined ? {} : { onSent })}
           />

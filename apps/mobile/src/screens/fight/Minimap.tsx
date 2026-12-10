@@ -7,17 +7,24 @@ import { mapPlaceName } from '../../data/map-names.ts'
 /** Simulation locations are maps, not tile coordinates: the dot marks the party on this map. */
 export function Minimap({ map }: { map: string }) {
   const [open, setOpen] = useState(true)
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={open ? 'Hide minimap' : 'Show minimap'} accessibilityState={{ expanded: open }} aria-expanded={open} onPress={() => setOpen(!open)} style={styles.corner} testID="fight-minimap-toggle">
+      <Text numberOfLines={2} style={styles.label}>{open ? mapPlaceName(map) : 'Map +'}</Text>
+      {open ? <MinimapPicture map={map} party testID="fight-minimap" /> : null}
+    </Pressable>
+  )
+}
+
+/** The map's own minimap art (a drawn road when the art is missing), with the party's dot when `party` is set. */
+export function MinimapPicture({ map, party = false, testID }: { map: string; party?: boolean; testID?: string }) {
   const [failed, setFailed] = useState<number | null>(null)
   const found = assetIndex.minimap?.(map) ?? null
   const source = found === failed ? null : found
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={open ? 'Hide minimap' : 'Show minimap'} accessibilityState={{ expanded: open }} aria-expanded={open} onPress={() => setOpen(!open)} style={styles.corner} testID="fight-minimap-toggle">
-      <Text numberOfLines={2} style={styles.label}>{open ? mapPlaceName(map) : 'Map +'}</Text>
-      {open ? <View pointerEvents="none" style={styles.map} testID="fight-minimap">
-        {source === null ? <View style={styles.road} /> : <Image source={source} onError={() => setFailed(source)} resizeMode="contain" style={{ position: 'absolute', left: 0, top: 0, width: 74, height: 58 }} />}
-        <View accessibilityLabel="Party" style={styles.dot} />
-      </View> : null}
-    </Pressable>
+    <View pointerEvents="none" style={styles.map} testID={testID}>
+      {source === null ? <View style={styles.road} /> : <Image source={source} onError={() => setFailed(source)} resizeMode="contain" style={{ position: 'absolute', left: 0, top: 0, width: 74, height: 58 }} />}
+      {party ? <View accessibilityLabel="Party" style={styles.dot} /> : null}
+    </View>
   )
 }
 
