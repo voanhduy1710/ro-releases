@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { PartyId } from '@ro-idle/game-core'
+import type { StyleProp, ViewStyle } from 'react-native'
 import { mapPlaceName } from '../../data/map-names.ts'
 import { dispatch, gameStore, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
@@ -15,6 +16,8 @@ interface Props {
   testID?: string
   /** Shows why the button is off as a muted line (default); a parent that has its own reason line turns it off. */
   showReason?: boolean
+  /** Passed on to the button, e.g. the Fight action row's height. */
+  style?: StyleProp<ViewStyle>
 }
 
 /**
@@ -22,7 +25,7 @@ interface Props {
  * party to its home town after the usual lost-fight confirmation, and when it is there already the button is off and
  * says why.
  */
-export function TownButton({ partyId, label = 'Town', testID = 'town', showReason = true }: Props) {
+export function TownButton({ partyId, label = 'Town', testID = 'town', showReason = true, style }: Props) {
   const [open, setOpen] = useState(false)
   // Whole minutes are enough for the travel state; everything else changes the party object itself.
   useGame((store) => Math.floor(store.state.clockMs / 60_000))
@@ -48,6 +51,7 @@ export function TownButton({ partyId, label = 'Town', testID = 'town', showReaso
         {...(action.kind === 'none' ? { accessibilityHint: action.reason } : {})}
         onPress={press}
         testID={testID}
+        {...(style === undefined ? {} : { style })}
       />
       {action.kind === 'none' && showReason ? (
         <Text kind="small" tone="muted" numberOfLines={1}>

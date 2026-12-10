@@ -5,6 +5,9 @@ import { Text } from '../../ui/Text.tsx'
 import { minTouch, spacing } from '../../ui/theme.ts'
 import { earningsOf, earningsText } from './earnings-view.ts'
 
+/** What `earningsText` says before the party is measured. */
+const MEASURING = earningsText(null)
+
 interface Props {
   partyId: string
 }
@@ -25,7 +28,7 @@ export function EarningsLine({ partyId }: Props) {
     <Pressable
       testID="earnings-line"
       accessibilityRole="button"
-      accessibilityLabel={collapsed ? 'Show earnings' : `${text}. Tap to hide`}
+      accessibilityLabel={collapsed ? 'Show earnings' : text === MEASURING ? 'Earnings: measuring' : `${text}. Tap to hide`}
       onPress={() => setCollapsed((value) => !value)}
       style={styles.line}
     >

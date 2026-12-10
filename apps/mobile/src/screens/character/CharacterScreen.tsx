@@ -28,23 +28,43 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: 'allies', label: 'Allies' }
 ]
 
+const isTabKey = (key: string | undefined): key is TabKey => TABS.some((tab) => tab.key === key)
+
 /** Character ids in the order they were made (`c2` before `c10`). */
 const byNumber = (a: string, b: string): number => Number(a.slice(1)) - Number(b.slice(1))
 
-/** Tab 3: one character at a time, chosen from the chips at the top; Status, Equipment, Skills, Rules and Allies (pet, homunculus, mercenary) under them. */
-export function CharacterScreen() {
+interface Props {
+  /** The sub-tab to open (the route's `tab` param); an unknown value is ignored. */
+  tab?: string | undefined
+  /** The character to show (the route's `id` param); an unknown id is ignored. */
+  characterId?: string | undefined
+}
+
+/**
+ * Tab 3: one character at a time, chosen from the chips at the top; Status, Equipment, Skills, Rules and Allies (pet,
+ * homunculus, mercenary) under them. `/character?tab=rules&id=c1` (Fight's Rules button, a goal) opens a sub-tab on a
+ * character; each new pair of params is applied once, after which the player's own choices stand.
+ */
+export function CharacterScreen({ tab, characterId }: Props = {}) {
   return (
     <NoticeProvider>
-      <CharacterScreenBody />
+      <CharacterScreenBody askedTab={tab} askedId={characterId} />
     </NoticeProvider>
   )
 }
 
-function CharacterScreenBody() {
+function CharacterScreenBody({ askedTab, askedId }: { askedTab: string | undefined; askedId: string | undefined }) {
   const insets = useSafeAreaInsets()
   const ids = useGame((store) => Object.keys(store.state.characters).sort(byNumber).join(','))
-  const [chosen, setChosen] = useState<string | null>(null)
-  const [tab, setTab] = useState<TabKey>('status')
+  const [chosen, setChosen] = useState<string | null>(askedId ?? null)
+  const [tab, setTab] = useState<TabKey>(isTabKey(askedTab) ? askedTab : 'status')
+  // The tab screen stays mounted: a later push with new params must still move it.
+  useEffect(() => {
+    if (isTabKey(askedTab)) setTab(askedTab)
+  }, [askedTab])
+  useEffect(() => {
+    if (askedId !== undefined) setChosen(askedId)
+  }, [askedId])
   // A place pressed in the Status tab's Equip window opens the Equipment tab on it.
   const [slot, setSlot] = useState<WornSlot | null>(null)
   const { say } = useNotice()

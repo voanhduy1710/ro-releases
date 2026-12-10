@@ -37,6 +37,7 @@ describe('EarningsLine', () => {
     const id = Object.keys(runtime.store!.getState().state.parties)[0]!
     render(<EarningsLine partyId={id} />)
     expect(screen.getByText('Measuring…')).toBeTruthy()
+    expect(screen.getByRole('button').getAttribute('aria-label')).toBe('Earnings: measuring')
     act(() => { measure({ expPerHour: { c1: { base: 1240, job: 610 } }, killsPerHour: { 1002: 85 } } as unknown as PartyRates) })
     expect(screen.getByText(/^Base 1,240\/h · Job 610\/h · 85 kills\/h · level in /)).toBeTruthy()
     fireEvent.click(screen.getByRole('button'))

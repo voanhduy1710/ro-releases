@@ -1,28 +1,33 @@
 import { View } from 'react-native'
-import { useRouter } from 'expo-router'
-import { Button } from '../../ui/Button.tsx'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useWatchedParty } from '../../store/use-game.ts'
 import { useBoxSize } from '../../ui/art.tsx'
 import { Scroller } from '../../ui/Scroller.tsx'
 import { Window } from '../../ui/Window.tsx'
 import { colors } from '../../ui/theme.ts'
+import { ActionRow } from './ActionRow.tsx'
 import { ActivityBanner } from './ActivityBanner.tsx'
 import { CompactStatusGrid, usesCompactGrid } from './CompactStatusGrid.tsx'
+import { EarningsLine } from './EarningsLine.tsx'
 import { FeedLog } from './FeedLog.tsx'
 import { FightHeader } from './FightHeader.tsx'
 import { FightScene } from './FightScene.tsx'
+import { GoalStrip } from './GoalStrip.tsx'
 import { NoCharacter } from './NoCharacter.tsx'
-import { PartySwitcher } from './PartySwitcher.tsx'
+import { PartyChips } from './PartyChips.tsx'
 import { StatusRow } from './StatusRow.tsx'
 import { useScene } from './use-scene.ts'
 
+/** The log shows at least two lines (two `small` lines of 16). */
+const LOG_MIN_HEIGHT = 32
+
 /**
- * The Fight tab: header with the party switcher, the banner, the scene, then the party panel and the log. Reads the
- * watched party and the event feed; it decides nothing about the fight. Look A (the client's windows).
+ * The Fight tab, the game's home. Top for reading: the party chips, the place line, the goal (or held) strip, the
+ * banner, the scene and the earnings line; then the party panel and the log, which scroll; bottom for acting: the
+ * action row (Map · Town · Rules · Bosses), fixed above the tab bar. Reads the watched party and the event feed; it
+ * decides nothing about the fight. Look A (the client's windows).
  */
 export function FightScreen() {
-  const router = useRouter()
   const party = useWatchedParty()
   const insets = useSafeAreaInsets()
   const { size, onLayout } = useBoxSize()
@@ -33,12 +38,13 @@ export function FightScreen() {
         <NoCharacter />
       ) : (
         <>
-          <PartySwitcher />
-          <FightHeader party={party} />
-          <View style={{ paddingHorizontal: 6 }}><Button label="MVP boss hunts" onPress={() => router.push('/bosses')} testID="fight-bosses" /></View>
+          <PartyChips />
+          <FightHeader partyId={party.id} />
+          <GoalStrip party={party} />
           <ActivityBanner partyId={party.id} />
           <View style={{ height: 6 }} />
           {size === null ? null : <FightScene party={party} width={size.width} scene={scene} wakes={wakes} drop={drop} />}
+          <EarningsLine partyId={party.id} />
           <Scroller contentStyle={{ padding: 4, gap: 6 }}>
             <Window title="Party">
               {usesCompactGrid(party.members.length) ? (
@@ -48,9 +54,12 @@ export function FightScreen() {
               )}
             </Window>
             <Window title="Log">
-              <FeedLog partyId={party.id} />
+              <View style={{ minHeight: LOG_MIN_HEIGHT }}>
+                <FeedLog partyId={party.id} />
+              </View>
             </Window>
           </Scroller>
+          <ActionRow partyId={party.id} />
         </>
       )}
     </View>

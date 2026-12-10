@@ -10,13 +10,15 @@ interface Props {
   style?: StyleProp<TextStyle>
   /** `header` marks a dialog or section title for screen readers. */
   accessibilityRole?: 'header'
+  testID?: string
 }
 
 /** The kit's text: one of six sizes and one of six colours, in the phone's own sans-serif. */
-export function Text({ kind = 'body', tone = 'normal', children, numberOfLines, style, accessibilityRole }: Props) {
+export function Text({ kind = 'body', tone = 'normal', children, numberOfLines, style, accessibilityRole, testID }: Props) {
   const size = textSizes[kind]
   return (
     <NativeText
+      testID={testID}
       accessibilityRole={accessibilityRole}
       numberOfLines={numberOfLines}
       style={[
