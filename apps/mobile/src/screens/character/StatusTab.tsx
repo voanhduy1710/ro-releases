@@ -14,6 +14,7 @@ import { headerView } from './header-view.ts'
 import { useNotice } from './notice.tsx'
 import { affordableRaises, statRows, weightText } from './stat-rows.ts'
 import { useDerived, useStateView } from './use-derived.ts'
+import { StatRaiseButtons } from './StatRaiseButtons.tsx'
 import { JobChangeCard } from './JobChangeCard.tsx'
 import { LookCard } from './LookCard.tsx'
 
@@ -45,7 +46,8 @@ export function StatusTab({ character, onOpenSlot }: { character: Character; onO
       <CharacterCard character={character} view={headerView(character, party, derived, data)} />
       <View style={{ height: 6 }} />
       <Window title="Equip" contentStyle={flat ? styles.flatContent : undefined}>
-        <EquipStatusWindow character={character} derived={derived} state={state} data={data} rows={rows} onRaise={raise} onSlot={onOpenSlot} />
+        <EquipStatusWindow character={character} derived={derived} state={state} data={data} rows={rows} onSlot={onOpenSlot} />
+        {character.statPoints > 0 ? <StatRaiseButtons character={character} perPress={perPress} onRaise={raise} /> : null}
         <View style={styles.controls}>
           <Text kind="small" tone="muted">
             Per press

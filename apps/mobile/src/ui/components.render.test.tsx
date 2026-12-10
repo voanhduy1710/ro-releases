@@ -101,11 +101,19 @@ describe('rendered screens dispatch to the real store', () => {
     const before = runtime.store!.getState().state
     runtime.store!.getState().replaceState({ ...before, characters: { c1: { ...before.characters.c1!, statPoints: 0 } } })
     render(<CharacterScreen />)
-    expect(screen.getByTestId('raise-str').getAttribute('aria-disabled')).toBe('true')
+    expect(screen.queryByTestId('raise-str')).toBeNull()
     act(() => runtime.store!.getState().replaceState(before))
     fireEvent.click(screen.getByTestId('raise-str'))
     expect(runtime.commands).toEqual([{ kind: 'raiseStat', characterId: 'c1', stat: 'str' }])
     expect(runtime.store!.getState().state.characters.c1!.stats.str).toBe(2)
+  })
+  it('sends one raiseStat per affordable point at x10 from the big buttons', () => {
+    render(<CharacterScreen />)
+    fireEvent.click(screen.getByTestId('per-press-10'))
+    fireEvent.click(screen.getByTestId('raise-str'))
+    expect(runtime.commands).toHaveLength(10)
+    expect(runtime.commands.every((command) => command.kind === 'raiseStat')).toBe(true)
+    expect(runtime.store!.getState().state.characters.c1!.stats.str).toBe(11)
   })
   it('draws the Equip and Status windows: worn pieces by name, Pre-Renewal Atk split; a place opens the Equipment tab on it', () => {
     render(<CharacterScreen />)
