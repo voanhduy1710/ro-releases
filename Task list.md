@@ -1,5 +1,26 @@
 # Task list
 
+## 2026-12-11 — RO Idle UX overhaul, subagent-driven (Claude coordinator)
+
+- Write task-by-task plan for phases 0-6 and 8 in docs/superpowers/plans/
+- Phase 0: Town button / no dead ends, warning before leaving Novice training ground, Farm shortcut asks fight-loss confirm, stat buttons 44 dp
+- Phase 1: theme.ts tokens + Sheet, SegmentedTabs, Chip, Badge, Strip, Toast, EmptyState, shown in kit gallery first
+- Phase 2: Fight home (switcher, place line, goal strip, earnings line, action row Map · Town · Rules · Bosses, held strip, monster names)
+- Phase 3: Map sheet + Party tab cleanup
+- Phase 4: Character (switcher with roster, attention card, Spend sheet, job card, build plan link)
+- Phase 5: Storage (one-row nav, Recent, Sell loot, selection bar)
+- Phase 6: Welcome back sheet + loading screen
+- Phase 8: Feel: toasts, motion off under Reduce animations, sound cues (level up, card drop, wipe, job done) following Sound switch
+- One draft PR after phase 0, keep pushing; checks green
+- Each phase: typecheck + test, web play at 360x800 and 450 px, screenshots, report to coordinator
+- (Added 2026-12-11) Unspent-points badge + Build plan link
+- (Added) Monster names and exp numbers on Fight
+- (Added) Readable minimap/place name
+- (Added) Map list nearest-first, all drops + chances, exp at current rate
+- (Added) Small text bugs from review-fable-5.2.md
+- (Added) Dev web start runs data import (pnpm mobile:web works on clean checkout)
+- (Added) Do not touch catch-up.ts / away.ts / job-change keep-party / rest % (rule-fixes worker); keep edits there minimal
+
 ## 2026-12-03 — Opus review of livelier-fight-view, then merge to main (Claude worker)
 
 - ✅ Display only: no game-core/results/catch-up/save change; pins unchanged; scene follows event feed only — branch touches no packages/, save, store or sim files; scene still built from feed events (motion/effects are display timings on the sprite clock)
