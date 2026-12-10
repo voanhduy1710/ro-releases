@@ -1,8 +1,8 @@
 import type { ComponentRef, ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
-import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native'
+import { Pressable, type StyleProp, type View, type ViewStyle } from 'react-native'
 import { Text } from './Text.tsx'
-import { colors, minTouch, type Look } from './theme.ts'
+import { colors, minTouch, radius, spacing, type Look } from './theme.ts'
 
 interface Props {
   danger?: boolean
@@ -11,6 +11,7 @@ interface Props {
   onPress?: () => void
   disabled?: boolean
   selected?: boolean
+  /** Still accepted from older callers; both looks draw the same flat button now. */
   variant?: Look
   icon?: ReactNode
   minWidth?: number
@@ -20,26 +21,25 @@ interface Props {
   accessibilityHint?: string
 }
 
-/** Drawn RO bevel, independent of client art, inside a 44 dp touch target. */
+/** The one flat button of the app: theme tokens only, card radius, at least 44 dp high. */
 export function Button({ label, onPress, disabled = false, selected = false, danger = false, autoFocus = false, icon, minWidth = 72, style, testID, accessibilityLabel, accessibilityHint }: Props) {
   const ref = useRef<ComponentRef<typeof View>>(null)
   useEffect(() => { if (autoFocus) ref.current?.focus() }, [autoFocus])
+  const textColor = disabled ? colors.buttonDisabledText : selected ? colors.white : danger ? colors.bad : colors.ink
   return (
     <Pressable ref={ref} testID={testID} accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint} accessibilityRole="button" accessibilityState={{ disabled, selected }} aria-pressed={selected} disabled={disabled} onPress={onPress}
-      style={[{ minHeight: minTouch, minWidth: Math.max(minWidth, minTouch), justifyContent: 'center', flexShrink: 1 }, style]}>
-      {({ pressed }) => {
-        const down = !disabled && (pressed || selected)
-        return (
-          <View style={{ minHeight: 32, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 3, borderWidth: 1,
-            borderColor: down ? colors.button.borderDown : colors.button.border, borderTopColor: down ? colors.button.borderDown : colors.button.highlight,
-            borderBottomWidth: 2, backgroundColor: disabled ? colors.button.disabled : danger ? colors.button.danger : down ? colors.button.baseDown : colors.button.base,
-            overflow: 'hidden', flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center' }}>
-            <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '45%', backgroundColor: danger && !disabled ? colors.button.glossDanger : down ? colors.button.glossDown : colors.button.gloss }} />
-            {icon}
-            <Text kind="label" style={{ position: 'relative', color: disabled ? colors.buttonDisabledText : danger ? colors.bad : colors.ink }} numberOfLines={1}>{label}</Text>
-          </View>
-        )
-      }}
+      style={({ pressed }) => [
+        {
+          minHeight: minTouch, minWidth: Math.max(minWidth, minTouch), flexShrink: 1,
+          flexDirection: 'row', gap: spacing.sm, alignItems: 'center', justifyContent: 'center',
+          paddingHorizontal: spacing.lg, borderRadius: radius.card, borderWidth: 1,
+          borderColor: disabled ? colors.buttonDisabled : selected ? colors.chipSelected : danger ? colors.bad : colors.buttonFlatBorder,
+          backgroundColor: disabled ? colors.buttonDisabled : selected ? colors.chipSelected : pressed ? colors.buttonFlatPressed : danger ? colors.badBg : colors.buttonFlat
+        },
+        style
+      ]}>
+      {icon}
+      <Text kind="label" style={{ color: textColor }} numberOfLines={1}>{label}</Text>
     </Pressable>
   )
 }

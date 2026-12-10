@@ -1,51 +1,56 @@
 import { Pressable, StyleSheet, View } from 'react-native'
-import { ArtImage, useBoxSize } from './art.tsx'
-import { ThreeSliceArt, trio } from './FrameArt.tsx'
-import { useLook } from './look.tsx'
+import { ArtImage } from './art.tsx'
+import { Badge } from './Badge.tsx'
 import { Text } from './Text.tsx'
-import { colors, type Look } from './theme.ts'
+import { colors, minTouch, spacing, type Look } from './theme.ts'
 
 export interface TabBarItem {
   key: string
   label: string
   /** The client's menu icon: `battle`, `party`, `status`, `equip`, `item`, `option`, `shop`, `map` or `skill`. */
   icon: string
+  /** A count drawn on the icon's corner; nothing for 0 or none. */
+  badge?: number
 }
 
 interface Props {
   items: TabBarItem[]
   activeKey: string
   onSelect: (key: string) => void
+  /** Still accepted from older callers; the bar is the same flat bar in both looks. */
   variant?: Look
   /** Space under the bar for a phone's gesture area. */
   bottomInset?: number
 }
 
-/** The bottom navigation: the client's menu icons (the pressed picture marks the current one), 64 px high. */
-export function TabBar({ items, activeKey, onSelect, variant, bottomInset = 0 }: Props) {
-  const look = useLook(variant)
+/** The bottom navigation: the client's menu icons (the pressed picture and an accent line mark the current one) on
+ *  one flat bar, 64 px high. */
+export function TabBar({ items, activeKey, onSelect, bottomInset = 0 }: Props) {
   return (
-    <View style={[styles.bar, look === 'a' ? styles.barArt : styles.barFlat, { height: 64 + bottomInset, paddingBottom: bottomInset + (look === 'a' ? 4 : 0) }]}>
+    <View testID="tab-bar" accessibilityRole="tablist" style={[styles.bar, { height: 64 + bottomInset, paddingBottom: bottomInset }]}>
       {items.map((item) => (
-        <NavItem key={item.key} item={item} active={item.key === activeKey} look={look} onSelect={onSelect} />
+        <NavItem key={item.key} item={item} active={item.key === activeKey} onSelect={onSelect} />
       ))}
     </View>
   )
 }
 
-function NavItem({ item, active, look, onSelect }: { item: TabBarItem; active: boolean; look: Look; onSelect: (key: string) => void }) {
-  const { size, onLayout } = useBoxSize()
+function NavItem({ item, active, onSelect }: { item: TabBarItem; active: boolean; onSelect: (key: string) => void }) {
+  const badged = item.badge !== undefined && item.badge > 0
   return (
     <Pressable
       accessibilityRole="tab"
+      accessibilityLabel={badged ? `${item.label}, ${item.badge} new` : item.label}
       accessibilityState={{ selected: active }}
+      aria-selected={active}
       onPress={() => onSelect(item.key)}
-      onLayout={onLayout}
       style={styles.item}
     >
-      {look === 'a' && size ? <ThreeSliceArt pieces={trio(`btn_${active ? 'press' : 'out'}_`)} width={size.width} height={size.height} scale={2} /> : null}
-      {look === 'b' && active ? <View style={styles.marker} /> : null}
-      <ArtImage name={`menu_bt_${item.icon}${active ? '_press' : ''}`} />
+      {active ? <View style={styles.marker} /> : null}
+      <View>
+        <ArtImage name={`menu_bt_${item.icon}${active ? '_press' : ''}`} />
+        {badged ? <View pointerEvents="none" style={styles.badge}><Badge count={item.badge} /></View> : null}
+      </View>
       <Text kind="small" style={{ color: colors.tabBar.text, fontWeight: active ? '700' : '400' }} numberOfLines={1}>
         {item.label}
       </Text>
@@ -54,9 +59,8 @@ function NavItem({ item, active, look, onSelect }: { item: TabBarItem; active: b
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row' },
-  barArt: { padding: 4, paddingBottom: 4, gap: 3, backgroundColor: colors.tabBar.art, borderTopWidth: 2, borderTopColor: colors.tabBar.artLine },
-  barFlat: { backgroundColor: colors.panel, borderTopWidth: 1, borderTopColor: colors.tabBar.flatLine },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 1 },
-  marker: { position: 'absolute', top: 0, left: '24%', right: '24%', height: 3, backgroundColor: colors.accent, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 }
+  bar: { flexDirection: 'row', backgroundColor: colors.panel, borderTopWidth: 1, borderTopColor: colors.tabBar.flatLine },
+  item: { flex: 1, minHeight: minTouch, alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
+  marker: { position: 'absolute', top: 0, left: '24%', right: '24%', height: 3, backgroundColor: colors.accent, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 },
+  badge: { position: 'absolute', top: -spacing.sm, right: -spacing.lg }
 })

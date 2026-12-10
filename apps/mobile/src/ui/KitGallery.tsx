@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Button } from './Button.tsx'
-import { KitSection } from './KitSection.tsx'
+import { FlatKitSection, KitSection } from './KitSection.tsx'
 import { LookScope, ThemeProvider } from './look.tsx'
 import { Scroller } from './Scroller.tsx'
 import { Text } from './Text.tsx'
 import { Window } from './Window.tsx'
-import { allLooks, colors, defaultLookSettings, type Look, type LookSettings } from './theme.ts'
+import { allLooks, colors, defaultLookSettings, spacing, type Look, type LookSettings } from './theme.ts'
 
 /** Shows how the one look setting works: two windows that name no look, one on each surface. */
 function SettingDemo() {
@@ -39,10 +39,12 @@ function SettingDemo() {
   )
 }
 
-/** Every kit component in both looks, for checking by eye on web and on the phone. Reached from the smoke screen. */
+/** The shared flat parts once, then every kit component in both looks (only RO windows differ), for checking by eye on web and on the phone. Reached from the smoke screen. */
 export function KitGallery() {
   return (
     <Scroller style={{ backgroundColor: colors.screen.b }}>
+      <Text kind="title" style={styles.heading}>Shared flat parts (one style everywhere)</Text>
+      <FlatKitSection />
       <Text kind="title" style={styles.heading}>Look setting</Text>
       <SettingDemo />
       <Text kind="title" style={styles.heading}>Look A: faithful RO windows</Text>
@@ -62,8 +64,8 @@ export function KitGallery() {
 }
 
 const styles = StyleSheet.create({
-  heading: { padding: 12 },
-  demo: { gap: 8, paddingHorizontal: 12 },
-  row: { flexDirection: 'row', gap: 8 },
-  surface: { padding: 8 }
+  heading: { padding: spacing.lg },
+  demo: { gap: spacing.md, paddingHorizontal: spacing.lg },
+  row: { flexDirection: 'row', gap: spacing.md },
+  surface: { padding: spacing.md }
 })

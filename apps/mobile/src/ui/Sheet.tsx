@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useVisualPreferences } from './preferences.ts'
+import { useFocusRing } from './Scroller.tsx'
 import { Text } from './Text.tsx'
 import { colors, motion, radius, spacing } from './theme.ts'
 
@@ -22,6 +23,7 @@ export function Sheet({ visible, title, onRequestClose, children, footer, height
   const insets = useSafeAreaInsets()
   const window = useWindowDimensions()
   const slide = useRef(new Animated.Value(window.height)).current
+  const focus = useFocusRing()
 
   useEffect(() => {
     if (!visible || reduceAnimations) return
@@ -59,7 +61,7 @@ export function Sheet({ visible, title, onRequestClose, children, footer, height
               <Text kind="title">×</Text>
             </Pressable>
           </View>
-          <ScrollView testID={testID ? `${testID}-body` : undefined} style={styles.body} contentContainerStyle={styles.bodyContent}>
+          <ScrollView testID={testID ? `${testID}-body` : undefined} style={[styles.body, focus.style]} contentContainerStyle={styles.bodyContent} {...focus.props}>
             {children}
           </ScrollView>
           {footer ? <View style={[styles.footer, { paddingBottom: spacing.lg + insets.bottom }]}>{footer}</View> : <View style={{ height: insets.bottom }} />}
