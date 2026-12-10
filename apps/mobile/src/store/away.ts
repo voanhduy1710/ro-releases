@@ -1,4 +1,4 @@
-import { CATCHUP_REAL_BUDGET_MS, runCatchUp, type CatchUpDeps } from './catch-up.ts'
+import { runCatchUp, type CatchUpDeps } from './catch-up.ts'
 import type { AwayReport } from './game-store.ts'
 
 /**
@@ -17,8 +17,7 @@ export interface AwayDeps extends CatchUpDeps {
 }
 
 /**
- * Makes up a gap the frame loop will not play as one frame. Returns when the game is up to date (or the
- * catch-up budget ran out) and frames may go on.
+ * Makes up a gap the frame loop will not play as one frame. Returns when the game is up to date and frames may go on.
  */
 export async function makeUpGap(gapMs: number, deps: AwayDeps): Promise<void> {
   if (gapMs < AWAY_MIN_MS) {
@@ -46,14 +45,11 @@ export function durationText(ms: number): string {
 }
 
 /**
- * The notice's sentence. When the calculation's real-time budget (`CATCHUP_REAL_BUDGET_MS`) ran out before the whole
- * gap was worked out, it says so: how much was covered out of how much, and that the rest is dropped.
+ * The notice's sentence: the progress while the time away is still being calculated, and once it is done that every
+ * party carried on meanwhile. All of the time away is always calculated, so a report that says less was covered
+ * than was away is still shown as done.
  */
 export function awayText(away: AwayReport): string {
   if (!away.done) return `Away ${durationText(away.awayMs)}. Calculating: ${durationText(away.coveredMs)} done…`
-  const total = Math.floor(away.awayMs)
-  if (away.coveredMs < total) {
-    return `Away ${durationText(away.awayMs)}: ${durationText(away.coveredMs)} of it was worked out before the ${CATCHUP_REAL_BUDGET_MS / 1_000} s time limit for the calculation; the other ${durationText(Math.max(0, total - away.coveredMs))} is dropped.`
-  }
   return `You were away for ${durationText(away.awayMs)}. Every party carried on meanwhile.`
 }

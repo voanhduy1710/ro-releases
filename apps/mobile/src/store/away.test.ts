@@ -50,10 +50,10 @@ describe('makeUpGap', () => {
     expect(r.log.indexOf('beginSummary')).toBeLessThan(r.log.indexOf('skip 60000'))
   })
 
-  it('reports less than the time away when the budget runs out', async () => {
+  it('covers all of a long gap however much work it takes', async () => {
     const r = rig(1_000)
     await makeUpGap(33_000_000, r.deps)
-    expect(r.reports.at(-1)).toEqual({ awayMs: 33_000_000, coveredMs: 480_000, done: true })
+    expect(r.reports.at(-1)).toEqual({ awayMs: 33_000_000, coveredMs: 33_000_000, done: true })
   })
 })
 
@@ -66,11 +66,11 @@ describe('the notice', () => {
     expect(durationText(74 * 3_600_000)).toBe('3 d 02 h')
   })
 
-  it('says what was dropped when not all of the time away was calculated', () => {
+  it('never mentions dropped time, even for a report that covered less than the time away', () => {
     const hours = (h: number, min: number): number => h * 3_600_000 + min * 60_000
-    expect(awayText({ awayMs: hours(9, 10), coveredMs: hours(6, 2), done: true })).toBe(
-      'Away 9 h 10 min: 6 h 02 min of it was worked out before the 8 s time limit for the calculation; the other 3 h 08 min is dropped.'
-    )
+    const text = awayText({ awayMs: hours(9, 10), coveredMs: hours(6, 2), done: true })
+    expect(text).toBe('You were away for 9 h 10 min. Every party carried on meanwhile.')
+    expect(text).not.toMatch(/dropped|limit/)
   })
 
   it('says the party carried on when all of it was', () => {
