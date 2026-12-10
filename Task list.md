@@ -2,8 +2,8 @@
 
 ## 2026-12-11 — RO Idle UX overhaul, subagent-driven (Claude coordinator)
 
-- Write task-by-task plan for phases 0-6 and 8 in docs/superpowers/plans/
-- Phase 0: Town button / no dead ends, warning before leaving Novice training ground, Farm shortcut asks fight-loss confirm, stat buttons 44 dp
+- ✅ Write task-by-task plan for phases 0-6 and 8 in docs/superpowers/plans/ — 2026-12-11-ux-overhaul.md (4409905)
+- ✅ Phase 0: Town button / no dead ends, warning before leaving Novice training ground, Farm shortcut asks fight-loss confirm, stat buttons 44 dp
 - Phase 1: theme.ts tokens + Sheet, SegmentedTabs, Chip, Badge, Strip, Toast, EmptyState, shown in kit gallery first
 - Phase 2: Fight home (switcher, place line, goal strip, earnings line, action row Map · Town · Rules · Bosses, held strip, monster names)
 - Phase 3: Map sheet + Party tab cleanup
@@ -17,8 +17,8 @@
 - (Added) Monster names and exp numbers on Fight
 - (Added) Readable minimap/place name
 - (Added) Map list nearest-first, all drops + chances, exp at current rate
-- (Added) Small text bugs from review-fable-5.2.md
-- (Added) Dev web start runs data import (pnpm mobile:web works on clean checkout)
+- ⚠️ (Added) Small text bugs from review-fable-5.2.md — done in phase 0: log clock, job countdown, rule popup error, roster tile; minimap name/focus ring/away text come in phases 1, 2, 6
+- ✅ (Added) Dev web start runs data import (pnpm mobile:web works on clean checkout) — scripts/ensure-data.mjs (7e04c05)
 - (Added) Do not touch catch-up.ts / away.ts / job-change keep-party / rest % (rule-fixes worker); keep edits there minimal
 
 ## 2026-12-03 — Opus review of livelier-fight-view, then merge to main (Claude worker)
