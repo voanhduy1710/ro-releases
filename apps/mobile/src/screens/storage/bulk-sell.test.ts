@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { jobWarning, lootPlan, parseMaxEach, pickKeys, plainPiecesOf, planText, sellManyCommand, sellPlan } from './bulk-sell.ts'
+import { boundedStacks, jobWarning, lootPlan, parseMaxEach, pickKeys, plainPiecesOf, planText, sellManyCommand, sellPlan } from './bulk-sell.ts'
 import { getGameData } from '../../data/game-data.ts'
 import { refineOres, type StorageRow } from './storage-rows.ts'
 
@@ -154,5 +154,14 @@ describe('jobWarning', () => {
   })
   it('is null when no selected item is needed', () => {
     expect(jobWarning([knife], needs)).toBeNull()
+  })
+})
+
+describe('boundedStacks (Task 5.3 fix 2)', () => {
+  it('sells per item the smaller of confirmed and current, and drops items no longer loot', () => {
+    const confirmed = [{ itemId: 909, amount: 130 }, { itemId: 914, amount: 20 }, { itemId: 1019, amount: 100 }]
+    const fresh = [{ itemId: 909, amount: 180 }, { itemId: 1019, amount: 40 }, { itemId: 7000, amount: 5 }]
+    expect(boundedStacks(confirmed, fresh)).toEqual([{ itemId: 909, amount: 130 }, { itemId: 1019, amount: 40 }])
+    expect(boundedStacks(confirmed, [])).toEqual([])
   })
 })

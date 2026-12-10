@@ -264,13 +264,35 @@ describe('Sell loot: one tap (Task 5.3, Review Focus 4)', () => {
     expect(screen.queryByTestId('sell-loot-confirm')).toBeNull()
   })
 
-  it('the loot changed while the confirm was open: no sale, the "changed" message', () => {
+  it('a drop after the confirm: still sells the confirmed amounts, not more', () => {
     render(<StorageScreen />)
     fireEvent.click(screen.getByTestId('sell-loot'))
     act(() => void runtime.store!.getState().dispatch({ kind: 'debugGiveItem', itemId: 909, amount: 50 }))
     fireEvent.click(screen.getByRole('button', { name: /^Sell for / }))
+    expect(runtime.commands.filter((command) => command.kind === 'sellMany')).toEqual([{ kind: 'sellMany', stacks: [{ itemId: 909, amount: 130 }], pieceIds: [] }])
+    expect(state().account.storage.stacks[909]).toBe(70)
+    expect(toastStore.getState().current).toMatchObject({ text: `Sold 130 items for ${zenyOf(130 * data.item(909)!.sell)}`, tone: 'good' })
+  })
+
+  it('a job keep that rises after the confirm makes the sale smaller', () => {
+    const TRUNK = 1019 // Archer -> Bard asks 60; a Novice's next jobs ask none
+    runtime.store!.getState().dispatch({ kind: 'debugGiveItem', itemId: TRUNK, amount: 100 })
+    render(<StorageScreen />)
+    fireEvent.click(screen.getByTestId('sell-loot'))
+    act(() => runtime.store!.setState((now) => ({ state: { ...now.state, characters: { ...now.state.characters, c1: { ...now.state.characters.c1!, job: 'Archer' } } } })))
+    fireEvent.click(screen.getByRole('button', { name: /^Sell for / }))
+    // Jellopy: confirmed 130, an Archer keeps 3 now (147 free): 130. Trunk: confirmed 100, 60 kept now: 40.
+    expect(runtime.commands.find((command) => command.kind === 'sellMany')).toMatchObject({ stacks: [{ itemId: 909, amount: 130 }, { itemId: TRUNK, amount: 40 }] })
+    expect(state().account.storage.stacks[TRUNK]).toBe(60)
+    expect(toastStore.getState().current?.text).toMatch(/^Sold 170 items for /)
+  })
+
+  it('the loot is gone when the sale is tapped: no sale, the "changed" message', () => {
+    render(<StorageScreen />)
+    fireEvent.click(screen.getByTestId('sell-loot'))
+    act(() => void runtime.store!.getState().dispatch({ kind: 'sellMany', stacks: [{ itemId: 909, amount: 150 }], pieceIds: [] }))
+    fireEvent.click(screen.getByRole('button', { name: /^Sell for / }))
     expect(runtime.commands.filter((command) => command.kind === 'sellMany')).toHaveLength(0)
-    expect(state().account.storage.stacks[909]).toBe(200)
     expect(toastStore.getState().current).toMatchObject({ text: 'The items or prices changed. Review and confirm again.', tone: 'bad' })
   })
 })

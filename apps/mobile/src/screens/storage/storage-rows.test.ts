@@ -279,6 +279,11 @@ describe('jobKeep (Task 5.3 fix 1)', () => {
     expect(keep.get(BARREN_TRUNK)).toBe(13)
     expect(keep.get(JELLOPY)).toBe(20)
   })
+  it('a character mid job change keeps nothing: its hand-in items left storage when the change started', () => {
+    const state = withJobs({ c1: { job: 'Novice' } })
+    const changing = { ...state, characters: { c1: { ...state.characters.c1!, jobChange: { toJob: 'Swordman', readyAtMs: 1 } } } }
+    expect(jobKeep(changing, data).size).toBe(0)
+  })
   it('keeps the largest amount any character asks for', () => {
     expect(jobKeep(withJobs({ c1: { job: 'Archer' } }), data).get(JELLOPY)).toBe(3)
     expect(jobKeep(withJobs({ c1: { job: 'Archer' }, c2: { job: 'Novice' } }), data).get(JELLOPY)).toBe(20)

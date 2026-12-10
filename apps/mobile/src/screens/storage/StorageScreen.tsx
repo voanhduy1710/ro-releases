@@ -40,6 +40,11 @@ export const STORAGE_REFRESH_MS = 1_000
 
 /** What a hidden tab reads in place of the feed, so a game event does not re-render it. */
 const EMPTY_FEED: readonly FeedEntry[] = []
+/** Sell loot from the state as it is at this moment (the tap that sells): fresh storage, prices and job keeps. */
+function replanLootNow(): SellPlan {
+  const now = gameStore.getState().state
+  return lootPlan(stackRows(now, data), jobKeep(now, data), refineOres(data))
+}
 /** What "Sell loot" reads while it is not on screen. */
 const NO_LOOT: SellPlan = { stacks: [], pieceIds: [], items: 0, zeny: 0, skipped: { worn: 0, notBought: 0, special: 0 } }
 
@@ -204,8 +209,7 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
   const showLoot = focused && page === 'items' && !sellingMany
   // What every character's next job changes ask for: it changes with a job or a job change, which the signature follows.
   const keep = useMemo(() => jobKeep(gameStore.getState().state, data), [goals])
-  const replanLoot = useCallback(() => lootPlan(stackRows(gameStore.getState().state, data), keep, refineOres(data)), [keep])
-  const loot = useMemo(() => (showLoot ? replanLoot() : NO_LOOT), [showLoot, storage, pricing, replanLoot])
+  const loot = useMemo(() => (showLoot ? lootPlan(stackRows(gameStore.getState().state, data), keep, refineOres(data)) : NO_LOOT), [showLoot, storage, pricing, keep])
   const lines: Line[] = useMemo(
     () => {
       const needOf = (itemId: number): string | undefined => {
@@ -358,7 +362,7 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
       {filter === 'premium' ? <Text kind="small" tone="muted">Premium items you own. Special farming is planned by the owner.</Text> : null}
       {page === 'items' && !sellingMany ? (
         <View style={{ marginBottom: spacing.md }}>
-          <SellLootButton plan={loot} replan={replanLoot} />
+          <SellLootButton plan={loot} replan={replanLootNow} />
         </View>
       ) : null}
       {sellingMany && page === 'items' ? (

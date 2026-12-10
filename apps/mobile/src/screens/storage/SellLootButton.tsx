@@ -1,11 +1,10 @@
-import type { Command } from '@ro-idle/game-core'
 import { useState } from 'react'
 import { dispatch, gameStore } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Popup } from '../../ui/Popup.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { showToast } from '../../ui/toast-store.ts'
-import { CHANGED_TEXT, sellManyCommand, type SellPlan } from './bulk-sell.ts'
+import { boundedStacks, CHANGED_TEXT, sellManyCommand, type SellPlan } from './bulk-sell.ts'
 import { zeny } from './storage-rows.ts'
 
 const items = (n: number): string => `${n.toLocaleString('en-US')} ${n === 1 ? 'item' : 'items'}`
@@ -13,7 +12,7 @@ const items = (n: number): string => `${n.toLocaleString('en-US')} ${n === 1 ? '
 interface Props {
   /** `lootPlan` of the storage as the (throttled) screen has it. */
   plan: SellPlan
-  /** The same plan worked out from the storage as it is now, at the tap that sells. */
+  /** The plan worked out from the state as it is now (storage, prices, job keeps), at the tap that sells. */
   replan: () => SellPlan
 }
 
@@ -23,31 +22,34 @@ interface Props {
  * nothing to sell the button stays, disabled, with the reason.
  */
 export function SellLootButton({ plan, replan }: Props) {
-  // The sale as confirmed: a drop while the popup is open does not change what is sold.
-  const [confirmed, setConfirmed] = useState<{ command: Command; items: number; zeny: number } | null>(null)
+  // The sale as confirmed: a drop while the popup is open never adds to what is sold.
+  const [confirmed, setConfirmed] = useState<{ stacks: SellPlan['stacks']; items: number; zeny: number } | null>(null)
   const command = sellManyCommand(plan, false)
   const sell = (): void => {
     if (confirmed === null) return
     setConfirmed(null)
-    // A drop, a sale or a price change since the confirm opened: say so instead of selling something else.
-    if (replan().zeny !== confirmed.zeny) {
+    // Per item the smaller of what was confirmed and what is loot now: a new drop sells nothing extra, a sale
+    // elsewhere or a job keep that rose sells less. Nothing left: say so instead of selling.
+    const stacks = boundedStacks(confirmed.stacks, replan().stacks)
+    if (stacks.length === 0) {
       showToast(CHANGED_TEXT, 'bad')
       return
     }
     const before = gameStore.getState().state.account.zeny
-    const error = dispatch(confirmed.command)
+    const error = dispatch({ kind: 'sellMany', stacks, pieceIds: [] })
     if (error !== null) {
       showToast(error.message, 'bad')
       return
     }
-    showToast(`Sold ${items(confirmed.items)} for ${zeny(gameStore.getState().state.account.zeny - before)}`, 'good')
+    const sold = stacks.reduce((sum, stack) => sum + stack.amount, 0)
+    showToast(`Sold ${items(sold)} for ${zeny(gameStore.getState().state.account.zeny - before)}`, 'good')
   }
   return (
     <>
       <Button
         label={command === null ? 'Sell loot · Nothing to sell' : `Sell loot · ${zeny(plan.zeny)}`}
         disabled={command === null}
-        onPress={() => { if (command !== null) setConfirmed({ command, items: plan.items, zeny: plan.zeny }) }}
+        onPress={() => { if (command !== null) setConfirmed({ stacks: plan.stacks, items: plan.items, zeny: plan.zeny }) }}
         accessibilityHint={command === null ? 'Nothing to sell' : 'Sells misc loot; cards, equipment, refine ores and job items are kept'}
         testID="sell-loot"
       />

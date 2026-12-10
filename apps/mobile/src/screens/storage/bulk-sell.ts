@@ -51,6 +51,21 @@ export function sellPlan(rows: readonly StorageRow[], selected: ReadonlySet<stri
   return plan
 }
 
+/**
+ * A confirmed loot sale as it may go ahead now (Task 5.3 fix 2): per item the smaller of the confirmed amount and the
+ * amount the fresh plan would sell, items the fresh plan no longer sells left out. Never more than the player
+ * confirmed, never what a job keep or the ore rule protects now.
+ */
+export function boundedStacks(confirmed: readonly SellPlan['stacks'][number][], fresh: readonly SellPlan['stacks'][number][]): SellPlan['stacks'] {
+  const now = new Map(fresh.map((stack) => [stack.itemId, stack.amount]))
+  const stacks: SellPlan['stacks'] = []
+  for (const stack of confirmed) {
+    const amount = Math.min(stack.amount, now.get(stack.itemId) ?? 0)
+    if (amount > 0) stacks.push({ itemId: stack.itemId, amount })
+  }
+  return stacks
+}
+
 /** The one command for a plan; null when it sells nothing. */
 export function sellManyCommand(plan: SellPlan, refinedOrCarded: boolean): Command | null {
   if (plan.stacks.length + plan.pieceIds.length === 0) return null
