@@ -4,7 +4,7 @@ import { Badge } from './Badge.tsx'
 import { Text } from './Text.tsx'
 import { colors, minTouch, radius, spacing } from './theme.ts'
 
-type TagTone = 'bad' | 'warn' | 'good' | 'info'
+export type TagTone = 'bad' | 'warn' | 'good' | 'info'
 
 interface Props {
   label: string
@@ -23,6 +23,15 @@ const LABEL_MAX_WIDTH = 160
 const tagBg = { bad: colors.badBg, warn: colors.warnBg, good: colors.goodBg, info: colors.infoBg } as const
 const tagText = { bad: colors.bad, warn: colors.warn, good: colors.good, info: colors.link } as const
 
+/** The small coloured tag of a chip; a list row can show the same one on its own. */
+export function ChipTag({ text, tone }: { text: string; tone: TagTone }) {
+  return (
+    <View style={[styles.tag, { backgroundColor: tagBg[tone] }]}>
+      <Text kind="small" style={{ color: tagText[tone] }} numberOfLines={1}>{text}</Text>
+    </View>
+  )
+}
+
 /** One flat pill for filters, pickers and choices. */
 export function Chip({ label, selected = false, tag, badge, icon, onPress, disabled = false, testID }: Props) {
   return (
@@ -37,11 +46,7 @@ export function Chip({ label, selected = false, tag, badge, icon, onPress, disab
     >
       {icon}
       <Text kind="label" style={[styles.label, disabled ? styles.disabledText : selected ? styles.selectedText : null]} numberOfLines={1}>{label}</Text>
-      {tag ? (
-        <View style={[styles.tag, { backgroundColor: tagBg[tag.tone] }]}>
-          <Text kind="small" style={{ color: tagText[tag.tone] }} numberOfLines={1}>{tag.text}</Text>
-        </View>
-      ) : null}
+      {tag ? <ChipTag text={tag.text} tone={tag.tone} /> : null}
       {badge !== undefined ? <Badge count={badge} /> : null}
     </Pressable>
   )

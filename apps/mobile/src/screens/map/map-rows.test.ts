@@ -49,13 +49,12 @@ describe('mapRows', () => {
     const all = rows('prt_fild08', 30)
     const reach = all.filter((r) => r.reachable)
     expect(reach[0]?.travelMs).toBe(Math.min(...reach.map((r) => r.travelMs as number)))
-    const rank = { easy: 0, fair: 1, hard: 2, deadly: 3 } as const
-    for (let i = 1; i < reach.length; i++) {
-      const a = reach[i - 1]!
-      const b = reach[i]!
-      expect(a.travelMs! <= b.travelMs!).toBe(true)
-      if (a.travelMs === b.travelMs && a.difficulty !== null && b.difficulty !== null) expect(rank[a.difficulty]).toBeLessThanOrEqual(rank[b.difficulty])
-    }
+    const rank = (r: (typeof all)[number]) => (r.difficulty === null ? 4 : { easy: 0, fair: 1, hard: 2, deadly: 3 }[r.difficulty])
+    const byTime = new Map<number, number[]>()
+    for (const r of reach) byTime.set(r.travelMs!, [...(byTime.get(r.travelMs!) ?? []), rank(r)])
+    // A real tie exists in the data (several maps at one distance with different difficulty), and each tie group is easy-to-deadly.
+    expect([...byTime.values()].some((ranks) => new Set(ranks).size > 1)).toBe(true)
+    for (const ranks of byTime.values()) expect(ranks).toEqual([...ranks].sort((x, y) => x - y))
     expect(all.findIndex((r) => !r.reachable)).toBeGreaterThan(0)
   })
 

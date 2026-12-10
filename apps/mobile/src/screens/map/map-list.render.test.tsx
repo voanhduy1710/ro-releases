@@ -42,3 +42,23 @@ it('lists maps flat and nearest first with a Suited chip on, and groups by area 
   fireEvent.click(screen.getByRole('button', { name: 'By area' }))
   expect(screen.getByRole('button', { name: 'By area' }).getAttribute('aria-pressed')).toBe('true')
 })
+
+it('shows a Suited hint when nothing is suited, and the old line once Suited is off', () => {
+  render(<MapScreen partyId="p1" />)
+  fireEvent.change(screen.getByLabelText('Search maps'), { target: { value: 'zzzz' } })
+  expect(screen.getByText('No suited maps here. Turn off Suited to see all.')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Suited' }))
+  expect(screen.getByText('No map matches.')).toBeTruthy()
+})
+
+it('roam Use area counts every map of the area, whether Suited is on or off', () => {
+  render(<MapScreen partyId="p1" />)
+  fireEvent.click(screen.getByRole('button', { name: 'Choose roam maps' }))
+  const count = () => Number(/Use area \((\d+)\)/.exec(screen.getByRole('button', { name: /Use area/ }).textContent ?? '')?.[1])
+  const suitedOn = count()
+  fireEvent.click(screen.getByRole('button', { name: 'Suited' }))
+  const suitedOff = count()
+  expect(suitedOn).toBe(suitedOff)
+  expect(suitedOn).toBeGreaterThan(50)
+})
+

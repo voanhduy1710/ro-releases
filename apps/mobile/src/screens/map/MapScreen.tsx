@@ -14,7 +14,7 @@ import { useGame } from '../../store/use-game.ts'
 import { Text } from '../../ui/Text.tsx'
 import { TextField } from '../../ui/TextField.tsx'
 import { Window } from '../../ui/Window.tsx'
-import { colors } from '../../ui/theme.ts'
+import { colors, spacing } from '../../ui/theme.ts'
 import { MapDetailPopup } from './MapDetailPopup.tsx'
 import { MapRowItem } from './MapRowItem.tsx'
 import { PartyPanel } from './PartyPanel.tsx'
@@ -56,17 +56,21 @@ export const MapScreen = memo(function MapScreen({ partyId: chosenId, onSent }: 
   const [choosingArea, setChoosingArea] = useState(false)
   const [roamEditor, setRoamEditor] = useState(false)
   const [roamMaps, setRoamMaps] = useState<string[]>([])
-  const rows = useMemo(() => (place === '' ? [] : mapRows(data, { from: place, level, query, nameOf: mapPlaceName, sort: byArea ? 'area' : 'near', suited })), [place, level, query, byArea, suited])
-  const regions = useMemo(() => [...new Set(rows.map(r => mapRegion(data, r.map)))].sort(), [rows])
-  const filtered = useMemo(() => rows.filter(r => (region === 'All' || mapRegion(data, r.map) === region) && (kind === 'All' || mapKind(r.map) === kind)), [rows, region, kind])
+  // Every map of the search; Suited and the area/kind filters only change what is shown, never what a roam takes.
+  const allRows = useMemo(() => (place === '' ? [] : mapRows(data, { from: place, level, query, nameOf: mapPlaceName, sort: byArea ? 'area' : 'near' })), [place, level, query, byArea])
+  const rows = useMemo(() => (suited ? allRows.filter(r => r.difficulty === 'easy' || r.difficulty === 'fair') : allRows), [allRows, suited])
+  const regions = useMemo(() => [...new Set(allRows.map(r => mapRegion(data, r.map)))].sort(), [allRows])
+  const inView = useCallback((r: MapRow) => (region === 'All' || mapRegion(data, r.map) === region) && (kind === 'All' || mapKind(r.map) === kind), [region, kind])
+  const filtered = useMemo(() => rows.filter(inView), [rows, inView])
+  const areaMaps = useMemo(() => allRows.filter(inView).map(r => r.map), [allRows, inView])
   const sections = useMemo(() => !byArea ? [] : [...new Set(filtered.map(r => mapRegion(data, r.map)))].sort().map(area => ({ title: area, data: filtered.filter(r => mapRegion(data, r.map) === area) })), [filtered, byArea])
-  const pickedRow: MapRow | null = picked === null ? null : (rows.find((row) => row.map === picked) ?? null)
+  const pickedRow: MapRow | null = picked === null ? null : (allRows.find((row) => row.map === picked) ?? null)
   const open = useCallback((map: string) => setPicked(map), [])
 
-  const listStyle = { flex: 1, minHeight: 180, marginTop: 8, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelBorder, borderRadius: 10 } as const
+  const listStyle = { flex: 1, minHeight: 180, marginTop: spacing.md, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelBorder, borderRadius: 10 } as const
   const empty = (
-    <View style={{ padding: 16 }}>
-      <Text tone="muted">No map matches.</Text>
+    <View style={{ padding: spacing.xl }}>
+      <Text tone="muted">{suited ? 'No suited maps here. Turn off Suited to see all.' : 'No map matches.'}</Text>
     </View>
   )
   const renderRow = (item: MapRow) => (
@@ -85,7 +89,7 @@ export const MapScreen = memo(function MapScreen({ partyId: chosenId, onSent }: 
       ) : (
         <>
           {roamEditor ? <Text kind="small">{name} · {mapPlaceName(place)} · {memberCount} members</Text> : <PartyPanel partyId={partyId} />}
-          <RoamPanel partyId={partyId} maps={roamMaps} areaMaps={filtered.map(r => r.map)} expanded={roamEditor} onToggle={() => setRoamEditor(!roamEditor)} onUseArea={() => setRoamMaps(filtered.map(r => r.map))} onClear={() => setRoamMaps([])} />
+          <RoamPanel partyId={partyId} maps={roamMaps} areaMaps={areaMaps} expanded={roamEditor} onToggle={() => setRoamEditor(!roamEditor)} onUseArea={() => setRoamMaps(areaMaps)} onClear={() => setRoamMaps([])} />
           <View style={{ height: 8 }} />
           <TextField value={query} onChangeText={setQuery} placeholder="Search maps, monsters or drops" accessibilityLabel="Search maps" testID="map-search" />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
