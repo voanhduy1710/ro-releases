@@ -46,7 +46,12 @@ export function TownButton({ partyId, label = 'Town', testID = 'town', showReaso
     if (action.kind === 'cityList') setOpen(true)
     else if (action.kind === 'home') {
       const send = (): void => {
-        if (dispatch({ kind: 'setPartyMap', partyId, map: null }) === null) onSent?.()
+        const refusal = dispatch({ kind: 'setPartyMap', partyId, map: null })
+        if (refusal !== null) showToast(refusal.message, 'bad')
+        else {
+          showToast(`${gameStore.getState().state.parties[partyId]?.name ?? partyId} is on its way to ${mapPlaceName(action.town)}`, 'good')
+          onSent?.()
+        }
       }
       // Read at the tap: the party's name and whether it is in a fight now.
       const party = gameStore.getState().state.parties[partyId]

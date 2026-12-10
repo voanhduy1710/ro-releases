@@ -98,7 +98,7 @@ export function PartyDetail({ partyId, onBack }: Props) {
           <Button
             label={`Kafra: ${party.useKafra ? 'on' : 'off'}`}
             selected={party.useKafra}
-            onPress={() => send({ kind: 'setPartyOptions', partyId, useKafra: !party.useKafra })}
+            onPress={() => send({ kind: 'setPartyOptions', partyId, useKafra: !party.useKafra }, `${party.name} ${party.useKafra ? 'stops using' : 'will use'} Kafra`)}
             testID="kafra"
           />
         </View>
@@ -111,7 +111,7 @@ export function PartyDetail({ partyId, onBack }: Props) {
       <Window title={`Members (${members.length} / 12)`}>
         {members.length === 0 ? <Text tone="muted">No member: the party does nothing until someone joins.</Text> : null}
         {members.map((id, index) => (
-          <MemberLine key={id} characterId={id} last={index === members.length - 1} onRemove={() => move.ask(id, null, () => send({ kind: 'assignToParty', characterId: id, partyId: null }))} />
+          <MemberLine key={id} characterId={id} last={index === members.length - 1} onRemove={() => move.ask(id, null, () => send({ kind: 'assignToParty', characterId: id, partyId: null }, `${gameStore.getState().state.characters[id]?.name ?? 'Member'} left ${party.name}`))} />
         ))}
         <Button label="Add member" disabled={!partyHasRoom(party)} onPress={() => setPicking(true)} style={{ marginTop: 6 }} testID="add-member" />
       </Window>
@@ -127,7 +127,7 @@ export function PartyDetail({ partyId, onBack }: Props) {
           <Button
             label="Rename"
             disabled={name.trim() === '' || name.trim() === party.name}
-            onPress={() => send({ kind: 'renameParty', partyId, name: name.trim() })}
+            onPress={() => send({ kind: 'renameParty', partyId, name: name.trim() }, `Renamed to ${name.trim()}`)}
             testID="rename"
           />
         </View>
@@ -147,7 +147,7 @@ export function PartyDetail({ partyId, onBack }: Props) {
             label: 'Disband',
             onPress: () => {
               setDisbanding(false)
-              send({ kind: 'disbandParty', partyId })
+              send({ kind: 'disbandParty', partyId }, `${party.name} is disbanded`)
             }
           }
         ]}

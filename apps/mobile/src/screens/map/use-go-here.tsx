@@ -3,6 +3,7 @@ import type { PartyId } from '@ro-idle/game-core'
 import { dispatch, gameStore } from '../../store/use-game.ts'
 import { Popup } from '../../ui/Popup.tsx'
 import { Text } from '../../ui/Text.tsx'
+import { showToast } from '../../ui/toast-store.ts'
 import { sendLosesFight } from '../party/party-rows.ts'
 import { useSendConfirm } from '../party/SendConfirm.tsx'
 import { leavesTrainingGround, trainingWarning } from './go-here.ts'
@@ -71,8 +72,15 @@ export function useGoHere(): {
     setError(null)
     const send = (): void => {
       const refusal = dispatch({ kind: 'setPartyMap', partyId, map })
-      if (refusal === null) after?.()
-      else setError(refusal.message)
+      if (refusal === null) {
+        const name = gameStore.getState().state.parties[partyId]?.name ?? partyId
+        showToast(`${name} is on its way to ${placeName}`, 'good')
+        after?.()
+      } else {
+        // Inline too: the refusal stays by the button after the toast is gone.
+        setError(refusal.message)
+        showToast(refusal.message, 'bad')
+      }
     }
     gate.check(partyId, map, () => {
       // Read again: a fight may have started while the warning was open.

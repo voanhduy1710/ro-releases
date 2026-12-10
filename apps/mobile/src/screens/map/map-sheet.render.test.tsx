@@ -6,7 +6,7 @@ import type { Command, Party } from '@ro-idle/game-core'
 import type { StoreApi } from 'zustand/vanilla'
 import type { GameStore } from '../../store/game-store.ts'
 
-const runtime = vi.hoisted(() => ({ store: null as StoreApi<GameStore> | null, commands: [] as Command[] }))
+const runtime = vi.hoisted(() => ({ store: null as StoreApi<GameStore> | null, commands: [] as Command[], refuse: null as Command['kind'] | null }))
 vi.mock('../../store/use-game.ts', async () => {
   const { useStore } = await import('zustand')
   const useGame = <T,>(selector: (store: GameStore) => T): T => useStore(runtime.store!, selector)
@@ -15,6 +15,7 @@ vi.mock('../../store/use-game.ts', async () => {
     useGame,
     dispatch: (command: Command) => {
       runtime.commands.push(command)
+      if (runtime.refuse === command.kind) return { kind: 'invalidInput', field: 'test', message: 'Refused for the test.' }
       return runtime.store!.getState().dispatch(command)
     }
   }
@@ -26,6 +27,7 @@ vi.mock('../../data/asset-index.ts', () => ({
 }))
 vi.mock('../../render/SpriteCanvas.tsx', () => ({ SpriteCanvas: () => null, spriteNowMs: () => 0 }))
 
+import { toastStore, hideToast } from '../../ui/toast-store.ts'
 import { getGameData } from '../../data/game-data.ts'
 import { useGame } from '../../store/use-game.ts'
 import { createGameStore } from '../../store/game-store.ts'
@@ -55,6 +57,8 @@ function Harness() {
 beforeEach(() => {
   runtime.store = createGameStore(data, 7)
   runtime.commands.length = 0
+  runtime.refuse = null
+  hideToast()
   dispatchRosterFixture(runtime.store, make('Ann'))
   dispatchRosterFixture(runtime.store, make('Bob'))
   for (const id of ['p1', 'p2']) changeParty(id, { location: 'prontera', town: 'prontera', targetMap: null, activity: { kind: 'idle' }, encounter: null })
@@ -166,6 +170,53 @@ describe('MapSheet (Task 3.3)', () => {
     expect(runtime.commands.some((c) => c.kind === 'sendPartyToTown' && c.partyId === 'p1')).toBe(true)
     expect(screen.queryByText('Kafra: go to a city')).toBeNull()
     expect(screen.queryByTestId('map-sheet-panel')).toBeNull()
+  })
+
+  it('a refused Go here leaves the map sheet open and shows the refusal (Task 8.1)', () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByTestId('open'))
+    const row = screen.getAllByRole('button').find((b) => / · Lv /.test(b.textContent ?? ''))!
+    fireEvent.click(row)
+    runtime.refuse = 'setPartyMap'
+    act(() => fireEvent.click(screen.getByRole('button', { name: /^Go here/ })))
+    expect(screen.getByTestId('map-sheet-panel')).toBeTruthy()
+    expect(screen.getAllByText('Refused for the test.').length).toBeGreaterThan(0)
+    expect(toastStore.getState().current).toMatchObject({ text: 'Refused for the test.', tone: 'bad' })
+  })
+
+  it('a refused Kafra warp keeps the city list and the sheet open and says why (Task 8.1)', () => {
+    const before = state()
+    runtime.store!.getState().replaceState({ ...before, account: { ...before.account, zeny: 1_000_000 } })
+    render(<Harness />)
+    fireEvent.click(screen.getByTestId('open'))
+    fireEvent.click(screen.getByRole('button', { name: 'Town · prontera' }))
+    const city = screen.getAllByRole('button').find((b) => (b.getAttribute('data-testid') ?? '').startsWith('city-') && b.getAttribute('aria-disabled') !== 'true')!
+    runtime.refuse = 'sendPartyToTown'
+    act(() => fireEvent.click(city))
+    expect(screen.getByText('Kafra: go to a city')).toBeTruthy()
+    expect(screen.getByTestId('map-sheet-panel')).toBeTruthy()
+    expect(screen.getByText('Refused for the test.')).toBeTruthy()
+  })
+
+  it('Start roaming says it started in a toast, which outlives the closed sheet (Task 8.1)', () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByTestId('open'))
+    fireEvent.click(screen.getByRole('button', { name: 'Roam…' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Use area/ }))
+    act(() => fireEvent.click(screen.getByRole('button', { name: /^Start roaming \([1-9]/ })))
+    expect(screen.queryByTestId('map-sheet-panel')).toBeNull()
+    expect(toastStore.getState().current).toMatchObject({ text: `${state().parties.p1!.name} sets out to roam`, tone: 'good' })
+  })
+
+  it('a refused roam start keeps the sheet open and shows the refusal', () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByTestId('open'))
+    fireEvent.click(screen.getByRole('button', { name: 'Roam…' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Use area/ }))
+    runtime.refuse = 'setRoam'
+    act(() => fireEvent.click(screen.getByRole('button', { name: /^Start roaming \([1-9]/ })))
+    expect(screen.getByTestId('map-sheet-panel')).toBeTruthy()
+    expect(screen.getByText('Refused for the test.')).toBeTruthy()
   })
 
   it('closes by itself when its party is gone', () => {

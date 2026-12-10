@@ -52,6 +52,7 @@ vi.mock('../../ui/art.tsx', async () => ({
 }))
 
 import { getGameData } from '../../data/game-data.ts'
+import { toastStore } from '../../ui/toast-store.ts'
 import { createGameStore } from '../../store/game-store.ts'
 import { SEARCH_DELAY_MS } from './FilterBar.tsx'
 import { STORAGE_PAGE_SIZE, StorageScreen } from './StorageScreen.tsx'
@@ -101,7 +102,7 @@ describe('Storage screen additions (stage 4 Task 8)', () => {
     expect(runtime.commands).toEqual([])
     expect(screen.getByText(/2 items from the Misc list: keep 100 of each/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Add 2' }))
-    expect(screen.getByText('Added 2 rules.')).toBeTruthy()
+    expect(toastStore.getState().current).toMatchObject({ text: 'Added 2 rules.', tone: 'good' })
     const added = runtime.commands.at(-1)
     expect(added?.kind).toBe('setAutoSellRules')
     const rules = added?.kind === 'setAutoSellRules' ? added.rules : []

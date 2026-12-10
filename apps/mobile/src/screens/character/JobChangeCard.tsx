@@ -111,7 +111,7 @@ export function JobChangeCard({ character }: { character: Character }) {
     say(null)
   }
   const start = (): void => {
-    if (asking !== null && send(startCommand(character.id, asking))) close()
+    if (asking !== null && send(startCommand(character.id, asking), `${character.name} starts the job change`)) close()
   }
   const startLoss = lossText('Starting the job change', partiesFightRisk(gameStore.getState().state, [character.partyId]))
   const choosable = new Set(jobChoices(character, data, mapPlaceName).map((choice) => choice.toJob))

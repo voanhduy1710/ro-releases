@@ -6,7 +6,7 @@ import { emptyBackground, type Command } from '@ro-idle/game-core'
 import type { StoreApi } from 'zustand/vanilla'
 import type { GameStore } from '../../store/game-store.ts'
 
-const runtime = vi.hoisted(() => ({ store: null as StoreApi<GameStore> | null, commands: [] as Command[] }))
+const runtime = vi.hoisted(() => ({ store: null as StoreApi<GameStore> | null, commands: [] as Command[], refuse: null as Command['kind'] | null }))
 vi.mock('../../store/use-game.ts', async () => {
   const { useStore } = await import('zustand')
   const useGame = <T,>(selector: (store: GameStore) => T): T => useStore(runtime.store!, selector)
@@ -15,6 +15,7 @@ vi.mock('../../store/use-game.ts', async () => {
     useGame,
     dispatch: (command: Command) => {
       runtime.commands.push(command)
+      if (runtime.refuse === command.kind) return { kind: 'invalidInput', field: 'test', message: 'Refused for the test.' }
       return runtime.store!.getState().dispatch(command)
     }
   }
@@ -23,6 +24,7 @@ vi.mock('../../data/asset-index.ts', () => ({
   assetIndex: { uiPiece: () => null, mapDisplayName: (map: string) => map }
 }))
 
+import { toastStore, hideToast } from '../../ui/toast-store.ts'
 import { getGameData } from '../../data/game-data.ts'
 import { createGameStore } from '../../store/game-store.ts'
 import { TownButton } from './TownButton.tsx'
@@ -37,6 +39,8 @@ const patchParty = (patch: object) => {
 beforeEach(() => {
   runtime.store = createGameStore(data, 7)
   runtime.commands.length = 0
+  runtime.refuse = null
+  hideToast()
   expect(runtime.store.getState().dispatch({ kind: 'createCharacter', name: 'Ann', gender: 'Female', hair: { style: 1, color: 0 } })).toBeNull()
 })
 afterEach(cleanup)
@@ -61,6 +65,21 @@ describe('Town button', () => {
     fireEvent.click(screen.getByTestId('town'))
     expect(screen.queryByText('Lose the fight?')).toBeNull()
     expect(state().parties.p1!.targetMap).toBeNull()
+  })
+
+  it('toasts where the party is going when it is sent home, and the refusal when it is refused (Task 8.1)', () => {
+    patchParty({ location: 'prt_fild08', targetMap: 'prt_fild08', activity: { kind: 'idle' } })
+    const onSent = vi.fn()
+    render(<TownButton partyId="p1" onSent={onSent} />)
+    fireEvent.click(screen.getByTestId('town'))
+    expect(toastStore.getState().current).toMatchObject({ text: expect.stringMatching(/^.+ is on its way to prontera$/), tone: 'good' })
+    expect(onSent).toHaveBeenCalledTimes(1)
+    hideToast()
+    patchParty({ location: 'prt_fild08', targetMap: 'prt_fild08', activity: { kind: 'idle' } })
+    runtime.refuse = 'setPartyMap'
+    fireEvent.click(screen.getByTestId('town'))
+    expect(toastStore.getState().current).toMatchObject({ text: 'Refused for the test.', tone: 'bad' })
+    expect(onSent).toHaveBeenCalledTimes(1)
   })
 
   it('is disabled with the reason when the party is already heading home', () => {

@@ -2,12 +2,16 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 import type { Command } from '@ro-idle/game-core'
 import { dispatch } from '../../store/use-game.ts'
 import { Text } from '../../ui/Text.tsx'
+import { showToast } from '../../ui/toast-store.ts'
 
 interface Notice {
   /** The last refusal in plain words, or null. */
   text: string | null
-  /** Sends a command; true when it went through. A refusal is kept in `text`, a success clears it. */
-  send(command: Command): boolean
+  /**
+   * Sends a command; true when it went through. A refusal is kept in `text` and also shown in a toast (it shows above
+   * a popup); a success clears it and says `success` in a toast when given.
+   */
+  send(command: Command, success?: string): boolean
   /** Shows or clears a message of the screen's own (a half-finished rule). */
   say(text: string | null): void
 }
@@ -21,9 +25,11 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
     () => ({
       text,
       say,
-      send(command) {
+      send(command, success) {
         const error = dispatch(command)
         say(error === null ? null : error.message)
+        if (error !== null) showToast(error.message, 'bad')
+        else if (success !== undefined) showToast(success, 'good')
         return error === null
       }
     }),

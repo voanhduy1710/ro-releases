@@ -5,6 +5,7 @@ import { mapPlaceName } from '../../data/map-names.ts'
 import { dispatch, gameStore, useGame } from '../../store/use-game.ts'
 import { Popup } from '../../ui/Popup.tsx'
 import { Text } from '../../ui/Text.tsx'
+import { showToast } from '../../ui/toast-store.ts'
 import { colors } from '../../ui/theme.ts'
 import { cityRows, tripText } from './city-rows.ts'
 
@@ -28,6 +29,7 @@ export function CityWarp({ partyId, open, onClose, onSent }: { partyId: PartyId;
   const go = (town: string): void => {
     const error = dispatch({ kind: 'sendPartyToTown', partyId, town })
     if (error === null) {
+      showToast(`${party?.name ?? partyId} is on its way to ${mapPlaceName(town)}`, 'good')
       close()
       onSent?.()
     } else setProblem(error.message)

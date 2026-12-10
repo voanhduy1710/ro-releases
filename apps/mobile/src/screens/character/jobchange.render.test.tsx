@@ -5,7 +5,7 @@ import { emptyBackground, farmSpots, jobChangeRows, jobChangeTable, type Command
 import type { StoreApi } from 'zustand/vanilla'
 import type { GameStore } from '../../store/game-store.ts'
 
-const runtime = vi.hoisted(() => ({ store: null as StoreApi<GameStore> | null, commands: [] as Command[] }))
+const runtime = vi.hoisted(() => ({ store: null as StoreApi<GameStore> | null, commands: [] as Command[], refuse: null as Command['kind'] | null }))
 vi.mock('../../store/use-game.ts', async () => {
   const { useStore } = await import('zustand')
   const useGame = <T,>(selector: (store: GameStore) => T): T => useStore(runtime.store!, selector)
@@ -16,6 +16,7 @@ vi.mock('../../store/use-game.ts', async () => {
     useParty: (id: string) => useGame((store) => store.state.parties[id]),
     dispatch: (command: Command) => {
       runtime.commands.push(command)
+      if (runtime.refuse === command.kind) return { kind: 'invalidInput', field: 'test', message: 'Refused for the test.' }
       return runtime.store!.getState().dispatch(command)
     }
   }
@@ -41,6 +42,7 @@ vi.mock('../../ui/art.tsx', async () => ({ ...(await vi.importActual('../../ui/a
 
 import { checklist } from './job-change-view.ts'
 import { difficultyOn } from '../map/map-rows.ts'
+import { hideToast, toastStore } from '../../ui/toast-store.ts'
 import { getGameData } from '../../data/game-data.ts'
 import { createGameStore } from '../../store/game-store.ts'
 import { CharacterScreen } from './CharacterScreen.tsx'
@@ -62,6 +64,7 @@ const giveAll = (toJob: string, except?: number) => {
 }
 
 beforeEach(() => {
+  runtime.refuse = null
   runtime.store = createGameStore(data, 7)
   runtime.commands.length = 0
   give({ kind: 'createCharacter', name: 'Bran', gender: 'Male', hair: { style: 1, color: 0 } })
@@ -102,6 +105,22 @@ describe('Status: job change card', () => {
     expect(screen.getByTestId('job-change-waiting').textContent).toMatch(/Becoming a Crusader/)
     expect(screen.getByTestId('job-change-waiting').textContent).toMatch(/4 h left/)
     expect(screen.queryByTestId('job-line-Knight')).toBeNull()
+  })
+
+  it('a refused Start shows the refusal in a toast above the question, which stays open (Task 8.1)', () => {
+    swordman()
+    giveAll('Crusader')
+    render(<CharacterScreen />)
+    fireEvent.click(screen.getByTestId('job-line-Crusader'))
+    fireEvent.click(screen.getByTestId('start-Crusader'))
+    runtime.refuse = 'startJobChange'
+    hideToast()
+    fireEvent.click(screen.getByRole('button', { name: /^Start \(4 h\)$/ }))
+    expect(toastStore.getState().current).toMatchObject({ text: 'Refused for the test.', tone: 'bad' })
+    expect(screen.getByText(/Taken now from the storage/)).toBeTruthy()
+    runtime.refuse = null
+    fireEvent.click(screen.getByRole('button', { name: /^Start \(4 h\)$/ }))
+    expect(toastStore.getState().current).toMatchObject({ text: expect.stringMatching(/ starts the job change$/), tone: 'good' })
   })
 
   it('closes the question when its offer can no longer be paid, and does not bring it back later', () => {
