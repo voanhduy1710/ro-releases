@@ -14,6 +14,7 @@ vi.mock('../../data/asset-index.ts', () => ({ assetIndex: { uiPiece: () => null 
 
 import { getGameData } from '../../data/game-data.ts'
 import { createGameStore } from '../../store/game-store.ts'
+import { addLive, startLive } from '../../store/live-earnings.ts'
 import { EarningsLine } from './EarningsLine.tsx'
 
 const data = getGameData()
@@ -45,5 +46,28 @@ describe('EarningsLine', () => {
     expect(screen.queryByText(/Base 1,240/)).toBeNull()
     fireEvent.click(screen.getByRole('button'))
     expect(screen.getByText(/Base 1,240/)).toBeTruthy()
+  })
+
+  it("shows the watched party's live numbers once a minute of its events is counted, in light text", () => {
+    const before = runtime.store!.getState().state
+    const id = Object.keys(before.parties)[0]!
+    const leader = before.parties[id]!.members[0]!
+    render(<EarningsLine partyId={id} />)
+    const start = before.clockMs
+    const live = addLive(
+      startLive(id, start),
+      [
+        { kind: 'exp', atMs: start + 10_000, characterId: leader, base: 20, job: 10 },
+        { kind: 'death', atMs: start + 10_000, partyId: id, id: 'm1' }
+      ],
+      [leader],
+      start + 10_000
+    )
+    act(() => { runtime.store!.setState({ live, state: { ...before, clockMs: start + 30_000 } }) })
+    expect(screen.getByText('Measuring…')).toBeTruthy()
+    act(() => { runtime.store!.setState({ state: { ...before, clockMs: start + 60_000 } }) })
+    const line = screen.getByText(/^Base 1,200\/h · Job 600\/h · 60 kills\/h/)
+    // Light text with a shadow on the dark-blue screen (the muted grey was about 1.6:1 there).
+    expect(getComputedStyle(line).color).toMatch(/^rgba?\(255, 255, 255(, 1(\.0+)?)?\)$/)
   })
 })

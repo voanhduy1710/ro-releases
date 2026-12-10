@@ -4,6 +4,7 @@ import { getGameData } from '../data/game-data.ts'
 import { playDemo } from '../debug/play-demo.ts'
 import { FEED_LIMIT } from './feed.ts'
 import { createGameStore, type Engine } from './game-store.ts'
+import { liveRates } from './live-earnings.ts'
 import { dispatchRosterFixture } from './roster-fixture.ts'
 
 const data = getGameData()
@@ -189,5 +190,21 @@ describe('watch and replaceState', () => {
     store.getState().replaceState(other.getState().state)
     expect(store.getState().state).toBe(other.getState().state)
     expect(store.getState()).toMatchObject({ watchPartyId: 'p1', feed: [] })
+  })
+})
+
+describe('live earnings (phase 2 fix 1)', () => {
+  it('measures the watched party from its stepped events, and starts again after time made up without events', () => {
+    const { store } = farming()
+    for (let second = 0; second < 180; second++) store.getState().step(1_000)
+    const live = store.getState().live
+    expect(live?.partyId).toBe('p1')
+    expect(liveRates(live!, store.getState().state.clockMs)?.killsPerHour ?? 0).toBeGreaterThan(0)
+    store.getState().catchUpSkip(60_000)
+    expect(store.getState().live).toBeNull()
+    store.getState().step(1_000)
+    expect(store.getState().live?.startMs).toBe(store.getState().state.clockMs - 1_000)
+    store.getState().watch(null)
+    expect(store.getState().live).toBeNull()
   })
 })

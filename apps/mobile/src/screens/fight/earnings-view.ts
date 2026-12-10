@@ -1,5 +1,6 @@
 import type { GameData, GameState, Party } from '@ro-idle/game-core'
 import { waitText } from '../character/job-change-view.ts'
+import type { LiveRates } from '../../store/live-earnings.ts'
 import { partyExpPerHour } from '../party/party-rows.ts'
 
 /**
@@ -23,8 +24,20 @@ export function partyJobExpPerHour(party: Party): number | null {
   return Math.round(total)
 }
 
-/** The party's earnings per hour; null while its rates are not measured. */
-export function earningsOf(party: Party, state: GameState, data: GameData): Earnings | null {
+/**
+ * The party's earnings per hour; null while its rates are not measured. `live` (phase 2 fix 1): what the watched
+ * party's own events measured (the engine forgets a watched party's background rates); it is preferred when given.
+ */
+export function earningsOf(party: Party, state: GameState, data: GameData, live: LiveRates | null = null): Earnings | null {
+  if (live !== null) {
+    const leaderId = party.members[0]
+    return {
+      baseExpPerHour: live.baseExpPerHour,
+      jobExpPerHour: live.jobExpPerHour,
+      killsPerHour: live.killsPerHour,
+      levelInMs: levelInMs(party, state, data, leaderId === undefined ? undefined : (live.baseByCharacter[leaderId] ?? 0))
+    }
+  }
   const rates = party.background?.rates
   if (rates === null || rates === undefined) return null
   let kills = 0
@@ -33,14 +46,14 @@ export function earningsOf(party: Party, state: GameState, data: GameData): Earn
     baseExpPerHour: partyExpPerHour(party) ?? 0,
     jobExpPerHour: partyJobExpPerHour(party) ?? 0,
     killsPerHour: Math.round(kills),
-    levelInMs: levelInMs(party, state, data)
+    levelInMs: levelInMs(party, state, data, party.members[0] === undefined ? undefined : rates.expPerHour[party.members[0]]?.base)
   }
 }
 
-function levelInMs(party: Party, state: GameState, data: GameData): number | null {
+/** Game time until the leader's next base level at `rate` base exp per hour. */
+function levelInMs(party: Party, state: GameState, data: GameData, rate: number | undefined): number | null {
   const leaderId = party.members[0]
   const leader = leaderId === undefined ? undefined : state.characters[leaderId]
-  const rate = leaderId === undefined ? undefined : party.background?.rates?.expPerHour[leaderId]?.base
   if (leader === undefined || rate === undefined || rate <= 0) return null
   const needed = data.expTable(leader.job, 'base')?.exp[leader.baseLevel - 1] ?? 0
   if (needed <= 0) return null
