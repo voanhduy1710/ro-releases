@@ -1,6 +1,6 @@
 import { placeOf } from '@ro-idle/game-core'
 import { SavedPartiesPanel } from './SavedPartiesPanel.tsx'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { getGameData } from '../../data/game-data.ts'
 import { mapPlaceName } from '../../data/map-names.ts'
@@ -15,6 +15,7 @@ import { bannerOf } from '../fight/banner-text.ts'
 import { MemberPicker } from './MemberPicker.tsx'
 import { useMoveConfirm } from './MoveConfirm.tsx'
 import { TownButton } from '../travel/TownButton.tsx'
+import { MapSheet } from '../map/MapSheet.tsx'
 import { PartyRestock } from './PartyRestock.tsx'
 import { characterLine, expRateText, holdOf, holdText, lossText, partiesFightRisk, partyExpPerHour, partyHasRoom } from './party-rows.ts'
 import { NoteLine, useSend } from './use-send.tsx'
@@ -24,8 +25,6 @@ const data = getGameData()
 interface Props {
   partyId: string
   onBack: () => void
-  /** Opens the map picker for this party (it becomes the watched party first). */
-  onChooseMap: () => void
 }
 
 /** One member line: name, job and level, and the button that takes it out of the party. */
@@ -48,13 +47,16 @@ function MemberLine({ characterId, last, onRemove }: { characterId: string; last
  * the hold with Resume, the Kafra switch, exp per hour and wipe streak, its members (remove, add from the roster),
  * and Disband. Every change is a command; this page decides nothing.
  */
-export function PartyDetail({ partyId, onBack, onChooseMap }: Props) {
+export function PartyDetail({ partyId, onBack }: Props) {
   const party = useGame((store) => store.state.parties[partyId])
   const clockMs = useGame((store) => store.state.clockMs)
   const watched = useGame((store) => store.watchPartyId === partyId)
   const [name, setName] = useState(party?.name ?? '')
   const [picking, setPicking] = useState(false)
   const [disbanding, setDisbanding] = useState(false)
+  // Task 3.3: Choose map opens the map sheet for this party; the watched party stays as it is.
+  const [choosingMap, setChoosingMap] = useState(false)
+  const closeMap = useCallback(() => setChoosingMap(false), [])
   const { note, send } = useSend()
   const move = useMoveConfirm()
   const currentName = party?.name
@@ -91,7 +93,7 @@ export function PartyDetail({ partyId, onBack, onChooseMap }: Props) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
           {held !== null ? <Button label="Resume" onPress={() => send({ kind: 'resumeParty', partyId }, `${party.name} sets out again.`)} testID="resume" /> : null}
           <TownButton partyId={partyId} testID="party-town" />
-          <Button label="Choose map" onPress={onChooseMap} testID="choose-map" />
+          <Button label="Choose map" onPress={() => setChoosingMap(true)} testID="choose-map" />
           <Button label={watched ? 'Watched' : 'Watch'} selected={watched} disabled={watched} onPress={() => gameStore.getState().watch(partyId)} testID="watch" />
           <Button
             label={`Kafra: ${party.useKafra ? 'on' : 'off'}`}
@@ -136,6 +138,7 @@ export function PartyDetail({ partyId, onBack, onChooseMap }: Props) {
       </Window>
 
       <MemberPicker partyId={partyId} visible={picking} onClose={() => setPicking(false)} />
+      <MapSheet visible={choosingMap} partyId={partyId} onClose={closeMap} />
       {move.popup}
       <Popup
         visible={disbanding}

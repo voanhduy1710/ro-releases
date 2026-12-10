@@ -120,15 +120,18 @@ describe('Party tab (stage 4 Task 9)', () => {
     expect(screen.getByTestId('party-row-p1')).toBeTruthy()
   })
 
-  it('Choose map opens the map picker for that party without changing the watched one; Watch sends no command', () => {
+  it('Choose map opens the map sheet for that party without changing the watched one; Watch sends no command', () => {
     render(<PartyTabScreen />)
     click('party-row-p2')
     click('choose-map')
+    // Task 3.3: the map sheet, not the Map page, for p2 (Bob's own party).
+    expect(screen.getByTestId('map-sheet-panel')).toBeTruthy()
+    expect(screen.getByText(`Where should ${state().parties.p2!.name} go?`)).toBeTruthy()
     expect(screen.getByTestId('map-search')).toBeTruthy()
     expect(runtime.store!.getState().watchPartyId).toBe('p1')
-    expect(screen.getAllByText(/Bob/).length).toBeGreaterThan(0) // p2 is Bob's own party
-    // Back on Parties, the page of p2 is still open.
-    fireEvent.click(screen.getByRole('tab', { name: 'Parties' }))
+    // Closed, the page of p2 is still there.
+    fireEvent.click(screen.getByTestId('map-sheet-scrim'))
+    expect(screen.queryByTestId('map-sheet-panel')).toBeNull()
     click('watch')
     expect(runtime.store!.getState().watchPartyId).toBe('p2')
     expect(runtime.commands).toEqual([])

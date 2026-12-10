@@ -6,7 +6,7 @@ import { dispatch, gameStore, useGame } from '../../store/use-game.ts'
 import { Strip } from '../../ui/Strip.tsx'
 import { spacing } from '../../ui/theme.ts'
 import { showToast } from '../../ui/toast-store.ts'
-import { characterRoute, useMapSheet } from './ActionRow.tsx'
+import { characterRoute } from './ActionRow.tsx'
 import { createGoalCache, goalOf, type Goal } from './goal-view.ts'
 import { heldText, resumeText } from './home-view.ts'
 
@@ -27,9 +27,8 @@ function goalRoute(goal: Goal): string | null {
  * `partyId`, and its selectors return strings, so the fight's ticks do not draw it again; the handlers read the
  * party afresh from the store.
  */
-export const GoalStrip = memo(function GoalStrip({ partyId }: { partyId: string }) {
+export const GoalStrip = memo(function GoalStrip({ partyId, onOpenMap }: { partyId: string; onOpenMap: (partyId: string) => void }) {
   const router = useRouter()
-  const map = useMapSheet()
   const held = useGame((store) => {
     const one = store.state.parties[partyId]
     const words = one === undefined ? null : heldText(one, mapPlaceName)
@@ -60,7 +59,7 @@ export const GoalStrip = memo(function GoalStrip({ partyId }: { partyId: string 
         testID="goal-strip"
         actions={[
           { label: 'Resume', onPress: resume, testID: 'goal-resume' },
-          { label: 'Change map', onPress: () => map.open(partyId), testID: 'goal-change-map' }
+          { label: 'Change map', onPress: () => onOpenMap(partyId), testID: 'goal-change-map' }
         ]}
       />
     )
@@ -71,16 +70,10 @@ export const GoalStrip = memo(function GoalStrip({ partyId }: { partyId: string 
       const goal = party === undefined ? null : goalOf(state, data, party)
       if (goal === null) return
       const route = goalRoute(goal)
-      if (route === null) map.open(partyId)
+      if (route === null) onOpenMap(partyId)
       else router.push(route)
     }
     strip = <Strip tone="info" text={goalLine} onPress={go} testID="goal-strip" />
   }
-  // The sheet stays mounted even if the strip goes away while it is open (e.g. the goal is reached).
-  return (
-    <>
-      {strip === null ? null : <View style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.sm }}>{strip}</View>}
-      {map.sheet}
-    </>
-  )
+  return strip === null ? null : <View style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.sm }}>{strip}</View>
 })

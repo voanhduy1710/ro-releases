@@ -151,7 +151,7 @@ const MonsterRow = memo(function MonsterRow({ monster }: { monster: MonsterFacts
             {monster.isBoss ? <ChipTag text="Boss" tone="bad" /> : null}
           </View>
           <Text kind="small" tone="muted">
-            HP {number(monster.hp)} · Exp {number(monster.expAtRate.base)} / {number(monster.expAtRate.job)}
+            HP {number(monster.hp)} · Base {number(monster.expAtRate.base)} · Job {number(monster.expAtRate.job)} (alone)
           </Text>
         </View>
       </View>

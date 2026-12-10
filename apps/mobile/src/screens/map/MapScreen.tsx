@@ -18,6 +18,7 @@ import { colors, spacing } from '../../ui/theme.ts'
 import { MapDetailSheet } from './MapDetailSheet.tsx'
 import { MapRowItem } from './MapRowItem.tsx'
 import { PartyPanel } from './PartyPanel.tsx'
+import { TownButton } from '../travel/TownButton.tsx'
 import { mapRows, type MapRow } from './map-rows.ts'
 
 const data = getGameData()
@@ -27,6 +28,12 @@ interface Props {
   partyId?: string
   /** Called after a party was sent to a map (the Fight sheet closes itself then). */
   onSent?: () => void
+  /**
+   * Task 3.3: drawn as the body of the Fight map sheet. No status-bar padding and no party panel (the sheet's title
+   * names the party); on top a `Town · <town>` row (the Town button's action) and a `Roam…` row that opens the roam
+   * editor as a step. The search, chips, list and detail sheet are the same as on the page.
+   */
+  inSheet?: boolean
 }
 
 /**
@@ -34,7 +41,7 @@ interface Props {
  * first, nearest first, only the suited ones by default) with a search box. A tap on a map opens its details and the Go here button. It reads only
  * strings and numbers of the party (phase 2 fix 3), so an open list is not drawn again on every blow of its fight.
  */
-export const MapScreen = memo(function MapScreen({ partyId: chosenId, onSent }: Props = {}) {
+export const MapScreen = memo(function MapScreen({ partyId: chosenId, onSent, inSheet = false }: Props = {}) {
   const insets = useSafeAreaInsets()
   // Stage 4 Task 9: a party's page opens this for that party (`partyId`) without changing the watched one.
   const partyId = useGame((store) => {
@@ -44,6 +51,7 @@ export const MapScreen = memo(function MapScreen({ partyId: chosenId, onSent }: 
   const name = useGame((store) => (partyId === null ? '' : (store.state.parties[partyId]?.name ?? '')))
   const memberCount = useGame((store) => (partyId === null ? 0 : (store.state.parties[partyId]?.members.length ?? 0)))
   const target = useGame((store) => (partyId === null ? null : (store.state.parties[partyId]?.targetMap ?? null)))
+  const town = useGame((store) => (partyId === null ? '' : (store.state.parties[partyId]?.town ?? '')))
   // Strings and numbers, so the list is worked out again only when the party moves a map or the leader levels.
   const place = useGame((store) => (partyId === null || store.state.parties[partyId] === undefined ? '' : placeOf(store.state.parties[partyId], store.state.clockMs)))
   const level = useGame((store) => store.state.characters[(partyId === null ? undefined : store.state.parties[partyId]?.members[0]) ?? '']?.baseLevel ?? 1)
@@ -91,15 +99,22 @@ export const MapScreen = memo(function MapScreen({ partyId: chosenId, onSent }: 
   )
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.screen.b, paddingTop: insets.top + 8, paddingHorizontal: 12 }}>
+    <View style={inSheet ? { flex: 1 } : { flex: 1, backgroundColor: colors.screen.b, paddingTop: insets.top + 8, paddingHorizontal: 12 }}>
       {partyId === null ? (
         <Window title="No party yet">
           <Text>Create a character first: its party will choose where to farm here.</Text>
         </Window>
       ) : (
         <>
-          {roamEditor ? <Text kind="small">{name} · {mapPlaceName(place)} · {memberCount} members</Text> : <PartyPanel partyId={partyId} />}
-          <RoamPanel partyId={partyId} maps={roamMaps} areaMaps={areaMaps} expanded={roamEditor} onToggle={() => setRoamEditor(!roamEditor)} onUseArea={() => setRoamMaps(areaMaps)} onClear={() => setRoamMaps([])} />
+          {inSheet ? null : roamEditor ? <Text kind="small">{name} · {mapPlaceName(place)} · {memberCount} members</Text> : <PartyPanel partyId={partyId} />}
+          {inSheet && !roamEditor ? (
+            <View style={{ gap: spacing.md }}>
+              <TownButton partyId={partyId} label={`Town · ${mapPlaceName(town)}`} testID="map-sheet-town" />
+              <Button label="Roam…" onPress={() => setRoamEditor(true)} testID="map-sheet-roam" />
+            </View>
+          ) : (
+            <RoamPanel partyId={partyId} maps={roamMaps} areaMaps={areaMaps} expanded={roamEditor} onToggle={() => setRoamEditor(!roamEditor)} onUseArea={() => setRoamMaps(areaMaps)} onClear={() => setRoamMaps([])} />
+          )}
           <View style={{ height: 8 }} />
           <TextField value={query} onChangeText={setQuery} placeholder="Search maps, monsters or drops" accessibilityLabel="Search maps" testID="map-search" />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

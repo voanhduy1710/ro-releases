@@ -128,6 +128,18 @@ describe('Fight home layout (Task 2.5)', () => {
     expect(screen.getByTestId('map-screen-p1')).toBeTruthy()
   })
 
+  it('mounts one map sheet, and it keeps the party it was opened for while another is watched (Task 3.3)', () => {
+    dispatchRosterFixture(runtime.store!, make('Bob'))
+    show()
+    expect(screen.queryByTestId('map-sheet-panel')).toBeNull()
+    fireEvent.click(screen.getByTestId('action-map'))
+    expect(screen.getAllByTestId('map-sheet-panel')).toHaveLength(1)
+    act(() => runtime.store!.getState().watch('p2'))
+    expect(screen.getByTestId('map-screen-p1')).toBeTruthy()
+    expect(screen.queryByTestId('map-screen-p2')).toBeNull()
+    expect(screen.getByText(`Where should ${state().parties.p1!.name} go?`)).toBeTruthy()
+  })
+
   it('a held party shows Resume, which sends resumeParty, and Change map', () => {
     changeParty('p1', { activity: { kind: 'held', reason: 'wipes' }, wipeStreak: 3, location: state().parties.p1!.town })
     show()

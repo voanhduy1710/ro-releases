@@ -1,3 +1,4 @@
+import { useCallback, useState } from 'react'
 import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useWatchedParty } from '../../store/use-game.ts'
@@ -5,6 +6,7 @@ import { useBoxSize } from '../../ui/art.tsx'
 import { Scroller } from '../../ui/Scroller.tsx'
 import { Window } from '../../ui/Window.tsx'
 import { colors, spacing } from '../../ui/theme.ts'
+import { MapSheet } from '../map/MapSheet.tsx'
 import { ActionRow } from './ActionRow.tsx'
 import { ActivityBanner } from './ActivityBanner.tsx'
 import { CompactStatusGrid, usesCompactGrid } from './CompactStatusGrid.tsx'
@@ -33,6 +35,10 @@ export function FightScreen() {
   const insets = useSafeAreaInsets()
   const { size, onLayout } = useBoxSize()
   const { scene, wakes, drop } = useScene(party?.id ?? null)
+  // Task 3.3: the one map sheet of the Fight home. Map (action row) and Change map (goal strip) open it for the party
+  // watched at the tap; the sheet keeps that party while open. The setter is stable, so the memoised rows keep still.
+  const [mapFor, setMapFor] = useState<string | null>(null)
+  const closeMap = useCallback(() => setMapFor(null), [])
   return (
     <View style={{ flex: 1, backgroundColor: colors.screen.a, paddingTop: insets.top }} onLayout={onLayout}>
       {party === undefined ? (
@@ -41,7 +47,7 @@ export function FightScreen() {
         <>
           <PartyChips />
           <FightHeader partyId={party.id} />
-          <GoalStrip partyId={party.id} />
+          <GoalStrip partyId={party.id} onOpenMap={setMapFor} />
           <ActivityBanner partyId={party.id} />
           <View style={{ height: spacing.md }} />
           {size === null ? null : <FightScene party={party} width={size.width} scene={scene} wakes={wakes} drop={drop} />}
@@ -60,9 +66,10 @@ export function FightScreen() {
               </View>
             </Window>
           </Scroller>
-          <ActionRow partyId={party.id} />
+          <ActionRow partyId={party.id} onOpenMap={setMapFor} />
         </>
       )}
+      <MapSheet visible={mapFor !== null} partyId={mapFor ?? ''} onClose={closeMap} />
     </View>
   )
 }

@@ -91,7 +91,7 @@ describe('MapDetailSheet', () => {
     expect(screen.getByText('Poring Card')).toBeTruthy()
     expect(screen.getAllByText('0.01%').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Card').length).toBeGreaterThan(0)
-    expect(screen.getByText(new RegExp(`Exp ${(poring.baseExp * 3).toLocaleString('en-US')} / ${(poring.jobExp * 3).toLocaleString('en-US')}`))).toBeTruthy()
+    expect(screen.getByText(`Base ${(poring.baseExp * 3).toLocaleString('en-US')} · Job ${(poring.jobExp * 3).toLocaleString('en-US')} (alone)`, { exact: false })).toBeTruthy()
     expect(screen.getByText(/Exp ×3 · Drop ×1/)).toBeTruthy()
     expect(screen.getAllByText('Passive').length).toBeGreaterThan(0)
   })

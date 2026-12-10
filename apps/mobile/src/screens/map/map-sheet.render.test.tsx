@@ -1,0 +1,127 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Command, Party } from '@ro-idle/game-core'
+import type { StoreApi } from 'zustand/vanilla'
+import type { GameStore } from '../../store/game-store.ts'
+
+const runtime = vi.hoisted(() => ({ store: null as StoreApi<GameStore> | null, commands: [] as Command[] }))
+vi.mock('../../store/use-game.ts', async () => {
+  const { useStore } = await import('zustand')
+  const useGame = <T,>(selector: (store: GameStore) => T): T => useStore(runtime.store!, selector)
+  return {
+    gameStore: { getState: () => runtime.store!.getState() },
+    useGame,
+    dispatch: (command: Command) => {
+      runtime.commands.push(command)
+      return runtime.store!.getState().dispatch(command)
+    }
+  }
+})
+vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
+vi.mock('../../ui/preferences.ts', () => ({ useVisualPreferences: () => ({ reduceAnimations: true, damageNumbers: true }) }))
+vi.mock('../../data/asset-index.ts', () => ({
+  assetIndex: { uiPiece: () => null, itemIcon: () => null, monsterSheet: () => null, minimap: () => null, mapDisplayName: (map: string) => map }
+}))
+vi.mock('../../render/SpriteCanvas.tsx', () => ({ SpriteCanvas: () => null, spriteNowMs: () => 0 }))
+
+import { getGameData } from '../../data/game-data.ts'
+import { useGame } from '../../store/use-game.ts'
+import { createGameStore } from '../../store/game-store.ts'
+import { dispatchRosterFixture } from '../../store/roster-fixture.ts'
+import { MapSheet } from './MapSheet.tsx'
+
+const data = getGameData()
+const state = () => runtime.store!.getState().state
+const make = (name: string): Command => ({ kind: 'createCharacter', name, gender: 'Female', hair: { style: 1, color: 0 } })
+const changeParty = (id: string, changes: Partial<Party>): void => {
+  const before = state()
+  runtime.store!.getState().replaceState({ ...before, parties: { ...before.parties, [id]: { ...before.parties[id]!, ...changes } } })
+}
+
+/** Passes the watched party live: the sheet itself must keep the one it was opened for. */
+function Harness() {
+  const watched = useGame((store) => store.watchPartyId)
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button data-testid="open" onClick={() => setOpen(true)} />
+      <MapSheet visible={open} partyId={watched ?? ''} onClose={() => setOpen(false)} />
+    </>
+  )
+}
+
+beforeEach(() => {
+  runtime.store = createGameStore(data, 7)
+  runtime.commands.length = 0
+  dispatchRosterFixture(runtime.store, make('Ann'))
+  dispatchRosterFixture(runtime.store, make('Bob'))
+  for (const id of ['p1', 'p2']) changeParty(id, { location: 'prontera', town: 'prontera', targetMap: null, activity: { kind: 'idle' }, encounter: null })
+  runtime.store.getState().watch('p1')
+})
+afterEach(cleanup)
+
+describe('MapSheet (Task 3.3)', () => {
+  it('keeps the party it was opened for: watch B meanwhile, Go here moves A and leaves B alone', () => {
+    render(<Harness />)
+    const nameA = state().parties.p1!.name
+    const beforeB = state().parties.p2!
+    fireEvent.click(screen.getByTestId('open'))
+    expect(screen.getByText(`Where should ${nameA} go?`)).toBeTruthy()
+    act(() => runtime.store!.getState().watch('p2'))
+    expect(screen.getByText(`Where should ${nameA} go?`)).toBeTruthy()
+    const row = screen.getAllByRole('button').find((b) => / · Lv /.test(b.textContent ?? ''))!
+    fireEvent.click(row)
+    act(() => fireEvent.click(screen.getByRole('button', { name: /^Go here/ })))
+    const sent = runtime.commands.find((c) => c.kind === 'setPartyMap')
+    expect(sent).toMatchObject({ kind: 'setPartyMap', partyId: 'p1' })
+    expect(state().parties.p1!.targetMap).toBe(sent?.kind === 'setPartyMap' ? sent.map : 'none')
+    expect(state().parties.p2!.targetMap).toBe(beforeB.targetMap)
+    expect(state().parties.p2!.location).toBe(beforeB.location)
+    // Sent: the sheet closes.
+    expect(screen.queryByTestId('map-sheet-panel')).toBeNull()
+  })
+
+  it('opens with the Suited chip on, a Town row and a Roam row, and search', () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByTestId('open'))
+    expect(screen.getByRole('button', { name: 'Suited' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByLabelText('Search maps')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Town · prontera' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Roam…' })).toBeTruthy()
+    // The roam editor is a step: closed at first, opened by Roam…, and it closes back to the rows.
+    expect(screen.queryByRole('button', { name: /^Start roaming/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Roam…' }))
+    expect(screen.getByRole('button', { name: 'Start roaming (0 maps)' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Roam…' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Close roam editor' }))
+    expect(screen.getByRole('button', { name: 'Roam…' })).toBeTruthy()
+  })
+
+  it('Town in a town opens the Kafra city list; in a field it sends the opened party home', () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByTestId('open'))
+    fireEvent.click(screen.getByRole('button', { name: 'Town · prontera' }))
+    expect(screen.getByText('Kafra: go to a city')).toBeTruthy()
+    cleanup()
+    changeParty('p1', { location: 'prt_fild08', targetMap: 'prt_fild08' })
+    render(<Harness />)
+    fireEvent.click(screen.getByTestId('open'))
+    act(() => runtime.store!.getState().watch('p2'))
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Town · prontera' })))
+    expect(runtime.commands).toContainEqual({ kind: 'setPartyMap', partyId: 'p1', map: null })
+  })
+
+  it('closes by itself when its party is gone', () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByTestId('open'))
+    expect(screen.getByTestId('map-sheet-panel')).toBeTruthy()
+    act(() => {
+      const before = state()
+      const { p1: _gone, ...parties } = before.parties
+      runtime.store!.getState().replaceState({ ...before, parties })
+    })
+    expect(screen.queryByTestId('map-sheet-panel')).toBeNull()
+  })
+})
