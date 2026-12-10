@@ -29,6 +29,12 @@ vi.mock('../../data/asset-index.ts', () => ({
   }
 }))
 vi.mock('../../render/SpriteCanvas.tsx', () => ({ SpriteCanvas: () => null, spriteNowMs: () => 0 }))
+// F6: a spy on itemHint that calls through, to count how often the card works out the hints.
+const hintSpy = vi.hoisted(() => ({ calls: 0 }))
+vi.mock('./job-change-view.ts', async () => {
+  const actual = await vi.importActual<typeof import('./job-change-view.ts')>('./job-change-view.ts')
+  return { ...actual, itemHint: (...args: Parameters<typeof actual.itemHint>) => { hintSpy.calls++; return actual.itemHint(...args) } }
+})
 // The switcher's roster sheet links to character creation.
 vi.mock('expo-router', () => ({ useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {}, canGoBack: () => false }) }))
 vi.mock('../../ui/art.tsx', async () => ({ ...(await vi.importActual('../../ui/art.tsx')), useBoxSize: () => ({ size: { width: 200, height: 20 }, onLayout: () => {} }) }))
@@ -244,6 +250,30 @@ describe('Status: Farm shortcut', () => {
     expect(store().state.parties.p1!.targetMap).toBe('payon')
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(runtime.commands.at(-1)).toEqual({ kind: 'setPartyMap', partyId: 'p1', map: 'pay_fild08' })
+  })
+})
+
+describe('Status: item hints are memoised (F6)', () => {
+  it('a write to another character does not work the hints out again; moving the party does', () => {
+    const start = store().state
+    runtime.store!.setState({ state: { ...start, characters: { ...start.characters, c9: { ...start.characters.c1!, id: 'c9', name: 'Cara', partyId: null, equipment: {} } } } })
+    render(<CharacterScreen />)
+    fireEvent.click(screen.getByTestId('job-line-Archer'))
+    fireEvent.click(screen.getByTestId('choose-Archer'))
+    const trunk = data.itemByName('Tree_Of_Archer_3')!.id
+    expect(screen.getByTestId(`hint-${trunk}`)).toBeTruthy()
+    const other = 'c9'
+    const before = hintSpy.calls
+    for (let i = 1; i <= 3; i++) {
+      const state = store().state
+      const c = state.characters[other]!
+      act(() => runtime.store!.setState({ state: { ...state, characters: { ...state.characters, [other]: { ...c, baseExp: c.baseExp + i, hp: Math.max(1, c.hp - 1) } } } }))
+    }
+    expect(hintSpy.calls).toBe(before)
+    const state = store().state
+    act(() => runtime.store!.setState({ state: { ...state, parties: { ...state.parties, p1: { ...state.parties.p1!, location: 'prontera', targetMap: 'prontera' } } } }))
+    expect(hintSpy.calls).toBeGreaterThan(before)
+    expect(screen.getByTestId(`hint-${trunk}`).textContent).toMatch(/Farm /)
   })
 })
 

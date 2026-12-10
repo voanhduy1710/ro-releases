@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { cityAccessProblem, jobChangeRows, jobChangeTable, jobGuild, placeOf, REBIRTH_JOB, tuning, type Character, type JobChangeView } from '@ro-idle/game-core'
 import { mapPlaceName } from '../../data/map-names.ts'
@@ -30,8 +30,19 @@ const REBIRTH_TEXT =
 export function JobChangeCard({ character }: { character: Character }) {
   const data = useGame((store) => store.data)
   const account = useGame((store) => store.state.account)
-  const characters = useGame((store) => store.state.characters)
-  const party = useGame((store) => character.partyId === null ? undefined : store.state.parties[character.partyId])
+  // Narrow subscriptions (F6): the card must not redraw on every combat tick.
+  const partyId = useGame((store) => character.partyId === null ? undefined : store.state.parties[character.partyId]?.id)
+  const partyName = useGame((store) => character.partyId === null ? undefined : store.state.parties[character.partyId]?.name)
+  const leaderId = useGame((store) => character.partyId === null ? undefined : store.state.parties[character.partyId]?.members[0])
+  const from = useGame((store) => {
+    const p = character.partyId === null ? undefined : store.state.parties[character.partyId]
+    return p === undefined ? undefined : placeOf(p, store.state.clockMs)
+  })
+  const chooseProblem = useGame((store) => cityAccessProblem(store.data, character.partyId === null ? undefined : store.state.parties[character.partyId], character))
+  const leaderLevel = useGame((store) => (leaderId === undefined ? undefined : store.state.characters[leaderId]?.baseLevel)) ?? character.baseLevel
+  // What the offers read from `characters`: who wears which piece (a worn piece is not handed in).
+  const wornKey = useGame((store) => Object.values(store.state.characters).map((c) => `${c.id}:${Object.values(c.equipment).join(',')}`).join(';'))
+  const state: JobChangeView = useMemo(() => ({ account, characters: gameStore.getState().state.characters }), [account, wornKey])
   // Whole minutes are enough for the countdown, so the tab does not redraw on every frame.
   const minute = useGame((store) => Math.floor(store.state.clockMs / 60_000))
   const { send, say } = useNotice()
@@ -43,7 +54,6 @@ export function JobChangeCard({ character }: { character: Character }) {
   useEffect(() => { setAsking(null); setOpened(null) }, [character.id])
   const clearGoHere = goHere.clear
   useEffect(() => clearGoHere(), [character.id])
-  const state: JobChangeView = { account, characters }
   const job = data.job(character.job)
   const jobLine = `${character.name} · ${job?.displayName ?? character.job} · base level ${character.baseLevel} · job level ${character.jobLevel} / ${job?.maxJobLevel ?? '?'}`
   const nowMs = minute * 60_000
@@ -53,6 +63,18 @@ export function JobChangeCard({ character }: { character: Character }) {
       {jobLine}
     </Text>
   )
+
+  const offers = jobChangeRows(character, data, state)
+  // Owner's start of the game (2026-11-30): a chosen job shows only its own card, with where to get each item.
+  const goal = character.jobGoal ?? null
+  const goalOffer = goal === null ? undefined : offers.find((offer) => offer.row.toJob === goal)
+  // The unmet item ids whose hints are shown: the goal's card, or the opened line of a chosen-source offer.
+  const hintIds: number[] = []
+  for (const offer of goalOffer !== undefined ? [goalOffer] : offers.filter((o) => o.row.toJob === opened && o.row.source === 'chosen')) {
+    for (const row of checklist(character, offer, data, state)) if (row.itemId !== undefined && !row.ok && !hintIds.includes(row.itemId)) hintIds.push(row.itemId)
+  }
+  const hintKey = hintIds.join(',')
+  const hints = useMemo(() => new Map(hintIds.map((id) => [id, itemHint(data, id, from, mapPlaceName, leaderLevel)])), [data, hintKey, from, leaderLevel])
 
   if (change !== null) {
     const target = data.job(change.toJob)?.displayName ?? change.toJob
@@ -80,13 +102,7 @@ export function JobChangeCard({ character }: { character: Character }) {
     )
   }
 
-  const offers = jobChangeRows(character, data, state)
   if (offers.length === 0) return lineText
-  // Owner's start of the game (2026-11-30): a chosen job shows only its own card, with where to get each item.
-  const goal = character.jobGoal ?? null
-  const goalOffer = goal === null ? undefined : offers.find((offer) => offer.row.toJob === goal)
-  const from = party === undefined ? undefined : placeOf(party, gameStore.getState().state.clockMs)
-  const chooseProblem = cityAccessProblem(data, party, character)
   // The question goes away with its offer: one that is no longer offered or can no longer be paid is not asked.
   const asked = offers.find((offer) => offer.row.toJob === asking && offer.missing.length === 0)
   if (asking !== null && asked === undefined) setAsking(null)
@@ -98,8 +114,6 @@ export function JobChangeCard({ character }: { character: Character }) {
     if (asking !== null && send(startCommand(character.id, asking))) close()
   }
   const startLoss = lossText('Starting the job change', partiesFightRisk(gameStore.getState().state, [character.partyId]))
-  const leaderId = party?.members[0]
-  const leaderLevel = (leaderId === undefined ? undefined : characters[leaderId]?.baseLevel) ?? character.baseLevel
   const choosable = new Set(jobChoices(character, data, mapPlaceName).map((choice) => choice.toJob))
   const offerHead = (offer: (typeof offers)[number], chosen: boolean) => {
     const rebirth = offer.row.toJob === REBIRTH_JOB
@@ -121,7 +135,7 @@ export function JobChangeCard({ character }: { character: Character }) {
     return (
       <View>
         {checklist(character, offer, data, state).map((row) => {
-          const hint = (chosen || offer.row.source === 'chosen') && row.itemId !== undefined && !row.ok ? itemHint(data, row.itemId, from, mapPlaceName, leaderLevel) : null
+          const hint = (chosen || offer.row.source === 'chosen') && row.itemId !== undefined && !row.ok ? (hints.get(row.itemId) ?? null) : null
           return (
             <View key={row.key} style={{ borderBottomWidth: 1, borderBottomColor: colors.line, paddingBottom: hint === null ? 0 : spacing.sm }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 34 }}>
@@ -139,8 +153,8 @@ export function JobChangeCard({ character }: { character: Character }) {
                       <Button
                         label={`Farm ${spot.name} (${spot.chance})`}
                         accessibilityLabel={`Farm ${spot.name} (${spot.chance})${spot.difficulty === null ? '' : ` · ${difficultyText[spot.difficulty]}`}`}
-                        disabled={party === undefined}
-                        onPress={() => party !== undefined && goHere.go(party.id, spot.map, spot.name)}
+                        disabled={partyId === undefined}
+                        onPress={() => partyId !== undefined && goHere.go(partyId, spot.map, spot.name)}
                         testID={`farm-${row.itemId}-${spot.map}`}
                       />
                       {spot.difficulty === null ? null : <ChipTag text={difficultyText[spot.difficulty]} tone={difficultyTone[spot.difficulty]} />}
@@ -194,7 +208,7 @@ export function JobChangeCard({ character }: { character: Character }) {
       ) : (
         <View style={{ marginBottom: spacing.md }} testID="choose-job">
           <Window title="Choose a job">
-            <Text kind="small" tone="muted">{`Choosing sends ${party?.name ?? 'the party'} to the town of the job's guild at once, for free. Then meet the checklist and start the change there.`}</Text>
+            <Text kind="small" tone="muted">{`Choosing sends ${partyName ?? 'the party'} to the town of the job's guild at once, for free. Then meet the checklist and start the change there.`}</Text>
             {chooseProblem === null ? null : <Text kind="small" tone="muted">{chooseProblem}</Text>}
             {offers.map((offer) => {
               const toJob = offer.row.toJob
