@@ -4,14 +4,14 @@
 
 - ✅ Write task-by-task plan for phases 0-6 and 8 in docs/superpowers/plans/ — 2026-12-11-ux-overhaul.md (4409905)
 - ✅ Phase 0: Town button / no dead ends, warning before leaving Novice training ground, Farm shortcut asks fight-loss confirm, stat buttons 44 dp — 47c9ada..b260874; Opus review fixes 9be6b6b (stale fight check after warning, log clock, Town at training home); browser 360/450 checks pass (Town confirm from a field not waited for)
-- Phase 1: theme.ts tokens + Sheet, SegmentedTabs, Chip, Badge, Strip, Toast, EmptyState, shown in kit gallery first
+- ✅ Phase 1: theme.ts tokens + Sheet, SegmentedTabs, Chip, Badge, Strip, Toast, EmptyState, shown in kit gallery first — 24c6f2c..df67454; one flat Button/Popup/TabBar, colour guard test, toasts show above sheets; Opus fixes (Escape stacking, focus ring, primary button); browser 360/450 pass, shots assets-out/ux-p1-*
 - Phase 2: Fight home (switcher, place line, goal strip, earnings line, action row Map · Town · Rules · Bosses, held strip, monster names)
 - Phase 3: Map sheet + Party tab cleanup
 - Phase 4: Character (switcher with roster, attention card, Spend sheet, job card, build plan link)
 - Phase 5: Storage (one-row nav, Recent, Sell loot, selection bar)
 - Phase 6: Welcome back sheet + loading screen
 - Phase 8: Feel: toasts, motion off under Reduce animations, sound cues (level up, card drop, wipe, job done) following Sound switch
-- One draft PR after phase 0, keep pushing; checks green
+- ⚠️ One draft PR after phase 0, keep pushing; checks green — draft PR https://github.com/voanhduy1710/ro-releases/pull/1 opened; checks watched per phase
 - Each phase: typecheck + test, web play at 360x800 and 450 px, screenshots, report to coordinator
 - (Added 2026-12-11) Unspent-points badge + Build plan link
 - (Added) Monster names and exp numbers on Fight
