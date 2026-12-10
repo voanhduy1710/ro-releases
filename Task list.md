@@ -3,7 +3,7 @@
 ## 2026-12-11 — RO Idle UX overhaul, subagent-driven (Claude coordinator)
 
 - ✅ Write task-by-task plan for phases 0-6 and 8 in docs/superpowers/plans/ — 2026-12-11-ux-overhaul.md (4409905)
-- ✅ Phase 0: Town button / no dead ends, warning before leaving Novice training ground, Farm shortcut asks fight-loss confirm, stat buttons 44 dp
+- ✅ Phase 0: Town button / no dead ends, warning before leaving Novice training ground, Farm shortcut asks fight-loss confirm, stat buttons 44 dp — 47c9ada..b260874; Opus review fixes 9be6b6b (stale fight check after warning, log clock, Town at training home); browser 360/450 checks pass (Town confirm from a field not waited for)
 - Phase 1: theme.ts tokens + Sheet, SegmentedTabs, Chip, Badge, Strip, Toast, EmptyState, shown in kit gallery first
 - Phase 2: Fight home (switcher, place line, goal strip, earnings line, action row Map · Town · Rules · Bosses, held strip, monster names)
 - Phase 3: Map sheet + Party tab cleanup
