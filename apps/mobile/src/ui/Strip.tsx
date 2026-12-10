@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native'
+import { isDevBuild } from '../platform/build-kind.ts'
 import { Button } from './Button.tsx'
 import { Text } from './Text.tsx'
 import { colors, minTouch, radius, spacing } from './theme.ts'
@@ -24,8 +25,10 @@ const toneBg = { info: colors.infoBg, warn: colors.warnBg, bad: colors.badBg, go
 const toneBar = { info: colors.link, warn: colors.warn, bad: colors.bad, good: colors.good } as const
 
 /** One flat status line: tone bar, one line of text, at most two actions. */
-export function Strip({ tone, text, detail, actions = [], onPress, testID }: Props) {
-  if (actions.length > 2) throw new Error(`Strip takes at most 2 actions, got ${actions.length}`)
+export function Strip({ tone, text, detail, actions: given = [], onPress, testID }: Props) {
+  // A third action is a caller's mistake: loud while developing, quietly dropped for players.
+  if (given.length > 2 && isDevBuild()) throw new Error(`Strip takes at most 2 actions, got ${given.length}`)
+  const actions = given.slice(0, 2)
   const body = (
     <View style={styles.textBox}>
       <Text kind="label" numberOfLines={1}>{text}</Text>
@@ -44,7 +47,7 @@ export function Strip({ tone, text, detail, actions = [], onPress, testID }: Pro
       )}
       {actions.length > 0 ? (
         <View style={styles.actions}>
-          {actions.map((a) => <Button key={a.label} label={a.label} onPress={a.onPress} {...(a.testID ? { testID: a.testID } : {})} />)}
+          {actions.map((a, index) => <Button key={a.testID ?? index} label={a.label} onPress={a.onPress} {...(a.testID ? { testID: a.testID } : {})} />)}
         </View>
       ) : null}
     </View>
@@ -62,5 +65,5 @@ const styles = StyleSheet.create({
   bar: { alignSelf: 'stretch', width: 4 },
   press: { flex: 1, minHeight: minTouch, justifyContent: 'center', paddingHorizontal: spacing.md },
   textBox: { flexShrink: 1 },
-  actions: { flexDirection: 'row', gap: spacing.sm, paddingRight: spacing.sm }
+  actions: { flexDirection: 'row', gap: spacing.md, paddingRight: spacing.sm }
 })

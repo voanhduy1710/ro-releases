@@ -9,10 +9,8 @@ const tint: Record<Element, string> = colors.element
 /** A small rounded label with an element's name. */
 export function ElementChip({ element }: { element: Element }) {
   return (
-    <View style={{ backgroundColor: tint[element], borderRadius: 9, paddingHorizontal: 7, height: 18, justifyContent: 'center' }}>
-      <Text kind="small" style={{ fontSize: 11, lineHeight: 14 }}>
-        {element}
-      </Text>
+    <View style={{ backgroundColor: tint[element], borderRadius: 10, paddingHorizontal: 8, minHeight: 20, justifyContent: 'center' }}>
+      <Text kind="small">{element}</Text>
     </View>
   )
 }

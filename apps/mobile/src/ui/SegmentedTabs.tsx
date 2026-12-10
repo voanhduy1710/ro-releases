@@ -1,3 +1,4 @@
+import { useEffect, useRef, type ComponentRef } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { Badge } from './Badge.tsx'
 import { Text } from './Text.tsx'
@@ -17,17 +18,32 @@ interface Props {
   variant?: 'underline' | 'segment'
 }
 
-/** One flat row of tabs for every screen section: underline row that scrolls sideways, or a two-part pill switch. */
+/** What a screen reader says for a tab: its label, and the badge count when there is one ("Status, 81 new"). */
+function tabName(item: SegmentedItem): string {
+  return item.badge != null && item.badge > 0 ? `${item.label}, ${item.badge} new` : item.label
+}
+
+/** One flat row of tabs for every screen section: underline row that scrolls sideways, or a two-part pill switch.
+ *  Every tab uses the same font weight (the active one shows by colour and underline), so the row never jitters. */
 export function SegmentedTabs({ items, activeKey, onSelect, variant = 'underline' }: Props) {
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
+  const places = useRef(new Map<string, number>())
+  const bringIntoView = (key: string) => {
+    const x = places.current.get(key)
+    if (x !== undefined) scroll.current?.scrollTo({ x: Math.max(0, x - spacing.xl), animated: false })
+  }
+  useEffect(() => { bringIntoView(activeKey) }, [activeKey])
+
   if (variant === 'segment') {
     return (
-      <View style={styles.segment}>
+      <View accessibilityRole="tablist" style={styles.segment}>
         {items.map((item, index) => {
           const active = item.key === activeKey
           return (
             <Pressable
               key={item.key}
               accessibilityRole="tab"
+              accessibilityLabel={tabName(item)}
               aria-selected={active}
               accessibilityState={{ selected: active }}
               testID={item.testID}
@@ -43,24 +59,31 @@ export function SegmentedTabs({ items, activeKey, onSelect, variant = 'underline
     )
   }
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scroll} contentContainerStyle={styles.row}>
-      {items.map((item) => {
-        const active = item.key === activeKey
-        return (
-          <Pressable
-            key={item.key}
-            accessibilityRole="tab"
-            aria-selected={active}
-            accessibilityState={{ selected: active }}
-            testID={item.testID}
-            onPress={() => onSelect(item.key)}
-            style={[styles.tab, { borderBottomColor: active ? colors.accent : 'transparent' }]}
-          >
-            <Text kind="label" tone={active ? 'normal' : 'muted'} style={{ fontWeight: active ? '700' : '400' }} numberOfLines={1}>{item.label}</Text>
-            <Badge count={item.badge} />
-          </Pressable>
-        )
-      })}
+    <ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} style={styles.scroll} contentContainerStyle={styles.row}>
+      <View accessibilityRole="tablist" style={styles.row}>
+        {items.map((item) => {
+          const active = item.key === activeKey
+          return (
+            <Pressable
+              key={item.key}
+              accessibilityRole="tab"
+              accessibilityLabel={tabName(item)}
+              aria-selected={active}
+              accessibilityState={{ selected: active }}
+              testID={item.testID}
+              onPress={() => onSelect(item.key)}
+              onLayout={(event) => {
+                places.current.set(item.key, event.nativeEvent.layout.x)
+                if (active) bringIntoView(item.key)
+              }}
+              style={[styles.tab, { borderBottomColor: active ? colors.accent : 'transparent' }]}
+            >
+              <Text kind="label" tone={active ? 'normal' : 'muted'} style={styles.tabText} numberOfLines={1}>{item.label}</Text>
+              <Badge count={item.badge} />
+            </Pressable>
+          )
+        })}
+      </View>
     </ScrollView>
   )
 }
@@ -78,6 +101,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     borderBottomWidth: 3
   },
+  tabText: { fontWeight: '700' },
   segment: {
     flexDirection: 'row',
     borderWidth: 1,

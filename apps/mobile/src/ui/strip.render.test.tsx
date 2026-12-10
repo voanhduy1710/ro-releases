@@ -18,11 +18,23 @@ describe('Strip', () => {
     expect(a).toHaveBeenCalledTimes(1)
     expect(b).toHaveBeenCalledTimes(1)
   })
-  it('throws with three actions', () => {
+  it('throws with three actions in a development build', () => {
+    vi.stubGlobal('__DEV__', true)
     const act = { label: 'x', onPress: () => {} }
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(() => render(<Strip tone="info" text="t" actions={[act, act, act]} />)).toThrow()
     spy.mockRestore()
+    vi.unstubAllGlobals()
+  })
+  it('renders only the first two of three actions in a release build, even with repeated labels', () => {
+    vi.stubGlobal('__DEV__', false)
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    render(<Strip tone="info" text="t" actions={[{ label: 'Go', onPress: () => {} }, { label: 'Go', onPress: () => {} }, { label: 'Third', onPress: () => {} }]} />)
+    expect(screen.getAllByRole('button', { name: 'Go' })).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Third' })).toBeNull()
+    expect(spy.mock.calls.some((call) => String(call[0]).includes('same key'))).toBe(false)
+    spy.mockRestore()
+    vi.unstubAllGlobals()
   })
   it('is a button when onPress is given', () => {
     const onPress = vi.fn()

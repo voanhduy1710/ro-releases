@@ -41,6 +41,22 @@ describe('SegmentedTabs', () => {
     expect(screen.queryByText('0')).toBeNull()
   })
 
+  it('is a tablist whose tab names carry the badge', () => {
+    for (const variant of ['underline', 'segment'] as const) {
+      render(<SegmentedTabs variant={variant} items={[{ key: 's', label: 'Status', badge: 81 }, { key: 'e', label: 'Equipment', badge: 0 }]} activeKey="s" onSelect={() => {}} />)
+      expect(screen.getByRole('tablist')).toBeTruthy()
+      expect(screen.getByRole('tab', { name: 'Status, 81 new' })).toBeTruthy()
+      expect(screen.getByRole('tab', { name: 'Equipment' })).toBeTruthy()
+      cleanup()
+    }
+  })
+
+  it('uses one font weight for every tab, so the row does not jitter when the active one changes', () => {
+    render(<SegmentedTabs items={items} activeKey="skills" onSelect={() => {}} />)
+    const weights = new Set(items.map((item) => getComputedStyle(screen.getByText(item.label)).fontWeight))
+    expect(weights.size).toBe(1)
+  })
+
   it('segment variant renders equal items and selects', () => {
     const onSelect = vi.fn()
     render(<SegmentedTabs variant="segment" items={items.slice(0, 2)} activeKey="status" onSelect={onSelect} />)
