@@ -6,7 +6,7 @@ import { getGameData } from '../../data/game-data.ts'
 import { buyCommand, effectLine, parseAmount, sellCommand } from './item-facts.ts'
 import { queryStorage } from '@ro-idle/game-core'
 import { gameDataFiles } from '@ro-idle/game-data/bundle'
-import { allRows, filterOf, itemFilter, matchesFilter, FILTERS, INVENTORY_FILTERS, nextSort, presenceOf, priceLevels, queryOf, recentItemIds, jobKeep, jobNeeds, needText, rowByKey, rowsOf, shopRows, storageRows } from './storage-rows.ts'
+import { allRows, filterOf, itemFilter, matchesFilter, FILTERS, INVENTORY_FILTERS, nextSort, presenceOf, priceLevels, queryOf, recentItemIds, jobKeep, jobNeeds, needText, namesKey, parseNames, rowByKey, rowByKeyWith, rowsOf, shopRows, storageRows } from './storage-rows.ts'
 
 const data = getGameData()
 const JELLOPY = 909
@@ -289,5 +289,19 @@ describe('jobKeep (Task 5.3 fix 1)', () => {
     expect(jobKeep(withJobs({ c1: { job: 'Archer' }, c2: { job: 'Novice' } }), data).get(JELLOPY)).toBe(23)
     expect(jobKeep(withJobs({ c1: { job: 'Novice' }, c2: { job: 'Archer' } }), data).get(JELLOPY)).toBe(23)
     expect(jobKeep(withJobs({ c1: { job: 'Novice' }, c2: { job: 'Novice' }, c3: { job: 'Novice' } }), data).get(JELLOPY)).toBe(60)
+  })
+})
+
+describe('names key and rowByKeyWith (fix F5)', () => {
+  it('reads the names back in order, names with any text', () => {
+    const state = applyCommand(createNewGame(1), data, { kind: 'createCharacter', name: 'Al | dric:1', gender: 'Male', hair: { style: 1, color: 0 } }).state
+    expect(parseNames(namesKey(state))).toEqual([{ id: 'c1', name: 'Al | dric:1' }])
+    expect(parseNames('')).toEqual([])
+  })
+  it('gives the same row as rowByKey, with the worn set handed in', () => {
+    const state = applyCommand(createNewGame(1), data, { kind: 'createCharacter', name: 'Aldric', gender: 'Male', hair: { style: 1, color: 0 } }).state
+    const wornId = Object.values(state.characters.c1!.equipment).find((id) => id !== undefined)!
+    expect(rowByKeyWith(state, data, `p:${wornId}`, new Set([wornId]))).toEqual(rowByKey(state, data, `p:${wornId}`))
+    expect(rowByKey(state, data, `p:${wornId}`)?.worn).toBe(true)
   })
 })

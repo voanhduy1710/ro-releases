@@ -270,11 +270,35 @@ export function priceLevels(state: GameState): string {
 
 /** One row by its key ("s:909", "p:i12"), as the state has it now; null once it is sold or gone. */
 export function rowByKey(state: GameState, data: GameData, key: string): StorageRow | null {
+  return rowByKeyWith(state, data, key, key.startsWith('p:') ? new Set(wornPieceIds(state)) : EMPTY_WORN)
+}
+
+const EMPTY_WORN: ReadonlySet<string> = new Set()
+
+/**
+ * `rowByKey` with the worn piece ids (`wornPieceIds`) already in a set: for many keys at once, so the worn ids are
+ * gathered and sorted once, not once per piece.
+ */
+export function rowByKeyWith(state: GameState, data: GameData, key: string, worn: ReadonlySet<string>): StorageRow | null {
   const id = key.slice(2)
   if (key.startsWith('s:')) return stackRow(state, data, Number(id), state.account.storage.stacks[Number(id)] ?? 0)
   if (!key.startsWith('p:')) return null
   const piece = state.account.storage.pieces[id]
-  return piece === undefined ? null : pieceRow(state, data, piece, wornPieceIds(state).includes(id))
+  return piece === undefined ? null : pieceRow(state, data, piece, worn.has(id))
+}
+
+/** Every character's id and name as one string (id \u0001 name, joined by \u0002): what the Move list reads, unchanged by a combat tick. */
+export function namesKey(state: GameState): string {
+  return Object.values(state.characters).map((character) => `${character.id}\u0001${character.name}`).join('\u0002')
+}
+
+/** `namesKey` read back, in its order. */
+export function parseNames(key: string): { id: string; name: string }[] {
+  if (key === '') return []
+  return key.split('\u0002').map((entry) => {
+    const at = entry.indexOf('\u0001')
+    return { id: entry.slice(0, at), name: entry.slice(at + 1) }
+  })
 }
 
 const byName = (a: StorageRow, b: StorageRow): number => a.baseName.localeCompare(b.baseName) || b.refine - a.refine || a.key.localeCompare(b.key)

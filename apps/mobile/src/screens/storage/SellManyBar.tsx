@@ -10,7 +10,8 @@ import { TextField } from '../../ui/TextField.tsx'
 import { showToast } from '../../ui/toast-store.ts'
 import { colors, spacing } from '../../ui/theme.ts'
 import { CHANGED_TEXT, jobWarning, parseMaxEach, pickKeys, planText, sellManyCommand, sellPlan } from './bulk-sell.ts'
-import { rowByKey, rowsOf, zeny, type StorageRow } from './storage-rows.ts'
+import { namesKey, parseNames, rowByKeyWith, rowsOf, wornPieceIds, zeny, type StorageRow } from './storage-rows.ts'
+import { STORAGE_REFRESH_MS, useThrottled } from './throttle.ts'
 
 const data = getGameData()
 const items = (n: number): string => `${n.toLocaleString('en-US')} ${n === 1 ? 'item' : 'items'}`
@@ -68,6 +69,8 @@ export function SellManyTools({ results, selected, onSelected, refinedOrCarded, 
 }
 
 interface BarProps {
+  /** False while another tab is in front: the bar then reads nothing and does not re-render. */
+  focused: boolean
   selected: ReadonlySet<string>
   onSelected: (keys: ReadonlySet<string>) => void
   refinedOrCarded: boolean
@@ -83,24 +86,33 @@ interface BarProps {
  * scrolls. The count and total of what is picked, Move (stacks to a character) and Sell. One confirm, then one
  * `sellMany` (all or nothing). Worn gear is never picked or sold.
  */
-export function SellManyBar({ selected, onSelected, refinedOrCarded, quantities = {}, keep, supplies }: BarProps) {
+export function SellManyBar({ focused, selected, onSelected, refinedOrCarded, quantities = {}, keep, supplies }: BarProps) {
   const [confirm, setConfirm] = useState(false)
   const [confirmed, setConfirmed] = useState<{ command: Command; items: number; zeny: number; text: string; warning: string | null } | null>(null)
   const [moving, setMoving] = useState(false)
   const [moveStacks, setMoveStacks] = useState<{ itemId: number; amount: number }[]>([])
   const [target, setTarget] = useState<string | null>(null)
-  const characters = useGame((store) => store.state.characters)
-  // The selected rows as the storage has them now (a stack that grew sells all it holds; a sold piece drops out).
-  const storage = useGame((store) => store.state.account.storage)
+  // Only the names (for Move), not the characters, which change on every combat tick (fix F5).
+  const names = useGame((store) => (focused ? namesKey(store.state) : null))
+  const shownNames = useThrottled(names, STORAGE_REFRESH_MS, focused)
+  const characters = useMemo(() => parseNames(shownNames ?? ''), [shownNames])
+  // The storage and the worn pieces pass the screen's gate: at most once per STORAGE_REFRESH_MS, nothing while hidden.
+  const storageNow = useGame((store) => (focused ? store.state.account.storage : null))
+  const storage = useThrottled(storageNow, STORAGE_REFRESH_MS, focused)
+  const wornNow = useGame((store) => (focused ? wornPieceIds(store.state).join(',') : null))
+  const worn = useThrottled(wornNow, STORAGE_REFRESH_MS, focused)
+  // The selected rows as the storage has them (a stack that grew sells all it holds; a sold piece drops out). The
+  // worn ids are gathered once for all the keys, not once per piece.
   const selectedRows = useMemo(() => {
     const state = gameStore.getState().state
+    const wornIds = new Set(wornPieceIds(state))
     const rows: StorageRow[] = []
     for (const key of selected) {
-      const row = rowByKey(state, data, key)
+      const row = rowByKeyWith(state, data, key, wornIds)
       if (row !== null) rows.push(row)
     }
     return rows
-  }, [selected, storage, characters])
+  }, [selected, storage, worn])
   const plan = useMemo(() => sellPlan(selectedRows, selected, refinedOrCarded, quantities), [selectedRows, selected, refinedOrCarded, quantities])
   const command = sellManyCommand(plan, refinedOrCarded)
 
@@ -109,8 +121,9 @@ export function SellManyBar({ selected, onSelected, refinedOrCarded, quantities 
     if (confirmed === null) return
     if (confirmed.command.kind === 'sellMany') {
       const current = gameStore.getState().state
-      const nowTotal = confirmed.command.stacks.reduce((sum, stack) => sum + (rowByKey(current, data, `s:${stack.itemId}`)?.sellEach ?? 0) * stack.amount, 0)
-        + confirmed.command.pieceIds.reduce((sum, id) => sum + (rowByKey(current, data, `p:${id}`)?.sellEach ?? 0), 0)
+      const wornIds = new Set(wornPieceIds(current))
+      const nowTotal = confirmed.command.stacks.reduce((sum, stack) => sum + (rowByKeyWith(current, data, `s:${stack.itemId}`, wornIds)?.sellEach ?? 0) * stack.amount, 0)
+        + confirmed.command.pieceIds.reduce((sum, id) => sum + (rowByKeyWith(current, data, `p:${id}`, wornIds)?.sellEach ?? 0), 0)
       if (nowTotal !== confirmed.zeny) {
         showToast(CHANGED_TEXT, 'bad')
         return
@@ -138,9 +151,9 @@ export function SellManyBar({ selected, onSelected, refinedOrCarded, quantities 
       <View style={{ flex: 1 }} testID="sell-many-summary">
         <Text kind="label" numberOfLines={1}>{command === null ? 'Tap items to pick them' : `${items(plan.items)} · ${zeny(plan.zeny)}`}</Text>
       </View>
-      <Button label="Move to…" disabled={!stacksOnly || Object.keys(characters).length === 0} minWidth={72} accessibilityHint="Move the selected stacks to a character" onPress={() => {
+      <Button label="Move to…" disabled={!stacksOnly || characters.length === 0} minWidth={72} accessibilityHint="Move the selected stacks to a character" onPress={() => {
         setMoveStacks(selectedRows.filter((row) => row.pieceId === undefined).map((row) => ({ itemId: row.itemId, amount: Math.min(quantities[row.key] ?? row.amount, row.amount) })))
-        setTarget(Object.keys(characters)[0] ?? null)
+        setTarget(characters[0]?.id ?? null)
         setMoving(true)
       }} testID="move-many" />
       <Button
@@ -187,7 +200,7 @@ export function SellManyBar({ selected, onSelected, refinedOrCarded, quantities 
         } }
       ]}>
         <Text>Move {moveStacks.reduce((sum, row) => sum + row.amount, 0)} items from shared storage. Weight and item restrictions apply to the whole move.</Text>
-        {Object.values(characters).map((character) => <Button key={character.id} label={character.name} selected={target === character.id} onPress={() => setTarget(character.id)} />)}
+        {characters.map((character) => <Button key={character.id} label={character.name} selected={target === character.id} onPress={() => setTarget(character.id)} />)}
       </Popup>
     </View>
   )

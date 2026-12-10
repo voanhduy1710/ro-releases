@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { Profiler } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Command } from '@ro-idle/game-core'
 import type { StoreApi } from 'zustand/vanilla'
@@ -54,7 +55,7 @@ import { getGameData } from '../../data/game-data.ts'
 import { createGameStore } from '../../store/game-store.ts'
 import { SEARCH_DELAY_MS } from './FilterBar.tsx'
 import { SELL_BAR_HEIGHT } from './SellManyBar.tsx'
-import { STORAGE_PAGE_SIZE, StorageScreen } from './StorageScreen.tsx'
+import { STORAGE_PAGE_SIZE, STORAGE_REFRESH_MS, StorageScreen } from './StorageScreen.tsx'
 import { toastStore } from '../../ui/toast-store.ts'
 
 const data = getGameData()
@@ -371,5 +372,42 @@ describe('Sell many: the bottom selection bar (Task 5.3)', () => {
     fireEvent.click(screen.getAllByText('Trunk')[0]!)
     fireEvent.click(screen.getByTestId('sell-many'))
     expect(screen.queryByTestId('sell-job-warning')).toBeNull()
+  })
+
+  it('hidden tab with sell many on and a row picked: a characters-only write (exp, hp) does not re-render (fix F5)', () => {
+    vi.useFakeTimers()
+    let commits = 0
+    const screenAt = (focused: boolean) => <Profiler id="s" onRender={() => { commits++ }}><StorageScreen focused={focused} /></Profiler>
+    const view = render(screenAt(true))
+    fireEvent.click(screen.getByTestId('open-sell-many'))
+    fireEvent.click(screen.getAllByText('Jellopy')[0]!)
+    view.rerender(screenAt(false))
+    act(() => void vi.advanceTimersByTime(5000))
+    const before = commits
+    const patch = (change: Record<string, unknown>) =>
+      act(() => runtime.store!.setState((now) => ({ state: { ...now.state, characters: { ...now.state.characters, c1: { ...now.state.characters.c1!, ...change } } } })))
+    patch({ exp: 5 })
+    act(() => void vi.advanceTimersByTime(5000))
+    patch({ exp: 9, hp: 1 })
+    act(() => void runtime.store!.getState().dispatch({ kind: 'debugGiveItem', itemId: 909, amount: 5 }))
+    act(() => void vi.advanceTimersByTime(5000))
+    expect(commits).toBe(before)
+  })
+
+  it('a characters-only write does not re-render the bar on a shown tab either; its total follows the storage within the refresh', () => {
+    vi.useFakeTimers()
+    let commits = 0
+    render(<Profiler id="s" onRender={() => { commits++ }}><StorageScreen /></Profiler>)
+    fireEvent.click(screen.getByTestId('open-sell-many'))
+    fireEvent.click(screen.getAllByText('Jellopy')[0]!)
+    act(() => void vi.advanceTimersByTime(5000))
+    const bar = screen.getByTestId('sell-many-summary')
+    expect(bar.textContent).toMatch(/^150 items/)
+    const before = commits
+    act(() => runtime.store!.setState((now) => ({ state: { ...now.state, characters: { ...now.state.characters, c1: { ...now.state.characters.c1!, exp: 7 } } } })))
+    expect(commits).toBe(before)
+    act(() => void runtime.store!.getState().dispatch({ kind: 'debugGiveItem', itemId: 909, amount: 50 }))
+    act(() => void vi.advanceTimersByTime(STORAGE_REFRESH_MS))
+    expect(screen.getByTestId('sell-many-summary').textContent).toMatch(/^200 items/)
   })
 })

@@ -24,7 +24,7 @@ import { SellLootButton } from './SellLootButton.tsx'
 import { SellManyBar, SellManyTools } from './SellManyBar.tsx'
 import { ROW_HEIGHT, StorageRowItem } from './StorageRowItem.tsx'
 import { FILTERS, jobGoalSignature, jobNeeds, needText, matchesFilter, presenceOf, priceLevels, queryOf, recentItemIds, jobKeep, refineOres, supplyKeep, supplySignature, rowByKey, rowsOf, shopRows, stackRows, zeny as zenyText, wornPieceIds, type StorageFilter, type StorageRow, type StorageSort } from './storage-rows.ts'
-import { useThrottled } from './throttle.ts'
+import { STORAGE_REFRESH_MS, useThrottled } from './throttle.ts'
 
 const data = getGameData()
 const pages = [
@@ -35,8 +35,7 @@ const pages = [
 /** Rows the Items list shows at first, and how many more each "Show more" adds. */
 export const STORAGE_PAGE_SIZE = 50
 
-/** While drops come in, the Items list is worked out again at most this often. A filter, sort or search is at once. */
-export const STORAGE_REFRESH_MS = 1_000
+export { STORAGE_REFRESH_MS }
 
 /** What a hidden tab reads in place of the feed, so a game event does not re-render it. */
 const EMPTY_FEED: readonly FeedEntry[] = []
@@ -402,7 +401,7 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
       />
       {/* Under the list (not over it), so the last row is never hidden and the list keeps scrolling. */}
       {sellingMany && page === 'items' ? (
-        <SellManyBar selected={selected} quantities={quantities} onSelected={onSelected} refinedOrCarded={refinedOrCarded} keep={keep} supplies={supplies} />
+        <SellManyBar focused={focused} selected={selected} quantities={quantities} onSelected={onSelected} refinedOrCarded={refinedOrCarded} keep={keep} supplies={supplies} />
       ) : null}
       {pickedRow !== null && pickedRow.pieceId !== undefined ? (
         <PieceDetail row={{ ...pickedRow, pieceId: pickedRow.pieceId }} onClose={() => setPickedKey(null)} {...(onOpenRoute !== undefined && { onOpenRoute })} />
