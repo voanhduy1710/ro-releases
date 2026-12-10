@@ -69,3 +69,21 @@ export function goalOf(state: GameState, data: GameData, party: Party): Goal | n
   const percent = Math.min(99, Math.floor((leader.baseExp / needed) * 100))
   return { key: 'baseLevel', text: `Reach base level ${leader.baseLevel + 1}`, progress: `${percent}%`, target: { sheet: 'map' } }
 }
+
+/**
+ * `goalOf` for a store selector, which runs on every store write: the goal is worked out again only when what it reads
+ * changes (the members, the leader, the account, and all characters only while the leader has a job goal, whose
+ * hand-in items they may carry). Otherwise the same goal comes back after a few reference compares.
+ */
+export function createGoalCache(): (state: GameState, data: GameData, party: Party) => Goal | null {
+  let keys: readonly unknown[] = []
+  let goal: Goal | null = null
+  return (state, data, party) => {
+    const leader = state.characters[party.members[0] ?? '']
+    const next = [data, party.members, leader, state.account, (leader?.jobGoal ?? null) === null ? null : state.characters]
+    if (next.length === keys.length && next.every((key, at) => key === keys[at])) return goal
+    keys = next
+    goal = goalOf(state, data, party)
+    return goal
+  }
+}

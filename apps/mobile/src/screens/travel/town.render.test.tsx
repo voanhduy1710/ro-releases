@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { Profiler } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyBackground, type Command } from '@ro-idle/game-core'
 import type { StoreApi } from 'zustand/vanilla'
@@ -81,5 +82,25 @@ describe('Town button', () => {
     patchParty({ location: 'prontera', town: 'prontera', targetMap: null, activity: { kind: 'idle' }, members: [] })
     render(<TownButton partyId="p1" />)
     expect(screen.getByText('No members')).toBeTruthy()
+  })
+})
+
+describe('Town button redraws (phase 2 fix round 2)', () => {
+  it('is not drawn again when the party changes but what the button does does not', () => {
+    patchParty({ location: 'prt_fild08', targetMap: 'prt_fild08', activity: { kind: 'fighting', nextEncounterAtMs: null }, background: emptyBackground(1) })
+    let commits = 0
+    render(
+      <Profiler id="town" onRender={() => { commits += 1 }}>
+        <TownButton partyId="p1" />
+      </Profiler>
+    )
+    const first = commits
+    for (let at = 0; at < 5; at++) patchParty({ wipeStreak: at, activity: { kind: 'fighting', nextEncounterAtMs: at } })
+    const before = state()
+    act(() => runtime.store!.setState({ state: { ...before, clockMs: before.clockMs + 5 * 60_000 } }))
+    expect(commits - first).toBe(0)
+    patchParty({ targetMap: null, activity: { kind: 'travelling', route: [state().parties.p1!.town], arriveAtMs: state().clockMs + 600_000, to: 'town' } })
+    expect(commits - first).toBe(1)
+    expect(screen.getByTestId('town').getAttribute('aria-disabled')).toBe('true')
   })
 })

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router'
-import { memo } from 'react'
+import { memo, useState } from 'react'
 import { View } from 'react-native'
 import { mapPlaceName } from '../../data/map-names.ts'
 import { dispatch, gameStore, useGame } from '../../store/use-game.ts'
@@ -7,7 +7,7 @@ import { Strip } from '../../ui/Strip.tsx'
 import { spacing } from '../../ui/theme.ts'
 import { showToast } from '../../ui/toast-store.ts'
 import { characterRoute, useMapSheet } from './ActionRow.tsx'
-import { goalOf, type Goal } from './goal-view.ts'
+import { createGoalCache, goalOf, type Goal } from './goal-view.ts'
 import { heldText, resumeText } from './home-view.ts'
 
 /** Joins a strip's words into one string for a selector (so the strip draws again only when they change). */
@@ -35,9 +35,11 @@ export const GoalStrip = memo(function GoalStrip({ partyId }: { partyId: string 
     const words = one === undefined ? null : heldText(one, mapPlaceName)
     return words === null ? '' : `${words.text}${SEP}${words.detail}`
   })
+  // The selector runs on every store write; the cache works the goal out again only when its inputs change.
+  const [goalFor] = useState(createGoalCache)
   const goalLine = useGame((store) => {
     const one = store.state.parties[partyId]
-    const goal = one === undefined ? null : goalOf(store.state, store.data, one)
+    const goal = one === undefined ? null : goalFor(store.state, store.data, one)
     return goal === null ? '' : goal.progress === null ? goal.text : `${goal.text} · ${goal.progress}`
   })
 

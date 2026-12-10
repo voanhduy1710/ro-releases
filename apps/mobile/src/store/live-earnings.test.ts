@@ -57,3 +57,41 @@ describe('live earnings', () => {
     expect(addLive(live, [{ kind: 'emotion', atMs: 1, partyId: 'p1', sourceId: 'm1', emotion: 1 }], members, 1_000)).toBe(live)
   })
 })
+
+describe('live earnings running totals (phase 2 fix round 2)', () => {
+  it('keeps totals equal to the buckets in the window as old ones are pruned', () => {
+    let live = startLive('p1', 0)
+    let now = 0
+    for (let second = 1; second <= 1_500; second++) {
+      now = second * 1_000
+      const events: GameEvent[] = [exp(now, second % 2 === 0 ? 'c1' : 'c2', second, 1)]
+      if (second % 3 === 0) events.push(kill(now))
+      live = addLive(live, events, members, now)
+    }
+    const kept = live.buckets
+    expect(kept[0]!.atMs).toBeGreaterThan(now - LIVE_WINDOW_MS)
+    let base = 0
+    let job = 0
+    let kills = 0
+    for (const bucket of kept) {
+      kills += bucket.kills
+      for (const pair of Object.values(bucket.exp)) {
+        base += pair.base
+        job += pair.job
+      }
+    }
+    expect(live.totals.base).toBe(base)
+    expect(live.totals.job).toBe(job)
+    expect(live.totals.kills).toBe(kills)
+    const rates = liveRates(live, now)!
+    expect(rates.baseExpPerHour).toBe(Math.round((base * 3_600_000) / LIVE_WINDOW_MS))
+    expect(rates.killsPerHour).toBe(Math.round((kills * 3_600_000) / LIVE_WINDOW_MS))
+  })
+
+  it('reads the same rates later without a new step (stale buckets left out)', () => {
+    let live = startLive('p1', 0)
+    live = addLive(live, [exp(5_000, 'c1', 1_000, 0), exp(400_000, 'c1', 10, 0)], members, 400_000)
+    // Ten minutes after the first sample, it no longer counts even though no step pruned it.
+    expect(liveRates(live, 605_000)!.baseExpPerHour).toBe(60)
+  })
+})

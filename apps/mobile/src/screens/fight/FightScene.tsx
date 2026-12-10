@@ -27,6 +27,8 @@ const FALLEN_LIFT = 13
 const NAME_BELOW_BAR = 4
 /** How long a monster walks in from the right edge to its slot. */
 const WALK_IN_MS = 360
+/** About one frame: the walk-in timer fires this long after the walk-in ends. */
+const WALK_IN_MARGIN_MS = 16
 
 /** The pose a character takes when no event is playing: sitting, walking, ready for a fight, or just standing. */
 function restingGroup(party: Party, scene: Scene, nowMs: number): string {
@@ -164,11 +166,13 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
     // `walkedIn` only asks for the picture again once a walk-in is over.
   }, [scene, wakes, party, appearances, width, data, characters, visuals.reduceAnimations, walkedIn])
 
+  // A frame's margin past the end; if the sprite clock still says walking when it fires, the bump draws the picture
+  // again with the same `walkingUntil` and this arms once more (it depends on `walkedIn` too).
   useEffect(() => {
     if (view.walkingUntil === 0) return
-    const timer = setTimeout(() => setWalkedIn((count) => count + 1), Math.max(0, view.walkingUntil - spriteNowMs()))
+    const timer = setTimeout(() => setWalkedIn((count) => count + 1), Math.max(0, view.walkingUntil - spriteNowMs()) + WALK_IN_MARGIN_MS)
     return () => clearTimeout(timer)
-  }, [view.walkingUntil])
+  }, [view.walkingUntil, walkedIn])
 
   /** Where a number over a combatant starts: above the head, a little to either side so neighbours do not stack. */
   const numberSpot = (targetId: string, numberId: number, hitAtMs: number): { x: number; y: number } | null => {

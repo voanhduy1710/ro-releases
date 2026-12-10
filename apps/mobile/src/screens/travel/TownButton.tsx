@@ -9,7 +9,9 @@ import { showToast } from '../../ui/toast-store.ts'
 import { sendLosesFight } from '../party/party-rows.ts'
 import { useSendConfirm } from '../party/SendConfirm.tsx'
 import { CityWarp } from './CityWarp.tsx'
-import { townAction } from './town-view.ts'
+import { townAction, type TownAction } from './town-view.ts'
+
+const SEP = '\u0001'
 
 interface Props {
   partyId: PartyId
@@ -30,18 +32,22 @@ interface Props {
  */
 export function TownButton({ partyId, label = 'Town', testID = 'town', showReason = true, reasonOnTap = false, style }: Props) {
   const [open, setOpen] = useState(false)
-  // Whole minutes are enough for the travel state; everything else changes the party object itself.
-  useGame((store) => Math.floor(store.state.clockMs / 60_000))
-  const party = useGame((store) => store.state.parties[partyId])
-  const data = useGame((store) => store.data)
+  // What the button does, as one string: it draws again only when that changes, not on every tick of the party.
+  const key = useGame((store) => {
+    const action = townAction(store.state, store.data, partyId)
+    return action.kind === 'cityList' ? 'cityList' : action.kind === 'home' ? `home${SEP}${action.town}` : `none${SEP}${action.reason}`
+  })
   const confirm = useSendConfirm()
-  const action = townAction(gameStore.getState().state, data, partyId)
+  const [kind = 'none', detail = ''] = key.split(SEP)
+  const action: TownAction = kind === 'cityList' ? { kind: 'cityList' } : kind === 'home' ? { kind: 'home', town: detail } : { kind: 'none', reason: detail }
   const press = (): void => {
     if (action.kind === 'cityList') setOpen(true)
     else if (action.kind === 'home') {
       const send = (): void => {
         dispatch({ kind: 'setPartyMap', partyId, map: null })
       }
+      // Read at the tap: the party's name and whether it is in a fight now.
+      const party = gameStore.getState().state.parties[partyId]
       confirm.ask(`Sending ${party?.name ?? partyId} to ${mapPlaceName(action.town)}`, sendLosesFight(party, null), send)
     }
   }
@@ -73,7 +79,8 @@ export function TownButton({ partyId, label = 'Town', testID = 'town', showReaso
           {action.reason}
         </Text>
       ) : null}
-      <CityWarp partyId={partyId} open={open} onClose={() => setOpen(false)} />
+      {/* Mounted only while open: closed, it would follow the party on every tick for nothing. */}
+      {open ? <CityWarp partyId={partyId} open onClose={() => setOpen(false)} /> : null}
       {confirm.popup}
     </>
   )

@@ -125,6 +125,22 @@ it('keeps sprite plans and bars when the encounter clock changes without a displ
   expect(fixture.sprites).toBe(sprites)
 })
 
+it('re-arms the walk-in timer when it fires before the monster has arrived (phase 2 fix round 2)', () => {
+  vi.useFakeTimers()
+  try {
+    render(<FightScene party={party} width={360} scene={scene()} wakes={0} drop={() => {}} />)
+    // The sprite clock lags the timer: still walking when the first timer fires.
+    fixture.nowMs = 1300
+    act(() => { vi.advanceTimersByTime(400) })
+    expect(screen.queryByTestId('monster-name-m1')).toBeNull()
+    fixture.nowMs = 1400
+    act(() => { vi.advanceTimersByTime(100) })
+    expect(screen.getByTestId('monster-name-m1').textContent).toBe('Poring')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it('shows on the minimap the map the party has reached on its way, not the one it set out from (phase 2 fix 13)', () => {
   const travelling = { ...party, location: 'prt_fild08', activity: { kind: 'travelling', route: ['prt_fild09', 'prt_fild10'], arriveAtMs: 1, to: 'map' } } as Party
   fixture.parties.p1 = travelling

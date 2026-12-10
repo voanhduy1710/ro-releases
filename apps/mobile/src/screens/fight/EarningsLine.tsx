@@ -21,11 +21,19 @@ interface Props {
  */
 export const EarningsLine = memo(function EarningsLine({ partyId }: Props) {
   const [collapsed, setCollapsed] = useState(false)
+  // The selector runs on every store write (every frame): the words are worked out at most once per game second for
+  // the same window and party.
+  const [cache] = useState(() => ({ keys: [] as unknown[], text: MEASURING }))
   const text = useGame((store) => {
     const party = store.state.parties[partyId]
     if (party === undefined) return MEASURING
+    // Everything the words are made of: the live window, the background rates, the members, the leader and the second.
+    const keys = [store.live, party.background?.rates, party.members, store.state.characters[party.members[0] ?? ''], Math.floor(store.state.clockMs / 1_000)]
+    if (keys.every((key, at) => key === cache.keys[at])) return cache.text
     const live = store.live !== null && store.live.partyId === partyId ? liveRates(store.live, store.state.clockMs) : null
-    return earningsText(earningsOf(party, store.state, store.data, live))
+    cache.keys = keys
+    cache.text = earningsText(earningsOf(party, store.state, store.data, live))
+    return cache.text
   })
   const shown = collapsed ? 'Earnings ▸' : text
   return (

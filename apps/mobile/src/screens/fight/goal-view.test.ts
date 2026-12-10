@@ -1,7 +1,7 @@
 import { applyCommand, createNewGame, type Character, type GameState, type Party } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
-import { goalOf } from './goal-view.ts'
+import { createGoalCache, goalOf } from './goal-view.ts'
 
 const data = getGameData()
 const start: GameState = applyCommand(createNewGame(1), data, { kind: 'createCharacter', name: 'Aldric', gender: 'Male', hair: { style: 1, color: 0 } }).state
@@ -75,5 +75,21 @@ describe('goalOf', () => {
   it('has no goal for an empty party', () => {
     const { state, party } = setUp({})
     expect(goalOf(state, data, { ...party, members: [] })).toBeNull()
+  })
+})
+
+describe('createGoalCache (phase 2 fix round 2)', () => {
+  it('works the goal out again only when the leader, the account, the characters or the members change', () => {
+    const goalFor = createGoalCache()
+    const { state, party } = setUp({ statPoints: 5 })
+    const first = goalFor(state, data, party)
+    expect(first).toEqual(goalOf(state, data, party))
+    // A tick: new clock, new party object, same members, leader, account and characters.
+    const ticked: GameState = { ...state, clockMs: state.clockMs + 16 }
+    expect(goalFor(ticked, data, { ...party })).toBe(first)
+    const changed: GameState = { ...state, characters: { c1: { ...state.characters.c1!, statPoints: 0, skillPoints: 2 } } }
+    expect(goalFor(changed, data, party)?.key).toBe('skillPoints')
+    const richer: GameState = { ...changed, account: { ...changed.account } }
+    expect(goalFor(richer, data, party)).not.toBe(goalFor(changed, data, party))
   })
 })
