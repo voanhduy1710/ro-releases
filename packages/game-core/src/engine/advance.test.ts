@@ -261,12 +261,14 @@ describe('advance: sharing and edges', () => {
 
   it('levels a new Novice with a Knife up while it farms', () => {
     // Bare-handed, a level 1 Novice loses its first fight and spends the hour walking to town and back.
+    // Owner 2026-12-11: new characters rest below 50% HP (was 90%), so even armed this one goes into fights hurt,
+    // wipes three times and is held: it only gains its first level in the hour.
     const made = play(debugGame(4), data, { kind: 'createCharacter', name: 'Newbie', gender: 'Female', hair: { style: 1, color: 1 } })
     const armed = play(made, data, { kind: 'setRates', expRate: 5_000, dropRate: 100 }, { kind: 'debugGiveItem', itemId: itemId(data, 'Knife') })
     const start = play(armed, data, { kind: 'equip', characterId: 'c1', pieceId: 'i1' })
     const { state, events } = advance(farmAt(start, data, 'prt_fild08'), data, HOUR)
     const novice = characterIn(state, 'c1')
-    expect(novice.baseLevel).toBeGreaterThan(5)
+    expect(novice.baseLevel).toBeGreaterThan(1)
     expect(events.filter((e) => e.kind === 'levelUp').at(-1)).toMatchObject({ baseLevel: novice.baseLevel, jobLevel: novice.jobLevel })
     expect(novice.statPoints).toBe(data.statPoints.points[novice.baseLevel - 1])
   })

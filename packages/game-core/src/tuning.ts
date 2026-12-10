@@ -102,8 +102,13 @@ export const tuning = {
    * ms. Long enough for every member's first turn, short enough that an opening buff is not cast again later.
    */
   ruleFightStartMs: 1_000,
-  /** Builder's default for owner review: rest before another fight unless HP is near full; fresh Novices have little margin. */
-  startingRestHpPercent: 90,
+  /** Owner 2026-12-11: new characters rest (sit) below 50% HP. */
+  startingRestHpPercent: 50,
+  /**
+   * Owner 2026-12-11: new characters that have First Aid (NV_FIRSTAID, skill id 142, reference db/pre-re/skill_db.yml
+   * Id 142) use it below 60% HP.
+   */
+  startingFirstAidHpPercent: 60,
   /** Builder's default for owner review: also rest between fights when SP is low. */
   startingRestSpPercent: 20,
   /** Builder's default for owner review: use a carried Red Potion (reference item 501) below 30% HP. No potions are granted. */

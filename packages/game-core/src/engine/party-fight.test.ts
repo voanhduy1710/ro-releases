@@ -80,7 +80,7 @@ describe('support skills on allies', () => {
 
     const draft = openDraft(state)
     const { events } = stepEncounter(enc, state.clockMs + 5_000, createRng(1), data, { world: worldOver(draft, data), partyId: 'p1' })
-    const healed = of(events, 'heal')[0]
+    const healed = of(events, 'heal').find((e) => e.skillId === SKILL.AL_HEAL)
     expect(healed).toMatchObject({ sourceId: 'c1', targetId: 'c3', skillId: SKILL.AL_HEAL })
   })
 

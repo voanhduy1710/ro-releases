@@ -142,7 +142,7 @@ describe('rendered screens dispatch to the real store', () => {
     fireEvent.click(screen.getByTestId('submit-rule'))
     expect(runtime.commands).toHaveLength(1)
     expect(runtime.commands[0]?.kind).toBe('setSkillRules')
-    expect(runtime.store!.getState().state.characters.c1!.skillRules).toHaveLength(4)
+    expect(runtime.store!.getState().state.characters.c1!.skillRules).toHaveLength(5)
     cleanup()
     tab()
     fireEvent.click(screen.getByLabelText('Rule 4 on'))
@@ -154,7 +154,7 @@ describe('rendered screens dispatch to the real store', () => {
     fireEvent.click(screen.getByTestId('delete-rule'))
     expect(runtime.commands).toHaveLength(3)
     expect(runtime.commands.every((command) => command.kind === 'setSkillRules')).toBe(true)
-    expect(runtime.store!.getState().state.characters.c1!.skillRules).toHaveLength(3)
+    expect(runtime.store!.getState().state.characters.c1!.skillRules).toHaveLength(4)
   })
   it('restock Add item sends one setRestock', () => {
     render(<NoticeProvider><RestockWindow character={runtime.store!.getState().state.characters.c1!} /></NoticeProvider>)

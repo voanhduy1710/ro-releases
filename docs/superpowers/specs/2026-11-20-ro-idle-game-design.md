@@ -193,6 +193,8 @@ Unless a rule below says otherwise, the game follows Pre-Renewal rAthena behavio
 - Between fights a character sits when a rule says so (for example "sit when SP is under 20%"). After 10 seconds of
   sitting, HP and SP regenerate at 4% of maximum per second, so a full rest takes at most 35 seconds. The party waits
   for its sitting members.
+- Owner 2026-12-11: new characters start with: Red Potion below 30% HP, First Aid below 60% HP, sit below 50% HP, sit
+  below 20% SP (was sit below 90% HP). Existing characters keep their rules.
 - RO's passive recovery skills (Increase HP Recovery, Increase SP Recovery, Spiritual Cadence) raise the 4% rate.
   **(my call)** The amounts are left to the builder and must be tunable.
 

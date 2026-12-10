@@ -4,7 +4,7 @@ import { withCharacter } from '../companions/test-kit.ts'
 import { loadTestData } from '../data/test-data.ts'
 import { advance } from '../engine/advance.ts'
 import { addCharacter, debugGame, farmAt, KNIGHT } from '../engine/test-kit.ts'
-import type { Character, GameState } from '../state/types.ts'
+import type { Character, GameState, SkillRule } from '../state/types.ts'
 import type { GameEvent } from '../fight/events.ts'
 import { advanceByRates } from './apply.ts'
 import { catchUp } from './catch-up.ts'
@@ -31,7 +31,15 @@ function lif() {
 function knightWithLif(seed = 5, map = 'pay_dun00'): GameState {
   let state = debugGame(seed)
   state = addCharacter(state, data, { ...KNIGHT, name: 'K1' }).state
-  state = withCharacter(state, 'c1', { homunculus: newHomunculus(lif(), 0) })
+  // The drift checks below were written for a Knight that rests below 90% HP (the starting rule until 2026-12-11).
+  // With the new starting rule (rest below 50%) the Knight rests less, its Lif dies sooner, and the by-rates sample
+  // drifts further from blow by blow, so the fixture keeps the old rest threshold.
+  const rules: SkillRule[] = [
+    { id: 'r1', when: { kind: 'selfHpBelow', percent: 30 }, then: { kind: 'item', itemId: 501 } },
+    { id: 'r2', when: { kind: 'selfHpBelow', percent: 90 }, then: { kind: 'sit' } },
+    { id: 'r3', when: { kind: 'selfSpBelow', percent: 20 }, then: { kind: 'sit' } }
+  ]
+  state = withCharacter(state, 'c1', { homunculus: newHomunculus(lif(), 0), skillRules: rules })
   return farmAt(state, data, map)
 }
 

@@ -44,7 +44,7 @@ describe('a new Novice with untouched settings', () => {
     }
   })
 
-  it('survives an hour after allocating only its existing starting stat points', () => {
+  it('stays alive most of an hour after allocating only its existing starting stat points', () => {
     const data = loadTestData()
     let state = applyCommand(createNewGame(7), data, {
       kind: 'createCharacter', name: 'Allocated', gender: 'Male', hair: { style: 1, color: 0 }
@@ -61,7 +61,8 @@ describe('a new Novice with untouched settings', () => {
     const sent = applyCommand(state, data, { kind: 'setPartyMap', partyId: 'p1', map: 'prt_fild08' })
     expect(sent.error).toBeNull()
     const result = advance(sent.state, data, 3_600_000)
-    expect(result.events.filter((event) => event.kind === 'death' && event.id === 'c1')).toHaveLength(0)
+    // Owner 2026-12-11: new characters rest below 50% HP (was 90%), so a Novice now dies now and then (2 in this hour).
+    expect(result.events.filter((event) => event.kind === 'death' && event.id === 'c1').length).toBeLessThanOrEqual(3)
     expect(result.events.filter((event) => event.kind === 'encounterEnd' && event.result === 'playersWon').length).toBeGreaterThan(100)
     expect(result.events.some((event) => event.kind === 'sat')).toBe(true)
     expect(result.state.characters.c1!.baseLevel).toBeGreaterThan(1)
