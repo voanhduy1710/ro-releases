@@ -1,5 +1,5 @@
 import type { Command } from '@ro-idle/game-core'
-import { needText, zeny, type JobNeed, type StorageRow } from './storage-rows.ts'
+import { zeny, type StorageRow } from './storage-rows.ts'
 
 /**
  * Selling many things at once from the Storage tab (owner 2026-12-01): pick rows, or pick everything the filter and
@@ -96,17 +96,26 @@ export function lootPlan(rows: readonly StorageRow[], keep: ReadonlyMap<number, 
   return sellPlan(loot, new Set(loot.map((row) => row.key)), false, quantities)
 }
 
-/** The confirm's warning when a manual sale takes items a job goal still needs; null when it takes none. */
-export function jobWarning(rows: readonly StorageRow[], needs: ReadonlyMap<number, JobNeed>): string | null {
+/**
+ * The confirm's warning when a manual sale takes what Sell loot would keep (fix F3): a stack whose sale leaves less
+ * than its job keep (`keep`, from `jobKeep`: met or not, goal or not), or any supply the game takes from storage
+ * (`supplies`, from `supplyKeep`). A warning only: the sale still goes ahead. Null when the sale takes none.
+ */
+export function jobWarning(rows: readonly StorageRow[], keep: ReadonlyMap<number, number>, supplies: ReadonlySet<number>, quantities: Readonly<Record<string, number>> = {}): string | null {
   const named: string[] = []
-  const seen = new Set<number>()
+  const seen = new Set<string>()
   for (const row of rows) {
-    const need = needs.get(row.itemId)
-    if (need === undefined || seen.has(row.itemId)) continue
-    seen.add(row.itemId)
-    named.push(`${row.baseName} (${needText(need)})`)
+    if (row.pieceId !== undefined || seen.has(row.key) || sellBlock(row, true) !== null) continue
+    const requested = quantities[row.key] ?? row.amount
+    const sold = Number.isSafeInteger(requested) && requested > 0 ? Math.min(requested, row.amount) : 0
+    if (sold === 0) continue
+    const kept = keep.get(row.itemId) ?? 0
+    const cutsKeep = kept > 0 && row.amount - sold < kept
+    if (!cutsKeep && !supplies.has(row.itemId)) continue
+    seen.add(row.key)
+    named.push(kept > 0 ? `${row.baseName} (${kept.toLocaleString('en-US')})` : row.baseName)
   }
-  return named.length === 0 ? null : `Job items: ${named.join(', ')}. They will be sold too.`
+  return named.length === 0 ? null : `Kept for a job change or supplies: ${named.join(', ')}. They will be sold too.`
 }
 
 /**

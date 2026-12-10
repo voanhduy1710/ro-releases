@@ -10,7 +10,7 @@ import { TextField } from '../../ui/TextField.tsx'
 import { showToast } from '../../ui/toast-store.ts'
 import { colors, spacing } from '../../ui/theme.ts'
 import { CHANGED_TEXT, jobWarning, parseMaxEach, pickKeys, planText, sellManyCommand, sellPlan } from './bulk-sell.ts'
-import { rowByKey, rowsOf, zeny, type JobNeed, type StorageRow } from './storage-rows.ts'
+import { rowByKey, rowsOf, zeny, type StorageRow } from './storage-rows.ts'
 
 const data = getGameData()
 const items = (n: number): string => `${n.toLocaleString('en-US')} ${n === 1 ? 'item' : 'items'}`
@@ -72,8 +72,10 @@ interface BarProps {
   onSelected: (keys: ReadonlySet<string>) => void
   refinedOrCarded: boolean
   quantities?: Readonly<Record<string, number>>
-  /** What job goals still need (the screen's `jobNeeds`): a manual sale of such an item gets a warning line. */
-  needs: ReadonlyMap<number, JobNeed>
+  /** What Sell loot keeps for job changes (the screen's `jobKeep`): a sale that cuts into it gets a warning line. */
+  keep: ReadonlyMap<number, number>
+  /** Supplies the game takes from storage (the screen's `supplyKeep`): selling any gets a warning line. */
+  supplies: ReadonlySet<number>
 }
 
 /**
@@ -81,7 +83,7 @@ interface BarProps {
  * scrolls. The count and total of what is picked, Move (stacks to a character) and Sell. One confirm, then one
  * `sellMany` (all or nothing). Worn gear is never picked or sold.
  */
-export function SellManyBar({ selected, onSelected, refinedOrCarded, quantities = {}, needs }: BarProps) {
+export function SellManyBar({ selected, onSelected, refinedOrCarded, quantities = {}, keep, supplies }: BarProps) {
   const [confirm, setConfirm] = useState(false)
   const [confirmed, setConfirmed] = useState<{ command: Command; items: number; zeny: number; text: string; warning: string | null } | null>(null)
   const [moving, setMoving] = useState(false)
@@ -145,7 +147,7 @@ export function SellManyBar({ selected, onSelected, refinedOrCarded, quantities 
         label="Sell"
         primary
         minWidth={72}
-        onPress={() => { if (command !== null) { setConfirmed({ command, items: plan.items, zeny: plan.zeny, text: planText(plan), warning: jobWarning(selectedRows, needs) }); setConfirm(true) } }}
+        onPress={() => { if (command !== null) { setConfirmed({ command, items: plan.items, zeny: plan.zeny, text: planText(plan), warning: jobWarning(selectedRows, keep, supplies, quantities) }); setConfirm(true) } }}
         disabled={command === null}
         testID="sell-many"
       />

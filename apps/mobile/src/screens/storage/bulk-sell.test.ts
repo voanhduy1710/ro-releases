@@ -218,13 +218,23 @@ describe('Sell loot keeps job items for every character (fix F2)', () => {
   })
 })
 
-describe('jobWarning', () => {
-  const needs = new Map([[909, { job: 'Swordman', count: 1, missing: 20 }], [914, { job: '2 jobs', count: 2, missing: 35 }]])
-  it('names each selected item a job still needs, with the need', () => {
-    expect(jobWarning([jellopy, fluff, knife], needs)).toBe('Job items: Jellopy (Swordman needs 20), Jellopy (2 jobs need 35). They will be sold too.')
+describe('jobWarning (fix F3)', () => {
+  const gem = row({ key: 's:717', itemId: 717, name: 'Blue Gemstone', baseName: 'Blue Gemstone', amount: 50, sellEach: 300 })
+  const keep = new Map([[909, 20], [914, 20]])
+  const supplies = new Set([717])
+  it('names each selected stack whose sale leaves less than its job keep, with the keep', () => {
+    expect(jobWarning([jellopy, fluff, knife], keep, new Set())).toBe('Kept for a job change or supplies: Jellopy (20), Jellopy (20). They will be sold too.')
   })
-  it('is null when no selected item is needed', () => {
-    expect(jobWarning([knife], needs)).toBeNull()
+  it('names a supply item, even with no keep', () => {
+    expect(jobWarning([gem, knife], new Map(), supplies)).toBe('Kept for a job change or supplies: Blue Gemstone. They will be sold too.')
+  })
+  it('a chosen quantity that leaves the keep is no warning; one that cuts into it is', () => {
+    expect(jobWarning([jellopy], keep, new Set(), { [jellopy.key]: 130 })).toBeNull()
+    expect(jobWarning([jellopy], keep, new Set(), { [jellopy.key]: 131 })).toBe('Kept for a job change or supplies: Jellopy (20). They will be sold too.')
+  })
+  it('is null when no selected item is kept; unsellable rows never warn', () => {
+    expect(jobWarning([knife], keep, supplies)).toBeNull()
+    expect(jobWarning([row({ key: 's:7000', itemId: 7000, sellEach: 0 })], new Map([[7000, 5]]), new Set([7000]))).toBeNull()
   })
 })
 

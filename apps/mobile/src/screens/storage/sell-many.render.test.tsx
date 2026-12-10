@@ -328,14 +328,48 @@ describe('Sell many: the bottom selection bar (Task 5.3)', () => {
     aimAtArcher()
     render(<StorageScreen />)
     fireEvent.click(screen.getByTestId('open-sell-many'))
+    // Jellopy that a Novice's next jobs ask for (20), with no goal on it: selling all of it now warns too (fix F3).
     fireEvent.click(screen.getAllByText('Jellopy')[0]!)
     fireEvent.click(screen.getByTestId('sell-many'))
-    expect(screen.queryByTestId('sell-job-warning')).toBeNull()
+    expect(screen.getByTestId('sell-job-warning').textContent).toBe('Kept for a job change or supplies: Jellopy (20). They will be sold too.')
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getAllByText('Jellopy')[0]!)
     fireEvent.click(screen.getAllByText('Barren Trunk')[0]!)
     fireEvent.click(screen.getByTestId('sell-many'))
-    expect(screen.getByTestId('sell-job-warning').textContent).toBe('Job items: Barren Trunk (Archer needs 7). They will be sold too.')
+    expect(screen.getByTestId('sell-job-warning').textContent).toBe('Kept for a job change or supplies: Barren Trunk (13). They will be sold too.')
+    // A warning, not a block.
     fireEvent.click(screen.getByRole('button', { name: /^Sell for / }))
     expect(state().account.storage.stacks[BARREN_TRUNK]).toBeUndefined()
+  })
+
+  it('a met goal still warns: Barren Trunk at 13/13 for Archer', () => {
+    runtime.store!.getState().dispatch({ kind: 'debugGiveItem', itemId: BARREN_TRUNK, amount: 13 })
+    aimAtArcher()
+    render(<StorageScreen />)
+    expect(screen.queryAllByText(/Archer needs/)).toHaveLength(0)
+    fireEvent.click(screen.getByTestId('open-sell-many'))
+    fireEvent.click(screen.getAllByText('Barren Trunk')[0]!)
+    fireEvent.click(screen.getByTestId('sell-many'))
+    expect(screen.getByTestId('sell-job-warning').textContent).toBe('Kept for a job change or supplies: Barren Trunk (13). They will be sold too.')
+  })
+
+  it('a restock item warns', () => {
+    const BLUE_GEMSTONE = 717
+    runtime.store!.getState().dispatch({ kind: 'debugGiveItem', itemId: BLUE_GEMSTONE, amount: 50 })
+    runtime.store!.setState((now) => ({ state: { ...now.state, characters: { ...now.state.characters, c1: { ...now.state.characters.c1!, restock: [{ itemId: BLUE_GEMSTONE, amount: 30 }] } } } }))
+    render(<StorageScreen />)
+    fireEvent.click(screen.getByTestId('open-sell-many'))
+    fireEvent.click(screen.getAllByText('Blue Gemstone')[0]!)
+    fireEvent.click(screen.getByTestId('sell-many'))
+    expect(screen.getByTestId('sell-job-warning').textContent).toBe('Kept for a job change or supplies: Blue Gemstone. They will be sold too.')
+  })
+
+  it('an item nothing keeps gives no warning', () => {
+    runtime.store!.getState().dispatch({ kind: 'debugGiveItem', itemId: 1019, amount: 5 }) // Trunk: a Novice's next jobs ask none
+    render(<StorageScreen />)
+    fireEvent.click(screen.getByTestId('open-sell-many'))
+    fireEvent.click(screen.getAllByText('Trunk')[0]!)
+    fireEvent.click(screen.getByTestId('sell-many'))
+    expect(screen.queryByTestId('sell-job-warning')).toBeNull()
   })
 })

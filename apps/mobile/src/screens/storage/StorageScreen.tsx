@@ -402,7 +402,7 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
       />
       {/* Under the list (not over it), so the last row is never hidden and the list keeps scrolling. */}
       {sellingMany && page === 'items' ? (
-        <SellManyBar selected={selected} quantities={quantities} onSelected={onSelected} refinedOrCarded={refinedOrCarded} needs={needs} />
+        <SellManyBar selected={selected} quantities={quantities} onSelected={onSelected} refinedOrCarded={refinedOrCarded} keep={keep} supplies={supplies} />
       ) : null}
       {pickedRow !== null && pickedRow.pieceId !== undefined ? (
         <PieceDetail row={{ ...pickedRow, pieceId: pickedRow.pieceId }} onClose={() => setPickedKey(null)} {...(onOpenRoute !== undefined && { onOpenRoute })} />
