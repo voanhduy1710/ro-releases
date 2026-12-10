@@ -28,18 +28,20 @@ function lif() {
 }
 
 /** Party p1: a level 60 Knight (c1) with a Lif, on `map` (pay_dun00 by default) looking for its first monster. */
-function knightWithLif(seed = 5, map = 'pay_dun00'): GameState {
+function knightWithLif(seed = 5, map = 'pay_dun00', startingRules = false): GameState {
   let state = debugGame(seed)
   state = addCharacter(state, data, { ...KNIGHT, name: 'K1' }).state
   // The drift checks below were written for a Knight that rests below 90% HP (the starting rule until 2026-12-11).
-  // With the new starting rule (rest below 50%) the Knight rests less, its Lif dies sooner, and the by-rates sample
-  // drifts further from blow by blow, so the fixture keeps the old rest threshold.
+  // With the new default rules (rest below 50%, First Aid below 60%) measured on 2026-12-11 the by-rates sample drifts
+  // far from blow by blow: on pay_dun00, 30 seeds, 65% against the 25% limit; the Lif's first death comes at 4.4 min
+  // blow by blow against 7.1 min by rates. So the fixture keeps the old rest threshold; the `it.skip` tests below
+  // run the same checks with the default rules (`startingRules`) so the gap stays visible. The sim is not changed.
   const rules: SkillRule[] = [
     { id: 'r1', when: { kind: 'selfHpBelow', percent: 30 }, then: { kind: 'item', itemId: 501 } },
     { id: 'r2', when: { kind: 'selfHpBelow', percent: 90 }, then: { kind: 'sit' } },
     { id: 'r3', when: { kind: 'selfSpBelow', percent: 20 }, then: { kind: 'sit' } }
   ]
-  state = withCharacter(state, 'c1', { homunculus: newHomunculus(lif(), 0), skillRules: rules })
+  state = withCharacter(state, 'c1', startingRules ? { homunculus: newHomunculus(lif(), 0) } : { homunculus: newHomunculus(lif(), 0), skillRules: rules })
   return farmAt(state, data, map)
 }
 
@@ -167,6 +169,19 @@ describe('homunculus exp drift: rates against blow by blow, 2 hours', () => {
       expect(Math.abs(blowDown - ratesDown)).toBeLessThanOrEqual(seeds / 5)
     }, 600_000)
   }
+
+  // Known gap (owner rules 2026-12-11, new default rules): measured 65% drift against the 25% limit.
+  it.skip('Knight with a Lif on pay_dun00, 30 seeds, DEFAULT starting rules: mean homunculus exp within 25% (SKIPPED: by rates is 65% off, the sim does not yet follow a character that rests below 50%)', () => {
+    let blow = 0
+    let rates = 0
+    for (let seed = 1; seed <= 30; seed++) {
+      const start = knightWithLif(seed, 'pay_dun00', true)
+      blow += homTotal(advance(start, data, 2 * HOUR, undefined, { collectEvents: false }).state.characters.c1)
+      rates += homTotal(advance(start, data, 2 * HOUR, [], { collectEvents: false }).state.characters.c1)
+    }
+    expect(blow).toBeGreaterThan(0)
+    expect(Math.abs(rates - blow) / blow).toBeLessThan(0.25)
+  }, 600_000)
 })
 
 /** The state with party p1's background record changed. */
@@ -353,5 +368,18 @@ describe('homunculus by rates: review of 194ac10', () => {
     console.log(`homunculus first death: blow ${blowMean.toFixed(1)} min (${blowSeen} of ${SEEDS}) | rates ${ratesMean.toFixed(1)} min (${ratesSeen} of ${SEEDS})`)
     expect(Math.abs(blowSeen - ratesSeen)).toBeLessThanOrEqual(SEEDS / 5)
     expect(Math.abs(ratesMean - blowMean) / blowMean).toBeLessThan(0.5)
+  }, 600_000)
+
+  // Known gap (new default rules): first death 4.4 min blow by blow against 7.1 min by rates (62% off, limit 50%).
+  it.skip('item 8 with the DEFAULT starting rules (SKIPPED: first death 4.4 min blow by blow, 7.1 min by rates)', () => {
+    let blow = 0
+    let rates = 0
+    for (let seed = 1; seed <= 30; seed++) {
+      const start = knightWithLif(seed, 'pay_dun00', true)
+      const watched = advance(start, data, 2 * HOUR).events.find((event) => event.kind === 'death' && event.id === 'c1:hom')
+      blow += watched === undefined ? 120 : Math.ceil((watched.atMs - start.clockMs) / 60_000)
+      rates += firstDownMinute(start, 120).minute ?? 120
+    }
+    expect(Math.abs(rates - blow) / blow).toBeLessThan(0.5)
   }, 600_000)
 })

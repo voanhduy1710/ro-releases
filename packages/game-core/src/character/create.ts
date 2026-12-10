@@ -25,6 +25,7 @@ export function createCharacter(input: NewCharacterInput): Character {
   const rules: SkillRule[] = [
     { id: 'r1', when: { kind: 'selfHpBelow', percent: tuning.startingPotion.hpPercent }, then: { kind: 'item', itemId: tuning.startingPotion.itemId } }
   ]
+  // Always true today; stays so a future start without the skill gets no rule it cannot use.
   if (skills[SKILL.NV_FIRSTAID] !== undefined) {
     rules.push({ id: 'r2', when: { kind: 'selfHpBelow', percent: tuning.startingFirstAidHpPercent }, then: { kind: 'skill', skillId: SKILL.NV_FIRSTAID, level: 1 } })
   }

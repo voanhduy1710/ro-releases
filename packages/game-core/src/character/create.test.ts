@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { loadTestData } from '../data/test-data.ts'
 import { playerFighter } from '../engine/fighter.ts'
 import { createNewGame } from '../engine/new-game.ts'
+import { duel } from '../engine/test-kit.ts'
 import { startEncounter } from '../fight/encounter.ts'
 import { monsterOf } from '../fight/test-kit.ts'
 import { chooseAction, chooseTurn, skillRulesProblem } from '../rules/skill-rules.ts'
@@ -55,6 +56,18 @@ describe('createCharacter', () => {
       expect(chooseAction(made, at(45), null, data)).toEqual({ kind: 'sit' })
       expect(chooseAction(made, at(55), null, data)).toEqual({ kind: 'attack' })
     })
+  })
+
+  it('in a real fight a new character below 60% HP casts First Aid: HP goes up and 3 SP are paid', () => {
+    const made = createCharacter(input)
+    const state: GameState = { ...createNewGame(1), characters: { c1: made } }
+    const full = playerFighter(made, state, data)
+    const hurt: GameState = { ...state, characters: { c1: { ...made, hp: Math.floor((full.maxHp * 55) / 100), sp: full.maxSp } } }
+    const { events } = duel(hurt, data, 1002, 2_000)
+    const used = events.find((e) => e.kind === 'skillUsed')
+    const healed = events.find((e) => e.kind === 'heal')
+    expect(used).toMatchObject({ sourceId: 'c1', targetId: 'c1', skillId: SKILL.NV_FIRSTAID, hp: Math.floor((full.maxHp * 55) / 100), sp: full.maxSp - 3 })
+    expect(healed).toMatchObject({ targetId: 'c1', amount: 5, hp: Math.floor((full.maxHp * 55) / 100) + 5 })
   })
 
   it('does not touch the rules of a loaded character', () => {

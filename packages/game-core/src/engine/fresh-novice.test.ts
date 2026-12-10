@@ -62,7 +62,7 @@ describe('a new Novice with untouched settings', () => {
     expect(sent.error).toBeNull()
     const result = advance(sent.state, data, 3_600_000)
     // Owner 2026-12-11: new characters rest below 50% HP (was 90%), so a Novice now dies now and then (2 in this hour).
-    expect(result.events.filter((event) => event.kind === 'death' && event.id === 'c1').length).toBeLessThanOrEqual(3)
+    expect(result.events.filter((event) => event.kind === 'death' && event.id === 'c1')).toHaveLength(2)
     expect(result.events.filter((event) => event.kind === 'encounterEnd' && event.result === 'playersWon').length).toBeGreaterThan(100)
     expect(result.events.some((event) => event.kind === 'sat')).toBe(true)
     expect(result.state.characters.c1!.baseLevel).toBeGreaterThan(1)

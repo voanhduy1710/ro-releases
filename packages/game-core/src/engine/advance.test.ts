@@ -259,7 +259,7 @@ describe('advance: sharing and edges', () => {
     expect(trips.filter((e) => e.kind === 'travelStarted' && e.reason === 'toMap' && e.from === 'moc_ruins')).toHaveLength(2)
   })
 
-  it('levels a new Novice with a Knife up while it farms', () => {
+  it('a new Novice with a Knife wipes three times, is held, and is level 2 after the hour', () => {
     // Bare-handed, a level 1 Novice loses its first fight and spends the hour walking to town and back.
     // Owner 2026-12-11: new characters rest below 50% HP (was 90%), so even armed this one goes into fights hurt,
     // wipes three times and is held: it only gains its first level in the hour.
@@ -268,7 +268,9 @@ describe('advance: sharing and edges', () => {
     const start = play(armed, data, { kind: 'equip', characterId: 'c1', pieceId: 'i1' })
     const { state, events } = advance(farmAt(start, data, 'prt_fild08'), data, HOUR)
     const novice = characterIn(state, 'c1')
-    expect(novice.baseLevel).toBeGreaterThan(1)
+    expect(events.filter((e) => e.kind === 'partyWiped')).toHaveLength(3)
+    expect(events.filter((e) => e.kind === 'partyHeld')).toHaveLength(1)
+    expect(novice.baseLevel).toBe(2)
     expect(events.filter((e) => e.kind === 'levelUp').at(-1)).toMatchObject({ baseLevel: novice.baseLevel, jobLevel: novice.jobLevel })
     expect(novice.statPoints).toBe(data.statPoints.points[novice.baseLevel - 1])
   })
