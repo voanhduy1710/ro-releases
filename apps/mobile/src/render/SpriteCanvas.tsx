@@ -206,55 +206,127 @@ function planFacing(sprite: SpriteSpec, group: string, facing: number) {
   return planSprite({ ...source, facing: sprite.sheet?.json.kind === 'monster' ? 0 : facing === 6 ? 5 : 3 })
 }
 
+/** The sprites that can be drawn now, and those that show the placeholder. Lower sprites draw over higher ones. */
+function readySprites(sprites: readonly SpriteSpec[]): { ready: ReadySprite[]; missing: SpriteSpec[] } {
+  const drawn: ReadySprite[] = []
+  const placeholders: SpriteSpec[] = []
+  for (const sprite of [...sprites].sort((a, b) => a.y - b.y)) {
+    const plan = planFacing(sprite, sprite.group, sprite.facing)
+    if (plan.kind === 'placeholder' || (sprite.sheet && spriteCache.state(sprite.sheet) === 'failed')) {
+      placeholders.push(sprite)
+      continue
+    }
+    const body = sprite.sheet ? spriteCache.get(sprite.sheet) : null
+    const head = sprite.head ? spriteCache.get(sprite.head) : null
+    // Still loading: nothing is drawn for a moment, then the cache re-renders this component.
+    if (body === null) continue
+    const frames = readyFrames(plan.compiled, body, head)
+    const walk = planFacing(sprite, 'walk', sprite.walkFacing ?? sprite.facing)
+    const back = planFacing(sprite, 'walk', ((sprite.walkFacing ?? sprite.facing) + 4) % 8)
+    drawn.push({
+      effect: sprite.effect ?? null,
+      bars: readyBars(sprite.bars),
+      motion: sprite.motion ?? null,
+      walkFrames: walk.kind === 'placeholder' ? frames : readyFrames(walk.compiled, body, head),
+      returnFrames: back.kind === 'placeholder' ? frames : readyFrames(back.compiled, body, head),
+      walkDelayMs: walk.kind === 'placeholder' ? 100 : walk.compiled.delayMs,
+      frames,
+      delayMs: plan.compiled.delayMs,
+      mode: sprite.mode ?? plan.compiled.mode,
+      durationMs: sprite.durationMs ?? null,
+      startedAtMs: sprite.startedAtMs,
+      frozenFrame: sprite.frame === undefined ? -1 : Math.max(0, Math.min(sprite.frame, frames.length - 1)),
+      x: sprite.x,
+      y: sprite.y,
+      scale: sprite.scale ?? 1
+    })
+  }
+  return { ready: drawn, missing: placeholders }
+}
+
+/** The stand-in boxes of sprites with no art. */
+function Placeholders({ missing }: { missing: readonly SpriteSpec[] }) {
+  return (
+    <>
+    {missing.map((sprite) => (
+      <View key={sprite.key} style={[styles.placeholder, { left: sprite.x - PLACEHOLDER_WIDTH / 2, top: sprite.y - PLACEHOLDER_FEET }]}>
+        <Placeholder label={sprite.label} />
+        {sprite.bars ? <View style={{ position: 'absolute', top: PLACEHOLDER_FEET + sprite.bars.top, left: (PLACEHOLDER_WIDTH - sprite.bars.width) / 2, width: sprite.bars.width, gap: 1 }}>
+          <View style={{ height: 4, backgroundColor: '#182338', padding: 1 }}><View style={{ height: 2, width: `${barFraction(sprite.bars.hp, sprite.bars.maxHp) * 100}%`, backgroundColor: hpColor(barFraction(sprite.bars.hp, sprite.bars.maxHp)) }} /></View>
+          {sprite.bars.sp === undefined ? null : <View style={{ height: 4, backgroundColor: '#182338', padding: 1 }}><View style={{ height: 2, width: `${barFraction(sprite.bars.sp, sprite.bars.maxSp ?? 0) * 100}%`, backgroundColor: '#4e9ef6' }} /></View>}
+        </View> : null}
+      </View>
+    ))}
+    </>
+  )
+}
+
+/** A sprite that never moves: a fixed frame, no walk, no hit effect, no bars. */
+const isStill = (sprite: SpriteSpec): boolean => sprite.frame !== undefined && !sprite.motion && !sprite.effect && !sprite.bars
+
+/**
+ * Draws a scene of sprites in one Skia canvas. A scene whose sprites are all still (every one has a fixed frame, no
+ * motion, effect or bars) is drawn once without the clock; any other scene is animated. The two live in separate
+ * components so the hooks of each stay in the same order.
+ */
+export function SpriteCanvas(props: SpriteCanvasProps) {
+  return props.sprites.length > 0 && props.sprites.every(isStill) ? <StillSpriteCanvas {...props} /> : <AnimatedSpriteCanvas {...props} />
+}
+
+/** The picture of still sprites, recorded once: no clock, no worklet. */
+function StillSpriteCanvas({ width, height, sprites, children }: SpriteCanvasProps) {
+  const cacheVersion = useSheetImages(sprites.flatMap((sprite) => [sprite.sheet, sprite.head]))
+  const wrapper = useSrgbBuffer()
+  const { ready, missing } = useMemo(() => readySprites(sprites), [sprites, cacheVersion])
+  const picture = useMemo(
+    () =>
+      createPicture((canvas) => {
+        for (const sprite of ready) {
+          const ops = sprite.frames[Math.max(0, sprite.frozenFrame)]
+          if (ops === undefined) continue
+          canvas.save()
+          canvas.translate(Math.round(sprite.x), Math.round(sprite.y))
+          canvas.scale(sprite.scale, sprite.scale)
+          for (const op of ops) {
+            canvas.save()
+            canvas.translate(op.x, op.y)
+            if (op.rotationDeg !== 0) canvas.rotate(op.rotationDeg, 0, 0)
+            canvas.scale(op.scaleX, op.scaleY)
+            canvas.drawImageRectOptions(op.image, op.src, op.dst, FilterMode.Nearest, MipmapMode.None, op.paint)
+            canvas.restore()
+          }
+          canvas.restore()
+        }
+      }),
+    [ready]
+  )
+  return (
+    <View ref={wrapper} style={{ width, height }}>
+      <Canvas style={{ width, height }}>
+        <Picture picture={picture} />
+      </Canvas>
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Placeholders missing={missing} />
+        {children}
+      </View>
+    </View>
+  )
+}
+
 /**
  * Draws a whole scene of animated sprites in one Skia canvas. All sprites share one clock; on every display frame
  * a worklet picks each sprite's frame from the clock and records the draw calls into one picture, so React does
  * not re-render while things animate. Sprites lower on the screen are drawn over those above them.
  */
-export function SpriteCanvas({ width, height, sprites, children }: SpriteCanvasProps) {
+function AnimatedSpriteCanvas({ width, height, sprites, children }: SpriteCanvasProps) {
   const cacheVersion = useSheetImages(sprites.flatMap((sprite) => [sprite.sheet, sprite.head]))
   const clock = useClock()
   const wrapper = useSrgbBuffer()
   /** The `spriteNowMs()` time at which `clock` read zero. */
   const [originMs] = useState(spriteNowMs)
 
-  const { ready, missing } = useMemo(() => {
-    const drawn: ReadySprite[] = []
-    const placeholders: SpriteSpec[] = []
-    for (const sprite of [...sprites].sort((a, b) => a.y - b.y)) {
-      const plan = planFacing(sprite, sprite.group, sprite.facing)
-      if (plan.kind === 'placeholder' || (sprite.sheet && spriteCache.state(sprite.sheet) === 'failed')) {
-        placeholders.push(sprite)
-        continue
-      }
-      const body = sprite.sheet ? spriteCache.get(sprite.sheet) : null
-      const head = sprite.head ? spriteCache.get(sprite.head) : null
-      // Still loading: nothing is drawn for a moment, then the cache re-renders this component.
-      if (body === null) continue
-      const frames = readyFrames(plan.compiled, body, head)
-      const walk = planFacing(sprite, 'walk', sprite.walkFacing ?? sprite.facing)
-      const back = planFacing(sprite, 'walk', ((sprite.walkFacing ?? sprite.facing) + 4) % 8)
-      drawn.push({
-        effect: sprite.effect ?? null,
-        bars: readyBars(sprite.bars),
-        motion: sprite.motion ?? null,
-        walkFrames: walk.kind === 'placeholder' ? frames : readyFrames(walk.compiled, body, head),
-        returnFrames: back.kind === 'placeholder' ? frames : readyFrames(back.compiled, body, head),
-        walkDelayMs: walk.kind === 'placeholder' ? 100 : walk.compiled.delayMs,
-        frames,
-        delayMs: plan.compiled.delayMs,
-        mode: sprite.mode ?? plan.compiled.mode,
-        durationMs: sprite.durationMs ?? null,
-        startedAtMs: sprite.startedAtMs,
-        frozenFrame: sprite.frame === undefined ? -1 : Math.max(0, Math.min(sprite.frame, frames.length - 1)),
-        x: sprite.x,
-        y: sprite.y,
-        scale: sprite.scale ?? 1
-      })
-    }
-    return { ready: drawn, missing: placeholders }
-    // `cacheVersion` is listed so the lists are rebuilt when a sheet finishes loading.
-  }, [sprites, cacheVersion])
+  // `cacheVersion` is listed so the lists are rebuilt when a sheet finishes loading.
+  const { ready, missing } = useMemo(() => readySprites(sprites), [sprites, cacheVersion])
 
   const picture = useDerivedValue(() => {
     'worklet'
@@ -321,15 +393,7 @@ export function SpriteCanvas({ width, height, sprites, children }: SpriteCanvasP
         <Picture picture={picture} />
       </Canvas>
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        {missing.map((sprite) => (
-          <View key={sprite.key} style={[styles.placeholder, { left: sprite.x - PLACEHOLDER_WIDTH / 2, top: sprite.y - PLACEHOLDER_FEET }]}>
-            <Placeholder label={sprite.label} />
-            {sprite.bars ? <View style={{ position: 'absolute', top: PLACEHOLDER_FEET + sprite.bars.top, left: (PLACEHOLDER_WIDTH - sprite.bars.width) / 2, width: sprite.bars.width, gap: 1 }}>
-              <View style={{ height: 4, backgroundColor: '#182338', padding: 1 }}><View style={{ height: 2, width: `${barFraction(sprite.bars.hp, sprite.bars.maxHp) * 100}%`, backgroundColor: hpColor(barFraction(sprite.bars.hp, sprite.bars.maxHp)) }} /></View>
-              {sprite.bars.sp === undefined ? null : <View style={{ height: 4, backgroundColor: '#182338', padding: 1 }}><View style={{ height: 2, width: `${barFraction(sprite.bars.sp, sprite.bars.maxSp ?? 0) * 100}%`, backgroundColor: '#4e9ef6' }} /></View>}
-            </View> : null}
-          </View>
-        ))}
+        <Placeholders missing={missing} />
         {children}
       </View>
     </View>
