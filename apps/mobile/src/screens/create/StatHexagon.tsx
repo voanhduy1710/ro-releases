@@ -1,4 +1,5 @@
 import { Canvas, Path, Skia } from '@shopify/react-native-skia'
+import { colors } from '../../ui/theme.ts'
 import { useMemo } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import type { Stat, Stats } from '@ro-idle/game-data'
@@ -6,9 +7,9 @@ import { Text } from '../../ui/Text.tsx'
 import { HEXAGON_ORDER, hexagonCorner, statShape, type Point } from './create-form.ts'
 
 /** The creation window's colours: a pale blue frame, a darker blue fill. */
-const FRAME = '#6f86c6'
-const FILL = '#7b97d1'
-const LABEL_BG = '#c5d0ea'
+const FRAME = colors.hexFrame
+const FILL = colors.hexFill
+const LABEL_BG = colors.statLabel
 
 function pathOf(points: readonly Point[]) {
   const builder = Skia.PathBuilder.Make()
@@ -71,5 +72,5 @@ export function StatHexagon({ stats, rim, size, onRaise, canRaise }: { stats: St
 
 const styles = StyleSheet.create({
   label: { position: 'absolute', width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  labelText: { fontWeight: '700', color: '#283c65' }
+  labelText: { fontWeight: '700', color: colors.roNavy }
 })

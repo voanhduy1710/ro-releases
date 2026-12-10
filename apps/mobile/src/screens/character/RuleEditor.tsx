@@ -185,7 +185,7 @@ const capitalised = (text: string): string => text.charAt(0).toUpperCase() + tex
 const styles = StyleSheet.create({
   heading: { marginBottom: 4 },
   modes: { flexDirection: 'row', gap: 8, marginBottom: 6 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: colors.panelBorder, borderRadius: 6, paddingLeft: 10, marginBottom: 6, backgroundColor: '#f6f8fd' },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: colors.panelBorder, borderRadius: 6, paddingLeft: 10, marginBottom: 6, backgroundColor: colors.ruleCard },
   cardBody: { flex: 1, minHeight: 44, justifyContent: 'center' },
   chosen: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
   numberLine: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },

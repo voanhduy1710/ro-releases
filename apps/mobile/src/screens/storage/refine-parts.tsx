@@ -44,5 +44,5 @@ export function plain(message: string): string {
 
 const styles = StyleSheet.create({
   fact: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 3, borderBottomWidth: 1, borderBottomColor: colors.line },
-  warning: { borderWidth: 2, borderColor: colors.bad, borderRadius: 8, padding: 8, backgroundColor: '#fdeceb' }
+  warning: { borderWidth: 2, borderColor: colors.bad, borderRadius: 8, padding: 8, backgroundColor: colors.warningBg }
 })

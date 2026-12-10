@@ -59,11 +59,11 @@ export function PaperDoll(props: Props) {
 }
 
 const styles = StyleSheet.create({
-  doll: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#e3e8f4', borderWidth: 1, borderColor: colors.iconBoxBorder, padding: 4 },
+  doll: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: colors.doll, borderWidth: 1, borderColor: colors.iconBoxBorder, padding: 4 },
   column: { gap: 4 },
   middle: { alignItems: 'center' },
   slot: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   ring: { padding: ring, borderWidth: ring, borderColor: 'transparent' },
-  ringOn: { borderColor: '#e69a1c' },
+  ringOn: { borderColor: colors.ringOn },
   empty: { width: 50, height: 50, backgroundColor: colors.iconBox, borderWidth: 1, borderColor: colors.iconBoxBorder, borderStyle: 'dashed' }
 })

@@ -1,4 +1,5 @@
 import { Image, Pressable, StyleSheet, View } from 'react-native'
+import { colors } from '../../ui/theme.ts'
 import type { Character, Derived, GameData, GameState, WornSlot } from '@ro-idle/game-core'
 import { assetIndex } from '../../data/asset-index.ts'
 import { SpriteView } from '../../render/SpriteView.tsx'
@@ -20,8 +21,8 @@ import {
 import { statText, statusNumbers, type StatRow } from './stat-rows.ts'
 
 /** The client's text colours: values black, names of worn pieces dark navy. */
-const INK = '#000000'
-const NAVY = '#283c65'
+const INK = colors.black
+const NAVY = colors.roNavy
 
 interface Props {
   character: Character
@@ -146,8 +147,8 @@ export function EquipStatusWindow({ character, derived, state, data, rows, onSlo
 const styles = StyleSheet.create({
   frame: { width: '100%', alignItems: 'center', minHeight: 1 },
   art: { position: 'absolute', left: 0, top: 0 },
-  nameBox: { position: 'absolute', justifyContent: 'center', backgroundColor: '#ffffff' },
-  statusBar: { justifyContent: 'center', backgroundColor: '#e3e9f6', borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#c3c3c3' },
+  nameBox: { position: 'absolute', justifyContent: 'center', backgroundColor: colors.nameBox },
+  statusBar: { justifyContent: 'center', backgroundColor: colors.statusBar, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.statusBarBorder },
   statusTitle: { color: NAVY, fontWeight: '700' },
   left: { color: INK, textAlign: 'left' },
   right: { color: INK, textAlign: 'right' }

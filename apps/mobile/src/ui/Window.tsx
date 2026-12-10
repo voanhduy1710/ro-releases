@@ -58,7 +58,7 @@ function FlatWindow({ title, onClose, children, style, contentStyle }: Inner) {
 function ClosePress({ onClose }: { onClose: () => void }) {
   return (
     <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={styles.close}>
-      <View style={{ borderRadius: 8, borderWidth: 1, borderColor: '#4f6998', backgroundColor: '#c1d5f0', width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}><Text kind="small">×</Text></View>
+      <View style={{ borderRadius: 8, borderWidth: 1, borderColor: colors.titleBar.dotBorder, backgroundColor: colors.titleBar.closeBg, width: 16, height: 16, alignItems: 'center', justifyContent: 'center' }}><Text kind="small">×</Text></View>
     </Pressable>
   )
 }

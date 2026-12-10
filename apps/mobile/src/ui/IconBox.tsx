@@ -41,6 +41,6 @@ const styles = StyleSheet.create({
   box: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.iconBox, borderWidth: 1, borderColor: colors.iconBoxBorder },
   missing: { backgroundColor: colors.placeholder, borderStyle: 'dashed' },
   missingText: { fontSize: 10, lineHeight: 12, textAlign: 'center' },
-  badge: { position: 'absolute', right: 0, bottom: 0, paddingHorizontal: 2, backgroundColor: 'rgba(255,255,255,0.85)' },
+  badge: { position: 'absolute', right: 0, bottom: 0, paddingHorizontal: 2, backgroundColor: colors.iconBadge },
   badgeText: { fontSize: 11, lineHeight: 13, fontWeight: '700' }
 })

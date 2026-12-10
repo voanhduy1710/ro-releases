@@ -31,10 +31,10 @@ export function Button({ label, onPress, disabled = false, selected = false, dan
         const down = !disabled && (pressed || selected)
         return (
           <View style={{ minHeight: 32, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 3, borderWidth: 1,
-            borderColor: down ? '#647392' : '#8e96a3', borderTopColor: down ? '#647392' : '#ffffff',
-            borderBottomWidth: 2, backgroundColor: disabled ? '#dedee0' : danger ? '#efc9c9' : down ? '#b6c9e8' : '#e6e8ec',
+            borderColor: down ? colors.button.borderDown : colors.button.border, borderTopColor: down ? colors.button.borderDown : colors.button.highlight,
+            borderBottomWidth: 2, backgroundColor: disabled ? colors.button.disabled : danger ? colors.button.danger : down ? colors.button.baseDown : colors.button.base,
             overflow: 'hidden', flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center' }}>
-            <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '45%', backgroundColor: danger && !disabled ? '#f8e4e4' : down ? '#a9bddf' : '#f7f8fa' }} />
+            <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '45%', backgroundColor: danger && !disabled ? colors.button.glossDanger : down ? colors.button.glossDown : colors.button.gloss }} />
             {icon}
             <Text kind="label" style={{ position: 'relative', color: disabled ? colors.buttonDisabledText : danger ? colors.bad : colors.ink }} numberOfLines={1}>{label}</Text>
           </View>

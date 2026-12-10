@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { colors } from '../../ui/theme.ts'
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
 import { assetIndex } from '../../data/asset-index.ts'
 
@@ -20,9 +21,9 @@ export function Minimap({ map }: { map: string }) {
 }
 
 const styles = StyleSheet.create({
-  corner: { position: 'absolute', top: 4, right: 4, width: 76, borderWidth: 1, borderColor: '#243354', backgroundColor: '#e1e6f0' },
-  label: { fontSize: 9, lineHeight: 13, textAlign: 'center', color: '#243354' },
-  map: { width: 74, height: 58, backgroundColor: '#42533b', overflow: 'hidden' },
-  road: { position: 'absolute', top: 26, width: 74, height: 8, backgroundColor: '#7b825c', borderColor: '#a2a477', borderTopWidth: 1, borderBottomWidth: 1 },
-  dot: { position: 'absolute', left: 34, top: 26, width: 6, height: 6, borderWidth: 1, borderColor: '#163124', backgroundColor: '#63ff87' }
+  corner: { position: 'absolute', top: 4, right: 4, width: 76, borderWidth: 1, borderColor: colors.minimap.border, backgroundColor: colors.minimap.bg },
+  label: { fontSize: 9, lineHeight: 13, textAlign: 'center', color: colors.minimap.border },
+  map: { width: 74, height: 58, backgroundColor: colors.minimap.map, overflow: 'hidden' },
+  road: { position: 'absolute', top: 26, width: 74, height: 8, backgroundColor: colors.minimap.road, borderColor: colors.minimap.roadEdge, borderTopWidth: 1, borderBottomWidth: 1 },
+  dot: { position: 'absolute', left: 34, top: 26, width: 6, height: 6, borderWidth: 1, borderColor: colors.minimap.dotBorder, backgroundColor: colors.minimap.dot }
 })

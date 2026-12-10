@@ -46,7 +46,7 @@ function NavItem({ item, active, look, onSelect }: { item: TabBarItem; active: b
       {look === 'a' && size ? <ThreeSliceArt pieces={trio(`btn_${active ? 'press' : 'out'}_`)} width={size.width} height={size.height} scale={2} /> : null}
       {look === 'b' && active ? <View style={styles.marker} /> : null}
       <ArtImage name={`menu_bt_${item.icon}${active ? '_press' : ''}`} />
-      <Text kind="small" style={{ color: '#1d2b57', fontWeight: active ? '700' : '400' }} numberOfLines={1}>
+      <Text kind="small" style={{ color: colors.tabBar.text, fontWeight: active ? '700' : '400' }} numberOfLines={1}>
         {item.label}
       </Text>
     </Pressable>
@@ -55,8 +55,8 @@ function NavItem({ item, active, look, onSelect }: { item: TabBarItem; active: b
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row' },
-  barArt: { padding: 4, paddingBottom: 4, gap: 3, backgroundColor: '#9eb6e4', borderTopWidth: 2, borderTopColor: '#4a5a8c' },
-  barFlat: { backgroundColor: colors.panel, borderTopWidth: 1, borderTopColor: '#c3cde6' },
+  barArt: { padding: 4, paddingBottom: 4, gap: 3, backgroundColor: colors.tabBar.art, borderTopWidth: 2, borderTopColor: colors.tabBar.artLine },
+  barFlat: { backgroundColor: colors.panel, borderTopWidth: 1, borderTopColor: colors.tabBar.flatLine },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 1 },
   marker: { position: 'absolute', top: 0, left: '24%', right: '24%', height: 3, backgroundColor: colors.accent, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 }
 })

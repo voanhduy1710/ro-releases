@@ -8,7 +8,7 @@ export function NeedChips({ needs }: { needs: SkillNeed[] }) {
   return (
     <View style={styles.wrap}>
       {needs.map(need => (
-        <View key={need.skillId} style={[styles.chip, { backgroundColor: need.met ? '#e6f2e6' : '#fbe3e1' }]}>
+        <View key={need.skillId} style={[styles.chip, { backgroundColor: need.met ? colors.needMet : colors.needUnmet }]}>
           <Text kind="small" style={{ color: need.met ? colors.good : colors.bad }}>
             {need.text}
           </Text>

@@ -50,5 +50,5 @@ export function PartySwitcher() {
 const styles = StyleSheet.create({
   strip: { flexGrow: 0 },
   row: { gap: 4, paddingHorizontal: 4, paddingVertical: 2 },
-  held: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.bad, borderWidth: 1, borderColor: '#ffffff' }
+  held: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.bad, borderWidth: 1, borderColor: colors.heldBorder }
 })

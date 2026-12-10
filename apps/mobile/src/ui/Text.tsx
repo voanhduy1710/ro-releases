@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Text as NativeText, type StyleProp, type TextStyle } from 'react-native'
-import { textSizes, toneColors, type TextKind, type TextTone } from './theme.ts'
+import { colors, textSizes, toneColors, type TextKind, type TextTone } from './theme.ts'
 
 interface Props {
   kind?: TextKind
@@ -25,7 +25,7 @@ export function Text({ kind = 'body', tone = 'normal', children, numberOfLines, 
           includeFontPadding: false,
           fontVariant: kind === 'number' ? ['tabular-nums'] : undefined
         },
-        tone === 'onDark' ? { textShadowColor: '#26335a', textShadowOffset: { width: 1, height: 1 }, textShadowRadius: 0 } : null,
+        tone === 'onDark' ? { textShadowColor: colors.textShadow, textShadowOffset: { width: 1, height: 1 }, textShadowRadius: 0 } : null,
         style
       ]}
     >

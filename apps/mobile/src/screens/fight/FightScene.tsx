@@ -1,4 +1,5 @@
 import type { Party } from '@ro-idle/game-core'
+import { colors } from '../../ui/theme.ts'
 import { memo, useMemo, useRef } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { DamageNumber } from '../../render/DamageNumber.tsx'
@@ -175,5 +176,5 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
 }, samePicture)
 
 const styles = StyleSheet.create({
-  scene: { overflow: 'hidden', borderTopWidth: 2, borderBottomWidth: 2, borderColor: '#2f3b66' }
+  scene: { overflow: 'hidden', borderTopWidth: 2, borderBottomWidth: 2, borderColor: colors.sceneBorder }
 })

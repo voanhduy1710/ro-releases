@@ -90,7 +90,7 @@ function BossLine({ row, last, onOpen, onWatch }: { row: BossRow; last: boolean;
         <Text kind="small" tone="muted">
           Watch
         </Text>
-        <Switch value={row.watched} onValueChange={onWatch} accessibilityLabel={`Watch ${row.name} on ${row.mapText}`} trackColor={{ false: '#c4cce4', true: colors.accent }} />
+        <Switch value={row.watched} onValueChange={onWatch} accessibilityLabel={`Watch ${row.name} on ${row.mapText}`} trackColor={{ false: colors.switchTrackOff, true: colors.accent }} />
       </View>
     </View>
   )
@@ -167,7 +167,7 @@ function HuntPopup({ row, note, onSend, onClose }: { row: BossRow; note: Note | 
                 Off: the party goes back to its map after the kill.
               </Text>
             </View>
-            <Switch value={auto} onValueChange={setAuto} accessibilityLabel="Stay for every respawn" trackColor={{ false: '#c4cce4', true: colors.accent }} />
+            <Switch value={auto} onValueChange={setAuto} accessibilityLabel="Stay for every respawn" trackColor={{ false: colors.switchTrackOff, true: colors.accent }} />
           </View>
           {note !== null ? (
             <Text kind="label" tone={note.good ? 'good' : 'bad'}>

@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
     backgroundColor: colors.panel,
     borderWidth: 2,
-    borderColor: '#7a8dc0'
+    borderColor: colors.banner
   },
   title: { flexShrink: 1, textAlign: 'center' },
   detail: { flexShrink: 1, textAlign: 'center' }

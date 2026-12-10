@@ -179,7 +179,7 @@ function RuleRow({ rule, index, character, last, offset, onLayout, onEdit, onTog
         value={on}
         onValueChange={onToggle}
         trackColor={{ false: colors.line, true: colors.accent }}
-        thumbColor="#ffffff"
+        thumbColor={colors.white}
         {...WEB_THUMB}
         testID={`rule-switch-${index + 1}`}
       />
@@ -248,7 +248,7 @@ function CopyPopup({ visible, character, onClose }: { visible: boolean; characte
               setChosen(next)
             }}
             trackColor={{ false: colors.line, true: colors.accent }}
-            thumbColor="#ffffff"
+            thumbColor={colors.white}
             {...WEB_THUMB}
           />
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -265,15 +265,15 @@ function CopyPopup({ visible, character, onClose }: { visible: boolean; characte
 const styles = StyleSheet.create({
   rule: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, backgroundColor: colors.panel },
   line: { borderBottomWidth: 1, borderBottomColor: colors.line, borderStyle: 'dashed' },
-  dragging: { zIndex: 2, elevation: 4, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
+  dragging: { zIndex: 2, elevation: 4, shadowColor: colors.black, shadowOpacity: 0.2, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
   ruleBody: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52 },
   off: { opacity: 0.45 },
   titleLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  chip: { borderRadius: 10, paddingHorizontal: 7, paddingVertical: 1, backgroundColor: '#e3eafb' },
-  chipBad: { backgroundColor: '#fbe5e3' },
+  chip: { borderRadius: 10, paddingHorizontal: 7, paddingVertical: 1, backgroundColor: colors.ruleChip },
+  chipBad: { backgroundColor: colors.ruleChipBad },
   footer: { flexDirection: 'row', gap: 8, marginTop: 10 },
   copyLine: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }
 })
 
 /** react-native-web paints the "on" thumb with its own prop; white as on the phone. */
-const WEB_THUMB = { activeThumbColor: '#ffffff' } as object
+const WEB_THUMB = { activeThumbColor: colors.white } as object
