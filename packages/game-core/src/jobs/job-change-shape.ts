@@ -5,10 +5,12 @@ export function jobChangeFieldsProblem(character: Record<string, unknown>, path:
   const change = character.jobChange
   if (change !== undefined && change !== null) {
     if (typeof change !== 'object' || Array.isArray(change)) return `${path}.jobChange: expected an object or null`
-    const { toJob, readyAtMs } = change as Record<string, unknown>
+    const { toJob, readyAtMs, partyId } = change as Record<string, unknown>
     if (typeof toJob !== 'string') return `${path}.jobChange.toJob: expected text`
     // A whole number, as the clock moves in whole milliseconds (a fraction would never be met exactly).
     if (!Number.isSafeInteger(readyAtMs) || (readyAtMs as number) < 0) return `${path}.jobChange.readyAtMs: expected a whole number of 0 or more`
+    // Owner 2026-12-11: the party to go back to; left out when there is none.
+    if (partyId !== undefined && typeof partyId !== 'string') return `${path}.jobChange.partyId: expected text`
   }
   const rebornFrom = character.rebornFrom
   if (rebornFrom !== undefined && rebornFrom !== null && typeof rebornFrom !== 'string') return `${path}.rebornFrom: expected text or null`

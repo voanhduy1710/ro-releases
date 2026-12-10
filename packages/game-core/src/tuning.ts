@@ -252,8 +252,9 @@ export const tuning = {
    */
   jobChangeWaitMs: { firstJob: 3_600_000, secondJob: 14_400_000, rebirth: 28_800_000 },
   /**
-   * Builder's call (`jobChangeAwayDuringWait`): a character waiting for its job change leaves its party when the
-   * change starts and cannot be put into one until it is done; the player puts it back by hand afterwards.
+   * Builder's call (`jobChangeAwayDuringWait`): a character waiting for its job change leaves its party's fight when
+   * the change starts and cannot be put into a party until it is done. Owner 2026-12-11: when the wait ends it
+   * returns to its party by itself (wherever the party is then), unless the party is gone or full.
    */
   jobChangeAwayDuringWait: true as boolean,
   /**

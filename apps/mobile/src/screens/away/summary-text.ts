@@ -153,7 +153,8 @@ function article(job: string): 'a' | 'an' {
 
 /**
  * "Done while you were away" (stage 5 Task 13 mockup): one line per job change or Rebirth that finished in the time
- * away, in time order. A character still in no party (it left for the wait, `jobChangeAwayDuringWait`) is said to be.
+ * away, in time order. A character goes back to its party when the wait ends (owner 2026-12-11); one in no party
+ * after the change (it had none, or its party was gone or full) is said to be.
  */
 export function awayJobChangeLines(summary: CatchUpSummary, state: GameState, data: GameData): string[] {
   return (summary.jobChanges ?? []).map((change) => {

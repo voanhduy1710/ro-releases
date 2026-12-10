@@ -13,9 +13,9 @@ import { reportDeath } from '../fight/damage.ts'
 import { openEncounter, startEncounter } from '../fight/encounter.ts'
 import type { FightStep } from '../fight/world.ts'
 import { settlePartyRewards } from '../background/apply.ts'
-import { wipeParty } from '../party/wipe.ts'
+import { wipeParty, withoutStreak } from '../party/wipe.ts'
 import { createRng } from '../rng.ts'
-import type { Combatant, GameState, Party } from '../state/types.ts'
+import type { CharacterId, Combatant, GameState, Party } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 
 /** Commands that make, name, fill and break up parties. A character is in at most one party. */
@@ -151,6 +151,29 @@ export function putPartyWithout(draft: Draft, data: GameData, party: Party, char
   removeParty(draft, party.id)
 }
 
+/** Whether a party has no room for one more member (`tuning.maxPartyMembers`). */
+export function partyIsFull(party: Party): boolean {
+  return party.members.length >= tuning.maxPartyMembers
+}
+
+/**
+ * Puts a character in a party it is not in, which the caller has checked has room (`partyIsFull`); the character
+ * must be in no party by now. Shared by `assignToParty` and a job change's return to its party (jobs/job-change.ts,
+ * owner 2026-12-11), so the two cannot drift.
+ *
+ * Owner answer 2026-11-30: joining loses nothing. A fight the party is in runs on as it was, without the newcomer,
+ * who fights from the next one (it gets no exp from this one: exp goes to the fighters alive at a kill). A party
+ * fighting by rates is measured again with it from now: its rates are thrown away (`withoutRates`) and its wipe
+ * streak is back at 0, as `applyCommand` does after any change of members (`invalidateRatesAfterCommand`,
+ * `resetStreakAfterCommand`). Done here too so a join inside `advance`, where no command runs, ends the same; for a
+ * command the second pass changes nothing.
+ */
+export function joinParty(draft: Draft, party: Party, characterId: CharacterId): void {
+  putParty(draft, withoutStreak(withoutRates({ ...party, members: [...party.members, characterId] })))
+  const character = draft.state.characters[characterId]
+  if (character !== undefined) putCharacter(draft, { ...character, partyId: party.id })
+}
+
 export function createParty(state: GameState, command: CreateParty): CommandResult {
   const name = validName(command.name)
   if (name === null) return invalid(state, 'name', `A name has 1 to ${tuning.maxNameLength} characters.`)
@@ -202,12 +225,21 @@ export function assignToParty(state: GameState, data: GameData, command: AssignT
   if (character === undefined) return unknownCharacter(state, command.characterId)
   const target = command.partyId === null ? null : partyOf(state, command.partyId)
   if (target === undefined) return unknownParty(state, command.partyId)
+  const waiting = character.jobChange ?? null
+  // Owner 2026-12-11: a character waiting for its job change goes back to its party when done
+  // (`JobChange.partyId`); putting it in no party meanwhile is the player keeping it out, and only forgets that.
+  if (target === null && waiting !== null && waiting.partyId !== undefined) {
+    const { partyId: _forgotten, ...kept } = waiting
+    const draft = openDraft(state)
+    putCharacter(draft, { ...character, jobChange: kept })
+    return { state: draft.state, error: null }
+  }
   if ((target?.id ?? null) === character.partyId) return { state, error: null }
   // Stage 5 Task 14: a character waiting for its job change stays out of every party until it is done.
-  if (target !== null && tuning.jobChangeAwayDuringWait && (character.jobChange ?? null) !== null) {
+  if (target !== null && tuning.jobChangeAwayDuringWait && waiting !== null) {
     return refuse(state, { kind: 'rule', rule: 'changingJob', message: `${character.name} is away for a job change.` })
   }
-  if (target !== null && target.members.length >= tuning.maxPartyMembers) {
+  if (target !== null && partyIsFull(target)) {
     return refuse(state, {
       kind: 'partyFull',
       partyId: target.id,
@@ -219,14 +251,10 @@ export function assignToParty(state: GameState, data: GameData, command: AssignT
   const draft = openDraft(state)
   const from = character.partyId === null ? undefined : state.parties[character.partyId]
   if (from !== undefined) putPartyWithout(draft, data, from, character.id)
-  if (target !== null) {
-    // Owner answer 2026-11-30: joining loses nothing. A fight the party is in runs on as it was, without the
-    // newcomer, who fights from the next one (it gets no exp from this one: exp goes to the fighters alive at a kill).
-    // A party fighting by rates is measured again with it from now (`applyCommand` throws its rates away).
-    putParty(draft, { ...target, members: [...target.members, character.id] })
-  }
   // Read after the lost fight: it may have changed the character's HP and exp.
   const current = draft.state.characters[character.id] ?? character
-  putCharacter(draft, { ...current, partyId: target === null ? null : target.id })
+  putCharacter(draft, { ...current, partyId: null })
+  // Joining loses nothing (owner answer 2026-11-30, `joinParty`).
+  if (target !== null) joinParty(draft, target, character.id)
   return { state: draft.state, error: null }
 }

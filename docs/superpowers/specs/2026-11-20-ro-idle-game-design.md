@@ -300,7 +300,9 @@ The owner's eight points, in order:
   (novice.txt:4278-4281,4298): Poring Jellopy (db/pre-re/mob_db.yml:161), Lunatic Clover (:2943),
   training Fabre `FABRE_` 1184 Fluff (:8632), Clover (:8642). The checklist shows counts, the training source
   and reachable farm maps; the training grounds cannot be re-entered after leaving.
-- Owner 2026-12-01: after a job change, leave as now: the character leaves its party; no change to the wait rule.
+- Owner 2026-12-11: the character keeps its party: it leaves the fight while it waits and is put back in the same
+  party (wherever that party is) when the wait ends; if the party is gone or full it stays out. Rejoining a fighting
+  party is not a loss (owner rule 2026-11-30).
 - The player first chooses the job to work toward; that warps the party to the guild's town (6.5a point 6). Built in
   stage 5 Task 14 (the table, the wait, Rebirth); the choice, the guild towns and the farm hints were added
   2026-11-30.

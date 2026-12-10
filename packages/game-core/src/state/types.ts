@@ -160,7 +160,8 @@ export type Character = {
   partyId: PartyId | null
   /**
    * The job change being waited for (stage 5 Task 14): items and zeny are paid, the character is out of every
-   * party, and at `readyAtMs` (game time) it becomes `toJob`. Null, or left out (a character made before stage 5),
+   * party (it goes back to the one in `JobChange.partyId` when done, owner 2026-12-11), and at `readyAtMs` (game
+   * time) it becomes `toJob`. Null, or left out (a character made before stage 5),
    * when none is under way.
    */
   jobChange?: JobChange | null
@@ -192,8 +193,13 @@ export type Character = {
   mercenaryLoyalty?: MercenaryLoyalty
 }
 
-/** A job change under way: the job the character becomes, and the game time at which it does. */
-export type JobChange = { toJob: string; readyAtMs: number }
+/**
+ * A job change under way: the job the character becomes, and the game time at which it does. `partyId` (owner
+ * 2026-12-11): the party the character left when the wait started, which it is put back in when the wait ends if
+ * that party still exists and has room (jobs/job-change.ts `finishJobChanges`). Left out (saves from before it, a
+ * character that was in no party, or one the player took out with `assignToParty` to no party): it stays in none.
+ */
+export type JobChange = { toJob: string; readyAtMs: number; partyId?: PartyId }
 
 /** A place on the character. Unlike `EquipSlot`, the two accessory places are told apart. */
 export type WornSlot = Exclude<EquipSlot, 'accessory'> | 'accessoryLeft' | 'accessoryRight'

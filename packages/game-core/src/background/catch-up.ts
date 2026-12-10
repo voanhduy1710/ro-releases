@@ -36,7 +36,9 @@ export type LevelUpLine = { characterId: CharacterId; kind: 'base' | 'job'; from
  *   job's table) - unless a job change or Rebirth finished for it inside the span: such a change starts the track it
  *   resets (job; base and job for Rebirth) again from 0, and `exp` still counts what was earned before and after it.
  *   So `exp` = Δ total exp + the total exp of the reset tracks at the moment of the change. With the default
- *   `tuning.jobChangeAwayDuringWait` a character waiting for a change is in no party, so this does not arise.
+ *   `tuning.jobChangeAwayDuringWait` a character waiting for a change is in no party and earns nothing; since owner
+ *   2026-12-11 it goes back to its party at the moment the change is done (`jobChangeRejoined`), so this does arise:
+ *   its `exp` in that party is what it earned after the change, while Δ total exp also counts the reset.
  * - `levelUps`: one line per level-up event and track, `from` the level before it and `to` the level after.
  * - `drops`: item id to amount rolled from the kills (equipment counted once per piece; `pieces` are those pieces,
  *   in the shared storage unless an auto-sell rule sold them).

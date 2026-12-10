@@ -15,4 +15,11 @@ describe('jobChangeFieldsProblem', () => {
       expect(withReadyAt(bad), String(bad)).toContain('characters.c1.jobChange.readyAtMs')
     }
   })
+
+  it('takes an optional partyId, text when present (owner 2026-12-11)', () => {
+    const withParty = (partyId: unknown) => jobChangeFieldsProblem({ jobChange: { toJob: 'Knight', readyAtMs: 0, partyId } }, 'characters.c1')
+    expect(withParty(undefined)).toBeNull()
+    expect(withParty('p1')).toBeNull()
+    for (const bad of [null, 1, {}, ['p1']]) expect(withParty(bad), String(bad)).toContain('characters.c1.jobChange.partyId')
+  })
 })
