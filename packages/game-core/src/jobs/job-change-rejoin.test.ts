@@ -400,7 +400,7 @@ describe('a party the character was the only member of (fix round 1)', () => {
     expect(catchUp(state, data, span).state).toEqual(whole.state)
   })
 
-  it('does not clash with a party the player made meanwhile; a hand-edited party under the old id makes it take a new one', () => {
+  it('does not clash with a party the player made meanwhile', () => {
     const started = applyCommand(soloOnField(), data, { kind: 'startJobChange', characterId: 'c1', toJob: 'Knight' })
     const withOther = play(started.state, data, { kind: 'createParty', name: 'Other' })
     expect(Object.keys(withOther.parties)).toEqual(['p2'])
@@ -409,16 +409,46 @@ describe('a party the character was the only member of (fix round 1)', () => {
     expect(state.parties.p1).toMatchObject({ name: 'Lone', members: ['c1'] })
     expect(state.parties.p2).toEqual(withOther.parties.p2)
     expect(state.nextIds.party).toBe(3)
+  })
 
-    // Not normal play: something else holds p1.
-    const squatter = { ...withOther.parties.p2!, id: 'p1', name: 'Squatter' }
-    const clash = { ...withOther, parties: { ...withOther.parties, p1: squatter } }
+  it('joins a party already under the old id when it has room; a full one makes it take a new id (final review I-2)', () => {
+    const started = applyCommand(soloOnField(), data, { kind: 'startJobChange', characterId: 'c1', toJob: 'Knight' })
+    let withOther = play(started.state, data, { kind: 'createParty', name: 'Other' })
+    const readyAtMs = characterIn(withOther, 'c1').jobChange!.readyAtMs
+
+    // Not normal play: something else holds p1, with room.
+    const roomy = { ...withOther.parties.p2!, id: 'p1', name: 'Squatter' }
+    const joined = advance({ ...withOther, parties: { ...withOther.parties, p1: roomy } }, data, KNIGHT_WAIT)
+    expect(jobEvents(joined.events)[1]).toEqual({ kind: 'jobChangeRejoined', atMs: readyAtMs, characterId: 'c1', partyId: 'p1' })
+    expect(joined.state.parties.p1).toMatchObject({ name: 'Squatter', members: ['c1'] })
+    expect(joined.state.nextIds.party).toBe(3)
+    expectConsistent(joined.state)
+
+    // The same, full: the party is made again under a new id.
+    withOther = { ...withOther, account: { ...withOther.account, slots: tuning.maxPartyMembers + 2 } }
+    while (withOther.parties.p2!.members.length < tuning.maxPartyMembers) {
+      const id = `c${withOther.nextIds.character}`
+      withOther = play(
+        withOther,
+        data,
+        { kind: 'createCharacter', name: `Filler${id}`, gender: 'Male', hair: { style: 1, color: 1 } },
+        { kind: 'assignToParty', characterId: id, partyId: 'p2' }
+      )
+    }
+    const full = { ...withOther.parties.p2!, id: 'p1', name: 'Squatter' }
+    const characters = { ...withOther.characters }
+    for (const id of full.members) characters[id] = { ...characters[id]!, partyId: 'p1' }
+    const clash = { ...withOther, characters, parties: { p1: full } }
+    expectConsistent(clash)
     const after = advance(clash, data, KNIGHT_WAIT)
-    expect(jobEvents(after.events)[1]).toEqual({ kind: 'jobChangeRejoined', atMs: characterIn(clash, 'c1').jobChange!.readyAtMs, characterId: 'c1', partyId: 'p3' })
-    expect(after.state.parties.p1).toEqual(squatter)
-    expect(after.state.parties.p3).toMatchObject({ id: 'p3', name: 'Lone', members: ['c1'] })
-    expect(characterIn(after.state, 'c1').partyId).toBe('p3')
-    expect(after.state.nextIds.party).toBe(4)
+    // Each new character came with a party of its own, so the next free id is further on.
+    const newId = `p${clash.nextIds.party}`
+    expect(jobEvents(after.events)[1]).toEqual({ kind: 'jobChangeRejoined', atMs: readyAtMs, characterId: 'c1', partyId: newId })
+    expect(after.state.parties.p1!.members).toEqual(full.members)
+    expect(after.state.parties[newId]).toMatchObject({ id: newId, name: 'Lone', members: ['c1'] })
+    expect(characterIn(after.state, 'c1').partyId).toBe(newId)
+    expect(after.state.nextIds.party).toBe(clash.nextIds.party + 1)
+    expectConsistent(after.state)
   })
 
   it('assigning the waiting character to no party forgets the settings too', () => {
@@ -429,5 +459,103 @@ describe('a party the character was the only member of (fix round 1)', () => {
     expect(jobEvents(events).map((e) => e.kind)).toEqual(['jobChanged'])
     expect(state.parties).toEqual({})
     expect(characterIn(state, 'c1').partyId).toBeNull()
+  })
+})
+
+/**
+ * Final review I-2: c1 and c2 share p1 on a field and both start a Knight change, c1 a minute before c2. c1 leaves
+ * p1 to c2 (it keeps only `partyId`); c2, the last member, takes the snapshot and p1 is removed.
+ */
+function bothWaiting(): GameState {
+  let state = farmAt(twoInP1(), data, 'prt_fild08')
+  state = play(state, data, ...KNIGHT_ITEMS.map(([name, amount]): Command => ({ kind: 'debugGiveItem', itemId: itemId(data, name), amount })))
+  state = play(state, data, { kind: 'startJobChange', characterId: 'c1', toJob: 'Knight' })
+  state = advance(state, data, 60_000).state
+  state = play(state, data, { kind: 'startJobChange', characterId: 'c2', toJob: 'Knight' })
+  expect(state.parties.p1).toBeUndefined()
+  expect(characterIn(state, 'c1').jobChange).toMatchObject({ partyId: 'p1' })
+  expect(characterIn(state, 'c1').jobChange?.party).toBeUndefined()
+  expect(characterIn(state, 'c2').jobChange).toMatchObject({ partyId: 'p1', party: { id: 'p1', targetMap: 'prt_fild08' } })
+  return state
+}
+
+describe('two members of one party both waiting for a job change (final review I-2)', () => {
+  it('the first to finish without the snapshot makes the party again from the other\'s; the other then joins it', () => {
+    const waiting = bothWaiting()
+    const c1Ready = characterIn(waiting, 'c1').jobChange!.readyAtMs
+    const c2Ready = characterIn(waiting, 'c2').jobChange!.readyAtMs
+    expect(c1Ready).toBeLessThan(c2Ready)
+
+    const half = advance(waiting, data, c1Ready - waiting.clockMs)
+    expect(jobEvents(half.events)).toEqual([
+      { kind: 'jobChanged', atMs: c1Ready, characterId: 'c1', job: 'Knight' },
+      { kind: 'jobChangeRejoined', atMs: c1Ready, characterId: 'c1', partyId: 'p1' }
+    ])
+    expect(half.state.parties.p1).toMatchObject({ members: ['c1'], targetMap: 'prt_fild08' })
+    // The snapshot is used up; c2 keeps only where to go back to.
+    expect(characterIn(half.state, 'c2').jobChange).toEqual({ toJob: 'Knight', readyAtMs: c2Ready, partyId: 'p1' })
+    expectConsistent(half.state)
+
+    const { state, events } = advance(half.state, data, c2Ready - half.state.clockMs)
+    expect(jobEvents(events)).toEqual([
+      { kind: 'jobChanged', atMs: c2Ready, characterId: 'c2', job: 'Knight' },
+      { kind: 'jobChangeRejoined', atMs: c2Ready, characterId: 'c2', partyId: 'p1' }
+    ])
+    expect(state.parties.p1!.members).toEqual(['c1', 'c2'])
+    expect(Object.keys(state.parties)).toEqual(['p1'])
+    expect(state.nextIds.party).toBe(waiting.nextIds.party)
+    expectConsistent(state)
+  })
+
+  it('the snapshot holder finishing first makes the party again; the other joins it', () => {
+    const base = bothWaiting()
+    const c1Change = characterIn(base, 'c1').jobChange!
+    // c2 finishes first this time.
+    const waiting = change(base, 'c1', { jobChange: { ...c1Change, readyAtMs: c1Change.readyAtMs + 2 * 60_000 } })
+    const c1Ready = characterIn(waiting, 'c1').jobChange!.readyAtMs
+    const c2Ready = characterIn(waiting, 'c2').jobChange!.readyAtMs
+    expect(c2Ready).toBeLessThan(c1Ready)
+    const { state, events } = advance(waiting, data, c1Ready - waiting.clockMs)
+    expect(jobEvents(events)).toEqual([
+      { kind: 'jobChanged', atMs: c2Ready, characterId: 'c2', job: 'Knight' },
+      { kind: 'jobChangeRejoined', atMs: c2Ready, characterId: 'c2', partyId: 'p1' },
+      { kind: 'jobChanged', atMs: c1Ready, characterId: 'c1', job: 'Knight' },
+      { kind: 'jobChangeRejoined', atMs: c1Ready, characterId: 'c1', partyId: 'p1' }
+    ])
+    expect(state.parties.p1!.members).toEqual(['c2', 'c1'])
+    expect(Object.keys(state.parties)).toEqual(['p1'])
+    expectConsistent(state)
+  })
+
+  it('both finishing at the same moment: lowest id first, the same party for both', () => {
+    const base = bothWaiting()
+    const c2Ready = characterIn(base, 'c2').jobChange!.readyAtMs
+    const waiting = change(base, 'c1', { jobChange: { ...characterIn(base, 'c1').jobChange!, readyAtMs: c2Ready } })
+    const { state, events } = advance(waiting, data, c2Ready - waiting.clockMs)
+    expect(jobEvents(events).map((e) => [e.kind, 'characterId' in e ? e.characterId : null])).toEqual([
+      ['jobChanged', 'c1'],
+      ['jobChangeRejoined', 'c1'],
+      ['jobChanged', 'c2'],
+      ['jobChangeRejoined', 'c2']
+    ])
+    expect(state.parties.p1!.members).toEqual(['c1', 'c2'])
+    expectConsistent(state)
+  })
+
+  it('gives the same result in one step, in minute steps and through catchUp, nobody watching', () => {
+    const state = bothWaiting()
+    const span = KNIGHT_WAIT + 30 * 60_000 + 7
+    const whole = advance(state, data, span, [])
+    let sliced = state
+    const slicedEvents: GameEvent[] = []
+    for (let at = 0; at < span; at += 60_000) {
+      const stepped = advance(sliced, data, Math.min(60_000, span - at), [])
+      sliced = stepped.state
+      slicedEvents.push(...stepped.events)
+    }
+    expect(sliced).toEqual(whole.state)
+    expect(slicedEvents).toEqual(whole.events)
+    expect(whole.state.parties.p1!.members).toEqual(['c1', 'c2'])
+    expect(catchUp(state, data, span).state).toEqual(whole.state)
   })
 })

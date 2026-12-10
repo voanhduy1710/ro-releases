@@ -239,9 +239,10 @@ export type Command =
   | { kind: 'openBoxes'; itemId: number; amount: number }
   /**
    * Starts a job change by the table of `jobs/job-change-table.ts` (stage 5 Task 14): the items are taken from the
-   * shared storage and the zeny from the purse at once, the character leaves its party (a fight the party is in is
-   * lost, owner decision L3, `loseFightOnChange`), and after the row's wait
-   * (game time) it is `toJob` at job level 1; `advance` finishes it. A row with no wait (the transcendent path) is
+   * shared storage and the zeny from the purse at once, the character leaves its party for the wait (a fight the
+   * party is in is lost, owner decision L3, `loseFightOnChange`), and after the row's wait (game time) it is `toJob`
+   * at job level 1 and goes back to that party if it still exists (or is made again) and has room (owner 2026-12-11,
+   * `jobChangeRejoined` / `jobChangeNotRejoined`); `advance` finishes it. A row with no wait (the transcendent path) is
    * finished at once. The `jobChangeStarted` (and then `jobChanged`) events come back in `CommandResult.events`.
    * Refused with `unknownJob`, `alreadyChanging`, `jobLevelTooLow`, `unspentSkillPoints`, `notEnoughZeny`,
    * `missingItems`, or `rule`: `noJobChange` (no row leads there), `wrongJob` (not from this job), `wrongGender`,

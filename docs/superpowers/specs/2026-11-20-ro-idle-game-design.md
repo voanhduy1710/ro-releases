@@ -281,7 +281,7 @@ The owner's eight points, in order:
   2026-11-30: the middle setting of `docs/superpowers/plans/2026-11-30-catchup-8h-rootcause.md`)** Before, the wait
   tripled (10, 30, 90, 270, then 810 minutes), and a party that kept levelling ran on rates of a lower level for the
   second half of an 8-hour catch-up, which paid a level 30 Swordman on pay_dun00 about 7% too little exp. Doubling
-  halves that (−3.6%, the same as measuring every 10 minutes) and keeps the catch-up within its time budget; up to
+  halves that (−3.6%, the same as measuring every 10 minutes) and keeps the number of measurements small; up to
   12 measurements per bench party in 30 days (the tests' cap is 15, it was 10).
 - Target: 8 hours away with 5 parties is calculated in under 5 seconds on a mid-range phone. **(my call)**
 - The game does not run while the app is closed. Phone notifications for "party wiped" and "restock failed" are
@@ -307,6 +307,8 @@ The owner's eight points, in order:
   party is not a loss (owner rule 2026-11-30). A character alone in its party: the emptied party is removed as
   always, its settings (name, map, town, Kafra, roam; boss queue stopped) are kept with the change, and the party
   is made again under the same id on its map (no trip, no fee) when the wait ends.
+  When several members all leave for a job change, whichever finishes first makes the party again from the last
+  leaver's settings and the others join it as they finish.
 - The player first chooses the job to work toward; that warps the party to the guild's town (6.5a point 6). Built in
   stage 5 Task 14 (the table, the wait, Rebirth); the choice, the guild towns and the farm hints were added
   2026-11-30.

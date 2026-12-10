@@ -12,7 +12,7 @@ import type { Draft } from '../engine/draft.ts'
 import { playerFighter } from '../engine/fighter.ts'
 import type { GameEvent } from '../fight/events.ts'
 import { SKILL } from '../skills/ids.ts'
-import type { Character, CharacterId, EquipmentPiece, GameState, JobChange } from '../state/types.ts'
+import type { Character, CharacterId, EquipmentPiece, GameState, JobChange, JobChangePartySnapshot } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { ANY_SECOND_JOB, REBIRTH_JOB, jobChangeTable } from './job-change-table.ts'
 import type { JobChangeRow } from './job-change-table.ts'
@@ -20,8 +20,8 @@ import { withQuestSkills } from './quest-skills.ts'
 
 /**
  * Job change quests and Rebirth (stage 5 Task 14). A change is started by a command, which pays the row's items
- * (from the shared storage) and zeny (from the purse) at once; the character then waits out of every party, and
- * `advance` finishes the change when the game clock reaches `Character.jobChange.readyAtMs`. The wait is game time
+ * (from the shared storage) and zeny (from the purse) at once; the character then waits out of its party (and
+ * goes back to it when the wait ends, see below), and `advance` finishes the change when the game clock reaches `Character.jobChange.readyAtMs`. The wait is game time
  * in the state, so it runs on while the app is closed and survives a save being exported and imported.
  *
  * Owner 2026-12-11: the character keeps its party. It leaves the fight while it waits (`startJobChange`) and is put
@@ -386,8 +386,15 @@ function leadsTo(character: Character, toJob: string, data: GameData): boolean {
  * Owner 2026-12-11: puts a character whose wait just ended back in the party it left for it (`partyId`, from
  * `JobChange.partyId`), wherever that party is now, with a `jobChangeRejoined` event; joining a party in a fight
  * loses nothing (owner rule 2026-11-30, `joinParty`, the same join as `assignToParty`). A party it was the only
- * member of (`JobChange.party`, fix round 1) was removed when it left and is made again (`recreateParty`). A party
- * that no longer exists (with no snapshot: it had other members and was disbanded or deleted) or is full is not
+ * member of (`JobChange.party`, fix round 1) was removed when it left and is made again (`recreateParty`), unless a
+ * party under that id is already there with room: then it joins that one.
+ *
+ * When the party is gone and the character holds no snapshot, another member may still be waiting with the party's
+ * snapshot (both left for a job change; the last to leave took the snapshot): the party is made again from that
+ * snapshot (the lowest character id holding one, when several do), and the snapshot is taken out of that member's
+ * change, which keeps its `partyId`, so it simply joins the party when its own wait ends.
+ *
+ * A party that no longer exists with no snapshot anywhere (it was disbanded or deleted), or one that is full, is not
  * joined: a `jobChangeNotRejoined` event says why and the character stays in no party. Nothing is done for a
  * character with no party to go back to, or one already in a party.
  */
@@ -396,19 +403,37 @@ function rejoinParty(draft: Draft, data: GameData, characterId: CharacterId, cha
   if (typeof partyId !== 'string') return
   const character = draft.state.characters[characterId]
   if (character === undefined || character.partyId !== null) return
-  if (change.party !== undefined) {
+  const party = Object.hasOwn(draft.state.parties, partyId) ? draft.state.parties[partyId] : undefined
+  if (party !== undefined && !partyIsFull(party)) {
+    joinParty(draft, party, characterId)
+    events?.push({ kind: 'jobChangeRejoined', atMs, characterId, partyId })
+    return
+  }
+  const snapshot = change.party ?? (party === undefined ? takeSnapshotOfOther(draft, partyId, characterId) : undefined)
+  if (snapshot !== undefined) {
     // Made first: `events?.push(...)` would skip making it when no events are collected.
-    const madeId = recreateParty(draft, data, change.party, characterId)
+    const madeId = recreateParty(draft, data, snapshot, characterId)
     events?.push({ kind: 'jobChangeRejoined', atMs, characterId, partyId: madeId })
     return
   }
-  const party = Object.hasOwn(draft.state.parties, partyId) ? draft.state.parties[partyId] : undefined
-  if (party === undefined || partyIsFull(party)) {
-    events?.push({ kind: 'jobChangeNotRejoined', atMs, characterId, partyId, reason: party === undefined ? 'gone' : 'full' })
-    return
-  }
-  joinParty(draft, party, characterId)
-  events?.push({ kind: 'jobChangeRejoined', atMs, characterId, partyId })
+  events?.push({ kind: 'jobChangeNotRejoined', atMs, characterId, partyId, reason: party === undefined ? 'gone' : 'full' })
+}
+
+/**
+ * The snapshot of party `partyId` held by another character still waiting for a job change (the lowest character id
+ * when several hold one), taken out of that character's change; its `partyId` stays, so it joins the party made from
+ * the snapshot when its own wait ends. Undefined when nobody holds one.
+ */
+function takeSnapshotOfOther(draft: Draft, partyId: string, characterId: CharacterId): JobChangePartySnapshot | undefined {
+  const holders = Object.keys(draft.state.characters)
+    .filter((id) => id !== characterId && draft.state.characters[id]?.jobChange?.party?.id === partyId)
+    .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)) || (a < b ? -1 : a > b ? 1 : 0))
+  const holder = holders[0] === undefined ? undefined : draft.state.characters[holders[0]]
+  const held = holder?.jobChange
+  if (holder === undefined || held === undefined || held === null || held.party === undefined) return undefined
+  const { party: snapshot, ...rest } = held
+  putCharacter(draft, { ...holder, jobChange: rest })
+  return snapshot
 }
 
 /**
