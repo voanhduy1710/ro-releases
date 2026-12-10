@@ -182,6 +182,47 @@ describe('watch and replaceState', () => {
     expect(store.getState()).toMatchObject({ watchPartyId: 'p2', feed: [] })
   })
 
+  /** `farming` plus Bo in p2, with Aya, alone in p1, ready to become a Swordman (the items in the storage). */
+  function ayaReadyForSwordman() {
+    const rig = farming()
+    const { store } = rig
+    dispatchRosterFixture(store, newCharacter('Bo'))
+    const game = store.getState().state
+    const aya = game.characters.c1!
+    const basic = data.skillByName('NV_BASIC')!.id
+    const stacks = { ...game.account.storage.stacks }
+    for (const name of ['Jellopy', 'Clover', 'Fluff']) stacks[data.itemByName(name)!.id] = 50
+    store.getState().replaceState({
+      ...game,
+      account: { ...game.account, storage: { ...game.account.storage, stacks } },
+      characters: { ...game.characters, c1: { ...aya, jobLevel: 10, skillPoints: 0, skills: { ...aya.skills, [basic]: 9 } } }
+    })
+    store.getState().watch('p1')
+    expect(store.getState().dispatch({ kind: 'startJobChange', characterId: 'c1', toJob: 'Swordman' })).toBeNull()
+    return rig
+  }
+
+  it('watches a solo party again when a job change makes it again (final review M-6)', () => {
+    const { store } = ayaReadyForSwordman()
+    expect(store.getState().state.parties.p1).toBeUndefined()
+    expect(store.getState().watchPartyId).toBe('p2')
+
+    const readyAtMs = store.getState().state.characters.c1!.jobChange!.readyAtMs
+    store.getState().step(readyAtMs - store.getState().state.clockMs - 1_000)
+    expect(store.getState().watchPartyId).toBe('p2')
+    store.getState().step(2_000)
+    expect(store.getState().state.parties.p1?.members).toEqual(['c1'])
+    expect(store.getState()).toMatchObject({ watchPartyId: 'p1', feed: [] })
+  })
+
+  it('does not take the watch back once the player chose a party meanwhile', () => {
+    const { store } = ayaReadyForSwordman()
+    store.getState().watch('p2')
+    store.getState().skip(store.getState().state.characters.c1!.jobChange!.readyAtMs - store.getState().state.clockMs + 1_000)
+    expect(store.getState().state.parties.p1?.members).toEqual(['c1'])
+    expect(store.getState().watchPartyId).toBe('p2')
+  })
+
   it('a replaced game starts with an empty feed and watches its own first party', () => {
     const other = spied().store
     other.getState().dispatch(newCharacter('Cy'))

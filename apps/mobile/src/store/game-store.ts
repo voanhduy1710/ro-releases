@@ -98,6 +98,18 @@ export function createGameStore(
 ): StoreApi<GameStore> {
   // The part of a millisecond the last frame left over; `advance` takes whole milliseconds.
   let carryMs = 0
+  // The watched party a command removed (a character alone in its party left for a job change), so the watch fell
+  // back to another one. When the game makes that party again (the change is done), it is watched again. Forgotten
+  // as soon as the player chooses a party to watch.
+  let fellBackFrom: PartyId | null = null
+
+  /** The watch going back to the party it fell back from, once that party is there again with members. */
+  const watchBack = (state: GameState, watching: PartyId | null): { watchPartyId: PartyId; feed: FeedEntry[] } | null => {
+    if (fellBackFrom === null || (state.parties[fellBackFrom]?.members.length ?? 0) === 0) return null
+    const id = fellBackFrom
+    fellBackFrom = null
+    return id === watching ? null : { watchPartyId: id, feed: [] }
+  }
 
   return createStore<GameStore>()((set, get) => ({
     state: createNewGame(seed),
@@ -114,6 +126,7 @@ export function createGameStore(
       const result = engine.applyCommand(before.state, data, command)
       if (result.error !== null) return result.error
       const watchPartyId = watchedIn(result.state, before.watchPartyId)
+      if (before.watchPartyId !== null && watchPartyId !== before.watchPartyId) fellBackFrom = before.watchPartyId
       // A new farming map (or another party watched): what was measured belongs to the old one.
       const moved = watchPartyId !== before.watchPartyId || (watchPartyId !== null && before.state.parties[watchPartyId]?.targetMap !== result.state.parties[watchPartyId]?.targetMap)
       set({
@@ -141,25 +154,28 @@ export function createGameStore(
         const from = before.live !== null && before.live.partyId === watched ? before.live : startLive(watched, before.state.clockMs)
         live = addLive(from, events, state.parties[watched]?.members ?? [], state.clockMs)
       }
+      const back = watchBack(state, before.watchPartyId)
       set({
         state,
         feed: appendFeed(before.feed, events, before.eventCount + 1),
         eventCount: before.eventCount + events.length,
-        live
+        // The party watched again (watchBack) starts a new earnings window.
+        ...(back === null ? { live } : { live: null, ...back })
       })
     },
 
     skip(gameMs) {
       const whole = Math.floor(gameMs)
       if (!(whole > 0)) return
-      set({ state: engine.advance(get().state, data, whole, [], { collectEvents: false }).state, live: null })
+      const state = engine.advance(get().state, data, whole, [], { collectEvents: false }).state
+      set({ state, live: null, ...watchBack(state, get().watchPartyId) })
     },
 
     stepUnwatched(gameMs) {
       const whole = Math.floor(gameMs)
       if (!(whole > 0)) return []
       const { state, events } = engine.advance(get().state, data, whole, [])
-      set({ state, live: null })
+      set({ state, live: null, ...watchBack(state, get().watchPartyId) })
       return events
     },
 
@@ -169,7 +185,7 @@ export function createGameStore(
       const before = get()
       const summary = before.awaySummary ?? emptyCatchUpSummary(before.state, 0)
       const run = stepCatchUp({ state: before.state, summary, doneMs: 0, totalMs: whole }, data, whole)
-      set({ state: run.state, awaySummary: { ...run.summary, elapsedMs: summary.elapsedMs + whole }, live: null })
+      set({ state: run.state, awaySummary: { ...run.summary, elapsedMs: summary.elapsedMs + whole }, live: null, ...watchBack(run.state, before.watchPartyId) })
     },
 
     beginAwaySummary() {
@@ -177,6 +193,7 @@ export function createGameStore(
     },
 
     watch(partyId) {
+      fellBackFrom = null
       const wanted = partyId === null ? null : watchedIn(get().state, partyId)
       if (wanted === get().watchPartyId) return
       set({ watchPartyId: wanted, feed: [], live: null })
@@ -184,6 +201,7 @@ export function createGameStore(
 
     replaceState(state) {
       carryMs = 0
+      fellBackFrom = null
       set({ state, feed: [], live: null, watchPartyId: watchedIn(state, get().watchPartyId) })
     },
 
