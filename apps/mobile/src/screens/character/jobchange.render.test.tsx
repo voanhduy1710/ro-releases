@@ -33,7 +33,7 @@ vi.mock('../../ui/art.tsx', async () => ({ ...(await vi.importActual('../../ui/a
 import { getGameData } from '../../data/game-data.ts'
 import { createGameStore } from '../../store/game-store.ts'
 import { CharacterScreen } from './CharacterScreen.tsx'
-import { CityWarp } from '../travel/CityWarp.tsx'
+import { TownButton } from '../travel/TownButton.tsx'
 
 const data = getGameData()
 const store = () => runtime.store!.getState()
@@ -116,18 +116,17 @@ describe('Status: job change card', () => {
 })
 
 describe('Status: choose a job (owner 2026-11-30)', () => {
-  it('disables job choice and Warp outside town, then enables both in town without a loss confirmation', () => {
+  it('disables job choice outside town, then enables it and the Town city list in town without a loss confirmation', () => {
     const state = store().state
     runtime.store!.setState({ state: { ...state, parties: { ...state.parties, p1: { ...state.parties.p1!, location: 'prt_fild08', targetMap: 'prt_fild08' } } } })
-    render(<><CharacterScreen /><CityWarp partyId="p1" /></>)
+    render(<><CharacterScreen /><TownButton partyId="p1" /></>)
     expect((screen.getByTestId('choose-Swordman') as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByTestId('city-warp') as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getAllByText('Go to a town first').length).toBeGreaterThan(0)
     fireEvent.click(screen.getByTestId('choose-Swordman'))
     expect(runtime.commands).toHaveLength(0)
     act(() => runtime.store!.setState({ state }))
-    expect((screen.getByTestId('city-warp') as HTMLButtonElement).disabled).toBe(false)
-    fireEvent.click(screen.getByTestId('city-warp'))
+    expect((screen.getByTestId('town') as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(screen.getByTestId('town'))
     for (const town of ['ayothaya', 'brasilis', 'gonryun', 'louyang', 'moscovia']) {
       expect(screen.getByTestId(`city-${town}`).getAttribute('aria-disabled')).not.toBe('true')
     }

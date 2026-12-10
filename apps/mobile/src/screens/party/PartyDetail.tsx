@@ -14,6 +14,7 @@ import { Window } from '../../ui/Window.tsx'
 import { bannerOf } from '../fight/banner-text.ts'
 import { MemberPicker } from './MemberPicker.tsx'
 import { useMoveConfirm } from './MoveConfirm.tsx'
+import { TownButton } from '../travel/TownButton.tsx'
 import { PartyRestock } from './PartyRestock.tsx'
 import { characterLine, expRateText, holdOf, holdText, lossText, partiesFightRisk, partyExpPerHour, partyHasRoom } from './party-rows.ts'
 import { NoteLine, useSend } from './use-send.tsx'
@@ -89,6 +90,7 @@ export function PartyDetail({ partyId, onBack, onChooseMap }: Props) {
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
           {held !== null ? <Button label="Resume" onPress={() => send({ kind: 'resumeParty', partyId }, `${party.name} sets out again.`)} testID="resume" /> : null}
+          <TownButton partyId={partyId} testID="party-town" />
           <Button label="Choose map" onPress={onChooseMap} testID="choose-map" />
           <Button label={watched ? 'Watched' : 'Watch'} selected={watched} disabled={watched} onPress={() => gameStore.getState().watch(partyId)} testID="watch" />
           <Button

@@ -1,11 +1,11 @@
-import { cityAccessProblem, creationProblem, type Party } from '@ro-idle/game-core'
+import { creationProblem, type Party } from '@ro-idle/game-core'
 import { StyleSheet, View } from 'react-native'
 import { mapDisplayName } from '../../data/map-names.ts'
 import { gameStore, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { NewCharacterButton } from '../create/NewCharacterButton.tsx'
-import { CityWarp } from '../travel/CityWarp.tsx'
+import { TownButton } from '../travel/TownButton.tsx'
 import { partyIds } from '../party/party-rows.ts'
 
 /** The party ids in order, as one string so the header draws again only when parties come or go. */
@@ -14,13 +14,11 @@ function usePartyIds(): string[] {
   return joined === '' ? [] : joined.split(',')
 }
 
-/** The party's name and map with the buttons that change which party is watched, the city list, and the way to a new character. */
+/** The party's name and map with the buttons that change which party is watched, the Town button, and the way to a new character. */
 export function FightHeader({ party }: { party: Party }) {
   const ids = usePartyIds()
-  const data = useGame((store) => store.data)
   const newProblem = useGame((store) => creationProblem(store.state))
-  const warpProblem = cityAccessProblem(data, party)
-  const reasons = [warpProblem === null ? null : `Warp: ${warpProblem}.`, newProblem === null ? null : `New character: ${newProblem}`].filter(Boolean).join(' ')
+  const reasons = newProblem === null ? '' : `New character: ${newProblem}`
   const at = ids.indexOf(party.id)
   const watch = (offset: number): void => {
     const next = ids[at + offset]
@@ -40,7 +38,7 @@ export function FightHeader({ party }: { party: Party }) {
         </Text>
       </View>
       <Button label="›" minWidth={44} disabled={at < 0 || at >= ids.length - 1} onPress={() => watch(1)} testID="party-next" />
-      <CityWarp partyId={party.id} showReason={false} />
+      <TownButton partyId={party.id} label="Town" />
       <NewCharacterButton label="+ New" minWidth={64} showReason={false} />
       </View>
       {reasons === '' ? null : <Text kind="small" tone="onDark" style={{ paddingHorizontal: 6, paddingBottom: 4 }}>{reasons}</Text>}

@@ -17,14 +17,15 @@ interface Props {
   style?: StyleProp<ViewStyle>
   testID?: string
   accessibilityLabel?: string
+  accessibilityHint?: string
 }
 
 /** Drawn RO bevel, independent of client art, inside a 44 dp touch target. */
-export function Button({ label, onPress, disabled = false, selected = false, danger = false, autoFocus = false, icon, minWidth = 72, style, testID, accessibilityLabel }: Props) {
+export function Button({ label, onPress, disabled = false, selected = false, danger = false, autoFocus = false, icon, minWidth = 72, style, testID, accessibilityLabel, accessibilityHint }: Props) {
   const ref = useRef<ComponentRef<typeof View>>(null)
   useEffect(() => { if (autoFocus) ref.current?.focus() }, [autoFocus])
   return (
-    <Pressable ref={ref} testID={testID} accessibilityLabel={accessibilityLabel} accessibilityRole="button" accessibilityState={{ disabled, selected }} aria-pressed={selected} disabled={disabled} onPress={onPress}
+    <Pressable ref={ref} testID={testID} accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint} accessibilityRole="button" accessibilityState={{ disabled, selected }} aria-pressed={selected} disabled={disabled} onPress={onPress}
       style={[{ minHeight: minTouch, minWidth: Math.max(minWidth, minTouch), justifyContent: 'center', flexShrink: 1 }, style]}>
       {({ pressed }) => {
         const down = !disabled && (pressed || selected)

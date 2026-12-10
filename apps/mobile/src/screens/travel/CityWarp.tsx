@@ -3,18 +3,16 @@ import { Pressable, ScrollView, View } from 'react-native'
 import { cityAccessProblem, type PartyId } from '@ro-idle/game-core'
 import { mapDisplayName } from '../../data/map-names.ts'
 import { dispatch, gameStore, useGame } from '../../store/use-game.ts'
-import { Button } from '../../ui/Button.tsx'
 import { Popup } from '../../ui/Popup.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { colors } from '../../ui/theme.ts'
 import { cityRows, tripText } from './city-rows.ts'
 
 /**
- * The Kafra-style city list (owner, 2026-11-30, point 8): a button on the Fight screen opens every town; one tap on
- * a town sends the watched party there (`sendPartyToTown`), by the usual travel rules.
+ * The Kafra-style city list (owner, 2026-11-30, point 8): the Town button opens every town; one tap on a town sends the
+ * watched party there (`sendPartyToTown`), by the usual travel rules. It draws no button: `TownButton` owns `open`.
  */
-export function CityWarp({ partyId, showReason = true }: { partyId: PartyId; showReason?: boolean }) {
-  const [open, setOpen] = useState(false)
+export function CityWarp({ partyId, open, onClose }: { partyId: PartyId; open: boolean; onClose: () => void }) {
   const [problem, setProblem] = useState<string | null>(null)
   // Whole minutes are enough: the costs only change when the party moves or the purse does.
   useGame((store) => Math.floor(store.state.clockMs / 60_000))
@@ -23,7 +21,7 @@ export function CityWarp({ partyId, showReason = true }: { partyId: PartyId; sho
   const blocked = cityAccessProblem(data, party)
   const zeny = useGame((store) => store.state.account.zeny)
   const close = (): void => {
-    setOpen(false)
+    onClose()
     setProblem(null)
   }
   const rows = open ? cityRows(gameStore.getState().state, gameStore.getState().data, partyId, mapDisplayName) : []
@@ -34,10 +32,6 @@ export function CityWarp({ partyId, showReason = true }: { partyId: PartyId; sho
   }
   return (
     <>
-      <View>
-        <Button label="Warp" minWidth={64} disabled={blocked !== null} onPress={() => setOpen(true)} testID="city-warp" />
-        {!showReason || blocked === null ? null : <Text kind="small" tone="muted">{blocked}</Text>}
-      </View>
       <Popup visible={open} title="Kafra: go to a city" onRequestClose={close} buttons={[{ label: 'Close', onPress: close }]}>
         <Text kind="small" tone="muted">{`${party?.name ?? ''} · purse ${zeny.toLocaleString('en-US')} zeny · tap a city to go`}</Text>
         {blocked === null ? null : <Text kind="small" tone="muted">{blocked}</Text>}
