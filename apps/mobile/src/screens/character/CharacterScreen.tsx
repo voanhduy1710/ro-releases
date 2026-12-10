@@ -3,14 +3,13 @@ import { StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { WornSlot } from '@ro-idle/game-core'
 import { useCharacter, useGame } from '../../store/use-game.ts'
-import { Button } from '../../ui/Button.tsx'
 import { LookScope } from '../../ui/look.tsx'
 import { Scroller } from '../../ui/Scroller.tsx'
 import { SegmentedTabs } from '../../ui/SegmentedTabs.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { Window } from '../../ui/Window.tsx'
 import { colors } from '../../ui/theme.ts'
-import { jobName } from '../fight/member-view.ts'
+import { CharacterSwitcher } from './CharacterSwitcher.tsx'
 import { CompanionsTab } from './CompanionsTab.tsx'
 import { EquipmentTab } from './EquipmentTab.tsx'
 import { NoticeLine, NoticeProvider, useNotice } from './notice.tsx'
@@ -44,7 +43,8 @@ interface Props {
 }
 
 /**
- * Tab 3: one character at a time, chosen from the chips at the top; Status, Equipment, Skills, Rules and Allies (pet,
+ * Tab 3: one character at a time, chosen with the switcher row at the top (Task 4.1: "Switch" opens the roster in a
+ * sheet); Status, Equipment, Skills, Rules and Allies (pet,
  * homunculus, mercenary) under them. `/character?tab=rules&id=c1` (Fight's Rules button, a goal) opens a sub-tab on a
  * character; each push (a new `at`) is applied once, after which the player's own choices stand.
  */
@@ -88,11 +88,7 @@ function CharacterScreenBody({ askedTab, askedId, askedAt }: { askedTab: string 
           </View>
         ) : (
           <>
-            <View style={styles.chips}>
-              {list.map((one) => (
-                <Chip key={one} characterId={one} on={one === id} onPress={() => setChosen(one)} />
-              ))}
-            </View>
+            <CharacterSwitcher characterId={id} onPick={setChosen} />
             <View style={{ paddingHorizontal: 4 }}>
               <CharacterTabs characterId={id} activeKey={tab} onSelect={setTab} />
             </View>
@@ -146,18 +142,7 @@ function TabBody({ tab, characterId, slot, onOpenSlot }: { tab: TabKey; characte
   }
 }
 
-/** One character's shared RO button: "Aldric · Swordman". */
-function Chip({ characterId, on, onPress }: { characterId: string; on: boolean; onPress: () => void }) {
-  const character = useCharacter(characterId)
-  const data = useGame((store) => store.data)
-  if (character === undefined) return null
-  return (
-    <Button label={`${character.name} · ${jobName(character, data)}`} selected={on} onPress={onPress} />
-  )
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 8, paddingBottom: 6 },
   content: { padding: 4, paddingBottom: 16 }
 })

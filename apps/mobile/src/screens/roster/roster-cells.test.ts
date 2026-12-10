@@ -2,7 +2,7 @@ import { applyCommand, buildPlanPreset, createNewGame, type BuildPlan } from '@r
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
 import { moveStep, presetOfPlan, removeStep, stepRows } from './plan-steps.ts'
-import { deleteConfirmed, priceText, rosterCells } from './roster-cells.ts'
+import { deleteConfirmed, priceText, rosterCells, shortCreationProblem } from './roster-cells.ts'
 
 const data = getGameData()
 
@@ -23,6 +23,14 @@ describe('roster cells (stage 4 Task 9)', () => {
     const cells = rosterCells(made.state, data)
     expect(cells[0]?.kind).toBe('character')
     expect(cells.filter((cell) => cell.kind === 'open')).toHaveLength(11)
+  })
+
+  it('words a closed "+ New" in one short line (Task 4.1)', () => {
+    const fresh = createNewGame(1)
+    expect(shortCreationProblem(fresh)).toBeNull()
+    const made = applyCommand(fresh, data, { kind: 'createCharacter', name: 'Ann', gender: 'Female', hair: { style: 2, color: 0 } }).state
+    expect(shortCreationProblem(made)).toBe('Needs base Lv 30')
+    expect(shortCreationProblem({ ...made, account: { ...made.account, slots: 1 } })).toBe('Slots full')
   })
 
   it('asks for the exact name before a delete', () => {

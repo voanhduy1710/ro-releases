@@ -29,6 +29,8 @@ vi.mock('../../data/asset-index.ts', () => ({
   }
 }))
 vi.mock('../../render/SpriteCanvas.tsx', () => ({ SpriteCanvas: () => null, spriteNowMs: () => 0 }))
+// The switcher's roster sheet links to character creation.
+vi.mock('expo-router', () => ({ useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {}, canGoBack: () => false }) }))
 vi.mock('../../ui/art.tsx', async () => ({ ...(await vi.importActual('../../ui/art.tsx')), useBoxSize: () => ({ size: { width: 200, height: 20 }, onLayout: () => {} }) }))
 
 import { getGameData } from '../../data/game-data.ts'

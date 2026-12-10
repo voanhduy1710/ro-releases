@@ -14,6 +14,7 @@ vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ t
 vi.mock('../../data/asset-index.ts', () => ({ assetIndex: { uiPiece: () => null } }))
 vi.mock('../fight/member-view.ts', () => ({ jobName: () => 'Novice' }))
 vi.mock('./StatusTab.tsx', () => ({ StatusTab: () => null }))
+vi.mock('./CharacterSwitcher.tsx', () => ({ CharacterSwitcher: () => null }))
 vi.mock('./EquipmentTab.tsx', () => ({ EquipmentTab: () => null }))
 vi.mock('./SkillsTab.tsx', () => ({ SkillsTab: () => null }))
 vi.mock('./RulesTab.tsx', () => ({ RulesTab: () => null }))

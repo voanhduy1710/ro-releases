@@ -9,12 +9,12 @@ import { Popup } from '../../ui/Popup.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { TextField } from '../../ui/TextField.tsx'
 import { Window } from '../../ui/Window.tsx'
-import { colors } from '../../ui/theme.ts'
+import { colors, minTouch, spacing } from '../../ui/theme.ts'
 import { lossText, partiesFightRisk, partyIds } from '../party/party-rows.ts'
 import { useMoveConfirm } from '../party/MoveConfirm.tsx'
 import { NoteLine, useSend } from '../party/use-send.tsx'
 import { BuildPlanEditor } from './BuildPlanEditor.tsx'
-import { deleteConfirmed, priceText, rosterCells, type RosterCell } from './roster-cells.ts'
+import { deleteConfirmed, priceText, rosterCells, shortCreationProblem, type RosterCell } from './roster-cells.ts'
 
 const data = getGameData()
 
@@ -27,11 +27,33 @@ function useCellsKey(): string {
   })
 }
 
-/** One cell of the grid. */
-function CellView({ cell, problem, onOpen, onCreate, onBuy }: { cell: RosterCell; problem: string | null; onOpen: (id: string) => void; onCreate: () => void; onBuy: () => void }) {
+/** One cell of the grid. With `onPick` a character cell picks it, and its own "⋯" button opens its page. */
+function CellView({
+  cell,
+  problem,
+  shortProblem,
+  current,
+  half,
+  onOpen,
+  onPick,
+  onCreate,
+  onBuy
+}: {
+  cell: RosterCell
+  problem: string | null
+  /** The problem as one short line for the tile; the full text is the tile's label. */
+  shortProblem: string | null
+  current: boolean
+  /** Two columns when cells pick (room for the "⋯" button beside the name), else three. */
+  half: boolean
+  onOpen: (id: string) => void
+  onPick: ((id: string) => void) | undefined
+  onCreate: () => void
+  onBuy: () => void
+}) {
   if (cell.kind === 'character') {
-    return (
-      <Pressable accessibilityRole="button" onPress={() => onOpen(cell.characterId)} style={[styles.cell, styles.used]} testID={`roster-${cell.characterId}`}>
+    const body = (
+      <>
         <Text kind="heading" numberOfLines={1}>
           {cell.name}
         </Text>
@@ -41,30 +63,63 @@ function CellView({ cell, problem, onOpen, onCreate, onBuy }: { cell: RosterCell
         <Text kind="small" tone={cell.party === null ? 'bad' : 'info'} numberOfLines={1}>
           {cell.party ?? 'no party'}
         </Text>
-      </Pressable>
+      </>
+    )
+    if (onPick === undefined) {
+      return (
+        <Pressable accessibilityRole="button" onPress={() => onOpen(cell.characterId)} style={[styles.cell, half && styles.half, styles.used]} testID={`roster-${cell.characterId}`}>
+          {body}
+        </Pressable>
+      )
+    }
+    return (
+      <View style={[styles.cell, half && styles.half, styles.used, styles.pickCell, current && styles.current]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Show ${cell.name}, ${cell.line}`}
+          accessibilityState={{ selected: current }}
+          onPress={() => onPick(cell.characterId)}
+          style={styles.pickArea}
+          testID={`roster-${cell.characterId}`}
+        >
+          {body}
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Party, build plan or delete: ${cell.name}`}
+          onPress={() => onOpen(cell.characterId)}
+          style={styles.manage}
+          testID={`roster-manage-${cell.characterId}`}
+        >
+          <Text kind="heading" tone="info">
+            ⋯
+          </Text>
+        </Pressable>
+      </View>
     )
   }
   if (cell.kind === 'open') {
     return (
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel={problem === null ? '+ New. Free slot' : `+ New. ${problem}`}
         accessibilityState={{ disabled: problem !== null }}
         disabled={problem !== null}
         onPress={onCreate}
-        style={[styles.cell, styles.open, problem !== null && styles.blocked]}
+        style={[styles.cell, half && styles.half, styles.open, problem !== null && styles.blocked]}
         testID="roster-open"
       >
         <Text kind="heading" tone={problem === null ? 'info' : 'muted'}>
           + New
         </Text>
-        <Text kind="small" tone="muted">
-          {problem ?? 'Free slot'}
+        <Text kind="small" tone="muted" numberOfLines={1}>
+          {problem === null ? 'Free slot' : (shortProblem ?? problem)}
         </Text>
       </Pressable>
     )
   }
   return (
-    <View style={[styles.cell, styles.locked]} testID={cell.buyable ? 'roster-buyable' : 'roster-locked'}>
+    <View style={[styles.cell, half && styles.half, styles.locked]} testID={cell.buyable ? 'roster-buyable' : 'roster-locked'}>
       <Text kind="small" tone="muted">
         Locked
       </Text>
@@ -162,17 +217,28 @@ function CharacterSheet({ characterId, onClose }: { characterId: string; onClose
   )
 }
 
+interface RosterProps {
+  /** Character cells pick the character (the Character tab's switcher); their "⋯" opens the character's page. */
+  onPick?: (id: string) => void
+  /** The cell drawn as the one shown now. */
+  currentId?: string
+  /** Called before "+ New" leaves for character creation (the switcher closes its sheet). */
+  onLeave?: () => void
+}
+
 /**
  * Stage 4 Task 9: the roster - 30 cells: the characters (job, level, party), the free slots (a tap opens character
  * creation), the locked slots with their price and, on the first, a Buy button. A character opens its page: move it to
- * a party, its build plan, delete it.
+ * a party, its build plan, delete it. Task 4.1: it lives in the Character tab's switcher sheet, where a tap picks the
+ * character and "⋯" opens its page.
  */
-export function Roster() {
+export function Roster({ onPick, currentId, onLeave }: RosterProps = {}) {
   const router = useRouter()
   const key = useCellsKey()
   const zeny = useGame((store) => store.state.account.zeny)
   const cells = useMemo(() => rosterCells(gameStore.getState().state, data), [key])
   const problem = useMemo(() => creationProblem(gameStore.getState().state), [key])
+  const shortProblem = useMemo(() => shortCreationProblem(gameStore.getState().state), [key])
   const [openId, setOpenId] = useState<string | null>(null)
   const [buying, setBuying] = useState(false)
   const { note, send } = useSend()
@@ -190,8 +256,15 @@ export function Roster() {
             key={cell.key}
             cell={cell}
             problem={problem}
+            shortProblem={shortProblem}
+            half={onPick !== undefined}
+            current={cell.kind === 'character' && cell.characterId === currentId}
             onOpen={setOpenId}
-            onCreate={() => router.push('/create')}
+            onPick={onPick}
+            onCreate={() => {
+              onLeave?.()
+              router.push('/create')
+            }}
             onBuy={() => setBuying(true)}
           />
         ))}
@@ -229,5 +302,10 @@ const styles = StyleSheet.create({
   used: { borderColor: colors.panelBorder, backgroundColor: colors.panel },
   open: { borderColor: colors.accent, borderStyle: 'dashed', backgroundColor: colors.buttonFlat, alignItems: 'center' },
   blocked: { opacity: 0.6 },
-  locked: { borderColor: colors.line, backgroundColor: colors.placeholder, alignItems: 'center' }
+  locked: { borderColor: colors.line, backgroundColor: colors.placeholder, alignItems: 'center' },
+  half: { width: '48%' },
+  pickCell: { padding: 0, flexDirection: 'row', alignItems: 'stretch' },
+  pickArea: { flex: 1, minWidth: 0, minHeight: 72, padding: spacing.sm, justifyContent: 'center' },
+  manage: { width: minTouch, minHeight: minTouch, alignItems: 'center', justifyContent: 'center' },
+  current: { borderColor: colors.chipSelected, borderWidth: 2 }
 })

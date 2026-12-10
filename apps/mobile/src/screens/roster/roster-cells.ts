@@ -1,4 +1,4 @@
-import { tuning, type GameData, type GameState } from '@ro-idle/game-core'
+import { creationProblem, tuning, type GameData, type GameState } from '@ro-idle/game-core'
 import { characterIds, characterLine } from '../party/party-rows.ts'
 
 /**
@@ -44,4 +44,14 @@ export function priceText(zeny: number): string {
 /** Whether the typed text confirms deleting the character: its name, exactly (spaces at the ends do not count). */
 export function deleteConfirmed(typed: string, name: string): boolean {
   return typed.trim() === name
+}
+
+/**
+ * Why "+ New" is closed, as one short tile line ("Needs base Lv 30"); the full sentence from `creationProblem` is the
+ * tile's label. Null when a character can be made.
+ */
+export function shortCreationProblem(state: Pick<GameState, 'characters' | 'account'>): string | null {
+  const problem = creationProblem(state)
+  if (problem === null) return null
+  return Object.keys(state.characters).length >= state.account.slots ? 'Slots full' : `Needs base Lv ${tuning.extraCharacterBaseLevel}`
 }

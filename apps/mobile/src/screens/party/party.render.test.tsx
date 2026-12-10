@@ -49,6 +49,7 @@ import { partyStateTag } from '../fight/home-view.ts'
 import { getGameData } from '../../data/game-data.ts'
 import { createGameStore } from '../../store/game-store.ts'
 import { dispatchRosterFixture } from '../../store/roster-fixture.ts'
+import { Roster } from '../roster/Roster.tsx'
 import { PartyTabScreen } from './PartyTabScreen.tsx'
 
 const data = getGameData()
@@ -132,9 +133,11 @@ describe('Party tab (stage 4 Task 9)', () => {
     expect(screen.getByTestId('party-town')).toBeTruthy()
   })
 
-  it('has Parties and Roster tabs only (no Map tab)', () => {
+  it('has no sub-tabs: the party list shows at once (Roster moved to Character, Task 4.1)', () => {
     render(<PartyTabScreen />)
-    expect(screen.getAllByRole('tab').map((tab) => tab.getAttribute('aria-label') ?? tab.textContent)).toEqual(['Parties', 'Roster'])
+    expect(screen.queryAllByRole('tab')).toEqual([])
+    expect(screen.queryByText('Roster')).toBeNull()
+    expect(screen.getByTestId('party-row-p1')).toBeTruthy()
   })
 
   it('creates a party, renames it, adds and removes a member, switches Kafra and disbands it', () => {
@@ -230,10 +233,9 @@ describe('Party page restock', () => {
   })
 })
 
-describe('Roster (stage 4 Task 9)', () => {
+describe('Roster (stage 4 Task 9; shown in the Character switcher since Task 4.1)', () => {
   it('shows the characters, the free and locked slots, buys a slot and opens creation from a free one', () => {
-    render(<PartyTabScreen />)
-    fireEvent.click(screen.getByRole('tab', { name: 'Roster' }))
+    render(<Roster />)
     expect(screen.getByTestId('roster-c1').textContent).toContain('Ann')
     expect(screen.getAllByTestId('roster-open')).toHaveLength(10)
     expect(screen.getAllByTestId('roster-locked')).toHaveLength(17)
@@ -254,7 +256,8 @@ describe('Roster (stage 4 Task 9)', () => {
     expect(state().account.slots).toBe(13)
 
     // Creation opens only once a character is base level 30; until then the tile is disabled and says why.
-    expect(screen.getAllByTestId('roster-open')[0]!.textContent).toContain('Reach base level 30 with a character first.')
+    expect(screen.getAllByTestId('roster-open')[0]!.textContent).toContain('Needs base Lv 30')
+    expect(screen.getAllByTestId('roster-open')[0]!.getAttribute('aria-label')).toBe('+ New. Reach base level 30 with a character first.')
     fireEvent.click(screen.getAllByTestId('roster-open')[0]!)
     expect(runtime.routes).toEqual([])
     const grown = state()
@@ -264,8 +267,7 @@ describe('Roster (stage 4 Task 9)', () => {
   })
 
   it('moves a character to another party and deletes one only after its name is typed', () => {
-    render(<PartyTabScreen />)
-    fireEvent.click(screen.getByRole('tab', { name: 'Roster' }))
+    render(<Roster />)
     click('roster-c2')
     click('move-p1')
     expect(runtime.commands.at(-1)).toEqual({ kind: 'assignToParty', characterId: 'c2', partyId: 'p1' })
@@ -280,8 +282,7 @@ describe('Roster (stage 4 Task 9)', () => {
   })
 
   it('build plan editor: a preset, a step moved, and a copy from another character', () => {
-    render(<PartyTabScreen />)
-    fireEvent.click(screen.getByRole('tab', { name: 'Roster' }))
+    render(<Roster />)
     click('roster-c1')
     click('open-plan')
     fireEvent.click(screen.getByRole('tab', { name: 'Presets' }))
