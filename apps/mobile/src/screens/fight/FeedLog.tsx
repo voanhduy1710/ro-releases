@@ -6,7 +6,7 @@ import { gameStore, useFeed, useGame } from '../../store/use-game.ts'
 import { ItemIcon } from '../../ui/ItemIcon.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { colors } from '../../ui/theme.ts'
-import { type LogNames, buildLog, minutesText } from './feed-text.ts'
+import { type LogNames, buildLog, clockText } from './feed-text.ts'
 
 /** Lines shown at once; the log keeps more than this, the screen has room for this many. */
 const VISIBLE_LINES = 8
@@ -39,7 +39,7 @@ export function FeedLog({ partyId }: { partyId?: PartyId | null }) {
       {lines.map((line, at) => (
         <View key={line.seq} style={[styles.line, at < lines.length - 1 && styles.rule]}>
           <Text kind="small" tone="muted" style={styles.time}>
-            {minutesText(line.atMs)}
+            {clockText(line.atMs)}
           </Text>
           {line.itemId === undefined ? null : <ItemIcon itemId={line.itemId} name="" scale={1} />}
           <Text kind="label" tone={line.tone} numberOfLines={1} style={styles.text}>

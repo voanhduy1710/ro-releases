@@ -22,6 +22,11 @@ export interface LogNames {
 /** How many lines the log keeps; the newest first. */
 export const LOG_LIMIT = 30
 
+/** The game clock is wall-clock epoch ms; a log line shows its local time as `HH:MM` (24 h). */
+export function clockText(atMs: number): string {
+  return new Date(atMs).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })
+}
+
 /** A length of time as `m:ss`. */
 export function minutesText(ms: number): string {
   const seconds = Math.max(0, Math.round(ms / 1000))

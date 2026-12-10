@@ -10,8 +10,12 @@ const character = state.characters.c1!
 describe('job change view', () => {
   it('writes waits in hours and minutes', () => {
     expect(waitText(14_400_000)).toBe('4 h')
-    expect(waitText(3_600_000 + 61_000)).toBe('1 h 2 min')
-    expect(waitText(1)).toBe('1 min')
+    expect(waitText(3_600_000)).toBe('1 h')
+    expect(waitText(3_659_999)).toBe('1 h')
+    expect(waitText(3_660_000)).toBe('1 h 1 min')
+    expect(waitText(59_999)).toBe('under 1 min')
+    expect(waitText(0)).toBe('under 1 min')
+    expect(waitText(1)).toBe('under 1 min')
   })
 
   it('lists what Archer asks for, with what the storage holds', () => {

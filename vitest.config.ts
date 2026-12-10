@@ -12,7 +12,8 @@ export default defineConfig({
       'tools/online-test/*.test.ts',
       // App tests are plain TypeScript run in Node; anything that needs React Native stays out of them.
       'apps/*/{src,plugins}/**/*.test.ts',
-      'apps/mobile/src/**/*.render.test.tsx'
+      'apps/mobile/src/**/*.render.test.tsx',
+      'apps/mobile/scripts/*.test.mjs'
     ],
     setupFiles: ['./vitest.setup.ts'],
     testTimeout: 120_000

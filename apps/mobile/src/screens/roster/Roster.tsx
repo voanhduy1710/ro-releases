@@ -1,4 +1,4 @@
-import { tuning } from '@ro-idle/game-core'
+import { creationProblem, tuning } from '@ro-idle/game-core'
 import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
@@ -28,7 +28,7 @@ function useCellsKey(): string {
 }
 
 /** One cell of the grid. */
-function CellView({ cell, onOpen, onCreate, onBuy }: { cell: RosterCell; onOpen: (id: string) => void; onCreate: () => void; onBuy: () => void }) {
+function CellView({ cell, problem, onOpen, onCreate, onBuy }: { cell: RosterCell; problem: string | null; onOpen: (id: string) => void; onCreate: () => void; onBuy: () => void }) {
   if (cell.kind === 'character') {
     return (
       <Pressable accessibilityRole="button" onPress={() => onOpen(cell.characterId)} style={[styles.cell, styles.used]} testID={`roster-${cell.characterId}`}>
@@ -46,12 +46,19 @@ function CellView({ cell, onOpen, onCreate, onBuy }: { cell: RosterCell; onOpen:
   }
   if (cell.kind === 'open') {
     return (
-      <Pressable accessibilityRole="button" onPress={onCreate} style={[styles.cell, styles.open]} testID="roster-open">
-        <Text kind="heading" tone="info">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: problem !== null }}
+        disabled={problem !== null}
+        onPress={onCreate}
+        style={[styles.cell, styles.open, problem !== null && styles.blocked]}
+        testID="roster-open"
+      >
+        <Text kind="heading" tone={problem === null ? 'info' : 'muted'}>
           + New
         </Text>
         <Text kind="small" tone="muted">
-          Free slot
+          {problem ?? 'Free slot'}
         </Text>
       </Pressable>
     )
@@ -165,6 +172,7 @@ export function Roster() {
   const key = useCellsKey()
   const zeny = useGame((store) => store.state.account.zeny)
   const cells = useMemo(() => rosterCells(gameStore.getState().state, data), [key])
+  const problem = useMemo(() => creationProblem(gameStore.getState().state), [key])
   const [openId, setOpenId] = useState<string | null>(null)
   const [buying, setBuying] = useState(false)
   const { note, send } = useSend()
@@ -181,6 +189,7 @@ export function Roster() {
           <CellView
             key={cell.key}
             cell={cell}
+            problem={problem}
             onOpen={setOpenId}
             onCreate={() => router.push('/create')}
             onBuy={() => setBuying(true)}
@@ -219,5 +228,6 @@ const styles = StyleSheet.create({
   cell: { width: '31%', flexGrow: 1, minHeight: 72, padding: 6, borderRadius: 8, borderWidth: 1, justifyContent: 'center', gap: 1 },
   used: { borderColor: colors.panelBorder, backgroundColor: colors.panel },
   open: { borderColor: colors.accent, borderStyle: 'dashed', backgroundColor: colors.buttonFlat, alignItems: 'center' },
+  blocked: { opacity: 0.6 },
   locked: { borderColor: colors.line, backgroundColor: colors.placeholder, alignItems: 'center' }
 })

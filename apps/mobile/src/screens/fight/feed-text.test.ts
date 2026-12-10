@@ -2,7 +2,7 @@ import type { GameEvent } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
 import type { FeedEntry } from '../../store/feed.ts'
-import { LOG_LIMIT, type LogNames, buildLog, feedText, minutesText } from './feed-text.ts'
+import { LOG_LIMIT, type LogNames, buildLog, clockText, feedText, minutesText } from './feed-text.ts'
 
 const data = getGameData()
 const names: LogNames = { character: (id) => (id === 'c1' ? 'Aldric' : id), map: (map) => (map === 'prt_fild08' ? 'Prontera Field 08' : map) }
@@ -95,5 +95,12 @@ describe('minutesText', () => {
   it('writes m:ss', () => {
     expect(minutesText(0)).toBe('0:00')
     expect(minutesText(118_400)).toBe('1:58')
+  })
+})
+
+describe('clockText', () => {
+  it('writes the local clock time as HH:MM', () => {
+    expect(clockText(new Date(2026, 11, 11, 13, 5, 42).getTime())).toBe('13:05')
+    expect(clockText(new Date(2026, 11, 11, 0, 7).getTime())).toBe('00:07')
   })
 })

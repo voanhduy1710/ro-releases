@@ -3,9 +3,10 @@ import { REBIRTH_JOB, TRAINING_GROUND, farmSpots, jobChangeRows, jobChangeTable,
 /** Basic Skill's id (reference db/pre-re/skill_db.yml:147, NV_BASIC is skill 1). */
 const NV_BASIC = 1
 
-/** Game time as "3 h 12 min" (whole minutes, rounded up so "0 min" is never shown before the end). */
+/** Game time as "3 h 12 min" (whole minutes, rounded down; under a minute reads "under 1 min"). */
 export function waitText(ms: number): string {
-  const minutes = Math.max(0, Math.ceil(ms / 60_000))
+  const minutes = Math.max(0, Math.floor(ms / 60_000))
+  if (minutes === 0) return 'under 1 min'
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
   if (hours === 0) return `${rest} min`

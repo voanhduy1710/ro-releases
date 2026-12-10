@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildPlanPreset, type Command } from '@ro-idle/game-core'
 import type { StoreApi } from 'zustand/vanilla'
@@ -203,6 +203,12 @@ describe('Roster (stage 4 Task 9)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Buy for 1,000,000 z' }))
     expect(state().account.slots).toBe(13)
 
+    // Creation opens only once a character is base level 30; until then the tile is disabled and says why.
+    expect(screen.getAllByTestId('roster-open')[0]!.textContent).toContain('Reach base level 30 with a character first.')
+    fireEvent.click(screen.getAllByTestId('roster-open')[0]!)
+    expect(runtime.routes).toEqual([])
+    const grown = state()
+    act(() => runtime.store!.getState().replaceState({ ...grown, characters: { ...grown.characters, c1: { ...grown.characters.c1!, baseLevel: 30 } } }))
     fireEvent.click(screen.getAllByTestId('roster-open')[0]!)
     expect(runtime.routes).toEqual(['/create'])
   })

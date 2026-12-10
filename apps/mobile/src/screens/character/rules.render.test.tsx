@@ -114,6 +114,14 @@ describe('Character screen: skill rules (stage 5)', () => {
     expect(screen.queryByTestId('rule-editor')).toBeNull()
   })
 
+  it('a new rule shows no red text until Save was tried once', () => {
+    openRules()
+    fireEvent.click(screen.getByTestId('new-rule'))
+    expect(screen.queryByText('Choose which skill to use.')).toBeNull()
+    fireEvent.click(screen.getByTestId('submit-rule'))
+    expect(screen.getByText('Choose which skill to use.')).toBeTruthy()
+  })
+
   it('a skill not learned is not offered, and an attack skill cannot be aimed at an ally', () => {
     openRules()
     fireEvent.click(screen.getByTestId('new-rule'))
