@@ -1,5 +1,15 @@
 # Task list
 
+## 2026-12-11 — Three owner-approved rule changes (Claude worker, branch rule-fixes)
+
+- Offline catch-up never drops time: finish all owed time in chunks, yield between chunks, progress state for Welcome back; same results for time that fit the old budget; remove "dropped" text
+- Job change keeps the party: keep slot, rejoin same party/map when wait ends; handle disbanded/moved, full, fighting (not a loss), catch-up crossing wait end
+- New-character rules: rest below 50% HP (was 90%), First Aid rule at 60% HP for characters with the skill (rAthena id/name)
+- Record each change in design doc / tuning / contract with the code
+- Typecheck + tests incl. new tests per change
+- Silent web check with fresh character; one dev server, stopped after; say what was not tested
+- One PR, own it until ready; no push to main / merge / publish
+
 ## 2026-12-11 — RO Idle UX overhaul, subagent-driven (Claude coordinator)
 
 - ✅ Write task-by-task plan for phases 0-6 and 8 in docs/superpowers/plans/ — 2026-12-11-ux-overhaul.md (4409905)
