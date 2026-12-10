@@ -21,6 +21,7 @@ interface Props {
 export const MapSheet = memo(function MapSheet({ visible, partyId, onClose }: Props) {
   const [held, setHeld] = useState<PartyId | null>(null)
   // Captured during render, so the first frame of an open sheet already shows the right party.
+  // Setting state during render is intentional here (React's "adjust state on prop change" pattern), not a bug.
   if (visible && held === null) setHeld(partyId)
   if (!visible && held !== null) setHeld(null)
   const id = held ?? partyId

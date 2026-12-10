@@ -11,7 +11,8 @@ import { NoteLine, useSend } from '../party/use-send.tsx'
 import { useSendConfirm } from '../party/SendConfirm.tsx'
 import { partiesFightRisk } from '../party/party-rows.ts'
 
-export function RoamPanel({ partyId, maps, areaMaps, expanded, onToggle, onUseArea, onClear }: { partyId: string; maps: string[]; areaMaps: string[]; expanded: boolean; onToggle(): void; onUseArea(): void; onClear(): void }) {
+/** `onSent` runs after a roam was started (the Fight map sheet closes then, Task 3.3). */
+export function RoamPanel({ partyId, maps, areaMaps, expanded, onToggle, onUseArea, onClear, onSent }: { partyId: string; maps: string[]; areaMaps: string[]; expanded: boolean; onToggle(): void; onUseArea(): void; onClear(): void; onSent?: () => void }) {
   const roam = useGame(s => s.state.parties[partyId]?.roam)
   const [mode, setMode] = useState<'kills' | 'minutes'>('minutes')
   const [every, setEvery] = useState(String(tuning.roamDefaultMinutes))
@@ -31,7 +32,7 @@ export function RoamPanel({ partyId, maps, areaMaps, expanded, onToggle, onUseAr
         <Button label={`Every ${mode}`} onPress={() => { const next = mode === 'kills' ? 'minutes' : 'kills'; setMode(next); setEvery(String(next === 'kills' ? tuning.roamDefaultKills : tuning.roamDefaultMinutes)) }} />
       </View>
       <TextField value={every} onChangeText={setEvery} accessibilityLabel="Roam interval" />
-      <Button label={`Start roaming (${maps.length} maps)`} disabled={!maps.length || !Number.isSafeInteger(Number(every)) || Number(every) < 1} onPress={() => confirm.ask('Starting roam', partiesFightRisk(gameStore.getState().state, [partyId]), () => send({ kind: 'setRoam', partyId, maps, mode, every: Number(every) }, 'Roam started.'))} />
+      <Button label={`Start roaming (${maps.length} maps)`} disabled={!maps.length || !Number.isSafeInteger(Number(every)) || Number(every) < 1} onPress={() => confirm.ask('Starting roam', partiesFightRisk(gameStore.getState().state, [partyId]), () => { if (send({ kind: 'setRoam', partyId, maps, mode, every: Number(every) }, 'Roam started.')) onSent?.() })} />
     </Scroller> : null}
     <NoteLine note={note} />
     {confirm.popup}

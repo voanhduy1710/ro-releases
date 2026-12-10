@@ -12,7 +12,7 @@ import { cityRows, tripText } from './city-rows.ts'
  * The Kafra-style city list (owner, 2026-11-30, point 8): the Town button opens every town; one tap on a town sends the
  * watched party there (`sendPartyToTown`), by the usual travel rules. It draws no button: `TownButton` owns `open`.
  */
-export function CityWarp({ partyId, open, onClose }: { partyId: PartyId; open: boolean; onClose: () => void }) {
+export function CityWarp({ partyId, open, onClose, onSent }: { partyId: PartyId; open: boolean; onClose: () => void; /** Runs after a warp went through. */ onSent?: () => void }) {
   const [problem, setProblem] = useState<string | null>(null)
   // Whole minutes are enough: the costs only change when the party moves or the purse does.
   useGame((store) => Math.floor(store.state.clockMs / 60_000))
@@ -27,8 +27,10 @@ export function CityWarp({ partyId, open, onClose }: { partyId: PartyId; open: b
   const rows = open ? cityRows(gameStore.getState().state, gameStore.getState().data, partyId, mapPlaceName) : []
   const go = (town: string): void => {
     const error = dispatch({ kind: 'sendPartyToTown', partyId, town })
-    if (error === null) close()
-    else setProblem(error.message)
+    if (error === null) {
+      close()
+      onSent?.()
+    } else setProblem(error.message)
   }
   return (
     <>

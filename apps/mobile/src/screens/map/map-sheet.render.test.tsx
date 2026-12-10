@@ -113,6 +113,43 @@ describe('MapSheet (Task 3.3)', () => {
     expect(runtime.commands).toContainEqual({ kind: 'setPartyMap', partyId: 'p1', map: null })
   })
 
+  it('Start roaming sends setRoam for the party it was opened for and closes the sheet', () => {
+    render(<Harness />)
+    fireEvent.click(screen.getByTestId('open'))
+    act(() => runtime.store!.getState().watch('p2'))
+    fireEvent.click(screen.getByRole('button', { name: 'Roam…' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Use area/ }))
+    act(() => fireEvent.click(screen.getByRole('button', { name: /^Start roaming \([1-9]/ })))
+    const roam = runtime.commands.find((c) => c.kind === 'setRoam')
+    expect(roam).toMatchObject({ kind: 'setRoam', partyId: 'p1' })
+    expect(state().parties.p1!.roam?.active).toBe(true)
+    expect(screen.queryByTestId('map-sheet-panel')).toBeNull()
+  })
+
+  it('Town home closes the sheet once the party is sent', () => {
+    changeParty('p1', { location: 'prt_fild08', targetMap: 'prt_fild08' })
+    render(<Harness />)
+    fireEvent.click(screen.getByTestId('open'))
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Town · prontera' })))
+    expect(runtime.commands).toContainEqual({ kind: 'setPartyMap', partyId: 'p1', map: null })
+    expect(screen.queryByTestId('map-sheet-panel')).toBeNull()
+  })
+
+  it('a Kafra warp closes the sheet; the city list stays open while choosing', () => {
+    const before = state()
+    runtime.store!.getState().replaceState({ ...before, account: { ...before.account, zeny: 1_000_000 } })
+    render(<Harness />)
+    fireEvent.click(screen.getByTestId('open'))
+    fireEvent.click(screen.getByRole('button', { name: 'Town · prontera' }))
+    expect(screen.getByText('Kafra: go to a city')).toBeTruthy()
+    expect(screen.getByTestId('map-sheet-panel')).toBeTruthy()
+    const city = screen.getAllByRole('button').find((b) => (b.getAttribute('data-testid') ?? '').startsWith('city-') && b.getAttribute('aria-disabled') !== 'true')!
+    act(() => fireEvent.click(city))
+    expect(runtime.commands.some((c) => c.kind === 'sendPartyToTown' && c.partyId === 'p1')).toBe(true)
+    expect(screen.queryByText('Kafra: go to a city')).toBeNull()
+    expect(screen.queryByTestId('map-sheet-panel')).toBeNull()
+  })
+
   it('closes by itself when its party is gone', () => {
     render(<Harness />)
     fireEvent.click(screen.getByTestId('open'))

@@ -109,11 +109,11 @@ export const MapScreen = memo(function MapScreen({ partyId: chosenId, onSent, in
           {inSheet ? null : roamEditor ? <Text kind="small">{name} · {mapPlaceName(place)} · {memberCount} members</Text> : <PartyPanel partyId={partyId} />}
           {inSheet && !roamEditor ? (
             <View style={{ gap: spacing.md }}>
-              <TownButton partyId={partyId} label={`Town · ${mapPlaceName(town)}`} testID="map-sheet-town" />
+              <TownButton partyId={partyId} label={`Town · ${mapPlaceName(town)}`} testID="map-sheet-town" {...(onSent === undefined ? {} : { onSent })} />
               <Button label="Roam…" onPress={() => setRoamEditor(true)} testID="map-sheet-roam" />
             </View>
           ) : (
-            <RoamPanel partyId={partyId} maps={roamMaps} areaMaps={areaMaps} expanded={roamEditor} onToggle={() => setRoamEditor(!roamEditor)} onUseArea={() => setRoamMaps(areaMaps)} onClear={() => setRoamMaps([])} />
+            <RoamPanel partyId={partyId} maps={roamMaps} areaMaps={areaMaps} expanded={roamEditor} onToggle={() => setRoamEditor(!roamEditor)} onUseArea={() => setRoamMaps(areaMaps)} onClear={() => setRoamMaps([])} {...(inSheet && onSent !== undefined ? { onSent } : {})} />
           )}
           <View style={{ height: 8 }} />
           <TextField value={query} onChangeText={setQuery} placeholder="Search maps, monsters or drops" accessibilityLabel="Search maps" testID="map-search" />

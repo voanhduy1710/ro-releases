@@ -23,6 +23,8 @@ interface Props {
   reasonOnTap?: boolean
   /** Passed on to the button, e.g. the Fight action row's height. */
   style?: StyleProp<ViewStyle>
+  /** Runs after the party was sent home or warped to a city (the Fight map sheet closes then, Task 3.3). */
+  onSent?: () => void
 }
 
 /**
@@ -30,7 +32,7 @@ interface Props {
  * party to its home town after the usual lost-fight confirmation, and when it is there already the button is off and
  * says why.
  */
-export function TownButton({ partyId, label = 'Town', testID = 'town', showReason = true, reasonOnTap = false, style }: Props) {
+export function TownButton({ partyId, label = 'Town', testID = 'town', showReason = true, reasonOnTap = false, style, onSent }: Props) {
   const [open, setOpen] = useState(false)
   // What the button does, as one string: it draws again only when that changes, not on every tick of the party.
   const key = useGame((store) => {
@@ -44,7 +46,7 @@ export function TownButton({ partyId, label = 'Town', testID = 'town', showReaso
     if (action.kind === 'cityList') setOpen(true)
     else if (action.kind === 'home') {
       const send = (): void => {
-        dispatch({ kind: 'setPartyMap', partyId, map: null })
+        if (dispatch({ kind: 'setPartyMap', partyId, map: null }) === null) onSent?.()
       }
       // Read at the tap: the party's name and whether it is in a fight now.
       const party = gameStore.getState().state.parties[partyId]
@@ -80,7 +82,7 @@ export function TownButton({ partyId, label = 'Town', testID = 'town', showReaso
         </Text>
       ) : null}
       {/* Mounted only while open: closed, it would follow the party on every tick for nothing. */}
-      {open ? <CityWarp partyId={partyId} open onClose={() => setOpen(false)} /> : null}
+      {open ? <CityWarp partyId={partyId} open onClose={() => setOpen(false)} {...(onSent === undefined ? {} : { onSent })} /> : null}
       {confirm.popup}
     </>
   )
