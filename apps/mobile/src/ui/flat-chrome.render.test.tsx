@@ -10,7 +10,10 @@ vi.mock('../data/asset-index.ts', () => ({ assetIndex: {
 } }))
 vi.mock('./art.tsx', async () => ({ ...(await vi.importActual('./art.tsx')), useBoxSize: () => ({ size: { width: 200, height: 20 }, onLayout: () => {} }) }))
 
+import { Badge } from './Badge.tsx'
 import { Button } from './Button.tsx'
+import { Chip } from './Chip.tsx'
+import { SegmentedTabs } from './SegmentedTabs.tsx'
 import { FlatKitSection } from './KitSection.tsx'
 import { PopupFrame } from './Popup.tsx'
 import { Scroller } from './Scroller.tsx'
@@ -50,6 +53,38 @@ describe('flat Button', () => {
     expectColor(style(screen.getByText('Off')).color, colors.buttonDisabledText)
     expectColor(style(screen.getByText('Bad')).color, colors.bad)
   })
+  it('draws primary like selected but is no toggle: no aria-pressed', () => {
+    render(<><Button label="Main" primary /><Button label="Plain" /><Button label="Toggle" selected={false} /></>)
+    const main = screen.getByRole('button', { name: 'Main' })
+    expectColor(style(main).backgroundColor, colors.chipSelected)
+    expectColor(style(screen.getByText('Main')).color, colors.white)
+    expect(main.hasAttribute('aria-pressed')).toBe(false)
+    expect(screen.getByRole('button', { name: 'Plain' }).hasAttribute('aria-pressed')).toBe(false)
+    expect(screen.getByRole('button', { name: 'Toggle' }).getAttribute('aria-pressed')).toBe('false')
+  })
+})
+
+describe('selected labels in flat chrome', () => {
+  it('are plain white with no RO text shadow on Button, Chip, segment and Badge', () => {
+    render(<>
+      <Button label="SelBtn" selected />
+      <Chip label="SelChip" selected />
+      <SegmentedTabs variant="segment" items={[{ key: 'a', label: 'SegA' }, { key: 'b', label: 'SegB' }]} activeKey="a" onSelect={() => {}} />
+      <Badge count={5} />
+    </>)
+    for (const text of ['SelBtn', 'SelChip', 'SegA', '5']) {
+      const node = screen.getByText(text)
+      expectColor(style(node).color, colors.white)
+      expect(style(node).textShadow ?? '', text).toBe('')
+    }
+  })
+  it('greys a disabled Chip with the buttonDisabled tokens, not opacity', () => {
+    render(<Chip label="Off" disabled testID="off" />)
+    const chip = screen.getByTestId('off')
+    expectColor(style(chip).backgroundColor, colors.buttonDisabled)
+    expectColor(style(screen.getByText('Off')).color, colors.buttonDisabledText)
+    expect(style(chip).opacity === '' || style(chip).opacity === '1').toBe(true)
+  })
 })
 
 describe('flat Popup', () => {
@@ -61,6 +96,11 @@ describe('flat Popup', () => {
     expectColor(style(panel).backgroundColor, colors.panel)
     expect(style(screen.getByText('Sure?')).fontSize).toBe('16px')
     expect(screen.getAllByRole('button')).toHaveLength(2)
+  })
+  it('is a dialog named by its title, with the title as a header', () => {
+    render(<PopupFrame title="Sell all?"><Text>Body</Text></PopupFrame>)
+    expect(screen.getByRole('dialog', { name: 'Sell all?' })).toBe(screen.getByTestId('popup-panel'))
+    expect(screen.getByRole('heading', { name: 'Sell all?' })).toBeTruthy()
   })
   it('still renders a third button from older callers', () => {
     render(<PopupFrame title="Three" buttons={['A', 'B', 'C'].map((label) => ({ label, onPress: () => {} }))}><Text>x</Text></PopupFrame>)
@@ -92,6 +132,14 @@ describe('scroll boxes', () => {
     expect(style(box).outlineStyle).toBe('none')
     matches.mockRestore()
   })
+  it('Scroller shows no ring when a child inside it takes keyboard focus', () => {
+    render(<Scroller testID="sc"><Text>Line</Text></Scroller>)
+    const box = screen.getByTestId('sc')
+    const matches = vi.spyOn(Element.prototype, 'matches').mockImplementation((selector: string) => selector === ':focus-visible')
+    fireEvent.focus(screen.getByText('Line'))
+    expect(style(box).outlineStyle).toBe('none')
+    matches.mockRestore()
+  })
 })
 
 describe('flat TabBar', () => {
@@ -111,6 +159,7 @@ describe('flat TabBar', () => {
     fireEvent.click(tab)
     expect(onSelect).toHaveBeenCalledWith('character')
     expect(screen.getByRole('tab', { name: 'Fight' }).getAttribute('aria-selected')).toBe('true')
+    expect(style(tab).rowGap || style(tab).gap).toBe(`${spacing.sm}px`)
   })
 })
 
@@ -123,5 +172,8 @@ describe('kit gallery', () => {
     }
     fireEvent.click(screen.getByTestId('kit-sheet-open'))
     expect(screen.getByTestId('kit-sheet-panel')).toBeTruthy()
+    const done = screen.getByRole('button', { name: 'Done' })
+    expectColor(style(done).backgroundColor, colors.chipSelected)
+    expect(done.hasAttribute('aria-pressed')).toBe(false)
   })
 })

@@ -17,6 +17,13 @@ function portalOf(text: string): Element {
   return node
 }
 
+// RN Web gives only the active (topmost) modal the dialog role; each popup panel is also a named dialog.
+function activeModal(): Element {
+  const modals = screen.getAllByRole('dialog').filter((node) => node.getAttribute('data-testid') !== 'popup-panel')
+  expect(modals).toHaveLength(1)
+  return modals[0]!
+}
+
 function Picker({ nested = false }: { nested?: boolean }) {
   const [confirm, setConfirm] = useState(false)
   const [open, setOpen] = useState(false)
@@ -37,13 +44,13 @@ describe('popup portal stacking', () => {
       render(<Picker nested={nested} />)
       fireEvent.click(screen.getByRole('button', { name: 'Open picker' }))
       const picker = portalOf('Map details')
-      expect(screen.getByRole('dialog').textContent).toContain('Map details')
+      expect(activeModal().textContent).toContain('Map details')
       for (let attempt = 0; attempt < 2; attempt++) {
         fireEvent.click(screen.getByRole('button', { name: 'Go here' }))
         const warning = portalOf('Lose the fight?')
         expect(picker.compareDocumentPosition(warning) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         expect(warning).toBe(document.body.lastElementChild)
-        expect(screen.getByRole('dialog').textContent).toContain('Lose the fight?')
+        expect(activeModal().textContent).toContain('Lose the fight?')
         fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
         expect(screen.queryByText('Lose the fight?')).toBeNull()
         expect(portalOf('Map details')).toBe(picker)
@@ -51,7 +58,7 @@ describe('popup portal stacking', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Go here' }))
       fireEvent.keyUp(document, { key: 'Escape' })
       expect(screen.queryByText('Lose the fight?')).toBeNull()
-      expect(screen.getByRole('dialog').textContent).toContain('Map details')
+      expect(activeModal().textContent).toContain('Map details')
       fireEvent.click(screen.getByRole('button', { name: 'Close' }))
       expect(screen.queryByText('Map details')).toBeNull()
     })

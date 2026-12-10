@@ -27,13 +27,13 @@ export function Chip({ label, selected = false, tag, badge, icon, onPress, disab
       testID={testID}
       accessibilityRole="button"
       accessibilityState={{ selected, disabled }}
-      aria-selected={selected}
+      aria-pressed={selected}
       disabled={disabled}
       onPress={onPress}
       style={[styles.chip, selected && styles.selected, disabled && styles.disabled]}
     >
       {icon}
-      <Text kind="label" tone={selected ? 'onDark' : 'normal'} numberOfLines={1}>{label}</Text>
+      <Text kind="label" style={disabled ? styles.disabledText : selected ? styles.selectedText : null} numberOfLines={1}>{label}</Text>
       {tag ? (
         <View style={[styles.tag, { backgroundColor: tagBg[tag.tone] }]}>
           <Text kind="small" style={{ color: tagText[tag.tone] }} numberOfLines={1}>{tag.text}</Text>
@@ -58,6 +58,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.chip
   },
   selected: { backgroundColor: colors.chipSelected, borderColor: colors.chipSelected },
-  disabled: { opacity: 0.5 },
+  selectedText: { color: colors.white },
+  disabled: { backgroundColor: colors.buttonDisabled, borderColor: colors.buttonDisabled },
+  disabledText: { color: colors.buttonDisabledText },
   tag: { paddingHorizontal: spacing.sm, borderRadius: radius.chip }
 })

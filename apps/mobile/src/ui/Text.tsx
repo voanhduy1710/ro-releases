@@ -8,13 +8,16 @@ interface Props {
   children: ReactNode
   numberOfLines?: number
   style?: StyleProp<TextStyle>
+  /** `header` marks a dialog or section title for screen readers. */
+  accessibilityRole?: 'header'
 }
 
 /** The kit's text: one of six sizes and one of six colours, in the phone's own sans-serif. */
-export function Text({ kind = 'body', tone = 'normal', children, numberOfLines, style }: Props) {
+export function Text({ kind = 'body', tone = 'normal', children, numberOfLines, style, accessibilityRole }: Props) {
   const size = textSizes[kind]
   return (
     <NativeText
+      accessibilityRole={accessibilityRole}
       numberOfLines={numberOfLines}
       style={[
         {

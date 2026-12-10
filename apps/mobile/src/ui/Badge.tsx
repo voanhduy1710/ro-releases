@@ -20,7 +20,7 @@ export function Badge({ count, label, tone = 'bad' }: Props) {
   if (!text) return null
   return (
     <View style={[styles.pill, { backgroundColor: toneBg[tone] }]}>
-      <Text kind="small" tone="onDark" numberOfLines={1}>{text}</Text>
+      <Text kind="small" style={styles.text} numberOfLines={1}>{text}</Text>
     </View>
   )
 }
@@ -33,5 +33,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.chip,
     alignItems: 'center',
     justifyContent: 'center'
-  }
+  },
+  text: { color: colors.white }
 })

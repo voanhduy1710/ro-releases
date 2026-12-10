@@ -60,7 +60,7 @@ function NavItem({ item, active, onSelect }: { item: TabBarItem; active: boolean
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', backgroundColor: colors.panel, borderTopWidth: 1, borderTopColor: colors.tabBar.flatLine },
-  item: { flex: 1, minHeight: minTouch, alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
+  item: { flex: 1, minHeight: minTouch, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   marker: { position: 'absolute', top: 0, left: '24%', right: '24%', height: 3, backgroundColor: colors.accent, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 },
   badge: { position: 'absolute', top: -spacing.sm, right: -spacing.lg }
 })

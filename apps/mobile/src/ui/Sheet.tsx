@@ -1,9 +1,10 @@
-import { useEffect, useRef, type ReactNode } from 'react'
-import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useVisualPreferences } from './preferences.ts'
 import { useFocusRing } from './Scroller.tsx'
 import { Text } from './Text.tsx'
+import { ModalToastHost, useToastLayer } from './toast-store.ts'
 import { colors, motion, radius, spacing } from './theme.ts'
 
 interface Props {
@@ -23,28 +24,27 @@ export function Sheet({ visible, title, onRequestClose, children, footer, height
   const insets = useSafeAreaInsets()
   const window = useWindowDimensions()
   const slide = useRef(new Animated.Value(window.height)).current
+  // Read at the opening only: a window resize while open must not slide the panel in again.
+  const windowHeight = useRef(window.height)
+  windowHeight.current = window.height
   const focus = useFocusRing()
+  const toastLayer = useToastLayer(visible)
 
-  useEffect(() => {
+  // Before paint, so a reopened sheet never shows one frame at its old resting place before sliding.
+  useLayoutEffect(() => {
     if (!visible || reduceAnimations) return
-    slide.setValue(window.height)
+    slide.setValue(windowHeight.current)
     const run = Animated.timing(slide, { toValue: 0, duration: motion.sheetMs, useNativeDriver: false })
     run.start()
     return () => run.stop()
-  }, [visible, reduceAnimations, slide, window.height])
-
-  useEffect(() => {
-    if (!visible || Platform.OS !== 'web') return
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onRequestClose() }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [visible, onRequestClose])
+  }, [visible, reduceAnimations, slide])
 
   if (!visible) return null
   const maxHeight = window.height * (height === 'full' ? 0.92 : 0.85)
   return (
-    // On web Escape is handled above; passing the handler here too would close twice (Modal listens on keyup).
-    <Modal transparent animationType="none" visible onRequestClose={Platform.OS === 'web' ? noop : onRequestClose}>
+    // With no animation RN Web's Modal is active at once and on Escape (keyup) closes only the topmost modal, so a
+    // confirm Popup over this sheet closes alone.
+    <Modal transparent animationType="none" visible onRequestClose={onRequestClose}>
       <View style={styles.root}>
         <Pressable testID={testID ? `${testID}-scrim` : undefined} accessibilityLabel="Close" style={styles.scrim} onPress={onRequestClose} />
         <Animated.View
@@ -56,7 +56,7 @@ export function Sheet({ visible, title, onRequestClose, children, footer, height
         >
           <View style={styles.grab} />
           <View style={styles.titleRow}>
-            <Text kind="title" numberOfLines={1} style={styles.title}>{title}</Text>
+            <Text kind="title" accessibilityRole="header" numberOfLines={1} style={styles.title}>{title}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onRequestClose} style={styles.close}>
               <Text kind="title">×</Text>
             </Pressable>
@@ -66,12 +66,11 @@ export function Sheet({ visible, title, onRequestClose, children, footer, height
           </ScrollView>
           {footer ? <View style={[styles.footer, { paddingBottom: spacing.lg + insets.bottom }]}>{footer}</View> : <View style={{ height: insets.bottom }} />}
         </Animated.View>
+        <ModalToastHost layer={toastLayer} />
       </View>
     </Modal>
   )
 }
-
-function noop() {}
 
 const styles = StyleSheet.create({
   root: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },

@@ -47,15 +47,17 @@ describe('design tokens', () => {
 
 describe('colour literals', () => {
   const here = dirname(fileURLToPath(import.meta.url))
-  const roots = [here, join(here, '..', 'screens')]
+  const appDir = join(here, '..', '..', 'app')
+  const roots = [here, join(here, '..', 'screens'), appDir]
   const walk = (dir: string): string[] =>
     readdirSync(dir).flatMap((name) => {
       const path = join(dir, name)
+      if (path === join(appDir, 'debug')) return []
       if (statSync(path).isDirectory()) return walk(path)
       return path.endsWith('.tsx') && !/\.test\.tsx$/.test(name) ? [path] : []
     })
 
-  it('leaves no hex or rgba literal in ui and screens .tsx files', () => {
+  it('leaves no hex or rgba literal in ui, screens and app .tsx files (except app/debug)', () => {
     const offenders: string[] = []
     for (const file of roots.flatMap(walk)) {
       readFileSync(file, 'utf8').split('\n').forEach((line, i) => {

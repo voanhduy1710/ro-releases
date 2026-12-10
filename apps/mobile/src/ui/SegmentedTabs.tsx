@@ -50,7 +50,7 @@ export function SegmentedTabs({ items, activeKey, onSelect, variant = 'underline
               onPress={() => onSelect(item.key)}
               style={[styles.segmentItem, index > 0 && styles.segmentDivider, active && styles.segmentActive]}
             >
-              <Text kind="label" tone={active ? 'onDark' : 'normal'} numberOfLines={1}>{item.label}</Text>
+              <Text kind="label" style={active ? styles.segmentActiveText : null} numberOfLines={1}>{item.label}</Text>
               <Badge count={item.badge} />
             </Pressable>
           )
@@ -120,5 +120,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md
   },
   segmentDivider: { borderLeftWidth: 1, borderLeftColor: colors.line },
-  segmentActive: { backgroundColor: colors.chipSelected }
+  segmentActive: { backgroundColor: colors.chipSelected },
+  segmentActiveText: { color: colors.white }
 })

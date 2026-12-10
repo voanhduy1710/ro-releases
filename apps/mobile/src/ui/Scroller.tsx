@@ -29,7 +29,8 @@ export function useFocusRing() {
   return {
     style: shown ? ring : noOutline,
     props: {
-      onFocus: (event: NativeSyntheticEvent<unknown>) => setShown(focusVisible(event.target)),
+      // Focus on a control inside the box bubbles here too; only the box itself taking focus shows the ring.
+      onFocus: (event: NativeSyntheticEvent<unknown>) => setShown(event.target === event.currentTarget && focusVisible(event.target)),
       onBlur: () => setShown(false)
     }
   }

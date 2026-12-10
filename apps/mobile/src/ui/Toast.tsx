@@ -1,27 +1,30 @@
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { Animated, Pressable, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from './Text.tsx'
 import { useVisualPreferences } from './preferences.ts'
-import { hideToast, useToast } from './toast-store.ts'
+import { hideToast, setModalToastHost, useToast, useTopToastLayer } from './toast-store.ts'
 import { colors, minTouch, motion, radius, spacing } from './theme.ts'
 
 const TAB_BAR_HEIGHT = 64
 const accent = { info: colors.link, good: colors.good, bad: colors.bad } as const
 
-/** The short message above the tab bar: newest replaces older, tap hides, never blocks taps elsewhere. */
-export function ToastHost() {
+/** The short message above the tab bar: newest replaces older, tap hides, never blocks taps elsewhere. The root host
+ *  has no `layer`; a Sheet or Popup passes the id from `useToastLayer`, and only the topmost open host draws. */
+export function ToastHost({ layer }: { layer?: number } = {}) {
   const toast = useToast()
+  const top = useTopToastLayer()
   const insets = useSafeAreaInsets()
   const { reduceAnimations } = useVisualPreferences()
   const opacity = useRef(new Animated.Value(1)).current
   const id = toast?.id
-  useEffect(() => {
+  // Before paint, so a new toast never shows one frame at full opacity before its fade starts.
+  useLayoutEffect(() => {
     if (id === undefined || reduceAnimations) { opacity.setValue(1); return }
     opacity.setValue(0)
     Animated.timing(opacity, { toValue: 1, duration: motion.fadeMs, useNativeDriver: false }).start()
   }, [id, reduceAnimations, opacity])
-  if (!toast) return null
+  if (!toast || top !== layer) return null
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: TAB_BAR_HEIGHT + insets.bottom + spacing.md }]}>
       <Animated.View style={[styles.toast, { opacity }]}>
@@ -33,6 +36,8 @@ export function ToastHost() {
     </View>
   )
 }
+
+setModalToastHost(ToastHost)
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: spacing.xl, right: spacing.xl, alignItems: 'center' },

@@ -153,7 +153,7 @@ export function FlatKitSection() {
       <Card title="Sheet" testID="kit-sheet-card">
         <Button testID="kit-sheet-open" label="Open sheet" onPress={() => setSheetOpen(true)} />
         <Sheet testID="kit-sheet" visible={sheetOpen} title="Pick a map" onRequestClose={() => setSheetOpen(false)}
-          footer={<Button label="Done" selected onPress={() => setSheetOpen(false)} />}>
+          footer={<Button label="Done" primary onPress={() => setSheetOpen(false)} />}>
           {Array.from({ length: 8 }, (_, i) => <Text key={i} kind="body">Map choice {i + 1}</Text>)}
         </Sheet>
       </Card>

@@ -28,12 +28,16 @@ describe('Badge', () => {
 })
 
 describe('Chip', () => {
-  it('is a button that reports selected and disabled', () => {
+  it('is a toggle button that reports pressed and disabled', () => {
     render(<Chip label="Sword" selected disabled testID="c" />)
     const el = screen.getByTestId('c')
     expect(el.getAttribute('role')).toBe('button')
-    expect(el.getAttribute('aria-selected')).toBe('true')
+    expect(el.getAttribute('aria-pressed')).toBe('true')
+    expect(el.hasAttribute('aria-selected')).toBe(false)
     expect(el.getAttribute('aria-disabled')).toBe('true')
+    cleanup()
+    render(<Chip label="Axe" testID="c" />)
+    expect(screen.getByTestId('c').getAttribute('aria-pressed')).toBe('false')
   })
   it('shows tag text and badge', () => {
     render(<Chip label="Map" tag={{ text: 'Locked', tone: 'warn' }} badge={3} />)
