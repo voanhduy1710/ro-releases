@@ -23,11 +23,10 @@ import { PieceDetail } from './PieceDetail.tsx'
 import { SellLootButton } from './SellLootButton.tsx'
 import { SellManyBar, SellManyTools } from './SellManyBar.tsx'
 import { ROW_HEIGHT, StorageRowItem } from './StorageRowItem.tsx'
-import { FILTERS, jobGoalSignature, jobNeeds, needText, matchesFilter, presenceOf, priceLevels, queryOf, recentItemIds, rowByKey, rowsOf, shopRows, stackRows, wornPieceIds, type StorageFilter, type StorageRow, type StorageSort } from './storage-rows.ts'
+import { FILTERS, jobGoalSignature, jobNeeds, needText, matchesFilter, presenceOf, priceLevels, queryOf, recentItemIds, jobKeep, refineOres, rowByKey, rowsOf, shopRows, stackRows, zeny as zenyText, wornPieceIds, type StorageFilter, type StorageRow, type StorageSort } from './storage-rows.ts'
 import { useThrottled } from './throttle.ts'
 
 const data = getGameData()
-const zenyText = (amount: number): string => `${amount.toLocaleString('en-US')}z`
 const pages = [
   { key: 'items', label: 'Items' },
   { key: 'shop', label: 'Shop' }
@@ -203,7 +202,10 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
   const needs = useMemo(() => jobNeeds(gameStore.getState().state, data), [goals, storage, worn])
   // "Sell loot" follows the same throttled storage, prices and job needs; nothing is worked out while it is not shown.
   const showLoot = focused && page === 'items' && !sellingMany
-  const loot = useMemo(() => (showLoot ? lootPlan(stackRows(gameStore.getState().state, data), needs) : NO_LOOT), [showLoot, storage, pricing, needs])
+  // What every character's next job changes ask for: it changes with a job or a job change, which the signature follows.
+  const keep = useMemo(() => jobKeep(gameStore.getState().state, data), [goals])
+  const replanLoot = useCallback(() => lootPlan(stackRows(gameStore.getState().state, data), keep, refineOres(data)), [keep])
+  const loot = useMemo(() => (showLoot ? replanLoot() : NO_LOOT), [showLoot, storage, pricing, replanLoot])
   const lines: Line[] = useMemo(
     () => {
       const needOf = (itemId: number): string | undefined => {
@@ -356,7 +358,7 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
       {filter === 'premium' ? <Text kind="small" tone="muted">Premium items you own. Special farming is planned by the owner.</Text> : null}
       {page === 'items' && !sellingMany ? (
         <View style={{ marginBottom: spacing.md }}>
-          <SellLootButton plan={loot} />
+          <SellLootButton plan={loot} replan={replanLoot} />
         </View>
       ) : null}
       {sellingMany && page === 'items' ? (

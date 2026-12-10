@@ -6,7 +6,7 @@ import { getGameData } from '../../data/game-data.ts'
 import { buyCommand, effectLine, parseAmount, sellCommand } from './item-facts.ts'
 import { queryStorage } from '@ro-idle/game-core'
 import { gameDataFiles } from '@ro-idle/game-data/bundle'
-import { allRows, filterOf, itemFilter, matchesFilter, FILTERS, INVENTORY_FILTERS, nextSort, presenceOf, priceLevels, queryOf, recentItemIds, jobNeeds, needText, rowByKey, rowsOf, shopRows, storageRows } from './storage-rows.ts'
+import { allRows, filterOf, itemFilter, matchesFilter, FILTERS, INVENTORY_FILTERS, nextSort, presenceOf, priceLevels, queryOf, recentItemIds, jobKeep, jobNeeds, needText, rowByKey, rowsOf, shopRows, storageRows } from './storage-rows.ts'
 
 const data = getGameData()
 const JELLOPY = 909
@@ -256,5 +256,32 @@ describe('jobNeeds', () => {
     const needs = jobNeeds(withGoals({ c1: 'Swordman', c2: 'Mage' }, {}), data)
     expect(needs.get(JELLOPY)).toEqual({ job: '2 jobs', count: 2, missing: 20 })
     expect(needText({ job: '2 jobs', count: 2, missing: 35 })).toBe('2 jobs need 35')
+  })
+})
+
+describe('jobKeep (Task 5.3 fix 1)', () => {
+  const start = applyCommand(createNewGame(1), data, { kind: 'createCharacter', name: 'Aldric', gender: 'Male', hair: { style: 1, color: 0 } }).state
+  const JELLOPY = 909
+  const FLUFF = 914
+  const BARREN_TRUNK = 1068
+  function withJobs(jobs: Record<string, { job: string; jobGoal?: string | null }>, stacks: Record<number, number> = {}): GameState {
+    const base = start.characters.c1!
+    const characters = Object.fromEntries(Object.entries(jobs).map(([id, extra]) => [id, { ...base, id, jobGoal: null, ...extra }]))
+    return { ...start, characters, account: { ...start.account, storage: { ...start.account.storage, stacks } } }
+  }
+  it('keeps a requirement that is already met (Novice: Swordman and Acolyte ask 20 Jellopy / Fluff)', () => {
+    const keep = jobKeep(withJobs({ c1: { job: 'Novice', jobGoal: 'Swordman' } }, { [JELLOPY]: 150, [FLUFF]: 20 }), data)
+    expect(keep.get(JELLOPY)).toBe(20)
+    expect(keep.get(FLUFF)).toBe(20)
+  })
+  it('protects the next jobs of a character with no goal', () => {
+    const keep = jobKeep(withJobs({ c1: { job: 'Novice' } }), data)
+    expect(keep.get(BARREN_TRUNK)).toBe(13)
+    expect(keep.get(JELLOPY)).toBe(20)
+  })
+  it('keeps the largest amount any character asks for', () => {
+    expect(jobKeep(withJobs({ c1: { job: 'Archer' } }), data).get(JELLOPY)).toBe(3)
+    expect(jobKeep(withJobs({ c1: { job: 'Archer' }, c2: { job: 'Novice' } }), data).get(JELLOPY)).toBe(20)
+    expect(jobKeep(withJobs({ c1: { job: 'Novice' }, c2: { job: 'Archer' } }), data).get(JELLOPY)).toBe(20)
   })
 })

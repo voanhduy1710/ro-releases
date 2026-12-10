@@ -1,5 +1,5 @@
 import type { Command } from '@ro-idle/game-core'
-import { needText, type JobNeed, type StorageRow } from './storage-rows.ts'
+import { needText, zeny, type JobNeed, type StorageRow } from './storage-rows.ts'
 
 /**
  * Selling many things at once from the Storage tab (owner 2026-12-01): pick rows, or pick everything the filter and
@@ -60,15 +60,24 @@ export function sellManyCommand(plan: SellPlan, refinedOrCarded: boolean): Comma
 /** Gear types: never loot, even as a stack row. */
 const GEAR_TYPES: ReadonlySet<string> = new Set(['Weapon', 'Armor', 'ShadowGear'])
 
+/** What a sale says when the items or prices moved after the confirm opened: nothing is sold. */
+export const CHANGED_TEXT = 'The items or prices changed. Review and confirm again.'
+
 /**
- * The one-tap "Sell loot" (Task 5.3, Review Focus 4): every misc stack an NPC buys, never a card, a piece or type of
- * equipment, a refined or carded piece, or an item some character's job goal still needs (`needs`, from `jobNeeds`).
+ * The one-tap "Sell loot" (Task 5.3, Review Focus 4): misc stacks an NPC buys. Pieces of gear (so every refined or
+ * carded one) are never loot, nor gear-typed or card stacks, nor refine ores (`ores`, from `refineOres`). Of an item a
+ * next job change asks for (`keep`, from `jobKeep`), only the amount above that is sold.
  */
-export function lootPlan(rows: readonly StorageRow[], needs: ReadonlyMap<number, unknown>): SellPlan {
-  const loot = rows.filter((row) =>
-    row.pieceId === undefined && row.filter === 'etc' && row.type !== 'Card' && !GEAR_TYPES.has(row.type)
-    && !isSpecial(row) && sellBlock(row, false) === null && !needs.has(row.itemId))
-  return sellPlan(loot, new Set(loot.map((row) => row.key)), false)
+export function lootPlan(rows: readonly StorageRow[], keep: ReadonlyMap<number, number>, ores: ReadonlySet<number>): SellPlan {
+  const quantities: Record<string, number> = {}
+  const loot = rows.filter((row) => {
+    if (row.pieceId !== undefined || row.filter !== 'etc' || row.type === 'Card' || GEAR_TYPES.has(row.type)) return false
+    if (ores.has(row.itemId) || sellBlock(row, false) !== null) return false
+    const excess = row.amount - (keep.get(row.itemId) ?? 0)
+    quantities[row.key] = excess
+    return excess > 0
+  })
+  return sellPlan(loot, new Set(loot.map((row) => row.key)), false, quantities)
 }
 
 /** The confirm's warning when a manual sale takes items a job goal still needs; null when it takes none. */
@@ -95,7 +104,7 @@ export function pickKeys(rows: readonly StorageRow[], maxEach: number | null, re
 
 /** "Up to … z each": empty is no limit; otherwise a whole number of 0 or more, else undefined (not acceptable). */
 export function parseMaxEach(text: string): number | null | undefined {
-  const trimmed = text.trim().replace(/[,z]/g, '')
+  const trimmed = text.replace(/[,z\s]/g, '')
   if (trimmed === '') return null
   return /^\d{1,12}$/.test(trimmed) ? Number(trimmed) : undefined
 }
@@ -107,7 +116,7 @@ export function planText(plan: SellPlan): string {
   const parts: string[] = []
   if (plan.stacks.length > 0) parts.push(count(plan.stacks.length, 'stack', 'stacks'))
   if (plan.pieceIds.length > 0) parts.push(count(plan.pieceIds.length, 'piece of gear', 'pieces of gear'))
-  const head = `Sell ${parts.join(' and ')} (${count(plan.items, 'item', 'items')}) for ${plan.zeny.toLocaleString('en-US')}z?`
+  const head = `Sell ${parts.join(' and ')} (${count(plan.items, 'item', 'items')}) for ${zeny(plan.zeny)}?`
   const left: string[] = []
   if (plan.skipped.worn > 0) left.push(`${plan.skipped.worn} worn`)
   if (plan.skipped.special > 0) left.push(`${plan.skipped.special} refined or carded`)

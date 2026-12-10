@@ -9,10 +9,9 @@ import { Popup } from '../../ui/Popup.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { AmountField } from './AmountField.tsx'
 import { buyCommand, effectLine, itemFacts, parseAmount, sellCommand } from './item-facts.ts'
-import type { StorageRow } from './storage-rows.ts'
+import { zeny, type StorageRow } from './storage-rows.ts'
 
 const data = getGameData()
-const zeny = (amount: number): string => `${amount.toLocaleString('en-US')}z`
 
 interface Props {
   itemId: number

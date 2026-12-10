@@ -1,5 +1,6 @@
 import {
   jobChangeRows,
+  ROUGH_ORE,
   priceToBuy,
   priceToSell,
   itemsOnSale,
@@ -101,8 +102,9 @@ function withSlots(item: Item): string {
   return item.slots > 0 ? `${item.name} [${item.slots}]` : item.name
 }
 
-function zeny(amount: number): string {
-  return `${amount.toLocaleString('en-US')}z`
+/** Money as every Storage screen and sale writes it: "1,240 z". */
+export function zeny(amount: number): string {
+  return `${amount.toLocaleString('en-US')} z`
 }
 
 /** The ids of every piece some character wears, in order. The screen watches this as one string to know when to redo the rows. */
@@ -385,4 +387,34 @@ export function jobGoalSignature(state: GameState): string {
   return Object.values(state.characters)
     .map((character) => `${character.id}:${character.job}:${character.jobGoal ?? ''}:${(character.jobChange ?? null) === null ? 0 : 1}`)
     .join('|')
+}
+
+/**
+ * What Sell loot keeps, per item id (Task 5.3 fix 1): the largest amount any character's next job change asks for,
+ * whatever its goal and whether it is met already. Read from `jobChangeRows` (every job each character can change to
+ * next), so the rules stay in game-core. Selling cannot be undone, so only the excess above this is loot.
+ */
+export function jobKeep(state: GameState, data: GameData): Map<number, number> {
+  const keep = new Map<number, number>()
+  for (const character of Object.values(state.characters)) {
+    for (const { row } of jobChangeRows(character, data)) {
+      for (const need of row.items) keep.set(need.itemId, Math.max(keep.get(need.itemId) ?? 0, need.amount))
+    }
+  }
+  return keep
+}
+
+const oresOf = new WeakMap<GameData, ReadonlySet<number>>()
+
+/** Every refine material in the refine tables (Phracon, Emveretarcon, Oridecon, Elunium, enriched ores) and the rough ores they are made from. */
+export function refineOres(data: GameData): ReadonlySet<number> {
+  let ores = oresOf.get(data)
+  if (ores === undefined) {
+    const ids = new Set<number>()
+    for (const table of data.refine) for (const step of table.steps) for (const cost of step.costs) ids.add(cost.materialItemId)
+    for (const [ore, rough] of Object.entries(ROUGH_ORE)) ids.add(Number(ore)).add(rough)
+    ores = ids
+    oresOf.set(data, ores)
+  }
+  return ores
 }

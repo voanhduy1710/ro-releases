@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { jobWarning, lootPlan, parseMaxEach, pickKeys, plainPiecesOf, planText, sellManyCommand, sellPlan } from './bulk-sell.ts'
-import type { StorageRow } from './storage-rows.ts'
+import { getGameData } from '../../data/game-data.ts'
+import { refineOres, type StorageRow } from './storage-rows.ts'
+
+const data = getGameData()
+const NO_ORES: ReadonlySet<number> = new Set()
 
 const row = (over: Partial<StorageRow> & { key: string }): StorageRow => ({
   itemId: 909,
@@ -46,7 +50,7 @@ describe('bulk sell plan', () => {
     expect(plan.items).toBe(172)
     expect(plan.zeny).toBe(150 * 3 + 20 * 4 + 10 + 25)
     expect(plan.skipped).toEqual({ worn: 1, special: 2, notBought: 1 })
-    expect(planText(plan)).toBe('Sell 3 stacks and 1 piece of gear (172 items) for 565z? Kept: 1 worn, 2 refined or carded, 1 no NPC buys.')
+    expect(planText(plan)).toBe('Sell 3 stacks and 1 piece of gear (172 items) for 565 z? Kept: 1 worn, 2 refined or carded, 1 no NPC buys.')
   })
 
   it('with the tick the refined and carded pieces go too, never the worn one', () => {
@@ -73,6 +77,7 @@ describe('bulk sell plan', () => {
   it('reads the price box', () => {
     expect(parseMaxEach('')).toBeNull()
     expect(parseMaxEach(' 1,000z ')).toBe(1000)
+    expect(parseMaxEach('1,240 z')).toBe(1240)
     expect(parseMaxEach('0')).toBe(0)
     expect(parseMaxEach('-5')).toBeUndefined()
     expect(parseMaxEach('ten')).toBeUndefined()
@@ -100,7 +105,7 @@ describe('Sell loot (Review Focus 4)', () => {
   const loot = [jellopy, fluff, realCard, card, knife, refined, carded, worn, unsold, potion, trunk, tameItem]
 
   it('sells only plain misc stacks that an NPC buys', () => {
-    const plan = lootPlan(loot, new Map())
+    const plan = lootPlan(loot, new Map(), NO_ORES)
     expect(plan.stacks).toEqual([{ itemId: 909, amount: 150 }, { itemId: 914, amount: 20 }, { itemId: 1068, amount: 6 }])
     expect(plan.pieceIds).toEqual([])
     expect(plan.items).toBe(176)
@@ -108,23 +113,35 @@ describe('Sell loot (Review Focus 4)', () => {
     expect(sellManyCommand(plan, false)).toEqual({ kind: 'sellMany', stacks: plan.stacks, pieceIds: [] })
   })
   it('never sells cards', () => {
-    const plan = lootPlan([realCard, card], new Map())
+    const plan = lootPlan([realCard, card], new Map(), NO_ORES)
     expect(plan.stacks).toEqual([])
     expect(plan.items).toBe(0)
   })
   it('never sells equipment, plain, worn, refined or carded', () => {
-    const plan = lootPlan([knife, refined, carded, worn], new Map())
+    const plan = lootPlan([knife, refined, carded, worn], new Map(), NO_ORES)
     expect(plan.pieceIds).toEqual([])
     expect(plan.items).toBe(0)
     // Even a gear stack row (no piece id) stays.
-    expect(lootPlan([row({ key: 's:1201', itemId: 1201, type: 'Weapon', filter: 'etc', amount: 2 })], new Map()).items).toBe(0)
+    expect(lootPlan([row({ key: 's:1201', itemId: 1201, type: 'Weapon', filter: 'etc', amount: 2 })], new Map(), NO_ORES).items).toBe(0)
   })
-  it('never sells an item a job goal still needs', () => {
-    const plan = lootPlan(loot, new Map([[1068, { job: 'Archer', count: 1, missing: 7 }], [909, { job: 'Swordman', count: 1, missing: 20 }]]))
-    expect(plan.stacks).toEqual([{ itemId: 914, amount: 20 }])
+  it('keeps what a next job change asks for and sells only the excess', () => {
+    // A met requirement (150 held, 20 asked) still keeps its 20; a stack at or under its keep amount stays whole.
+    const plan = lootPlan(loot, new Map([[909, 20], [1068, 13]]), NO_ORES)
+    expect(plan.stacks).toEqual([{ itemId: 909, amount: 130 }, { itemId: 914, amount: 20 }])
+    expect(plan.items).toBe(150)
+    expect(plan.zeny).toBe(130 * 3 + 20 * 4)
+    expect(lootPlan([jellopy], new Map([[909, 150]]), NO_ORES).items).toBe(0)
+  })
+  it('never sells refine ores (from the refine data)', () => {
+    const oridecon = row({ key: 's:984', itemId: 984, name: 'Oridecon', baseName: 'Oridecon', amount: 4, sellEach: 550 })
+    const rough = row({ key: 's:756', itemId: 756, name: 'Rough Oridecon', baseName: 'Rough Oridecon', amount: 9, sellEach: 275 })
+    const ores = refineOres(data)
+    for (const id of [984, 985, 756, 757, 1010, 1011]) expect(ores.has(id)).toBe(true)
+    expect(ores.has(909)).toBe(false)
+    expect(lootPlan([oridecon, rough, fluff], new Map(), ores).stacks).toEqual([{ itemId: 914, amount: 20 }])
   })
   it('nothing to sell: an empty plan and no command', () => {
-    const plan = lootPlan([realCard, knife, potion, unsold, worn], new Map())
+    const plan = lootPlan([realCard, knife, potion, unsold, worn], new Map(), NO_ORES)
     expect(plan.items).toBe(0)
     expect(sellManyCommand(plan, false)).toBeNull()
   })

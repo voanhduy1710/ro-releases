@@ -9,11 +9,10 @@ import { Text } from '../../ui/Text.tsx'
 import { TextField } from '../../ui/TextField.tsx'
 import { showToast } from '../../ui/toast-store.ts'
 import { colors, spacing } from '../../ui/theme.ts'
-import { jobWarning, parseMaxEach, pickKeys, planText, sellManyCommand, sellPlan } from './bulk-sell.ts'
-import { rowByKey, rowsOf, type JobNeed, type StorageRow } from './storage-rows.ts'
+import { CHANGED_TEXT, jobWarning, parseMaxEach, pickKeys, planText, sellManyCommand, sellPlan } from './bulk-sell.ts'
+import { rowByKey, rowsOf, zeny, type JobNeed, type StorageRow } from './storage-rows.ts'
 
 const data = getGameData()
-const zeny = (amount: number): string => `${amount.toLocaleString('en-US')} z`
 const items = (n: number): string => `${n.toLocaleString('en-US')} ${n === 1 ? 'item' : 'items'}`
 
 /** The selection bar's height (Task 5.3): one row under the list, above the tab bar. */
@@ -111,7 +110,7 @@ export function SellManyBar({ selected, onSelected, refinedOrCarded, quantities 
       const nowTotal = confirmed.command.stacks.reduce((sum, stack) => sum + (rowByKey(current, data, `s:${stack.itemId}`)?.sellEach ?? 0) * stack.amount, 0)
         + confirmed.command.pieceIds.reduce((sum, id) => sum + (rowByKey(current, data, `p:${id}`)?.sellEach ?? 0), 0)
       if (nowTotal !== confirmed.zeny) {
-        showToast('The items or prices changed. Review the selection and confirm again.', 'bad')
+        showToast(CHANGED_TEXT, 'bad')
         return
       }
     }
