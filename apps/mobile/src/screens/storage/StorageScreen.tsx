@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FlatList, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { getGameData } from '../../data/game-data.ts'
-import { gameStore, useFeed, useGame } from '../../store/use-game.ts'
+import type { FeedEntry } from '../../store/feed.ts'
+import { gameStore, useGame } from '../../store/use-game.ts'
 import { TitleBar } from '../../ui/TitleBar.tsx'
 import { Popup } from '../../ui/Popup.tsx'
 import { TextField } from '../../ui/TextField.tsx'
@@ -36,6 +37,9 @@ export const STORAGE_PAGE_SIZE = 50
 
 /** While drops come in, the Items list is worked out again at most this often. A filter, sort or search is at once. */
 export const STORAGE_REFRESH_MS = 1_000
+
+/** What a hidden tab reads in place of the feed, so a game event does not re-render it. */
+const EMPTY_FEED: readonly FeedEntry[] = []
 
 /** A row the list draws: from the Items tab or the Shop tab, in the one shape the row component takes. */
 interface Line {
@@ -94,7 +98,14 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
   const [page, setPage] = useState('items')
   // The category the owner picked; until then the screen opens on Recent when something dropped lately, else on All.
   const [chosen, setChosen] = useState<StorageFilter | null>(null)
-  const openingFilter = (): StorageFilter => (inventory ? 'usable' : recentItemIds(gameStore.getState().feed).length > 0 ? 'recent' : 'all')
+  const openingFilter = (): StorageFilter => {
+    if (inventory) return 'usable'
+    const { feed: now, state: current } = gameStore.getState()
+    const { stacks, pieces } = current.account.storage
+    const held = new Set(Object.values(pieces).map((piece) => piece.itemId))
+    // Recent opens only when something it would list is really in the storage (a sold-at-once drop is not).
+    return recentItemIds(now).some((id) => (stacks[id] ?? 0) > 0 || held.has(id)) ? 'recent' : 'all'
+  }
   const [opening, setOpening] = useState<StorageFilter>(openingFilter)
   useEffect(() => {
     if (focused && chosen === null) setOpening(openingFilter())
@@ -103,7 +114,7 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
   // The Shop has no Recent: it reads as All there.
   const picked = chosen ?? opening
   const filter: StorageFilter = page === 'shop' && picked === 'recent' ? 'all' : picked
-  const feedNow = useFeed()
+  const feedNow = useGame((store) => (focused ? store.feed : EMPTY_FEED))
   const feed = useThrottled(feedNow, STORAGE_REFRESH_MS, focused)
   const recentIds = useMemo(() => recentItemIds(feed), [feed])
   const recentKey = filter === 'recent' ? recentIds.join(',') : ''
@@ -306,6 +317,7 @@ export function StorageScreen({ onOpenRoute, focused = true, inventory = false }
         onQuery={setQuery}
         filter={filter}
         onFilter={setChosen}
+        sortDisabled={filter === 'recent'}
         sort={sort}
         onSort={setSort}
         reversed={reversed}

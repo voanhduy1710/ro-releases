@@ -24,6 +24,8 @@ interface Props {
   onFilter: (filter: StorageFilter) => void
   sort: StorageSort
   onSort: (sort: StorageSort) => void
+  /** The sort does not apply (Recent is ordered by drop time). */
+  sortDisabled?: boolean
   reversed: boolean
   onReversed: (reversed: boolean) => void
   /** Opens the auto-sell rules (Items page only). */
@@ -38,7 +40,7 @@ interface Props {
  * Stage 4 Task 8: the bar above the storage list - search (names and card names, waiting 200 ms after typing), the
  * sort and its direction, the type filter, and the way to the auto-sell rules.
  */
-export function FilterBar({ page, inventory = false, onQuery, filter, onFilter, sort, onSort, reversed, onReversed, onAutoSell, autoSellCount, onSellMany, sellingMany = false }: Props) {
+export function FilterBar({ page, inventory = false, onQuery, filter, onFilter, sort, onSort, sortDisabled = false, reversed, onReversed, onAutoSell, autoSellCount, onSellMany, sellingMany = false }: Props) {
   const [text, setText] = useState('')
   const sent = useRef('')
   useEffect(() => {
@@ -57,7 +59,7 @@ export function FilterBar({ page, inventory = false, onQuery, filter, onFilter, 
         </View>
         {page === 'items' ? (
           <>
-            <Button label={`Sort: ${SORTS.find((entry) => entry.key === sort)?.label ?? ''}`} onPress={() => onSort(nextSort(sort))} minWidth={100} testID="storage-sort" />
+            <Button label={`Sort: ${SORTS.find((entry) => entry.key === sort)?.label ?? ''}`} onPress={() => onSort(nextSort(sort))} disabled={sortDisabled} minWidth={100} testID="storage-sort" />
             <Button label={reversed ? '↑' : '↓'} onPress={() => onReversed(!reversed)} minWidth={44} testID="storage-direction" />
           </>
         ) : null}

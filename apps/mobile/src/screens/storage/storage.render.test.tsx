@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { Profiler } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Command } from '@ro-idle/game-core'
@@ -287,6 +288,28 @@ describe('Storage navigation: one row, Recent first', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pets' }))
     expect(screen.getByText('Nothing in Pets yet')).toBeTruthy()
   })
+  it('opens on All when the only recent event is an autoSold item that is not in storage', () => {
+    act(() => runtime.store!.setState({ feed: [{ seq: 1, atMs: 0, event: { kind: 'autoSold', atMs: 0, itemId: 501, amount: 3, zeny: 30 } }] }))
+    render(<StorageScreen />)
+    expect(screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('disables Sort while Recent is on', () => {
+    act(() => runtime.store!.setState({ feed: feedOf(909) }))
+    render(<StorageScreen />)
+    expect(screen.getByTestId('storage-sort').getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'All' }))
+    expect(screen.getByTestId('storage-sort').getAttribute('aria-disabled')).not.toBe('true')
+  })
+
+  it('a hidden Storage tab does not re-render when the feed changes', () => {
+    let commits = 0
+    render(<Profiler id="s" onRender={() => { commits++ }}><StorageScreen focused={false} /></Profiler>)
+    const before = commits
+    act(() => runtime.store!.setState({ feed: feedOf(909) }))
+    act(() => runtime.store!.setState({ feed: feedOf(909, 914) }))
+    expect(commits).toBe(before)
+  })
 })
 
 describe('Job hand-in items (Task 5.2)', () => {
@@ -301,5 +324,5 @@ describe('Job hand-in items (Task 5.2)', () => {
     render(<StorageScreen />)
     expect(screen.queryAllByText(/needs/)).toHaveLength(0)
   })
-})
 
+})
