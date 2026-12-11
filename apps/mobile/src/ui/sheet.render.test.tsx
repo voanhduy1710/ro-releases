@@ -48,6 +48,11 @@ describe('Sheet', () => {
     expect(onRequestClose).toHaveBeenCalledTimes(3)
   })
 
+  it('names Close once: the scrim is not a second Close button', () => {
+    open()
+    expect(screen.getAllByRole('button', { name: 'Close' })).toHaveLength(1)
+  })
+
   it('stops listening for Escape once closed', () => {
     const onRequestClose = vi.fn()
     const { rerender } = render(<Sheet visible title="T" onRequestClose={onRequestClose}><Text>x</Text></Sheet>)

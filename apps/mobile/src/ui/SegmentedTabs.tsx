@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ComponentRef } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { Badge } from './Badge.tsx'
+import { FadeMark } from './motion.tsx'
 import { Text } from './Text.tsx'
 import { colors, minTouch, radius, spacing } from './theme.ts'
 
@@ -50,8 +51,9 @@ export function SegmentedTabs({ items, activeKey, onSelect, variant = 'underline
               accessibilityState={{ selected: active }}
               testID={item.testID}
               onPress={() => onSelect(item.key)}
-              style={[styles.segmentItem, index > 0 && styles.segmentDivider, active && styles.segmentActive]}
+              style={[styles.segmentItem, index > 0 && styles.segmentDivider]}
             >
+              <FadeMark on={active} style={styles.segmentFill} />
               <Text kind="label" style={active ? styles.segmentActiveText : null} numberOfLines={1}>{item.label}</Text>
               <Badge count={item.badge} tone={item.badgeTone} />
             </Pressable>
@@ -78,10 +80,11 @@ export function SegmentedTabs({ items, activeKey, onSelect, variant = 'underline
                 places.current.set(item.key, event.nativeEvent.layout.x)
                 if (active) bringIntoView(item.key)
               }}
-              style={[styles.tab, { borderBottomColor: active ? colors.accent : 'transparent' }]}
+              style={styles.tab}
             >
               <Text kind="label" tone={active ? 'normal' : 'muted'} style={styles.tabText} numberOfLines={1}>{item.label}</Text>
               <Badge count={item.badge} tone={item.badgeTone} />
+              <FadeMark on={active} style={styles.underline} />
             </Pressable>
           )
         })}
@@ -100,9 +103,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    borderBottomWidth: 3
+    paddingHorizontal: spacing.lg
   },
+  underline: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, backgroundColor: colors.accent },
   tabText: { fontWeight: '700' },
   segment: {
     flexDirection: 'row',
@@ -122,6 +125,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md
   },
   segmentDivider: { borderLeftWidth: 1, borderLeftColor: colors.line },
-  segmentActive: { backgroundColor: colors.chipSelected },
+  segmentFill: { ...StyleSheet.absoluteFill, backgroundColor: colors.chipSelected },
   segmentActiveText: { color: colors.white }
 })

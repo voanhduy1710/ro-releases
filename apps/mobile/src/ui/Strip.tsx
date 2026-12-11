@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native'
 import { isDevBuild } from '../platform/build-kind.ts'
 import { Button } from './Button.tsx'
+import { SlideOnChange } from './motion.tsx'
 import { Text } from './Text.tsx'
 import { colors, minTouch, radius, spacing } from './theme.ts'
 
@@ -31,8 +32,11 @@ export function Strip({ tone, text, detail, actions: given = [], onPress, testID
   const actions = given.slice(0, 2)
   const body = (
     <View style={styles.textBox}>
-      <Text kind="label" numberOfLines={1}>{text}</Text>
-      {detail ? <Text kind="small" tone="muted" numberOfLines={1}>{detail}</Text> : null}
+      <SlideOnChange token={`${text}
+${detail ?? ''}`}>
+        <Text kind="label" numberOfLines={1}>{text}</Text>
+        {detail ? <Text kind="small" tone="muted" numberOfLines={1}>{detail}</Text> : null}
+      </SlideOnChange>
     </View>
   )
   return (

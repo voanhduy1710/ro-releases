@@ -15,11 +15,11 @@ function clearTimer(): void {
   timer = undefined
 }
 
-/** Shows one short message; a newer one replaces the older and restarts the hide timer. */
+/** Shows one short message; a newer one replaces the older and restarts the hide timer. A bad (refusal) toast stays longer. */
 export function showToast(text: string, tone: ToastTone = 'info'): void {
   clearTimer()
   toastStore.setState({ current: { id: nextId++, text, tone } })
-  timer = setTimeout(hideToast, motion.toastMs)
+  timer = setTimeout(hideToast, tone === 'bad' ? motion.toastBadMs : motion.toastMs)
 }
 
 export function hideToast(): void {

@@ -2,7 +2,10 @@ import { defineConfig } from 'vitest/config'
 import { fileURLToPath } from 'node:url'
 
 export default defineConfig({
-  resolve: { alias: [{ find: /^react-native$/, replacement: fileURLToPath(new URL('./apps/mobile/node_modules/react-native-web/dist/index.js', import.meta.url)) }] },
+  resolve: { alias: [
+    // Tests resolve the web build of the device storage (as the bundler does for the browser), not the expo-file-system one.
+    { find: /^(.*\/save\/device-storage)$/, replacement: '$1.web.ts' },
+    { find: /^react-native$/, replacement: fileURLToPath(new URL('./apps/mobile/node_modules/react-native-web/dist/index.js', import.meta.url)) }] },
   esbuild: { jsx: 'automatic' },
   test: {
     include: [

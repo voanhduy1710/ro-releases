@@ -20,9 +20,9 @@ describe('toast store', () => {
   it('newest replaces older and restarts the timer', () => {
     showToast('one')
     vi.advanceTimersByTime(2000)
-    showToast('two', 'bad')
+    showToast('two', 'info')
     const cur = toastStore.getState().current!
-    expect(cur).toMatchObject({ text: 'two', tone: 'bad' })
+    expect(cur).toMatchObject({ text: 'two', tone: 'info' })
     vi.advanceTimersByTime(2000)
     expect(toastStore.getState().current?.text).toBe('two')
     vi.advanceTimersByTime(500)

@@ -32,7 +32,7 @@ describe('design tokens', () => {
     expect(spacing.xxl).toBe(24)
     expect(spacing).toMatchObject({ sm: 4, md: 8, lg: 12, xl: 16 })
     expect(radius).toEqual({ card: 4, chip: 14, sheet: 10 })
-    expect(motion).toEqual({ sheetMs: 150, fadeMs: 100, toastMs: 2500 })
+    expect(motion).toEqual({ sheetMs: 150, fadeMs: 100, toastMs: 2500, toastBadMs: 4500 })
   })
 
   it('has the shared surface colours', () => {

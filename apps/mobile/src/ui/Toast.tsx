@@ -7,7 +7,7 @@ import { hideToast, setModalToastHost, useToast, useTopToastLayer } from './toas
 import { colors, minTouch, motion, radius, spacing } from './theme.ts'
 
 const TAB_BAR_HEIGHT = 64
-const accent = { info: colors.link, good: colors.good, bad: colors.bad } as const
+const accent = { info: colors.accent, good: colors.good, bad: colors.bad } as const
 
 /** The short message above the tab bar: newest replaces older, tap hides, never blocks taps elsewhere. The root host
  *  has no `layer`; a Sheet or Popup passes the id from `useToastLayer`, and only the topmost open host draws. */
@@ -28,7 +28,7 @@ export function ToastHost({ layer }: { layer?: number } = {}) {
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: TAB_BAR_HEIGHT + insets.bottom + spacing.md }]}>
       <Animated.View style={[styles.toast, { opacity }]}>
-        <Pressable testID="toast" accessibilityRole="alert" accessibilityLiveRegion="polite" aria-live="polite" onPress={hideToast} style={styles.press}>
+        <Pressable testID="toast" role="status" accessibilityLiveRegion="polite" aria-live="polite" onPress={hideToast} style={styles.press}>
           <View style={[styles.bar, { backgroundColor: accent[toast.tone] }]} />
           <View style={styles.text}><Text kind="label" tone="onDark">{toast.text}</Text></View>
         </Pressable>

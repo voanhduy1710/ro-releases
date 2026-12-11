@@ -123,7 +123,7 @@ export const spacing = { xs: 2, sm: 4, md: 8, lg: 12, xl: 16, xxl: 24 } as const
 
 export const radius = { card: 4, chip: 14, sheet: 10 } as const
 
-export const motion = { sheetMs: 150, fadeMs: 100, toastMs: 2500 } as const
+export const motion = { sheetMs: 150, fadeMs: 100, toastMs: 2500, toastBadMs: 4500 } as const
 
 /** Smallest height of anything the thumb must hit. */
 export const minTouch = 44

@@ -46,7 +46,7 @@ export function Sheet({ visible, title, onRequestClose, children, footer, height
     // confirm Popup over this sheet closes alone.
     <Modal transparent animationType="none" visible onRequestClose={onRequestClose}>
       <View style={styles.root}>
-        <Pressable testID={testID ? `${testID}-scrim` : undefined} accessibilityLabel="Close" style={styles.scrim} onPress={onRequestClose} />
+        <Pressable testID={testID ? `${testID}-scrim` : undefined} accessible={false} importantForAccessibility="no" aria-hidden style={styles.scrim} onPress={onRequestClose} />
         <Animated.View
           testID={testID ? `${testID}-panel` : undefined}
           role="dialog"

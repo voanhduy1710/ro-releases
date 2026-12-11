@@ -3,6 +3,7 @@ import { Modal, Platform, ScrollView, StyleSheet, View } from 'react-native'
 import { Button } from './Button.tsx'
 import { useFocusRing } from './Scroller.tsx'
 import { Text } from './Text.tsx'
+import { useVisualPreferences } from './preferences.ts'
 import { ModalToastHost, useToastLayer } from './toast-store.ts'
 import { colors, radius, spacing, type Look } from './theme.ts'
 
@@ -52,6 +53,7 @@ interface Props extends FrameProps {
 /** A dialog over the whole screen: a title, content and buttons. */
 export function Popup({ visible, onRequestClose, ...frame }: Props) {
   const toastLayer = useToastLayer(visible)
+  const { reduceAnimations } = useVisualPreferences()
   // RN Web creates a body portal even for an invisible Modal. All portals have
   // the same z-index, so a pre-mounted confirm can sit behind its opener.
   // Mount on opening (also in Electron), so paint order follows opening order.
@@ -60,7 +62,7 @@ export function Popup({ visible, onRequestClose, ...frame }: Props) {
   return (
     // RN Web only activates focus/Escape in onShow, after an animation ends.
     // With no web animation, keyboard ownership follows the portal immediately.
-    <Modal transparent animationType={Platform.OS === 'web' ? 'none' : 'fade'} visible={visible} onRequestClose={onRequestClose}>
+    <Modal transparent animationType={Platform.OS === 'web' || reduceAnimations ? 'none' : 'fade'} visible={visible} onRequestClose={onRequestClose}>
       <PopupFrame {...frame} />
       <ModalToastHost layer={toastLayer} />
     </Modal>
