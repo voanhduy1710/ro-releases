@@ -282,6 +282,11 @@ The owner's eight points, in order:
   (`tuning.measureHomunculusLifeMs`). One still alive after that counts as time out with no death; its HP at that
   moment is not counted as part of a death (it made a sturdy Amistr die by rates in a third of the hours where it
   nearly never dies blow by blow).
+- Owner 2026-12-11 (offline rewards = online rewards): a mercenary dies in the background as in a watched fight: its
+  chance of dying comes from the measurement (with `autoRenew` followed for 30 more minutes out, every death counted;
+  without it, up to its first death). When it dies it leaves (loyalty −1); with `autoRenew` a new one is hired at the
+  next chunk start, the fee paid; without it the party's rates are measured again at once, without the mercenary.
+  Before this a mercenary never died by rates.
 - Rates made stale by a level up are measured again after a wait as long as the time the party has spent in the
   background so far, at least 10 minutes: measures at 10, 20, 40, 80, 160, 320 minutes, … **(owner's call,
   2026-11-30: the middle setting of `docs/superpowers/plans/2026-11-30-catchup-8h-rootcause.md`)** Before, the wait
