@@ -60,8 +60,8 @@ export function RulesTab({ character }: { character: Character }) {
     const built = buildRule(draft, editing === 'new' || editing === null ? nextRuleId(rules) : editing)
     if ('problem' in built) return setProblem(built.problem)
     const next = editing === 'new' ? [...rules, built.rule] : replaceRule(rules, built.rule)
+    // A refusal is the notice line's, inside the popup, with its real reason.
     if (save(next)) close()
-    else setProblem('The rule was not saved.')
   }
   const editingIndex = editing === null || editing === 'new' ? null : rules.findIndex((rule) => rule.id === editing)
 
@@ -121,6 +121,7 @@ export function RulesTab({ character }: { character: Character }) {
             {...(editingIndex !== null && editing !== null && editing !== 'new' ? { onDelete: () => save(removeRule(rules, editing)) && close() } : {})}
           />
         ) : null}
+        <NoticeLine />
       </Popup>
       <CopyPopup visible={copyOpen} character={character} onClose={() => setCopyOpen(false)} />
       <View style={{ height: 6 }} />

@@ -55,7 +55,7 @@ export function TownButton({ partyId, label = 'Town', testID = 'town', showReaso
       }
       // Read at the tap: the party's name and whether it is in a fight now.
       const party = gameStore.getState().state.parties[partyId]
-      confirm.ask(`Sending ${party?.name ?? partyId} to ${mapPlaceName(action.town)}`, sendLosesFight(party, null), send)
+      confirm.ask(`Sending ${partyLabel(party)} to ${mapPlaceName(action.town)}`, sendLosesFight(party, null), send)
     }
   }
   const button = (

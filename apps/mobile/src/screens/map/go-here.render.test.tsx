@@ -95,6 +95,14 @@ describe('useGoHere', () => {
     expect(toastStore.getState().current?.text).toBe('Party is on its way to Payon Field 3')
   })
 
+  it('says heading to, not already in, while the party still travels to the map; already in only on it', () => {
+    const before = state()
+    runtime.store!.setState({ state: { ...before, parties: { ...before.parties, p1: { ...before.parties.p1!, location: 'prontera', targetMap: 'pay_fild03', activity: { kind: 'travelling', route: ['pay_fild03'], arriveAtMs: before.clockMs + 600_000, to: 'map' } as never, encounter: null } } } })
+    render(<Harness />)
+    fireEvent.click(screen.getByTestId('go'))
+    expect(toastStore.getState().current?.text).toBe(`${state().parties.p1!.name} is already heading to Payon Field 3`)
+  })
+
   it('re-reads the party after the warning: a fight that started meanwhile asks the lost-fight confirm', () => {
     render(<Harness />)
     fireEvent.click(screen.getByTestId('go'))

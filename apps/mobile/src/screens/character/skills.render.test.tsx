@@ -5,7 +5,7 @@ import type { Command } from '@ro-idle/game-core'
 import type { StoreApi } from 'zustand/vanilla'
 import type { GameStore } from '../../store/game-store.ts'
 
-const runtime = vi.hoisted(() => ({ store: null as StoreApi<GameStore> | null, commands: [] as Command[] }))
+const runtime = vi.hoisted(() => ({ store: null as StoreApi<GameStore> | null, commands: [] as Command[], refuse: null as Command['kind'] | null }))
 vi.mock('../../store/use-game.ts', async () => {
   const { useStore } = await import('zustand')
   const useGame = <T,>(selector: (store: GameStore) => T): T => useStore(runtime.store!, selector)
@@ -16,6 +16,7 @@ vi.mock('../../store/use-game.ts', async () => {
     useParty: (id: string) => useGame((store) => store.state.parties[id]),
     dispatch: (command: Command) => {
       runtime.commands.push(command)
+      if (runtime.refuse === command.kind) return { kind: 'invalidInput', field: 'test', message: 'Refused for the test.' }
       return runtime.store!.getState().dispatch(command)
     }
   }
@@ -46,6 +47,7 @@ const PIERCE = id('KN_PIERCE')
 const MAGNUM = id('SM_MAGNUM')
 
 beforeEach(() => {
+  runtime.refuse = null
   runtime.store = createGameStore(data, 7)
   runtime.commands.length = 0
   give({ kind: 'createCharacter', name: 'Ally', gender: 'Male', hair: { style: 1, color: 0 } })
@@ -102,6 +104,17 @@ describe('Character screen: skill tree', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByText('Needs')).toBeNull()
     expect(PIERCE).toBeGreaterThan(0)
+  })
+
+  it('a refused Learn shows its reason inside the popup, which stays open (Task 8.1)', () => {
+    openSkills()
+    fireEvent.click(screen.getByRole('tab', { name: 'Swordman' }))
+    fireEvent.click(screen.getByLabelText('Details: Magnum Break'))
+    runtime.refuse = 'learnSkill'
+    fireEvent.click(screen.getByRole('button', { name: 'Learn level 1 (1 point)' }))
+    expect(screen.getByText('Needs')).toBeTruthy()
+    // One on the screen line, one inside the popup that covers it.
+    expect(screen.getAllByText('Refused for the test.')).toHaveLength(2)
   })
 
   it('Reset asks to confirm, then sends resetSkills', () => {

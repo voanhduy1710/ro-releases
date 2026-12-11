@@ -41,7 +41,7 @@ export function CityWarp({ partyId, open, onClose, onSent }: { partyId: PartyId;
   return (
     <>
       <Popup visible={open} title="Kafra: go to a city" onRequestClose={close} buttons={[{ label: 'Close', onPress: close }]}>
-        <Text kind="small" tone="muted">{`${party?.name ?? ''} · purse ${zeny.toLocaleString('en-US')} zeny · tap a city to go`}</Text>
+        <Text kind="small" tone="muted">{`${party === undefined ? '' : partyLabel(party)} · purse ${zeny.toLocaleString('en-US')} zeny · tap a city to go`}</Text>
         {blocked === null ? null : <Text kind="small" tone="muted">{blocked}</Text>}
         {problem === null ? null : <Text kind="small" tone="bad">{problem}</Text>}
         <ScrollView style={{ maxHeight: 420, marginTop: 6 }} testID="city-list">

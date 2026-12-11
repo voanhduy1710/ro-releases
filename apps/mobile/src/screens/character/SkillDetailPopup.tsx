@@ -7,7 +7,7 @@ import { SkillIcon } from '../../ui/SkillIcon.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { colors } from '../../ui/theme.ts'
 import { NeedChips } from './NeedChips.tsx'
-import { useNotice } from './notice.tsx'
+import { NoticeLine, useNotice } from './notice.tsx'
 import type { SkillRow } from './skill-rows.ts'
 import { descriptionLines, detailSubtitle, levelCost, rulesUsing } from './skill-tiers.ts'
 
@@ -102,6 +102,7 @@ export function SkillDetailPopup({ character, row, onClose }: Props) {
               ))}
             </>
           ) : null}
+          <NoticeLine />
         </View>
       )}
     </Popup>

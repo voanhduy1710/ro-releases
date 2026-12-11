@@ -73,10 +73,11 @@ export function useGoHere(): {
     const send = (): void => {
       // Read before the order: the engine accepts naming the map the party is on, and changes nothing.
       const before = gameStore.getState().state.parties[partyId]
-      const already = before !== undefined && before.targetMap === map && before.activity.kind !== 'idle' && before.activity.kind !== 'held'
+      const noChange = before !== undefined && before.targetMap === map && before.activity.kind !== 'idle' && before.activity.kind !== 'held'
+      const verb = !noChange ? 'is on its way to' : before.location === map && before.activity.kind !== 'travelling' ? 'is already in' : 'is already heading to'
       const refusal = dispatch({ kind: 'setPartyMap', partyId, map })
       if (refusal === null) {
-        showToast(`${partyLabel(before)} ${already ? 'is already in' : 'is on its way to'} ${placeName}`, 'good')
+        showToast(`${partyLabel(before)} ${verb} ${placeName}`, 'good')
         after?.()
       } else {
         setError(refusal.message)
