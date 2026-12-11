@@ -11,6 +11,7 @@ import { UpdatePopup } from '../src/app-update/UpdatePopup.tsx'
 import { onlineSave, useOnlineSave } from '../src/online/app-online.ts'
 import { OnlineOfferDialog } from '../src/screens/more/ConflictDialog.tsx'
 import { useMusic } from '../src/audio/use-music.ts'
+import { useSoundCues } from '../src/audio/use-sound-cues.ts'
 
 /**
  * The frame around every screen: no header bar, light status-bar icons on the dark background. The game loop
@@ -24,6 +25,7 @@ export default function RootLayout() {
   // Online save (stage 7): after the local save, so that it starts only once the game on this device is loaded.
   useOnlineSave()
   useMusic()
+  useSoundCues()
   const phase = useSaveStatus((status) => status.phase)
   return (
     <>
