@@ -132,6 +132,12 @@ describe('Sheet closable and unloaded preferences', () => {
     rerender(<Sheet visible title="T" onRequestClose={() => {}} closable><Text>b</Text></Sheet>)
     expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy()
   })
+  it('ignores scrim, Escape and Modal close requests while not closable', () => {
+    const onRequestClose = open({ closable: false })
+    fireEvent.click(screen.getByTestId('sheet-scrim'))
+    fireEvent.keyUp(document, { key: 'Escape' })
+    expect(onRequestClose).not.toHaveBeenCalled()
+  })
   it('does not slide while the preferences have not loaded', () => {
     const timing = vi.spyOn(Animated, 'timing')
     ;(prefs as { loaded?: boolean }).loaded = false

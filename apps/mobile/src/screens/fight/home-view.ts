@@ -1,4 +1,5 @@
 import { isTown, type GameData, type Party } from '@ro-idle/game-core'
+import { partyLabel } from '../party/party-rows.ts'
 
 /**
  * Phase 2 Task 2.5: the words of the Fight home's top lines (party chips, place line, held strip). Pure; read off
@@ -60,6 +61,6 @@ export function heldText(party: Party, placeName: (map: string) => string): { te
 
 /** The toast after Resume, from where the party is going now: out to its map, or staying in its town. */
 export function resumeText(party: Party, placeName: (map: string) => string): string {
-  if (party.targetMap !== null) return `${party.name} sets out for ${placeName(party.targetMap)}.`
-  return `${party.name} is back in ${placeName(party.town)}.`
+  if (party.targetMap !== null) return `${partyLabel(party)} sets out for ${placeName(party.targetMap)}.`
+  return `${partyLabel(party)} is back in ${placeName(party.town)}.`
 }

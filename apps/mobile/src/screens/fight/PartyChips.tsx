@@ -4,7 +4,7 @@ import { gameStore, useGame } from '../../store/use-game.ts'
 import { Chip } from '../../ui/Chip.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { spacing } from '../../ui/theme.ts'
-import { partyIds } from '../party/party-rows.ts'
+import { partyIds, partyLabel } from '../party/party-rows.ts'
 import { priceText } from '../roster/roster-cells.ts'
 import { partyStateTag, type StateTag } from './home-view.ts'
 
@@ -24,7 +24,7 @@ function useChipRows(): ChipRow[] {
       .map((id) => {
         const party = store.state.parties[id]!
         const tag = partyStateTag(party, store.data)
-        return [id, party.name, tag.text, tag.tone].join('\u0001')
+        return [id, partyLabel(party), tag.text, tag.tone].join('\u0001')
       })
       .join('\u0002')
   )

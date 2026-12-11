@@ -55,4 +55,7 @@ describe('resumeText', () => {
     expect(resumeText(with_({ kind: 'travelling', route: [field], arriveAtMs: 1, to: 'map' }, { targetMap: field }), name)).toBe(`${base.name} sets out for Place ${field}.`)
     expect(resumeText(with_({ kind: 'idle' }, { targetMap: null, location: town }), name)).toBe(`${base.name} is back in Place ${town}.`)
   })
+  it('uses the party label when the name is empty', () => {
+    expect(resumeText(with_({ kind: 'idle' }, { targetMap: null, name: '  ' }), name)).toMatch(/^Party is back in /)
+  })
 })

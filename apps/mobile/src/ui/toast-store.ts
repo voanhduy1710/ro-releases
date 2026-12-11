@@ -21,8 +21,8 @@ export function showToast(text: string, tone: ToastTone = 'info'): void {
   clearTimer()
   toastStore.setState({ current: { id: nextId++, text, tone } })
   timer = setTimeout(hideToast, tone === 'bad' ? motion.toastBadMs : motion.toastMs)
-  // iOS ignores live regions, and a region added with its text is unreliable elsewhere: say it through the platform.
-  if (Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(text)
+  // iOS ignores live regions, so say it through the platform there; Android's live region would read it twice.
+  if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text)
 }
 
 export function hideToast(): void {

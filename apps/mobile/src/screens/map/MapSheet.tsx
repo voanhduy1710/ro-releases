@@ -1,4 +1,5 @@
 import { memo, useEffect, useState } from 'react'
+import { partyLabel } from '../party/party-rows.ts'
 import type { PartyId } from '@ro-idle/game-core'
 import { useGame } from '../../store/use-game.ts'
 import { Sheet } from '../../ui/Sheet.tsx'
@@ -25,7 +26,7 @@ export const MapSheet = memo(function MapSheet({ visible, partyId, onClose }: Pr
   if (visible && held === null) setHeld(partyId)
   if (!visible && held !== null) setHeld(null)
   const id = held ?? partyId
-  const name = useGame((store) => (visible ? (store.state.parties[id]?.name ?? '') : ''))
+  const name = useGame((store) => (visible && store.state.parties[id] !== undefined ? partyLabel(store.state.parties[id]) : ''))
   const shown = visible && name !== ''
   useEffect(() => {
     if (visible && name === '') onClose()

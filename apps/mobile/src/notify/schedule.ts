@@ -1,4 +1,5 @@
 import { tuning, type CatchUpAlertKind, type GameState, type PartyId, type PredictedAlert } from '@ro-idle/game-core'
+import { partyLabel } from '../screens/party/party-rows.ts'
 
 /**
  * Stage 4 Task 11, the pure half: turns the alerts `predictAlerts` found into the local notifications to schedule
@@ -32,7 +33,7 @@ const bossMap = (key: string): string => key.slice(0, Math.max(0, key.lastIndexO
 /** The names from a game state; `placeName` turns a map code into a readable name (the app: its map name lookup). */
 export function notifyNames(state: GameState, placeName: (map: string) => string): NotifyNames {
   return {
-    partyName: (partyId) => state.parties[partyId]?.name ?? partyId,
+    partyName: (partyId) => (state.parties[partyId] === undefined ? partyId : partyLabel(state.parties[partyId])),
     townName: (partyId) => {
       const town = state.parties[partyId]?.town
       return town === undefined ? 'town' : placeName(town)

@@ -51,6 +51,9 @@ describe('planNotifications (stage 4 Task 11)', () => {
 
   it('names: an unknown party falls back to its id; the sentences are the plan texts', () => {
     expect(names.partyName('p9')).toBe('p9')
+    const g = game()
+    const blank = { ...g, parties: { p1: { ...g.parties.p1!, name: '' } } }
+    expect(notifyNames(blank, placeName).partyName('p1')).toBe('Party')
     expect(alertSentence('held', 'Party 2', 'Payon')).toBe('Party 2 is held in Payon after 3 wipes.')
     expect(alertSentence('restockFailed', 'Party 1', 'Prontera')).toBe('Party 1 is waiting in its town: a restock item could not be bought.')
   })

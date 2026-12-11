@@ -1,4 +1,5 @@
 import { placeOf } from '@ro-idle/game-core'
+import { partyLabel } from '../party/party-rows.ts'
 import { mapPlaceName } from '../../data/map-names.ts'
 import { Text } from '../../ui/Text.tsx'
 import { Window } from '../../ui/Window.tsx'
@@ -10,7 +11,7 @@ import { useGame } from '../../store/use-game.ts'
  * numbers only, so it draws again when its words change, not on every blow.
  */
 export function PartyPanel({ partyId }: { partyId: string }) {
-  const name = useGame((store) => store.state.parties[partyId]?.name ?? '')
+  const name = useGame((store) => partyLabel(store.state.parties[partyId]))
   const memberCount = useGame((store) => store.state.parties[partyId]?.members.length ?? 0)
   const town = useGame((store) => store.state.parties[partyId]?.town ?? '')
   const targetMap = useGame((store) => store.state.parties[partyId]?.targetMap ?? null)

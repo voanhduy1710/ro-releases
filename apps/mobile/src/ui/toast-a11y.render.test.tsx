@@ -30,13 +30,20 @@ describe('Toast screen-reader announcements', () => {
     expect(toast.getAttribute('aria-label')).toBe('x')
     expect(toast.getAttribute('aria-live')).toBeNull()
   })
-  it('announces through the platform on native, once per toast', () => {
+  it('announces through the platform on iOS only, once per toast', () => {
+    const announce = vi.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {})
+    const os = Platform.OS
+    ;(Platform as { OS: string }).OS = 'ios'
+    try { act(() => showToast('x')) } finally { (Platform as { OS: string }).OS = os }
+    expect(announce).toHaveBeenCalledTimes(1)
+    expect(announce).toHaveBeenCalledWith('x')
+  })
+  it('does not call the native announcer on Android (its live region reads it)', () => {
     const announce = vi.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {})
     const os = Platform.OS
     ;(Platform as { OS: string }).OS = 'android'
     try { act(() => showToast('x')) } finally { (Platform as { OS: string }).OS = os }
-    expect(announce).toHaveBeenCalledTimes(1)
-    expect(announce).toHaveBeenCalledWith('x')
+    expect(announce).not.toHaveBeenCalled()
   })
   it('does not call the native announcer on web', () => {
     const announce = vi.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {})

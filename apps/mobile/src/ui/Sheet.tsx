@@ -47,13 +47,15 @@ export function Sheet({ visible, title, onRequestClose, children, footer, height
   }, [visible, reduceAnimations, slide])
 
   if (!visible) return null
+  // Not closable: the scrim, Escape and Android back do nothing, as the × is hidden.
+  const requestClose = closable ? onRequestClose : () => {}
   const maxHeight = window.height * (height === 'full' ? 0.92 : 0.85)
   return (
     // With no animation RN Web's Modal is active at once and on Escape (keyup) closes only the topmost modal, so a
     // confirm Popup over this sheet closes alone.
-    <Modal transparent animationType="none" visible onRequestClose={onRequestClose}>
+    <Modal transparent animationType="none" visible onRequestClose={requestClose}>
       <View style={styles.root}>
-        <Pressable testID={testID ? `${testID}-scrim` : undefined} accessible={false} importantForAccessibility="no" aria-hidden style={styles.scrim} onPress={onRequestClose} />
+        <Pressable testID={testID ? `${testID}-scrim` : undefined} accessible={false} importantForAccessibility="no" aria-hidden style={styles.scrim} onPress={requestClose} />
         <Animated.View
           testID={testID ? `${testID}-panel` : undefined}
           role="dialog"

@@ -1,4 +1,5 @@
 import { placeOf } from '@ro-idle/game-core'
+import { partyLabel } from '../party/party-rows.ts'
 import { memo, useCallback, useMemo, useState } from 'react'
 import { FlatList, SectionList, View } from 'react-native'
 import { Button } from '../../ui/Button.tsx'
@@ -48,7 +49,7 @@ export const MapScreen = memo(function MapScreen({ partyId: chosenId, onSent, in
     const id = chosenId === undefined ? store.watchPartyId : chosenId
     return id !== null && store.state.parties[id] !== undefined ? id : null
   })
-  const name = useGame((store) => (partyId === null ? '' : (store.state.parties[partyId]?.name ?? '')))
+  const name = useGame((store) => (partyId === null ? '' : (partyLabel(store.state.parties[partyId]))))
   const memberCount = useGame((store) => (partyId === null ? 0 : (store.state.parties[partyId]?.members.length ?? 0)))
   const target = useGame((store) => (partyId === null ? null : (store.state.parties[partyId]?.targetMap ?? null)))
   const town = useGame((store) => (partyId === null ? '' : (store.state.parties[partyId]?.town ?? '')))
