@@ -20,6 +20,7 @@
 - ⚠️ (Added) Small text bugs from review-fable-5.2.md — done in phase 0: log clock, job countdown, rule popup error, roster tile; minimap name/focus ring/away text come in phases 1, 2, 6
 - ✅ (Added) Dev web start runs data import (pnpm mobile:web works on clean checkout) — scripts/ensure-data.mjs (7e04c05)
 - (Added) Do not touch catch-up.ts / away.ts / job-change keep-party / rest % (rule-fixes worker); keep edits there minimal
+- ✅ (Added 2026-12-11) Fight view: remove the jump-to-hit; melee stands next to its monster and attacks in place; ranged/casters keep range, no jump; display only, keep zoom; 360x800 screenshot of melee adjacent — aacb7a9, shots assets-out/ux-fight-melee-*
 
 ## 2026-12-03 — Opus review of livelier-fight-view, then merge to main (Claude worker)
 

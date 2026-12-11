@@ -562,3 +562,36 @@ music volume. On Android a short `Vibration.vibrate(20)` for levelUp/jobDone onl
   changed screens at 360 × 800 and 450 × 800; screenshots in `C:/rAthena/assets-out/ux-*` (git-ignored). Stop the
   server when done.
 - Not tested unless stated: Android phone, packaged exe.
+
+## Paused 2026-12-11 (owner restarting PC)
+
+**Where we stopped.** Phases 0–5 are done, reviewed and reported. The code for Phases 6 and 8 is committed but not yet reported to the coordinator. The last commits:
+- `c14afb7`: away and audio wave.
+- `50c940c`: UI wave.
+- `441e2f3`: sprite-sheet lifetime fix (Opus review clean).
+- `4b2419d`: UI round 2.
+  - `Sheet` `closable={false}` blocks every close.
+  - The toast announcement is iOS-only.
+  - `partyLabel()` is used everywhere.
+- `aacb7a9`: owner request.
+  - The Fight view has no jump-to-hit.
+  - Melee walks up once and swings next to its monster.
+  - Ranged attackers and casters stay home.
+  - Zoom is unchanged.
+  - Screenshot: `C:/rAthena/assets-out/ux-fight-melee-adjacent-360.png`.
+
+At the pause, typecheck is clean and the full suite has 3776 passed and 40 skipped. The ledger is at `.superpowers/sdd/2026-12-11-ux-overhaul/progress.md`, which git ignores.
+
+**Next, in order:**
+1. Run a Sonnet task review of `4b2419d` and `aacb7a9`. Known gap in `aacb7a9`: on the first hit against a new target, the damage number shows about 450 ms before the walker arrives.
+2. Recheck in the browser at 360×800 and 450, silently, using a fresh profile:
+   - Strip wrap.
+   - The "already in" toast.
+   - The Town toast.
+   - Popup refusals.
+   - Toast over a sheet.
+   - The level-up cue.
+   - The no-jump fight, including a 12-member party.
+3. Tick Phases 6 and 8 and the jump line in `Task list.md`, then push. Report Phases 6 and 8 plus the jump fix to the coordinator, with `ux-p68-*` screenshots and the M12 merge note: keep the Phase 2 `live` resets in `game-store.ts`.
+4. Run the final Opus whole-branch review, then one fix wave and polish of the parked minors listed in the ledger.
+5. Update the PR #1 description (no attribution), then send `worker_done`.
