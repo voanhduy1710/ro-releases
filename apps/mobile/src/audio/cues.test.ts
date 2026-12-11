@@ -41,7 +41,7 @@ describe('CueGate', () => {
 
 /** A stand-in for the game store's slices the listener reads; `push` adds events as one `step` would. */
 function fakeStore() {
-  let view: CueStoreView = { feed: [], eventCount: 0, away: null, data }
+  let view: CueStoreView = { feed: [], eventCount: 0, away: null, data, state: { characters: { c1: { baseLevel: 1 } } } }
   return {
     get: () => view,
     push(events: GameEvent[]) {
@@ -50,6 +50,9 @@ function fakeStore() {
     },
     setAway(away: AwayReport | null) {
       view = { ...view, away }
+    },
+    setBaseLevel(baseLevel: number) {
+      view = { ...view, state: { characters: { c1: { baseLevel } } } }
     }
   }
 }
@@ -123,7 +126,7 @@ describe('createCueListener', () => {
     expect(played).toEqual([{ cue: 'levelUp', volume: 0.5 }])
   })
 
-  it('plays nothing during catch-up, nor for the batch that ends it', () => {
+  it('plays nothing while the Welcome back sheet is open, done or not, until Continue', () => {
     const store = fakeStore()
     const listen = make()
     listen(store.get())
@@ -133,15 +136,50 @@ describe('createCueListener', () => {
       store.push([levelUp(), drop(4001), wiped, jobChanged])
       listen(store.get())
     }
-    // The last steps of catch-up and the switch to done land in one update.
-    store.push(Array.from({ length: 50 }, () => levelUp()))
+    // The switch to done, then the burst of the next frame while the sheet is still up: heard by nobody.
     store.setAway({ awayMs: 8 * 3600_000, coveredMs: 8 * 3600_000, done: true })
+    listen(store.get())
+    store.push([levelUp(), drop(4001), wiped])
+    listen(store.get())
+    expect(played).toEqual([])
+    // Continue closes the sheet; the update that closes it plays nothing either.
+    store.push([wiped])
+    store.setAway(null)
     listen(store.get())
     expect(played).toEqual([])
     // Play goes on as normal afterwards.
-    store.push([levelUp()])
+    now += 10_000
+    store.push([wiped])
+    listen(store.get())
+    expect(played).toEqual([{ cue: 'wipe', volume: 0.4 }])
+  })
+
+  it('plays the level up cue and buzz only when the BASE level rose; a job-only level up is silent', () => {
+    const store = fakeStore()
+    store.setBaseLevel(5)
+    const listen = make()
+    listen(store.get())
+    // Job level up: the event carries the unchanged base level.
+    store.push([{ kind: 'levelUp', atMs: 0, characterId: 'c1', baseLevel: 5, jobLevel: 9 } as GameEvent])
+    listen(store.get())
+    expect(played).toEqual([])
+    expect(vibrated).toEqual([])
+    now += 3000
+    store.push([{ kind: 'levelUp', atMs: 0, characterId: 'c1', baseLevel: 6, jobLevel: 9 } as GameEvent])
+    store.setBaseLevel(6)
     listen(store.get())
     expect(played).toEqual([{ cue: 'levelUp', volume: 0.4 }])
+    expect(vibrated).toEqual(['levelUp'])
+    // The base level rose while the sheet was up (no events then): a job-only level up after is still silent.
+    now += 3000
+    store.setAway({ awayMs: 1, coveredMs: 1, done: true })
+    store.setBaseLevel(20)
+    listen(store.get())
+    store.setAway(null)
+    listen(store.get())
+    store.push([{ kind: 'levelUp', atMs: 0, characterId: 'c1', baseLevel: 20, jobLevel: 10 } as GameEvent])
+    listen(store.get())
+    expect(played).toHaveLength(1)
   })
 
   it('does not throw when a cue cannot be played', () => {
@@ -212,5 +250,24 @@ describe('web cue player', () => {
     expect(FakeAudio.made[0]!.plays).toBe(2)
     player.release()
     expect(FakeAudio.made[0]!.src).toBe('')
+  })
+})
+
+describe('native cue player', () => {
+  afterEach(() => {
+    vi.doUnmock('expo-audio')
+    vi.resetModules()
+  })
+
+  it('sets the audio mode itself, so cues mix with other apps in a build with no music', async () => {
+    vi.resetModules()
+    const setAudioModeAsync = vi.fn(() => Promise.resolve())
+    vi.doMock('expo-audio', () => ({ setAudioModeAsync, createAudioPlayer: () => ({ play() {}, remove() {}, seekTo: () => Promise.resolve() }) }))
+    const { createCuePlayer } = await import('./cue-player.ts')
+    const player = createCuePlayer(() => 1)
+    createCuePlayer(() => 1)
+    expect(setAudioModeAsync).toHaveBeenCalledTimes(1)
+    expect(setAudioModeAsync).toHaveBeenCalledWith(expect.objectContaining({ interruptionMode: 'mixWithOthers' }))
+    player.release()
   })
 })

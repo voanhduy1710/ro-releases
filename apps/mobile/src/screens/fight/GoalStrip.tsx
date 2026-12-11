@@ -2,13 +2,13 @@ import { useRouter } from 'expo-router'
 import { memo, useState } from 'react'
 import { View } from 'react-native'
 import { mapPlaceName } from '../../data/map-names.ts'
-import { dispatch, gameStore, useGame } from '../../store/use-game.ts'
+import { gameStore, useGame } from '../../store/use-game.ts'
 import { Strip } from '../../ui/Strip.tsx'
 import { spacing } from '../../ui/theme.ts'
-import { showToast } from '../../ui/toast-store.ts'
-import { characterRoute } from './ActionRow.tsx'
+import { useResumeAndToast } from '../party/use-resume.tsx'
+import { characterRoute } from './character-route.ts'
 import { createGoalCache, goalOf, type Goal } from './goal-view.ts'
-import { heldText, resumeText } from './home-view.ts'
+import { heldText } from './home-view.ts'
 
 /** Joins a strip's words into one string for a selector (so the strip draws again only when they change). */
 const SEP = '\u0001'
@@ -29,6 +29,7 @@ function goalRoute(goal: Goal): string | null {
  */
 export const GoalStrip = memo(function GoalStrip({ partyId, onOpenMap }: { partyId: string; onOpenMap: (partyId: string) => void }) {
   const router = useRouter()
+  const resumer = useResumeAndToast()
   const held = useGame((store) => {
     const one = store.state.parties[partyId]
     const words = one === undefined ? null : heldText(one, mapPlaceName)
@@ -45,12 +46,7 @@ export const GoalStrip = memo(function GoalStrip({ partyId, onOpenMap }: { party
   let strip = null
   if (held !== '') {
     const [text = '', detail = ''] = held.split(SEP)
-    const resume = (): void => {
-      const error = dispatch({ kind: 'resumeParty', partyId })
-      const party = gameStore.getState().state.parties[partyId]
-      if (error !== null) showToast(error.message, 'bad')
-      else if (party !== undefined) showToast(resumeText(party, mapPlaceName), 'good')
-    }
+    const resume = (): void => resumer.resume(partyId)
     strip = (
       <Strip
         tone="bad"
@@ -75,5 +71,10 @@ export const GoalStrip = memo(function GoalStrip({ partyId, onOpenMap }: { party
     }
     strip = <Strip tone="info" text={goalLine} onPress={go} testID="goal-strip" />
   }
-  return strip === null ? null : <View style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.sm }}>{strip}</View>
+  return (
+    <>
+      {strip === null ? null : <View style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.sm }}>{strip}</View>}
+      {resumer.popup}
+    </>
+  )
 })

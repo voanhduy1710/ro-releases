@@ -51,11 +51,12 @@ describe('welcome back sheet (Task 6.2)', () => {
   it('shows progress and keeps Continue disabled until the time away is worked out', () => {
     runtime.store!.getState().setAway({ awayMs: 3_600_000, coveredMs: 60_000, done: false })
     render(<AwaySummary />)
-    expect(screen.getByText('Working out 59 min…')).toBeTruthy()
+    expect(screen.getByText('Working out 1 min of 1 h 00 min…')).toBeTruthy()
     const button = screen.getByRole('button', { name: 'Continue' })
     expect(button.getAttribute('aria-disabled')).toBe('true')
     fireEvent.click(button)
-    fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]!)
+    // The × is hidden until the time away is worked out.
+    expect(screen.queryAllByRole('button', { name: 'Close' })).toHaveLength(0)
     expect(runtime.store!.getState().away).not.toBeNull()
   })
 
@@ -103,6 +104,15 @@ describe('welcome back sheet (Task 6.2)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     expect(runtime.store!.getState().away).toBeNull()
     expect(runtime.store!.getState().awaySummary).toBeNull()
+  })
+
+  it('says trips, deaths and wipes on the card, and the top line is a polite live region', () => {
+    const p1 = { ...emptyPartySummary(), kills: 5, townTrips: 2, deaths: 4, wipes: 3, exp: { c1: { base: 1, job: 1 } } }
+    runtime.store!.setState({ awaySummary: { elapsedMs: 600_000, parties: { p1 } } })
+    runtime.store!.getState().setAway({ awayMs: 600_000, coveredMs: 600_000, done: true })
+    render(<AwaySummary />)
+    expect(screen.getByTestId('away-p1').textContent).toContain('2 town trips · 4 deaths · 3 wipes')
+    expect(screen.getByTestId('away-line').getAttribute('aria-live')).toBe('polite')
   })
 
   it('shows zeny when some was earned or spent', () => {

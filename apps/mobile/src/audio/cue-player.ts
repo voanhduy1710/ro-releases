@@ -1,4 +1,5 @@
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio'
+import { ensureAudioMode } from './audio-mode.ts'
 import type { CueName } from '../data/asset-lookup.ts'
 import type { CuePlayer } from './cue-player-types.ts'
 
@@ -6,10 +7,11 @@ export type { CuePlayer } from './cue-player-types.ts'
 
 /**
  * Cues on the phone: one expo-audio player per cue, made on first use and played again from the start each time.
- * The audio mode (mix with other apps, quiet in silent mode) is the one the music voice sets. The browser and the
+ * The audio mode (mix with other apps, quiet in silent mode) is set by `ensureAudioMode`, shared with the music voice. The browser and the
  * exe get `cue-player.web.ts` instead; import this module without the file extension.
  */
 export function createCuePlayer(sourceOf: (cue: CueName) => number | null): CuePlayer {
+  ensureAudioMode()
   const players = new Map<CueName, AudioPlayer | null>()
 
   function player(cue: CueName): AudioPlayer | null {

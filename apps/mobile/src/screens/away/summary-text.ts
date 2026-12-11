@@ -4,6 +4,7 @@ import { alertSentence } from '../../notify/schedule.ts'
 import { awayText, durationText } from '../../store/away.ts'
 import type { AwayReport } from '../../store/game-store.ts'
 import { characterPath } from '../fight/character-route.ts'
+import { partyLabel } from '../party/party-rows.ts'
 
 /**
  * Stage 4 Task 7, the pure half of the away dialog: a `CatchUpSummary` turned into the rows the dialog shows, per
@@ -38,8 +39,6 @@ export type AwayPartyRow = {
   alerts: AwayAlertRow[]
   /** True when an alert came up: the row is shown flagged (red). */
   flagged: boolean
-  /** The row as lines of text, in the order the dialog shows them. */
-  lines: string[]
 }
 
 const count = (value: number): string => value.toLocaleString('en-US')
@@ -108,7 +107,7 @@ function homunculusRows(party: PartySummary, state: GameState): AwayHomunculusRo
 
 function partyRow(partyId: PartyId, party: PartySummary, state: GameState, data: GameData, placeName: (map: string) => string): AwayPartyRow {
   const record = state.parties[partyId]
-  const name = record?.name ?? partyId
+  const name = partyLabel(record)
   const nameOf = (id: CharacterId): string => state.characters[id]?.name ?? id
   const exp = Object.entries(party.exp).map(([characterId, pair]) => ({ characterId, name: nameOf(characterId), base: pair.base, job: pair.job }))
   const expTotal = exp.reduce((sum, row) => ({ base: sum.base + row.base, job: sum.job + row.job }), { base: 0, job: 0 })
@@ -117,14 +116,6 @@ function partyRow(partyId: PartyId, party: PartySummary, state: GameState, data:
   const drops = topDrops(party.drops, data)
   const town = record === undefined ? 'town' : placeName(record.town)
   const alerts = party.alerts.map((alert) => ({ kind: alert.kind, atMs: alert.atMs, text: alertSentence(alert.kind, name, town) }))
-
-  const lines: string[] = [`Exp: ${count(expTotal.base)} base / ${count(expTotal.job)} job`]
-  for (const row of levels) lines.push(row.text)
-  for (const row of homunculi) lines.push(row.text)
-  lines.push(`${plural(party.kills, 'kill', 'kills')} · ${plural(party.townTrips, 'town trip', 'town trips')} · ${plural(party.deaths, 'death', 'deaths')} · ${plural(party.wipes, 'wipe', 'wipes')}`)
-  if (party.zenyEarned > 0 || party.zenySpent > 0) lines.push(`Zeny: +${count(party.zenyEarned)} / −${count(party.zenySpent)}`)
-  if (drops.length > 0) lines.push(`Drops: ${drops.map((drop) => drop.text).join(', ')}`)
-  for (const alert of alerts) lines.push(alert.text)
 
   return {
     partyId,
@@ -141,8 +132,7 @@ function partyRow(partyId: PartyId, party: PartySummary, state: GameState, data:
     zenyEarned: party.zenyEarned,
     zenySpent: party.zenySpent,
     alerts,
-    flagged: alerts.length > 0,
-    lines
+    flagged: alerts.length > 0
   }
 }
 
@@ -177,6 +167,8 @@ export function awayJobChangeLines(summary: CatchUpSummary, state: GameState, da
 
 /** One "Needs you" line of the Welcome back sheet (Task 6.2) and its one action: a command to send or a route to open (with no `at` nonce; the sheet adds one at the tap). */
 export type NeedRow = {
+  /** Stable across redraws (the party or character it is about), for the list key. */
+  id: string
   kind: 'held' | 'restockFailed' | 'jobDone' | 'points'
   text: string
   tone: 'bad' | 'warn'
@@ -195,19 +187,21 @@ export function needsYou(summary: CatchUpSummary, state: GameState, data: GameDa
     const party = state.parties[partyId]
     if (party === undefined || party.activity.kind !== 'held') continue
     if (party.activity.reason === 'wipes') {
-      held.push({ kind: 'held', tone: 'bad', text: `${party.name} is held after ${plural(party.wipeStreak, 'wipe', 'wipes')}`, action: { label: 'Resume', command: { kind: 'resumeParty', partyId } } })
+      held.push({ id: `held-${partyId}`, kind: 'held', tone: 'bad', text: `${partyLabel(party)} is held after ${plural(party.wipeStreak, 'wipe', 'wipes')}`, action: { label: 'Resume', command: { kind: 'resumeParty', partyId } } })
     } else {
       const leader = party.members[0]
       restock.push({
+        id: `restock-${partyId}`,
         kind: 'restockFailed',
         tone: 'bad',
-        text: `${party.name} could not buy its restock items`,
+        text: `${partyLabel(party)} could not buy its restock items`,
         action: leader === undefined ? { label: 'Resume', command: { kind: 'resumeParty', partyId } } : { label: 'Restock', route: characterPath('rules', leader) }
       })
     }
   }
   const jobLines = awayJobChangeLines(summary, state, data)
   const jobs: NeedRow[] = (summary.jobChanges ?? []).map((change, index) => ({
+    id: `job-${change.characterId}-${change.atMs}`,
     kind: 'jobDone',
     tone: 'warn',
     text: jobLines[index] ?? '',
@@ -226,6 +220,7 @@ export function needsYou(summary: CatchUpSummary, state: GameState, data: GameDa
     if (parts.length === 0) continue
     const one = parts.length === 1 && (character.statPoints === 1 || (character.statPoints === 0 && character.skillPoints === 1))
     points.push({
+      id: `points-${characterId}`,
       kind: 'points',
       tone: 'warn',
       text: `${character.name} has ${parts.join(' and ')} ${one ? 'point' : 'points'} to spend`,
@@ -236,13 +231,13 @@ export function needsYou(summary: CatchUpSummary, state: GameState, data: GameDa
 }
 
 /**
- * The sheet's top line: while the time away is being worked out, what is left ("Working out 59 min…"). Then the
+ * The sheet's top line: while the time away is being worked out, how much is done of the whole ("Working out 1 min of 1 h 00 min…"; it never goes backwards when the whole grows). Then the
  * notice's own sentence (`awayText`, as it is), except with no party and all the time covered: there is no party to
  * have carried on, so the line is just how long (bug 9). "All covered" is the notice's own test, `coveredMs >= awayMs`
  * floored.
  */
 export function welcomeLine(away: AwayReport, state: GameState): string {
-  if (!away.done) return `Working out ${durationText(Math.max(0, away.awayMs - away.coveredMs))}…`
+  if (!away.done) return `Working out ${durationText(Math.min(away.coveredMs, away.awayMs))} of ${durationText(away.awayMs)}…`
   const anyParty = Object.values(state.parties).some((party) => party !== undefined && party.members.length > 0)
   const allCovered = away.coveredMs >= Math.floor(away.awayMs)
   return !anyParty && allCovered ? `You were away for ${durationText(away.awayMs)}.` : awayText(away)

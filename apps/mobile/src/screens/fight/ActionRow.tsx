@@ -10,9 +10,6 @@ import { characterRoute } from './character-route.ts'
 /** The action row's buttons are a little taller than the 44 dp minimum: they are the screen's main controls. */
 const ACTION_HEIGHT = 48
 
-/** Kept here for the screens that import it from the action row. */
-export { characterRoute }
-
 /**
  * Phase 2 Task 2.5: the Fight home's bottom row, Map · Town · Rules · Bosses, fixed above the tab bar. When Town is
  * off, a tap on it says why in a toast. Map asks the Fight home to open its one map sheet for this party (Task 3.3).

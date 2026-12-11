@@ -2,38 +2,17 @@ import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { mapPlaceName } from '../../data/map-names.ts'
-import { dispatch, gameStore, useGame } from '../../store/use-game.ts'
+import { gameStore, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { ItemIcon } from '../../ui/ItemIcon.tsx'
 import { Sheet } from '../../ui/Sheet.tsx'
 import { Strip } from '../../ui/Strip.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { colors, radius, spacing } from '../../ui/theme.ts'
-import { showToast } from '../../ui/toast-store.ts'
 import { withTapNonce } from '../fight/character-route.ts'
-import { resumeText } from '../fight/home-view.ts'
-import { useSendConfirm } from '../party/SendConfirm.tsx'
-import { partiesFightRisk } from '../party/party-rows.ts'
+import { useResumeAndToast } from '../party/use-resume.tsx'
 import { zeny } from '../storage/storage-rows.ts'
 import { awaySummaryRows, needsYou, topDrops, welcomeLine, type AwayDropRow, type AwayPartyRow, type NeedRow } from './summary-text.ts'
-
-/** Whether a party's row has anything to say: any exp (base or job, gained or lost), level, kill, drop, trip, death, zeny or alert. */
-export function didSomething(row: AwayPartyRow): boolean {
-  return (
-    row.kills !== 0 ||
-    row.expTotal.base !== 0 ||
-    row.expTotal.job !== 0 ||
-    row.levels.length > 0 ||
-    row.homunculi.length > 0 ||
-    row.drops.length > 0 ||
-    row.townTrips !== 0 ||
-    row.deaths !== 0 ||
-    row.wipes !== 0 ||
-    row.zenyEarned !== 0 ||
-    row.zenySpent !== 0 ||
-    row.flagged
-  )
-}
 
 const count = (value: number): string => value.toLocaleString('en-US')
 
@@ -123,7 +102,7 @@ export function AwaySummary() {
   const away = useGame((store) => store.away)
   const summary = useGame((store) => store.awaySummary)
   const router = useRouter()
-  const confirm = useSendConfirm()
+  const resume = useResumeAndToast()
   // Bumped after Resume, so a lifted hold leaves the list.
   const [acted, setActed] = useState(0)
   const done = away?.done === true
@@ -142,16 +121,7 @@ export function AwaySummary() {
   const act = (need: NeedRow): void => {
     const { command, route } = need.action
     if (command?.kind === 'resumeParty') {
-      const partyId = command.partyId
-      const state = gameStore.getState().state
-      const name = state.parties[partyId]?.name ?? partyId
-      confirm.ask(`Resuming ${name}`, partiesFightRisk(state, [partyId]), () => {
-        const error = dispatch(command)
-        const party = gameStore.getState().state.parties[partyId]
-        if (error !== null) showToast(error.message, 'bad')
-        else if (party !== undefined) showToast(resumeText(party, mapPlaceName), 'good')
-        setActed((n) => n + 1)
-      })
+      resume.resume(command.partyId, () => setActed((n) => n + 1))
       return
     }
     if (route !== undefined) {
@@ -167,14 +137,17 @@ export function AwaySummary() {
       height="full"
       onRequestClose={close}
       testID="away-sheet"
+      closable={done}
       footer={<Button primary label="Continue" onPress={close} disabled={!done} testID="away-continue" />}
     >
-      <Text>{welcomeLine(away, gameStore.getState().state)}</Text>
+      <View testID="away-line" aria-live="polite" accessibilityLiveRegion="polite">
+        <Text>{welcomeLine(away, gameStore.getState().state)}</Text>
+      </View>
       {needs.length > 0 ? (
         <View testID="away-needs" style={styles.section}>
           <Text kind="heading">Needs you</Text>
           {needs.map((need, index) => (
-            <Strip key={`${need.kind}-${index}`} tone={need.tone} text={need.text} actions={[{ label: need.action.label, onPress: () => act(need), testID: `away-need-${index}` }]} />
+            <Strip key={need.id} tone={need.tone} text={need.text} actions={[{ label: need.action.label, onPress: () => act(need), testID: `away-need-${index}` }]} />
           ))}
         </View>
       ) : null}
@@ -189,7 +162,7 @@ export function AwaySummary() {
           rows.map((row) => <PartyCard key={row.partyId} row={row} items={topDrops(summary.parties[row.partyId]?.drops ?? {}, gameStore.getState().data, Number.MAX_SAFE_INTEGER)} />)
         )
       ) : null}
-      {confirm.popup}
+      {resume.popup}
     </Sheet>
   )
 }

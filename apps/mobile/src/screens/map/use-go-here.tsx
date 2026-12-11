@@ -86,7 +86,7 @@ export function useGoHere(): {
     gate.check(partyId, map, () => {
       // Read again: a fight may have started while the warning was open.
       const now = gameStore.getState().state.parties[partyId]
-      confirm.ask(`Sending ${now?.name ?? partyId} to ${placeName}`, sendLosesFight(now, map), send)
+      confirm.ask(`Sending ${partyLabel(now)} to ${placeName}`, sendLosesFight(now, map), send)
     })
   }
   const popup = (
