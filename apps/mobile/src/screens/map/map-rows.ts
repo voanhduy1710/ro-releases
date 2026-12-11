@@ -6,6 +6,8 @@ import { mapDropNames } from './map-areas.ts'
 export interface MapMonster {
   id: number
   name: string
+  /** The art's name, for the sprite. */
+  aegisName: string
   level: number
   element: Element
 }
@@ -19,6 +21,9 @@ export interface MapRow {
   /** The few monsters shown on the row, weakest first; `moreMonsters` is how many were left out. */
   monsters: MapMonster[]
   moreMonsters: number
+  /** Lowest and highest monster level on the map; 0 when it has none. */
+  levelMin: number
+  levelMax: number
   /** Maps to cross; null when there is no route from where the party is. */
   hops: number | null
   /** Game time the trip takes; null when there is no route. */
@@ -37,7 +42,7 @@ export function monstersOn(data: GameData, map: string): MapMonster[] {
   for (const spawn of data.spawnsOn(map)) {
     const mob = data.mob(spawn.mobId)
     if (mob === undefined || seen.has(mob.id)) continue
-    seen.set(mob.id, { id: mob.id, name: mob.name, level: spawn.level ?? mob.level, element: mob.element })
+    seen.set(mob.id, { id: mob.id, name: mob.name, aegisName: mob.aegisName, level: spawn.level ?? mob.level, element: mob.element })
   }
   return [...seen.values()].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))
 }
@@ -78,31 +83,44 @@ export interface MapRowsInput {
   query?: string
   /** The readable name of a map (`mapDisplayName`). */
   nameOf(map: string): string
+  /** `near` (default): nearest first, flat. `area`: reachable first, nearest first, for grouping by area. */
+  sort?: 'near' | 'area'
+  /** Only maps that are `easy` or `fair` for the leader. */
+  suited?: boolean
 }
+
+const RANK: Record<Difficulty, number> = { easy: 0, fair: 1, hard: 2, deadly: 3 }
 
 function matches(needle: string, map: string, name: string, monsters: readonly MapMonster[]): boolean {
   return map.includes(needle) || name.toLowerCase().includes(needle) || monsters.some((monster) => monster.name.toLowerCase().includes(needle))
 }
 
 /** Every map a party can farm, with the way there from `from`. Reachable maps come first, nearest first. */
-export function mapRows(data: GameData, { from, level, query = '', nameOf }: MapRowsInput): MapRow[] {
+export function mapRows(data: GameData, { from, level, query = '', nameOf, sort = 'near', suited = false }: MapRowsInput): MapRow[] {
   const needle = query.trim().toLowerCase()
   const rows: MapRow[] = []
   for (const { name: map } of farmableMaps(data)) {
     const monsters = monstersOn(data, map)
     const name = nameOf(map)
     if (needle !== '' && !matches(needle, map, name, monsters) && !mapDropNames(data, map).some(name => name.toLowerCase().includes(needle))) continue
+    const difficulty = difficultyOn(data, map, level)
+    if (suited && difficulty !== 'easy' && difficulty !== 'fair') continue
     const route = shortestRoute(data, from, map)
     rows.push({
       map,
       name,
       monsters: monsters.slice(0, ROW_MONSTERS),
       moreMonsters: Math.max(0, monsters.length - ROW_MONSTERS),
+      levelMin: monsters.length === 0 ? 0 : Math.min(...monsters.map((m) => m.level)),
+      levelMax: monsters.length === 0 ? 0 : Math.max(...monsters.map((m) => m.level)),
       hops: route === null ? null : route.length,
       travelMs: route === null ? null : travelMs(route),
       reachable: route !== null,
-      difficulty: difficultyOn(data, map, level)
+      difficulty
     })
   }
-  return rows.sort((a, b) => Number(b.reachable) - Number(a.reachable) || (a.travelMs ?? 0) - (b.travelMs ?? 0) || a.name.localeCompare(b.name))
+  const byRoute = (a: MapRow, b: MapRow) => Number(b.reachable) - Number(a.reachable) || (a.travelMs ?? 0) - (b.travelMs ?? 0)
+  if (sort === 'area') return rows.sort((a, b) => byRoute(a, b) || a.name.localeCompare(b.name))
+  const rank = (row: MapRow) => (row.difficulty === null ? 4 : RANK[row.difficulty])
+  return rows.sort((a, b) => byRoute(a, b) || rank(a) - rank(b) || a.name.localeCompare(b.name))
 }

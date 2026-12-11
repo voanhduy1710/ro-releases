@@ -1,5 +1,5 @@
 import type { Command } from '@ro-idle/game-core'
-import type { StorageRow } from './storage-rows.ts'
+import { zeny, type StorageRow } from './storage-rows.ts'
 
 /**
  * Selling many things at once from the Storage tab (owner 2026-12-01): pick rows, or pick everything the filter and
@@ -51,10 +51,71 @@ export function sellPlan(rows: readonly StorageRow[], selected: ReadonlySet<stri
   return plan
 }
 
+/**
+ * A confirmed loot sale as it may go ahead now (Task 5.3 fix 2): per item the smaller of the confirmed amount and the
+ * amount the fresh plan would sell, items the fresh plan no longer sells left out. Never more than the player
+ * confirmed, never what a job keep or the ore rule protects now.
+ */
+export function boundedStacks(confirmed: readonly SellPlan['stacks'][number][], fresh: readonly SellPlan['stacks'][number][]): SellPlan['stacks'] {
+  const now = new Map(fresh.map((stack) => [stack.itemId, stack.amount]))
+  const stacks: SellPlan['stacks'] = []
+  for (const stack of confirmed) {
+    const amount = Math.min(stack.amount, now.get(stack.itemId) ?? 0)
+    if (amount > 0) stacks.push({ itemId: stack.itemId, amount })
+  }
+  return stacks
+}
+
 /** The one command for a plan; null when it sells nothing. */
 export function sellManyCommand(plan: SellPlan, refinedOrCarded: boolean): Command | null {
   if (plan.stacks.length + plan.pieceIds.length === 0) return null
   return { kind: 'sellMany', stacks: plan.stacks, pieceIds: plan.pieceIds, ...(refinedOrCarded && { refinedOrCarded: true }) }
+}
+
+/** Gear types: never loot, even as a stack row. */
+const GEAR_TYPES: ReadonlySet<string> = new Set(['Weapon', 'Armor', 'ShadowGear'])
+
+/** What a sale says when the items or prices moved after the confirm opened: nothing is sold. */
+export const CHANGED_TEXT = 'The items or prices changed. Review and confirm again.'
+
+/**
+ * The one-tap "Sell loot" (Task 5.3, Review Focus 4): misc stacks an NPC buys. Pieces of gear (so every refined or
+ * carded one) are never loot, nor gear-typed or card stacks, nor refine ores (`ores`, from `refineOres`). Of an item a
+ * next job change asks for (`keep`, from `jobKeep`), only the amount above that is sold. Supplies the game takes from
+ * storage (`supplies`, from `supplyKeep`: restock items, rule items, companion food, Embryo) are never loot.
+ */
+export function lootPlan(rows: readonly StorageRow[], keep: ReadonlyMap<number, number>, ores: ReadonlySet<number>, supplies: ReadonlySet<number>): SellPlan {
+  const quantities: Record<string, number> = {}
+  const loot = rows.filter((row) => {
+    if (row.pieceId !== undefined || row.filter !== 'etc' || row.type === 'Card' || GEAR_TYPES.has(row.type)) return false
+    if (ores.has(row.itemId) || supplies.has(row.itemId) || sellBlock(row, false) !== null) return false
+    const excess = row.amount - (keep.get(row.itemId) ?? 0)
+    quantities[row.key] = excess
+    return excess > 0
+  })
+  return sellPlan(loot, new Set(loot.map((row) => row.key)), false, quantities)
+}
+
+/**
+ * The confirm's warning when a manual sale takes what Sell loot would keep (fix F3): a stack whose sale leaves less
+ * than its job keep (`keep`, from `jobKeep`: met or not, goal or not), or any supply the game takes from storage
+ * (`supplies`, from `supplyKeep`). A warning only: the sale still goes ahead. Null when the sale takes none.
+ */
+export function jobWarning(rows: readonly StorageRow[], keep: ReadonlyMap<number, number>, supplies: ReadonlySet<number>, quantities: Readonly<Record<string, number>> = {}): string | null {
+  const named: string[] = []
+  const seen = new Set<string>()
+  for (const row of rows) {
+    if (row.pieceId !== undefined || seen.has(row.key) || sellBlock(row, true) !== null) continue
+    const requested = quantities[row.key] ?? row.amount
+    const sold = Number.isSafeInteger(requested) && requested > 0 ? Math.min(requested, row.amount) : 0
+    if (sold === 0) continue
+    const kept = keep.get(row.itemId) ?? 0
+    const cutsKeep = kept > 0 && row.amount - sold < kept
+    if (!cutsKeep && !supplies.has(row.itemId)) continue
+    seen.add(row.key)
+    named.push(kept > 0 ? `${row.baseName} (${kept.toLocaleString('en-US')})` : row.baseName)
+  }
+  return named.length === 0 ? null : `Kept for a job change or supplies: ${named.join(', ')}. They will be sold too.`
 }
 
 /**
@@ -68,7 +129,7 @@ export function pickKeys(rows: readonly StorageRow[], maxEach: number | null, re
 
 /** "Up to … z each": empty is no limit; otherwise a whole number of 0 or more, else undefined (not acceptable). */
 export function parseMaxEach(text: string): number | null | undefined {
-  const trimmed = text.trim().replace(/[,z]/g, '')
+  const trimmed = text.replace(/[,z\s]/g, '')
   if (trimmed === '') return null
   return /^\d{1,12}$/.test(trimmed) ? Number(trimmed) : undefined
 }
@@ -80,7 +141,7 @@ export function planText(plan: SellPlan): string {
   const parts: string[] = []
   if (plan.stacks.length > 0) parts.push(count(plan.stacks.length, 'stack', 'stacks'))
   if (plan.pieceIds.length > 0) parts.push(count(plan.pieceIds.length, 'piece of gear', 'pieces of gear'))
-  const head = `Sell ${parts.join(' and ')} (${count(plan.items, 'item', 'items')}) for ${plan.zeny.toLocaleString('en-US')}z?`
+  const head = `Sell ${parts.join(' and ')} (${count(plan.items, 'item', 'items')}) for ${zeny(plan.zeny)}?`
   const left: string[] = []
   if (plan.skipped.worn > 0) left.push(`${plan.skipped.worn} worn`)
   if (plan.skipped.special > 0) left.push(`${plan.skipped.special} refined or carded`)

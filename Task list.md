@@ -1,5 +1,27 @@
 # Task list
 
+## 2026-12-11 — RO Idle UX overhaul, subagent-driven (Claude coordinator)
+
+- ✅ Write task-by-task plan for phases 0-6 and 8 in docs/superpowers/plans/ — 2026-12-11-ux-overhaul.md (4409905)
+- ✅ Phase 0: Town button / no dead ends, warning before leaving Novice training ground, Farm shortcut asks fight-loss confirm, stat buttons 44 dp — 47c9ada..b260874; Opus review fixes 9be6b6b (stale fight check after warning, log clock, Town at training home); browser 360/450 checks pass (Town confirm from a field not waited for)
+- ✅ Phase 1: theme.ts tokens + Sheet, SegmentedTabs, Chip, Badge, Strip, Toast, EmptyState, shown in kit gallery first — 24c6f2c..df67454; one flat Button/Popup/TabBar, colour guard test, toasts show above sheets; Opus fixes (Escape stacking, focus ring, primary button); browser 360/450 pass, shots assets-out/ux-p1-*
+- ✅ Phase 2: Fight home (switcher, place line, goal strip, earnings line, action row Map · Town · Rules · Bosses, held strip, monster names) — df67454..08ecd79; Opus fixes 040c194 + perf round 08ecd79 (live earnings O(1), goal cache, one Town subscription); browser 360/450 pass, shots assets-out/ux-p2-*
+- ✅ Phase 3: Map sheet + Party tab cleanup — bacd663..568e893, 084a2e0; Opus fixes 7e2ed2f (Roam asks before leaving training ground), 139babf/4026df5 (web sprites as cached images — browser had lost them to the WebGL limit)
+- ✅ Phase 4: Character (switcher with roster, attention card, Spend sheet, job card, build plan link) — 0416219, fdbc05a, ef3d736/571537d, 74c89d3/1b9b06f; Opus fix 180257e (job card no per-tick hints)
+- ✅ Phase 5: Storage (one-row nav, Recent, Sell loot, selection bar) — d144fa3..17bf19e; Opus fixes ef07a73..3122ed9 (Sell loot keeps supplies + summed job items, Sell many warns, bar throttled); browser 360/450 pass, shots assets-out/ux-p345-*
+- ✅ Phase 6: Welcome back sheet + loading screen — c1db444, 7fd8aa3/45204a5; Opus fixes c14afb7/50c940c/4b2419d (progress never backwards, Needs-you row wraps, Sheet closable); browser 360/450 pass, shots assets-out/ux-p68-*
+- ✅ Phase 8: Feel: toasts, motion off under Reduce animations, sound cues (level up, card drop, wipe, job done) following Sound switch — 9ca6e7b..26997ec, e565f48/2f4439b, 02417f2, 6b907f8; canvaskit crash fix 441e2f3; level-up cue on/off checked in browser. Toast-over-sheet not reachable in a real flow (kit gallery only)
+- ✅ One draft PR after phase 0, keep pushing; checks green — PR https://github.com/voanhduy1710/ro-releases/pull/1, ready for review after final Opus review (fixes 048bca2); repo has no CI checks
+- ✅ Each phase: typecheck + test, web play at 360x800 and 450 px, screenshots, report to coordinator — final 3785 passed / 40 skipped; not tested: Android phone, exe, 12-member party live
+- ✅ (Added 2026-12-11) Unspent-points badge + Build plan link — badge 0416219, plan link in Spend card fdbc05a, plan editable from Roster sheet 74c89d3
+- ✅ (Added) Monster names and exp numbers on Fight — 5472fb2 (names over monsters, exp bar numbers)
+- ✅ (Added) Readable minimap/place name — bd3ead3 (place names, larger minimap label)
+- ✅ (Added) Map list nearest-first, all drops + chances, exp at current rate — bacd663..e0b8127 (nearest first, Suited chip), a14501e (all drops with engine chances, exp at rate, labelled 'alone')
+- ⚠️ (Added) Small text bugs from review-fable-5.2.md — done in phase 0: log clock, job countdown, rule popup error, roster tile; minimap name/focus ring/away text come in phases 1, 2, 6
+- ✅ (Added) Dev web start runs data import (pnpm mobile:web works on clean checkout) — scripts/ensure-data.mjs (7e04c05)
+- (Added) Do not touch catch-up.ts / away.ts / job-change keep-party / rest % (rule-fixes worker); keep edits there minimal
+- ✅ (Added 2026-12-11) Fight view: remove the jump-to-hit; melee stands next to its monster and attacks in place; ranged/casters keep range, no jump; display only, keep zoom; 360x800 screenshot of melee adjacent — aacb7a9 + review fix 0157f80 (casters follow game back-line rule; first swing/number wait for walker), shots assets-out/ux-fight-melee-*
+
 ## 2026-12-03 — Opus review of livelier-fight-view, then merge to main (Claude worker)
 
 - ✅ Display only: no game-core/results/catch-up/save change; pins unchanged; scene follows event feed only — branch touches no packages/, save, store or sim files; scene still built from feed events (motion/effects are display timings on the sprite clock)

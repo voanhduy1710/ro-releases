@@ -9,10 +9,9 @@ import { Text } from '../../ui/Text.tsx'
 import { NoteLine, useSend } from '../party/use-send.tsx'
 import { plainPiecesOf } from './bulk-sell.ts'
 import { itemFacts } from './item-facts.ts'
-import { wornPieceIds, type StorageRow } from './storage-rows.ts'
+import { wornPieceIds, zeny, type StorageRow } from './storage-rows.ts'
 
 const data = getGameData()
-const zeny = (amount: number): string => `${amount.toLocaleString('en-US')}z`
 
 /** Who wears a piece, by name, or null. Read off the characters' equipment. */
 function useWearer(pieceId: string): string | null {

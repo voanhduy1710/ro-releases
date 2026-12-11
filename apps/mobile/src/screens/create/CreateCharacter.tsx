@@ -58,9 +58,10 @@ function ArrowButton({ art, label, onPress, testID }: { art: string; label: stri
  * table; the name. Under it the gender and hair style grid. Starting stats are allocated by hand, with no build
  * plan at creation (owner 2026-12-01). Triangular stat labels raise a stat; minus refunds it and Reset starts over.
  * "Create" sends the engine's command; the screen decides nothing about the rules. With no character yet there
- * Cancel is offered for an existing roster; an empty roster can open Save / Settings to recover a backup.
+ * Cancel is offered for an existing roster; an empty roster can open Save / Settings to recover a backup. `from`
+ * (the route's `from` param) is where creation was opened; `character` returns to the Character tab on the new one.
  */
-export function CreateCharacter() {
+export function CreateCharacter({ from }: { from?: string | undefined } = {}) {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const hasCharacter = useGame((store) => Object.keys(store.state.characters).length > 0)
@@ -98,7 +99,7 @@ export function CreateCharacter() {
   const create = (): void => {
     setTouched(true)
     if (problem !== null || statProblem !== null || locked !== null) return
-    const outcome = submitCharacter(gameStore, name, gender, style, color, start.stats)
+    const outcome = submitCharacter(gameStore, name, gender, style, color, start.stats, from)
     if (outcome.ok) router.replace(outcome.route)
     else setRefusal({ place: refusalPlace(outcome.error), text: outcome.error.message })
   }
@@ -243,9 +244,9 @@ const styles = StyleSheet.create({
   turnRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', alignSelf: 'stretch' },
   arrow: { width: minTouch, height: minTouch, alignItems: 'center', justifyContent: 'center' },
   hexagon: { flex: 1, minWidth: 160, alignItems: 'center' },
-  table: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 4, borderTopWidth: 1, borderLeftWidth: 1, borderColor: '#c5d0ea' },
-  tableCell: { width: '50%', flexDirection: 'row', alignItems: 'center', borderRightWidth: 1, borderBottomWidth: 1, borderColor: '#c5d0ea' },
-  tableLabel: { width: 40, paddingVertical: 4, paddingLeft: 4, backgroundColor: '#c5d0ea', color: '#283c65' },
+  table: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 4, borderTopWidth: 1, borderLeftWidth: 1, borderColor: colors.statLabel },
+  tableCell: { width: '50%', flexDirection: 'row', alignItems: 'center', borderRightWidth: 1, borderBottomWidth: 1, borderColor: colors.statLabel },
+  tableLabel: { width: 40, paddingVertical: 4, paddingLeft: 4, backgroundColor: colors.statLabel, color: colors.roNavy },
   tableValue: { flex: 1, paddingVertical: 4, alignItems: 'center' },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
   row: { flexDirection: 'row', gap: 8 },

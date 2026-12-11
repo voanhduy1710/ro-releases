@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-export type SectionName = 'monsters' | 'items' | 'players' | 'ui' | 'palettes' | 'backgrounds' | 'tables' | 'music' | 'minimaps'
+export type SectionName = 'monsters' | 'items' | 'players' | 'ui' | 'palettes' | 'backgrounds' | 'tables' | 'music' | 'minimaps' | 'sounds'
 
 /** One thing that was wanted and could not be extracted. */
 export interface Gap {

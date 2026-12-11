@@ -1,9 +1,9 @@
 import { placeOf } from '@ro-idle/game-core'
 import { SavedPartiesPanel } from './SavedPartiesPanel.tsx'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { getGameData } from '../../data/game-data.ts'
-import { mapDisplayName } from '../../data/map-names.ts'
+import { mapPlaceName } from '../../data/map-names.ts'
 import { gameStore, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { ListRow } from '../../ui/ListRow.tsx'
@@ -14,8 +14,10 @@ import { Window } from '../../ui/Window.tsx'
 import { bannerOf } from '../fight/banner-text.ts'
 import { MemberPicker } from './MemberPicker.tsx'
 import { useMoveConfirm } from './MoveConfirm.tsx'
+import { TownButton } from '../travel/TownButton.tsx'
+import { MapSheet } from '../map/MapSheet.tsx'
 import { PartyRestock } from './PartyRestock.tsx'
-import { characterLine, expRateText, holdOf, holdText, lossText, partiesFightRisk, partyExpPerHour, partyHasRoom } from './party-rows.ts'
+import { characterLine, expRateText, holdOf, holdText, lossText, partiesFightRisk, partyExpPerHour, partyHasRoom, partyLabel } from './party-rows.ts'
 import { NoteLine, useSend } from './use-send.tsx'
 
 const data = getGameData()
@@ -23,8 +25,6 @@ const data = getGameData()
 interface Props {
   partyId: string
   onBack: () => void
-  /** Opens the map picker for this party (it becomes the watched party first). */
-  onChooseMap: () => void
 }
 
 /** One member line: name, job and level, and the button that takes it out of the party. */
@@ -47,13 +47,16 @@ function MemberLine({ characterId, last, onRemove }: { characterId: string; last
  * the hold with Resume, the Kafra switch, exp per hour and wipe streak, its members (remove, add from the roster),
  * and Disband. Every change is a command; this page decides nothing.
  */
-export function PartyDetail({ partyId, onBack, onChooseMap }: Props) {
+export function PartyDetail({ partyId, onBack }: Props) {
   const party = useGame((store) => store.state.parties[partyId])
   const clockMs = useGame((store) => store.state.clockMs)
   const watched = useGame((store) => store.watchPartyId === partyId)
   const [name, setName] = useState(party?.name ?? '')
   const [picking, setPicking] = useState(false)
   const [disbanding, setDisbanding] = useState(false)
+  // Task 3.3: Choose map opens the map sheet for this party; the watched party stays as it is.
+  const [choosingMap, setChoosingMap] = useState(false)
+  const closeMap = useCallback(() => setChoosingMap(false), [])
   const { note, send } = useSend()
   const move = useMoveConfirm()
   const currentName = party?.name
@@ -67,16 +70,16 @@ export function PartyDetail({ partyId, onBack, onChooseMap }: Props) {
   if (party === undefined) return null
 
   const held = holdOf(party)
-  const banner = bannerOf({ party, clockMs, mapName: mapDisplayName, missingShare: 0 })
+  const banner = bannerOf({ party, clockMs, mapName: mapPlaceName, missingShare: 0 })
   const members = party.members
   const disbandLoss = lossText(`Disbanding ${party.name}`, partiesFightRisk(gameStore.getState().state, [party.id]))
   return (
     <View style={{ gap: 8 }}>
       <Window title={party.name} onClose={onBack}>
         <View style={{ gap: 2 }}>
-          <Text>{party.targetMap === null ? 'No map chosen yet' : `Farms ${mapDisplayName(party.targetMap)}`}</Text>
+          <Text>{party.targetMap === null ? 'No map chosen yet' : `Farms ${mapPlaceName(party.targetMap)}`}</Text>
           <Text kind="small" tone="muted">
-            At {mapDisplayName(placeOf(party, clockMs))} · home town {mapDisplayName(party.town)}
+            At {mapPlaceName(placeOf(party, clockMs))} · home town {mapPlaceName(party.town)}
           </Text>
           <Text kind="heading">
             {banner.title}
@@ -88,13 +91,14 @@ export function PartyDetail({ partyId, onBack, onChooseMap }: Props) {
           </Text>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-          {held !== null ? <Button label="Resume" onPress={() => send({ kind: 'resumeParty', partyId }, `${party.name} sets out again.`)} testID="resume" /> : null}
-          <Button label="Choose map" onPress={onChooseMap} testID="choose-map" />
+          {held !== null ? <Button label="Resume" onPress={() => send({ kind: 'resumeParty', partyId }, `${partyLabel(party)} sets out again.`)} testID="resume" /> : null}
+          <TownButton partyId={partyId} testID="party-town" />
+          <Button label="Choose map" onPress={() => setChoosingMap(true)} testID="choose-map" />
           <Button label={watched ? 'Watched' : 'Watch'} selected={watched} disabled={watched} onPress={() => gameStore.getState().watch(partyId)} testID="watch" />
           <Button
             label={`Kafra: ${party.useKafra ? 'on' : 'off'}`}
             selected={party.useKafra}
-            onPress={() => send({ kind: 'setPartyOptions', partyId, useKafra: !party.useKafra })}
+            onPress={() => send({ kind: 'setPartyOptions', partyId, useKafra: !party.useKafra }, `${partyLabel(party)} ${party.useKafra ? 'stops using' : 'will use'} Kafra`)}
             testID="kafra"
           />
         </View>
@@ -107,12 +111,9 @@ export function PartyDetail({ partyId, onBack, onChooseMap }: Props) {
       <Window title={`Members (${members.length} / 12)`}>
         {members.length === 0 ? <Text tone="muted">No member: the party does nothing until someone joins.</Text> : null}
         {members.map((id, index) => (
-          <MemberLine key={id} characterId={id} last={index === members.length - 1} onRemove={() => move.ask(id, null, () => send({ kind: 'assignToParty', characterId: id, partyId: null }))} />
+          <MemberLine key={id} characterId={id} last={index === members.length - 1} onRemove={() => move.ask(id, null, () => send({ kind: 'assignToParty', characterId: id, partyId: null }, `${gameStore.getState().state.characters[id]?.name ?? 'Member'} left ${partyLabel(party)}`))} />
         ))}
         <Button label="Add member" disabled={!partyHasRoom(party)} onPress={() => setPicking(true)} style={{ marginTop: 6 }} testID="add-member" />
-        <Text kind="small" tone="muted" style={{ marginTop: 4 }}>
-          Moving a character out of a party in a fight loses that fight: the members still standing die and pay the death penalty. So does sending the party to another map or home, or starting or calling off a boss hunt, during a fight. A character who joins during a fight fights from the next one.
-        </Text>
       </Window>
 
       <PartyRestock members={members} />
@@ -126,7 +127,7 @@ export function PartyDetail({ partyId, onBack, onChooseMap }: Props) {
           <Button
             label="Rename"
             disabled={name.trim() === '' || name.trim() === party.name}
-            onPress={() => send({ kind: 'renameParty', partyId, name: name.trim() })}
+            onPress={() => send({ kind: 'renameParty', partyId, name: name.trim() }, `Renamed to ${name.trim()}`)}
             testID="rename"
           />
         </View>
@@ -134,6 +135,7 @@ export function PartyDetail({ partyId, onBack, onChooseMap }: Props) {
       </Window>
 
       <MemberPicker partyId={partyId} visible={picking} onClose={() => setPicking(false)} />
+      <MapSheet visible={choosingMap} partyId={partyId} onClose={closeMap} />
       {move.popup}
       <Popup
         visible={disbanding}
@@ -145,7 +147,7 @@ export function PartyDetail({ partyId, onBack, onChooseMap }: Props) {
             label: 'Disband',
             onPress: () => {
               setDisbanding(false)
-              send({ kind: 'disbandParty', partyId })
+              send({ kind: 'disbandParty', partyId }, `${partyLabel(party)} is disbanded`)
             }
           }
         ]}

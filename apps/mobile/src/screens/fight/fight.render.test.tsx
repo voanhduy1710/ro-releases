@@ -44,7 +44,7 @@ import { createGameStore } from '../../store/game-store.ts'
 import { dispatchRosterFixture } from '../../store/roster-fixture.ts'
 import { LookScope } from '../../ui/look.tsx'
 import { CompactStatusGrid, usesCompactGrid } from './CompactStatusGrid.tsx'
-import { PartySwitcher } from './PartySwitcher.tsx'
+import { PartyChips } from './PartyChips.tsx'
 import { emptyScene } from './scene-model.ts'
 
 const data = getGameData()
@@ -56,34 +56,37 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-describe('Fight screen party switcher (stage 4 Task 9, Look A)', () => {
+describe('Fight screen party chips (stage 4 Task 9, Task 2.5)', () => {
   it('shows every party, marks a held one red, and switching the watched party sends no command', () => {
     for (const name of ['Ann', 'Bob', 'Cid']) dispatchRosterFixture(runtime.store!, make(name))
+    runtime.store!.getState().watch('p1')
     const before = runtime.store!.getState().state
     runtime.store!.getState().replaceState({ ...before, parties: { ...before.parties, p2: { ...before.parties.p2!, activity: { kind: 'held', reason: 'restockFailed' } } } })
     render(
       <LookScope surface="fight">
-        <PartySwitcher />
+        <PartyChips />
       </LookScope>
     )
-    expect(screen.getByTestId('switch-p1').getAttribute('aria-selected') ?? 'true').toBeTruthy()
-    expect(screen.getByTestId('held-p2')).toBeTruthy()
-    expect(screen.queryByTestId('held-p1')).toBeNull()
+    expect(screen.getByTestId('switch-p1').getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByTestId('switch-p3').getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByTestId('switch-p2').textContent).toContain('Held')
+    expect(screen.getByTestId('switch-p1').textContent).not.toContain('Held')
     fireEvent.click(screen.getByTestId('switch-p3'))
     expect(runtime.store!.getState().watchPartyId).toBe('p3')
+    expect(screen.getByTestId('switch-p3').getAttribute('aria-pressed')).toBe('true')
     expect(runtime.commands).toEqual([])
   })
 
-  it('is hidden with a single party', () => {
+  it('is shown with a single party too', () => {
     runtime.store!.getState().dispatch(make('Solo'))
-    render(<PartySwitcher />)
-    expect(screen.queryByTestId('switch-p1')).toBeNull()
+    render(<PartyChips />)
+    expect(screen.getByTestId('switch-p1')).toBeTruthy()
   })
 
   it('does not show empty parties even before a save is normalized', () => {
     for (const name of ['Ann', 'Bob']) dispatchRosterFixture(runtime.store!, make(name))
     runtime.store!.getState().dispatch({ kind: 'createParty', name: 'Empty' })
-    render(<PartySwitcher />)
+    render(<PartyChips />)
     expect(screen.getByTestId('switch-p1')).toBeTruthy()
     expect(screen.getByTestId('switch-p2')).toBeTruthy()
     expect(screen.queryByTestId('switch-p3')).toBeNull()
@@ -112,5 +115,8 @@ describe('compact status grid (stage 4 Task 9)', () => {
     // The full row adds its HP and SP gauges and the exp bar.
     expect(screen.getAllByRole('progressbar')).toHaveLength(13)
     expect(screen.getAllByText(/Novice Lv 1/).length).toBeGreaterThan(0)
+    // Compact cells show just a percent; the opened full row shows the numbers.
+    expect(screen.getByTestId('cell-exp-c1').textContent).toMatch(/^\d+%$/)
+    expect(screen.getByTestId('exp-text').textContent).toMatch(/^[\d,]+ \/ [\d,]+ · \d+%$/)
   })
 })

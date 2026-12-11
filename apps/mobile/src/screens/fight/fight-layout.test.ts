@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boxAt, crowdScale, fightLayout, MEMBER_BOX, MONSTER_BOX, overlapShare, type Box } from './fight-layout.ts'
+import { boxAt, crowdScale, fightLayout, monsterNameWidth, MEMBER_BOX, MONSTER_BOX, overlapShare, type Box } from './fight-layout.ts'
 import { SCENE_HEIGHT, memberSpots, monsterSpots } from './scene-layout.ts'
 
 /** Every sprite box of a fight, by side. */
@@ -67,5 +67,14 @@ describe('fightLayout (stage 4 Task 9), checked on the real sprite boxes', () =>
     const { players, monsters } = fightLayout(3, 3, 400, 296)
     expect(players.map(({ x, y }) => ({ x, y }))).toEqual(memberSpots(3, 400, 296))
     expect(monsters.map(({ x, y }) => ({ x, y }))).toEqual(monsterSpots(3, 400))
+  })
+})
+
+describe('monsterNameWidth', () => {
+  it('is the room one monster has along its row', () => {
+    expect(monsterNameWidth(1, 360)).toBe(180)
+    expect(monsterNameWidth(3, 360)).toBe(90)
+    expect(monsterNameWidth(12, 360)).toBe(360 / 7)
+    expect(monsterNameWidth(0, 360)).toBe(360)
   })
 })

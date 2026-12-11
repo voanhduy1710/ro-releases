@@ -11,15 +11,19 @@ export function readVisuals(text: string | null): VisualPreferences {
     return { reduceAnimations: value?.reduceAnimations === true, damageNumbers: value?.damageNumbers !== false }
   } catch { return { ...DEFAULT_VISUALS } }
 }
-const preferences = createStore<VisualPreferences>(() => ({ ...DEFAULT_VISUALS }))
+const preferences = createStore<VisualPreferences & { loaded: boolean }>(() => ({ ...DEFAULT_VISUALS, loaded: false }))
 let started = false
 let changed = false
 let writes = Promise.resolve()
-export function useVisualPreferences(): VisualPreferences {
+/** `loaded` is false until the stored value has been read (or the read failed). Until then callers treat motion as
+ *  reduced, so a Sheet or Popup that opens at startup never animates for a player who turned Reduce animations on. */
+export function useVisualPreferences(): VisualPreferences & { loaded: boolean } {
   useEffect(() => {
     if (started) return
     started = true
-    void deviceStorage.read('visual-preferences').then((text) => { if (!changed) preferences.setState(readVisuals(text)) }).catch(() => {})
+    void deviceStorage.read('visual-preferences')
+      .then((text) => { preferences.setState({ ...(changed ? {} : readVisuals(text)), loaded: true }) })
+      .catch(() => { preferences.setState({ loaded: true }) })
   }, [])
   return useStore(preferences)
 }
@@ -27,6 +31,7 @@ export function useVisualPreferences(): VisualPreferences {
 export function setVisualPreference(key: keyof VisualPreferences, value: boolean): void {
   changed = true
   preferences.setState({ [key]: value })
-  const text = JSON.stringify(preferences.getState())
+  const { reduceAnimations, damageNumbers } = preferences.getState()
+  const text = JSON.stringify({ reduceAnimations, damageNumbers })
   writes = writes.then(() => deviceStorage.write('visual-preferences', text)).catch(() => {})
 }

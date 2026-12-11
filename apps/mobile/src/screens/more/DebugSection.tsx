@@ -31,7 +31,7 @@ export function DebugSection() {
               dispatch({ kind: 'setDebug', on: next })
             }}
             accessibilityLabel="Debug commands"
-            trackColor={{ false: '#c4cce4', true: colors.accent }}
+            trackColor={{ false: colors.switchTrackOff, true: colors.accent }}
           />
         </View>
       ) : null}

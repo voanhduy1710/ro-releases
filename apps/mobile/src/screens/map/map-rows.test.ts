@@ -44,4 +44,36 @@ describe('mapRows', () => {
     expect(difficultyOn(data, 'prt_fild08', 30)).toBe('easy')
     expect(difficultyOn(data, 'in_sphinx4', 10)).toBe('deadly')
   })
+
+  it('sorts nearest first by default: the first row is the closest map, ties go easy to deadly', () => {
+    const all = rows('prt_fild08', 30)
+    const reach = all.filter((r) => r.reachable)
+    expect(reach[0]?.travelMs).toBe(Math.min(...reach.map((r) => r.travelMs as number)))
+    const rank = (r: (typeof all)[number]) => (r.difficulty === null ? 4 : { easy: 0, fair: 1, hard: 2, deadly: 3 }[r.difficulty])
+    const byTime = new Map<number, number[]>()
+    for (const r of reach) byTime.set(r.travelMs!, [...(byTime.get(r.travelMs!) ?? []), rank(r)])
+    // A real tie exists in the data (several maps at one distance with different difficulty), and each tie group is easy-to-deadly.
+    expect([...byTime.values()].some((ranks) => new Set(ranks).size > 1)).toBe(true)
+    for (const ranks of byTime.values()) expect(ranks).toEqual([...ranks].sort((x, y) => x - y))
+    expect(all.findIndex((r) => !r.reachable)).toBeGreaterThan(0)
+  })
+
+  it('suited keeps only easy and fair maps for the leader', () => {
+    const all = mapRows(data, { from: 'prt_fild08', level: 10, nameOf })
+    expect(all.some((r) => r.difficulty === 'hard' || r.difficulty === 'deadly')).toBe(true)
+    const suited = mapRows(data, { from: 'prt_fild08', level: 10, nameOf, suited: true })
+    expect(suited.length).toBeGreaterThan(0)
+    expect(suited.length).toBeLessThan(all.length)
+    expect(suited.every((r) => r.difficulty === 'easy' || r.difficulty === 'fair')).toBe(true)
+  })
+
+  it('area sort keeps the old order and rows carry a level range', () => {
+    const near = rows('prontera', 1)
+    const area = mapRows(data, { from: 'prontera', level: 1, nameOf, sort: 'area' })
+    const old = [...near].sort((a, b) => Number(b.reachable) - Number(a.reachable) || (a.travelMs ?? 0) - (b.travelMs ?? 0) || a.name.localeCompare(b.name))
+    expect(area.map((r) => r.map)).toEqual(old.map((r) => r.map))
+    const row = near.find((r) => r.map === 'prt_fild08')
+    expect(row?.levelMin).toBeLessThanOrEqual(row?.levelMax ?? 0)
+    expect(row?.levelMin).toBe(1)
+  })
 })

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildPlanPreset, type Command } from '@ro-idle/game-core'
 import type { StoreApi } from 'zustand/vanilla'
@@ -25,6 +25,7 @@ vi.mock('expo-router', () => ({
   useRouter: () => ({ push: (route: string) => runtime.routes.push(route), replace: (route: string) => runtime.routes.push(route), back: () => {}, canGoBack: () => false })
 }))
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
+vi.mock('../../ui/preferences.ts', () => ({ useVisualPreferences: () => ({ reduceAnimations: true, damageNumbers: true }) }))
 vi.mock('../../data/asset-index.ts', () => ({
   assetIndex: {
     bodySheet: () => null,
@@ -42,9 +43,13 @@ vi.mock('../../ui/art.tsx', async () => ({
   useBoxSize: () => ({ size: { width: 200, height: 20 }, onLayout: () => {} })
 }))
 
+import { placeOf } from '@ro-idle/game-core'
+import { mapPlaceName } from '../../data/map-names.ts'
+import { partyStateTag } from '../fight/home-view.ts'
 import { getGameData } from '../../data/game-data.ts'
 import { createGameStore } from '../../store/game-store.ts'
 import { dispatchRosterFixture } from '../../store/roster-fixture.ts'
+import { Roster } from '../roster/Roster.tsx'
 import { PartyTabScreen } from './PartyTabScreen.tsx'
 
 const data = getGameData()
@@ -82,12 +87,57 @@ describe('Party tab (stage 4 Task 9)', () => {
     const before = state()
     runtime.store!.getState().replaceState({ ...before, parties: { ...before.parties, p2: { ...before.parties.p2!, activity: { kind: 'held', reason: 'wipes' } } } })
     render(<PartyTabScreen />)
-    expect(screen.getByTestId('party-row-p1').textContent).toContain('Prontera Field 08 (prt_fild08)')
-    expect(screen.getByTestId('party-row-p2').textContent).toContain('Held: defeated three times in a row')
+    expect(screen.getByTestId('party-row-p1').textContent).toContain(mapPlaceName(placeOf(state().parties.p1!, state().clockMs)))
+    expect(screen.getByTestId('party-row-p2').textContent).toContain('Held')
     click('party-row-p2')
     click('resume')
     expect(runtime.commands).toEqual([{ kind: 'resumeParty', partyId: 'p2' }])
     expect(state().parties.p2?.activity.kind).not.toBe('held')
+  })
+
+  it('shows one card per party: name, place, state tag, exp/h and the wipe streak', () => {
+    const before = state()
+    runtime.store!.getState().replaceState({ ...before, parties: { ...before.parties, p2: { ...before.parties.p2!, wipeStreak: 2 } } })
+    render(<PartyTabScreen />)
+    const p1 = screen.getByTestId('party-row-p1').textContent!
+    expect(p1).toContain(state().parties.p1!.name)
+    expect(p1).toContain(mapPlaceName(placeOf(state().parties.p1!, state().clockMs)))
+    expect(p1).toContain(partyStateTag(state().parties.p1!, data).text)
+    expect(p1).toContain('Measuring')
+    expect(p1).not.toContain('wipe')
+    expect(screen.getByTestId('party-row-p2').textContent).toContain('2 wipes in a row')
+  })
+
+  it('shows measured exp/h on a card (background rates for a party that is not watched)', () => {
+    const before = state()
+    const p2 = before.parties.p2!
+    const background = { ...(p2.background as object), rates: { measuredAtMs: 1, expPerHour: { c2: { base: 1234, job: 600 } }, killsPerHour: { c2: 80 } } }
+    runtime.store!.getState().replaceState({ ...before, parties: { ...before.parties, p2: { ...p2, background } as unknown as typeof p2 } })
+    render(<PartyTabScreen />)
+    expect(screen.getByTestId('party-row-p2').textContent).toContain('1,234 base exp/h')
+  })
+
+  it('with no party shows the empty state, whose New party action makes one and opens it', () => {
+    const before = state()
+    runtime.store!.getState().replaceState({ ...before, parties: {} })
+    render(<PartyTabScreen />)
+    expect(screen.getByText('No party yet')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'New party' }))
+    expect(runtime.commands.at(-1)).toEqual({ kind: 'createParty', name: 'Party 1' })
+  })
+
+  it('has no standing loss warning on a party page, and keeps the Town button', () => {
+    render(<PartyTabScreen />)
+    click('party-row-p1')
+    expect(screen.queryByText(/loses that fight/i)).toBeNull()
+    expect(screen.getByTestId('party-town')).toBeTruthy()
+  })
+
+  it('has no sub-tabs: the party list shows at once (Roster moved to Character, Task 4.1)', () => {
+    render(<PartyTabScreen />)
+    expect(screen.queryAllByRole('tab')).toEqual([])
+    expect(screen.queryByText('Roster')).toBeNull()
+    expect(screen.getByTestId('party-row-p1')).toBeTruthy()
   })
 
   it('creates a party, renames it, adds and removes a member, switches Kafra and disbands it', () => {
@@ -119,15 +169,18 @@ describe('Party tab (stage 4 Task 9)', () => {
     expect(screen.getByTestId('party-row-p1')).toBeTruthy()
   })
 
-  it('Choose map opens the map picker for that party without changing the watched one; Watch sends no command', () => {
+  it('Choose map opens the map sheet for that party without changing the watched one; Watch sends no command', () => {
     render(<PartyTabScreen />)
     click('party-row-p2')
     click('choose-map')
+    // Task 3.3: the map sheet, not the Map page, for p2 (Bob's own party).
+    expect(screen.getByTestId('map-sheet-panel')).toBeTruthy()
+    expect(screen.getByText(`Where should ${state().parties.p2!.name} go?`)).toBeTruthy()
     expect(screen.getByTestId('map-search')).toBeTruthy()
     expect(runtime.store!.getState().watchPartyId).toBe('p1')
-    expect(screen.getAllByText(/Bob/).length).toBeGreaterThan(0) // p2 is Bob's own party
-    // Back on Parties, the page of p2 is still open.
-    fireEvent.click(screen.getByRole('tab', { name: 'Parties' }))
+    // Closed, the page of p2 is still there.
+    fireEvent.click(screen.getByTestId('map-sheet-scrim'))
+    expect(screen.queryByTestId('map-sheet-panel')).toBeNull()
     click('watch')
     expect(runtime.store!.getState().watchPartyId).toBe('p2')
     expect(runtime.commands).toEqual([])
@@ -180,10 +233,9 @@ describe('Party page restock', () => {
   })
 })
 
-describe('Roster (stage 4 Task 9)', () => {
+describe('Roster (stage 4 Task 9; shown in the Character switcher since Task 4.1)', () => {
   it('shows the characters, the free and locked slots, buys a slot and opens creation from a free one', () => {
-    render(<PartyTabScreen />)
-    fireEvent.click(screen.getByRole('tab', { name: 'Roster' }))
+    render(<Roster />)
     expect(screen.getByTestId('roster-c1').textContent).toContain('Ann')
     expect(screen.getAllByTestId('roster-open')).toHaveLength(10)
     expect(screen.getAllByTestId('roster-locked')).toHaveLength(17)
@@ -203,13 +255,19 @@ describe('Roster (stage 4 Task 9)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Buy for 1,000,000 z' }))
     expect(state().account.slots).toBe(13)
 
+    // Creation opens only once a character is base level 30; until then the tile is disabled and says why.
+    expect(screen.getAllByTestId('roster-open')[0]!.textContent).toContain('Needs base Lv 30')
+    expect(screen.getAllByTestId('roster-open')[0]!.getAttribute('aria-label')).toBe('+ New. Reach base level 30 with a character first.')
+    fireEvent.click(screen.getAllByTestId('roster-open')[0]!)
+    expect(runtime.routes).toEqual([])
+    const grown = state()
+    act(() => runtime.store!.getState().replaceState({ ...grown, characters: { ...grown.characters, c1: { ...grown.characters.c1!, baseLevel: 30 } } }))
     fireEvent.click(screen.getAllByTestId('roster-open')[0]!)
     expect(runtime.routes).toEqual(['/create'])
   })
 
   it('moves a character to another party and deletes one only after its name is typed', () => {
-    render(<PartyTabScreen />)
-    fireEvent.click(screen.getByRole('tab', { name: 'Roster' }))
+    render(<Roster />)
     click('roster-c2')
     click('move-p1')
     expect(runtime.commands.at(-1)).toEqual({ kind: 'assignToParty', characterId: 'c2', partyId: 'p1' })
@@ -224,8 +282,7 @@ describe('Roster (stage 4 Task 9)', () => {
   })
 
   it('build plan editor: a preset, a step moved, and a copy from another character', () => {
-    render(<PartyTabScreen />)
-    fireEvent.click(screen.getByRole('tab', { name: 'Roster' }))
+    render(<Roster />)
     click('roster-c1')
     click('open-plan')
     fireEvent.click(screen.getByRole('tab', { name: 'Presets' }))

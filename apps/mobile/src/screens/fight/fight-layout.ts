@@ -114,3 +114,9 @@ export function overlapShare(a: Box, b: Box): number {
   const h = Math.max(0, Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top))
   return (w * h) / Math.min(a.width * a.height, b.width * b.height)
 }
+
+/** How wide a monster's name may run: the gap between neighbours in its row (the whole width for none). */
+export function monsterNameWidth(count: number, width: number): number {
+  const inRow = count <= PER_ROW ? count : Math.ceil(count / 2)
+  return width / (Math.max(0, inRow) + 1)
+}

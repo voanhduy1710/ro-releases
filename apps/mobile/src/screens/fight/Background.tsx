@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { colors } from '../../ui/theme.ts'
 import { Animated, AppState, Image, View } from 'react-native'
 import { assetIndex } from '../../data/asset-index.ts'
 import { spriteNowMs } from '../../render/sprite-clock.ts'
@@ -33,9 +34,9 @@ export function Background({ map, width, height, travelling = false }: { map: st
   if (!travelling && source === null) return null
   // Mirror the middle tile: the extracted ground is a map crop, so repeating it directly makes a hard seam.
   if (travelling) return <Animated.View testID="fight-ground-scroll" pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: width * 3, height, flexDirection: 'row', transform: [{ translateX: offset }] }}>
-    {[0, 1, 2].map((tile) => source === null ? <View key={tile} style={{ width, height, backgroundColor: '#6fa84a' }}>
-      <View style={{ position: 'absolute', top: height * 0.55, left: 0, width, height: 36, backgroundColor: '#9ca16a', borderColor: '#838f57', borderTopWidth: 2, borderBottomWidth: 2 }} />
-      <View style={{ position: 'absolute', top: height * 0.55 + 12, left: width / 3, width: 24, height: 3, backgroundColor: '#b4b17c' }} />
+    {[0, 1, 2].map((tile) => source === null ? <View key={tile} style={{ width, height, backgroundColor: colors.scene.grass }}>
+      <View style={{ position: 'absolute', top: height * 0.55, left: 0, width, height: 36, backgroundColor: colors.scene.road, borderColor: colors.scene.roadEdge, borderTopWidth: 2, borderBottomWidth: 2 }} />
+      <View style={{ position: 'absolute', top: height * 0.55 + 12, left: width / 3, width: 24, height: 3, backgroundColor: colors.scene.roadMark }} />
     </View> : <Image key={tile} source={source} resizeMode="cover" style={{ width, height, transform: [{ scaleX: tile === 1 ? -1 : 1 }] }} />)}
   </Animated.View>
   if (source === null) return null

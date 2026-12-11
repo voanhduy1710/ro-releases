@@ -1,54 +1,30 @@
-import { cityAccessProblem, creationProblem, type Party } from '@ro-idle/game-core'
+import { memo } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { mapDisplayName } from '../../data/map-names.ts'
-import { gameStore, useGame } from '../../store/use-game.ts'
-import { Button } from '../../ui/Button.tsx'
+import { mapPlaceName } from '../../data/map-names.ts'
+import { useGame } from '../../store/use-game.ts'
 import { Text } from '../../ui/Text.tsx'
-import { NewCharacterButton } from '../create/NewCharacterButton.tsx'
-import { CityWarp } from '../travel/CityWarp.tsx'
-import { partyIds } from '../party/party-rows.ts'
+import { spacing } from '../../ui/theme.ts'
+import { placeLine } from './home-view.ts'
 
-/** The party ids in order, as one string so the header draws again only when parties come or go. */
-function usePartyIds(): string[] {
-  const joined = useGame((store) => partyIds(store.state).join(','))
-  return joined === '' ? [] : joined.split(',')
-}
-
-/** The party's name and map with the buttons that change which party is watched, the city list, and the way to a new character. */
-export function FightHeader({ party }: { party: Party }) {
-  const ids = usePartyIds()
-  const data = useGame((store) => store.data)
-  const newProblem = useGame((store) => creationProblem(store.state))
-  const warpProblem = cityAccessProblem(data, party)
-  const reasons = [warpProblem === null ? null : `Warp: ${warpProblem}.`, newProblem === null ? null : `New character: ${newProblem}`].filter(Boolean).join(' ')
-  const at = ids.indexOf(party.id)
-  const watch = (offset: number): void => {
-    const next = ids[at + offset]
-    if (next !== undefined) gameStore.getState().watch(next)
-  }
-  const members = party.members.length === 1 ? '1 member' : `${party.members.length} members`
+/**
+ * Phase 2 Task 2.5: the one place line under the party chips: "Payon Field 03 · 3 members", or on the way
+ * "→ Payon Field 03 · 3 min · 3 members". The selector returns the line itself, so it draws again only when the
+ * words change.
+ */
+export const FightHeader = memo(function FightHeader({ partyId }: { partyId: string }) {
+  const line = useGame((store) => {
+    const party = store.state.parties[partyId]
+    return party === undefined ? '' : placeLine(party, store.state.clockMs, mapPlaceName)
+  })
   return (
-    <View>
-      <View style={styles.bar}>
-      <Button label="‹" minWidth={44} disabled={at <= 0} onPress={() => watch(-1)} testID="party-previous" />
-      <View style={styles.who}>
-        <Text kind="title" tone="onDark" numberOfLines={1}>
-          {party.name}
-        </Text>
-        <Text kind="small" tone="onDark" numberOfLines={3} style={{ textAlign: 'center' }}>
-          {mapDisplayName(party.targetMap ?? party.location)} · {members}
-        </Text>
-      </View>
-      <Button label="›" minWidth={44} disabled={at < 0 || at >= ids.length - 1} onPress={() => watch(1)} testID="party-next" />
-      <CityWarp partyId={party.id} showReason={false} />
-      <NewCharacterButton label="+ New" minWidth={64} showReason={false} />
-      </View>
-      {reasons === '' ? null : <Text kind="small" tone="onDark" style={{ paddingHorizontal: 6, paddingBottom: 4 }}>{reasons}</Text>}
+    <View style={styles.box}>
+      <Text kind="label" tone="onDark" numberOfLines={1} testID="place-line">
+        {line}
+      </Text>
     </View>
   )
-}
+})
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4, paddingVertical: 2 },
-  who: { flex: 1, alignItems: 'center', minWidth: 0 }
+  box: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm }
 })

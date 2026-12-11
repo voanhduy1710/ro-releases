@@ -7,14 +7,19 @@ import { Button } from '../../ui/Button.tsx'
 import { Popup } from '../../ui/Popup.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { TextField } from '../../ui/TextField.tsx'
-import { parseMaxEach, pickKeys, planText, sellManyCommand, sellPlan } from './bulk-sell.ts'
-import { rowByKey, rowsOf, type StorageRow } from './storage-rows.ts'
+import { showToast } from '../../ui/toast-store.ts'
+import { colors, spacing } from '../../ui/theme.ts'
+import { CHANGED_TEXT, jobWarning, parseMaxEach, pickKeys, planText, sellManyCommand, sellPlan } from './bulk-sell.ts'
+import { namesKey, parseNames, rowByKeyWith, rowsOf, wornPieceIds, zeny, type StorageRow } from './storage-rows.ts'
+import { STORAGE_REFRESH_MS, useThrottled } from './throttle.ts'
 
 const data = getGameData()
-const zeny = (amount: number): string => `${amount.toLocaleString('en-US')}z`
 const items = (n: number): string => `${n.toLocaleString('en-US')} ${n === 1 ? 'item' : 'items'}`
 
-interface Props {
+/** The selection bar's height (Task 5.3): one row under the list, above the tab bar. */
+export const SELL_BAR_HEIGHT = 64
+
+interface ToolsProps {
   /** Everything the filter and search show now (every page), for "Select all". */
   results: readonly CoreStorageRow[]
   selected: ReadonlySet<string>
@@ -22,78 +27,33 @@ interface Props {
   refinedOrCarded: boolean
   onRefinedOrCarded: (on: boolean) => void
   onDone: () => void
-  quantities?: Readonly<Record<string, number>>
 }
 
 /**
- * The bar over the Items list while "Sell many" is on: select everything shown (optionally up to a price each),
- * clear, the extra tick for refined or carded gear, and one Sell button with the total. Tapping a row picks it.
- * One confirm, then one `sellMany` (all or nothing). Worn gear is never picked or sold.
+ * The picking tools over the Items list while "Sell many" is on: select everything shown (optionally up to a price
+ * each), clear, the extra tick for refined or carded gear, and Done. Tapping a row picks it; the count, the total and
+ * Sell are in `SellManyBar` under the list.
  */
-export function SellManyBar({ results, selected, onSelected, refinedOrCarded, onRefinedOrCarded, onDone, quantities = {} }: Props) {
+export function SellManyTools({ results, selected, onSelected, refinedOrCarded, onRefinedOrCarded, onDone }: ToolsProps) {
   const [maxText, setMaxText] = useState('')
-  const [confirm, setConfirm] = useState(false)
-  const [confirmed, setConfirmed] = useState<{ command: Command; items: number; zeny: number; text: string } | null>(null)
-  const [moving, setMoving] = useState(false)
-  const [moveStacks, setMoveStacks] = useState<{ itemId: number; amount: number }[]>([])
-  const [target, setTarget] = useState<string | null>(null)
-  const characters = useGame((store) => store.state.characters)
-  const [note, setNote] = useState<{ text: string; good: boolean } | null>(null)
   const maxEach = parseMaxEach(maxText)
-  // The selected rows as the storage has them now (a stack that grew sells all it holds; a sold piece drops out).
-  const storage = useGame((store) => store.state.account.storage)
-  const selectedRows = useMemo(() => {
-    const state = gameStore.getState().state
-    const rows: StorageRow[] = []
-    for (const key of selected) {
-      const row = rowByKey(state, data, key)
-      if (row !== null) rows.push(row)
-    }
-    return rows
-  }, [selected, storage, characters])
-  const plan = useMemo(() => sellPlan(selectedRows, selected, refinedOrCarded, quantities), [selectedRows, selected, refinedOrCarded, quantities])
-  const command = sellManyCommand(plan, refinedOrCarded)
-
   const selectAll = (): void => {
     if (maxEach === undefined) return
     const rows = rowsOf(results, gameStore.getState().state, data)
     const fullKeys = pickKeys(rows, maxEach, refinedOrCarded)
     onSelected(new Set([...selected, ...fullKeys]), fullKeys)
-    setNote(null)
   }
-  const sell = (): void => {
-    setConfirm(false)
-    if (confirmed === null) return
-    if (confirmed.command.kind === 'sellMany') {
-      const current = gameStore.getState().state
-      const nowTotal = confirmed.command.stacks.reduce((sum, stack) => sum + (rowByKey(current, data, `s:${stack.itemId}`)?.sellEach ?? 0) * stack.amount, 0)
-        + confirmed.command.pieceIds.reduce((sum, id) => sum + (rowByKey(current, data, `p:${id}`)?.sellEach ?? 0), 0)
-      if (nowTotal !== confirmed.zeny) {
-        setNote({ text: 'The items or prices changed. Review the selection and confirm again.', good: false })
-        return
-      }
-    }
-    const before = gameStore.getState().state.account.zeny
-    const error = dispatch(confirmed.command)
-    if (error !== null) {
-      setNote({ text: error.message, good: false })
-      return
-    }
-    const got = gameStore.getState().state.account.zeny - before
-    setNote({ text: `Sold ${items(confirmed.items)} for ${zeny(got)}.`, good: true })
-    onSelected(new Set())
-  }
-
+  const gearPicked = [...selected].some((key) => key.startsWith('p:'))
   return (
-    <View style={{ gap: 4, marginBottom: 4 }} testID="sell-many-bar">
-      <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+    <View style={{ gap: spacing.sm, marginBottom: spacing.sm }} testID="sell-many-tools">
+      <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
         <View style={{ flex: 1 }}>
           <TextField value={maxText} onChangeText={setMaxText} placeholder="Up to … z each (any)" invalid={maxEach === undefined} accessibilityLabel="Up to zeny each" testID="sell-max-each" />
         </View>
         <Button label={`Select all ${results.length.toLocaleString('en-US')}`} onPress={selectAll} disabled={maxEach === undefined || results.length === 0} minWidth={110} testID="sell-select-all" />
         <Button label="Clear" onPress={() => onSelected(new Set())} disabled={selected.size === 0} minWidth={60} testID="sell-clear" />
       </View>
-      <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
         <Button
           label={`${refinedOrCarded ? '☑' : '☐'} Refined / carded too`}
           selected={refinedOrCarded}
@@ -103,25 +63,107 @@ export function SellManyBar({ results, selected, onSelected, refinedOrCarded, on
         />
         <Button label="Done" onPress={onDone} minWidth={60} testID="sell-done" />
       </View>
+      {gearPicked ? <Text kind="small" tone="muted">Gear stays shared; equip it from Character. Only stacks can be carried.</Text> : null}
+    </View>
+  )
+}
+
+interface BarProps {
+  /** False while another tab is in front: the bar then reads nothing and does not re-render. */
+  focused: boolean
+  selected: ReadonlySet<string>
+  onSelected: (keys: ReadonlySet<string>) => void
+  refinedOrCarded: boolean
+  quantities?: Readonly<Record<string, number>>
+  /** What Sell loot keeps for job changes (the screen's `jobKeep`): a sale that cuts into it gets a warning line. */
+  keep: ReadonlyMap<number, number>
+  /** Supplies the game takes from storage (the screen's `supplyKeep`): selling any gets a warning line. */
+  supplies: ReadonlySet<number>
+}
+
+/**
+ * The bottom selection bar while "Sell many" is on (Task 5.3): 64 dp under the list, so the list stays on screen and
+ * scrolls. The count and total of what is picked, Move (stacks to a character) and Sell. One confirm, then one
+ * `sellMany` (all or nothing). Worn gear is never picked or sold.
+ */
+export function SellManyBar({ focused, selected, onSelected, refinedOrCarded, quantities = {}, keep, supplies }: BarProps) {
+  const [confirm, setConfirm] = useState(false)
+  const [confirmed, setConfirmed] = useState<{ command: Command; items: number; zeny: number; text: string; warning: string | null } | null>(null)
+  const [moving, setMoving] = useState(false)
+  const [moveStacks, setMoveStacks] = useState<{ itemId: number; amount: number }[]>([])
+  const [target, setTarget] = useState<string | null>(null)
+  // Only the names (for Move), not the characters, which change on every combat tick (fix F5).
+  const names = useGame((store) => (focused ? namesKey(store.state) : null))
+  const shownNames = useThrottled(names, STORAGE_REFRESH_MS, focused)
+  const characters = useMemo(() => parseNames(shownNames ?? ''), [shownNames])
+  // The storage and the worn pieces pass the screen's gate: at most once per STORAGE_REFRESH_MS, nothing while hidden.
+  const storageNow = useGame((store) => (focused ? store.state.account.storage : null))
+  const storage = useThrottled(storageNow, STORAGE_REFRESH_MS, focused)
+  const wornNow = useGame((store) => (focused ? wornPieceIds(store.state).join(',') : null))
+  const worn = useThrottled(wornNow, STORAGE_REFRESH_MS, focused)
+  // The selected rows as the storage has them (a stack that grew sells all it holds; a sold piece drops out). The
+  // worn ids are gathered once for all the keys, not once per piece.
+  const selectedRows = useMemo(() => {
+    const state = gameStore.getState().state
+    const wornIds = new Set(wornPieceIds(state))
+    const rows: StorageRow[] = []
+    for (const key of selected) {
+      const row = rowByKeyWith(state, data, key, wornIds)
+      if (row !== null) rows.push(row)
+    }
+    return rows
+  }, [selected, storage, worn])
+  const plan = useMemo(() => sellPlan(selectedRows, selected, refinedOrCarded, quantities), [selectedRows, selected, refinedOrCarded, quantities])
+  const command = sellManyCommand(plan, refinedOrCarded)
+
+  const sell = (): void => {
+    setConfirm(false)
+    if (confirmed === null) return
+    if (confirmed.command.kind === 'sellMany') {
+      const current = gameStore.getState().state
+      const wornIds = new Set(wornPieceIds(current))
+      const nowTotal = confirmed.command.stacks.reduce((sum, stack) => sum + (rowByKeyWith(current, data, `s:${stack.itemId}`, wornIds)?.sellEach ?? 0) * stack.amount, 0)
+        + confirmed.command.pieceIds.reduce((sum, id) => sum + (rowByKeyWith(current, data, `p:${id}`, wornIds)?.sellEach ?? 0), 0)
+      if (nowTotal !== confirmed.zeny) {
+        showToast(CHANGED_TEXT, 'bad')
+        return
+      }
+    }
+    const before = gameStore.getState().state.account.zeny
+    const error = dispatch(confirmed.command)
+    if (error !== null) {
+      showToast(error.message, 'bad')
+      return
+    }
+    showToast(`Sold ${items(confirmed.items)} for ${zeny(gameStore.getState().state.account.zeny - before)}`, 'good')
+    onSelected(new Set())
+  }
+  const stacksOnly = selectedRows.length > 0 && selectedRows.every((row) => row.pieceId === undefined)
+
+  return (
+    <View
+      testID="sell-many-bar"
+      style={{
+        height: SELL_BAR_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md,
+        backgroundColor: colors.panel, borderTopWidth: 1, borderColor: colors.panelBorder
+      }}
+    >
+      <View style={{ flex: 1 }} testID="sell-many-summary">
+        <Text kind="label" numberOfLines={1}>{command === null ? 'Tap items to pick them' : `${items(plan.items)} · ${zeny(plan.zeny)}`}</Text>
+      </View>
+      <Button label="Move to…" disabled={!stacksOnly || characters.length === 0} minWidth={72} accessibilityHint="Move the selected stacks to a character" onPress={() => {
+        setMoveStacks(selectedRows.filter((row) => row.pieceId === undefined).map((row) => ({ itemId: row.itemId, amount: Math.min(quantities[row.key] ?? row.amount, row.amount) })))
+        setTarget(characters[0]?.id ?? null)
+        setMoving(true)
+      }} testID="move-many" />
       <Button
-        label={command === null ? 'Tap items to pick them' : `Sell ${items(plan.items)} · ${zeny(plan.zeny)}`}
-        onPress={() => { if (command !== null) { setConfirmed({ command, items: plan.items, zeny: plan.zeny, text: planText(plan) }); setConfirm(true) } }}
+        label="Sell"
+        primary
+        minWidth={72}
+        onPress={() => { if (command !== null) { setConfirmed({ command, items: plan.items, zeny: plan.zeny, text: planText(plan), warning: jobWarning(selectedRows, keep, supplies, quantities) }); setConfirm(true) } }}
         disabled={command === null}
         testID="sell-many"
       />
-      <Button label="Move stacks to character" disabled={selectedRows.length === 0 || selectedRows.some((row) => row.pieceId !== undefined) || Object.keys(characters).length === 0} onPress={() => {
-        setMoveStacks(selectedRows.filter((row) => row.pieceId === undefined).map((row) => ({ itemId: row.itemId, amount: Math.min(quantities[row.key] ?? row.amount, row.amount) })))
-        setTarget(Object.keys(characters)[0] ?? null)
-        setMoving(true)
-      }} testID="move-many" />
-      {selectedRows.some((row) => row.pieceId !== undefined) ? <Text kind="small" tone="muted">Gear stays shared; equip it from Character. Only stacks can be carried.</Text> : null}
-      {note !== null ? (
-        <View testID="sell-note">
-          <Text kind="small" tone={note.good ? 'good' : 'bad'}>
-            {note.text}
-          </Text>
-        </View>
-      ) : null}
       <Popup
         visible={confirm}
         title="Sell these items?"
@@ -134,6 +176,11 @@ export function SellManyBar({ results, selected, onSelected, refinedOrCarded, on
         <View testID="sell-confirm-text">
           <Text>{confirmed?.text ?? planText(plan)}</Text>
         </View>
+        {confirmed?.warning != null ? (
+          <View testID="sell-job-warning">
+            <Text kind="small" tone="bad">{confirmed.warning}</Text>
+          </View>
+        ) : null}
         {refinedOrCarded && plan.pieceIds.length > 0 ? (
           <Text kind="small" tone="bad">
             Refined and carded gear sells for its base price only: the refine and the cards are lost.
@@ -147,12 +194,13 @@ export function SellManyBar({ results, selected, onSelected, refinedOrCarded, on
           const stacks = moveStacks
           const error = dispatch({ kind: 'carryMany', characterId: target, stacks })
           setMoving(false)
-          setNote(error === null ? { text: `Moved ${stacks.reduce((sum, stack) => sum + stack.amount, 0)} items.`, good: true } : { text: error.message, good: false })
-          if (error === null) onSelected(new Set())
+          if (error !== null) return showToast(error.message, 'bad')
+          showToast(`Moved ${stacks.reduce((sum, stack) => sum + stack.amount, 0).toLocaleString('en-US')} items`, 'good')
+          onSelected(new Set())
         } }
       ]}>
         <Text>Move {moveStacks.reduce((sum, row) => sum + row.amount, 0)} items from shared storage. Weight and item restrictions apply to the whole move.</Text>
-        {Object.values(characters).map((character) => <Button key={character.id} label={character.name} selected={target === character.id} onPress={() => setTarget(character.id)} />)}
+        {characters.map((character) => <Button key={character.id} label={character.name} selected={target === character.id} onPress={() => setTarget(character.id)} />)}
       </Popup>
     </View>
   )

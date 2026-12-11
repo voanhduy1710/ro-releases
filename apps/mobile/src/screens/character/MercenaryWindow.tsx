@@ -110,7 +110,7 @@ export function MercenaryWindow({ character }: { character: Character }) {
                 Hired again the moment each contract ends.
               </Text>
             </View>
-            <Switch value={autoRenew} onValueChange={setAutoRenew} accessibilityLabel="Renew by itself" trackColor={{ false: '#c4cce4', true: colors.accent }} />
+            <Switch value={autoRenew} onValueChange={setAutoRenew} accessibilityLabel="Renew by itself" trackColor={{ false: colors.switchTrackOff, true: colors.accent }} />
           </View>
           <Text kind="small">{offer.hires}</Text>
           {offered !== undefined && offered.skills.length > 0 ? (

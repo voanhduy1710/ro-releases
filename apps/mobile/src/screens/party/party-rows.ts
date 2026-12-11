@@ -156,6 +156,11 @@ export function fightsLostBy(state: GameState, characterId: string, targetPartyI
   return partiesFightRisk(state, [from])
 }
 
+/** The party's name for a message; "Party" when it has none, never a raw id. */
+export function partyLabel(party: Party | undefined): string {
+  return party !== undefined && party.name.trim() !== '' ? party.name : 'Party'
+}
+
 /**
  * The fight lost if `party` is sent to `map` (null: home) by `setPartyMap` or `huntBoss`: its own, when it is in one and
  * the order changes where it goes. Nothing is lost when it already farms (or travels to) that map.

@@ -54,6 +54,18 @@ export interface GeneratedAssets {
    * id, the track of each map, and the login screen's track. Missing when the music was not extracted.
    */
   music?: GeneratedMusic
+  /**
+   * The client's sound cues (`pnpm assets:extract sounds`, Task 8.3): each bundled cue as a function giving its
+   * Metro asset id. Missing when the sounds were not extracted; a cue whose file is missing is left out.
+   */
+  sounds?: GeneratedSounds
+}
+
+/** The four sound cues; the client wav behind each is in tools/asset-extract/src/sounds.ts. */
+export type CueName = 'levelUp' | 'cardDrop' | 'wipe' | 'jobDone'
+
+export interface GeneratedSounds {
+  cues: Partial<Record<CueName, () => number>>
 }
 
 export interface GeneratedMusic {
@@ -97,6 +109,8 @@ export interface AssetIndex {
   loginMusic(): string | null
   /** The bundled file of a track, or null. */
   musicSource(track: string): number | null
+  /** The bundled file of a sound cue, or null: that cue then plays nothing. */
+  soundSource(cue: CueName): number | null
 }
 
 const genderLetter = (gender: Gender): 'm' | 'f' => (gender === 'Male' ? 'm' : 'f')
@@ -173,6 +187,7 @@ export function createAssetIndex(assets: GeneratedAssets): AssetIndex {
       const track = assets.music?.login ?? null
       return track !== null && find(assets.music?.tracks ?? {}, track) !== null ? track : null
     },
-    musicSource: (track) => find(assets.music?.tracks ?? {}, track)?.() ?? null
+    musicSource: (track) => find(assets.music?.tracks ?? {}, track)?.() ?? null,
+    soundSource: (cue) => find<() => number>(assets.sounds?.cues ?? {}, cue)?.() ?? null
   }
 }

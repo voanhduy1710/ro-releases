@@ -2,7 +2,7 @@ import type { Command, PartyId } from '@ro-idle/game-core'
 import { BossQueuePanel } from './BossQueuePanel.tsx'
 import { useMemo, useState } from 'react'
 import { Pressable, StyleSheet, Switch, View } from 'react-native'
-import { mapDisplayName } from '../../data/map-names.ts'
+import { mapPlaceName } from '../../data/map-names.ts'
 import { dispatch, gameStore, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Popup } from '../../ui/Popup.tsx'
@@ -28,7 +28,7 @@ export function BossesScreen() {
   const bosses = useGame((store) => store.state.bosses)
   const parties = useGame((store) => store.state.parties)
   const characters = useGame((store) => store.state.characters)
-  const rows = useMemo(() => bossRows(gameStore.getState().state, data, mapDisplayName), [second, bosses, parties, characters, data])
+  const rows = useMemo(() => bossRows(gameStore.getState().state, data, mapPlaceName), [second, bosses, parties, characters, data])
   const [openKey, setOpenKey] = useState<string | null>(null)
   const [note, setNote] = useState<Note | null>(null)
   const open = openKey === null ? undefined : rows.find((row) => row.key === openKey)
@@ -90,7 +90,7 @@ function BossLine({ row, last, onOpen, onWatch }: { row: BossRow; last: boolean;
         <Text kind="small" tone="muted">
           Watch
         </Text>
-        <Switch value={row.watched} onValueChange={onWatch} accessibilityLabel={`Watch ${row.name} on ${row.mapText}`} trackColor={{ false: '#c4cce4', true: colors.accent }} />
+        <Switch value={row.watched} onValueChange={onWatch} accessibilityLabel={`Watch ${row.name} on ${row.mapText}`} trackColor={{ false: colors.switchTrackOff, true: colors.accent }} />
       </View>
     </View>
   )
@@ -167,7 +167,7 @@ function HuntPopup({ row, note, onSend, onClose }: { row: BossRow; note: Note | 
                 Off: the party goes back to its map after the kill.
               </Text>
             </View>
-            <Switch value={auto} onValueChange={setAuto} accessibilityLabel="Stay for every respawn" trackColor={{ false: '#c4cce4', true: colors.accent }} />
+            <Switch value={auto} onValueChange={setAuto} accessibilityLabel="Stay for every respawn" trackColor={{ false: colors.switchTrackOff, true: colors.accent }} />
           </View>
           {note !== null ? (
             <Text kind="label" tone={note.good ? 'good' : 'bad'}>

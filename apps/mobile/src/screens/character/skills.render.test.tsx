@@ -5,7 +5,7 @@ import type { Command } from '@ro-idle/game-core'
 import type { StoreApi } from 'zustand/vanilla'
 import type { GameStore } from '../../store/game-store.ts'
 
-const runtime = vi.hoisted(() => ({ store: null as StoreApi<GameStore> | null, commands: [] as Command[] }))
+const runtime = vi.hoisted(() => ({ store: null as StoreApi<GameStore> | null, commands: [] as Command[], refuse: null as Command['kind'] | null }))
 vi.mock('../../store/use-game.ts', async () => {
   const { useStore } = await import('zustand')
   const useGame = <T,>(selector: (store: GameStore) => T): T => useStore(runtime.store!, selector)
@@ -16,11 +16,13 @@ vi.mock('../../store/use-game.ts', async () => {
     useParty: (id: string) => useGame((store) => store.state.parties[id]),
     dispatch: (command: Command) => {
       runtime.commands.push(command)
+      if (runtime.refuse === command.kind) return { kind: 'invalidInput', field: 'test', message: 'Refused for the test.' }
       return runtime.store!.getState().dispatch(command)
     }
   }
 })
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
+vi.mock('../../ui/preferences.ts', () => ({ useVisualPreferences: () => ({ reduceAnimations: true, damageNumbers: true }) }))
 vi.mock('../../data/asset-index.ts', () => ({
   assetIndex: {
     bodySheet: () => null, headSheet: () => null, bodyColors: () => [0, 1, 2], hairColors: () => [0, 1], monsterSheet: () => null, itemIcon: () => null, skillIcon: () => null,
@@ -28,6 +30,8 @@ vi.mock('../../data/asset-index.ts', () => ({
   }
 }))
 vi.mock('../../render/SpriteCanvas.tsx', () => ({ SpriteCanvas: () => null, spriteNowMs: () => 0 }))
+// The switcher's roster sheet links to character creation.
+vi.mock('expo-router', () => ({ useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {}, canGoBack: () => false }) }))
 vi.mock('../../ui/art.tsx', async () => ({ ...(await vi.importActual('../../ui/art.tsx')), useBoxSize: () => ({ size: { width: 200, height: 20 }, onLayout: () => {} }) }))
 
 import { getGameData } from '../../data/game-data.ts'
@@ -43,6 +47,7 @@ const PIERCE = id('KN_PIERCE')
 const MAGNUM = id('SM_MAGNUM')
 
 beforeEach(() => {
+  runtime.refuse = null
   runtime.store = createGameStore(data, 7)
   runtime.commands.length = 0
   give({ kind: 'createCharacter', name: 'Ally', gender: 'Male', hair: { style: 1, color: 0 } })
@@ -56,7 +61,7 @@ afterEach(cleanup)
 
 function openSkills() {
   render(<CharacterScreen />)
-  fireEvent.click(screen.getByRole('tab', { name: 'Skills' }))
+  fireEvent.click(screen.getByRole('tab', { name: /^Skills/ }))
 }
 
 describe('Character screen: skill tree', () => {
@@ -64,7 +69,7 @@ describe('Character screen: skill tree', () => {
     openSkills()
     expect(screen.getByText('Skill tree')).toBeTruthy()
     expect(screen.getByText('4 skill points')).toBeTruthy()
-    for (const tab of ['Novice', 'Swordman', 'Knight']) expect(screen.getByRole('tab', { name: tab })).toBeTruthy()
+    for (const tab of ['Novice', 'Swordman', 'Knight']) expect(screen.getByRole('tab', { name: new RegExp('^' + tab) })).toBeTruthy()
     expect(screen.getByLabelText('Details: Pierce')).toBeTruthy()
   })
 
@@ -99,6 +104,29 @@ describe('Character screen: skill tree', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByText('Needs')).toBeNull()
     expect(PIERCE).toBeGreaterThan(0)
+  })
+
+  it('a refused Learn shows its reason inside the popup, which stays open (Task 8.1)', () => {
+    openSkills()
+    fireEvent.click(screen.getByRole('tab', { name: 'Swordman' }))
+    fireEvent.click(screen.getByLabelText('Details: Magnum Break'))
+    runtime.refuse = 'learnSkill'
+    fireEvent.click(screen.getByRole('button', { name: 'Learn level 1 (1 point)' }))
+    expect(screen.getByText('Needs')).toBeTruthy()
+    // One on the screen line, one inside the popup that covers it.
+    expect(screen.getAllByText('Refused for the test.')).toHaveLength(2)
+  })
+
+  it('an old refusal is gone when another skill opens', () => {
+    openSkills()
+    fireEvent.click(screen.getByRole('tab', { name: 'Swordman' }))
+    fireEvent.click(screen.getByLabelText('Details: Magnum Break'))
+    runtime.refuse = 'learnSkill'
+    fireEvent.click(screen.getByRole('button', { name: 'Learn level 1 (1 point)' }))
+    expect(screen.getAllByText('Refused for the test.').length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    fireEvent.click(screen.getByLabelText('Details: Bash'))
+    expect(screen.queryByText('Refused for the test.')).toBeNull()
   })
 
   it('Reset asks to confirm, then sends resetSkills', () => {

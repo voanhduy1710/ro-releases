@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 
+/** While drops come in, the Storage tab's lists are worked out again at most this often. A filter, sort or search is at once. */
+export const STORAGE_REFRESH_MS = 1_000
+
 /** What `createThrottle` hands back. */
 export interface Throttle {
   /** Something changed: run now when the last run is at least `ms` ago, else once when the interval ends. */

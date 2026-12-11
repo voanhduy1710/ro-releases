@@ -5,3 +5,8 @@ export function mapDisplayName(code: string): string {
   const name = assetIndex.mapDisplayName(code)
   return name === code ? code : `${name} (${code})`
 }
+
+/** A map's readable name alone, for everything the player reads; the code only shows in the map detail. */
+export function mapPlaceName(code: string): string {
+  return assetIndex.mapDisplayName(code)
+}

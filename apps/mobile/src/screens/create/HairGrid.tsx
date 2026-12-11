@@ -100,5 +100,5 @@ const cellStyle = StyleSheet.create({
     borderColor: colors.iconBoxBorder,
     borderRadius: 2
   },
-  chosen: { backgroundColor: '#c8d8f6', borderColor: '#e0a030' }
+  chosen: { backgroundColor: colors.hairChosen, borderColor: colors.hairChosenBorder }
 })

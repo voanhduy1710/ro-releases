@@ -1,11 +1,13 @@
+import { difficultyOn, type Difficulty } from '../map/map-rows.ts'
 import { REBIRTH_JOB, TRAINING_GROUND, farmSpots, jobChangeRows, jobChangeTable, jobGuild, shopTowns, type Character, type Command, type GameData, type GameState, type JobChangeOffer, type JobChangeShortfall } from '@ro-idle/game-core'
 
 /** Basic Skill's id (reference db/pre-re/skill_db.yml:147, NV_BASIC is skill 1). */
 const NV_BASIC = 1
 
-/** Game time as "3 h 12 min" (whole minutes, rounded up so "0 min" is never shown before the end). */
+/** Game time as "3 h 12 min" (whole minutes, rounded down; under a minute reads "under 1 min"). */
 export function waitText(ms: number): string {
-  const minutes = Math.max(0, Math.ceil(ms / 60_000))
+  const minutes = Math.max(0, Math.floor(ms / 60_000))
+  if (minutes === 0) return 'under 1 min'
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
   if (hours === 0) return `${rest} min`
@@ -86,6 +88,19 @@ export function checklist(character: Character, offer: JobChangeOffer, data: Gam
   return rows
 }
 
+/** "2 of 5 done": how many checklist lines are met. */
+export function doneText(rows: readonly { ok: boolean }[]): string {
+  return `${rows.filter((row) => row.ok).length} of ${rows.length} done`
+}
+
+const SAFETY: Record<Difficulty, number> = { easy: 0, fair: 1, hard: 2, deadly: 3 }
+
+/** Farm spots with the easiest one for the leader first, unknown last; spots of one difficulty keep their order. */
+export function safestFirst<T extends { difficulty: Difficulty | null }>(spots: readonly T[]): T[] {
+  const rank = (spot: T): number => (spot.difficulty === null ? 4 : SAFETY[spot.difficulty])
+  return spots.map((spot, index) => ({ spot, index })).sort((a, b) => rank(a.spot) - rank(b.spot) || a.index - b.index).map((entry) => entry.spot)
+}
+
 /** "Missing: Moth Dust ×3" for the hand-in items and zeny still short; null when none is. */
 export function missingText(offer: JobChangeOffer, data: GameData): string | null {
   const parts: string[] = []
@@ -98,7 +113,7 @@ export function missingText(offer: JobChangeOffer, data: GameData): string | nul
 
 /** Where to get one hand-in item (owner 2026-11-30, point 7): the best maps to farm, then the towns that sell it. */
 export interface ItemHint {
-  farm: { map: string; name: string; chance: string }[]
+  farm: { map: string; name: string; chance: string; difficulty: Difficulty | null }[]
   shops: string[]
   training: string | null
 }
@@ -112,9 +127,11 @@ export function chanceText(perTenThousand: number): string {
 }
 
 /** The hint for an item, the maps a party standing on `from` can reach only (`farmSpots`). */
-export function itemHint(data: GameData, itemId: number, from: string | undefined, mapName: (map: string) => string, maps = 2): ItemHint {
+export function itemHint(data: GameData, itemId: number, from: string | undefined, mapName: (map: string) => string, leaderLevel = 1, maps = 2): ItemHint {
+  // Every reachable spot, so an easy one with a low chance still shows; ties keep the chance order.
+  const spots = farmSpots(data, itemId, from, Infinity).map((spot) => ({ map: spot.map, name: mapName(spot.map), chance: chanceText(spot.perTenThousand), difficulty: difficultyOn(data, spot.map, leaderLevel) }))
   return {
-    farm: farmSpots(data, itemId, from, maps).map((spot) => ({ map: spot.map, name: mapName(spot.map), chance: chanceText(spot.perTenThousand) })),
+    farm: safestFirst(spots).slice(0, maps),
     shops: shopTowns(data, itemId).map(mapName),
     // Only while the party is still there: the training grounds are left for good.
     training: from?.startsWith('new_1-') === true && data.spawnsOn(TRAINING_GROUND.map).some((spawn) => data.mob(spawn.mobId)?.drops.some((drop) => drop.itemId === itemId && drop.rate > 0))

@@ -38,13 +38,15 @@ export function RuleEditor({ character, draft, onChange, number, problem, onSubm
   const { height } = useWindowDimensions()
   /** Index of the condition being changed, `'new'` while one is added, null when the picker is closed. */
   const [picking, setPicking] = useState<number | 'new' | null>(null)
+  /** Set by the first press of Save: a rule that is still incomplete shows no red text before then. */
+  const [attempted, setAttempted] = useState(false)
   const skills = skillChoices(character, data)
   const items = itemChoices(character, state, data)
   const skill = skills.find((choice) => choice.skillId === draft.skillId)
   const built = buildRule(draft, 'preview')
   const set = (change: Partial<RuleDraft>): void => onChange({ ...draft, ...change })
   const { conditions } = draft
-  const shownProblem = problem ?? ('problem' in built ? built.problem : null)
+  const shownProblem = problem ?? (attempted && 'problem' in built ? built.problem : null)
 
   /** The aim the engine would use with none chosen, so the matching button shows as chosen. */
   const usual = skill === undefined ? null : aimedAction({ id: 'usual', when: draftCondition(draft), then: { kind: 'skill', skillId: skill.skillId, level: 1 } }, data)
@@ -167,7 +169,11 @@ export function RuleEditor({ character, draft, onChange, number, problem, onSubm
       ) : null}
       <View style={styles.buttons}>
         <Button label="Cancel" onPress={onCancel} style={{ flex: 1 }} testID="cancel-rule" />
-        <Button label="Save rule" disabled={'problem' in built || picking !== null} onPress={onSubmit} style={{ flex: 1 }} testID="submit-rule" />
+        <Button label="Save rule" disabled={picking !== null}
+          onPress={() => {
+            setAttempted(true)
+            onSubmit()
+          }} style={{ flex: 1 }} testID="submit-rule" />
       </View>
       {onDelete !== undefined && number !== null ? <Button label={`Delete rule ${number}`} onPress={onDelete} style={{ marginTop: 8 }} testID="delete-rule" /> : null}
     </ScrollView>
@@ -179,7 +185,7 @@ const capitalised = (text: string): string => text.charAt(0).toUpperCase() + tex
 const styles = StyleSheet.create({
   heading: { marginBottom: 4 },
   modes: { flexDirection: 'row', gap: 8, marginBottom: 6 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: colors.panelBorder, borderRadius: 6, paddingLeft: 10, marginBottom: 6, backgroundColor: '#f6f8fd' },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: colors.panelBorder, borderRadius: 6, paddingLeft: 10, marginBottom: 6, backgroundColor: colors.ruleCard },
   cardBody: { flex: 1, minHeight: 44, justifyContent: 'center' },
   chosen: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
   numberLine: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },

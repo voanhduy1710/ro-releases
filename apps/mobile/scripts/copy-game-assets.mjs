@@ -177,6 +177,13 @@ const bundledTracks = new Set(musicTracks.map(([track]) => track))
 const musicMaps = Object.entries(musicSection?.maps ?? {}).filter(([, track]) => bundledTracks.has(track))
 const musicLogin = musicSection?.login && bundledTracks.has(musicSection.login) ? musicSection.login : null
 
+// Sound cues (`pnpm assets:extract sounds`, Task 8.3): level up, card drop, wipe and job change, Opus files
+// re-encoded from the client's effect wavs. A cue whose file is missing is left out and then plays nothing.
+// ROIDLE_NO_SOUNDS=1 leaves all cues out. Each cue is a function, like the music tracks.
+const soundsSection = process.env.ROIDLE_NO_SOUNDS === '1' ? undefined : manifest.sounds
+const soundCues = Object.entries(soundsSection?.cues ?? {}).filter(([, file]) => existsSync(join(sourceDir, file)))
+for (const [, file] of soundCues) copy(file)
+
 // The map-name table comes from `pnpm assets:extract tables`; until it has been run the app shows internal names.
 const tablePath = join(sourceDir, 'tables/map-names.json')
 mkdirSync(join(targetDir, 'tables'), { recursive: true })
@@ -213,6 +220,11 @@ lines.push('    tracks: {')
 for (const [track, e] of musicTracks) lines.push(`      ${JSON.stringify(track)}: () => ${req(e.file)},`)
 lines.push('    }')
 lines.push('  },')
+lines.push('  sounds: {')
+lines.push('    cues: {')
+for (const [cue, file] of soundCues) lines.push(`      ${JSON.stringify(cue)}: () => ${req(file)},`)
+lines.push('    }')
+lines.push('  },')
 lines.push(`  mapNames: ${req('tables/map-names.json')},`)
 lines.push(`  skillDescriptions: ${req('tables/skill-descriptions.json')}`)
 lines.push('}')
@@ -237,5 +249,5 @@ function sizeOf(dir) {
 const mb = (bytes) => (bytes / 1024 / 1024).toFixed(1)
 console.log(
   `Copied ${copied.size} files to ${targetDir}: ${monsters.length} monster names, ${bodies.length} bodies, ` +
-    `${heads.length} heads (${bodyDyes.length} bodies and ${headDyes.length} heads with dyes), ${items.length} item icons, ${ui.length} UI pieces, ${skillIcons.length} skill icons, ${backgrounds.length} backgrounds, ${musicTracks.length} music tracks (${mb(musicTracks.reduce((sum, [, e]) => sum + statSync(join(targetDir, e.file)).size, 0))} MB) for ${musicMaps.length} maps, ${mb(sizeOf(targetDir))} MB`
+    `${heads.length} heads (${bodyDyes.length} bodies and ${headDyes.length} heads with dyes), ${items.length} item icons, ${ui.length} UI pieces, ${skillIcons.length} skill icons, ${backgrounds.length} backgrounds, ${musicTracks.length} music tracks (${mb(musicTracks.reduce((sum, [, e]) => sum + statSync(join(targetDir, e.file)).size, 0))} MB) for ${musicMaps.length} maps, ${soundCues.length} sound cues, ${mb(sizeOf(targetDir))} MB`
 )

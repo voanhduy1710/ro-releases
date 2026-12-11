@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-vi.mock('../../data/asset-index.ts', () => ({ assetIndex: { minimap: (map: string) => map === 'field' ? { uri: 'https://assets.invalid/map.png' } : null } }))
+vi.mock('../../data/asset-index.ts', () => ({ assetIndex: { mapDisplayName: (map: string) => map === 'new_1-3' ? 'Training Ground 1' : map, minimap: (map: string) => map === 'field' ? { uri: 'https://assets.invalid/map.png' } : null } }))
 import { Minimap } from './Minimap.tsx'
 afterEach(cleanup)
 
@@ -15,4 +15,16 @@ it('shows extracted art, toggles off and on, and updates to the arrival map', ()
   view.rerender(<Minimap map="unknown" />)
   expect(screen.getByText('unknown')).toBeTruthy()
   expect(screen.getByTestId('fight-minimap').innerHTML).not.toContain('map.png')
+})
+
+it('labels the minimap with the place name, never the map code', () => {
+  render(<Minimap map="new_1-3" />)
+  expect(screen.getByText('Training Ground 1')).toBeTruthy()
+  expect(screen.queryByText('new_1-3')).toBeNull()
+})
+
+it('lets a long place name take a second line instead of cutting it (phase 2 fix 13)', () => {
+  render(<Minimap map="new_1-3" />)
+  const label = screen.getByText('Training Ground 1')
+  expect(getComputedStyle(label).whiteSpace).not.toBe('nowrap')
 })

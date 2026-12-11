@@ -1,10 +1,12 @@
+import type { GameEvent } from '@ro-idle/game-core'
+import type { FeedEntry } from '../../store/feed.ts'
 import { applyCommand, createNewGame, type GameState } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
 import { buyCommand, effectLine, parseAmount, sellCommand } from './item-facts.ts'
 import { queryStorage } from '@ro-idle/game-core'
 import { gameDataFiles } from '@ro-idle/game-data/bundle'
-import { allRows, filterOf, itemFilter, matchesFilter, FILTERS, INVENTORY_FILTERS, nextSort, presenceOf, priceLevels, queryOf, rowByKey, rowsOf, shopRows, storageRows } from './storage-rows.ts'
+import { allRows, filterOf, itemFilter, matchesFilter, FILTERS, INVENTORY_FILTERS, nextSort, presenceOf, priceLevels, queryOf, recentItemIds, jobKeep, jobNeeds, needText, namesKey, parseNames, rowByKey, rowByKeyWith, rowsOf, shopRows, storageRows } from './storage-rows.ts'
 
 const data = getGameData()
 const JELLOPY = 909
@@ -208,5 +210,98 @@ describe('item actions', () => {
   it('writes a plain line for a potion and nothing for a Jellopy', () => {
     expect(effectLine(data.item(RED_POTION)!)).toBe('Restores 45 to 65 HP.')
     expect(effectLine(data.item(JELLOPY)!)).toBeNull()
+  })
+})
+
+describe('recentItemIds', () => {
+  const entry = (seq: number, event: GameEvent): FeedEntry => ({ seq, atMs: seq, event })
+  const drop = (itemId: number): GameEvent => ({ kind: 'drop', atMs: 0, partyId: 'p1', mobId: 1, itemId, amount: 1, pieceId: null })
+
+  it('lists item ids from drop and autoSold events, newest first, each once', () => {
+    const feed = [
+      entry(1, drop(909)), entry(2, drop(914)),
+      entry(3, { kind: 'autoSold', atMs: 0, itemId: 501, amount: 5, zeny: 50 }),
+      entry(4, { kind: 'death', atMs: 0, partyId: 'p1', id: 'm1' }),
+      entry(5, drop(909))
+    ]
+    expect(recentItemIds(feed)).toEqual([909, 501, 914])
+    expect(recentItemIds([])).toEqual([])
+  })
+
+  it('a recent filter keeps every item whatever its type', () => {
+    expect(matchesFilter(data.item(KNIFE)!, 'recent')).toBe(true)
+    expect(matchesFilter(data.item(JELLOPY)!, 'recent')).toBe(true)
+  })
+})
+
+describe('jobNeeds', () => {
+  const start = applyCommand(createNewGame(1), data, { kind: 'createCharacter', name: 'Aldric', gender: 'Male', hair: { style: 1, color: 0 } }).state
+  const BARREN_TRUNK = 1068
+  function withGoals(goals: Record<string, string | null>, stacks: Record<number, number>): GameState {
+    const base = start.characters.c1!
+    const characters = Object.fromEntries(Object.entries(goals).map(([id, jobGoal]) => [id, { ...base, id, jobLevel: 10, skills: { ...base.skills, 1: 9 }, jobGoal }]))
+    return { ...start, characters, account: { ...start.account, storage: { ...start.account.storage, stacks } } }
+  }
+  it('lists the items a job goal still lacks with the amount missing', () => {
+    const needs = jobNeeds(withGoals({ c1: 'Archer' }, { [BARREN_TRUNK]: 6 }), data)
+    expect(needs.get(BARREN_TRUNK)).toEqual({ job: 'Archer', count: 1, missing: 7 })
+    expect(needText(needs.get(BARREN_TRUNK)!)).toBe('Archer needs 7')
+  })
+  it('is empty with no job goal, and omits items already held', () => {
+    expect(jobNeeds(withGoals({ c1: null }, {}), data).size).toBe(0)
+    expect(jobNeeds(withGoals({ c1: 'Archer' }, { [BARREN_TRUNK]: 13 }), data).size).toBe(0)
+  })
+  it('keeps the larger shortfall when several jobs need one item', () => {
+    const JELLOPY = 909 // Swordman asks 20, Mage asks 3
+    const needs = jobNeeds(withGoals({ c1: 'Swordman', c2: 'Mage' }, {}), data)
+    expect(needs.get(JELLOPY)).toEqual({ job: '2 jobs', count: 2, missing: 20 })
+    expect(needText({ job: '2 jobs', count: 2, missing: 35 })).toBe('2 jobs need 35')
+  })
+})
+
+describe('jobKeep (Task 5.3 fix 1)', () => {
+  const start = applyCommand(createNewGame(1), data, { kind: 'createCharacter', name: 'Aldric', gender: 'Male', hair: { style: 1, color: 0 } }).state
+  const JELLOPY = 909
+  const FLUFF = 914
+  const BARREN_TRUNK = 1068
+  function withJobs(jobs: Record<string, { job: string; jobGoal?: string | null }>, stacks: Record<number, number> = {}): GameState {
+    const base = start.characters.c1!
+    const characters = Object.fromEntries(Object.entries(jobs).map(([id, extra]) => [id, { ...base, id, jobGoal: null, ...extra }]))
+    return { ...start, characters, account: { ...start.account, storage: { ...start.account.storage, stacks } } }
+  }
+  it('keeps a requirement that is already met (Novice: Swordman and Acolyte ask 20 Jellopy / Fluff)', () => {
+    const keep = jobKeep(withJobs({ c1: { job: 'Novice', jobGoal: 'Swordman' } }, { [JELLOPY]: 150, [FLUFF]: 20 }), data)
+    expect(keep.get(JELLOPY)).toBe(20)
+    expect(keep.get(FLUFF)).toBe(20)
+  })
+  it('protects the next jobs of a character with no goal', () => {
+    const keep = jobKeep(withJobs({ c1: { job: 'Novice' } }), data)
+    expect(keep.get(BARREN_TRUNK)).toBe(13)
+    expect(keep.get(JELLOPY)).toBe(20)
+  })
+  it('a character mid job change keeps nothing: its hand-in items left storage when the change started', () => {
+    const state = withJobs({ c1: { job: 'Novice' } })
+    const changing = { ...state, characters: { c1: { ...state.characters.c1!, jobChange: { toJob: 'Swordman', readyAtMs: 1 } } } }
+    expect(jobKeep(changing, data).size).toBe(0)
+  })
+  it('per character the largest amount its next jobs ask for, added up over characters (fix F2: one shared storage)', () => {
+    expect(jobKeep(withJobs({ c1: { job: 'Archer' } }), data).get(JELLOPY)).toBe(3)
+    expect(jobKeep(withJobs({ c1: { job: 'Archer' }, c2: { job: 'Novice' } }), data).get(JELLOPY)).toBe(23)
+    expect(jobKeep(withJobs({ c1: { job: 'Novice' }, c2: { job: 'Archer' } }), data).get(JELLOPY)).toBe(23)
+    expect(jobKeep(withJobs({ c1: { job: 'Novice' }, c2: { job: 'Novice' }, c3: { job: 'Novice' } }), data).get(JELLOPY)).toBe(60)
+  })
+})
+
+describe('names key and rowByKeyWith (fix F5)', () => {
+  it('reads the names back in order, names with any text', () => {
+    const state = applyCommand(createNewGame(1), data, { kind: 'createCharacter', name: 'Al | dric:1', gender: 'Male', hair: { style: 1, color: 0 } }).state
+    expect(parseNames(namesKey(state))).toEqual([{ id: 'c1', name: 'Al | dric:1' }])
+    expect(parseNames('')).toEqual([])
+  })
+  it('gives the same row as rowByKey, with the worn set handed in', () => {
+    const state = applyCommand(createNewGame(1), data, { kind: 'createCharacter', name: 'Aldric', gender: 'Male', hair: { style: 1, color: 0 } }).state
+    const wornId = Object.values(state.characters.c1!.equipment).find((id) => id !== undefined)!
+    expect(rowByKeyWith(state, data, `p:${wornId}`, new Set([wornId]))).toEqual(rowByKey(state, data, `p:${wornId}`))
+    expect(rowByKey(state, data, `p:${wornId}`)?.worn).toBe(true)
   })
 })

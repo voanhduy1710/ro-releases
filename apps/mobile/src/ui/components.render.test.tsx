@@ -14,6 +14,7 @@ vi.mock('../store/use-game.ts', async () => {
     gameStore: { getState: () => runtime.store!.getState() }, useGame,
     useCharacter: (id: string) => useGame((store) => store.state.characters[id]),
     useParty: (id: string) => useGame((store) => store.state.parties[id]),
+    useFeed: () => useGame((store) => store.feed),
     dispatch: (command: Command) => { runtime.commands.push(command); return runtime.store!.getState().dispatch(command) }
   }
 })
@@ -22,7 +23,10 @@ vi.mock('../data/asset-index.ts', () => ({ assetIndex: {
   bodySheet: () => null, headSheet: () => null, bodyColors: () => [0], hairColors: () => [0], monsterSheet: () => null, itemIcon: () => null, skillIcon: () => null,
   uiPiece: (name: string) => ({ source: { uri: `https://assets.invalid/${name}.png` }, width: 4, height: 4 }), background: () => null, mapDisplayName: (map: string) => map
 } }))
+vi.mock('./preferences.ts', () => ({ useVisualPreferences: () => ({ reduceAnimations: true, damageNumbers: true }) }))
 vi.mock('../render/SpriteCanvas.tsx', () => ({ SpriteCanvas: () => null, spriteNowMs: () => 0 }))
+// The Character screen's switcher sheet holds the roster, which links to character creation.
+vi.mock('expo-router', () => ({ useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {}, canGoBack: () => false }) }))
 vi.mock('./art.tsx', async () => ({ ...(await vi.importActual('./art.tsx')), useBoxSize: () => ({ size: { width: 200, height: 20 }, onLayout: () => {} }) }))
 
 import { getGameData } from '../data/game-data.ts'
@@ -78,7 +82,7 @@ describe('rendered screens dispatch to the real store', () => {
   it('uses Look B in Status, Equipment and Skills, and removes worn gear with one command', () => {
     const view = render(<CharacterScreen />)
     for (const tab of ['Status', 'Equipment', 'Skills']) {
-      fireEvent.click(screen.getByRole('tab', { name: tab }))
+      fireEvent.click(screen.getByRole('tab', { name: new RegExp('^' + tab) }))
       expect(view.container.querySelector('img[src*="sysbox_"]')).toBeNull()
       if (tab === 'Equipment') {
         fireEvent.click(screen.getByTestId('remove-piece'))
@@ -91,21 +95,34 @@ describe('rendered screens dispatch to the real store', () => {
     const before = runtime.store!.getState().state
     runtime.store!.getState().replaceState({ ...before, characters: { c1: { ...before.characters.c1!, job: 'Wizard', skills: { 1: 9, 142: 1 }, skillPoints: 20 } } })
     render(<CharacterScreen />)
-    fireEvent.click(screen.getByRole('tab', { name: 'Skills' }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Skills/ }))
     const skill = data.skillByName('WZ_ICEWALL')!
     expect(screen.getAllByText(skill.name).length).toBeGreaterThan(0)
     expect(screen.queryByTestId(`learn-${skill.id}`)).toBeNull()
     expect(screen.getAllByText('Not in this version').length).toBeGreaterThan(0)
   })
-  it('disables unaffordable stat raises and sends exactly one affordable raise', () => {
+  it('offers Spend only with points, and sends exactly one raise drafted in the Spend sheet', () => {
     const before = runtime.store!.getState().state
     runtime.store!.getState().replaceState({ ...before, characters: { c1: { ...before.characters.c1!, statPoints: 0 } } })
     render(<CharacterScreen />)
-    expect(screen.getByTestId('raise-str').getAttribute('aria-disabled')).toBe('true')
+    expect(screen.queryByTestId('attention-spend')).toBeNull()
     act(() => runtime.store!.getState().replaceState(before))
+    fireEvent.click(screen.getByTestId('attention-spend'))
     fireEvent.click(screen.getByTestId('raise-str'))
+    expect(runtime.commands).toEqual([])
+    fireEvent.click(screen.getByTestId('spend-apply'))
     expect(runtime.commands).toEqual([{ kind: 'raiseStat', characterId: 'c1', stat: 'str' }])
     expect(runtime.store!.getState().state.characters.c1!.stats.str).toBe(2)
+  })
+  it('sends one raiseStat per affordable point at x10 from the Spend sheet', () => {
+    render(<CharacterScreen />)
+    fireEvent.click(screen.getByTestId('attention-spend'))
+    fireEvent.click(screen.getByTestId('per-press-10'))
+    fireEvent.click(screen.getByTestId('raise-str'))
+    fireEvent.click(screen.getByTestId('spend-apply'))
+    expect(runtime.commands).toHaveLength(10)
+    expect(runtime.commands.every((command) => command.kind === 'raiseStat')).toBe(true)
+    expect(runtime.store!.getState().state.characters.c1!.stats.str).toBe(11)
   })
   it('draws the Equip and Status windows: worn pieces by name, Pre-Renewal Atk split; a place opens the Equipment tab on it', () => {
     render(<CharacterScreen />)
@@ -113,7 +130,7 @@ describe('rendered screens dispatch to the real store', () => {
     expect(screen.getByText('Knife')).toBeTruthy()
     // Knife 17 + status attack 1 (STR 1) on the left; no refine on the right (pc.hpp:1255-1256).
     expect(screen.getByText('18 + 0')).toBeTruthy()
-    expect(screen.getByText('48')).toBeTruthy()
+    expect(screen.getAllByText('48').length).toBeTruthy()
     fireEvent.click(screen.getByTestId('ro-slot-armor'))
     expect(screen.getByText('Body armour: choose')).toBeTruthy()
   })
@@ -162,7 +179,7 @@ describe('rendered screens dispatch to the real store', () => {
     const pieces = Object.fromEntries(Array.from({ length: 50_000 }, (_, n) => [`p${n}`, { id: `p${n}`, itemId: 1201, refine: 0, cards: [] }]))
     runtime.store!.getState().replaceState({ ...before, account: { ...before.account, storage: { stacks: {}, pieces } } })
     render(<StorageScreen />)
-    fireEvent.click(screen.getByRole('tab', { name: 'Equipment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Equipment' }))
     const rows = screen.getAllByRole('button').filter((button) => button.textContent?.includes('Knife'))
     expect(rows.length).toBeGreaterThan(0)
     expect(rows.length).toBeLessThan(40)

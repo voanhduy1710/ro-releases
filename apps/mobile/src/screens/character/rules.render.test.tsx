@@ -5,7 +5,7 @@ import { SKILL, type Character, type Command, type SkillRule } from '@ro-idle/ga
 import type { StoreApi } from 'zustand/vanilla'
 import type { GameStore } from '../../store/game-store.ts'
 
-const runtime = vi.hoisted(() => ({ store: null as StoreApi<GameStore> | null, commands: [] as Command[] }))
+const runtime = vi.hoisted(() => ({ store: null as StoreApi<GameStore> | null, commands: [] as Command[], refuse: null as Command['kind'] | null }))
 vi.mock('../../store/use-game.ts', async () => {
   const { useStore } = await import('zustand')
   const useGame = <T,>(selector: (store: GameStore) => T): T => useStore(runtime.store!, selector)
@@ -16,11 +16,13 @@ vi.mock('../../store/use-game.ts', async () => {
     useParty: (id: string) => useGame((store) => store.state.parties[id]),
     dispatch: (command: Command) => {
       runtime.commands.push(command)
+      if (runtime.refuse === command.kind) return { kind: 'invalidInput', field: 'test', message: 'Refused for the test.' }
       return runtime.store!.getState().dispatch(command)
     }
   }
 })
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
+vi.mock('../../ui/preferences.ts', () => ({ useVisualPreferences: () => ({ reduceAnimations: true, damageNumbers: true }) }))
 vi.mock('../../data/asset-index.ts', () => ({
   assetIndex: {
     bodySheet: () => null, headSheet: () => null, bodyColors: () => [0, 1, 2], hairColors: () => [0, 1], monsterSheet: () => null, itemIcon: () => null, skillIcon: () => null,
@@ -28,6 +30,8 @@ vi.mock('../../data/asset-index.ts', () => ({
   }
 }))
 vi.mock('../../render/SpriteCanvas.tsx', () => ({ SpriteCanvas: () => null, spriteNowMs: () => 0 }))
+// The switcher's roster sheet links to character creation.
+vi.mock('expo-router', () => ({ useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {}, canGoBack: () => false }) }))
 vi.mock('../../ui/art.tsx', async () => ({ ...(await vi.importActual('../../ui/art.tsx')), useBoxSize: () => ({ size: { width: 200, height: 20 }, onLayout: () => {} }) }))
 
 import { getGameData } from '../../data/game-data.ts'
@@ -55,6 +59,7 @@ function patch(id: string, change: Partial<Character>) {
 }
 
 beforeEach(() => {
+  runtime.refuse = null
   runtime.store = createGameStore(data, 7)
   runtime.commands.length = 0
   give({ kind: 'createCharacter', name: 'Mira', gender: 'Female', hair: { style: 1, color: 0 } })
@@ -112,6 +117,30 @@ describe('Character screen: skill rules (stage 5)', () => {
       then: { kind: 'skill', skillId: INCREASE_AGI, level: 10 }
     })
     expect(screen.queryByTestId('rule-editor')).toBeNull()
+  })
+
+  it('a refused Save and a refused Delete show the real reason inside the editor popup', () => {
+    openRules()
+    fireEvent.click(screen.getByLabelText('Edit rule 1'))
+    runtime.refuse = 'setSkillRules'
+    fireEvent.click(screen.getByTestId('submit-rule'))
+    expect(screen.getByTestId('rule-editor')).toBeTruthy()
+    expect(screen.queryByText('The rule was not saved.')).toBeNull()
+    // Two lines on the screen, one inside the popup that covers them.
+    expect(screen.getAllByText('Refused for the test.')).toHaveLength(3)
+    fireEvent.click(screen.getByTestId('cancel-rule'))
+    fireEvent.click(screen.getByLabelText('Edit rule 1'))
+    fireEvent.click(screen.getByTestId('delete-rule'))
+    expect(screen.getByTestId('rule-editor')).toBeTruthy()
+    expect(screen.getAllByText('Refused for the test.')).toHaveLength(3)
+  })
+
+  it('a new rule shows no red text until Save was tried once', () => {
+    openRules()
+    fireEvent.click(screen.getByTestId('new-rule'))
+    expect(screen.queryByText('Choose which skill to use.')).toBeNull()
+    fireEvent.click(screen.getByTestId('submit-rule'))
+    expect(screen.getByText('Choose which skill to use.')).toBeTruthy()
   })
 
   it('a skill not learned is not offered, and an attack skill cannot be aimed at an ally', () => {

@@ -21,6 +21,7 @@ vi.mock('../../store/use-game.ts', async () => {
   }
 })
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
+vi.mock('../../ui/preferences.ts', () => ({ useVisualPreferences: () => ({ reduceAnimations: true, damageNumbers: true }) }))
 vi.mock('../../data/asset-index.ts', () => ({
   assetIndex: {
     bodySheet: () => null, headSheet: () => null, bodyColors: () => [0, 1, 2], hairColors: () => [0, 1], monsterSheet: () => null, itemIcon: () => null, skillIcon: () => null,
@@ -28,6 +29,8 @@ vi.mock('../../data/asset-index.ts', () => ({
   }
 }))
 vi.mock('../../render/SpriteCanvas.tsx', () => ({ SpriteCanvas: () => null, spriteNowMs: () => 0 }))
+// The switcher's roster sheet links to character creation.
+vi.mock('expo-router', () => ({ useRouter: () => ({ push: () => {}, replace: () => {}, back: () => {}, canGoBack: () => false }) }))
 vi.mock('../../ui/art.tsx', async () => ({ ...(await vi.importActual('../../ui/art.tsx')), useBoxSize: () => ({ size: { width: 200, height: 20 }, onLayout: () => {} }) }))
 
 import { getGameData } from '../../data/game-data.ts'
@@ -51,13 +54,13 @@ afterEach(cleanup)
 
 function openAllies() {
   render(<CharacterScreen />)
-  fireEvent.click(screen.getByRole('tab', { name: 'Allies' }))
+  fireEvent.click(screen.getByRole('tab', { name: /^Allies/ }))
 }
 
 describe('Character screen: Allies (pet, homunculus, mercenary)', () => {
   it('keeps the other tabs and shows the three windows', () => {
     openAllies()
-    for (const tab of ['Status', 'Equipment', 'Skills', 'Rules']) expect(screen.getByRole('tab', { name: tab })).toBeTruthy()
+    for (const tab of ['Status', 'Equipment', 'Skills', 'Rules']) expect(screen.getByRole('tab', { name: new RegExp('^' + tab) })).toBeTruthy()
     expect(screen.getByText('Pet')).toBeTruthy()
     expect(screen.getByText('Homunculus')).toBeTruthy()
     expect(screen.getByText('Mercenary')).toBeTruthy()

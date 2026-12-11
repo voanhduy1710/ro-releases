@@ -1,5 +1,5 @@
 import { Image, Pressable, StyleSheet, View } from 'react-native'
-import type { Stat } from '@ro-idle/game-data'
+import { colors } from '../../ui/theme.ts'
 import type { Character, Derived, GameData, GameState, WornSlot } from '@ro-idle/game-core'
 import { assetIndex } from '../../data/asset-index.ts'
 import { SpriteView } from '../../render/SpriteView.tsx'
@@ -21,8 +21,8 @@ import {
 import { statText, statusNumbers, type StatRow } from './stat-rows.ts'
 
 /** The client's text colours: values black, names of worn pieces dark navy. */
-const INK = '#000000'
-const NAVY = '#283c65'
+const INK = colors.black
+const NAVY = colors.roNavy
 
 interface Props {
   character: Character
@@ -30,7 +30,6 @@ interface Props {
   state: GameState
   data: GameData
   rows: StatRow[]
-  onRaise: (stat: Stat) => void
   /** A press on an equipment place: opens that place in the Equipment tab. */
   onSlot?: ((slot: WornSlot) => void) | undefined
 }
@@ -45,7 +44,7 @@ const at = (rect: ArtRect, scale: number) => ({ position: 'absolute' as const, .
  * `statwin_bg`) scaled to the width there is: the ten places around the character, then the six stats with their
  * raise arrows and costs, and Atk to Guild on the right.
  */
-export function EquipStatusWindow({ character, derived, state, data, rows, onRaise, onSlot }: Props) {
+export function EquipStatusWindow({ character, derived, state, data, rows, onSlot }: Props) {
   const { size, onLayout } = useBoxSize()
   const scale = artScale(size?.width ?? 0, EQUIP_ART.width)
   const numbers = statusNumbers(character, derived)
@@ -130,15 +129,6 @@ export function EquipStatusWindow({ character, derived, state, data, rows, onRai
                   {row.canRaise ? (
                     <Image source={piece('arw_up').source} resizeMode="stretch" fadeDuration={0} style={at(layout.raise, scale)} />
                   ) : null}
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Raise ${row.label}${row.cost === null ? '' : `, costs ${row.cost}`}`}
-                    accessibilityState={{ disabled: !row.canRaise }}
-                    disabled={!row.canRaise}
-                    onPress={() => onRaise(row.stat)}
-                    style={at(layout.touch, scale)}
-                    testID={`raise-${row.stat}`}
-                  />
                 </View>
               )
             })}
@@ -157,8 +147,8 @@ export function EquipStatusWindow({ character, derived, state, data, rows, onRai
 const styles = StyleSheet.create({
   frame: { width: '100%', alignItems: 'center', minHeight: 1 },
   art: { position: 'absolute', left: 0, top: 0 },
-  nameBox: { position: 'absolute', justifyContent: 'center', backgroundColor: '#ffffff' },
-  statusBar: { justifyContent: 'center', backgroundColor: '#e3e9f6', borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#c3c3c3' },
+  nameBox: { position: 'absolute', justifyContent: 'center', backgroundColor: colors.nameBox },
+  statusBar: { justifyContent: 'center', backgroundColor: colors.statusBar, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.statusBarBorder },
   statusTitle: { color: NAVY, fontWeight: '700' },
   left: { color: INK, textAlign: 'left' },
   right: { color: INK, textAlign: 'right' }

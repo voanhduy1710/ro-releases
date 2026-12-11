@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import type { Character } from '@ro-idle/game-core'
 import { assetIndex } from '../../data/asset-index.ts'
@@ -7,7 +8,7 @@ import { SkillIcon } from '../../ui/SkillIcon.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { colors } from '../../ui/theme.ts'
 import { NeedChips } from './NeedChips.tsx'
-import { useNotice } from './notice.tsx'
+import { NoticeLine, useNotice } from './notice.tsx'
 import type { SkillRow } from './skill-rows.ts'
 import { descriptionLines, detailSubtitle, levelCost, rulesUsing } from './skill-tiers.ts'
 
@@ -20,7 +21,10 @@ interface Props {
 /** One skill: what it is, the cost now and at the next level, what it needs, the rules that use it, and Learn. */
 export function SkillDetailPopup({ character, row, onClose }: Props) {
   const data = useGame((store) => store.data)
-  const { send } = useNotice()
+  const { send, say } = useNotice()
+  // A refusal belongs to the skill it was for: opening or changing the skill starts without one.
+  const shownSkill = row?.skillId
+  useEffect(() => say(null), [shownSkill, say])
   const skill = row === undefined ? undefined : data.skill(row.skillId)
   const next = row === undefined ? 0 : row.level + 1
   const atMax = row !== undefined && row.level >= row.maxLevel
@@ -102,6 +106,7 @@ export function SkillDetailPopup({ character, row, onClose }: Props) {
               ))}
             </>
           ) : null}
+          <NoticeLine />
         </View>
       )}
     </Popup>

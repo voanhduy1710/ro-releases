@@ -1,5 +1,7 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useGame } from '../store/use-game.ts'
 import { TabBar, type TabBarItem } from '../ui/TabBar.tsx'
+import { accountUnspent } from './character/points-view.ts'
 
 /** The five tabs, in order; `key` is the route file's name in `app/(tabs)/`. Icons are the client's menu icons. */
 const ITEMS: TabBarItem[] = [
@@ -20,10 +22,12 @@ interface Props {
 /** The bottom bar of the shell: the kit's tab bar, in the look of the Fight screen, above the phone's gesture area. */
 export function ShellTabBar({ state, navigateToTab }: Props) {
   const insets = useSafeAreaInsets()
+  const unspent = useGame((store) => accountUnspent(store.state))
+  const items = ITEMS.map((item) => (item.key === 'character' ? { ...item, badge: unspent, badgeTone: 'warn' as const } : item))
   const active = state.routes[state.index]?.name ?? 'fight'
   const select = (name: string): void => {
     const route = state.routes.find((one) => one.name === name)
     if (route !== undefined) navigateToTab(route.key)
   }
-  return <TabBar items={ITEMS} activeKey={active} onSelect={select} variant="a" bottomInset={insets.bottom} />
+  return <TabBar items={items} activeKey={active} onSelect={select} variant="a" bottomInset={insets.bottom} />
 }

@@ -11,11 +11,12 @@ import { extractBackgrounds } from './backgrounds/extract.ts'
 import { extractTables } from './tables.ts'
 import { extractMusic, type MusicManifest } from './music.ts'
 import { extractMinimaps } from './minimaps.ts'
+import { extractSounds, type SoundsManifest } from './sounds.ts'
 import type { ExtractContext } from './write-sprite.ts'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const USAGE = `Usage: pnpm assets:extract <monsters|items|players|ui|palettes|backgrounds|tables|music|minimaps|all> [options]
+const USAGE = `Usage: pnpm assets:extract <monsters|items|players|ui|palettes|backgrounds|tables|music|minimaps|sounds|all> [options]
 
   --names a,b,c      with monsters, items or backgrounds: extract only these (internal names; for items also ids;
                      for backgrounds map names)
@@ -23,12 +24,13 @@ const USAGE = `Usage: pnpm assets:extract <monsters|items|players|ui|palettes|ba
   --directions all   keep all eight facings instead of only the ones the fight screen draws
   --fallback none    use standard archives only (default: optional Trinity.grf after standard archives)
   --palette-archives none  omit optional pal.grf and hair-dyes.grf (default: all; palette extraction only)
-  --kbps <n>         music only: Opus bit rate (default 32)
+  --kbps <n>         music and sounds only: Opus bit rate (default 32)
 
 The client folder is read from RO_CLIENT_DIR (default F:/ro-client) and is never written to. Music reads the
-client's mp3 files from RO_BGM_DIR (default <RO_CLIENT_DIR>/BGM) and needs ffmpeg (FFMPEG_PATH or the PATH).`
+client's mp3 files from RO_BGM_DIR (default <RO_CLIENT_DIR>/BGM) and needs ffmpeg (FFMPEG_PATH or the PATH).
+Sounds re-encode four effect wavs from the archives' data\wav\ folder, also with ffmpeg.`
 
-const SECTIONS: readonly SectionName[] = ['monsters', 'items', 'players', 'ui', 'palettes', 'backgrounds', 'tables', 'music', 'minimaps']
+const SECTIONS: readonly SectionName[] = ['monsters', 'items', 'players', 'ui', 'palettes', 'backgrounds', 'tables', 'music', 'minimaps', 'sounds']
 
 /**
  * Runs the command line and returns the process exit code. Missing art is not an error: it is listed in
@@ -65,6 +67,10 @@ export function run(args: readonly string[], log: (line: string) => void = conso
         result = extractMusic({ grf, outDir, previous: previousSection(outDir, 'music'), ...(options.kbps === undefined ? {} : { kbps: options.kbps }) })
         const music = result.manifest as MusicManifest
         log(`music: ${Object.keys(music.tracks).length} tracks, ${mb(music.sourceBytes)} MB of mp3 -> ${mb(music.bytes)} MB of ${music.codec} at ${music.bitrateKbps} kbps`)
+      } else if (section === 'sounds') {
+        result = extractSounds({ grf, outDir, previous: previousSection<SoundsManifest>(outDir, 'sounds'), ...(options.kbps === undefined ? {} : { kbps: options.kbps }) })
+        const sounds = result.manifest as SoundsManifest
+        log(`sounds: ${Object.keys(sounds.cues).length} cues, ${(sounds.sourceBytes / 1024).toFixed(0)} KB of wav -> ${(sounds.bytes / 1024).toFixed(0)} KB of ${sounds.codec} at ${sounds.bitrateKbps} kbps`)
       } else if (section === 'backgrounds') {
         result = options.names ? extractBackgrounds({ grf, outDir }, options.names) : extractBackgrounds({ grf, outDir })
       } else {
@@ -88,17 +94,17 @@ export function run(args: readonly string[], log: (line: string) => void = conso
 const mb = (bytes: number) => (bytes / 1_048_576).toFixed(1)
 
 /** A section of an existing manifest.json, or undefined. */
-function previousSection(outDir: string, name: string): Partial<MusicManifest> | undefined {
+function previousSection<T = MusicManifest>(outDir: string, name: string): Partial<T> | undefined {
   const path = join(outDir, 'manifest.json')
   if (!existsSync(path)) return undefined
   try {
-    return (JSON.parse(readFileSync(path, 'utf8')) as Record<string, Partial<MusicManifest> | undefined>)[name]
+    return (JSON.parse(readFileSync(path, 'utf8')) as Record<string, Partial<T> | undefined>)[name]
   } catch {
     return undefined
   }
 }
 
-function extractSection(section: Exclude<SectionName, 'palettes' | 'backgrounds' | 'tables' | 'music' | 'minimaps'>, context: ExtractContext, names: string[] | undefined): SectionResult {
+function extractSection(section: Exclude<SectionName, 'palettes' | 'backgrounds' | 'tables' | 'music' | 'minimaps' | 'sounds'>, context: ExtractContext, names: string[] | undefined): SectionResult {
   switch (section) {
     case 'monsters':
       return extractMonsters(context, names)

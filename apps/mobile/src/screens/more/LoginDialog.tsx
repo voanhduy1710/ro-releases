@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { colors } from '../../ui/theme.ts'
 import { Pressable, View } from 'react-native'
 import type { OnlineSave } from '../../online/online-save.ts'
 import { Button } from '../../ui/Button.tsx'
@@ -88,11 +89,11 @@ export function LoginDialog({ mode, online, onClose, onMode }: Props) {
             : 'The same email and password on the phone and the exe share one save.'}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text kind="heading" style={{ width: 72, color: '#526b9b' }}>ID (email)</Text>
+          <Text kind="heading" style={{ width: 72, color: colors.loginLabel }}>ID (email)</Text>
           <View style={{ flex: 1 }}><TextField testID="login-email" accessibilityLabel="Email" kind="email" value={email} onChangeText={setEmail} placeholder="Email" /></View>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text kind="heading" style={{ width: 72, color: '#526b9b' }}>Password</Text>
+          <Text kind="heading" style={{ width: 72, color: colors.loginLabel }}>Password</Text>
           <View style={{ flex: 1 }}>
         <TextField
           testID="login-password"
@@ -106,7 +107,7 @@ export function LoginDialog({ mode, online, onClose, onMode }: Props) {
           </View>
         </View>
         <Pressable accessibilityRole="checkbox" accessibilityLabel="Keep signed in" accessibilityState={{ checked: keep, disabled: busy }} aria-checked={keep} disabled={busy} onPress={() => setKeep(!keep)} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8 }}>
-          <View style={{ width: 16, height: 16, borderWidth: 1, borderColor: '#7988a2', borderRadius: 1, backgroundColor: '#f7f8fa', alignItems: 'center', justifyContent: 'center' }}><Text kind="small">{keep ? '✓' : ''}</Text></View>
+          <View style={{ width: 16, height: 16, borderWidth: 1, borderColor: colors.loginBoxBorder, borderRadius: 1, backgroundColor: colors.loginBoxBg, alignItems: 'center', justifyContent: 'center' }}><Text kind="small">{keep ? '✓' : ''}</Text></View>
           <Text kind="small">keep · stay signed in on this device</Text>
         </Pressable>
         {signUp ? (

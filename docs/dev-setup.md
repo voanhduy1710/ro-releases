@@ -6,6 +6,9 @@ app. Windows Metro uses two workers and limits concurrent cache I/O to 32 operat
 9,000 cached modules concurrently exhausted file handles in the browser check. The disk cache stays enabled.
 `pnpm mobile:export:web --max-workers 2` builds the web app.
 
+`pnpm mobile:web` first checks that the game data exists (`packages/game-data/data/element-table.json`). On a fresh
+clone it prints one line and runs `pnpm data:import` before copying assets and starting Metro, so no separate step is needed.
+
 Android builds, keystore generation, publishing and phone checks were **not run** in this stage 3 worker session.
 The machine has no Android SDK. The following commands are for the owner when those prerequisites are ready.
 

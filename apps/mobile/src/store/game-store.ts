@@ -14,6 +14,7 @@ import {
 } from '@ro-idle/game-core'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 import { appendFeed, type FeedEntry } from './feed.ts'
+import { addLive, startLive, type LiveWindow } from './live-earnings.ts'
 
 /** What the player is told after time away: how long it was, how much of it has been worked out so far. */
 export type AwayReport = { awayMs: number; coveredMs: number; done: boolean }
@@ -30,6 +31,12 @@ export interface GameStore {
   feed: readonly FeedEntry[]
   /** Events ever put in the feed; the next entry's `seq` is this plus one. */
   eventCount: number
+  /**
+   * Phase 2 fix 1: the watched party's earnings window, fed from the same stepped events as the feed (the engine
+   * forgets a watched party's background rates). Null while no party is watched; emptied whenever game time passes
+   * without events (time away, a hidden page), when another party is watched or another game is loaded.
+   */
+  live: LiveWindow | null
   /** The party whose fight is on screen; null while the account has no party. */
   watchPartyId: PartyId | null
   /** Set while time away is being made up and until the player closes the notice. */
@@ -97,6 +104,7 @@ export function createGameStore(
     data,
     feed: [],
     eventCount: 0,
+    live: null,
     watchPartyId: null,
     away: null,
     awaySummary: null,
@@ -106,7 +114,15 @@ export function createGameStore(
       const result = engine.applyCommand(before.state, data, command)
       if (result.error !== null) return result.error
       const watchPartyId = watchedIn(result.state, before.watchPartyId)
-      set({ state: result.state, commandNotices: result.notices ?? [], watchPartyId, ...(watchPartyId !== before.watchPartyId && { feed: [] }) })
+      // A new farming map (or another party watched): what was measured belongs to the old one.
+      const moved = watchPartyId !== before.watchPartyId || (watchPartyId !== null && before.state.parties[watchPartyId]?.targetMap !== result.state.parties[watchPartyId]?.targetMap)
+      set({
+        state: result.state,
+        commandNotices: result.notices ?? [],
+        watchPartyId,
+        ...(watchPartyId !== before.watchPartyId && { feed: [] }),
+        ...(moved && { live: null })
+      })
       return null
     },
 
@@ -119,24 +135,31 @@ export function createGameStore(
       const before = get()
       const watch = before.watchPartyId === null ? [] : [before.watchPartyId]
       const { state, events } = engine.advance(before.state, data, whole, watch)
+      const watched = before.watchPartyId
+      let live: LiveWindow | null = null
+      if (watched !== null) {
+        const from = before.live !== null && before.live.partyId === watched ? before.live : startLive(watched, before.state.clockMs)
+        live = addLive(from, events, state.parties[watched]?.members ?? [], state.clockMs)
+      }
       set({
         state,
         feed: appendFeed(before.feed, events, before.eventCount + 1),
-        eventCount: before.eventCount + events.length
+        eventCount: before.eventCount + events.length,
+        live
       })
     },
 
     skip(gameMs) {
       const whole = Math.floor(gameMs)
       if (!(whole > 0)) return
-      set({ state: engine.advance(get().state, data, whole, [], { collectEvents: false }).state })
+      set({ state: engine.advance(get().state, data, whole, [], { collectEvents: false }).state, live: null })
     },
 
     stepUnwatched(gameMs) {
       const whole = Math.floor(gameMs)
       if (!(whole > 0)) return []
       const { state, events } = engine.advance(get().state, data, whole, [])
-      set({ state })
+      set({ state, live: null })
       return events
     },
 
@@ -146,7 +169,7 @@ export function createGameStore(
       const before = get()
       const summary = before.awaySummary ?? emptyCatchUpSummary(before.state, 0)
       const run = stepCatchUp({ state: before.state, summary, doneMs: 0, totalMs: whole }, data, whole)
-      set({ state: run.state, awaySummary: { ...run.summary, elapsedMs: summary.elapsedMs + whole } })
+      set({ state: run.state, awaySummary: { ...run.summary, elapsedMs: summary.elapsedMs + whole }, live: null })
     },
 
     beginAwaySummary() {
@@ -156,16 +179,16 @@ export function createGameStore(
     watch(partyId) {
       const wanted = partyId === null ? null : watchedIn(get().state, partyId)
       if (wanted === get().watchPartyId) return
-      set({ watchPartyId: wanted, feed: [] })
+      set({ watchPartyId: wanted, feed: [], live: null })
     },
 
     replaceState(state) {
       carryMs = 0
-      set({ state, feed: [], watchPartyId: watchedIn(state, get().watchPartyId) })
+      set({ state, feed: [], live: null, watchPartyId: watchedIn(state, get().watchPartyId) })
     },
 
     clearFeed() {
-      if (get().feed.length > 0) set({ feed: [] })
+      if (get().feed.length > 0 || get().live !== null) set({ feed: [], live: null })
     },
 
     setAway(away) {

@@ -1,6 +1,6 @@
 import type { Amount, Item } from '@ro-idle/game-data'
 import type { Command } from '@ro-idle/game-core'
-import type { StorageRow } from './storage-rows.ts'
+import { zeny, type StorageRow } from './storage-rows.ts'
 
 /** A whole number from what was typed, or null for anything else (empty, 0, negative, decimals, letters). */
 export function parseAmount(text: string): number | null {
@@ -54,6 +54,6 @@ export function itemFacts(item: Item, sellEach: number): { label: string; value:
   return [
     { label: 'Type', value: item.type },
     { label: 'Weight', value: String(item.weight / 10) },
-    { label: 'Sells for', value: sellEach > 0 ? `${sellEach.toLocaleString('en-US')}z` : 'not bought by NPCs' }
+    { label: 'Sells for', value: sellEach > 0 ? zeny(sellEach) : 'not bought by NPCs' }
   ]
 }
