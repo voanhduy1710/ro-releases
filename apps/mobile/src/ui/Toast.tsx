@@ -32,12 +32,11 @@ export function ToastHost({ layer }: { layer?: number } = {}) {
     run.start()
     return () => run.stop()
   }, [id, shown, reduceAnimations, opacity])
-  if (top !== layer) return null
-  // The status region is always here (empty without a toast), so it exists before its text arrives and screen readers
-  // announce the change.
+  // Every host keeps its status region mounted (empty without a toast, or when another layer is on top), so it exists
+  // before its text arrives even when a toast fires in the same commit that closes a Sheet or Popup.
   return (
     <View role="status" aria-live="polite" accessibilityLiveRegion="polite" focusable={false} pointerEvents="box-none" style={[styles.wrap, { bottom: TAB_BAR_HEIGHT + insets.bottom + spacing.md }]}>
-      {toast ? (
+      {shown ? (
         <Animated.View style={[styles.toast, { opacity }]}>
           <Pressable testID="toast" accessibilityRole="button" accessibilityLabel={toast.text} accessibilityHint="Dismiss" onPress={hideToast} style={styles.press}>
             <View style={[styles.bar, { backgroundColor: accent[toast.tone] }]} />

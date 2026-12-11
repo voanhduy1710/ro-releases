@@ -50,8 +50,23 @@ describe('Toast screen-reader announcements', () => {
     act(() => showToast('x'))
     expect(announce).not.toHaveBeenCalled()
   })
-  it('has a single status region while a Sheet is open', () => {
+  it('shows the toast text in only one status region while a Sheet is open', () => {
     render(<><ToastHost /><Sheet visible title="T" onRequestClose={() => {}}><Text>b</Text></Sheet></>)
-    expect(screen.getAllByRole('status')).toHaveLength(1)
+    act(() => showToast('x'))
+    const filled = screen.getAllByRole('status').filter((r) => r.textContent?.includes('x'))
+    expect(filled).toHaveLength(1)
+    expect(screen.getAllByTestId('toast')).toHaveLength(1)
+  })
+  it('announces a toast fired in the same act that closes a Sheet: the root region was already mounted', () => {
+    const ui = (visible: boolean) => <><ToastHost /><Sheet visible={visible} title="T" onRequestClose={() => {}}><Text>b</Text></Sheet></>
+    const { rerender } = render(ui(true))
+    const before = screen.getAllByRole('status')
+    expect(before.every((r) => r.textContent === '')).toBe(true)
+    const root = before[0]!
+    act(() => { showToast('on its way'); rerender(ui(false)) })
+    const after = screen.getAllByRole('status')
+    expect(after).toHaveLength(1)
+    expect(after[0]).toBe(root)
+    expect(root.textContent).toContain('on its way')
   })
 })
