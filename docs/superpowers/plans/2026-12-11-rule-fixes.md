@@ -136,6 +136,11 @@ Homunculus deaths by rates (`background/measure.ts`):
 - A followed homunculus still alive at the end gets no wear: its time out is long now and the wear made a sturdy one
   die by rates far too often (Amistr on pay_dun00, 100 seeds, 1 h: blow by blow 2 down, by rates 34 down and 22% less
   exp; without the wear 2 / 1 down and -6.5%). A homunculus that was not followed keeps the wear as before.
+- Review of the follow (Sonnet, 2026-12-11), fixed: the wear of a homunculus that is not followed is read at the
+  sample's end, before the follow changes the scratch state; the follow goes on while a followed homunculus is alive
+  even when its owner is down or the party wiped (that does not kill it; only time out with its owner standing
+  counts); it has a step bound; a sample that ran its whole `measureMaxSimMs` adds no wear. Numbers unchanged (Lif
+  8.6%, first death 3.7 / 4.8 min, Amistr 2 / 1 down, -6.5%).
 - The remaining pay_dun00 "drift" was test noise, not the sim. Measured over 300 seeds (1 h, Lif, rest below 70%):
   life 3.81 min blow by blow, 3.76 by rates; exp 892 / 799 (-10%). The standard error of a 30-seed mean drift is
   34% (blocks of 100 seeds gave +26%, -24%, -26%); the 25% check at 30 seeds passed or failed by the luck of the

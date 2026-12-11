@@ -376,9 +376,10 @@ export type PartyRates = {
   homunculusExpPerHour?: Record<CharacterId, number>
   /**
    * Final review F3: for each key of `homunculusExpPerHour`, the sample's time on the map that homunculus was out and
-   * its deaths in it, plus its wear at the sample's end (the share of its max HP lost, background/measure.ts
-   * `homunculusWear`: a sample lasts a few minutes, and one hit hard that happened not to die in it would otherwise
-   * count as never dying). They are pooled into `PartyBackground.homunculusEvidence`, from which it dies in the background.
+   * its deaths in it. Owner 2026-12-11: one out from the start and alive at the sample's end is followed on until it
+   * dies, at most `tuning.measureHomunculusLifeMs` more out (background/measure.ts), and that time and death are
+   * counted too. One not followed adds its wear at the sample's end (the share of its max HP lost, `homunculusWear`).
+   * They are pooled into `PartyBackground.homunculusEvidence`, from which it dies in the background.
    */
   homunculusSample?: Record<CharacterId, HomunculusEvidence>
   /** Carried items each member used (really taken out of what it carried in the sample): item id to amount. */
