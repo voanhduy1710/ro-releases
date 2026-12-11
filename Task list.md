@@ -11,8 +11,8 @@
 - ✅ Phase 5: Storage (one-row nav, Recent, Sell loot, selection bar) — d144fa3..17bf19e; Opus fixes ef07a73..3122ed9 (Sell loot keeps supplies + summed job items, Sell many warns, bar throttled); browser 360/450 pass, shots assets-out/ux-p345-*
 - ✅ Phase 6: Welcome back sheet + loading screen — c1db444, 7fd8aa3/45204a5; Opus fixes c14afb7/50c940c/4b2419d (progress never backwards, Needs-you row wraps, Sheet closable); browser 360/450 pass, shots assets-out/ux-p68-*
 - ✅ Phase 8: Feel: toasts, motion off under Reduce animations, sound cues (level up, card drop, wipe, job done) following Sound switch — 9ca6e7b..26997ec, e565f48/2f4439b, 02417f2, 6b907f8; canvaskit crash fix 441e2f3; level-up cue on/off checked in browser. Toast-over-sheet not reachable in a real flow (kit gallery only)
-- ⚠️ One draft PR after phase 0, keep pushing; checks green — draft PR https://github.com/voanhduy1710/ro-releases/pull/1 opened; checks watched per phase
-- Each phase: typecheck + test, web play at 360x800 and 450 px, screenshots, report to coordinator
+- ✅ One draft PR after phase 0, keep pushing; checks green — PR https://github.com/voanhduy1710/ro-releases/pull/1, ready for review after final Opus review (fixes 048bca2); repo has no CI checks
+- ✅ Each phase: typecheck + test, web play at 360x800 and 450 px, screenshots, report to coordinator — final 3785 passed / 40 skipped; not tested: Android phone, exe, 12-member party live
 - ✅ (Added 2026-12-11) Unspent-points badge + Build plan link — badge 0416219, plan link in Spend card fdbc05a, plan editable from Roster sheet 74c89d3
 - ✅ (Added) Monster names and exp numbers on Fight — 5472fb2 (names over monsters, exp bar numbers)
 - ✅ (Added) Readable minimap/place name — bd3ead3 (place names, larger minimap label)
@@ -20,7 +20,7 @@
 - ⚠️ (Added) Small text bugs from review-fable-5.2.md — done in phase 0: log clock, job countdown, rule popup error, roster tile; minimap name/focus ring/away text come in phases 1, 2, 6
 - ✅ (Added) Dev web start runs data import (pnpm mobile:web works on clean checkout) — scripts/ensure-data.mjs (7e04c05)
 - (Added) Do not touch catch-up.ts / away.ts / job-change keep-party / rest % (rule-fixes worker); keep edits there minimal
-- ✅ (Added 2026-12-11) Fight view: remove the jump-to-hit; melee stands next to its monster and attacks in place; ranged/casters keep range, no jump; display only, keep zoom; 360x800 screenshot of melee adjacent — aacb7a9, shots assets-out/ux-fight-melee-*
+- ✅ (Added 2026-12-11) Fight view: remove the jump-to-hit; melee stands next to its monster and attacks in place; ranged/casters keep range, no jump; display only, keep zoom; 360x800 screenshot of melee adjacent — aacb7a9 + review fix 0157f80 (casters follow game back-line rule; first swing/number wait for walker), shots assets-out/ux-fight-melee-*
 
 ## 2026-12-03 — Opus review of livelier-fight-view, then merge to main (Claude worker)
 
