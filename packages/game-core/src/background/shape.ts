@@ -78,6 +78,7 @@ function ratesProblem(rates: unknown, path: string): string | null {
     pairs(rates.expPerHour, `${path}.expPerHour`, -exp, exp) ??
     (rates.homunculusExpPerHour === undefined ? null : numbers(rates.homunculusExpPerHour, `${path}.homunculusExpPerHour`, 0, exp)) ??
     (rates.homunculusSample === undefined ? null : homunculusEvidenceProblem(rates.homunculusSample, `${path}.homunculusSample`, (rates.sampleMs as number) + tuning.measureHomunculusLifeMs, count)) ??
+    (rates.mercenarySample === undefined ? null : homunculusEvidenceProblem(rates.mercenarySample, `${path}.mercenarySample`, (rates.sampleMs as number) + tuning.measureHomunculusLifeMs, count)) ??
     nested(rates.usedPerHour, `${path}.usedPerHour`, 0, count)
   )
 }
@@ -110,6 +111,10 @@ function chunkProblem(chunk: unknown, path: string): string | null {
   const death = chunk.homunculusDeath
   if (death !== undefined && (!isObject(death) || typeof death.ownerId !== 'string' || death.atMs !== endMs)) {
     return `${path}.homunculusDeath: expected an owner id and atMs equal to endMs`
+  }
+  const mercenaryDeath = chunk.mercenaryDeath
+  if (mercenaryDeath !== undefined && (!isObject(mercenaryDeath) || typeof mercenaryDeath.ownerId !== 'string' || mercenaryDeath.atMs !== endMs)) {
+    return `${path}.mercenaryDeath: expected an owner id and atMs equal to endMs`
   }
   return null
 }
@@ -151,6 +156,7 @@ export function backgroundProblem(background: unknown, path: string, emptyParty 
     nested(carry.used, `${path}.carry.used`, 0, CARRY) ??
     numbers(background.unrolledKills, `${path}.unrolledKills`, 0, tuning.maxUnrolledKills, true) ??
     (background.homunculusEvidence === undefined ? null : homunculusEvidenceProblem(background.homunculusEvidence, `${path}.homunculusEvidence`, Number.MAX_SAFE_INTEGER, tuning.maxCountPerHour)) ??
+    (background.mercenaryEvidence === undefined ? null : homunculusEvidenceProblem(background.mercenaryEvidence, `${path}.mercenaryEvidence`, Number.MAX_SAFE_INTEGER, tuning.maxCountPerHour)) ??
     ratesProblem(background.rates, `${path}.rates`) ??
     chunkProblem(background.chunk, `${path}.chunk`)
   if (problem !== null) return problem

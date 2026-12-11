@@ -447,6 +447,8 @@ export const tuning = {
    * 2026-12-11: followed at every measurement, an Amistr on pay_dun00 made 8 hours of catch-up for one party take 2.8 s
    * against 0.12 s on main; followed once, 0.69 s). Not shorter: at 10 minutes about one Lif in ten outlives the
    * follow, has no death in its evidence and never dies by rates (pay_dun00 drift 42%).
+   * A mercenary out from the start is followed too (owner 2026-12-11), on the same terms: with `autoRenew` for this
+   * whole time, every death counted; without, up to its first death.
    */
   measureHomunculusLifeMs: 1_800_000,
   /**

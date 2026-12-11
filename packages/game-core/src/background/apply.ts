@@ -1,5 +1,6 @@
 import { gainHomunculusExp } from '../companions/combatant.ts'
 import { HOMUNCULUS_MAX_LEVEL, homunculusActor } from '../companions/homunculus.ts'
+import { hireAtFightStart, MERCENARY_CONTRACT_MS, onMercenaryDied } from '../companions/mercenary.ts'
 import type { UpkeepRun } from '../companions/upkeep-kit.ts'
 import type { GameData } from '../data/game-data.ts'
 import { withFullHpSp } from '../derive/hp-sp.ts'
@@ -22,7 +23,7 @@ import type { Character, CharacterId, ExpPair, GameState, ItemInstanceId, Party,
 import { applyAutoSell } from '../storage/auto-sell.ts'
 import { tuning } from '../tuning.ts'
 import { searchMs } from '../world/crowding.ts'
-import { bagScaleOf, carryAt, chunkEnd, drawBagScale, drawHomunculusDeath, drawWipe, paidAt, reuseWindowMs } from './chunk.ts'
+import { bagScaleOf, carryAt, chunkEnd, drawBagScale, drawHomunculusDeath, drawMercenaryDeath, drawWipe, paidAt, reuseWindowMs } from './chunk.ts'
 import { measureAt } from './measure.ts'
 import { backgroundSeed, emptyBackground, isRateFighting, partyHash, SEED_PURPOSE } from './rates.ts'
 import { huntIsDue } from '../bosses/hunt.ts'
@@ -473,8 +474,14 @@ function startChunk(run: Run, partyRun: PartyRun, startMs: number): void {
     if (tally !== null) tally.townTrips++
     return
   }
+  // Owner 2026-12-11: a chunk start is the party's next fight start by rates: a member whose mercenary died (or whose
+  // renewal could not be paid) and who has an `autoRenew` order hires one now, the fee from the purse, as at a
+  // watched fight start (`hireAtFightStart`, engine/party-step.ts).
+  let hired = false
+  for (const id of party.members) if (hireAtFightStart(run.draft, run.data, id, startMs, partyRun.events)) hired = true
+  if (hired) run.world.upkeepChanged?.()
   let bg = backgroundOf(party)
-  if (bg.rates === null || (bg.stale && startMs >= bg.rates.measuredAtMs + reuseWindowMs(bg, bg.rates)) || lacksHomunculusExp(run, party, bg.rates)) {
+  if (bg.rates === null || (bg.stale && startMs >= bg.rates.measuredAtMs + reuseWindowMs(bg, bg.rates)) || lacksHomunculusExp(run, party, bg.rates) || lacksMercenaryEvidence(run, party, bg.rates)) {
     const rates = measureAt(run.draft.state, run.data, party, startMs, bg.wipeEvidence.runOuts === 0 ? tuning.measureFirstRunOuts : tuning.measureRunOuts)
     const evidence = bg.wipeEvidence
     bg = {
@@ -489,7 +496,8 @@ function startChunk(run: Run, partyRun: PartyRun, startMs: number): void {
         runOuts: evidence.runOuts + rates.runOuts,
         runOutWipes: evidence.runOutWipes + rates.runOutWipes
       },
-      ...pooledHomunculusEvidence(bg, rates)
+      ...pooledHomunculusEvidence(bg, rates),
+      ...pooledMercenaryEvidence(bg, rates)
     }
     // Review of the F3 fix: a homunculus out now that the new sample still has no rate for gets 0, so that these
     // rates are measured once for it, never at every chunk (`lacksHomunculusExp`).
@@ -517,7 +525,19 @@ function startChunk(run: Run, partyRun: PartyRun, startMs: number): void {
     endMs = homunculusDeath.atMs
     wipeAtMs = null
   }
-  party.background = { ...bg, chunk: { startMs, endMs, paidToMs: startMs, wipeAtMs, ...(homunculusDeath === null ? {} : { homunculusDeath }) } }
+  // Owner 2026-12-11: a mercenary may die in the chunk; the chunk then ends there (a wipe or a homunculus death drawn
+  // after it is dropped; one at the same moment stays).
+  const mercRng = bg.mercenaryEvidence === undefined ? null : createRng(backgroundSeed(bg.seed, party.id, startMs, SEED_PURPOSE.mercenaryDeath))
+  const mercenaryDeath = mercRng === null ? null : drawMercenaryDeath(run.draft.state, party, bg, startMs, endMs, () => mercRng.next())
+  if (mercenaryDeath !== null && mercenaryDeath.atMs < endMs) {
+    endMs = mercenaryDeath.atMs
+    wipeAtMs = null
+  }
+  const homKept = homunculusDeath !== null && homunculusDeath.atMs === endMs ? homunculusDeath : null
+  party.background = {
+    ...bg,
+    chunk: { startMs, endMs, paidToMs: startMs, wipeAtMs, ...(homKept === null ? {} : { homunculusDeath: homKept }), ...(mercenaryDeath === null ? {} : { mercenaryDeath }) }
+  }
 }
 
 /**
@@ -530,6 +550,56 @@ function lacksHomunculusExp(run: Run, party: Party, rates: NonNullable<PartyBack
     const member = run.draft.state.characters[id]
     return member !== undefined && member.hp > 0 && member.homunculus?.alive === true && rates.homunculusExpPerHour?.[id] === undefined
   })
+}
+
+/**
+ * Owner 2026-12-11: the rates are measured again at once when a standing member has a mercenary out but they were
+ * measured with none out at all (it was hired since, or they come from a save made before mercenaries died by rates),
+ * so that it fights in them and can die; or when they were measured with its mercenary out and it is gone. A sample
+ * with a mercenary out at its start always holds `mercenarySample`.
+ */
+function lacksMercenaryEvidence(run: Run, party: Party, rates: NonNullable<PartyBackground['rates']>): boolean {
+  return party.members.some((id) => {
+    const member = run.draft.state.characters[id]
+    if (member === undefined || member.hp <= 0) return false
+    const mercenary = member.mercenary ?? null
+    const out = mercenary !== null
+    // Measured with no mercenary out at all, and one is out now.
+    if (out && rates.mercenarySample === undefined) return true
+    // This member's mercenary was hired after the measurement (at a chunk start, or by its upkeep after a wait), with
+    // no evidence of its own in the rates. One hired before it and still without an entry was out of the sample (its
+    // owner was down then): it waits for the next measurement, so this cannot measure again and again.
+    if (out && rates.mercenarySample?.[id] === undefined && mercenary.contractEndsAtMs - MERCENARY_CONTRACT_MS > rates.measuredAtMs) return true
+    // Measured with this member's mercenary out, and it is gone (it died with no `autoRenew` order, or a renewal could
+    // not be paid): the party fights without it from now, as a watched one does, not after the stale wait.
+    return !out && rates.mercenarySample?.[id] !== undefined
+  })
+}
+
+/** Owner 2026-12-11: the background's mercenary evidence with a new sample's added (nothing when it has none). */
+function pooledMercenaryEvidence(bg: PartyBackground, rates: NonNullable<PartyBackground['rates']>): Pick<PartyBackground, 'mercenaryEvidence'> {
+  const sample = rates.mercenarySample
+  if (sample === undefined || Object.keys(sample).length === 0) return bg.mercenaryEvidence === undefined ? {} : { mercenaryEvidence: bg.mercenaryEvidence }
+  const pooled = { ...(bg.mercenaryEvidence ?? {}) }
+  for (const [id, seen] of Object.entries(sample)) {
+    const held = pooled[id] ?? { outMs: 0, deaths: 0 }
+    pooled[id] = { outMs: Math.min(Number.MAX_SAFE_INTEGER, held.outMs + seen.outMs), deaths: Math.min(tuning.maxCountPerHour, held.deaths + seen.deaths) }
+  }
+  return { mercenaryEvidence: pooled }
+}
+
+/**
+ * Owner 2026-12-11: the mercenary of `ownerId` dies by rates at `atMs`, as one dying in a watched fight does
+ * (`onMercenaryDied`: loyalty with its guild −1, it leaves; an `autoRenew` order stays for the next fight start).
+ * True when it died (it was out).
+ */
+function mercenaryDiesByRates(run: Run, partyRun: PartyRun, ownerId: CharacterId, atMs: number): boolean {
+  const owner = run.draft.state.characters[ownerId]
+  if (owner === undefined || (owner.mercenary ?? null) === null) return false
+  const left = onMercenaryDied(run.draft, run.data, ownerId, atMs)
+  if (left !== null) partyRun.events?.push(left)
+  run.world.upkeepChanged?.()
+  return true
 }
 
 /** `rates` with a 0 homunculus exp for every member that `lacksHomunculusExp` would measure again for (the same object when none). */
@@ -808,9 +878,14 @@ function finishChunk(run: Run, partyRun: PartyRun): void {
   // Review of the F3 fix: the party fights weaker without its homunculus, as a watched one loses its damage: the
   // rates measured with it are stale from then on.
   const homunculusDied = death !== undefined && death.atMs === endMs && homunculusDiesByRates(run, death.ownerId, endMs)
+  // Owner 2026-12-11: likewise a mercenary that dies by rates; the rates are stale only when it is not hired again at
+  // the next chunk start (no `autoRenew` order): with one the party fights on as it was measured.
+  const mercDeath = chunk.mercenaryDeath
+  const mercenaryDied = mercDeath !== undefined && mercDeath.atMs === endMs && mercenaryDiesByRates(run, partyRun, mercDeath.ownerId, endMs)
+  const mercenaryGone = mercenaryDied && run.draft.state.characters[mercDeath.ownerId]?.mercenaryOrder?.autoRenew !== true
   const wiped = chunk.wipeAtMs !== null && endMs === chunk.wipeAtMs
   if (!wiped) countWipeFreeFight(party, Math.round((endMs - chunk.startMs) * rates.fightShare))
-  party.background = { ...backgroundOf(party), stale: before.stale || levelled || ranOutUnlisted || stood || homunculusDied }
+  party.background = { ...backgroundOf(party), stale: before.stale || levelled || ranOutUnlisted || stood || homunculusDied || mercenaryGone }
 
   // The chunk's `backgroundProgress` event comes once what ended it was acted on, so it holds the wipe's deaths or
   // the trip to town it led to (stage 4 Task 7).

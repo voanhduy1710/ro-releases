@@ -184,6 +184,8 @@ export function chunkEnd(state: GameState, data: GameData, party: Party, bg: Par
     if (homExp !== undefined) end = Math.min(end, timeToReach(homunculusExpToNext(character, data), bg.carry.homunculusExp?.[id] ?? 0, homExp, startMs))
     const homDeaths = homunculusDeathsPerMs(character, bg)
     if (homDeaths > 0) end = Math.min(end, startMs + Math.max(HOMUNCULUS_MIN_CHUNK_MS, Math.floor(1 / homDeaths)))
+    const mercDeaths = mercenaryDeathsPerMs(character, bg)
+    if (mercDeaths > 0) end = Math.min(end, startMs + Math.max(HOMUNCULUS_MIN_CHUNK_MS, Math.floor(1 / mercDeaths)))
     const used = rates.usedPerHour[id] ?? {}
     for (const key of Object.keys(used)) {
       const itemId = Number(key)
@@ -240,6 +242,46 @@ function homunculusDeathsPerMs(character: Character, bg: PartyBackground): numbe
   const evidence = bg.homunculusEvidence?.[character.id]
   if (character.hp <= 0 || h === null || !h.alive || evidence === undefined || !(evidence.outMs > 0)) return 0
   return evidence.deaths / Math.max(evidence.outMs, HOMUNCULUS_MIN_OUT_MS)
+}
+
+/**
+ * Owner 2026-12-11: expected deaths per ms of the character's mercenary while it is out (its owner standing), from
+ * the pooled evidence, as `homunculusDeathsPerMs`; 0 with none out or none seen.
+ */
+function mercenaryDeathsPerMs(character: Character, bg: PartyBackground): number {
+  const evidence = bg.mercenaryEvidence?.[character.id]
+  if (character.hp <= 0 || (character.mercenary ?? null) === null || evidence === undefined || !(evidence.outMs > 0)) return 0
+  return evidence.deaths / Math.max(evidence.outMs, HOMUNCULUS_MIN_OUT_MS)
+}
+
+/**
+ * Owner 2026-12-11: the mercenary death of a chunk from `startMs` to `endMs`, drawn as `drawHomunculusDeath` draws a
+ * homunculus death (one draw of `next` for each member in the party's order whose mercenary is out and can die). The
+ * first of them, or null when none dies.
+ */
+export function drawMercenaryDeath(
+  state: GameState,
+  party: Party,
+  bg: PartyBackground,
+  startMs: number,
+  endMs: number,
+  next: () => number
+): { ownerId: CharacterId; atMs: number } | null {
+  const span = endMs - startMs
+  if (span < 2 || bg.mercenaryEvidence === undefined) return null
+  let first: { ownerId: CharacterId; atMs: number } | null = null
+  for (const id of party.members) {
+    const character = state.characters[id]
+    if (character === undefined) continue
+    const x = span * mercenaryDeathsPerMs(character, bg)
+    if (!(x > 0)) continue
+    const p = x / (1 + x / 2)
+    const u = next()
+    if (!(u < p)) continue
+    const atMs = Math.min(endMs - 1, startMs + 1 + Math.floor(((span - 1) * u) / p))
+    if (first === null || atMs < first.atMs) first = { ownerId: id, atMs }
+  }
+  return first
 }
 
 /**

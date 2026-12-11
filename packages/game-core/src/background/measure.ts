@@ -180,9 +180,41 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
   // Out as the sample began: such a homunculus has a rate even when the sample spent no time on the map (else the
   // background would measure again at every chunk, apply.ts `lacksHomunculusExp`).
   const outAtStart = new Set(party.members.filter(homOut))
+  // Owner 2026-12-11: likewise each mercenary's time on the map out (its owner standing; see `mercExposed`) and its deaths. The sample
+  // runs no upkeep (no contract ends in it), so a mercenary that is gone, or replaced by a new contract at a fight start
+  // (`autoRenew`), after a step has died in it.
+  const mercOutMs: Record<CharacterId, number> = {}
+  const mercDeaths: Record<CharacterId, number> = {}
+  const mercOut = (id: CharacterId): boolean => {
+    const owner = draft.state.characters[id]
+    return owner !== undefined && owner.hp > 0 && (owner.mercenary ?? null) !== null
+  }
+  const mercOutAtStart = new Set(party.members.filter(mercOut))
+  // Time a mercenary's death chance is read over. With an `autoRenew` order, all the owner's standing time on the map,
+  // its mercenary out or waiting for the next fight start to be hired again: by rates a new one is hired at once (at
+  // the next chunk start), so its deaths per hour must be those of the whole time, gaps included, as in a watched fight.
+  const mercExposed = (id: CharacterId): boolean => {
+    const owner = draft.state.characters[id]
+    if (owner === undefined || owner.hp <= 0) return false
+    if (!mercOutAtStart.has(id)) return false
+    // The wait counts only while a hire can be made: a failed one stops the order's upkeep (`upkeepStopped`).
+    return (owner.mercenary ?? null) !== null || (owner.mercenaryOrder?.autoRenew === true && owner.mercenaryOrder.upkeepStopped === null)
+  }
+  const contracts = (): (number | null)[] => party.members.map((id) => draft.state.characters[id]?.mercenary?.contractEndsAtMs ?? null)
+  const countMercDeaths = (before: (number | null)[], only: Set<CharacterId> | null): void => {
+    party.members.forEach((id, index) => {
+      const was = before[index]
+      if (was === null || was === undefined || !mercOutAtStart.has(id) || (only !== null && !only.has(id))) return
+      if ((draft.state.characters[id]?.mercenary?.contractEndsAtMs ?? null) !== was) mercDeaths[id] = (mercDeaths[id] ?? 0) + 1
+    })
+  }
   const countHomOut = (ms: number): void => {
     if (!(ms > 0)) return
-    for (const id of party.members) if (homOut(id)) homOutMs[id] = (homOutMs[id] ?? 0) + ms
+    for (const id of party.members) {
+      if (homOut(id)) homOutMs[id] = (homOutMs[id] ?? 0) + ms
+      // Only for a mercenary out at the start (one hired in the sample's middle may not be hired by the real party).
+      if (mercExposed(id)) mercOutMs[id] = (mercOutMs[id] ?? 0) + ms
+    }
   }
   for (;;) {
     const party = partyRun.party
@@ -210,7 +242,9 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     ranOutNow = false
     branchNow = false
     const homAlive = party.members.filter((id) => draft.state.characters[id]?.homunculus?.alive === true)
+    const mercsBefore = contracts()
     doNext(run, partyRun)
+    countMercDeaths(mercsBefore, null)
     for (const id of homAlive) if (draft.state.characters[id]?.homunculus?.alive !== true) homDeaths[id] = (homDeaths[id] ?? 0) + 1
     const after = partyRun.party
     if (branchNow && !replayed) {
@@ -329,15 +363,27 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     if (after !== undefined && !followedIds.has(id) && !sampledToCap && pooledOut(id) < tuning.measureHomunculusLifeMs) wearAtEnd[id] = homunculusWear(after, partyRun.party.encounter)
   }
   const homAlive = (id: CharacterId): boolean => draft.state.characters[id]?.homunculus?.alive === true
-  // Each is followed up to its first death only (the town may stand it up again while another is followed).
+  // A followed homunculus is followed up to its first death only; the town may stand it up again while a mercenary
+  // is still followed, and that second life is not counted.
   const homFollowed = new Set(followed)
+  // Owner 2026-12-11: mercenaries out from the start are followed too. With an `autoRenew` order each death is
+  // followed by a new hire, so what counts by rates is its deaths per hour: it is followed for the whole
+  // `measureHomunculusLifeMs`, every death counted (deaths over a fixed time; following up to a death would read its
+  // rate as 1 ÷ one life, about 15% too high on average for a grade 1 mercenary on pay_dun00). Without one, only its
+  // first death counts (it leaves for good): it is followed up to it, as a homunculus is.
+  // As a homunculus, only while the party's pooled evidence for it holds less than `measureHomunculusLifeMs` of time out.
+  const renewing = (id: CharacterId): boolean => draft.state.characters[id]?.mercenaryOrder?.autoRenew === true
+  const mercFollowable = (id: CharacterId): boolean => !sampledToCap && mercOutAtStart.has(id) && (party.background?.mercenaryEvidence?.[id]?.outMs ?? 0) < tuning.measureHomunculusLifeMs
+  const mercRenewFollowed = new Set(party.members.filter((id) => mercFollowable(id) && renewing(id) && mercExposed(id)))
+  const mercFollowed = new Set(party.members.filter((id) => mercFollowable(id) && !renewing(id) && (mercDeaths[id] ?? 0) === 0 && mercOut(id)))
+  const mercFollowedAtStart = [...mercFollowed]
   let followedMs = 0
   let followFrom = lastMs
   const followEndMs = followFrom + 4 * tuning.measureHomunculusLifeMs
   // The follow goes on while a followed homunculus is alive, its owner down or not: an owner's death or a wipe does
   // not kill its homunculus (it leaves the fight, and the town heals it), so it is followed on after the town; only
   // its time out on the map with its owner standing counts.
-  for (let guard = 0; guard < FOLLOW_MAX_STEPS && homFollowed.size > 0 && followedMs < tuning.measureHomunculusLifeMs; guard++) {
+  for (let guard = 0; guard < FOLLOW_MAX_STEPS && (homFollowed.size > 0 || mercFollowed.size > 0 || mercRenewFollowed.size > 0) && followedMs < tuning.measureHomunculusLifeMs; guard++) {
     const now = partyRun.party
     const due = dueAtOf(now)
     const kind = now.activity.kind
@@ -345,17 +391,23 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     if (kind === 'fighting' || kind === 'resting') {
       const span = Math.min(due - followFrom, tuning.measureHomunculusLifeMs - followedMs)
       for (const id of homFollowed) if (homOut(id) && span > 0) homOutMs[id] = (homOutMs[id] ?? 0) + span
+      for (const id of mercFollowed) if (mercOut(id) && span > 0) mercOutMs[id] = (mercOutMs[id] ?? 0) + span
+      for (const id of mercRenewFollowed) if (mercExposed(id) && span > 0) mercOutMs[id] = (mercOutMs[id] ?? 0) + span
       followedMs += Math.max(0, span)
       if (followedMs >= tuning.measureHomunculusLifeMs) break
     }
     followFrom = due
     const alive = [...homFollowed].filter(homAlive)
+    const mercsBefore = contracts()
     doNext(run, partyRun)
     for (const id of alive) {
       if (homAlive(id)) continue
       homDeaths[id] = (homDeaths[id] ?? 0) + 1
       homFollowed.delete(id)
     }
+    const deathsBefore = { ...mercDeaths }
+    countMercDeaths(mercsBefore, new Set([...mercFollowed, ...mercRenewFollowed]))
+    for (const id of mercFollowedAtStart) if ((mercDeaths[id] ?? 0) !== (deathsBefore[id] ?? 0)) mercFollowed.delete(id)
     // A wipe sends the party to town as in the sample; it is never held.
     partyRun.party.wipeStreak = 0
   }
@@ -373,12 +425,22 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     const died = (homDeaths[id] ?? 0) + (wearAtEnd[id] ?? 0)
     ;(homunculusSample ??= {})[id] = { outMs, deaths: Math.min(tuning.maxCountPerHour, died) }
   }
+  // Owner 2026-12-11: each mercenary's time out and deaths (no wear: a mercenary followed has a long time out, and
+  // one that came out in the sample's middle is seen as long as it was out). Present, maybe empty, whenever one was out
+  // at the start, so that `lacksMercenaryEvidence` (apply.ts) does not measure again and again.
+  let mercenarySample: Record<CharacterId, { outMs: number; deaths: number }> | undefined = mercOutAtStart.size > 0 ? {} : undefined
+  for (const [id, ms] of Object.entries(mercOutMs)) {
+    const outMs = Math.round(ms)
+    if (!(outMs >= 1)) continue
+    ;(mercenarySample ??= {})[id] = { outMs, deaths: Math.min(tuning.maxCountPerHour, mercDeaths[id] ?? 0) }
+  }
   return {
     measuredAtMs: atMs,
     sampleMs,
     killsPerHour,
     expPerHour,
     ...(homunculusExpPerHour === undefined ? {} : { homunculusExpPerHour, homunculusSample: homunculusSample ?? {} }),
+    ...(mercenarySample === undefined ? {} : { mercenarySample }),
     usedPerHour,
     zenyPerHour,
     deathsPerHour,

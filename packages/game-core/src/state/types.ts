@@ -382,6 +382,14 @@ export type PartyRates = {
    * They are pooled into `PartyBackground.homunculusEvidence`, from which it dies in the background.
    */
   homunculusSample?: Record<CharacterId, HomunculusEvidence>
+  /**
+   * Owner 2026-12-11 (offline rewards = online rewards): for each member whose mercenary was out in the sample (its
+   * owner standing), the time on the map it was out and its deaths, by owner id. A mercenary out from the start and
+   * alive at the sample's end is followed on until it dies, at most `tuning.measureHomunculusLifeMs` more out
+   * (background/measure.ts). Pooled into `PartyBackground.mercenaryEvidence`, from which it dies in the background.
+   * Left out when no mercenary was out, and in saves from before it.
+   */
+  mercenarySample?: Record<CharacterId, HomunculusEvidence>
   /** Carried items each member used (really taken out of what it carried in the sample): item id to amount. */
   usedPerHour: Record<CharacterId, Record<number, number>>
   /**
@@ -447,6 +455,11 @@ export type RateChunk = {
    * `drawHomunculusDeath`), whose moment is then its `endMs`; left out when none was drawn.
    */
   homunculusDeath?: { ownerId: CharacterId; atMs: number }
+  /**
+   * Owner 2026-12-11: the mercenary death drawn for this chunk when it began (background/chunk.ts
+   * `drawCompanionDeath`), whose moment is then its `endMs`; left out when none was drawn.
+   */
+  mercenaryDeath?: { ownerId: CharacterId; atMs: number }
 }
 
 /** The wipes of a party's samples since its rates were last thrown away by a command, pooled. */
@@ -496,6 +509,13 @@ export type PartyBackground = {
    * drawn per chunk as wipes are, and stays down until its owner's next town service, as in a watched fight. Left out when no sample had a homunculus out, and in saves from before it.
    */
   homunculusEvidence?: Record<CharacterId, HomunculusEvidence>
+  /**
+   * Owner 2026-12-11: the mercenaries' `PartyRates.mercenarySample`s pooled by owner id, as `homunculusEvidence` is
+   * (and thrown away with it): each dies in the background at `deaths ÷ outMs` per ms it is out, and then leaves as
+   * one dying in a watched fight does (loyalty −1; with `autoRenew` a new one is hired at the next chunk start, the
+   * fee paid). Left out when no sample had a mercenary out, and in saves from before it.
+   */
+  mercenaryEvidence?: Record<CharacterId, HomunculusEvidence>
   /** The party's own random seed for its samples, wipe draws and drop rolls, fixed when the record is made. */
   seed: number
   /** How many times its rates were measured (for tests and the time-away budget). */

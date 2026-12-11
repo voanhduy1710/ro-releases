@@ -53,6 +53,8 @@ export const SEED_PURPOSE = {
   homunculus: 0x686f6d75,
   /** Final review F3: the draw of a homunculus death in a chunk. */
   homunculusDeath: 0x686f6d64,
+  /** Owner 2026-12-11: the draw of a mercenary death in a chunk. */
+  mercenaryDeath: 0x6d657264,
   /** Owner decision L3: whether a party fighting by rates is inside a fight when its membership changes. */
   membership: 0x6d656d62
 } as const
@@ -102,11 +104,11 @@ export function withoutRates(party: Party): Party {
   const bg = party.background
   if (bg === undefined) return party
   const evidence = bg.wipeEvidence
-  const noEvidenceYet = evidence.wipes === 0 && evidence.sampledFightMs === 0 && evidence.runOuts === 0 && evidence.runOutWipes === 0 && bg.homunculusEvidence === undefined
+  const noEvidenceYet = evidence.wipes === 0 && evidence.sampledFightMs === 0 && evidence.runOuts === 0 && evidence.runOutWipes === 0 && bg.homunculusEvidence === undefined && bg.mercenaryEvidence === undefined
   if (bg.rates === null && bg.chunk === null && bg.anchorMs === null && noEvidenceYet) return party
   const carry = bg.chunk !== null && bg.rates !== null ? carryAt(bg.carry, bg.rates, bg.chunk, bg.chunk.paidToMs, bagScaleOf(bg)) : bg.carry
   // Final review F3: the homunculi's evidence goes with the wipes'.
-  const { homunculusEvidence: _thrown, ...kept } = bg
+  const { homunculusEvidence: _thrown, mercenaryEvidence: _mercThrown, ...kept } = bg
   // Owner decision O3: the share of time in fights outlives the rates, for the in-fight check of a member leaving.
   const lastFight = bg.rates !== null ? { share: bg.rates.fightShare, members: Object.keys(bg.rates.expPerHour) } : bg.lastFight
   const thrown = { ...kept, rates: null, stale: false, chunk: null, carry, anchorMs: null, wipeEvidence: noEvidence() }
