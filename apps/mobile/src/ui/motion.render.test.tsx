@@ -62,7 +62,7 @@ describe('ToastHost', () => {
   it('is a polite status, not an alert', () => {
     render(<ToastHost />)
     act(() => showToast('Saved'))
-    expect(screen.getByTestId('toast').getAttribute('role')).toBe('status')
+    expect(screen.getByRole('status').getAttribute('aria-live')).toBe('polite')
   })
   it('fades in with motion, not under Reduce animations', () => {
     render(<ToastHost />)

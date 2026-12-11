@@ -9,7 +9,7 @@ vi.mock('./preferences.ts', () => ({ useVisualPreferences: () => ({ reduceAnimat
 afterEach(() => { cleanup(); hideToast() })
 
 describe('ToastHost', () => {
-  it('renders nothing without a toast', () => {
+  it('renders no toast without a toast, only the empty status region', () => {
     render(<ToastHost />)
     expect(screen.queryByTestId('toast')).toBeNull()
   })
@@ -17,7 +17,7 @@ describe('ToastHost', () => {
     render(<ToastHost />)
     act(() => showToast('Sold 233 items for 2,634 z', 'good'))
     expect(screen.getByText('Sold 233 items for 2,634 z')).toBeTruthy()
-    expect(screen.getByTestId('toast').getAttribute('aria-live')).toBe('polite')
+    expect(screen.getByRole('status').getAttribute('aria-live')).toBe('polite')
     fireEvent.click(screen.getByTestId('toast'))
     expect(toastStore.getState().current).toBeNull()
     expect(screen.queryByTestId('toast')).toBeNull()

@@ -30,7 +30,7 @@ export default function RootLayout() {
   return (
     <>
       <StatusBar style="light" />
-      {phase === 'ready' ? <Stack screenOptions={{ headerShown: false }} /> : <LoadingScreen text={phase === 'loading' ? 'Loading save…' : 'Local save needs attention'} />}
+      {phase === 'ready' ? <Stack screenOptions={{ headerShown: false }} /> : <LoadingScreen busy={phase === 'loading'} text={phase === 'loading' ? 'Loading save…' : 'Local save needs attention'} />}
       <AwayDialog />
       <SaveNotices />
       <ToastHost />

@@ -16,11 +16,18 @@ interface Props {
   footer?: ReactNode
   height?: 'auto' | 'full'
   testID?: string
+  /** False hides the × (a sheet that cannot be closed yet, such as while a summary is still being worked out). */
+  closable?: boolean
 }
 
 /** A panel that slides up from the bottom, over a dimmed scrim: for pickers and lists. */
-export function Sheet({ visible, title, onRequestClose, children, footer, height = 'auto', testID }: Props) {
-  const { reduceAnimations } = useVisualPreferences()
+export function Sheet({ visible, title, onRequestClose, children, footer, height = 'auto', testID, closable = true }: Props) {
+  const visuals = useVisualPreferences()
+  // Preferences not loaded yet count as reduced. Decided when the sheet is closed, so it never slides in late.
+  const reducedNow = visuals.reduceAnimations || visuals.loaded === false
+  const reducedAtOpen = useRef(reducedNow)
+  if (!visible) reducedAtOpen.current = reducedNow
+  const reduceAnimations = reducedAtOpen.current
   const insets = useSafeAreaInsets()
   const window = useWindowDimensions()
   const slide = useRef(new Animated.Value(window.height)).current
@@ -57,9 +64,11 @@ export function Sheet({ visible, title, onRequestClose, children, footer, height
           <View style={styles.grab} />
           <View style={styles.titleRow}>
             <Text kind="title" accessibilityRole="header" numberOfLines={1} style={styles.title}>{title}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onRequestClose} style={styles.close}>
-              <Text kind="title">×</Text>
-            </Pressable>
+            {closable ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onRequestClose} style={styles.close}>
+                <Text kind="title">×</Text>
+              </Pressable>
+            ) : <View style={styles.close} />}
           </View>
           <ScrollView testID={testID ? `${testID}-body` : undefined} style={[styles.body, focus.style]} contentContainerStyle={styles.bodyContent} {...focus.props}>
             {children}

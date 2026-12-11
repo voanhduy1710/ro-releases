@@ -21,7 +21,8 @@ function Fade({ on, style }: { on: boolean; style: StyleProp<ViewStyle> }) {
 
 /** A decorative active-tab indicator: fades in and out over `motion.fadeMs`; switches at once when reduced. */
 export function FadeMark({ on, style }: { on: boolean; style: StyleProp<ViewStyle> }) {
-  const { reduceAnimations } = useVisualPreferences()
+  const visuals = useVisualPreferences()
+  const reduceAnimations = visuals.reduceAnimations || visuals.loaded === false
   if (reduceAnimations) return <View pointerEvents="none" style={[style, { opacity: on ? 1 : 0 }]} />
   return <Fade on={on} style={style} />
 }
@@ -42,6 +43,7 @@ function Slide({ token, children }: { token: string; children: ReactNode }) {
 
 /** Slides its content in from the right when `token` changes (never on first render); plain when reduced. */
 export function SlideOnChange({ token, children }: { token: string; children: ReactNode }) {
-  const { reduceAnimations } = useVisualPreferences()
+  const visuals = useVisualPreferences()
+  const reduceAnimations = visuals.reduceAnimations || visuals.loaded === false
   return reduceAnimations ? <View>{children}</View> : <Slide token={token}>{children}</Slide>
 }

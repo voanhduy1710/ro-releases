@@ -15,7 +15,8 @@ export function ToastHost({ layer }: { layer?: number } = {}) {
   const toast = useToast()
   const top = useTopToastLayer()
   const insets = useSafeAreaInsets()
-  const { reduceAnimations } = useVisualPreferences()
+  const visuals = useVisualPreferences()
+  const reduceAnimations = visuals.reduceAnimations || visuals.loaded === false
   const opacity = useRef(new Animated.Value(1)).current
   const id = toast?.id
   const shown = toast !== undefined && toast !== null && top === layer
@@ -31,15 +32,19 @@ export function ToastHost({ layer }: { layer?: number } = {}) {
     run.start()
     return () => run.stop()
   }, [id, shown, reduceAnimations, opacity])
-  if (!toast || top !== layer) return null
+  if (top !== layer) return null
+  // The status region is always here (empty without a toast), so it exists before its text arrives and screen readers
+  // announce the change.
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { bottom: TAB_BAR_HEIGHT + insets.bottom + spacing.md }]}>
-      <Animated.View style={[styles.toast, { opacity }]}>
-        <Pressable testID="toast" role="status" accessibilityLiveRegion="polite" aria-live="polite" onPress={hideToast} style={styles.press}>
-          <View style={[styles.bar, { backgroundColor: accent[toast.tone] }]} />
-          <View style={styles.text}><Text kind="label" tone="onDark">{toast.text}</Text></View>
-        </Pressable>
-      </Animated.View>
+    <View role="status" aria-live="polite" accessibilityLiveRegion="polite" focusable={false} pointerEvents="box-none" style={[styles.wrap, { bottom: TAB_BAR_HEIGHT + insets.bottom + spacing.md }]}>
+      {toast ? (
+        <Animated.View style={[styles.toast, { opacity }]}>
+          <Pressable testID="toast" accessibilityRole="button" accessibilityLabel={toast.text} accessibilityHint="Dismiss" onPress={hideToast} style={styles.press}>
+            <View style={[styles.bar, { backgroundColor: accent[toast.tone] }]} />
+            <View style={styles.text}><Text kind="label" tone="onDark">{toast.text}</Text></View>
+          </Pressable>
+        </Animated.View>
+      ) : null}
     </View>
   )
 }

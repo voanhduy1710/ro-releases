@@ -58,3 +58,15 @@ describe('EmptyState', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 })
+
+describe('Strip long text', () => {
+  it('lets the text wrap instead of cutting it to one line, keeping the action', () => {
+    const long = 'Tester has 138 status and 9 skill points to spend'
+    render(<Strip tone="warn" text={long} actions={[{ label: 'Open', onPress: () => {}, testID: 'open' }]} />)
+    // RN Web clamps several lines with -webkit-box; a single line is nowrap.
+    const cls = screen.getByText(long).className
+    expect(cls).toContain('WebkitBoxOrient')
+    expect(cls).not.toContain('whiteSpace')
+    expect(screen.getByTestId('open')).toBeTruthy()
+  })
+})

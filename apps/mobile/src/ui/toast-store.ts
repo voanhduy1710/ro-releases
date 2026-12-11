@@ -1,3 +1,4 @@
+import { AccessibilityInfo, Platform } from 'react-native'
 import { createElement, useLayoutEffect, useState, type ComponentType } from 'react'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
@@ -20,6 +21,8 @@ export function showToast(text: string, tone: ToastTone = 'info'): void {
   clearTimer()
   toastStore.setState({ current: { id: nextId++, text, tone } })
   timer = setTimeout(hideToast, tone === 'bad' ? motion.toastBadMs : motion.toastMs)
+  // iOS ignores live regions, and a region added with its text is unreliable elsewhere: say it through the platform.
+  if (Platform.OS !== 'web') AccessibilityInfo.announceForAccessibility(text)
 }
 
 export function hideToast(): void {

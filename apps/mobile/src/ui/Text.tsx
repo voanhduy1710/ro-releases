@@ -8,8 +8,8 @@ interface Props {
   children: ReactNode
   numberOfLines?: number
   style?: StyleProp<TextStyle>
-  /** `header` marks a dialog or section title for screen readers. */
-  accessibilityRole?: 'header'
+  /** `header` marks a dialog or section title for screen readers; `alert` a message to announce at once. */
+  accessibilityRole?: 'header' | 'alert'
   testID?: string
 }
 

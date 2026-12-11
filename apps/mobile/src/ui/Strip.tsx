@@ -25,7 +25,7 @@ interface Props {
 const toneBg = { info: colors.infoBg, warn: colors.warnBg, bad: colors.badBg, good: colors.goodBg } as const
 const toneBar = { info: colors.link, warn: colors.warn, bad: colors.bad, good: colors.good } as const
 
-/** One flat status line: tone bar, one line of text, at most two actions. */
+/** One flat status line: tone bar, text that wraps, at most two actions. */
 export function Strip({ tone, text, detail, actions: given = [], onPress, testID }: Props) {
   // A third action is a caller's mistake: loud while developing, quietly dropped for players.
   if (given.length > 2 && isDevBuild()) throw new Error(`Strip takes at most 2 actions, got ${given.length}`)
@@ -33,8 +33,8 @@ export function Strip({ tone, text, detail, actions: given = [], onPress, testID
   const body = (
     <View style={styles.textBox}>
       <SlideOnChange token={`${text}|${detail ?? ''}`}>
-        <Text kind="label" numberOfLines={1}>{text}</Text>
-        {detail ? <Text kind="small" tone="muted" numberOfLines={1}>{detail}</Text> : null}
+        <Text kind="label" numberOfLines={3}>{text}</Text>
+        {detail ? <Text kind="small" tone="muted" numberOfLines={2}>{detail}</Text> : null}
       </SlideOnChange>
     </View>
   )
@@ -66,7 +66,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden'
   },
   bar: { alignSelf: 'stretch', width: 4 },
-  press: { flex: 1, minHeight: minTouch, justifyContent: 'center', paddingHorizontal: spacing.md },
+  press: { flex: 1, minHeight: minTouch, justifyContent: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   textBox: { flexShrink: 1 },
   actions: { flexDirection: 'row', gap: spacing.md, paddingRight: spacing.sm }
 })

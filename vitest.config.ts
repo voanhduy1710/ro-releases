@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url'
 export default defineConfig({
   resolve: { alias: [
     // Tests resolve the web build of the device storage (as the bundler does for the browser), not the expo-file-system one.
-    { find: /^(.*\/save\/device-storage)$/, replacement: '$1.web.ts' },
+    // Also the `./device-storage` that the files inside save/ import (only save/ has one).
+    { find: /^(?:.*\/save\/|\.\/)device-storage$/, replacement: fileURLToPath(new URL('./apps/mobile/src/save/device-storage.web.ts', import.meta.url)) },
     { find: /^react-native$/, replacement: fileURLToPath(new URL('./apps/mobile/node_modules/react-native-web/dist/index.js', import.meta.url)) }] },
   esbuild: { jsx: 'automatic' },
   test: {

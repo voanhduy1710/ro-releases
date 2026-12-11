@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { useState } from 'react'
+import { Animated } from 'react-native'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Button } from './Button.tsx'
@@ -121,5 +122,21 @@ describe('Sheet', () => {
     prefs.reduceAnimations = true
     open()
     expect(screen.getByTestId('sheet-panel').style.transform ?? '').toBe('')
+  })
+})
+
+describe('Sheet closable and unloaded preferences', () => {
+  it('hides the close button until closable is true', () => {
+    const { rerender } = render(<Sheet visible title="T" onRequestClose={() => {}} closable={false}><Text>b</Text></Sheet>)
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
+    rerender(<Sheet visible title="T" onRequestClose={() => {}} closable><Text>b</Text></Sheet>)
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy()
+  })
+  it('does not slide while the preferences have not loaded', () => {
+    const timing = vi.spyOn(Animated, 'timing')
+    ;(prefs as { loaded?: boolean }).loaded = false
+    try { open() } finally { delete (prefs as { loaded?: boolean }).loaded }
+    expect(timing).not.toHaveBeenCalled()
+    timing.mockRestore()
   })
 })

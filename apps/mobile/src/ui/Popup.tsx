@@ -53,7 +53,9 @@ interface Props extends FrameProps {
 /** A dialog over the whole screen: a title, content and buttons. */
 export function Popup({ visible, onRequestClose, ...frame }: Props) {
   const toastLayer = useToastLayer(visible)
-  const { reduceAnimations } = useVisualPreferences()
+  const visuals = useVisualPreferences()
+  // Not loaded yet counts as reduced: a popup opening at startup must not animate for a player who turned it off.
+  const reduceAnimations = visuals.reduceAnimations || visuals.loaded === false
   // RN Web creates a body portal even for an invisible Modal. All portals have
   // the same z-index, so a pre-mounted confirm can sit behind its opener.
   // Mount on opening (also in Electron), so paint order follows opening order.
