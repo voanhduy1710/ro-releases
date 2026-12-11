@@ -35,19 +35,63 @@ function scene() {
 }
 afterEach(() => { cleanup(); fixture.reduceAnimations = false; fixture.nowMs = 1000; fixture.showNumbers = false; fixture.numbers = [] })
 
-it('shows event HP/SP with state fallback, melee motion, a stationary archer/caster and critical/cast effects', () => {
+it('shows event HP/SP with state fallback, a stationary archer/caster and critical/cast effects', () => {
   render(<FightScene party={party} width={360} scene={scene()} wakes={0} drop={() => {}} />)
   const byKey = (key: string) => fixture.sprites.find((sprite) => sprite.key === key)!
   expect(byKey('member-c1').bars).toMatchObject({ hp: 90, sp: 40, maxHp: 100, maxSp: 50 })
   expect(byKey('member-c3').bars).toMatchObject({ hp: 25, sp: 5 })
-  expect(byKey('member-c1').motion?.attackAtMs).toBe(1160)
   expect(byKey('member-c1').facing).toBe(4)
-  expect(byKey('member-c1').walkFacing).toBe(byKey('member-c1').motion!.targetX < byKey('member-c1').x ? 2 : 6)
   expect(byKey('member-c2').motion).toBeUndefined()
   expect(byKey('member-c3').motion).toBeUndefined()
   expect(byKey('member-c3').effect?.castUntilMs).toBe(1900)
   expect(byKey('monster-m1').effect?.heavy).toBe(true)
   expect(byKey('monster-m1').bars).toMatchObject({ hp: 80, maxHp: 100 })
+})
+
+it('walks a melee member once to stand next to its monster, then attacks in place; ranged and casters stay home (2026-12-11)', () => {
+  const started = applyEvent(emptyScene('p1'), { kind: 'encounterStart', atMs: 0, partyId: 'p1', map: party.location, monsters: [{ id: 'm1', mobId: 1002 }] }, ctx, 1000)
+  const view = render(<FightScene party={party} width={360} scene={started} wakes={0} drop={() => {}} />)
+  const byKey = (key: string) => fixture.sprites.find((sprite) => sprite.key === key)!
+  const home = { x: byKey('member-c1').x, y: byKey('member-c1').y }
+  const homes = ['c2', 'c3'].map((id) => ({ x: byKey(`member-${id}`).x, y: byKey(`member-${id}`).y }))
+  view.rerender(<FightScene party={party} width={360} scene={scene()} wakes={0} drop={() => {}} />)
+  const monster = byKey('monster-m1')
+  const walker = byKey('member-c1')
+  // Its spot is next to the monster: within a cell of its edge, in front of it.
+  expect(Math.abs(walker.x - monster.x)).toBeLessThanOrEqual(32)
+  expect(walker.y - monster.y).toBeGreaterThan(0)
+  expect(walker.y - monster.y).toBeLessThanOrEqual(32)
+  // It sets out from home at a walking pace, not in a 160 ms dash.
+  expect(walker.motion).toMatchObject({ fromX: home.x, fromY: home.y, targetX: walker.x, targetY: walker.y })
+  expect(walker.motion!.attackAtMs - walker.motion!.startedAtMs).toBeGreaterThan(400)
+  expect(walker.walkFacing).toBe(walker.motion!.targetX < walker.motion!.fromX ? 2 : 6)
+  ;['c2', 'c3'].forEach((id, at) => {
+    expect(byKey(`member-${id}`).motion).toBeUndefined()
+    expect({ x: byKey(`member-${id}`).x, y: byKey(`member-${id}`).y }).toEqual(homes[at])
+  })
+  // Later swings at the same monster: no walk, the attack plays where it stands.
+  fixture.nowMs = 3000
+  const later = applyEvent(scene(), { kind: 'attack', atMs: 0, partyId: 'p1', sourceId: 'c1', targetId: 'm1', damage: 10, targetHp: 70, outcome: 'hit', hits: 1, leftHandDamage: 0, killed: false }, ctx, 3000)
+  view.rerender(<FightScene party={party} width={360} scene={later} wakes={0} drop={() => {}} />)
+  expect(byKey('member-c1').motion).toBeUndefined()
+  expect({ x: byKey('member-c1').x, y: byKey('member-c1').y }).toEqual({ x: walker.x, y: walker.y })
+  expect(byKey('member-c1').group).toBe('attack2')
+})
+
+it('keeps a melee member where it fought while the party looks for the next monster, and walks it home to rest', () => {
+  const view = render(<FightScene party={party} width={360} scene={scene()} wakes={0} drop={() => {}} />)
+  const byKey = (key: string) => fixture.sprites.find((sprite) => sprite.key === key)!
+  const fought = { x: byKey('member-c1').x, y: byKey('member-c1').y }
+  const home = { x: byKey('member-c2').x - 90, y: byKey('member-c2').y }
+  fixture.nowMs = 5000
+  const killed = applyEvent(scene(), { kind: 'attack', atMs: 0, partyId: 'p1', sourceId: 'c1', targetId: 'm1', damage: 80, targetHp: 0, outcome: 'hit', hits: 1, leftHandDamage: 0, killed: true }, ctx, 3000)
+  view.rerender(<FightScene party={party} width={360} scene={killed} wakes={1} drop={() => {}} />)
+  expect({ x: byKey('member-c1').x, y: byKey('member-c1').y }).toEqual(fought)
+  expect(byKey('member-c1').motion).toBeUndefined()
+  const resting = { ...party, activity: { kind: 'resting' } } as Party
+  view.rerender(<FightScene party={resting} width={360} scene={killed} wakes={2} drop={() => {}} />)
+  expect({ x: byKey('member-c1').x, y: byKey('member-c1').y }).toEqual(home)
+  expect(byKey('member-c1').motion).toMatchObject({ fromX: fought.x, fromY: fought.y, targetX: home.x, targetY: home.y })
 })
 
 it('names a living monster under its HP bar, one line, clipped to its slot', () => {

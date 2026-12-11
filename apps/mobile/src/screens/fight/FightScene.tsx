@@ -13,6 +13,7 @@ import { type Scene, monsterShown, poseAt } from './scene-model.ts'
 import { bodySheetOf, headSheetOf, monsterSheetOf } from './sheets.ts'
 import { useAppearances } from './use-appearances.ts'
 import { coordinateAt } from '../../render/scene-motion.ts'
+import { type Placement, meleeSpot, placeMember, standSpot } from './melee-stand.ts'
 import { maximaOf } from './maxima.ts'
 import { Minimap } from './Minimap.tsx'
 import { Text } from '../../ui/Text.tsx'
@@ -67,7 +68,8 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
   const characters = useGame((store) => store.state.characters)
   const appearances = useAppearances(party.members)
   const inTown = party.activity.kind === 'restocking' || party.activity.kind === 'held'
-  const previous = useRef<{ partyId: string; sprites: SpriteSpec[] }>({ partyId: party.id, sprites: [] })
+  // Where each member stood at the last picture, and the walk taking it there: a melee walks once to its target.
+  const placed = useRef<{ partyId: string; members: Map<string, Placement> }>({ partyId: party.id, members: new Map() })
   // Bumped when a walk-in ends, so the names hidden during it show up even if nothing else changes.
   const [walkedIn, setWalkedIn] = useState(0)
   // The minimap shows where the party is now: on the way, the last map it passed (not the one it set out from).
@@ -88,6 +90,10 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
     // The latest moment a monster still walking in reaches its slot; its name waits until then.
     let walkingUntil = 0
     const nameWidth = monsterNameWidth(scene.monsters.length, width)
+    if (placed.current.partyId !== party.id) placed.current = { partyId: party.id, members: new Map() }
+    const placements = new Map<string, Placement>()
+    // How many melee attackers already stand at each monster, so the next takes the other side.
+    const meleeOn = new Map<number, number>()
     const effectFor = (id: string, maxHp: number, direction: number, castUntilMs = 0): SpriteSpec['effect'] => {
       if (visuals.reduceAnimations) return undefined
       const hit = scene.numbers.findLast((number) => number.targetId === id && number.kind !== 'miss' && number.kind !== 'heal' && number.value > 0)
@@ -132,28 +138,32 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
       const state = gameStore.getState().state
       const character = state.characters[who.id]
       const maxima = character ? maximaOf(character, state, data) : null
-      const timing = member?.motion
       const targetIndex = scene.monsters.findIndex((one) => one.id === member?.targetId)
-      const target = monsterAt[targetIndex]
-      const old = previous.current.partyId === party.id ? previous.current.sprites.find((sprite) => sprite.key === `member-${who.id}`) : undefined
-      const oldMotion = old?.motion
-      const fromX = oldMotion && old ? coordinateAt(old.x, oldMotion.fromX, oldMotion.targetX, oldMotion, nowMs) : spot.x
-      const fromY = oldMotion && old ? coordinateAt(old.y, oldMotion.fromY, oldMotion.targetY, oldMotion, nowMs) : spot.y
-      // A finished approach is dropped, so the member goes back to facing the monsters instead of keeping its walk facing.
-      const motion = !visuals.reduceAnimations && timing && target && timing.untilMs > nowMs ? oldMotion?.startedAtMs === timing.startedAtMs ? oldMotion : {
-        ...timing, fromX, fromY, targetX: target.x - 22, targetY: target.y + 24
-      } : undefined
+      const targetMonster = scene.monsters[targetIndex]
+      const targetSlot = monsterAt[targetIndex]
+      const engaged = member?.melee === true && targetMonster !== undefined && targetSlot !== undefined && targetMonster.hp > 0 && monsterShown(targetMonster, nowMs)
+      let target: { x: number; y: number } | undefined
+      if (engaged) {
+        const order = meleeOn.get(targetIndex) ?? 0
+        meleeOn.set(targetIndex, order + 1)
+        target = meleeSpot(targetSlot, spot, order)
+      }
+      const before = placed.current.members.get(who.id)
+      const stand = standSpot({ home: spot, target, previous: before?.stand, fighting: party.activity.kind === 'fighting', dead: pose.group === 'die', reduce: visuals.reduceAnimations })
+      const placement = placeMember(before, stand, nowMs, visuals.reduceAnimations)
+      placements.set(who.id, placement)
+      const motion = placement.motion
       sprites.push({
         key: `member-${who.id}`,
         sheet: bodySheetOf(who.job, who.gender, who.clothesColor),
         head: headSheetOf(who.hairStyle, who.gender, who.hairColor),
         label: who.job,
         group: pose.group,
-        // Walks face the way they go (2 left, 6 right) and return the other way; the swing itself faces the monsters.
+        // Walks face the way they go (2 left, 6 right); the swing itself faces the monsters.
         facing: party.activity.kind === 'travelling' ? 6 : MEMBER_FACING,
         ...(motion ? { motion, walkFacing: motion.targetX < motion.fromX ? 2 : 6 } : {}),
-        x: spot.x,
-        y: pose.group === 'die' ? spot.y - FALLEN_LIFT * spot.scale : spot.y,
+        x: placement.stand.x,
+        y: pose.group === 'die' ? placement.stand.y - FALLEN_LIFT * spot.scale : placement.stand.y,
         scale: SPRITE_SCALE * spot.scale,
         effect: effectFor(who.id, maxima?.maxHp ?? 1, -1, member?.pose?.group === 'cast' ? member.pose.untilMs : 0),
         ...(character && maxima ? { bars: { hp: member?.hp ?? character.hp, maxHp: maxima.maxHp, sp: member?.sp ?? character.sp, maxSp: maxima.maxSp, top: -MEMBER_HEIGHT * spot.scale - 12, width: 34 } } : {}),
@@ -161,7 +171,7 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
         ...(pose.durationMs === null ? {} : { durationMs: pose.durationMs })
       })
     })
-    previous.current = { partyId: party.id, sprites }
+    placed.current.members = placements
     return { sprites, monsterAt, memberAt, names, nameWidth, walkingUntil }
     // `walkedIn` only asks for the picture again once a walk-in is over.
   }, [scene, wakes, party, appearances, width, data, characters, visuals.reduceAnimations, walkedIn])

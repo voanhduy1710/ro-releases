@@ -35,13 +35,14 @@ function play(events: GameEvent[], nowMs = 1000): Scene {
 }
 
 describe('applyEvent', () => {
-  it('gives melee an approach/swing/return timeline and shortens an interrupted approach', () => {
+  it('plays every swing in place: melee is marked to stand next to its target, ranged and casters are not (2026-12-11)', () => {
     const scene = play([start, hit()])
-    expect(scene.members.c1?.motion).toEqual({ startedAtMs: 1000, attackAtMs: 1160, returnAtMs: 1708, untilMs: 1888 })
-    const fast = applyEvent(scene, hit(), ctx, 1100)
-    expect(fast.members.c1?.motion?.attackAtMs).toBe(1165)
+    expect(scene.members.c1).toMatchObject({ melee: true, targetId: 'm1' })
+    expect(scene.members.c1).not.toHaveProperty('motion')
+    const again = applyEvent(scene, hit(), ctx, 1100)
+    expect(again.members.c1?.pose).toMatchObject({ startedAtMs: 1100 })
     const ranged = applyEvent(scene, hit(), { ...ctx, staysAtRange: () => true }, 1100)
-    expect(ranged.members.c1?.motion).toBeNull()
+    expect(ranged.members.c1?.melee).toBe(false)
     expect(scene.monsters[0]?.enteredAtMs).toBe(1000)
   })
   it('puts the monsters of an encounter on screen at full HP', () => {
@@ -51,7 +52,7 @@ describe('applyEvent', () => {
 
   it('makes the character swing for its swing time, flinches the monster and shows the damage', () => {
     const scene = play([start, hit()])
-    expect(scene.members.c1?.pose).toMatchObject({ group: 'attack2', startedAtMs: 1160, durationMs: 548, untilMs: 1708 })
+    expect(scene.members.c1?.pose).toMatchObject({ group: 'attack2', startedAtMs: 1000, durationMs: 548, untilMs: 1548 })
     expect(scene.monsters[0]).toMatchObject({ hp: 13, pose: { group: 'hurt', durationMs: 300 } })
     expect(scene.numbers).toEqual([{ id: 1, kind: 'normal', value: 37, targetId: 'm1', startedAtMs: 1000 }])
   })
@@ -150,12 +151,12 @@ describe('poseAt, nextWakeMs, dropNumber', () => {
     const scene = play([start, hit()])
     const pose = scene.members.c1?.pose ?? null
     expect(poseAt(pose, 'ready', 1100).group).toBe('attack2')
-    expect(poseAt(pose, 'ready', 1708).group).toBe('ready')
+    expect(poseAt(pose, 'ready', 1548).group).toBe('ready')
   })
 
   it('names the next moment something changes by itself', () => {
     const scene = play([start, hit()])
-    expect(nextWakeMs(scene, 1000)).toBe(1160)
+    expect(nextWakeMs(scene, 1000)).toBe(1300)
     expect(nextWakeMs(emptyScene('p1'), 1000)).toBeNull()
   })
 
