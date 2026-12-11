@@ -10,6 +10,7 @@ import { Strip } from '../../ui/Strip.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { colors, radius, spacing } from '../../ui/theme.ts'
 import { showToast } from '../../ui/toast-store.ts'
+import { withTapNonce } from '../fight/character-route.ts'
 import { resumeText } from '../fight/home-view.ts'
 import { useSendConfirm } from '../party/SendConfirm.tsx'
 import { partiesFightRisk } from '../party/party-rows.ts'
@@ -155,7 +156,8 @@ export function AwaySummary() {
     }
     if (route !== undefined) {
       close()
-      router.push(route)
+      // The nonce is taken at the tap, not when the list was worked out.
+      router.push(withTapNonce(route))
     }
   }
   return (

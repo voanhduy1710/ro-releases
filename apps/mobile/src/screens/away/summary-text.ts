@@ -3,7 +3,7 @@ import { REBIRTH_JOB } from '@ro-idle/game-core'
 import { alertSentence } from '../../notify/schedule.ts'
 import { awayText, durationText } from '../../store/away.ts'
 import type { AwayReport } from '../../store/game-store.ts'
-import { characterRoute } from '../fight/character-route.ts'
+import { characterPath } from '../fight/character-route.ts'
 
 /**
  * Stage 4 Task 7, the pure half of the away dialog: a `CatchUpSummary` turned into the rows the dialog shows, per
@@ -175,7 +175,7 @@ export function awayJobChangeLines(summary: CatchUpSummary, state: GameState, da
   })
 }
 
-/** One "Needs you" line of the Welcome back sheet (Task 6.2) and its one action: a command to send or a route to open. */
+/** One "Needs you" line of the Welcome back sheet (Task 6.2) and its one action: a command to send or a route to open (with no `at` nonce; the sheet adds one at the tap). */
 export type NeedRow = {
   kind: 'held' | 'restockFailed' | 'jobDone' | 'points'
   text: string
@@ -202,7 +202,7 @@ export function needsYou(summary: CatchUpSummary, state: GameState, data: GameDa
         kind: 'restockFailed',
         tone: 'bad',
         text: `${party.name} could not buy its restock items`,
-        action: leader === undefined ? { label: 'Resume', command: { kind: 'resumeParty', partyId } } : { label: 'Restock', route: characterRoute('rules', leader) }
+        action: leader === undefined ? { label: 'Resume', command: { kind: 'resumeParty', partyId } } : { label: 'Restock', route: characterPath('rules', leader) }
       })
     }
   }
@@ -211,10 +211,13 @@ export function needsYou(summary: CatchUpSummary, state: GameState, data: GameDa
     kind: 'jobDone',
     tone: 'warn',
     text: jobLines[index] ?? '',
-    action: { label: 'View', route: characterRoute('status', change.characterId) }
+    action: { label: 'View', route: characterPath('status', change.characterId) }
   }))
+  // Points nag only after levelling while away; a balance left from before is the player's own choice.
+  const levelled = new Set<CharacterId>()
+  for (const party of Object.values(summary.parties)) for (const line of party?.levelUps ?? []) levelled.add(line.characterId)
   const points: NeedRow[] = []
-  for (const characterId of Object.keys(state.characters).sort()) {
+  for (const characterId of [...levelled].sort()) {
     const character = state.characters[characterId]
     if (character === undefined) continue
     const parts: string[] = []
@@ -226,19 +229,21 @@ export function needsYou(summary: CatchUpSummary, state: GameState, data: GameDa
       kind: 'points',
       tone: 'warn',
       text: `${character.name} has ${parts.join(' and ')} ${one ? 'point' : 'points'} to spend`,
-      action: { label: 'Spend', route: characterRoute(character.statPoints > 0 ? 'status' : 'skills', characterId) }
+      action: { label: 'Spend', route: characterPath(character.statPoints > 0 ? 'status' : 'skills', characterId) }
     })
   }
   return [...held, ...restock, ...jobs, ...points]
 }
 
 /**
- * The sheet's top line: while the time away is being worked out, what is left ("Working out 59 min…"); then the
- * notice's sentence, without "Every party carried on meanwhile." when there is no party to carry on (bug 9).
+ * The sheet's top line: while the time away is being worked out, what is left ("Working out 59 min…"). Then the
+ * notice's own sentence (`awayText`, as it is), except with no party and all the time covered: there is no party to
+ * have carried on, so the line is just how long (bug 9). "All covered" is the notice's own test, `coveredMs >= awayMs`
+ * floored.
  */
 export function welcomeLine(away: AwayReport, state: GameState): string {
   if (!away.done) return `Working out ${durationText(Math.max(0, away.awayMs - away.coveredMs))}…`
-  const text = awayText(away)
   const anyParty = Object.values(state.parties).some((party) => party !== undefined && party.members.length > 0)
-  return anyParty ? text : text.replace(/\s*Every party carried on meanwhile\./, '')
+  const allCovered = away.coveredMs >= Math.floor(away.awayMs)
+  return !anyParty && allCovered ? `You were away for ${durationText(away.awayMs)}.` : awayText(away)
 }
