@@ -1,5 +1,15 @@
 # Task list
 
+## 2026-12-11 — Rebase rule-fixes (PR #2) and mercenary-rates (PR #3) onto main after UX PR #1 (Claude worker)
+
+- ✅ Rebase PR #2 onto main per PR #1 merge note; keep both sides in game-store.ts hunks — 6 hunks + replaceState: fellBackFrom/watchingNone and every `live: null` kept; step resets `live` when watchBack changes the watched party
+- ✅ Fix JobChangeCard.tsx for new Fight/Job UI; keep PR #1 Farm confirm — confirm text uses partyId/partyName; Farm button still goes through goHere
+- Rebase PR #3 onto new PR #2 head
+- Typecheck + full suite on each branch
+- Web build 360 px, silent, fresh profile: job change + party return, Welcome back catch-up progress
+- Push with PAT only (force-with-lease to own two branches), report; no merge
+- Never git worktree remove --force on a worktree with node_modules junctions
+
 ## 2026-12-11 — Resume after PC restart: rule-fixes follow-up (Claude worker, PR #2)
 
 - ✅ Homunculus offline drift (Lif pay_dun00 29.6%, limit 25%): find root cause, within limit, un-skip both tests; check other homunculus/mercenary jobs; offline = online rewards — 30-seed check was noise (SE 34%); 300 seeds 1 h: 8.6%, lives 3.81/3.76 min; first death 100 seeds 3.7/4.8 min; no skips. Fixed Amistr over-death (HP wear on followed homunculus): 34→1 down of 100 (live 2). ⚠️ all kinds ~5% less offline when never killed (rates lag level-ups, left); mercenaries never die offline → own PR (coordinator: option b)
