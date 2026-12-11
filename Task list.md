@@ -1,5 +1,12 @@
 # Task list
 
+## 2026-12-11 — Resume after PC restart: rule-fixes follow-up (Claude worker, PR #2)
+
+- ✅ Homunculus offline drift (Lif pay_dun00 29.6%, limit 25%): find root cause, within limit, un-skip both tests; check other homunculus/mercenary jobs; offline = online rewards — 30-seed check was noise (SE 34%); 300 seeds 1 h: 8.6%, lives 3.81/3.76 min; first death 100 seeds 3.7/4.8 min; no skips. Fixed Amistr over-death (HP wear on followed homunculus): 34→1 down of 100 (live 2). ⚠️ all kinds ~5% less offline when never killed (rates lag level-ups, left); mercenaries never die offline → own PR (coordinator: option b)
+- ✅ New characters sit below 70% HP: update pins, design doc, tuning, contract in same commit; re-run fresh Novice first hour (wipes, level) — pins 964/3242226069, 36988/1650120439; allocated Novice 0 deaths. ⚠️ owner: Knife Novice seed 4 still 3 wipes, held, level 2; cause First Aid spam in that seed, sit threshold no effect; 8 seeds: ~3 wipes each, level 4.6 with First Aid / 3.8 without
+- Update PR #2 body; own PR until ready; worker_done with link
+- Mercenary death model by rates (death draw, leave, loyalty −1, re-hire fee with autoRenew) on new branch from rule-fixes, own PR depending on PR #2
+
 ## 2026-12-11 — Three owner-approved rule changes (Claude worker, branch rule-fixes)
 
 - ✅ Offline catch-up never drops time: finish all owed time in chunks, yield between chunks, progress state for Welcome back; same results for time that fit the old budget; remove "dropped" text — 7198e0c; 8 s cut-off removed, same 1-min slices and 50 ms yields, progress via existing away notice; tests: 20 min B1 repro, 30 days, slice list

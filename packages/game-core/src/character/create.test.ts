@@ -34,7 +34,7 @@ describe('createCharacter', () => {
     expect(createCharacter(input).skillRules).toEqual([
       { id: 'r1', when: { kind: 'selfHpBelow', percent: 30 }, then: { kind: 'item', itemId: 501 } },
       { id: 'r2', when: { kind: 'selfHpBelow', percent: 60 }, then: { kind: 'skill', skillId: SKILL.NV_FIRSTAID, level: 1 } },
-      { id: 'r3', when: { kind: 'selfHpBelow', percent: 50 }, then: { kind: 'sit' } },
+      { id: 'r3', when: { kind: 'selfHpBelow', percent: 70 }, then: { kind: 'sit' } },
       { id: 'r4', when: { kind: 'selfSpBelow', percent: 20 }, then: { kind: 'sit' } }
     ])
     expect(skillRulesProblem(createCharacter(input).skillRules)).toBeNull()
@@ -52,9 +52,9 @@ describe('createCharacter', () => {
       expect(chooseTurn(made, fighter, enc, data).action).toEqual({ kind: 'skill', skillId: SKILL.NV_FIRSTAID, level: 1 })
     })
 
-    it('sits at 45% HP between fights, but not at 55%', () => {
-      expect(chooseAction(made, at(45), null, data)).toEqual({ kind: 'sit' })
-      expect(chooseAction(made, at(55), null, data)).toEqual({ kind: 'attack' })
+    it('sits at 65% HP between fights, but not at 75%', () => {
+      expect(chooseAction(made, at(65), null, data)).toEqual({ kind: 'sit' })
+      expect(chooseAction(made, at(75), null, data)).toEqual({ kind: 'attack' })
     })
   })
 

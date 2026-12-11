@@ -64,13 +64,19 @@ describe('the Novice Training Grounds (point 3, 4, 5)', () => {
     expect(refusal(createNewGame(1), { ...NEW, start: 'moon' } as unknown as Command)).toMatchObject({ kind: 'invalidInput', field: 'start' })
   })
 
-  it('is farmed by the same idle fight loop: a fresh Novice gains levels there', () => {
-    const after = advance(fresh(), data, 30 * 60_000).state
-    const c1 = characterIn(after, 'c1')
-    expect(c1.baseLevel).toBeGreaterThan(1)
-    expect(c1.jobLevel).toBeGreaterThan(1)
-    expect(Object.keys(after.account.storage.stacks).length).toBeGreaterThan(0)
-    expect(['new_1-3', 'new_1-2', 'new_1-1']).toContain(after.parties.p1?.location)
+  // Five seeds (2026-12-11): with the starting rules (sit below 70% HP, First Aid below 60%) the half hour is uneven
+  // between seeds; seed 1 alone ends at base 2, job 1 (over 10 seeds: base 4.9, job 3.5 on average).
+  it('is farmed by the same idle fight loop: a fresh Novice gains levels there (5 seeds)', () => {
+    let jobLevels = 0
+    for (let seed = 1; seed <= 5; seed++) {
+      const after = advance(fresh(seed), data, 30 * 60_000).state
+      const c1 = characterIn(after, 'c1')
+      expect(c1.baseLevel).toBeGreaterThan(1)
+      jobLevels += c1.jobLevel
+      expect(Object.keys(after.account.storage.stacks).length).toBeGreaterThan(0)
+      expect(['new_1-3', 'new_1-2', 'new_1-1']).toContain(after.parties.p1?.location)
+    }
+    expect(jobLevels / 5).toBeGreaterThan(2)
   })
 })
 

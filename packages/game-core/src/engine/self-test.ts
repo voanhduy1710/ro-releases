@@ -15,7 +15,7 @@ export const SELF_TEST_MS = 3_600_000
  * (contract A2), so their self-test screen compares against this. Any change to the rules or to the shape of the
  * state changes it: the Node test prints the new values to put here.
  */
-export const SELF_TEST_EXPECTED = { length: 968, checksum: 3270425389 }
+export const SELF_TEST_EXPECTED = { length: 964, checksum: 3242226069 }
 
 /** Stats bought with the level's points, so that the hour holds some sixty fights, won and lost. */
 const SELF_TEST_STATS: [Stat, number][] = [['str', 30], ['vit', 20], ['dex', 15]]

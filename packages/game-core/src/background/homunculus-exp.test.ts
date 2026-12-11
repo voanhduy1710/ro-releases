@@ -128,25 +128,30 @@ describe('homunculus exp by rates (final review F3)', () => {
 })
 
 /**
- * Drift: the same party 2 hours watched (blow by blow) and unwatched (by rates), over several seeds of the game, as
- * drift.test.ts does for the members' exp. On prt_fild08 the Lif is never killed (it tests the exp rate); on pay_dun00
- * it is killed after 1 to 15 minutes in every seed and stays down (no town trip): it tests the homunculus deaths by
- * rates. Its exp there is very uneven between seeds (40 to 3,600), so that case takes 30 seeds and 25%.
+ * Drift: the same party watched (blow by blow) and unwatched (by rates), over several seeds of the game, as
+ * drift.test.ts does for the members' exp. On prt_fild08 the Lif is never killed (it tests the exp rate, 2 hours); on
+ * pay_dun00 it is killed after a few minutes in every seed and stays down (no town trip): it tests the homunculus
+ * deaths by rates. There its exp is the exp of one life, and a life is very uneven between seeds (blow by blow 0.1 to
+ * 17 minutes, mean 3.8; by rates an exponential draw of the same mean). Measured 2026-12-11 on 300 seeds: the standard
+ * error of the drift of a mean over 30 seeds is 34% (a perfect model fails a 25% check at 30 seeds nearly half the
+ * time; blocks of 100 seeds gave +26%, -24% and -26%), over 300 seeds 11%; over 300 seeds the lives agree (3.81 min
+ * blow by blow, 3.76 by rates) and the exp is 10% lower by rates. So that case takes 300 seeds, over 1 hour (no life
+ * is longer than 40 minutes, and once down the Lif earns nothing more).
  */
-describe('homunculus exp drift: rates against blow by blow, 2 hours', () => {
-  for (const [map, seeds, limit] of [
-    ['prt_fild08', 10, 0.1],
-    ['pay_dun00', 30, 0.25]
+describe('homunculus exp drift: rates against blow by blow', () => {
+  for (const [map, seeds, hours, limit] of [
+    ['prt_fild08', 10, 2, 0.1],
+    ['pay_dun00', 300, 1, 0.25]
   ] as const) {
-    it(`Knight with a Lif on ${map}, ${seeds} seeds: mean homunculus exp within ${limit * 100}%, as many down at the end within ${seeds / 5}`, () => {
+    it(`Knight with a Lif on ${map}, ${seeds} seeds, ${hours} h: mean homunculus exp within ${limit * 100}%, as many down at the end within ${seeds / 5}`, () => {
       let blow = 0
       let rates = 0
       let blowDown = 0
       let ratesDown = 0
       for (let seed = 1; seed <= seeds; seed++) {
         const start = knightWithLif(seed, map)
-        const watched = advance(start, data, 2 * HOUR, undefined, { collectEvents: false }).state.characters.c1
-        const unwatched = advance(start, data, 2 * HOUR, [], { collectEvents: false }).state.characters.c1
+        const watched = advance(start, data, hours * HOUR, undefined, { collectEvents: false }).state.characters.c1
+        const unwatched = advance(start, data, hours * HOUR, [], { collectEvents: false }).state.characters.c1
         blow += homTotal(watched)
         rates += homTotal(unwatched)
         if (watched?.homunculus?.alive !== true) blowDown++
@@ -321,20 +326,22 @@ describe('homunculus by rates: review of 194ac10', () => {
     expect(start).toEqual(copy)
   })
 
-  it('item 8: when the homunculus first dies, by rates against blow by blow, 30 seeds', () => {
-    const SEEDS = 30
+  // 100 seeds (2026-12-11): a mean first death over 30 seeds has a standard error of about 30% (see the drift
+  // check above), too near the 50% limit; over 100 seeds about 17%. No life is longer than 40 minutes: 1 hour is enough.
+  it('item 8: when the homunculus first dies, by rates against blow by blow, 100 seeds', () => {
+    const SEEDS = 100
     let blow = 0
     let rates = 0
     let blowSeen = 0
     let ratesSeen = 0
     for (let seed = 1; seed <= SEEDS; seed++) {
       const start = knightWithLif(seed)
-      const watched = advance(start, data, 2 * HOUR).events.find((event) => event.kind === 'death' && event.id === 'c1:hom')
+      const watched = advance(start, data, HOUR).events.find((event) => event.kind === 'death' && event.id === 'c1:hom')
       if (watched !== undefined) {
         blow += Math.ceil((watched.atMs - start.clockMs) / 60_000)
         blowSeen++
       }
-      const byRates = firstDownMinute(start, 120).minute
+      const byRates = firstDownMinute(start, 60).minute
       if (byRates !== null) {
         rates += byRates
         ratesSeen++

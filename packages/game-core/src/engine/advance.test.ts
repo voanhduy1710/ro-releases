@@ -261,8 +261,11 @@ describe('advance: sharing and edges', () => {
 
   it('a new Novice with a Knife wipes three times, is held, and is level 2 after the hour', () => {
     // Bare-handed, a level 1 Novice loses its first fight and spends the hour walking to town and back.
-    // Owner 2026-12-11: new characters rest below 50% HP (was 90%), so even armed this one goes into fights hurt,
-    // wipes three times and is held: it only gains its first level in the hour.
+    // Owner 2026-12-11 rules (First Aid below 60% HP, rest below 70%): this one wipes three times in its first six
+    // minutes and is held, so it only gains its first level in the hour. In this seed that is the First Aid rule, not
+    // the rest threshold (measured 2026-12-11, 50 to 90% give the same hour): below 60% HP this level 1 Novice (40 HP)
+    // casts First Aid (5 HP) turn after turn instead of hitting. Without that rule it is level 8. Over 8 seeds First
+    // Aid helps (mean level 4.6 against 3.8); every seed wipes about three times whatever the rules.
     const made = play(debugGame(4), data, { kind: 'createCharacter', name: 'Newbie', gender: 'Female', hair: { style: 1, color: 1 } })
     const armed = play(made, data, { kind: 'setRates', expRate: 5_000, dropRate: 100 }, { kind: 'debugGiveItem', itemId: itemId(data, 'Knife') })
     const start = play(armed, data, { kind: 'equip', characterId: 'c1', pieceId: 'i1' })

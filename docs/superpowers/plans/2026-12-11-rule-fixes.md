@@ -103,7 +103,7 @@ Rules (owner decided, implement exactly):
 
 Files: `packages/game-core/src/tuning.ts`, `packages/game-core/src/character/create.ts`, its tests, design doc 6.3.
 
-- `tuning.startingRestHpPercent`: 90 → 50. Doc comment: `Owner 2026-12-11: new characters rest (sit) below 50% HP.`
+- `tuning.startingRestHpPercent`: 90 → 50 (raised to 70 later the same day, see Follow-up). Doc comment: `Owner 2026-12-11: new characters rest (sit) below 50% HP.`
 - New `tuning.startingFirstAidHpPercent: 60` with doc `Owner 2026-12-11: new characters that have First Aid
   (NV_FIRSTAID, skill id 142, reference db/pre-re/skill_db.yml Id 142) use it below 60% HP.`
 - `createCharacter` skill rules, in this order (first matching rule wins in `chooseTurn`):
@@ -120,39 +120,53 @@ Files: `packages/game-core/src/tuning.ts`, `packages/game-core/src/character/cre
 - Design doc 6.3: add `Owner 2026-12-11: new characters start with: Red Potion below 30% HP, First Aid below 60% HP,
   sit below 50% HP, sit below 20% SP (was sit below 90% HP). Existing characters keep their rules.`
 
-## Follow-up (2026-12-11, PR #2): homunculus drift fix and sit below 70% — PAUSED for a PC restart
+## Follow-up (2026-12-11, PR #2): homunculus drift fix and sit below 70%
 
 Asked by the coordinator: (a) fix the Knight + Lif drift instead of skipping its tests; (b) owner decision: new
-characters sit below 70% HP (not 50%).
+characters sit below 70% HP (not 50%). Contract change: `startingRestHpPercent` is 70 (r3 of the starting rules sits
+below 70% HP); everything else in the contract above stands.
 
-Done so far (this commit, work in progress):
-- Root cause found. Blow by blow the Lif lives the same under the old and the new rules (exp 955 vs 961, first death
-  4.7 vs 4.4 min, 30 seeds); the gap was on the by-rates side only. A measurement's sample is about 3 minutes long, so
-  the Lif's death was usually unseen and its chance of dying was read from its HP at the sample's last moment
-  (`homunculusWear`). Just after a heal that is nearly nothing, so some seeds' Lif lived 50 minutes by rates against a
-  few minutes blow by blow. The old-rules fixture passed only because its random streams happened to avoid such seeds.
-- Fix in `background/measure.ts`: a homunculus that was out from the start and is still alive when the sample ends is
-  followed on in the same scratch run until it dies, or for at most `tuning.measureHomunculusLifeMs` (30 min, new)
-  more time out on the map. Only its death evidence comes from that stretch; every other rate is the sample's.
-  `shape.ts` allows `homunculusSample.outMs` up to `sampleMs + measureHomunculusLifeMs`.
-- Effect, 100 seeds, pay_dun00, rest below 50%: exp by rates +42% over blow by blow without the fix, +19% with it.
-  At 70% the sample's observed Lif life (3.80 min) is close to blow by blow (3.28 min); the early deaths match
-  (34 of 100 in both).
-- `homunculus-exp.test.ts` restored to main's version: every check runs with the default rules, no `it.skip`.
-- `startingRestHpPercent` 50 → 70 (tuning, create.ts comment, design doc 6.3).
+Homunculus deaths by rates (`background/measure.ts`):
+- The sample is a few minutes long, so a Lif's death was usually unseen and its chance of dying was read from its HP
+  at the sample's last moment (`homunculusWear`); just after a heal that is nearly nothing. Fix: a homunculus out from
+  the start and still alive when the sample ends is followed on in the same scratch run until it dies, or for at most
+  `tuning.measureHomunculusLifeMs` (30 min) more time out on the map. Only its death evidence comes from that
+  stretch; every other rate is the sample's. `shape.ts` allows `homunculusSample.outMs` up to
+  `sampleMs + measureHomunculusLifeMs`.
+- A followed homunculus still alive at the end gets no wear: its time out is long now and the wear made a sturdy one
+  die by rates far too often (Amistr on pay_dun00, 100 seeds, 1 h: blow by blow 2 down, by rates 34 down and 22% less
+  exp; without the wear 2 / 1 down and -6.5%). A homunculus that was not followed keeps the wear as before.
+- The remaining pay_dun00 "drift" was test noise, not the sim. Measured over 300 seeds (1 h, Lif, rest below 70%):
+  life 3.81 min blow by blow, 3.76 by rates; exp 892 / 799 (-10%). The standard error of a 30-seed mean drift is
+  34% (blocks of 100 seeds gave +26%, -24%, -26%); the 25% check at 30 seeds passed or failed by the luck of the
+  seeds. The by-rates death draw itself is calibrated (5,000 lives at a fixed rate: mean 1.02 expected lives).
+  So the pay_dun00 drift check now runs 300 seeds over 1 hour (no life is longer than 40 minutes): drift 8.6%; the
+  first-death check runs 100 seeds over 1 hour: 3.7 / 4.8 min (limit 50%). Limits unchanged.
+- Other homunculus kinds, 100 seeds, 1 h, after the fix: Lif / Amistr / Filir / Vanilmirth on prt_fild08 (never
+  killed) -7.1 / -4.8 / -4.4 / -6.7%; on pay_dun00 Lif +31% (standard error 27%), Amistr -6.5% (SE 0.8%), Filir
+  +4.7% (SE 24%), Vanilmirth +66% (SE 68%, it lives 0.4 min). Known, not changed here: by rates a homunculus earns
+  about 5% less than blow by blow. For the Amistr it is the rates lagging behind its fast level ups (its exp per
+  10 minutes grows 2,984 → 4,458 in the hour blow by blow; rates are measured again every 10, 20, 40 minutes, the
+  owner's 2026-11-30 rule), the same lag the members have (their drift limit is 10%).
 
-State at the pause (NOT finished):
-- `pnpm typecheck` passes. Tests NOT green: `homunculus-exp.test.ts` pay_dun00 drift is 29.6% against the 25% limit
-  (first death 4.3 vs 6.1 min passes its 50% limit). The pinned tests for the 70% rule are not updated yet:
-  `engine/advance.test.ts` (Knife Novice: wipes / held / level), `engine/fresh-novice.test.ts` (deaths),
-  `character/create.test.ts`, the self-test and save-proof checksums (`SELF_TEST_EXPECTED`, `SAVE_PROOF_EXPECTED`).
+Mercenaries (checked, NOT fixed here, reported to the coordinator): by rates a mercenary never dies. Knight level 60
+with a grade 1 mercenary on pay_dun00, 20 seeds, 1 h: blow by blow it dies 12 to 24 times an hour; with autoRenew the
+re-hire fees are 86,800 (Swordman) / 168,350 (Archer) zeny an hour blow by blow against 14,000 by rates, loyalty ends
+at 0 against +2; without autoRenew the Knight fights alone blow by blow and earns 26 to 30% more exp by rates. Grade 5
+mercenaries on the same maps never die and match (zeny, loyalty, Knight exp within 3%).
 
-Next:
-1. Find the remaining by-rates surplus (about 15 to 20% on 100 seeds). Leads: pooled evidence from later samples
-   (each starts with the homunculus at full HP), the exponential death draw against the real (bimodal) life
-   spread, and noise (a perfect model still has about 24% standard error on a 30-seed mean of this exp). Consider
-   more seeds for the pay_dun00 check if the residual is noise; do not just widen the limit.
-2. Check other jobs with a homunculus (Alchemist line, other homunculus types) and mercenaries for the same gap
-   (mercenary death handling by rates: look for the same wear-at-sample-end pattern).
-3. Update the 70% pins and re-run the fresh Novice first-hour check (report wipes and level).
-4. Full `pnpm test`, update the PR #2 body and `Task list.md`, report worker_done to the coordinator.
+Fresh Novice first hour (rest below 70%, First Aid below 60%), `engine/advance.test.ts` (seed 4, Knife, prt_fild08):
+3 wipes in the first six minutes, held, level 2 after the hour (main, rest below 90% and no First Aid: level above 5).
+The rest threshold does not change it (50, 70, 80, 90% give the same hour). In this seed the First Aid rule does:
+below 60% HP the level 1 Novice (40 HP) casts First Aid (5 HP) turn after turn instead of hitting and loses its
+first fights; without that rule seed 4 is level 8. Over 8 seeds it is the other way round: about 3 wipes and held in
+every seed with any of these rules, mean level 4.6 with First Aid against 3.8 without. A fresh Novice on prt_fild08
+wipes about three times in its first hour whatever the rules; the pinned seed is an unlucky one for First Aid.
+`engine/fresh-novice.test.ts` (allocated stats): 0 deaths in the hour at 70% (2 at 50%).
+Training Grounds start (the real new-player start, `jobs/start-of-game.test.ts`, 30 min, 10 seeds): base 4.9 / job
+3.5 on average at 70% (50%: 4.4 / 3.3; 90%: 4.3 / 3.2; without First Aid 5.5 / 4.2), about 2 deaths each. Seed 1 alone
+ends at base 2, job 1 at 70%, so that test now runs 5 seeds (every seed gains a base level, job level above 2 on
+average).
+
+Pins (70% rule only; checked by setting 50 back: the old pins pass): self-test 968/3270425389 → 964/3242226069,
+save proof 36988/3140519365 → 36988/1650120439.

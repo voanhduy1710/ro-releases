@@ -277,6 +277,11 @@ The owner's eight points, in order:
   Exact chunking is left to the builder.
 - Owner 2026-12-11: catch-up never drops time; all owed time is calculated in slices in the background, yielding to
   the screen between them, with progress shown on the Welcome back notice. The old 8-second cut-off is gone.
+- Owner 2026-12-11 (offline rewards = online rewards): a homunculus's chance of dying by rates comes from following it,
+  in the measurement, from the end of the sample until it dies, at most 30 more minutes out
+  (`tuning.measureHomunculusLifeMs`). One still alive after that counts as time out with no death; its HP at that
+  moment is not counted as part of a death (it made a sturdy Amistr die by rates in a third of the hours where it
+  nearly never dies blow by blow).
 - Rates made stale by a level up are measured again after a wait as long as the time the party has spent in the
   background so far, at least 10 minutes: measures at 10, 20, 40, 80, 160, 320 minutes, … **(owner's call,
   2026-11-30: the middle setting of `docs/superpowers/plans/2026-11-30-catchup-8h-rootcause.md`)** Before, the wait

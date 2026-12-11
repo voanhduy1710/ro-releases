@@ -331,14 +331,19 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     partyRun.party.wipeStreak = 0
   }
 
-  // Final review F3: each homunculus's time out and deaths (with the wear of one still alive at the end).
+  // Final review F3: each homunculus's time out and deaths (with the wear of one still alive at the end that was not
+  // followed). One that was followed and is still alive has none (2026-12-11): its time out is long now (up to the
+  // sample plus `measureHomunculusLifeMs`), and its HP at the last moment is only a moment of a life it was seen to
+  // live. With the wear a sturdy homunculus that is nearly never killed (an Amistr on pay_dun00: 2 of 100 killed in an
+  // hour blow by blow) was killed by rates in 34 of 100 hours, and earned 22% less.
   let homunculusSample: Record<CharacterId, { outMs: number; deaths: number }> | undefined
+  const followedIds = new Set(followed)
   for (const id of Object.keys(sampleOutMs)) {
     const outMs = Math.round(homOutMs[id] ?? 0)
     if (!(outMs >= 1)) continue
     const after = draft.state.characters[id] ?? start[id]
     if (after === undefined) continue
-    const died = (homDeaths[id] ?? 0) + homunculusWear(after, partyRun.party.encounter)
+    const died = (homDeaths[id] ?? 0) + (followedIds.has(id) ? 0 : homunculusWear(after, partyRun.party.encounter))
     ;(homunculusSample ??= {})[id] = { outMs, deaths: Math.min(tuning.maxCountPerHour, died) }
   }
   return {
