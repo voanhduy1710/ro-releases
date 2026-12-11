@@ -186,7 +186,7 @@ Things one stage's plan needs from another that no single plan owned. The owner 
 | `BossTimer` fields, `initBossTimers` | defined by stage 6 Task 3 (built 2026-11-23). Timers are stored lazily: a boss with no entry in `bosses` is alive and was never killed, so `createNewGame` keeps `bosses` empty and no migration needs the data. Read with `bossTimer(state, data, key)` / `bossTimers(state, data)`; 45 MVP spawns | stage 6 |
 | `petIntimacy` in effect conditions | `evalAmount` returns 0 when the character has no pet out | stage 2 Task 3 (the 0), stage 6 (the real value) |
 | `invalidateRates(state, partyId)` | marks a party's measured rates stale after gear, refine, card or companion changes | stage 4 Task 6 |
-| Extra `Character` fields | `statuses`, `jobChange`, `copiedSkill`, companions — added by the stage that needs them, each with a save migration; `jobGoal` (optional, left out = none, no migration; start of the game 2026-11-30) | stages 5, 6 |
+| Extra `Character` fields | `statuses`, `jobChange` (with optional `partyId`, the party to go back to when the wait ends, and optional `party`, the settings to make a solo party again; left out = none, no migration; owner 2026-12-11), `copiedSkill`, companions — added by the stage that needs them, each with a save migration; `jobGoal` (optional, left out = none, no migration; start of the game 2026-11-30) | stages 5, 6 |
 | Web twins | every native-only module gets a `.web.ts` twin so the exe build keeps working | whichever stage adds the module |
 
 ### A8. Known facts from stage 1

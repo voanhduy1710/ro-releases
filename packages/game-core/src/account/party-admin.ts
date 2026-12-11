@@ -13,10 +13,11 @@ import { reportDeath } from '../fight/damage.ts'
 import { openEncounter, startEncounter } from '../fight/encounter.ts'
 import type { FightStep } from '../fight/world.ts'
 import { settlePartyRewards } from '../background/apply.ts'
-import { wipeParty } from '../party/wipe.ts'
+import { wipeParty, withoutStreak } from '../party/wipe.ts'
 import { createRng } from '../rng.ts'
-import type { Combatant, GameState, Party } from '../state/types.ts'
+import type { CharacterId, Combatant, GameState, JobChangePartySnapshot, Party, PartyId } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
+import { searchMs } from '../world/crowding.ts'
 
 /** Commands that make, name, fill and break up parties. A character is in at most one party. */
 
@@ -151,6 +152,87 @@ export function putPartyWithout(draft: Draft, data: GameData, party: Party, char
   removeParty(draft, party.id)
 }
 
+/** Whether a party has no room for one more member (`tuning.maxPartyMembers`). */
+export function partyIsFull(party: Party): boolean {
+  return party.members.length >= tuning.maxPartyMembers
+}
+
+/**
+ * Puts a character in a party it is not in, which the caller has checked has room (`partyIsFull`); the character
+ * must be in no party by now. Shared by `assignToParty` and a job change's return to its party (jobs/job-change.ts,
+ * owner 2026-12-11), so the two cannot drift.
+ *
+ * Owner answer 2026-11-30: joining loses nothing. A fight the party is in runs on as it was, without the newcomer,
+ * who fights from the next one (it gets no exp from this one: exp goes to the fighters alive at a kill). A party
+ * fighting by rates is measured again with it from now: its rates are thrown away (`withoutRates`) and its wipe
+ * streak is back at 0, as `applyCommand` does after any change of members (`invalidateRatesAfterCommand`,
+ * `resetStreakAfterCommand`). Done here too so a join inside `advance`, where no command runs, ends the same; for a
+ * command the second pass changes nothing.
+ */
+export function joinParty(draft: Draft, party: Party, characterId: CharacterId): void {
+  putParty(draft, withoutStreak(withoutRates({ ...party, members: [...party.members, characterId] })))
+  const character = draft.state.characters[characterId]
+  if (character !== undefined) putCharacter(draft, { ...character, partyId: party.id })
+}
+
+/**
+ * Owner 2026-12-11 (fix round 1): what a job change keeps of a party its character is the only member of, to make
+ * it again when the wait ends (`recreateParty`): its id, name and the player's settings (map, town, where it is,
+ * Kafra, roam, boss queue). The fight, rates, hunt and wipe streak are not kept.
+ */
+export function partySnapshot(party: Party): JobChangePartySnapshot {
+  const snapshot: JobChangePartySnapshot = {
+    id: party.id,
+    name: party.name,
+    targetMap: party.targetMap,
+    town: party.town,
+    location: party.location,
+    useKafra: party.useKafra
+  }
+  if (party.roam != null) snapshot.roam = { ...party.roam, maps: [...party.roam.maps] }
+  if (party.bossQueue != null) snapshot.bossQueue = { ...party.bossQueue, entries: party.bossQueue.entries.map((entry) => ({ ...entry })) }
+  return snapshot
+}
+
+/**
+ * Owner 2026-12-11 (fix round 1): makes a solo party again from its job change snapshot, with `characterId` as its
+ * only member, and gives back its id. It keeps its old id, which is free (party ids are never used twice); a party
+ * already under that id (only a hand-edited save) makes it take a new one from `nextIds`. It is placed straight on
+ * its map (no trip, no Kafra fee) looking for monsters, or idle where it was when it had no map (a map the data
+ * does not know counts as none: idle in its town). A roam starts a new round on that map (its timer and kill count
+ * from now); a boss queue is kept but stopped, as the hunt it was on is gone, and the player starts it again.
+ */
+export function recreateParty(draft: Draft, data: GameData, snapshot: JobChangePartySnapshot, characterId: CharacterId): PartyId {
+  const atMs = draft.state.clockMs
+  let id: PartyId = snapshot.id
+  if (Object.hasOwn(draft.state.parties, id)) {
+    id = `p${draft.state.nextIds.party}`
+    draft.state.nextIds = { ...draft.state.nextIds, party: draft.state.nextIds.party + 1 }
+  }
+  const map = snapshot.targetMap !== null && data.map(snapshot.targetMap) !== undefined ? snapshot.targetMap : null
+  const party: Party = {
+    id,
+    name: snapshot.name,
+    members: [characterId],
+    targetMap: map,
+    town: snapshot.town,
+    location: map ?? (snapshot.targetMap === null ? snapshot.location : snapshot.town),
+    activity: map === null ? { kind: 'idle' } : { kind: 'fighting', nextEncounterAtMs: atMs + searchMs(data, map) },
+    encounter: null,
+    wipeStreak: 0,
+    useKafra: snapshot.useKafra
+  }
+  if (snapshot.roam != null) party.roam = { ...snapshot.roam, maps: [...snapshot.roam.maps], kills: 0, nextAtMs: atMs + snapshot.roam.every * 60_000 }
+  if (snapshot.bossQueue != null) {
+    const { waitUntilMs: _gone, ...queue } = snapshot.bossQueue
+    party.bossQueue = { ...queue, entries: queue.entries.map((entry) => ({ ...entry })), active: false }
+  }
+  putParty(draft, party)
+  const character = draft.state.characters[characterId]
+  if (character !== undefined) putCharacter(draft, { ...character, partyId: id })
+  return id
+}
+
 export function createParty(state: GameState, command: CreateParty): CommandResult {
   const name = validName(command.name)
   if (name === null) return invalid(state, 'name', `A name has 1 to ${tuning.maxNameLength} characters.`)
@@ -202,12 +284,22 @@ export function assignToParty(state: GameState, data: GameData, command: AssignT
   if (character === undefined) return unknownCharacter(state, command.characterId)
   const target = command.partyId === null ? null : partyOf(state, command.partyId)
   if (target === undefined) return unknownParty(state, command.partyId)
+  const waiting = character.jobChange ?? null
+  // Owner 2026-12-11: a character waiting for its job change goes back to its party when done
+  // (`JobChange.partyId`, and `party` for a solo party); putting it in no party meanwhile is the player keeping it
+  // out, and only forgets that.
+  if (target === null && waiting !== null && (waiting.partyId !== undefined || waiting.party !== undefined)) {
+    const { partyId: _forgotten, party: _snapshot, ...kept } = waiting
+    const draft = openDraft(state)
+    putCharacter(draft, { ...character, jobChange: kept })
+    return { state: draft.state, error: null }
+  }
   if ((target?.id ?? null) === character.partyId) return { state, error: null }
-  // Stage 5 Task 14: a character waiting for its job change stays out of every party until it is done.
-  if (target !== null && tuning.jobChangeAwayDuringWait && (character.jobChange ?? null) !== null) {
+  // Stage 5 Task 14: a character waiting for its job change stays out of every party until it is done (it goes back to its party when the wait ends).
+  if (target !== null && tuning.jobChangeAwayDuringWait && waiting !== null) {
     return refuse(state, { kind: 'rule', rule: 'changingJob', message: `${character.name} is away for a job change.` })
   }
-  if (target !== null && target.members.length >= tuning.maxPartyMembers) {
+  if (target !== null && partyIsFull(target)) {
     return refuse(state, {
       kind: 'partyFull',
       partyId: target.id,
@@ -219,14 +311,10 @@ export function assignToParty(state: GameState, data: GameData, command: AssignT
   const draft = openDraft(state)
   const from = character.partyId === null ? undefined : state.parties[character.partyId]
   if (from !== undefined) putPartyWithout(draft, data, from, character.id)
-  if (target !== null) {
-    // Owner answer 2026-11-30: joining loses nothing. A fight the party is in runs on as it was, without the
-    // newcomer, who fights from the next one (it gets no exp from this one: exp goes to the fighters alive at a kill).
-    // A party fighting by rates is measured again with it from now (`applyCommand` throws its rates away).
-    putParty(draft, { ...target, members: [...target.members, character.id] })
-  }
   // Read after the lost fight: it may have changed the character's HP and exp.
   const current = draft.state.characters[character.id] ?? character
-  putCharacter(draft, { ...current, partyId: target === null ? null : target.id })
+  putCharacter(draft, { ...current, partyId: null })
+  // Joining loses nothing (owner answer 2026-11-30, `joinParty`).
+  if (target !== null) joinParty(draft, target, character.id)
   return { state: draft.state, error: null }
 }

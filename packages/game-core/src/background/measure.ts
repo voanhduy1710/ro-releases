@@ -60,6 +60,9 @@ export function measureSeed(state: GameState, party: Party, atMs: number): numbe
 /** Restock items the scratch storage holds: always enough for every restock of the sample. */
 const PLENTY = 1_000_000_000
 
+/** A bound on the steps of a homunculus's follow (`measureAt`), in case a party's next action never moves on. */
+const FOLLOW_MAX_STEPS = 100_000
+
 /** `measureRates` for `party` as given (it may be a working copy), at game time `atMs`; a party that drinks from its restock list empties its bags `bags` times. */
 export function measureAt(state: GameState, data: GameData, party: Party, atMs: number, bags: number = tuning.measureRunOuts): PartyRates {
   const map = party.targetMap
@@ -279,19 +282,17 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
       job: perHour(totalExp(after, 'job', data) - totalExp(before, 'job', data))
     }
   }
-  // Final review F3: the exp each homunculus gained (it never loses exp) and its deaths, per hour it was out.
+  // Final review F3: the exp each homunculus gained (it never loses exp), per hour it was out in the sample.
   let homunculusExpPerHour: Record<CharacterId, number> | undefined
-  let homunculusSample: Record<CharacterId, { outMs: number; deaths: number }> | undefined
+  const sampleOutMs: Record<CharacterId, number> = {}
   for (const [id, before] of Object.entries(start)) {
     const outMs = Math.round(homOutMs[id] ?? 0)
     if (!(outMs >= 1) && !outAtStart.has(id)) continue
+    sampleOutMs[id] = outMs
     const after = draft.state.characters[id] ?? before
     const gained = Math.max(0, homunculusTotalExp(after, data) - homunculusTotalExp(before, data))
     // Within the bounds of the save's shape check (background/shape.ts), however short the time out.
     ;(homunculusExpPerHour ??= {})[id] = gained === 0 || !(outMs >= 1) ? 0 : Math.min(tuning.maxExpPerHour, (gained * HOUR_MS) / outMs)
-    if (!(outMs >= 1)) continue
-    const died = (homDeaths[id] ?? 0) + homunculusWear(after, partyRun.party.encounter)
-    ;(homunculusSample ??= {})[id] = { outMs, deaths: Math.min(tuning.maxCountPerHour, died) }
   }
   const usedPerHour: Record<CharacterId, Record<number, number>> = {}
   for (const [id, items] of Object.entries(used)) {
@@ -300,6 +301,78 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     usedPerHour[id] = own
   }
   const wholeFightMs = Math.min(sampleMs, Math.max(0, Math.round(fightMs)))
+  const zenyPerHour = -perHour(zenySpent) + 0
+  const deathsPerHour = perHour(Math.max(0, deaths - wipeDeaths))
+
+  // Owner 2026-12-11 (offline = online, homunculus drift): a homunculus that was out from the start and is still
+  // alive when the sample ends is followed on in the same scratch run until it dies, or until it has been out
+  // `tuning.measureHomunculusLifeMs` more on the map. The sample's few minutes used to leave its death unseen, and its
+  // chance of dying was then read from its HP at that last moment alone (`homunculusWear`): just after a heal that is
+  // nearly nothing, and such a homunculus lived for an hour by rates where it lives minutes blow by blow. Following it
+  // gives its evidence a whole life (out time up to its death), so its life by rates is as long as blow by blow on
+  // average. Only its death evidence is taken from this stretch: every other rate is the sample's, as before.
+  // The wear of each homunculus that is not followed is read here, at the sample's end, before the follow changes the
+  // scratch state (review of the follow, 2026-12-11).
+  const sampledToCap = onMapMs >= tuning.measureMaxSimMs
+  // Followed only while the party's pooled evidence for it holds less than `measureHomunculusLifeMs` of time out
+  // (2026-12-11, cost): a sturdy homunculus is then followed once, not at every measurement (an Amistr on pay_dun00
+  // made an 8-hour catch-up 24 times slower). Later samples add their plain time out and deaths: they do not stop at
+  // a death, so they read its chance of dying without a bias.
+  const pooledOut = (id: CharacterId): number => party.background?.homunculusEvidence?.[id]?.outMs ?? 0
+  const followed = sampledToCap ? [] : party.members.filter((id) => outAtStart.has(id) && (homDeaths[id] ?? 0) === 0 && homOut(id) && pooledOut(id) < tuning.measureHomunculusLifeMs)
+  const followedIds = new Set(followed)
+  const wearAtEnd: Record<CharacterId, number> = {}
+  for (const id of Object.keys(sampleOutMs)) {
+    const after = draft.state.characters[id] ?? start[id]
+    // No wear after a whole sample of `measureMaxSimMs` on the map either: its time out is long already.
+    // Nor when the pooled evidence holds enough time out already.
+    if (after !== undefined && !followedIds.has(id) && !sampledToCap && pooledOut(id) < tuning.measureHomunculusLifeMs) wearAtEnd[id] = homunculusWear(after, partyRun.party.encounter)
+  }
+  const homAlive = (id: CharacterId): boolean => draft.state.characters[id]?.homunculus?.alive === true
+  // Each is followed up to its first death only (the town may stand it up again while another is followed).
+  const homFollowed = new Set(followed)
+  let followedMs = 0
+  let followFrom = lastMs
+  const followEndMs = followFrom + 4 * tuning.measureHomunculusLifeMs
+  // The follow goes on while a followed homunculus is alive, its owner down or not: an owner's death or a wipe does
+  // not kill its homunculus (it leaves the fight, and the town heals it), so it is followed on after the town; only
+  // its time out on the map with its owner standing counts.
+  for (let guard = 0; guard < FOLLOW_MAX_STEPS && homFollowed.size > 0 && followedMs < tuning.measureHomunculusLifeMs; guard++) {
+    const now = partyRun.party
+    const due = dueAtOf(now)
+    const kind = now.activity.kind
+    if (due === Infinity || due > followEndMs || (kind !== 'fighting' && kind !== 'resting' && kind !== 'travelling' && kind !== 'restocking')) break
+    if (kind === 'fighting' || kind === 'resting') {
+      const span = Math.min(due - followFrom, tuning.measureHomunculusLifeMs - followedMs)
+      for (const id of homFollowed) if (homOut(id) && span > 0) homOutMs[id] = (homOutMs[id] ?? 0) + span
+      followedMs += Math.max(0, span)
+      if (followedMs >= tuning.measureHomunculusLifeMs) break
+    }
+    followFrom = due
+    const alive = [...homFollowed].filter(homAlive)
+    doNext(run, partyRun)
+    for (const id of alive) {
+      if (homAlive(id)) continue
+      homDeaths[id] = (homDeaths[id] ?? 0) + 1
+      homFollowed.delete(id)
+    }
+    // A wipe sends the party to town as in the sample; it is never held.
+    partyRun.party.wipeStreak = 0
+  }
+
+  // Final review F3: each homunculus's time out and deaths (with the wear of one still alive at the sample's end that
+  // was not followed). One that was followed has none (2026-12-11): its time out is long now (up to the sample plus
+  // `measureHomunculusLifeMs`), and its HP at the last moment is only a moment of a life it was seen to live. With the
+  // wear a sturdy homunculus that is nearly never killed (an Amistr on pay_dun00: 2 of 100 killed in an hour blow by
+  // blow) was killed by rates in 34 of 100 hours, and earned 22% less.
+  let homunculusSample: Record<CharacterId, { outMs: number; deaths: number }> | undefined
+  for (const id of Object.keys(sampleOutMs)) {
+    const outMs = Math.round(homOutMs[id] ?? 0)
+    if (!(outMs >= 1)) continue
+    if ((draft.state.characters[id] ?? start[id]) === undefined) continue
+    const died = (homDeaths[id] ?? 0) + (wearAtEnd[id] ?? 0)
+    ;(homunculusSample ??= {})[id] = { outMs, deaths: Math.min(tuning.maxCountPerHour, died) }
+  }
   return {
     measuredAtMs: atMs,
     sampleMs,
@@ -307,8 +380,8 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     expPerHour,
     ...(homunculusExpPerHour === undefined ? {} : { homunculusExpPerHour, homunculusSample: homunculusSample ?? {} }),
     usedPerHour,
-    zenyPerHour: -perHour(zenySpent) + 0,
-    deathsPerHour: perHour(Math.max(0, deaths - wipeDeaths)),
+    zenyPerHour,
+    deathsPerHour,
     fightShare: wholeFightMs / sampleMs,
     wipes,
     runOuts,

@@ -1,5 +1,32 @@
 # Task list
 
+## 2026-12-11 — Rebase rule-fixes (PR #2) and mercenary-rates (PR #3) onto main after UX PR #1 (Claude worker)
+
+- ✅ Rebase PR #2 onto main per PR #1 merge note; keep both sides in game-store.ts hunks — 6 hunks + replaceState: fellBackFrom/watchingNone and every `live: null` kept; step resets `live` when watchBack changes the watched party
+- ✅ Fix JobChangeCard.tsx for new Fight/Job UI; keep PR #1 Farm confirm — confirm text uses partyId/partyName; Farm button still goes through goHere
+- ✅ Rebase PR #3 onto new PR #2 head — clean, no conflicts
+- ✅ Typecheck + full suite on each branch — PR #2: 370 files, 3,822 passed / 40 skipped; PR #3: 371 files, 3,836 passed / 40 skipped; typecheck clean; one vitest worker RPC timeout each (load, no failing test)
+- ✅ Web build 360 px, silent, fresh profile: job change + party return, Welcome back catch-up progress — headless Chrome, muted, new profile, clock shifted; Novice→Swordman confirm renders ("rejoins Tester"), party back after the 1 h wait; Welcome back 3 h / 7 d / 30 d, progress 3 min → 6 d → 15 d → 27 d → done, never backwards. ⚠️ solo party only (no 2-member check); test Swordman (130 points unspent) wipes on prt_fild07 live and offline alike
+- ✅ Push with PAT only (force-with-lease to own two branches), report; no merge
+- ✅ Never git worktree remove --force on a worktree with node_modules junctions — no worktree removed
+
+## 2026-12-11 — Resume after PC restart: rule-fixes follow-up (Claude worker, PR #2)
+
+- ✅ Homunculus offline drift (Lif pay_dun00 29.6%, limit 25%): find root cause, within limit, un-skip both tests; check other homunculus/mercenary jobs; offline = online rewards — 30-seed check was noise (SE 34%); 300 seeds 1 h: 8.6%, lives 3.81/3.76 min; first death 100 seeds 3.7/4.8 min; no skips. Fixed Amistr over-death (HP wear on followed homunculus): 34→1 down of 100 (live 2). ⚠️ all kinds ~5% less offline when never killed (rates lag level-ups, left); mercenaries never die offline → own PR (coordinator: option b)
+- ✅ New characters sit below 70% HP: update pins, design doc, tuning, contract in same commit; re-run fresh Novice first hour (wipes, level) — pins 964/3242226069, 36988/1650120439; allocated Novice 0 deaths. ⚠️ owner: Knife Novice seed 4 still 3 wipes, held, level 2; cause First Aid spam in that seed, sit threshold no effect; 8 seeds: ~3 wipes each, level 4.6 with First Aid / 3.8 without
+- ✅ Update PR #2 body; own PR until ready; worker_done with link — body updated (70% rule, homunculus checks, known mercenary gap, Novice numbers); Sonnet review fixes in the follow; typecheck 0, 327 files / 3,439 passed / 40 skipped; no CI, no review comments
+- Mercenary death model by rates (death draw, leave, loyalty −1, re-hire fee with autoRenew) on new branch from rule-fixes, own PR depending on PR #2
+
+## 2026-12-11 — Three owner-approved rule changes (Claude worker, branch rule-fixes)
+
+- ✅ Offline catch-up never drops time: finish all owed time in chunks, yield between chunks, progress state for Welcome back; same results for time that fit the old budget; remove "dropped" text — 7198e0c; 8 s cut-off removed, same 1-min slices and 50 ms yields, progress via existing away notice; tests: 20 min B1 repro, 30 days, slice list
+- ✅ Job change keeps the party: keep slot, rejoin same party/map when wait ends; handle disbanded/moved, full, fighting (not a loss), catch-up crossing wait end — b433ee7, e45c949; rejoins its party wherever it is, a solo party is re-created on its map (same id); gone/full → stays out with event; joining a fighting party loses nothing; catch-up across the wait end = sliced advance (tests)
+- ✅ New-character rules: rest below 50% HP (was 90%), First Aid rule at 60% HP for characters with the skill (rAthena id/name) — a3f60a4, c23a9f9; rules: potion <30%, First Aid (NV_FIRSTAID 142) <60%, sit <50% HP, sit <20% SP; First Aid heals in a real fight step (test); pins changed 960/2444163362→968/3270425389 and 36864/1260513644→36988/3140519365 (new rules only). ⚠️ owner: fresh Novice+Knife now wipes 3×/h, level 2 after 1 h (was >5); by-rates drift 65% for a default-rules Knight+Lif (test fixture keeps old rules, it.skip shows the gap)
+- ✅ Record each change in design doc / tuning / contract with the code
+- ✅ Typecheck + tests incl. new tests per change — typecheck 0; full suite 327 files / 3,439 passed / 42 skipped (2 new skips show the homunculus drift); Opus whole-branch review → fixes 75c0884 (long catch-up kept its summary), 17492cf (two waiting members), 15ce4e6, 91ef52f (hidden-tab double play, watch after reload); re-reviews clean
+- ✅ Silent web check with fresh character; one dev server, stopped after; say what was not tested — headless Chrome --mute-audio, fresh profile, 360 px, port 8151, stopped after. Seen: 4 new rules; 3 d away fully calculated (Lv 6→49, no "dropped" text); Swordman change: confirm text, solo party gone during wait, back after (idle in Izlude as before), watched again after reload. Not tested in browser: First Aid cast in a live fight (test only), rejoin of a multi-member / full / fighting party (tests only), phone/exe builds
+- ✅ One PR, own it until ready; no push to main / merge / publish — see PR link in worker report
+
 ## 2026-12-11 — RO Idle UX overhaul, subagent-driven (Claude coordinator)
 
 - ✅ Write task-by-task plan for phases 0-6 and 8 in docs/superpowers/plans/ — 2026-12-11-ux-overhaul.md (4409905)
@@ -551,7 +578,7 @@ o
 ✅ Save stays written v2 with both idempotent helpers chained (migrateStatusFields → normalizeCopiedSkills → normalizeJobChanges → detachWaitingCharacters)
 ⚠️ Tasks 14/15: kept whole on stage5-merged (extras depend on them, integration's rules are not on this branch); duplicates to drop at the integration merge
 ✅ SELF_TEST_EXPECTED not recomputed: merged output equals the pin from the monster-skill commit {972, 3860696695}
-✅ Typecheck + full suite green (1,933 tests), Opus review done: nothing severe, 4 fixes in f5b3c1f
+- ✅ Typecheck + full suite green (1,933 tests), Opus review done: nothing severe, 4 fixes in f5b3c1f
 ✅ Do not touch codex-parallel
 ✅ Report when done
 

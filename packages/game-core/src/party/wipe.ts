@@ -60,7 +60,7 @@ export function countWipeFreeFight(party: Party, fightMs: number): void {
 }
 
 /** The party with its wipe streak and its count back at 0; the very same object when both already are. */
-function withoutStreak(party: Party): Party {
+export function withoutStreak(party: Party): Party {
   if (party.wipeStreak === 0 && (party.wipeFreeFightMs ?? 0) === 0) return party
   return { ...party, wipeStreak: 0, wipeFreeFightMs: 0 }
 }

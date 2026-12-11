@@ -1,5 +1,5 @@
 import type { Job, Stats } from '@ro-idle/game-data'
-import { putPartyWithout } from '../account/party-admin.ts'
+import { joinParty, partyIsFull, partySnapshot, putPartyWithout, recreateParty } from '../account/party-admin.ts'
 import { spendByPlan } from '../character/build-plan.ts'
 import { inNewJob } from '../character/in-new-job.ts'
 import { countsAsSpent } from '../character/skill-points.ts'
@@ -12,7 +12,7 @@ import type { Draft } from '../engine/draft.ts'
 import { playerFighter } from '../engine/fighter.ts'
 import type { GameEvent } from '../fight/events.ts'
 import { SKILL } from '../skills/ids.ts'
-import type { Character, EquipmentPiece, GameState } from '../state/types.ts'
+import type { Character, CharacterId, EquipmentPiece, GameState, JobChange, JobChangePartySnapshot } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { ANY_SECOND_JOB, REBIRTH_JOB, jobChangeTable } from './job-change-table.ts'
 import type { JobChangeRow } from './job-change-table.ts'
@@ -20,9 +20,16 @@ import { withQuestSkills } from './quest-skills.ts'
 
 /**
  * Job change quests and Rebirth (stage 5 Task 14). A change is started by a command, which pays the row's items
- * (from the shared storage) and zeny (from the purse) at once; the character then waits out of every party, and
- * `advance` finishes the change when the game clock reaches `Character.jobChange.readyAtMs`. The wait is game time
- * in the state, so it runs on while the app is closed and survives a save being exported and imported.
+ * (from the shared storage) and zeny (from the purse) at once; the character then waits out of its party (and
+ * goes back to it when the wait ends, see below), and `advance` finishes the change when the game clock reaches
+ * `Character.jobChange.readyAtMs`. The wait is game time in the state, so it runs on while the app is closed and
+ * survives a save being exported and imported.
+ *
+ * Owner 2026-12-11: the character keeps its party. It leaves the fight while it waits (`startJobChange`) and is put
+ * back in the same party, wherever that party is by then, when the wait ends (`finishJobChanges`); if the party is
+ * gone or full it stays out. The place is not kept: others may join meanwhile. A party the character was the only
+ * member of is removed when it leaves (empty parties never stay), so its settings are kept in the change
+ * (`JobChange.party`) and it is made again under the same id when the wait ends (fix round 1).
  */
 
 /** Something a character lacks for one row of the table. */
@@ -218,7 +225,10 @@ function handIn(draft: Draft, data: GameData, row: JobChangeRow): void {
   }
 }
 
-/** `startJobChange` and `rebirth`: checks the row, pays, takes the character out of its party and starts the wait. */
+/**
+ * `startJobChange` and `rebirth`: checks the row, pays, takes the character out of its party and starts the wait.
+ * The party it left is remembered (`JobChange.partyId`, owner 2026-12-11) for its return when the wait ends.
+ */
 export function startJobChange(state: GameState, data: GameData, command: Extract<Command, { kind: 'startJobChange' }>): CommandResult {
   const character = characterOf(state, command.characterId)
   if (character === undefined) return unknownCharacter(state, command.characterId)
@@ -260,7 +270,10 @@ export function startJobChange(state: GameState, data: GameData, command: Extrac
   if (leaves) putPartyWithout(draft, data, party, character.id)
   // Read after the party's fight was written back: it may have changed the character's HP.
   const current = draft.state.characters[character.id] ?? character
-  putCharacter(draft, { ...current, partyId: leaves ? null : current.partyId, jobChange: { toJob, readyAtMs } })
+  const jobChange: JobChange = party !== undefined && leaves ? { toJob, readyAtMs, partyId: party.id } : { toJob, readyAtMs }
+  // Fix round 1: the only member leaving removes the party, so its settings go with the change to make it again.
+  if (party !== undefined && leaves && party.members.every((id) => id === character.id)) jobChange.party = partySnapshot(party)
+  putCharacter(draft, { ...current, partyId: leaves ? null : current.partyId, jobChange })
   return { state: draft.state, error: null, events }
 }
 
@@ -371,10 +384,65 @@ function leadsTo(character: Character, toJob: string, data: GameData): boolean {
 }
 
 /**
+ * Owner 2026-12-11: puts a character whose wait just ended back in the party it left for it (`partyId`, from
+ * `JobChange.partyId`), wherever that party is now, with a `jobChangeRejoined` event; joining a party in a fight
+ * loses nothing (owner rule 2026-11-30, `joinParty`, the same join as `assignToParty`). A party it was the only
+ * member of (`JobChange.party`, fix round 1) was removed when it left and is made again (`recreateParty`), unless a
+ * party under that id is already there with room: then it joins that one.
+ *
+ * When the party is gone and the character holds no snapshot, another member may still be waiting with the party's
+ * snapshot (both left for a job change; the last to leave took the snapshot): the party is made again from that
+ * snapshot (the lowest character id holding one, when several do), and the snapshot is taken out of that member's
+ * change, which keeps its `partyId`, so it simply joins the party when its own wait ends.
+ *
+ * A party that no longer exists with no snapshot anywhere (it was disbanded or deleted), or one that is full, is not
+ * joined: a `jobChangeNotRejoined` event says why and the character stays in no party. Nothing is done for a
+ * character with no party to go back to, or one already in a party.
+ */
+function rejoinParty(draft: Draft, data: GameData, characterId: CharacterId, change: JobChange, atMs: number, events: GameEvent[] | null): void {
+  const partyId: unknown = change.partyId
+  if (typeof partyId !== 'string') return
+  const character = draft.state.characters[characterId]
+  if (character === undefined || character.partyId !== null) return
+  const party = Object.hasOwn(draft.state.parties, partyId) ? draft.state.parties[partyId] : undefined
+  if (party !== undefined && !partyIsFull(party)) {
+    joinParty(draft, party, characterId)
+    events?.push({ kind: 'jobChangeRejoined', atMs, characterId, partyId })
+    return
+  }
+  const snapshot = change.party ?? (party === undefined ? takeSnapshotOfOther(draft, partyId, characterId) : undefined)
+  if (snapshot !== undefined) {
+    // Made first: `events?.push(...)` would skip making it when no events are collected.
+    const madeId = recreateParty(draft, data, snapshot, characterId)
+    events?.push({ kind: 'jobChangeRejoined', atMs, characterId, partyId: madeId })
+    return
+  }
+  events?.push({ kind: 'jobChangeNotRejoined', atMs, characterId, partyId, reason: party === undefined ? 'gone' : 'full' })
+}
+
+/**
+ * The snapshot of party `partyId` held by another character still waiting for a job change (the lowest character id
+ * when several hold one), taken out of that character's change; its `partyId` stays, so it joins the party made from
+ * the snapshot when its own wait ends. Undefined when nobody holds one.
+ */
+function takeSnapshotOfOther(draft: Draft, partyId: string, characterId: CharacterId): JobChangePartySnapshot | undefined {
+  const holders = Object.keys(draft.state.characters)
+    .filter((id) => id !== characterId && draft.state.characters[id]?.jobChange?.party?.id === partyId)
+    .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)) || (a < b ? -1 : a > b ? 1 : 0))
+  const holder = holders[0] === undefined ? undefined : draft.state.characters[holders[0]]
+  const held = holder?.jobChange
+  if (holder === undefined || held === undefined || held === null || held.party === undefined) return undefined
+  const { party: snapshot, ...rest } = held
+  putCharacter(draft, { ...holder, jobChange: rest })
+  return snapshot
+}
+
+/**
  * Finishes every job change due by the state's clock, in character id order, each `jobChanged` event at the
  * clock. A change no row of the table leads to (a hand-edited save) is dropped instead: the job stays, nothing is
- * paid back, and a `jobChangeDropped` event says so. The state given is not changed; it comes back as it was when
- * nothing was due.
+ * paid back, and a `jobChangeDropped` event says so. Either way the character then goes back to the party it left
+ * for the wait (`rejoinParty`, owner 2026-12-11), as its new self (new job, HP and SP full). The state given is not
+ * changed; it comes back as it was when nothing was due.
  */
 export function finishJobChanges(state: GameState, data: GameData, events: GameEvent[] | null): GameState {
   const due = Object.keys(state.characters)
@@ -389,10 +457,11 @@ export function finishJobChanges(state: GameState, data: GameData, events: GameE
     const toJob: unknown = change.toJob
     if (typeof toJob === 'string' && leadsTo(character, toJob, data)) {
       finishOne(draft, data, character, toJob, state.clockMs, events)
-      continue
+    } else {
+      putCharacter(draft, { ...character, jobChange: null })
+      events?.push({ kind: 'jobChangeDropped', atMs: state.clockMs, characterId: character.id, toJob: String(toJob) })
     }
-    putCharacter(draft, { ...character, jobChange: null })
-    events?.push({ kind: 'jobChangeDropped', atMs: state.clockMs, characterId: character.id, toJob: String(toJob) })
+    rejoinParty(draft, data, character.id, change, state.clockMs, events)
   }
   return draft.state
 }
@@ -400,8 +469,9 @@ export function finishJobChanges(state: GameState, data: GameData, events: GameE
 /**
  * `advance` with the job changes that fall due inside the step: the game is stepped (by `step`, the plain
  * `advance`) up to each moment a change is due, the change is finished there, and the rest is stepped, so events
- * stay in time order and the result does not depend on how time is sliced. Null when no change is due by
- * `untilMs`, and the caller steps as usual.
+ * stay in time order and the result does not depend on how time is sliced. A character going back to its party
+ * (owner 2026-12-11) does so at that moment, and the rest of the step runs with it in the party. Null when no change
+ * is due by `untilMs`, and the caller steps as usual.
  */
 export function advanceAcrossJobChanges(
   state: GameState,

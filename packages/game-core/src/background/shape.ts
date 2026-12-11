@@ -77,7 +77,7 @@ function ratesProblem(rates: unknown, path: string): string | null {
     numbers(rates.killsPerHour, `${path}.killsPerHour`, 0, count) ??
     pairs(rates.expPerHour, `${path}.expPerHour`, -exp, exp) ??
     (rates.homunculusExpPerHour === undefined ? null : numbers(rates.homunculusExpPerHour, `${path}.homunculusExpPerHour`, 0, exp)) ??
-    (rates.homunculusSample === undefined ? null : homunculusEvidenceProblem(rates.homunculusSample, `${path}.homunculusSample`, rates.sampleMs as number, count)) ??
+    (rates.homunculusSample === undefined ? null : homunculusEvidenceProblem(rates.homunculusSample, `${path}.homunculusSample`, (rates.sampleMs as number) + tuning.measureHomunculusLifeMs, count)) ??
     nested(rates.usedPerHour, `${path}.usedPerHour`, 0, count)
   )
 }

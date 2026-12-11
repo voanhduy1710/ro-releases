@@ -160,7 +160,8 @@ export type Character = {
   partyId: PartyId | null
   /**
    * The job change being waited for (stage 5 Task 14): items and zeny are paid, the character is out of every
-   * party, and at `readyAtMs` (game time) it becomes `toJob`. Null, or left out (a character made before stage 5),
+   * party (it goes back to the one in `JobChange.partyId` when done, owner 2026-12-11), and at `readyAtMs` (game
+   * time) it becomes `toJob`. Null, or left out (a character made before stage 5),
    * when none is under way.
    */
   jobChange?: JobChange | null
@@ -192,8 +193,31 @@ export type Character = {
   mercenaryLoyalty?: MercenaryLoyalty
 }
 
-/** A job change under way: the job the character becomes, and the game time at which it does. */
-export type JobChange = { toJob: string; readyAtMs: number }
+/**
+ * A job change under way: the job the character becomes, and the game time at which it does. `partyId` (owner
+ * 2026-12-11): the party the character left when the wait started, which it is put back in when the wait ends if
+ * that party still exists and has room, or is made again from `party` when it was the only member (jobs/job-change.ts
+ * `finishJobChanges`). Left out (saves from before it, a character that was in no party, or one the player took out
+ * with `assignToParty` to no party): it stays in none.
+ */
+export type JobChange = { toJob: string; readyAtMs: number; partyId?: PartyId; party?: JobChangePartySnapshot }
+
+/**
+ * Owner 2026-12-11 (fix round 1): the settings of a party the character was the only member of, kept in
+ * `JobChange.party` when the wait starts, because the emptied party is removed then (empty parties never stay,
+ * 2026-12-02). When the wait ends the party is made again from it under the same id (`account/party-admin.ts`
+ * `recreateParty`). Only what the player set is kept: no fight, rates, hunt or wipe streak.
+ */
+export type JobChangePartySnapshot = {
+  id: PartyId
+  name: string
+  targetMap: string | null
+  town: string
+  location: string
+  useKafra: boolean
+  roam?: Roam | null
+  bossQueue?: BossQueue | null
+}
 
 /** A place on the character. Unlike `EquipSlot`, the two accessory places are told apart. */
 export type WornSlot = Exclude<EquipSlot, 'accessory'> | 'accessoryLeft' | 'accessoryRight'
@@ -352,9 +376,10 @@ export type PartyRates = {
   homunculusExpPerHour?: Record<CharacterId, number>
   /**
    * Final review F3: for each key of `homunculusExpPerHour`, the sample's time on the map that homunculus was out and
-   * its deaths in it, plus its wear at the sample's end (the share of its max HP lost, background/measure.ts
-   * `homunculusWear`: a sample lasts a few minutes, and one hit hard that happened not to die in it would otherwise
-   * count as never dying). They are pooled into `PartyBackground.homunculusEvidence`, from which it dies in the background.
+   * its deaths in it. Owner 2026-12-11: one out from the start and alive at the sample's end is followed on until it
+   * dies, at most `tuning.measureHomunculusLifeMs` more out (background/measure.ts), and that time and death are
+   * counted too. One not followed adds its wear at the sample's end (the share of its max HP lost, `homunculusWear`).
+   * They are pooled into `PartyBackground.homunculusEvidence`, from which it dies in the background.
    */
   homunculusSample?: Record<CharacterId, HomunculusEvidence>
   /** Carried items each member used (really taken out of what it carried in the sample): item id to amount. */

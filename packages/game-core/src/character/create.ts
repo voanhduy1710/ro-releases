@@ -1,6 +1,6 @@
 import { SKILL } from '../skills/ids.ts'
 import { tuning } from '../tuning.ts'
-import type { Character, CharacterId } from '../state/types.ts'
+import type { Character, CharacterId, SkillRule } from '../state/types.ts'
 
 /** The stat points of a level 1 character: the first entry of `statpoints.json` (reference db/pre-re/statpoint.yml). */
 export const START_STAT_POINTS = 48
@@ -20,6 +20,19 @@ export type NewCharacterInput = {
  * game has no quests, so every character is simply given it (builder's call, for the owner's review).
  */
 export function createCharacter(input: NewCharacterInput): Character {
+  const skills: Character['skills'] = { [SKILL.NV_FIRSTAID]: 1 }
+  // Owner 2026-12-11: potion below 30% HP, First Aid below 60% HP (when known), sit below 70% HP, sit below 20% SP.
+  const rules: SkillRule[] = [
+    { id: 'r1', when: { kind: 'selfHpBelow', percent: tuning.startingPotion.hpPercent }, then: { kind: 'item', itemId: tuning.startingPotion.itemId } }
+  ]
+  // Always true today; stays so a future start without the skill gets no rule it cannot use.
+  if (skills[SKILL.NV_FIRSTAID] !== undefined) {
+    rules.push({ id: 'r2', when: { kind: 'selfHpBelow', percent: tuning.startingFirstAidHpPercent }, then: { kind: 'skill', skillId: SKILL.NV_FIRSTAID, level: 1 } })
+  }
+  rules.push(
+    { id: 'r3', when: { kind: 'selfHpBelow', percent: tuning.startingRestHpPercent }, then: { kind: 'sit' } },
+    { id: 'r4', when: { kind: 'selfSpBelow', percent: tuning.startingRestSpPercent }, then: { kind: 'sit' } }
+  )
   return {
     id: input.id,
     name: input.name,
@@ -33,7 +46,7 @@ export function createCharacter(input: NewCharacterInput): Character {
     stats: { str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1 },
     statPoints: START_STAT_POINTS,
     skillPoints: 0,
-    skills: { [SKILL.NV_FIRSTAID]: 1 },
+    skills,
     equipment: {},
     carried: {},
     ammo: null,
@@ -41,11 +54,7 @@ export function createCharacter(input: NewCharacterInput): Character {
     sp: 1,
     statuses: {},
     buildPlan: { stats: [], skills: [] },
-    skillRules: [
-      { id: 'r1', when: { kind: 'selfHpBelow', percent: tuning.startingPotion.hpPercent }, then: { kind: 'item', itemId: tuning.startingPotion.itemId } },
-      { id: 'r2', when: { kind: 'selfHpBelow', percent: tuning.startingRestHpPercent }, then: { kind: 'sit' } },
-      { id: 'r3', when: { kind: 'selfSpBelow', percent: tuning.startingRestSpPercent }, then: { kind: 'sit' } }
-    ],
+    skillRules: rules,
     restock: [],
     partyId: null
   }

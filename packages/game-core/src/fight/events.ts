@@ -46,6 +46,8 @@ export type GameEvent =
   | JobChangeStartedEvent
   | JobChangedEvent
   | JobChangeDroppedEvent
+  | JobChangeRejoinedEvent
+  | JobChangeNotRejoinedEvent
   | BossRespawnedEvent
   | BossDefeatedEvent
   | MvpEvent
@@ -415,6 +417,27 @@ export type JobChangedEvent = { kind: 'jobChanged'; atMs: number; characterId: C
  * character's job to `toJob` (only a hand-edited save can hold one). The job is unchanged; nothing is paid back.
  */
 export type JobChangeDroppedEvent = { kind: 'jobChangeDropped'; atMs: number; characterId: CharacterId; toJob: string }
+
+/**
+ * Owner 2026-12-11: a character whose job change wait ended (finished or dropped) is back in the party it left for
+ * the wait (`JobChange.partyId`), wherever that party is now. Reported right after `jobChanged` or
+ * `jobChangeDropped`, at the same moment. Joining a party in a fight loses nothing (owner rule 2026-11-30).
+ */
+export type JobChangeRejoinedEvent = { kind: 'jobChangeRejoined'; atMs: number; characterId: CharacterId; partyId: PartyId }
+
+/**
+ * Owner 2026-12-11: a character whose job change wait ended could not go back to the party it left for the wait:
+ * that party no longer exists (`gone`: disbanded, or removed when its last member left) or is full (`full`: others
+ * joined meanwhile, the place is not kept). It stays in no party. Reported right after `jobChanged` or
+ * `jobChangeDropped`.
+ */
+export type JobChangeNotRejoinedEvent = {
+  kind: 'jobChangeNotRejoined'
+  atMs: number
+  characterId: CharacterId
+  partyId: PartyId
+  reason: 'gone' | 'full'
+}
 
 /**
  * The events below are the MVP bosses' (stage 6 Task 3). A boss's respawn time came: it is alive again on its map.
