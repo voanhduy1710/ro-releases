@@ -7,6 +7,7 @@ import { Popup } from '../../ui/Popup.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { showToast } from '../../ui/toast-store.ts'
 import { colors } from '../../ui/theme.ts'
+import { partyLabel } from '../party/party-rows.ts'
 import { cityRows, tripText } from './city-rows.ts'
 
 /**
@@ -27,9 +28,12 @@ export function CityWarp({ partyId, open, onClose, onSent }: { partyId: PartyId;
   }
   const rows = open ? cityRows(gameStore.getState().state, gameStore.getState().data, partyId, mapPlaceName) : []
   const go = (town: string): void => {
+    // Read before the order: naming the town the party stays in is accepted and changes nothing.
+    const before = gameStore.getState().state.parties[partyId]
+    const already = before !== undefined && before.targetMap === null && before.town === town && before.activity.kind !== 'travelling' && before.location === town
     const error = dispatch({ kind: 'sendPartyToTown', partyId, town })
     if (error === null) {
-      showToast(`${party?.name ?? partyId} is on its way to ${mapPlaceName(town)}`, 'good')
+      showToast(`${partyLabel(before)} ${already ? 'is already in' : 'is on its way to'} ${mapPlaceName(town)}`, 'good')
       close()
       onSent?.()
     } else setProblem(error.message)

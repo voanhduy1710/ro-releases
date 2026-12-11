@@ -9,7 +9,7 @@ import { Scroller } from '../../ui/Scroller.tsx'
 import { Window } from '../../ui/Window.tsx'
 import { NoteLine, useSend } from '../party/use-send.tsx'
 import { useSendConfirm } from '../party/SendConfirm.tsx'
-import { partiesFightRisk } from '../party/party-rows.ts'
+import { partiesFightRisk, partyLabel } from '../party/party-rows.ts'
 import { leavesTrainingGround, useLeaveTrainingGate } from './use-go-here.tsx'
 
 /**
@@ -43,7 +43,7 @@ export function RoamPanel({ partyId, maps, areaMaps, expanded, onToggle, onUseAr
         <Button label={`Every ${mode}`} onPress={() => { const next = mode === 'kills' ? 'minutes' : 'kills'; setMode(next); setEvery(String(next === 'kills' ? tuning.roamDefaultKills : tuning.roamDefaultMinutes)) }} />
       </View>
       <TextField value={every} onChangeText={setEvery} accessibilityLabel="Roam interval" />
-      <Button label={`Start roaming (${maps.length} maps)`} disabled={!maps.length || !Number.isSafeInteger(Number(every)) || Number(every) < 1} onPress={() => gate.check(partyId, roamLeavesAt(partyId, maps), () => confirm.ask('Starting roam', partiesFightRisk(gameStore.getState().state, [partyId]), () => { if (send({ kind: 'setRoam', partyId, maps, mode, every: Number(every) }, `${gameStore.getState().state.parties[partyId]?.name ?? partyId} sets out to roam`)) onSent?.() }))} />
+      <Button label={`Start roaming (${maps.length} maps)`} disabled={!maps.length || !Number.isSafeInteger(Number(every)) || Number(every) < 1} onPress={() => gate.check(partyId, roamLeavesAt(partyId, maps), () => confirm.ask('Starting roam', partiesFightRisk(gameStore.getState().state, [partyId]), () => { if (send({ kind: 'setRoam', partyId, maps, mode, every: Number(every) }, `${partyLabel(gameStore.getState().state.parties[partyId])} sets out to roam`)) onSent?.() }))} />
     </Scroller> : null}
     <NoteLine note={note} />
     {gate.popup}

@@ -82,6 +82,14 @@ describe('Town button', () => {
     expect(onSent).toHaveBeenCalledTimes(1)
   })
 
+  it('a refused send home has no message line, so the refusal is a bad toast', () => {
+    patchParty({ location: 'prt_fild08', targetMap: 'prt_fild08', activity: { kind: 'idle' } })
+    runtime.refuse = 'setPartyMap'
+    render(<TownButton partyId="p1" />)
+    fireEvent.click(screen.getByTestId('town'))
+    expect(toastStore.getState().current).toMatchObject({ text: 'Refused for the test.', tone: 'bad' })
+  })
+
   it('is disabled with the reason when the party is already heading home', () => {
     patchParty({ location: 'prt_fild08', targetMap: null, activity: { kind: 'travelling', route: ['prontera'], arriveAtMs: 1e9, to: 'town' } })
     render(<TownButton partyId="p1" />)

@@ -181,7 +181,7 @@ describe('MapSheet (Task 3.3)', () => {
     act(() => fireEvent.click(screen.getByRole('button', { name: /^Go here/ })))
     expect(screen.getByTestId('map-sheet-panel')).toBeTruthy()
     expect(screen.getAllByText('Refused for the test.').length).toBeGreaterThan(0)
-    expect(toastStore.getState().current).toMatchObject({ text: 'Refused for the test.', tone: 'bad' })
+    expect(toastStore.getState().current).toBeNull()
   })
 
   it('a refused Kafra warp keeps the city list and the sheet open and says why (Task 8.1)', () => {

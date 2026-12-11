@@ -107,7 +107,7 @@ describe('Status: job change card', () => {
     expect(screen.queryByTestId('job-line-Knight')).toBeNull()
   })
 
-  it('a refused Start shows the refusal in a toast above the question, which stays open (Task 8.1)', () => {
+  it('a refused Start shows the refusal on the question own line, with no toast, and the question stays open', () => {
     swordman()
     giveAll('Crusader')
     render(<CharacterScreen />)
@@ -116,7 +116,8 @@ describe('Status: job change card', () => {
     runtime.refuse = 'startJobChange'
     hideToast()
     fireEvent.click(screen.getByRole('button', { name: /^Start \(4 h\)$/ }))
-    expect(toastStore.getState().current).toMatchObject({ text: 'Refused for the test.', tone: 'bad' })
+    expect(toastStore.getState().current).toBeNull()
+    expect(screen.getAllByText('Refused for the test.').length).toBeGreaterThan(0)
     expect(screen.getByText(/Taken now from the storage/)).toBeTruthy()
     runtime.refuse = null
     fireEvent.click(screen.getByRole('button', { name: /^Start \(4 h\)$/ }))

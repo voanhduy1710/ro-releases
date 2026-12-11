@@ -4,7 +4,7 @@ import { dispatch, gameStore } from '../../store/use-game.ts'
 import { Popup } from '../../ui/Popup.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { showToast } from '../../ui/toast-store.ts'
-import { sendLosesFight } from '../party/party-rows.ts'
+import { partyLabel, sendLosesFight } from '../party/party-rows.ts'
 import { useSendConfirm } from '../party/SendConfirm.tsx'
 import { leavesTrainingGround, trainingWarning } from './go-here.ts'
 
@@ -71,15 +71,15 @@ export function useGoHere(): {
   const go = (partyId: PartyId, map: string, placeName: string, after?: () => void): void => {
     setError(null)
     const send = (): void => {
+      // Read before the order: the engine accepts naming the map the party is on, and changes nothing.
+      const before = gameStore.getState().state.parties[partyId]
+      const already = before !== undefined && before.targetMap === map && before.activity.kind !== 'idle' && before.activity.kind !== 'held'
       const refusal = dispatch({ kind: 'setPartyMap', partyId, map })
       if (refusal === null) {
-        const name = gameStore.getState().state.parties[partyId]?.name ?? partyId
-        showToast(`${name} is on its way to ${placeName}`, 'good')
+        showToast(`${partyLabel(before)} ${already ? 'is already in' : 'is on its way to'} ${placeName}`, 'good')
         after?.()
       } else {
-        // Inline too: the refusal stays by the button after the toast is gone.
         setError(refusal.message)
-        showToast(refusal.message, 'bad')
       }
     }
     gate.check(partyId, map, () => {

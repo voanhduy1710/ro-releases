@@ -6,7 +6,7 @@ import { dispatch, gameStore, useGame } from '../../store/use-game.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { showToast } from '../../ui/toast-store.ts'
-import { sendLosesFight } from '../party/party-rows.ts'
+import { partyLabel, sendLosesFight } from '../party/party-rows.ts'
 import { useSendConfirm } from '../party/SendConfirm.tsx'
 import { CityWarp } from './CityWarp.tsx'
 import { townAction, type TownAction } from './town-view.ts'
@@ -49,7 +49,7 @@ export function TownButton({ partyId, label = 'Town', testID = 'town', showReaso
         const refusal = dispatch({ kind: 'setPartyMap', partyId, map: null })
         if (refusal !== null) showToast(refusal.message, 'bad')
         else {
-          showToast(`${gameStore.getState().state.parties[partyId]?.name ?? partyId} is on its way to ${mapPlaceName(action.town)}`, 'good')
+          showToast(`${partyLabel(gameStore.getState().state.parties[partyId])} is on its way to ${mapPlaceName(action.town)}`, 'good')
           onSent?.()
         }
       }

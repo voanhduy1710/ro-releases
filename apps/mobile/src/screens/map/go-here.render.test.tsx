@@ -73,12 +73,26 @@ describe('useGoHere', () => {
     fireEvent.click(screen.getByTestId('go'))
     act(() => fireEvent.click(screen.getByRole('button', { name: 'Leave' })))
     expect(screen.getByText('Refused for the test.')).toBeTruthy()
-    expect(toastStore.getState().current).toMatchObject({ text: 'Refused for the test.', tone: 'bad' })
+    expect(toastStore.getState().current).toBeNull()
     hideToast()
     runtime.refuse = null
     fireEvent.click(screen.getByTestId('go'))
     act(() => fireEvent.click(screen.getByRole('button', { name: 'Leave' })))
     expect(toastStore.getState().current).toEqual(expect.objectContaining({ text: `${state().parties.p1!.name} is on its way to Payon Field 3`, tone: 'good' }))
+  })
+
+  it('says the party is already there, not on its way, when the map is its current one; a nameless party reads Party', () => {
+    const before = state()
+    runtime.store!.setState({ state: { ...before, parties: { ...before.parties, p1: { ...before.parties.p1!, location: 'pay_fild03', targetMap: 'pay_fild03', activity: { kind: 'fighting', nextEncounterAtMs: null }, encounter: null } } } })
+    render(<Harness />)
+    fireEvent.click(screen.getByTestId('go'))
+    expect(toastStore.getState().current).toMatchObject({ text: `${state().parties.p1!.name} is already in Payon Field 3`, tone: 'good' })
+    hideToast()
+    const now = state()
+    runtime.store!.setState({ state: { ...now, parties: { ...now.parties, p1: { ...now.parties.p1!, name: '  ', targetMap: 'new_1-3', location: 'new_1-3', activity: { kind: 'idle' } } } } })
+    fireEvent.click(screen.getByTestId('go'))
+    act(() => fireEvent.click(screen.getByRole('button', { name: 'Leave' })))
+    expect(toastStore.getState().current?.text).toBe('Party is on its way to Payon Field 3')
   })
 
   it('re-reads the party after the warning: a fight that started meanwhile asks the lost-fight confirm', () => {

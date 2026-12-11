@@ -8,8 +8,8 @@ interface Notice {
   /** The last refusal in plain words, or null. */
   text: string | null
   /**
-   * Sends a command; true when it went through. A refusal is kept in `text` and also shown in a toast (it shows above
-   * a popup); a success clears it and says `success` in a toast when given.
+   * Sends a command; true when it went through. A refusal is kept in `text`, for the screen's own line (every popup
+   * that sends draws it too); a success clears it and says `success` in a toast when given.
    */
   send(command: Command, success?: string): boolean
   /** Shows or clears a message of the screen's own (a half-finished rule). */
@@ -28,8 +28,7 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
       send(command, success) {
         const error = dispatch(command)
         say(error === null ? null : error.message)
-        if (error !== null) showToast(error.message, 'bad')
-        else if (success !== undefined) showToast(success, 'good')
+        if (error === null && success !== undefined) showToast(success, 'good')
         return error === null
       }
     }),
