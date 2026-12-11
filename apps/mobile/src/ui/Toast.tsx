@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-import { Animated, Pressable, StyleSheet, View } from 'react-native'
+import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from './Text.tsx'
 import { useVisualPreferences } from './preferences.ts'
@@ -7,7 +7,7 @@ import { hideToast, setModalToastHost, useToast, useTopToastLayer } from './toas
 import { colors, minTouch, motion, radius, spacing } from './theme.ts'
 
 const TAB_BAR_HEIGHT = 64
-const accent = { info: colors.accent, good: colors.good, bad: colors.bad } as const
+const accent = { info: colors.toastInfo, good: colors.toastGood, bad: colors.toastBad } as const
 
 /** The short message above the tab bar: newest replaces older, tap hides, never blocks taps elsewhere. The root host
  *  has no `layer`; a Sheet or Popup passes the id from `useToastLayer`, and only the topmost open host draws. */
@@ -18,12 +18,19 @@ export function ToastHost({ layer }: { layer?: number } = {}) {
   const { reduceAnimations } = useVisualPreferences()
   const opacity = useRef(new Animated.Value(1)).current
   const id = toast?.id
+  const shown = toast !== undefined && toast !== null && top === layer
+  // A host mounting while a toast is already up (a Sheet or Popup opening) starts from that toast's id: no second fade.
+  const seen = useRef(id)
   // Before paint, so a new toast never shows one frame at full opacity before its fade starts.
   useLayoutEffect(() => {
-    if (id === undefined || reduceAnimations) { opacity.setValue(1); return }
+    const isNew = id !== undefined && seen.current !== id
+    if (id !== undefined) seen.current = id
+    if (!shown || !isNew || reduceAnimations) { opacity.setValue(1); return }
     opacity.setValue(0)
-    Animated.timing(opacity, { toValue: 1, duration: motion.fadeMs, useNativeDriver: false }).start()
-  }, [id, reduceAnimations, opacity])
+    const run = Animated.timing(opacity, { toValue: 1, duration: motion.fadeMs, useNativeDriver: Platform.OS !== 'web' })
+    run.start()
+    return () => run.stop()
+  }, [id, shown, reduceAnimations, opacity])
   if (!toast || top !== layer) return null
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: TAB_BAR_HEIGHT + insets.bottom + spacing.md }]}>

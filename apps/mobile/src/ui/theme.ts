@@ -63,6 +63,10 @@ export const colors = {
   grab: '#c8d0e6',
   focus: '#5a79c8', // same value as accent
   toast: '#19243c',
+  // Toast bars: lighter than good/bad/link so they reach 3:1 against the dark toast.
+  toastInfo: '#8fb0ff',
+  toastGood: '#6fcf7f',
+  toastBad: '#ff8a80',
   banner: '#7a8dc0',
 
   // Plain values moved out of components, each under its role.

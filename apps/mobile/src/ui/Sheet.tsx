@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useVisualPreferences } from './preferences.ts'
 import { useFocusRing } from './Scroller.tsx'
@@ -34,7 +34,7 @@ export function Sheet({ visible, title, onRequestClose, children, footer, height
   useLayoutEffect(() => {
     if (!visible || reduceAnimations) return
     slide.setValue(windowHeight.current)
-    const run = Animated.timing(slide, { toValue: 0, duration: motion.sheetMs, useNativeDriver: false })
+    const run = Animated.timing(slide, { toValue: 0, duration: motion.sheetMs, useNativeDriver: Platform.OS !== 'web' })
     run.start()
     return () => run.stop()
   }, [visible, reduceAnimations, slide])

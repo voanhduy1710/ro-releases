@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen } from '@testing-library/react'
-import { Animated } from 'react-native'
+import { Animated, Platform } from 'react-native'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { SegmentedTabs } from './SegmentedTabs.tsx'
 import { Strip } from './Strip.tsx'
@@ -83,11 +83,48 @@ describe('ToastHost', () => {
     expect(toastStore.getState().current).toBeNull()
     vi.useRealTimers()
   })
-  it('draws the info accent from a token readable on the toast background', () => {
+  it('does not fade a toast in again when a later host mounts, but fades a newer one', () => {
+    act(() => showToast('Up'))
+    render(<ToastHost layer={7} />)
+    timing.mockClear()
+    // A host that is not the top layer draws nothing and never animates.
+    expect(timing).not.toHaveBeenCalled()
+    cleanup()
     render(<ToastHost />)
-    act(() => showToast('Hi', 'info'))
-    const bar = screen.getByTestId('toast').firstElementChild as HTMLElement
-    expect(bar.style.backgroundColor).not.toBe('')
-    expect(colors.accent).not.toBe(colors.link)
+    expect(timing).not.toHaveBeenCalled()
+    act(() => showToast('Newer'))
+    expect(timing).toHaveBeenCalledTimes(1)
+  })
+  it('keeps the JS driver on web, where there is no native one', () => {
+    render(<ToastHost />)
+    act(() => showToast('x'))
+    expect(Platform.OS).toBe('web')
+    expect(timing.mock.calls[0]?.[1]).toMatchObject({ useNativeDriver: false })
+  })
+})
+
+function luminance(hex: string): number {
+  const channel = (i: number) => {
+    const v = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  }
+  return 0.2126 * channel(0) + 0.7152 * channel(1) + 0.0722 * channel(2)
+}
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number]
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+describe('toast bar contrast', () => {
+  it.each(['info', 'good', 'bad', 'text'] as const)('%s reaches 3:1 against the toast background', (tone) => {
+    const color = { info: colors.toastInfo, good: colors.toastGood, bad: colors.toastBad, text: colors.white }[tone]
+    expect(contrast(color, colors.toast)).toBeGreaterThanOrEqual(3)
+  })
+})
+
+describe('Strip slide key', () => {
+  it('has no line break in the source key', async () => {
+    const source = (await import('node:fs')).readFileSync('apps/mobile/src/ui/Strip.tsx', 'utf8')
+    expect(source).not.toMatch(/token=\{`[^`]*[\r\n]/)
   })
 })

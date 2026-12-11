@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import { Animated, View, type StyleProp, type ViewStyle } from 'react-native'
+import { Animated, Platform, View, type StyleProp, type ViewStyle } from 'react-native'
 import { motion, spacing } from './theme.ts'
 import { useVisualPreferences } from './preferences.ts'
 
@@ -12,7 +12,7 @@ function Fade({ on, style }: { on: boolean; style: StyleProp<ViewStyle> }) {
   useLayoutEffect(() => {
     if (last.current === on) return
     last.current = on
-    const run = Animated.timing(value, { toValue: on ? 1 : 0, duration: motion.fadeMs, useNativeDriver: false })
+    const run = Animated.timing(value, { toValue: on ? 1 : 0, duration: motion.fadeMs, useNativeDriver: Platform.OS !== 'web' })
     run.start()
     return () => run.stop()
   }, [on, value])
@@ -33,7 +33,7 @@ function Slide({ token, children }: { token: string; children: ReactNode }) {
     if (last.current === token) return
     last.current = token
     shift.setValue(spacing.lg)
-    const run = Animated.timing(shift, { toValue: 0, duration: motion.fadeMs, useNativeDriver: false })
+    const run = Animated.timing(shift, { toValue: 0, duration: motion.fadeMs, useNativeDriver: Platform.OS !== 'web' })
     run.start()
     return () => run.stop()
   }, [token, shift])
