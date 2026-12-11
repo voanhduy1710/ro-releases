@@ -1,5 +1,5 @@
 import { AlphaType, ColorType, type SkImage, Skia, loadData } from '@shopify/react-native-skia'
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { dyePixels, type SheetRef } from '../data/asset-lookup.ts'
 import { assetUri } from './asset-uri.ts'
 import { type LoadState, createLruLoader } from './lru-loader.ts'
@@ -99,18 +99,47 @@ export const spriteCache = {
 }
 
 /**
+ * How long a hold taken during render lasts if its render is never committed (React dropped it). A committed render
+ * hands its hold over to the effect's long before this.
+ */
+const RENDER_HOLD_MS = 30_000
+
+/**
+ * Holds sheets from a render until that render's effects take over. Returns the function that lets go, which may be
+ * called more than once; if nobody calls it (a render React threw away), the hold lets go by itself later.
+ */
+function holdFromRender(keys: readonly string[]): () => void {
+  for (const key of keys) loader.retain(key)
+  let held = true
+  const letGo = () => {
+    if (!held) return
+    held = false
+    clearTimeout(timer)
+    for (const key of keys) loader.release(key)
+  }
+  const timer = setTimeout(letGo, RENDER_HOLD_MS)
+  return letGo
+}
+
+/**
  * Keeps the given sheets loaded while the calling component is mounted and re-renders it when one arrives.
  * Read the images with `spriteCache.get` during render. Returns a number that changes whenever a load finishes.
+ *
+ * The sheets are held from the render on, not only from the effect: a canvas reads the images during render and
+ * draws them after its effects, and a load that finished in between could otherwise free an image the canvas still
+ * draws ("Cannot pass deleted object as a pointer of type sk_sp<Image>" on web).
  */
 export function useSheetImages(refs: readonly (SheetRef | null | undefined)[]): number {
   const version = useSyncExternalStore(loader.subscribe, loader.version, loader.version)
   const keys = JSON.stringify([...new Set(refs.flatMap((ref) => (ref ? [keyOf(ref)] : [])))].sort())
+  const renderHold = useMemo(() => holdFromRender(JSON.parse(keys) as string[]), [keys])
   useEffect(() => {
     const held = JSON.parse(keys) as string[]
     for (const key of held) loader.retain(key)
+    renderHold()
     return () => {
       for (const key of held) loader.release(key)
     }
-  }, [keys])
+  }, [keys, renderHold])
   return version
 }
