@@ -117,6 +117,18 @@ describe('Character screen: skill tree', () => {
     expect(screen.getAllByText('Refused for the test.')).toHaveLength(2)
   })
 
+  it('an old refusal is gone when another skill opens', () => {
+    openSkills()
+    fireEvent.click(screen.getByRole('tab', { name: 'Swordman' }))
+    fireEvent.click(screen.getByLabelText('Details: Magnum Break'))
+    runtime.refuse = 'learnSkill'
+    fireEvent.click(screen.getByRole('button', { name: 'Learn level 1 (1 point)' }))
+    expect(screen.getAllByText('Refused for the test.').length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    fireEvent.click(screen.getByLabelText('Details: Bash'))
+    expect(screen.queryByText('Refused for the test.')).toBeNull()
+  })
+
   it('Reset asks to confirm, then sends resetSkills', () => {
     openSkills()
     fireEvent.click(screen.getByTestId('reset-skills'))
