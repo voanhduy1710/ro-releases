@@ -1,20 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { coordinateAt } from '../../render/scene-motion.ts'
 import { MONSTER_BOX } from './fight-layout.ts'
-import { WALK_PX_PER_MS, meleeSpot, placeMember, standSpot } from './melee-stand.ts'
+import { WALK_PX_PER_MS, drawnSpot, meleeSpot, placeMember, standSpot } from './melee-stand.ts'
 
 const home = { x: 180, y: 282 }
 const monster = { x: 180, y: 106 }
 
 /** Where the member is drawn at `nowMs`, the way SpriteCanvas does it. */
-function drawnAt(placed: ReturnType<typeof placeMember>, nowMs: number): { x: number; y: number } {
-  const motion = placed.motion
-  if (motion === undefined) return placed.stand
-  return {
-    x: coordinateAt(placed.stand.x, motion.fromX, motion.targetX, motion, nowMs),
-    y: coordinateAt(placed.stand.y, motion.fromY, motion.targetY, motion, nowMs)
-  }
-}
+const drawnAt = drawnSpot
 
 describe('meleeSpot', () => {
   it('stands within one cell of the edge of the target, in front of it', () => {

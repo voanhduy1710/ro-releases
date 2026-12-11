@@ -78,6 +78,82 @@ it('walks a melee member once to stand next to its monster, then attacks in plac
   expect(byKey('member-c1').group).toBe('attack2')
 })
 
+const firstHit = (nowMs: number, damage = 10) => applyEvent(
+  applyEvent(emptyScene('p1'), { kind: 'encounterStart', atMs: 0, partyId: 'p1', map: party.location, monsters: [{ id: 'm1', mobId: 1002 }] }, ctx, 1000),
+  { kind: 'attack', atMs: 0, partyId: 'p1', sourceId: 'c1', targetId: 'm1', damage, targetHp: 100 - damage, outcome: 'hit', hits: 1, leftHandDamage: 0, killed: false }, ctx, nowMs
+)
+
+it('plays the first swing on a new target when the walker arrives, not during the walk (fix round 1, I2)', () => {
+  vi.useFakeTimers()
+  try {
+    const started = applyEvent(emptyScene('p1'), { kind: 'encounterStart', atMs: 0, partyId: 'p1', map: party.location, monsters: [{ id: 'm1', mobId: 1002 }] }, ctx, 1000)
+    const view = render(<FightScene party={party} width={360} scene={started} wakes={0} drop={() => {}} />)
+    const byKey = (key: string) => fixture.sprites.find((sprite) => sprite.key === key)!
+    view.rerender(<FightScene party={party} width={360} scene={firstHit(1000)} wakes={0} drop={() => {}} />)
+    const arrive = byKey('member-c1').motion!.untilMs
+    // The swing (400 ms from the event at 1000) would be over before arrival; it starts on arrival instead.
+    expect(arrive).toBeGreaterThan(1400)
+    expect(byKey('member-c1')).toMatchObject({ group: 'attack2', startedAtMs: arrive })
+    fixture.nowMs = arrive - 10
+    view.rerender(<FightScene party={party} width={360} scene={firstHit(1000)} wakes={1} drop={() => {}} />)
+    expect(byKey('member-c1')).toMatchObject({ group: 'attack2', startedAtMs: arrive })
+    // On arrival the picture is made again by itself: the walk is dropped and the swing plays in full.
+    fixture.nowMs = arrive + 100
+    act(() => { vi.advanceTimersByTime(arrive - 1000 + 100) })
+    expect(byKey('member-c1').motion).toBeUndefined()
+    expect(byKey('member-c1')).toMatchObject({ group: 'attack2', startedAtMs: arrive })
+    fixture.nowMs = arrive + 450
+    act(() => { vi.advanceTimersByTime(400) })
+    expect(byKey('member-c1').group).toBe('ready')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it("holds the first hit's damage number and hit flash until the walker arrives; later hits show at once (fix round 1)", () => {
+  vi.useFakeTimers()
+  try {
+    fixture.showNumbers = true
+    const started = applyEvent(emptyScene('p1'), { kind: 'encounterStart', atMs: 0, partyId: 'p1', map: party.location, monsters: [{ id: 'm1', mobId: 1002 }] }, ctx, 1000)
+    const view = render(<FightScene party={party} width={360} scene={started} wakes={0} drop={() => {}} />)
+    const byKey = (key: string) => fixture.sprites.find((sprite) => sprite.key === key)!
+    fixture.numbers = []
+    view.rerender(<FightScene party={party} width={360} scene={firstHit(1000)} wakes={0} drop={() => {}} />)
+    const arrive = byKey('member-c1').motion!.untilMs
+    expect(fixture.numbers).toEqual([])
+    expect(byKey('monster-m1').effect?.hitAtMs).toBe(arrive)
+    // Bounded to the walk: it shows once the walker is there.
+    fixture.nowMs = arrive + 20
+    act(() => { vi.advanceTimersByTime(arrive - 1000 + 20) })
+    expect(fixture.numbers).not.toHaveLength(0)
+    expect(byKey('monster-m1').effect?.hitAtMs).toBe(arrive)
+    // A later swing in place: no walk, no hold.
+    fixture.numbers = []
+    const later = applyEvent(firstHit(1000), { kind: 'attack', atMs: 0, partyId: 'p1', sourceId: 'c1', targetId: 'm1', damage: 10, targetHp: 80, outcome: 'hit', hits: 1, leftHandDamage: 0, killed: false }, ctx, arrive + 600)
+    fixture.nowMs = arrive + 600
+    view.rerender(<FightScene party={party} width={360} scene={later} wakes={2} drop={() => {}} />)
+    expect(fixture.numbers).toHaveLength(2)
+    expect(byKey('monster-m1').effect?.hitAtMs).toBe(arrive + 600)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('a melee member that falls mid-walk lies where it was drawn, not at its target spot (fix round 1, m2)', () => {
+  const started = applyEvent(emptyScene('p1'), { kind: 'encounterStart', atMs: 0, partyId: 'p1', map: party.location, monsters: [{ id: 'm1', mobId: 1002 }] }, ctx, 1000)
+  const view = render(<FightScene party={party} width={360} scene={started} wakes={0} drop={() => {}} />)
+  const byKey = (key: string) => fixture.sprites.find((sprite) => sprite.key === key)!
+  view.rerender(<FightScene party={party} width={360} scene={firstHit(1000)} wakes={0} drop={() => {}} />)
+  const motion = byKey('member-c1').motion!
+  const midway = (motion.startedAtMs + motion.untilMs) / 2
+  fixture.nowMs = midway
+  const fallen = applyEvent(firstHit(1000), { kind: 'death', atMs: 0, partyId: 'p1', id: 'c1' }, ctx, midway)
+  view.rerender(<FightScene party={party} width={360} scene={fallen} wakes={1} drop={() => {}} />)
+  const lying = byKey('member-c1')
+  expect(lying.motion).toBeUndefined()
+  expect(lying.x).toBeCloseTo((motion.fromX + motion.targetX) / 2, 0)
+})
+
 it('keeps a melee member where it fought while the party looks for the next monster, and walks it home to rest', () => {
   const view = render(<FightScene party={party} width={360} scene={scene()} wakes={0} drop={() => {}} />)
   const byKey = (key: string) => fixture.sprites.find((sprite) => sprite.key === key)!

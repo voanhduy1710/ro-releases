@@ -21,7 +21,10 @@ export interface SceneContext {
   swingMs(characterId: string): number
   /** The attack action the character's body plays with the weapon held (`attack1` … `attack3`). */
   attackGroup(characterId: string): string
-  /** Display classification from the equipped weapon, never a combat rule. */
+  /**
+   * Display classification, never a combat rule: true for a member the game puts on the back line (its weapon or a
+   * ranged skill in its rule list reaches more than 3 cells: archers and casters), who stays home in the picture.
+   */
   staysAtRange?(characterId: string): boolean
 }
 
@@ -33,6 +36,11 @@ export const MEMBER_HURT_MS = 350
 const CAST_END_SLACK_MS = 250
 /** A number older than this is dropped even if its own fade did not report back. */
 export const NUMBER_LIFE_MS = 1600
+/**
+ * The screen may hold back the first number of a melee attacker that is still walking up to its target, at most
+ * this long (display only); numbers are kept this much longer so a held one is not cut off.
+ */
+export const NUMBER_HOLD_MAX_MS = 800
 
 export type NumberKind = 'normal' | 'critical' | 'miss' | 'heal' | 'taken'
 
@@ -58,7 +66,10 @@ export interface SceneMonster {
 }
 
 export interface SceneMember {
-  /** Set by its last swing: a melee attacker stands next to its target (where is the screen's business), others stay home. */
+  /**
+   * From its class (`staysAtRange`), set on each swing and cast: a melee attacker stands next to its target (where is
+   * the screen's business), others stay home. It stays set between encounters, so a melee member keeps its spot.
+   */
   melee?: boolean
   id: string
   /** Last HP and SP an event gave; null until one does (the character's own numbers are right then). */
@@ -78,6 +89,8 @@ export interface SceneNumber {
   value: number
   /** The combatant the number rises from. */
   targetId: string
+  /** Who dealt the blow, when a blow made the number. */
+  sourceId?: string
   startedAtMs: number
 }
 
@@ -113,16 +126,16 @@ function playing(group: string, nowMs: number, durationMs: number | null, holds 
   return { group, startedAtMs: nowMs, durationMs, untilMs: holds ? Infinity : nowMs + (durationMs ?? 600) }
 }
 
-function addNumber(scene: Scene, kind: NumberKind, value: number, targetId: string, nowMs: number, critical = false): Scene {
-  const made: SceneNumber = { id: scene.nextNumberId, kind, value, targetId, startedAtMs: nowMs, ...(critical ? { critical: true } : {}) }
+function addNumber(scene: Scene, kind: NumberKind, value: number, targetId: string, nowMs: number, critical = false, sourceId?: string): Scene {
+  const made: SceneNumber = { id: scene.nextNumberId, kind, value, targetId, ...(sourceId === undefined ? {} : { sourceId }), startedAtMs: nowMs, ...(critical ? { critical: true } : {}) }
   return { ...scene, numbers: [...scene.numbers, made], nextNumberId: scene.nextNumberId + 1 }
 }
 
 /** The number a blow shows over its target: damage, a critical, a miss, or what a party member took. */
-function blowNumber(scene: Scene, targetId: string, outcome: string, damage: number, nowMs: number): Scene {
-  if (outcome === 'miss' || outcome === 'perfectDodge') return addNumber(scene, 'miss', 0, targetId, nowMs)
+function blowNumber(scene: Scene, sourceId: string, targetId: string, outcome: string, damage: number, nowMs: number): Scene {
+  if (outcome === 'miss' || outcome === 'perfectDodge') return addNumber(scene, 'miss', 0, targetId, nowMs, false, sourceId)
   const kind: NumberKind = isMonsterId(targetId) ? (outcome === 'critical' ? 'critical' : 'normal') : 'taken'
-  return addNumber(scene, kind, damage, targetId, nowMs, outcome === 'critical')
+  return addNumber(scene, kind, damage, targetId, nowMs, outcome === 'critical', sourceId)
 }
 
 /** The target of a blow flinches and its HP drops to what the event says. */
@@ -137,6 +150,12 @@ function landBlow(scene: Scene, ctx: SceneContext, targetId: string, damage: num
   return withMember(scene, { ...member, hp, pose: damage > 0 && !killed ? playing('hurt', nowMs, MEMBER_HURT_MS) : member.pose })
 }
 
+/**
+ * Whether a member fights next to its monster: by its class, the way the game places it (front line), never by the
+ * kind of its last event, so a caster that swings or fires an instant skill still stays home.
+ */
+const meleeOf = (ctx: SceneContext, id: string): boolean => !(ctx.staysAtRange?.(id) ?? false)
+
 /** The attacker plays its attack action. */
 function swing(scene: Scene, ctx: SceneContext, sourceId: string, targetId: string, nowMs: number): Scene {
   if (isMonsterId(sourceId)) {
@@ -146,8 +165,7 @@ function swing(scene: Scene, ctx: SceneContext, sourceId: string, targetId: stri
   // Every swing plays in place. A melee attacker walks up to its target once and stays there (the screen places it,
   // `melee-stand.ts`); it no longer runs from home and back on each swing, which read as a jump (2026-12-11).
   const member = memberOf(scene, sourceId)
-  const melee = !(ctx.staysAtRange?.(sourceId) ?? false)
-  return withMember(scene, { ...member, targetId, melee, pose: playing(ctx.attackGroup(sourceId), nowMs, ctx.swingMs(sourceId)) })
+  return withMember(scene, { ...member, targetId, melee: meleeOf(ctx, sourceId), pose: playing(ctx.attackGroup(sourceId), nowMs, ctx.swingMs(sourceId)) })
 }
 
 function startFight(scene: Scene, event: Extract<GameEvent, { kind: 'encounterStart' }>, ctx: SceneContext, nowMs: number): Scene {
@@ -173,7 +191,7 @@ export function applyEvent(scene: Scene, event: GameEvent, ctx: SceneContext, no
     case 'attack': {
       const swung = swing(scene, ctx, event.sourceId, event.targetId, nowMs)
       const landed = landBlow(swung, ctx, event.targetId, event.damage, event.targetHp, event.killed, nowMs)
-      return blowNumber(landed, event.targetId, event.outcome, event.damage, nowMs)
+      return blowNumber(landed, event.sourceId, event.targetId, event.outcome, event.damage, nowMs)
     }
     case 'skillDamage': {
       // A caster has just finished its cast pose; a skill with no cast time swings like a normal attack.
@@ -181,12 +199,12 @@ export function applyEvent(scene: Scene, event: GameEvent, ctx: SceneContext, no
       const justCast = caster?.pose?.group === 'cast' && caster.pose.untilMs > nowMs - CAST_END_SLACK_MS
       const swung = justCast ? scene : swing(scene, ctx, event.sourceId, event.targetId, nowMs)
       const landed = landBlow(swung, ctx, event.targetId, event.damage, event.targetHp, event.killed, nowMs)
-      return blowNumber(landed, event.targetId, event.outcome, event.damage, nowMs)
+      return blowNumber(landed, event.sourceId, event.targetId, event.outcome, event.damage, nowMs)
     }
     case 'castStart': {
       if (isMonsterId(event.sourceId)) return scene
       const member = memberOf(scene, event.sourceId)
-      return withMember(scene, { ...member, targetId: event.targetId, skillId: event.skillId, pose: playing('cast', nowMs, Math.max(event.castMs, 200)) })
+      return withMember(scene, { ...member, targetId: event.targetId, skillId: event.skillId, melee: meleeOf(ctx, event.sourceId), pose: playing('cast', nowMs, Math.max(event.castMs, 200)) })
     }
     case 'castCancel': {
       if (isMonsterId(event.sourceId)) return scene
@@ -277,7 +295,7 @@ export function monsterShown(monster: SceneMonster, nowMs: number): boolean {
  */
 export function pruneScene(scene: Scene, nowMs: number): Scene {
   const monsters = scene.monsters.filter((one) => one.removeAtMs === null || one.removeAtMs + NUMBER_LIFE_MS > nowMs)
-  const numbers = scene.numbers.filter((one) => nowMs - one.startedAtMs < NUMBER_LIFE_MS)
+  const numbers = scene.numbers.filter((one) => nowMs - one.startedAtMs < NUMBER_LIFE_MS + NUMBER_HOLD_MAX_MS)
   if (monsters.length === scene.monsters.length && numbers.length === scene.numbers.length) return scene
   return { ...scene, monsters, numbers }
 }

@@ -45,6 +45,21 @@ describe('applyEvent', () => {
     expect(ranged.members.c1?.melee).toBe(false)
     expect(scene.monsters[0]?.enteredAtMs).toBe(1000)
   })
+  it('keeps a caster home on an instant skill and on a cast, by its class like a basic attack (fix round 1, I1)', () => {
+    const caster = { ...ctx, staysAtRange: (id: string) => id === 'c3' }
+    const instant: GameEvent = { kind: 'skillDamage', atMs: 10, partyId: 'p1', sourceId: 'c3', targetId: 'm1', skillId: 14, outcome: 'hit', damage: 30, hits: 1, targetHp: 20, killed: false } as GameEvent
+    const started = applyEvent(emptyScene('p1'), start, caster, 1000)
+    expect(applyEvent(started, instant, caster, 1000).members.c3?.melee).toBe(false)
+    const cast: GameEvent = { kind: 'castStart', atMs: 10, partyId: 'p1', sourceId: 'c3', targetId: 'm1', skillId: 14, level: 1, castMs: 700 }
+    expect(applyEvent(started, cast, caster, 1000).members.c3?.melee).toBe(false)
+    // A melee member's instant skill swings where it stands, next to its monster.
+    expect(applyEvent(started, { ...instant, sourceId: 'c1' } as GameEvent, caster, 1000).members.c1?.melee).toBe(true)
+  })
+
+  it('remembers who dealt a number, so the screen can hold it while that member walks up (fix round 1)', () => {
+    expect(play([start, hit()]).numbers[0]).toMatchObject({ sourceId: 'c1', targetId: 'm1' })
+  })
+
   it('puts the monsters of an encounter on screen at full HP', () => {
     const scene = play([start])
     expect(scene.monsters.map((m) => [m.id, m.hp, m.maxHp])).toEqual([['m1', 50, 50], ['m2', 50, 50]])
@@ -54,7 +69,7 @@ describe('applyEvent', () => {
     const scene = play([start, hit()])
     expect(scene.members.c1?.pose).toMatchObject({ group: 'attack2', startedAtMs: 1000, durationMs: 548, untilMs: 1548 })
     expect(scene.monsters[0]).toMatchObject({ hp: 13, pose: { group: 'hurt', durationMs: 300 } })
-    expect(scene.numbers).toEqual([{ id: 1, kind: 'normal', value: 37, targetId: 'm1', startedAtMs: 1000 }])
+    expect(scene.numbers).toEqual([{ id: 1, kind: 'normal', value: 37, targetId: 'm1', sourceId: 'c1', startedAtMs: 1000 }])
   })
 
   it('shows a critical as a critical number', () => {

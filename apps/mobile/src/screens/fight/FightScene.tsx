@@ -9,11 +9,11 @@ import { useVisualPreferences } from '../../ui/preferences.ts'
 import { Background } from './Background.tsx'
 import { fightLayout, monsterNameWidth } from './fight-layout.ts'
 import { MEMBER_HEIGHT, SCENE_HEIGHT, SPRITE_SCALE, backgroundFor, monsterHeight } from './scene-layout.ts'
-import { type Scene, monsterShown, poseAt } from './scene-model.ts'
+import { NUMBER_HOLD_MAX_MS, type Pose, type Scene, monsterShown, poseAt } from './scene-model.ts'
 import { bodySheetOf, headSheetOf, monsterSheetOf } from './sheets.ts'
 import { useAppearances } from './use-appearances.ts'
 import { coordinateAt } from '../../render/scene-motion.ts'
-import { type Placement, meleeSpot, placeMember, standSpot } from './melee-stand.ts'
+import { type Placement, drawnSpot, meleeSpot, placeMember, standSpot } from './melee-stand.ts'
 import { maximaOf } from './maxima.ts'
 import { Minimap } from './Minimap.tsx'
 import { Text } from '../../ui/Text.tsx'
@@ -30,6 +30,15 @@ const NAME_BELOW_BAR = 4
 const WALK_IN_MS = 360
 /** About one frame: the walk-in timer fires this long after the walk-in ends. */
 const WALK_IN_MARGIN_MS = 16
+
+/**
+ * A swing that began while its member is still walking up plays on arrival instead (the walk frames would hide it):
+ * start at max(event, arrival), same length. Display only; other poses are left as they are.
+ */
+function afterWalk(pose: Pose | null, arriveAtMs: number | undefined): Pose | null {
+  if (pose === null || arriveAtMs === undefined || !pose.group.startsWith('attack') || pose.startedAtMs >= arriveAtMs) return pose
+  return { ...pose, startedAtMs: arriveAtMs, untilMs: pose.untilMs + (arriveAtMs - pose.startedAtMs) }
+}
 
 /** The pose a character takes when no event is playing: sitting, walking, ready for a fight, or just standing. */
 function restingGroup(party: Party, scene: Scene, nowMs: number): string {
@@ -69,7 +78,9 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
   const appearances = useAppearances(party.members)
   const inTown = party.activity.kind === 'restocking' || party.activity.kind === 'held'
   // Where each member stood at the last picture, and the walk taking it there: a melee walks once to its target.
-  const placed = useRef<{ partyId: string; members: Map<string, Placement> }>({ partyId: party.id, members: new Map() })
+  // `shownAt`: when each number is shown; a first hit's number waits for its walking member to arrive.
+  // `swings`: a swing moved to the end of its member's walk keeps that time after the walk is dropped.
+  const placed = useRef<{ partyId: string; members: Map<string, Placement>; shownAt: Map<number, number>; swings: Map<string, { from: Pose; held: Pose }> }>({ partyId: party.id, members: new Map(), shownAt: new Map(), swings: new Map() })
   // Bumped when a walk-in ends, so the names hidden during it show up even if nothing else changes.
   const [walkedIn, setWalkedIn] = useState(0)
   // The minimap shows where the party is now: on the way, the last map it passed (not the one it set out from).
@@ -90,14 +101,53 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
     // The latest moment a monster still walking in reaches its slot; its name waits until then.
     let walkingUntil = 0
     const nameWidth = monsterNameWidth(scene.monsters.length, width)
-    if (placed.current.partyId !== party.id) placed.current = { partyId: party.id, members: new Map() }
+    if (placed.current.partyId !== party.id) placed.current = { partyId: party.id, members: new Map(), shownAt: new Map(), swings: new Map() }
+    const swings = new Map<string, { from: Pose; held: Pose }>()
     const placements = new Map<string, Placement>()
     // How many melee attackers already stand at each monster, so the next takes the other side.
     const meleeOn = new Map<number, number>()
+    // Where each member stands (and walks) first: its swing and its first hit's number wait for the walk to end.
+    appearances.forEach((who, at) => {
+      const spot = memberAt[at]
+      if (spot === undefined) return
+      const member = scene.members[who.id]
+      const targetIndex = scene.monsters.findIndex((one) => one.id === member?.targetId)
+      const targetMonster = scene.monsters[targetIndex]
+      const targetSlot = monsterAt[targetIndex]
+      const engaged = member?.melee === true && targetMonster !== undefined && targetSlot !== undefined && targetMonster.hp > 0 && monsterShown(targetMonster, nowMs)
+      let target: { x: number; y: number } | undefined
+      if (engaged) {
+        const order = meleeOn.get(targetIndex) ?? 0
+        meleeOn.set(targetIndex, order + 1)
+        target = meleeSpot(targetSlot, spot, order)
+      }
+      const before = placed.current.members.get(who.id)
+      const dead = poseAt(member?.pose ?? null, rest, nowMs).group === 'die'
+      // A member that falls mid-walk lies where it was drawn, not at the spot it was walking to.
+      const previous = before === undefined ? undefined : dead ? drawnSpot(before, nowMs) : before.stand
+      const stand = standSpot({ home: spot, target, previous, fighting: party.activity.kind === 'fighting', dead, reduce: visuals.reduceAnimations })
+      placements.set(who.id, placeMember(before, stand, nowMs, visuals.reduceAnimations))
+    })
+    placed.current.members = placements
+    // A number seen for the first time while its member walks up is shown on arrival (at most NUMBER_HOLD_MAX_MS
+    // late), then keeps that time. No walk (reduce animations, a swing in place): shown at once.
+    const shownAt = new Map<number, number>()
+    for (const number of scene.numbers) {
+      const known = placed.current.shownAt.get(number.id)
+      const walk = number.sourceId === undefined ? undefined : placements.get(number.sourceId)?.motion
+      const held = walk !== undefined && walk.untilMs > number.startedAtMs ? Math.min(walk.untilMs, number.startedAtMs + NUMBER_HOLD_MAX_MS) : number.startedAtMs
+      shownAt.set(number.id, known ?? held)
+    }
+    placed.current.shownAt = shownAt
+    const shownOf = (number: { id: number; startedAtMs: number }): number => shownAt.get(number.id) ?? number.startedAtMs
+    // The next moment the picture changes by itself on the member side: a walk ends, a held swing or number starts or ends.
+    let settleAtMs = Infinity
+    const settleAt = (ms: number) => { if (ms > nowMs && ms < settleAtMs) settleAtMs = ms }
+    for (const at of shownAt.values()) settleAt(at)
     const effectFor = (id: string, maxHp: number, direction: number, castUntilMs = 0): SpriteSpec['effect'] => {
       if (visuals.reduceAnimations) return undefined
       const hit = scene.numbers.findLast((number) => number.targetId === id && number.kind !== 'miss' && number.kind !== 'heal' && number.value > 0)
-      return { hitAtMs: hit?.startedAtMs ?? -Infinity, heavy: hit?.critical === true || hit?.kind === 'critical' || (hit?.value ?? 0) >= maxHp * 0.2, direction, castUntilMs }
+      return { hitAtMs: hit === undefined ? -Infinity : shownOf(hit), heavy: hit?.critical === true || hit?.kind === 'critical' || (hit?.value ?? 0) >= maxHp * 0.2, direction, castUntilMs }
     }
 
     scene.monsters.forEach((monster, at) => {
@@ -132,27 +182,23 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
 
     appearances.forEach((who, at) => {
       const spot = memberAt[at]
-      if (spot === undefined) return
-      const pose = poseAt(scene.members[who.id]?.pose ?? null, rest, nowMs)
+      const placement = placements.get(who.id)
+      if (spot === undefined || placement === undefined) return
       const member = scene.members[who.id]
+      const motion = placement.motion
+      const raw = member?.pose ?? null
+      const kept = placed.current.swings.get(who.id)
+      const held = kept !== undefined && kept.from === raw ? kept.held : afterWalk(raw, motion?.untilMs)
+      if (motion !== undefined) settleAt(motion.untilMs)
+      if (held !== null && raw !== null && held !== raw) {
+        swings.set(who.id, { from: raw, held })
+        settleAt(held.startedAtMs)
+        settleAt(held.untilMs)
+      }
+      const pose = poseAt(held, rest, nowMs)
       const state = gameStore.getState().state
       const character = state.characters[who.id]
       const maxima = character ? maximaOf(character, state, data) : null
-      const targetIndex = scene.monsters.findIndex((one) => one.id === member?.targetId)
-      const targetMonster = scene.monsters[targetIndex]
-      const targetSlot = monsterAt[targetIndex]
-      const engaged = member?.melee === true && targetMonster !== undefined && targetSlot !== undefined && targetMonster.hp > 0 && monsterShown(targetMonster, nowMs)
-      let target: { x: number; y: number } | undefined
-      if (engaged) {
-        const order = meleeOn.get(targetIndex) ?? 0
-        meleeOn.set(targetIndex, order + 1)
-        target = meleeSpot(targetSlot, spot, order)
-      }
-      const before = placed.current.members.get(who.id)
-      const stand = standSpot({ home: spot, target, previous: before?.stand, fighting: party.activity.kind === 'fighting', dead: pose.group === 'die', reduce: visuals.reduceAnimations })
-      const placement = placeMember(before, stand, nowMs, visuals.reduceAnimations)
-      placements.set(who.id, placement)
-      const motion = placement.motion
       sprites.push({
         key: `member-${who.id}`,
         sheet: bodySheetOf(who.job, who.gender, who.clothesColor),
@@ -171,8 +217,8 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
         ...(pose.durationMs === null ? {} : { durationMs: pose.durationMs })
       })
     })
-    placed.current.members = placements
-    return { sprites, monsterAt, memberAt, names, nameWidth, walkingUntil }
+    placed.current.swings = swings
+    return { sprites, monsterAt, memberAt, names, nameWidth, walkingUntil, settleAtMs: settleAtMs === Infinity ? 0 : settleAtMs, nowMs, shownAt }
     // `walkedIn` only asks for the picture again once a walk-in is over.
   }, [scene, wakes, party, appearances, width, data, characters, visuals.reduceAnimations, walkedIn])
 
@@ -183,6 +229,13 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
     const timer = setTimeout(() => setWalkedIn((count) => count + 1), Math.max(0, view.walkingUntil - spriteNowMs()) + WALK_IN_MARGIN_MS)
     return () => clearTimeout(timer)
   }, [view.walkingUntil, walkedIn])
+
+  // The same for a walk-up ending and a held swing or number: the picture is made again when it is due.
+  useEffect(() => {
+    if (view.settleAtMs === 0) return
+    const timer = setTimeout(() => setWalkedIn((count) => count + 1), Math.max(0, view.settleAtMs - spriteNowMs()) + WALK_IN_MARGIN_MS)
+    return () => clearTimeout(timer)
+  }, [view.settleAtMs, walkedIn])
 
   /** Where a number over a combatant starts: above the head, a little to either side so neighbours do not stack. */
   const numberSpot = (targetId: string, numberId: number, hitAtMs: number): { x: number; y: number } | null => {
@@ -207,7 +260,9 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
       <Background map={party.location} width={width} height={SCENE_HEIGHT} travelling={party.activity.kind === 'travelling' && !visuals.reduceAnimations} />
       <SpriteCanvas width={width} height={SCENE_HEIGHT} sprites={visuals.reduceAnimations ? view.sprites.map((sprite) => ({ ...sprite, frame: 0 })) : view.sprites}>
         {visuals.damageNumbers && !visuals.reduceAnimations ? scene.numbers.map((number) => {
-          const spot = numberSpot(number.targetId, number.id, number.startedAtMs)
+          const shown = view.shownAt.get(number.id) ?? number.startedAtMs
+          if (shown > view.nowMs) return null
+          const spot = numberSpot(number.targetId, number.id, shown)
           return spot === null ? null : <DamageNumber key={number.id} kind={number.kind} value={number.value} x={spot.x} y={spot.y} onDone={() => drop(number.id)} />
         }) : null}
       </SpriteCanvas>

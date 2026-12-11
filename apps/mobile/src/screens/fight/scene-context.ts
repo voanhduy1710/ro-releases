@@ -1,4 +1,4 @@
-import { computeDerived, type Character, type GameData, type GameState } from '@ro-idle/game-core'
+import { computeDerived, engageRangeCells, isFrontLine, playerFighter, type Character, type GameData, type GameState } from '@ro-idle/game-core'
 import { actionForWeapon } from '../../render/action-map.ts'
 import { bodySheetOf } from './sheets.ts'
 import type { SceneContext } from './scene-model.ts'
@@ -18,7 +18,12 @@ function swingOf(character: Character, state: GameState, data: GameData): Swing 
   if (known !== undefined) return known
   const derived = computeDerived(character, state, data)
   const body = bodySheetOf(character.job, character.gender)
-  const made = { ms: derived.attackMotionMs, ranged: derived.attackRangeCells > 3, group: body === null ? 'attack2' : actionForWeapon(body.json, derived.weaponType) }
+  // Ranged = the game's back line (`isFrontLine`, the reach party-step gives it): a bow, or a ranged skill such as a
+  // bolt in its rule list. So a caster with a short staff stays home whatever event it plays (fix round 1, I1).
+  const fighter = playerFighter(character, state, data)
+  const reach = character.skillRules.length === 0 ? fighter.attackRangeCells : engageRangeCells(character, fighter, data)
+  const ranged = !isFrontLine({ ...fighter, engageRangeCells: reach })
+  const made = { ms: derived.attackMotionMs, ranged, group: body === null ? 'attack2' : actionForWeapon(body.json, derived.weaponType) }
   swings.set(character, made)
   return made
 }
