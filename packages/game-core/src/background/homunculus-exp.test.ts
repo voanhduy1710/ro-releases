@@ -12,6 +12,7 @@ import { chunkEnd } from './chunk.ts'
 import { measureRates } from './measure.ts'
 import { backgroundProblem } from './shape.ts'
 import { potionSwordman } from './test-kit.ts'
+import { tuning } from '../tuning.ts'
 
 /**
  * Final review F3: a homunculus earns its exp while its party is unwatched or offline, from the measured rates
@@ -49,6 +50,21 @@ describe('homunculus exp by rates (final review F3)', () => {
   it('the sample measures the homunculus exp per hour of its owner', () => {
     const rates = measureRates(knightWithLif(), data, 'p1')
     expect(rates.homunculusExpPerHour?.c1).toBeGreaterThan(0)
+  })
+
+  it('a homunculus alive at the sample end is followed only while the pooled evidence holds less than measureHomunculusLifeMs (2026-12-11)', () => {
+    const row = homunculusRow(data, 'Amistr')
+    if (row === undefined) throw new Error('no Amistr')
+    const start = advance(withCharacter(knightWithLif(), 'c1', { homunculus: newHomunculus(row, 0) }), data, 60_000, [], { collectEvents: false }).state
+    const party = start.parties.p1!
+    const fresh: GameState = { ...start, parties: { p1: { ...party, background: { ...party.background!, homunculusEvidence: {} } } } }
+    const followed = measureRates(fresh, data, 'p1')
+    expect(followed.homunculusSample?.c1?.outMs).toBeGreaterThan(followed.sampleMs)
+    const known: GameState = { ...start, parties: { p1: { ...party, background: { ...party.background!, homunculusEvidence: { c1: { outMs: tuning.measureHomunculusLifeMs, deaths: 0 } } } } } }
+    const plain = measureRates(known, data, 'p1')
+    expect(plain.homunculusSample?.c1?.outMs).toBeLessThanOrEqual(plain.sampleMs)
+    // No wear either: a plain time out with its deaths.
+    expect(Number.isInteger(plain.homunculusSample?.c1?.deaths)).toBe(true)
   })
 
   it('a party with no homunculus has no homunculus exp in its rates (the record stays as before)', () => {

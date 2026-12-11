@@ -141,6 +141,14 @@ Homunculus deaths by rates (`background/measure.ts`):
   even when its owner is down or the party wiped (that does not kill it; only time out with its owner standing
   counts); it has a step bound; a sample that ran its whole `measureMaxSimMs` adds no wear. Numbers unchanged (Lif
   8.6%, first death 3.7 / 4.8 min, Amistr 2 / 1 down, -6.5%).
+- Cost check (2026-12-11): following a sturdy homunculus the whole 30 minutes at every measurement made an 8-hour
+  catch-up of one Knight + Amistr on pay_dun00 take 2,806 ms against 115 ms on main (one measurement 701 ms against
+  34 ms). Now a homunculus is followed only while the party's pooled evidence for it holds less than
+  `measureHomunculusLifeMs` of time out (normally once); later samples add their plain time out and deaths, no wear.
+  8 hours, one party: Amistr pay_dun00 687 ms (7 measurements; main 4, its Amistr died wrongly and levelled less),
+  Amistr prt_fild08 184 ms (main 150), Lif pay_dun00 64 ms (main 81), Lif prt_fild08 233 ms (main 178), no homunculus
+  79 ms (main 66). A 10-minute follow was tried: cheaper (249 ms), but about one Lif in ten outlived it with no death
+  in its evidence and never died by rates (pay_dun00 drift 42%), so 30 minutes stays.
 - The remaining pay_dun00 "drift" was test noise, not the sim. Measured over 300 seeds (1 h, Lif, rest below 70%):
   life 3.81 min blow by blow, 3.76 by rates; exp 892 / 799 (-10%). The standard error of a 30-seed mean drift is
   34% (blocks of 100 seeds gave +26%, -24%, -26%); the 25% check at 30 seeds passed or failed by the luck of the

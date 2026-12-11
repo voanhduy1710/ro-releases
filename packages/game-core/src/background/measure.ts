@@ -314,36 +314,48 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
   // The wear of each homunculus that is not followed is read here, at the sample's end, before the follow changes the
   // scratch state (review of the follow, 2026-12-11).
   const sampledToCap = onMapMs >= tuning.measureMaxSimMs
-  const followed = sampledToCap ? [] : party.members.filter((id) => outAtStart.has(id) && (homDeaths[id] ?? 0) === 0 && homOut(id))
+  // Followed only while the party's pooled evidence for it holds less than `measureHomunculusLifeMs` of time out
+  // (2026-12-11, cost): a sturdy homunculus is then followed once, not at every measurement (an Amistr on pay_dun00
+  // made an 8-hour catch-up 24 times slower). Later samples add their plain time out and deaths: they do not stop at
+  // a death, so they read its chance of dying without a bias.
+  const pooledOut = (id: CharacterId): number => party.background?.homunculusEvidence?.[id]?.outMs ?? 0
+  const followed = sampledToCap ? [] : party.members.filter((id) => outAtStart.has(id) && (homDeaths[id] ?? 0) === 0 && homOut(id) && pooledOut(id) < tuning.measureHomunculusLifeMs)
   const followedIds = new Set(followed)
   const wearAtEnd: Record<CharacterId, number> = {}
   for (const id of Object.keys(sampleOutMs)) {
     const after = draft.state.characters[id] ?? start[id]
     // No wear after a whole sample of `measureMaxSimMs` on the map either: its time out is long already.
-    if (after !== undefined && !followedIds.has(id) && !sampledToCap) wearAtEnd[id] = homunculusWear(after, partyRun.party.encounter)
+    // Nor when the pooled evidence holds enough time out already.
+    if (after !== undefined && !followedIds.has(id) && !sampledToCap && pooledOut(id) < tuning.measureHomunculusLifeMs) wearAtEnd[id] = homunculusWear(after, partyRun.party.encounter)
   }
   const homAlive = (id: CharacterId): boolean => draft.state.characters[id]?.homunculus?.alive === true
+  // Each is followed up to its first death only (the town may stand it up again while another is followed).
+  const homFollowed = new Set(followed)
   let followedMs = 0
   let followFrom = lastMs
   const followEndMs = followFrom + 4 * tuning.measureHomunculusLifeMs
   // The follow goes on while a followed homunculus is alive, its owner down or not: an owner's death or a wipe does
   // not kill its homunculus (it leaves the fight, and the town heals it), so it is followed on after the town; only
   // its time out on the map with its owner standing counts.
-  for (let guard = 0; guard < FOLLOW_MAX_STEPS && followed.some(homAlive) && followedMs < tuning.measureHomunculusLifeMs; guard++) {
+  for (let guard = 0; guard < FOLLOW_MAX_STEPS && homFollowed.size > 0 && followedMs < tuning.measureHomunculusLifeMs; guard++) {
     const now = partyRun.party
     const due = dueAtOf(now)
     const kind = now.activity.kind
     if (due === Infinity || due > followEndMs || (kind !== 'fighting' && kind !== 'resting' && kind !== 'travelling' && kind !== 'restocking')) break
     if (kind === 'fighting' || kind === 'resting') {
       const span = Math.min(due - followFrom, tuning.measureHomunculusLifeMs - followedMs)
-      for (const id of followed) if (homOut(id) && span > 0) homOutMs[id] = (homOutMs[id] ?? 0) + span
+      for (const id of homFollowed) if (homOut(id) && span > 0) homOutMs[id] = (homOutMs[id] ?? 0) + span
       followedMs += Math.max(0, span)
       if (followedMs >= tuning.measureHomunculusLifeMs) break
     }
     followFrom = due
-    const alive = followed.filter(homAlive)
+    const alive = [...homFollowed].filter(homAlive)
     doNext(run, partyRun)
-    for (const id of alive) if (!homAlive(id)) homDeaths[id] = (homDeaths[id] ?? 0) + 1
+    for (const id of alive) {
+      if (homAlive(id)) continue
+      homDeaths[id] = (homDeaths[id] ?? 0) + 1
+      homFollowed.delete(id)
+    }
     // A wipe sends the party to town as in the sample; it is never held.
     partyRun.party.wipeStreak = 0
   }

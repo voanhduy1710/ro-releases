@@ -442,7 +442,11 @@ export const tuning = {
   /**
    * Owner 2026-12-11 (offline = online): a homunculus still alive when a measurement's sample ends is followed on in
    * the same scratch run until it dies, or for at most this much more time out on the map (background/measure.ts), so
-   * that its chance of dying by rates rests on a whole life, not on its HP at the sample's last moment.
+   * that its chance of dying by rates rests on a whole life, not on its HP at the sample's last moment. Only while the
+   * party's pooled evidence for it holds less than this much time out, so a sturdy one is followed once (cost check of
+   * 2026-12-11: followed at every measurement, an Amistr on pay_dun00 made 8 hours of catch-up for one party take 2.8 s
+   * against 0.12 s on main; followed once, 0.69 s). Not shorter: at 10 minutes about one Lif in ten outlives the
+   * follow, has no death in its evidence and never dies by rates (pay_dun00 drift 42%).
    */
   measureHomunculusLifeMs: 1_800_000,
   /**
