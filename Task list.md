@@ -4,11 +4,11 @@
 
 - ✅ Rebase PR #2 onto main per PR #1 merge note; keep both sides in game-store.ts hunks — 6 hunks + replaceState: fellBackFrom/watchingNone and every `live: null` kept; step resets `live` when watchBack changes the watched party
 - ✅ Fix JobChangeCard.tsx for new Fight/Job UI; keep PR #1 Farm confirm — confirm text uses partyId/partyName; Farm button still goes through goHere
-- Rebase PR #3 onto new PR #2 head
-- Typecheck + full suite on each branch
-- Web build 360 px, silent, fresh profile: job change + party return, Welcome back catch-up progress
-- Push with PAT only (force-with-lease to own two branches), report; no merge
-- Never git worktree remove --force on a worktree with node_modules junctions
+- ✅ Rebase PR #3 onto new PR #2 head — clean, no conflicts
+- ✅ Typecheck + full suite on each branch — PR #2: 370 files, 3,822 passed / 40 skipped; PR #3: 371 files, 3,836 passed / 40 skipped; typecheck clean; one vitest worker RPC timeout each (load, no failing test)
+- ✅ Web build 360 px, silent, fresh profile: job change + party return, Welcome back catch-up progress — headless Chrome, muted, new profile, clock shifted; Novice→Swordman confirm renders ("rejoins Tester"), party back after the 1 h wait; Welcome back 3 h / 7 d / 30 d, progress 3 min → 6 d → 15 d → 27 d → done, never backwards. ⚠️ solo party only (no 2-member check); test Swordman (130 points unspent) wipes on prt_fild07 live and offline alike
+- ✅ Push with PAT only (force-with-lease to own two branches), report; no merge
+- ✅ Never git worktree remove --force on a worktree with node_modules junctions — no worktree removed
 
 ## 2026-12-11 — Resume after PC restart: rule-fixes follow-up (Claude worker, PR #2)
 
