@@ -21,7 +21,7 @@ export type NewCharacterInput = {
  */
 export function createCharacter(input: NewCharacterInput): Character {
   const skills: Character['skills'] = { [SKILL.NV_FIRSTAID]: 1 }
-  // Owner 2026-12-11: potion below 30% HP, First Aid below 60% HP (when known), sit below 50% HP, sit below 20% SP.
+  // Owner 2026-12-11: potion below 30% HP, First Aid below 60% HP (when known), sit below 70% HP, sit below 20% SP.
   const rules: SkillRule[] = [
     { id: 'r1', when: { kind: 'selfHpBelow', percent: tuning.startingPotion.hpPercent }, then: { kind: 'item', itemId: tuning.startingPotion.itemId } }
   ]

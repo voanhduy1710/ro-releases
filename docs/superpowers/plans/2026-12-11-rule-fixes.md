@@ -119,3 +119,40 @@ Files: `packages/game-core/src/tuning.ts`, `packages/game-core/src/character/cre
   old and new value and the reason, do not silently update without saying so.
 - Design doc 6.3: add `Owner 2026-12-11: new characters start with: Red Potion below 30% HP, First Aid below 60% HP,
   sit below 50% HP, sit below 20% SP (was sit below 90% HP). Existing characters keep their rules.`
+
+## Follow-up (2026-12-11, PR #2): homunculus drift fix and sit below 70% — PAUSED for a PC restart
+
+Asked by the coordinator: (a) fix the Knight + Lif drift instead of skipping its tests; (b) owner decision: new
+characters sit below 70% HP (not 50%).
+
+Done so far (this commit, work in progress):
+- Root cause found. Blow by blow the Lif lives the same under the old and the new rules (exp 955 vs 961, first death
+  4.7 vs 4.4 min, 30 seeds); the gap was on the by-rates side only. A measurement's sample is about 3 minutes long, so
+  the Lif's death was usually unseen and its chance of dying was read from its HP at the sample's last moment
+  (`homunculusWear`). Just after a heal that is nearly nothing, so some seeds' Lif lived 50 minutes by rates against a
+  few minutes blow by blow. The old-rules fixture passed only because its random streams happened to avoid such seeds.
+- Fix in `background/measure.ts`: a homunculus that was out from the start and is still alive when the sample ends is
+  followed on in the same scratch run until it dies, or for at most `tuning.measureHomunculusLifeMs` (30 min, new)
+  more time out on the map. Only its death evidence comes from that stretch; every other rate is the sample's.
+  `shape.ts` allows `homunculusSample.outMs` up to `sampleMs + measureHomunculusLifeMs`.
+- Effect, 100 seeds, pay_dun00, rest below 50%: exp by rates +42% over blow by blow without the fix, +19% with it.
+  At 70% the sample's observed Lif life (3.80 min) is close to blow by blow (3.28 min); the early deaths match
+  (34 of 100 in both).
+- `homunculus-exp.test.ts` restored to main's version: every check runs with the default rules, no `it.skip`.
+- `startingRestHpPercent` 50 → 70 (tuning, create.ts comment, design doc 6.3).
+
+State at the pause (NOT finished):
+- `pnpm typecheck` passes. Tests NOT green: `homunculus-exp.test.ts` pay_dun00 drift is 29.6% against the 25% limit
+  (first death 4.3 vs 6.1 min passes its 50% limit). The pinned tests for the 70% rule are not updated yet:
+  `engine/advance.test.ts` (Knife Novice: wipes / held / level), `engine/fresh-novice.test.ts` (deaths),
+  `character/create.test.ts`, the self-test and save-proof checksums (`SELF_TEST_EXPECTED`, `SAVE_PROOF_EXPECTED`).
+
+Next:
+1. Find the remaining by-rates surplus (about 15 to 20% on 100 seeds). Leads: pooled evidence from later samples
+   (each starts with the homunculus at full HP), the exponential death draw against the real (bimodal) life
+   spread, and noise (a perfect model still has about 24% standard error on a 30-seed mean of this exp). Consider
+   more seeds for the pay_dun00 check if the residual is noise; do not just widen the limit.
+2. Check other jobs with a homunculus (Alchemist line, other homunculus types) and mercenaries for the same gap
+   (mercenary death handling by rates: look for the same wear-at-sample-end pattern).
+3. Update the 70% pins and re-run the fresh Novice first-hour check (report wipes and level).
+4. Full `pnpm test`, update the PR #2 body and `Task list.md`, report worker_done to the coordinator.

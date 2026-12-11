@@ -102,8 +102,8 @@ export const tuning = {
    * ms. Long enough for every member's first turn, short enough that an opening buff is not cast again later.
    */
   ruleFightStartMs: 1_000,
-  /** Owner 2026-12-11: new characters rest (sit) below 50% HP. */
-  startingRestHpPercent: 50,
+  /** Owner 2026-12-11: new characters rest (sit) below 70% HP (first set to 50%, raised to 70% the same day). */
+  startingRestHpPercent: 70,
   /**
    * Owner 2026-12-11: new characters that have First Aid (NV_FIRSTAID, skill id 142, reference db/pre-re/skill_db.yml
    * Id 142) use it below 60% HP.
@@ -439,6 +439,12 @@ export const tuning = {
    * `measureMinKills` kills until it has emptied its bags this many times (each a whole cycle from a full bag).
    */
   measureRunOuts: 3,
+  /**
+   * Owner 2026-12-11 (offline = online): a homunculus still alive when a measurement's sample ends is followed on in
+   * the same scratch run until it dies, or for at most this much more time out on the map (background/measure.ts), so
+   * that its chance of dying by rates rests on a whole life, not on its HP at the sample's last moment.
+   */
+  measureHomunculusLifeMs: 1_800_000,
   /**
    * Builder's call (integration-s5 review fix of the rates' wipes): `measureRunOuts` for a party with no run-outs in
    * its wipe evidence yet (its first measurement in the background, or the first after a command threw its rates
