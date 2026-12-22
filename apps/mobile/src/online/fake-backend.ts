@@ -57,7 +57,7 @@ export function createFakeOnlineServer(options: { accounts?: Record<string, stri
     rates: { expRate: 100, dropRate: 100, updatedAt: '2026-11-20T00:00:00+00:00' },
     signUps: 'open',
     maxSaveBytes: 2_000_000,
-    maxSaves: 20,
+    maxSaves: 10,
     setRates(expRate, dropRate) {
       server.rates = { expRate, dropRate, updatedAt: new Date(server.nowMs).toISOString() }
     },

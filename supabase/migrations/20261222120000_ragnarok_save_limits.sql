@@ -1,18 +1,27 @@
--- 2026-12-22: limits on the online saves, so that they cannot fill the database shared with the CV site.
+-- 2026-12-22: limits on the room that stored online saves take in the database shared with the CV site.
+--
+-- They bound the saves at rest. They do NOT stop one account that uploads again and again on purpose: every upload
+-- leaves the replaced text behind on disk until the database cleans it up, and nothing here limits how often an
+-- account uploads.
 --
 --   * Size: a save is at most 2,000,000 BYTES (`octet_length`; the first version counted 8,000,000 characters). The
 --     same limit stands in `ragnarok_upload_save` (error `save_too_large`) and in a check on both tables.
---   * Number: at most `private.ragnarok_save_limits.max_saves` online saves (20). Checked only when an account uploads
+--   * Number: at most `private.ragnarok_save_limits.max_saves` online saves (10). Checked only when an account uploads
 --     for the first time (error `too_many_saves`); an account that has an online save is never refused by it.
 --     THE ONE PLACE TO CHANGE IT: `update private.ragnarok_save_limits set max_saves = <number>;` (docs/online-save.md).
 --
--- 20 saves x (1 + 10 old copies) x 2,000,000 bytes = 440,000,000 bytes of save text at the very most (the database
--- needs up to about 15% more on disk; the free plan has 500 MB). The 10 old copies are kept as before.
+-- 10 saves x (1 + 10 old copies) x 2,000,000 bytes = 220,000,000 bytes of save text. Measured on a local Postgres 17,
+-- 10 completely full accounts took 237 MB on disk after a cleanup and 445 MB right after filling them; the free plan
+-- has 500 MB. Old copies left by a save that was deleted by hand come on top. The 10 old copies are kept as before.
 --
 -- Everything is in one transaction. If a stored save or old copy is over the limit it stops with a message and
--- changes nothing. Rights, row locks and `search_path` settings of the existing objects stay as they were.
+-- changes nothing. To undo it: supabase/undo/20261222120000_ragnarok_save_limits.sql. Rights, row locks and `search_path` settings of the existing objects stay as they were.
 
 begin;
+
+-- Players' requests queue up behind the locks below while those wait for a slow reader. After 5 s it gives up instead:
+-- a timeout changes nothing, and the migration can simply be run again.
+set local lock_timeout = '5s';
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- Stop before any change when something stored is over the limit
@@ -77,7 +86,7 @@ comment on table private.ragnarok_save_limits is
 alter table private.ragnarok_save_limits enable row level security;
 revoke all on table private.ragnarok_save_limits from public, anon, authenticated;
 
-insert into private.ragnarok_save_limits (id, max_saves) values (1, 20);
+insert into private.ragnarok_save_limits (id, max_saves) values (1, 10);
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- The upload function: the first version (20261123200952) with the size in bytes and the check on a first upload.

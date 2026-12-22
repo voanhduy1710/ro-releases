@@ -102,7 +102,7 @@ describe('More → Online save', () => {
     })
     expect(screen.getByTestId('online-paused').textContent).toContain('no room for another player')
     expect(screen.getByTestId('online-note').textContent).toContain('no room for another player')
-    server.maxSaves = 20
+    server.maxSaves = 10
     await act(async () => {
       fireEvent.click(screen.getByTestId('online-save'))
     })

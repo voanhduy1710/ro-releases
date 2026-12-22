@@ -93,17 +93,22 @@ database and the sign-in service with it, so:
 
 ## Limits
 
-Set by `supabase/migrations/20261222120000_ragnarok_save_limits.sql`, so that online saves cannot fill the database the CV
-site shares (free plan: 500 MB, after that it only allows reading):
+Set by `supabase/migrations/20261222120000_ragnarok_save_limits.sql`, to bound the room that stored saves take in the
+database the CV site shares (free plan: 500 MB, after that it only allows reading):
 
 - **One save is at most 2,000,000 bytes.** A made-up save with 50,000 pieces of gear is about 613,000 bytes.
-- **At most 20 online saves.** Checked only when an account uploads for the first time. A player who already has an
+- **At most 10 online saves.** Checked only when an account uploads for the first time. A player who already has an
   online save is never refused by it, not even when the number is lowered below the saves there are.
 - **10 old copies** of each save are kept, as before.
 
-Together that is at most 20 × 11 × 2,000,000 = 440,000,000 bytes of saves. The database needs somewhat more room on
-disk: in a test on a local Postgres 17 it took 14% more (about 500 MB for 20 accounts that are all completely full).
-Real saves are far smaller.
+Together that is 10 × 11 × 2,000,000 = 220,000,000 bytes of saves. Measured on a local Postgres 17, 10 completely full
+accounts took 237 MB on disk after a cleanup, and 445 MB right after filling them, before it. Real saves are far
+smaller. Deleting only a save (not the account) frees its place but leaves up to 10 old copies, which the number of
+online saves does not count, so they come on top.
+
+**What the limits do not do:** they do not stop one account that uploads again and again on purpose. Every upload
+leaves the text it replaced behind on disk until the database cleans it up, and nothing limits how often an account
+may upload.
 
 **Look first** (*SQL editor*; it only reads, and gives two numbers and no player data): the largest save in bytes,
 old copies included, and the number of online saves.
@@ -117,16 +122,28 @@ select
 ```
 
 Run it before the migration is applied: over 2,000,000, the migration stops with a message and changes nothing. If
-there are already 20 saves or more, new players are refused at once until the number is raised.
+there are already 10 saves or more, new players are refused at once until the number is raised.
 
 **Change the number of online saves** (*SQL editor*; it counts from the next first upload on):
 
 ```sql
-update private.ragnarok_save_limits set max_saves = 30 where id = 1;
+update private.ragnarok_save_limits set max_saves = 15 where id = 1;
 ```
 
 That row is the only place. `0` closes online save to new players. Removing an account (*Authentication → Users*)
 removes its save and old copies and frees its place.
+
+**Release order: the app first, the database second.** The new app works with the old database. An app from before
+the limits does not know the two new refusals: it shows "the server refused (HTTP 400: too_many_saves)", does not
+pause, and sends the whole save again every 20 minutes and each time it is hidden. No game is lost by it.
+
+**If the migration stops with "lock timeout"**, something was reading the saves for more than 5 seconds. Nothing was
+changed; run it again.
+
+**Undo** (*SQL editor*): run the whole of `supabase/undo/20261222120000_ragnarok_save_limits.sql`. It puts back the first
+version of the upload function and its limit of 8,000,000 characters, and removes the number of online saves; no save
+is touched. The migration stays in the shared migration history, so `supabase db push` will not apply it a second
+time: to have the limits back, copy it to a new migration file with a later date.
 
 ## A paused project
 
