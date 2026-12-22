@@ -123,7 +123,7 @@ describe('generated input mirror', () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), 'ro-art-folders-'))
     try {
       const from = path.join(dir, 'from'), to = path.join(dir, 'to')
-      const folders = ['monsters', 'items', 'players', 'ui', 'backgrounds', 'tables', 'music']
+      const folders = ['monsters', 'items', 'players', 'ui', 'backgrounds', 'tables', 'music', 'minimaps', 'sounds']
       for (const folder of folders) { mkdirSync(path.join(from, folder), { recursive: true }); writeFileSync(path.join(from, folder, 'f'), folder) }
       writeFileSync(path.join(from, 'manifest.json'), '{}')
       syncTree(from, to, gameArtMirrorOptions({}))

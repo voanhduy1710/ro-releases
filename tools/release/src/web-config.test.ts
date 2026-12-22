@@ -9,8 +9,8 @@ describe('embedded production Expo configuration', () => {
   it('rejects a stale cached version before desktop packaging', () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), 'ro-web-config-'))
     try {
-      writeFileSync(path.join(dir, 'index.html'), '<script src="/bundle.js"></script>')
-      writeFileSync(path.join(dir, 'canvaskit.wasm'), '')
+      writeFileSync(path.join(dir, 'index.html'), '<html><script src="/bundle.js"></script></html>')
+      writeFileSync(path.join(dir, 'canvaskit.wasm'), Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]))
       const bundle = version => `const constants={get manifest(){return${JSON.stringify(JSON.stringify({ version }))}}};`
       writeFileSync(path.join(dir, 'bundle.js'), bundle('0.2.1'))
       expect(checkWebExport(dir, '0.2.1')).toEqual([])

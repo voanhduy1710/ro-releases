@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 vi.mock('../../data/asset-index.ts', () => ({ assetIndex: { mapDisplayName: (map: string) => map === 'new_1-3' ? 'Training Ground 1' : map, minimap: (map: string) => map === 'field' ? { uri: 'https://assets.invalid/map.png' } : null } }))
-import { Minimap } from './Minimap.tsx'
+import { Minimap, MinimapPicture } from './Minimap.tsx'
 afterEach(cleanup)
 
 it('shows extracted art, toggles off and on, and updates to the arrival map', () => {
@@ -15,6 +15,15 @@ it('shows extracted art, toggles off and on, and updates to the arrival map', ()
   view.rerender(<Minimap map="unknown" />)
   expect(screen.getByText('unknown')).toBeTruthy()
   expect(screen.getByTestId('fight-minimap').innerHTML).not.toContain('map.png')
+})
+
+it('draws the same box with a road and the party dot for a map without a picture', () => {
+  render(<><MinimapPicture map="field" party testID="with" /><MinimapPicture map="unknown" party testID="without" /></>)
+  const [box, empty] = [screen.getByTestId('with'), screen.getByTestId('without')]
+  expect(empty.querySelector('img')).toBeNull()
+  expect(empty.children.length).toBe(box.children.length)
+  expect(empty.querySelector('[aria-label="Party"]')).toBeTruthy()
+  for (const side of ['width', 'height'] as const) expect(getComputedStyle(empty)[side]).toBe(getComputedStyle(box)[side])
 })
 
 it('labels the minimap with the place name, never the map code', () => {
