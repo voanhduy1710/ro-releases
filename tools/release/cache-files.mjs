@@ -44,8 +44,8 @@ export function gameArtMirrorOptions(manifest) {
     }
   }
   return {
-    // Every folder copy-game-assets reads. A missing one is skipped silently by the copier (music tracks are optional).
-    rootNames: ['manifest.json', 'monsters', 'items', 'players', 'ui', 'palettes', 'backgrounds', 'tables', 'music'],
+    // Every folder copy-game-assets reads. A missing one is skipped silently by the copier (music, minimaps and sounds are optional).
+    rootNames: ['manifest.json', 'monsters', 'items', 'players', 'ui', 'palettes', 'backgrounds', 'tables', 'music', 'minimaps', 'sounds'],
     include: (file, directory) => file !== 'palettes' && !file.startsWith('palettes/') || (directory ? ancestors.has(keyFor(file)) : palettes.has(keyFor(file)))
   }
 }
