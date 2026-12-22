@@ -22,6 +22,8 @@ without network, without a project, or signed out, everything runs on the device
   upload. Not an error. The app tries once more by itself after the wait; if it is closed before that, the newer
   game is safe on the device and goes up at the next start. Replacing another device's fresh save is never tried again
   by itself: the player presses again.
+  Changing device within that minute: what was played after the last upload is still only on the first device, so
+  playing on from the online save on the second one gives a conflict when the first is opened again.
 - Each account sees only its own save (row-level security on `auth.uid()`).
 
 More → Rates shows the exp and drop rate **read-only**: the owner sets them for every player in the database
@@ -90,7 +92,7 @@ database and the sign-in service with it, so:
   line of `secrets/supabase-service-role.txt` (git-ignored), run `$env:ONLINE_TEST='1'; npx vitest run
   tools/online-test` (it creates three throw-away users, checks `ragnarok_saves`, `ragnarok_save_history`,
   `ragnarok_game_settings`, then deletes them; it also re-saves the rates row with the same numbers, which moves
-  `updated_at`), then delete the key file. Without `ONLINE_TEST=1` it is always skipped.
+  `updated_at`; it needs 2 free places for online saves, so with 9 or more real saves it fails with `too_many_saves`), then delete the key file. Without `ONLINE_TEST=1` it is always skipped.
 - **Security Advisor** (*Advisors*): no warning about the `ragnarok_` objects should appear.
 - **Password reset** has no screen in the app: *Authentication → Users*.
 - Still to do by hand: the phone ↔ exe round trip on real devices with a release build.
@@ -120,7 +122,9 @@ pause for 60 uploads, and the cleanup sped up in step, the database of one accou
 
 **Calculated, not measured:** at most 1,440 uploads a day per account, each writing about 4 MB (the save and the old
 copy): about 5.8 GB written a day by one account, 58 GB by 10. The cleanup makes that room usable again, so the
-database should stay near the size above (roughly 350 MB for 10 such accounts). If the cleanup did not run or was
+database should stay near the size above (roughly 350 MB for 10 such accounts). Measured for 9 minutes only, with 10
+completely full accounts that kept uploading: 447 MB right after filling, then 263 MB, then 306 to 367 MB, highest at the
+end. With the CV site's own data on top, that deliberate case leaves little room under 500 MB. If the cleanup did not run or was
 held up (a query left open for hours), one account could still pass 500 MB in about 2 hours, 10 accounts in about 12 minutes.
 
 **What the limits do not stop:** somebody using several accounts at once (at most as many as there are online saves),
