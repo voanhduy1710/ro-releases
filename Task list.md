@@ -1,5 +1,15 @@
 # Task list
 
+## 2026-12-23 — One upload a minute per account (Claude worker, branch online-save-limits)
+
+- ✅ Database: an overwrite within 60 s of the last accepted upload is refused (`upload_too_soon`), the seconds beside the cap; first upload never waits, a refused try writes nothing, conflict and older format win; undo script updated — 97 checks on a local Postgres 17
+- ✅ Other ways to write the rows as a signed-in player: none found that gets around the pause (all direct writes and deletes refused)
+- ✅ App: not a failure and no pause; one more try after the wait, else at the next start; plain message for Save online; each flow tested
+- ✅ Docs: the pause, how to change it, what it does not stop, what the published app shows
+- ✅ Flood with the pause: 1 account 65 s = 2 uploads, +6 MB; 10 accounts = 20 uploads, +63 MB
+- ✅ Seen in the running app (fake backend, headless Chrome) at 320 and 412 px, with the automatic second try
+- ✅ Checks: typecheck, desktop build, full suite 371 files, 3,857 passed / 40 skipped, 0 failed; one of 4 parts ended with the known Vitest `onTaskUpdate` timeout only. ⚠️ live project, tools/online-test (changed, not run) and Supabase CLI not tried; web export not tried (known EMFILE)
+
 ## 2026-12-22 — Online save limits, corrections after the review (Claude worker, branch online-save-limits)
 
 - ✅ M1: migration comment and docs say what the limits do (bound stored saves) and do not do (stop one account uploading again and again on purpose); no rate limit built, owner is being asked
