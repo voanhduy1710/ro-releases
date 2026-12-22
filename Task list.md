@@ -1,5 +1,41 @@
 # Task list
 
+## 2026-12-23 — Upload pause, corrections after the review (Claude worker, branch online-save-limits)
+
+- ✅ M1: after a Replace whose reply was lost, a second press within the minute no longer leaves automatic online save off; the same fault fixed after a "too large" and a "no room" pause; a pause that is still true stays
+- ✅ L1: a start try refused as too soon sets one more timer from the time the server names; two requests at most
+- ✅ L3: tests for the unguarded checks, each seen failing without its check. ⚠️ the third check (no retry while paused) was part of the M1 fault and is gone; its case has a test
+- ✅ L2, L4: docs on changing device within the minute and on the 2 free places; measured size of 10 full accounts (9 minutes)
+- ✅ Checks: typecheck, online, save, More screens and desktop tests 476 passed / 4 skipped (need the live project). ⚠️ full suite not repeated (only `online/` changed), not looked at in the running app
+
+## 2026-12-23 — One upload a minute per account (Claude worker, branch online-save-limits)
+
+- ✅ Database: an overwrite within 60 s of the last accepted upload is refused (`upload_too_soon`), the seconds beside the cap; first upload never waits, a refused try writes nothing, conflict and older format win; undo script updated — 97 checks on a local Postgres 17
+- ✅ Other ways to write the rows as a signed-in player: none found that gets around the pause (all direct writes and deletes refused)
+- ✅ App: not a failure and no pause; one more try after the wait, else at the next start; plain message for Save online; each flow tested
+- ✅ Docs: the pause, how to change it, what it does not stop, what the published app shows
+- ✅ Flood with the pause: 1 account 65 s = 2 uploads, +6 MB; 10 accounts = 20 uploads, +63 MB
+- ✅ Seen in the running app (fake backend, headless Chrome) at 320 and 412 px, with the automatic second try
+- ✅ Checks: typecheck, desktop build, full suite 371 files, 3,857 passed / 40 skipped, 0 failed; one of 4 parts ended with the known Vitest `onTaskUpdate` timeout only. ⚠️ live project, tools/online-test (changed, not run) and Supabase CLI not tried; web export not tried (known EMFILE)
+
+## 2026-12-22 — Online save limits, corrections after the review (Claude worker, branch online-save-limits)
+
+- ✅ M1: migration comment and docs say what the limits do (bound stored saves) and do not do (stop one account uploading again and again on purpose); no rate limit built, owner is being asked
+- ✅ M2: at most 10 online saves instead of 20, in migration, docs and tests, with the measured sizes
+- ✅ L1: docs give the release order (app first, database second) and the undo (`supabase/undo/`)
+- ✅ L2: `lock_timeout` of 5 s in the migration
+- ✅ L4: docs say that old copies stay when only a save is deleted; "at the very most" corrected
+- ✅ Checks: migration, undo and migration again on a local Postgres 17 (60 checks), typecheck, online and More screen tests 117 passed / 4 skipped (need the live project). ⚠️ full suite not repeated; live project and Supabase CLI not tried
+
+## 2026-12-22 — Online save limits, stage 1 safety (Claude worker, branch online-save-limits)
+
+- ✅ App, N1: check that the game loads again before every upload (automatic, manual, overwrite); if not, send nothing, keep the online save, pause automatic upload, say why; failing test first
+- ✅ App, N5: own message for "too large" and "no room for another online save", pause automatic upload, manual try stays possible
+- ✅ Database, one new migration: 2,000,000 bytes (octet_length) in table check and function; at most 20 online saves, first uploads only; stops and changes nothing if a stored save or old copy is over; 10 old copies, rights, locks, search_path unchanged — run on a throwaway local Postgres 17 (42 checks), not on the live project. (20 became 10 after the review, above)
+- ✅ docs/online-save.md: limits, how to change the number, read-only size query, warning about `supabase config push`
+- ✅ Checks: typecheck, full suite in 3 parts, desktop typecheck and build — 371 files, 3,844 passed / 40 skipped, 0 failed. ⚠️ not seen in a running app; web export not tried (known EMFILE); tools/online-test (live project) not run
+- ✅ Push the branch only; no pull request, no merge
+
 ## 2026-12-11 — Rebase rule-fixes (PR #2) and mercenary-rates (PR #3) onto main after UX PR #1 (Claude worker)
 
 - ✅ Rebase PR #2 onto main per PR #1 merge note; keep both sides in game-store.ts hunks — 6 hunks + replaceState: fellBackFrom/watchingNone and every `live: null` kept; step resets `live` when watchBack changes the watched party

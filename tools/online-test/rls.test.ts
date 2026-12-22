@@ -5,7 +5,8 @@
  *   - `secrets/supabase-service-role.txt` (the service role key; git-ignored, never committed), and
  *   - a project URL and publishable key: `extra.supabaseUrl` / `extra.supabaseAnonKey` in apps/mobile/app.json
  *     (or the environment variables SUPABASE_URL / SUPABASE_ANON_KEY).
- * It creates throw-away users with the service key and deletes them at the end.
+ * It creates throw-away users with the service key and deletes them at the end. Two of them upload a save, so there
+ * must be room for two more online saves (`private.ragnarok_save_limits`, docs/online-save.md).
  *
  * Run: `ONLINE_TEST=1 npx vitest run tools/online-test`.
  */
@@ -78,6 +79,15 @@ describe.skipIf(config === null)('online save access rules (real project)', () =
         p_expected_revision: expected
       }
     })
+  /**
+   * Makes a save an hour old (service role), so that the next upload is not `upload_too_soon`. The history trigger
+   * keeps a copy of this change too.
+   */
+  const age = async (userId: string): Promise<void> => {
+    const body = { updated_at: new Date(Date.now() - 3_600_000).toISOString() }
+    const done = await call(`/rest/v1/ragnarok_saves?user_id=eq.${userId}`, { method: 'PATCH', key: config!.serviceKey, body })
+    expect(done.status, JSON.stringify(done.body)).toBeLessThan(300)
+  }
   const getSave = (token?: string) => call('/rest/v1/rpc/ragnarok_get_save', { key: config!.anonKey, ...(token !== undefined && { token }), body: {} })
 
   beforeAll(async () => {
@@ -143,11 +153,18 @@ describe.skipIf(config === null)('online save access rules (real project)', () =
     expect([401, 403]).toContain(anonGet.status)
     expect(fieldOf(anonGet, 'code')).toBe('42501')
 
-    // A uploads with expected r1 → a newer revision, and ragnarok_save_history has 1 row.
+    // At once again: too soon, with the seconds left, and nothing written.
+    const soon = await upload(a.token, r1)
+    expect(message(soon)).toBe('upload_too_soon')
+    expect(Number(fieldOf(soon, 'details'))).toBeGreaterThan(0)
+    expect((await call(`/rest/v1/ragnarok_save_history?select=id`, { method: 'GET', key: config!.anonKey, token: a.token })).body).toEqual([])
+
+    // A uploads with expected r1 → a newer revision, and ragnarok_save_history has 2 rows (the ageing and the upload).
+    await age(a.id)
     const r2 = Number((await upload(a.token, r1)).body)
     expect(r2).toBeGreaterThan(r1)
     const history = await call(`/rest/v1/ragnarok_save_history?select=id`, { method: 'GET', key: config!.anonKey, token: a.token })
-    expect((history.body as unknown[]).length).toBe(1)
+    expect((history.body as unknown[]).length).toBe(2)
     const bHistory = await call(`/rest/v1/ragnarok_save_history?select=id`, { method: 'GET', key: config!.anonKey, token: b.token })
     expect(bHistory.body).toEqual([])
 
@@ -160,6 +177,7 @@ describe.skipIf(config === null)('online save access rules (real project)', () =
     // 12 uploads leave 10 history rows.
     let revision = r2
     for (let i = 0; i < 12; i++) {
+      await age(a.id)
       const next = await upload(a.token, revision)
       expect(next.status, JSON.stringify(next.body)).toBe(200)
       revision = Number(next.body)
@@ -167,9 +185,10 @@ describe.skipIf(config === null)('online save access rules (real project)', () =
     const kept = await call(`/rest/v1/ragnarok_save_history?select=id`, { method: 'GET', key: config!.anonKey, token: a.token })
     expect((kept.body as unknown[]).length).toBe(10)
 
-    // A save just over 8,000,000 characters is refused by name, and the stored save is unchanged.
-    const huge = await upload(a.token, revision, { save: 'x'.repeat(8_000_001) })
-    expect(message(huge)).toBe('save_too_large')
+    // A save just over 2,000,000 bytes is refused by name, counted in bytes and not characters, and the stored save is unchanged.
+    for (const save of ['x'.repeat(2_000_001), 'é'.repeat(1_000_001)]) {
+      expect(message(await upload(a.token, revision, { save }))).toBe('save_too_large')
+    }
     const last = await getSave(a.token)
     expect(Number((last.body as Record<string, unknown>[])[0]!.revision)).toBe(revision)
   }, 180_000)
@@ -211,6 +230,7 @@ describe.skipIf(config === null)('online save access rules (real project)', () =
 
   it('two uploads with the same expected revision at once: one wins, the other is a conflict, never a 500', async () => {
     const a = users[0]!
+    await age(a.id)
     const current = Number(((await getSave(a.token)).body as Record<string, unknown>[])[0]!.revision)
     const both = await Promise.all([upload(a.token, current), upload(a.token, current)])
     expect(both.filter((answer) => answer.status === 200).length).toBe(1)

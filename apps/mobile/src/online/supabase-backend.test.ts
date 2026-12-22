@@ -211,8 +211,23 @@ describe('Supabase adapter: status codes → error kinds', () => {
   it('the database refusals conflict and older_format come through by name', async () => {
     expect(await kindOf({ status: 400, body: { code: 'P0001', message: 'conflict', details: null, hint: null } }, 'upload')).toBe('conflict')
     expect(await kindOf({ status: 400, body: { code: 'P0001', message: 'older_format', details: null, hint: null } }, 'upload')).toBe('older_format')
-    expect(await kindOf({ status: 400, body: { code: 'P0001', message: 'save_too_large' } }, 'upload')).toBe('other')
     expect(await kindOf({ status: 500, body: 'oops' }, 'upload')).toBe('other')
+  })
+
+  it('the database limits come through by name, and so does a request too big for the server in front of it', async () => {
+    expect(await kindOf({ status: 400, body: { code: 'P0001', message: 'save_too_large', details: null, hint: null } }, 'upload')).toBe('save_too_large')
+    expect(await kindOf({ status: 413, body: '<html>Request Entity Too Large</html>' }, 'upload')).toBe('save_too_large')
+    expect(await kindOf({ status: 400, body: { code: 'P0001', message: 'too_many_saves', details: null, hint: null } }, 'upload')).toBe('too_many_saves')
+  })
+
+  it('too soon after the last upload comes through by name with the wait the database gives; without one, a minute', async () => {
+    const refusal = async (details: unknown) => {
+      const { api } = backend([{ status: 400, body: { code: 'P0001', message: 'upload_too_soon', details, hint: null } }])
+      const result = await api.uploadSave(params, 1)
+      return result.ok ? null : result.error
+    }
+    expect(await refusal('37')).toMatchObject({ kind: 'upload_too_soon', retryAfterMs: 37_000 })
+    for (const odd of [null, '', 'soon', '-5']) expect(await refusal(odd)).toMatchObject({ kind: 'upload_too_soon', retryAfterMs: 60_000 })
   })
 
   it('an answer that is not a row is other, never a crash', async () => {

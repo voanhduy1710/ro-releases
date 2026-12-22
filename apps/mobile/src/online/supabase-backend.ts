@@ -1,4 +1,5 @@
 import type { GetSaveResult, OnlineBackend, OnlineError, OnlineResult, RemoteSave, SessionInfo, UploadParams } from './backend.ts'
+import { UPLOAD_PAUSE_MS } from './online-messages.ts'
 import type { SaveSummary } from './save-summary.ts'
 import type { SessionStore } from './session-store.ts'
 
@@ -238,6 +239,14 @@ export function createSupabaseBackend(deps: SupabaseBackendDeps): OnlineBackend 
     const message = textField(answer.value.body, 'message')
     if (message === 'conflict') return err('conflict', 'the online save has changed')
     if (message === 'older_format') return err('older_format', 'the online save is in a newer format')
+    // 413: refused for its size before it reached the database.
+    if (message === 'save_too_large' || status === 413) return err('save_too_large', describe(answer.value))
+    if (message === 'too_many_saves') return err('too_many_saves', describe(answer.value))
+    if (message === 'upload_too_soon') {
+      // The detail is the whole seconds left to wait.
+      const seconds = num(field(answer.value.body, 'details'))
+      return { ok: false, error: { kind: 'upload_too_soon', message: describe(answer.value), retryAfterMs: seconds !== null && seconds > 0 ? seconds * 1000 : UPLOAD_PAUSE_MS } }
+    }
     if (message === 'not_signed_in') {
       await keep(null)
       return err('expired', 'not signed in')

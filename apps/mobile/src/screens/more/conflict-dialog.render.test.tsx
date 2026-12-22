@@ -57,6 +57,8 @@ async function twoDevices(): Promise<{ online: OnlineSave; server: ReturnType<ty
     },
     getState: () => state,
     heldBy: () => null,
+    setTimer: () => 0,
+    clearTimer: () => {},
     catchUp: () => {},
     appSaveVersion: CURRENT_SAVE_VERSION,
     appVersion: '1.0.0',
