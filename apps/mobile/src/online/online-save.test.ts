@@ -76,6 +76,7 @@ async function device(server: FakeOnlineServer, name: string, options: { appSave
     store,
     local,
     online,
+    backend,
     caughtUp,
     state: () => store.getState().state,
     /** Plays some game time: the device's game changes. */
@@ -937,5 +938,193 @@ describe('the pause between two uploads of one account', () => {
     await two.a.online.autoUpload()
     expect(await two.a.online.downloadNow()).toMatchObject({ kind: 'loaded' })
     expect(two.a.timers()).toEqual([])
+  })
+
+  /** Automatic upload is on and nothing on screen says otherwise; the newer game goes up in the waiting try. */
+  async function expectGoesOn(server: FakeOnlineServer, a: Awaited<ReturnType<typeof device>>, email = EMAIL) {
+    expect(a.status()).toMatchObject({ autoPaused: null, conflict: null })
+    expect(a.status().statusLine).toMatch(/^Saved online at/)
+    expect(onlineState(a.status()).kind).toBe('synced')
+    expect(a.timers().length).toBe(1)
+    server.nowMs += MINUTE
+    a.play()
+    await a.fireTimer()
+    expect(server.rows.get(email)!.save).toBe(serializeSave(a.state()))
+  }
+
+  for (const again of ['Replace', 'Save online'] as const) {
+    it(`a Replace that arrived but whose reply was lost, then ${again} within the minute: no false banner, automatic upload goes on (M1)`, async () => {
+      const server = serverAt(3)
+      const a = await device(server, 'phone')
+      await a.setBase(3)
+      server.put(EMAIL, { save: server.rows.get(EMAIL)!.save, saveVersion: CURRENT_SAVE_VERSION, revision: 4, updatedAtMs: server.nowMs - 2 * MINUTE })
+      server.minMsBetweenUploads = MINUTE
+      a.play()
+      await a.online.autoUpload()
+      expect(a.status().autoPaused).toMatch(/changed on exe/)
+      server.dropNextResponse()
+      expect(await a.online.uploadNow({ overwriteRevision: 4 })).toMatchObject({ kind: 'failed' })
+      expect(a.status().statusLine).toMatch(/failed: no network$/)
+      server.nowMs += 5_000
+      a.play()
+      expect(await a.online.uploadNow(again === 'Replace' ? { overwriteRevision: 4 } : undefined)).toMatchObject({ kind: 'tooSoon' })
+      await expectGoesOn(server, a)
+    })
+  }
+
+  it('the upload that arrived is known as its own, but the next request gets no network: the banner about the other device is gone', async () => {
+    const server = serverAt(4, { updatedAtMs: createFakeOnlineServer().nowMs - 2 * MINUTE })
+    const a = await device(server, 'phone')
+    await a.online.autoUpload()
+    expect(a.status().autoPaused).toMatch(/changed on exe/)
+    server.dropNextResponse()
+    await a.online.uploadNow({ overwriteRevision: 4 })
+    a.play()
+    const { uploadSave } = a.backend
+    let sent = 0
+    a.backend.uploadSave = (...args) => {
+      if (++sent === 2) server.failNext('offline')
+      return uploadSave(...args)
+    }
+    expect(await a.online.uploadNow()).toMatchObject({ kind: 'failed' })
+    expect(sent).toBe(2)
+    expect(a.status()).toMatchObject({ autoPaused: null, conflict: null })
+    expect(a.status().statusLine).toMatch(/failed: no network$/)
+  })
+
+  it('paused as too large, then small enough, but the reply is lost: Save online again within the minute ends the pause', async () => {
+    const server = serverAt(3)
+    const a = await device(server, 'phone')
+    await a.setBase(3)
+    server.minMsBetweenUploads = MINUTE
+    a.play()
+    server.maxSaveBytes = 10
+    await a.online.autoUpload()
+    expect(a.status().autoPaused).toMatch(/too large/)
+    server.maxSaveBytes = 2_000_000
+    server.dropNextResponse()
+    await a.online.uploadNow()
+    server.nowMs += 5_000
+    a.play()
+    expect(await a.online.uploadNow()).toMatchObject({ kind: 'tooSoon' })
+    await expectGoesOn(server, a)
+  })
+
+  it('a first upload that had no place, then got one but lost its reply: Save online again within the minute ends the pause', async () => {
+    const server = serverAt(3)
+    server.minMsBetweenUploads = MINUTE
+    server.maxSaves = 1
+    const a = await device(server, 'phone', { signedIn: false })
+    await a.online.signUp('new@example.com', 'secret1')
+    expect(a.status().autoPaused).toMatch(/no room/)
+    server.maxSaves = 2
+    server.dropNextResponse()
+    await a.online.uploadNow()
+    server.nowMs += 5_000
+    a.play()
+    expect(await a.online.uploadNow()).toMatchObject({ kind: 'tooSoon' })
+    await expectGoesOn(server, a, 'new@example.com')
+  })
+
+  it('a pause whose cause is gone ends with "too soon" too: the server looked at the size and the revision before the time', async () => {
+    const { server, a } = await justUploaded()
+    server.maxSaveBytes = 10
+    await a.online.uploadNow()
+    expect(a.status().autoPaused).toMatch(/too large/)
+    server.maxSaveBytes = 2_000_000
+    expect(await a.online.uploadNow()).toMatchObject({ kind: 'tooSoon' })
+    await expectGoesOn(server, a)
+  })
+
+  it('a lost reply never ends a pause that is still true: damaged, too large, or another device since', async () => {
+    const lost = async () => {
+      const server = serverAt(3)
+      const a = await device(server, 'phone')
+      await a.setBase(3)
+      server.minMsBetweenUploads = MINUTE
+      a.play()
+      server.dropNextResponse()
+      await a.online.uploadNow()
+      a.play()
+      return { server, a }
+    }
+    const damaged = await lost()
+    const state = damaged.a.state()
+    damaged.a.store.getState().replaceState({ ...state, account: { ...state.account, zeny: Number.NaN } })
+    await damaged.a.online.uploadNow()
+    await damaged.a.online.uploadNow()
+    expect(damaged.a.status().autoPaused).toMatch(/would not load again/)
+
+    const large = await lost()
+    large.server.maxSaveBytes = 10
+    await large.a.online.uploadNow()
+    await large.a.online.uploadNow()
+    expect(large.a.status().autoPaused).toMatch(/too large/)
+
+    const other = await lost()
+    other.server.put(EMAIL, { save: serverAt(1).rows.get(EMAIL)!.save, saveVersion: CURRENT_SAVE_VERSION, revision: 9, updatedAtMs: other.server.nowMs })
+    await other.a.online.autoUpload()
+    expect(await other.a.online.uploadNow()).toMatchObject({ kind: 'confirmOverwrite' })
+    expect(await other.a.online.uploadNow({ overwriteRevision: 9 })).toMatchObject({ kind: 'tooSoon' })
+    expect(other.a.status().autoPaused).toMatch(/changed on exe/)
+    expect(other.a.status().conflict).not.toBeNull()
+    for (const { a } of [damaged, large, other]) expect(a.timers()).toEqual([])
+  })
+
+  it('a pause longer than the app expects: the try after a start is refused once and comes again when the server said', async () => {
+    const { server, a } = await justUploaded()
+    server.minMsBetweenUploads = 5 * MINUTE
+    await a.online.autoUpload()
+    const reopened = await device(server, 'phone', { fake: a.fake })
+    // The app guesses a minute: 10 s are over.
+    expect(reopened.timers()).toEqual([51_000])
+    server.nowMs += 51_000
+    const sent = uploads(server)
+    await reopened.fireTimer()
+    expect(uploads(server)).toBe(sent + 1)
+    // 61 s are over: 239 s are left, and a second.
+    expect(reopened.timers()).toEqual([240_000])
+    server.nowMs += 240_000
+    await reopened.fireTimer()
+    expect(reopened.base()).toBe(5)
+    expect(uploads(server)).toBe(sent + 2)
+  })
+
+  it('and if that one is refused as well it stops: two requests after a start, no loop', async () => {
+    const { server, a } = await justUploaded()
+    await a.online.autoUpload()
+    const reopened = await device(server, 'phone', { fake: a.fake })
+    const sent = uploads(server)
+    // The game is held at first: looking again must not use up a try.
+    reopened.hold('Wait until time away has been worked out.')
+    await reopened.fireTimer()
+    reopened.hold(null)
+    await reopened.fireTimer()
+    await reopened.fireTimer()
+    expect(uploads(server)).toBe(sent + 2)
+    expect(reopened.timers()).toEqual([])
+  })
+
+  it('automatic upload paused while a try waits: the try sends nothing', async () => {
+    const { server, a } = await justUploaded()
+    await a.online.autoUpload()
+    server.maxSaveBytes = 10
+    await a.online.uploadNow()
+    expect(a.status().autoPaused).toMatch(/too large/)
+    server.nowMs += MINUTE
+    const sent = server.requests.length
+    await a.fireTimer()
+    expect(server.requests.length).toBe(sent)
+  })
+
+  it('a game imported while a try waits: nothing is owed any more, the try sends nothing', async () => {
+    const { server, a } = await justUploaded()
+    await a.online.autoUpload()
+    expect(await a.local.importSaveText(serverAt(1).rows.get(EMAIL)!.save)).toEqual({ ok: true })
+    server.nowMs += MINUTE
+    const sent = server.requests.length
+    await a.fireTimer()
+    expect(server.requests.length).toBe(sent)
+    expect(a.status().autoPaused).toBeNull()
   })
 })

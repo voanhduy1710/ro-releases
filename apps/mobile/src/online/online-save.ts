@@ -206,14 +206,15 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
     if (retry !== null) deps.clearTimer(retry)
     retry = null
   }
-  function retryAfter(ms: number): void {
+  /** `lastTry`: a try refused as too soon again sets no other. False only at a start, where the wait is a guess. */
+  function retryAfter(ms: number, lastTry: boolean): void {
     callOffRetry()
     retry = deps.setTimer(() => {
       retry = null
       void inTurn(async () => {
         if (status.getState().signedIn === null || status.getState().autoPaused !== null || (link()?.unanswered ?? null) === null) return
-        if (deps.heldBy() !== null) retryAfter(HELD_RECHECK_MS)
-        else await upload('auto', undefined, true)
+        if (deps.heldBy() !== null) retryAfter(HELD_RECHECK_MS, lastTry)
+        else await upload('auto', undefined, lastTry)
       }).catch(() => undefined)
     }, ms)
   }
@@ -242,15 +243,19 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
    * Refused because the last upload was accepted a moment ago. The online save is good and only a little old: no
    * error, no pause. The newer game goes up in one more try after the wait, unless this was that try (then the
    * next ordinary upload does it) or the player was replacing another device's save (only they decide that).
+   *
+   * It also ends a pause of automatic upload: the app has just seen that the game loads, and the server says "too
+   * soon" only after the size, the format and the revision were right, so whatever paused it is over.
    */
   function tooSoon(error: OnlineError, lastTry: boolean, replacing: boolean): UploadOutcome {
     const waitMs = error.retryAfterMs ?? UPLOAD_PAUSE_MS
     deps.log(`online save: too soon after the last one, ${waitMs} ms left`)
     if (!replacing) {
-      const { remote, autoPaused } = status.getState()
+      const { remote } = status.getState()
+      set({ autoPaused: null })
       // Also takes away the line of an upload whose answer was lost, once it is known to have arrived.
       if (remote !== null) set({ statusLine: `Saved online at ${clockText(Date.parse(remote.updatedAt))}.` })
-      if (!lastTry && autoPaused === null) retryAfter(waitMs + RETRY_MARGIN_MS)
+      if (!lastTry) retryAfter(waitMs + RETRY_MARGIN_MS, true)
     }
     return { kind: 'tooSoon', message: tooSoonText(waitMs) }
   }
@@ -299,6 +304,7 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
     if (held !== null) return { kind: 'failed', message: held }
     if (account() === null) return { kind: 'failed', message: failed({ kind: 'expired', message: 'not signed in' }, 'online save') }
     let expected = force?.overwriteRevision ?? baseRevision()
+    let replacing = force !== undefined
     // At most: the first try, one retry after an answer that never came, one after "no online save any more".
     for (let attempt = 0; attempt < 3; attempt++) {
       const state = deps.getState()
@@ -323,7 +329,7 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
         set({ statusLine: UPDATE_FIRST, ...(trigger === 'auto' && { autoPaused: `Automatic online save is paused. ${UPDATE_FIRST}` }) })
         return { kind: 'failed', message: UPDATE_FIRST }
       }
-      if (error.kind === 'upload_too_soon') return tooSoon(error, lastTry, force !== undefined)
+      if (error.kind === 'upload_too_soon') return tooSoon(error, lastTry, replacing)
       if (isUploadStop(error.kind)) return stopped(error.kind, error.message)
       if (error.kind !== 'conflict') return { kind: 'failed', message: failed(error, 'online save') }
 
@@ -333,8 +339,12 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
       const row = fresh.value.row
       set({ remote: row?.meta ?? null })
       if (row !== null && (await adoptOwnUpload(row))) {
-        // An earlier upload whose answer was lost did arrive: that revision is ours. Upload what is new since.
+        // An earlier upload whose answer was lost did arrive: that revision is ours. Upload what is new since. That
+        // replaces nobody else's save, and no reason for a pause is left: the game loaded, and the server looked at
+        // its size before it said `conflict`. A new reason found by the next request pauses again.
         expected = row.meta.revision
+        replacing = false
+        set({ autoPaused: null })
         continue
       }
       const decision = decideSync({ baseRevision: baseRevision(), remote: row?.meta ?? null, appSaveVersion: deps.appSaveVersion, trigger })
@@ -411,7 +421,8 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
     // could try again: the newer game is here, so it goes up now, or as soon as the online save is old enough.
     if (row !== null && fresh.value.serverNow !== null && decision === 'nothing' && (link()?.unanswered ?? null) !== null) {
       const ageMs = Math.max(0, Date.parse(fresh.value.serverNow) - Date.parse(row.meta.updatedAt))
-      retryAfter(Math.max(0, UPLOAD_PAUSE_MS - ageMs) + RETRY_MARGIN_MS)
+      // The pause may be set longer than the app expects: if this try is refused, one more follows when the server said.
+      retryAfter(Math.max(0, UPLOAD_PAUSE_MS - ageMs) + RETRY_MARGIN_MS, false)
     }
     if (decision === 'blockedNewerFormat') set({ statusLine: UPDATE_FIRST, autoPaused: `Automatic online save is paused. ${UPDATE_FIRST}` })
   }
