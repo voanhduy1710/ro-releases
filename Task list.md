@@ -1,10 +1,19 @@
 # Task list
 
+## 2026-12-22 — Online save limits, corrections after the review (Claude worker, branch online-save-limits)
+
+- ✅ M1: migration comment and docs say what the limits do (bound stored saves) and do not do (stop one account uploading again and again on purpose); no rate limit built, owner is being asked
+- ✅ M2: at most 10 online saves instead of 20, in migration, docs and tests, with the measured sizes
+- ✅ L1: docs give the release order (app first, database second) and the undo (`supabase/undo/`)
+- ✅ L2: `lock_timeout` of 5 s in the migration
+- ✅ L4: docs say that old copies stay when only a save is deleted; "at the very most" corrected
+- ✅ Checks: migration, undo and migration again on a local Postgres 17 (60 checks), typecheck, online and More screen tests 117 passed / 4 skipped (need the live project). ⚠️ full suite not repeated; live project and Supabase CLI not tried
+
 ## 2026-12-22 — Online save limits, stage 1 safety (Claude worker, branch online-save-limits)
 
 - ✅ App, N1: check that the game loads again before every upload (automatic, manual, overwrite); if not, send nothing, keep the online save, pause automatic upload, say why; failing test first
 - ✅ App, N5: own message for "too large" and "no room for another online save", pause automatic upload, manual try stays possible
-- ✅ Database, one new migration: 2,000,000 bytes (octet_length) in table check and function; at most 20 online saves, first uploads only; stops and changes nothing if a stored save or old copy is over; 10 old copies, rights, locks, search_path unchanged — run on a throwaway local Postgres 17 (42 checks), not on the live project. ⚠️ owner: confirm 20 (all completely full it is about 500 MB on disk, not 440)
+- ✅ Database, one new migration: 2,000,000 bytes (octet_length) in table check and function; at most 20 online saves, first uploads only; stops and changes nothing if a stored save or old copy is over; 10 old copies, rights, locks, search_path unchanged — run on a throwaway local Postgres 17 (42 checks), not on the live project. (20 became 10 after the review, above)
 - ✅ docs/online-save.md: limits, how to change the number, read-only size query, warning about `supabase config push`
 - ✅ Checks: typecheck, full suite in 3 parts, desktop typecheck and build — 371 files, 3,844 passed / 40 skipped, 0 failed. ⚠️ not seen in a running app; web export not tried (known EMFILE); tools/online-test (live project) not run
 - ✅ Push the branch only; no pull request, no merge
