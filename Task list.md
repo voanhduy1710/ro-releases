@@ -1,5 +1,14 @@
 # Task list
 
+## 2026-12-22 — Online save limits, stage 1 safety (Claude worker, branch online-save-limits)
+
+- ✅ App, N1: check that the game loads again before every upload (automatic, manual, overwrite); if not, send nothing, keep the online save, pause automatic upload, say why; failing test first
+- ✅ App, N5: own message for "too large" and "no room for another online save", pause automatic upload, manual try stays possible
+- ✅ Database, one new migration: 2,000,000 bytes (octet_length) in table check and function; at most 20 online saves, first uploads only; stops and changes nothing if a stored save or old copy is over; 10 old copies, rights, locks, search_path unchanged — run on a throwaway local Postgres 17 (42 checks), not on the live project. ⚠️ owner: confirm 20 (all completely full it is about 500 MB on disk, not 440)
+- ✅ docs/online-save.md: limits, how to change the number, read-only size query, warning about `supabase config push`
+- ✅ Checks: typecheck, full suite in 3 parts, desktop typecheck and build — 371 files, 3,844 passed / 40 skipped, 0 failed. ⚠️ not seen in a running app; web export not tried (known EMFILE); tools/online-test (live project) not run
+- ✅ Push the branch only; no pull request, no merge
+
 ## 2026-12-11 — Rebase rule-fixes (PR #2) and mercenary-rates (PR #3) onto main after UX PR #1 (Claude worker)
 
 - ✅ Rebase PR #2 onto main per PR #1 merge note; keep both sides in game-store.ts hunks — 6 hunks + replaceState: fellBackFrom/watchingNone and every `live: null` kept; step resets `live` when watchBack changes the watched party
