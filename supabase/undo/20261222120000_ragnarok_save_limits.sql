@@ -2,7 +2,7 @@
 -- SQL editor, and only when the limits must go (docs/online-save.md, Limits). No save is touched.
 --
 -- Puts back the upload function and the size check of 20261123200952_ragnarok_saves.sql, word for word, and removes the
--- number of online saves. `create or replace` keeps the function's owner and rights.
+-- number of online saves and the pause between uploads (both live in private.ragnarok_save_limits). `create or replace` keeps the function's owner and rights.
 
 begin;
 

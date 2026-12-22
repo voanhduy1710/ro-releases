@@ -1,14 +1,17 @@
 -- 2026-12-22: limits on the room that stored online saves take in the database shared with the CV site.
 --
--- They bound the saves at rest. They do NOT stop one account that uploads again and again on purpose: every upload
--- leaves the replaced text behind on disk until the database cleans it up, and nothing here limits how often an
--- account uploads.
+-- They bound the saves at rest, and how fast one account can write: every upload leaves the replaced text behind on
+-- disk until the database cleans it up. They do NOT stop somebody with several accounts, or writes to other tables.
 --
 --   * Size: a save is at most 2,000,000 BYTES (`octet_length`; the first version counted 8,000,000 characters). The
 --     same limit stands in `ragnarok_upload_save` (error `save_too_large`) and in a check on both tables.
 --   * Number: at most `private.ragnarok_save_limits.max_saves` online saves (10). Checked only when an account uploads
 --     for the first time (error `too_many_saves`); an account that has an online save is never refused by it.
---     THE ONE PLACE TO CHANGE IT: `update private.ragnarok_save_limits set max_saves = <number>;` (docs/online-save.md).
+--   * Pause: an online save is not overwritten within `private.ragnarok_save_limits.min_seconds_between_uploads` (60) of
+--     the account's last accepted upload (error `upload_too_soon`; its detail is the whole seconds left to wait). A
+--     first upload never waits; a refused try writes nothing and does not start the wait again; `conflict` and
+--     `older_format` are said first, so that the app learns the real state.
+--     THE ONE PLACE TO CHANGE BOTH NUMBERS is that one row (docs/online-save.md, Limits).
 --
 -- 10 saves x (1 + 10 old copies) x 2,000,000 bytes = 220,000,000 bytes of save text. Measured on a local Postgres 17,
 -- 10 completely full accounts took 237 MB on disk after a cleanup and 445 MB right after filling them; the free plan
@@ -76,20 +79,24 @@ alter table public.ragnarok_save_history
 create table private.ragnarok_save_limits (
   id smallint primary key default 1,
   max_saves integer not null,
+  min_seconds_between_uploads integer not null,
   constraint ragnarok_save_limits_single_row check (id = 1),
-  constraint ragnarok_save_limits_max_saves_range check (max_saves >= 0)
+  constraint ragnarok_save_limits_max_saves_range check (max_saves >= 0),
+  constraint ragnarok_save_limits_min_seconds_range check (min_seconds_between_uploads between 0 and 86400)
 );
 
 comment on table private.ragnarok_save_limits is
-  'One row: how many online saves there may be. Checked when an account uploads for the first time. Changed only by the owner.';
+  'One row: how many online saves there may be (checked on an account''s first upload) and the seconds between two uploads of one account (0: no wait). Changed only by the owner.';
 
 alter table private.ragnarok_save_limits enable row level security;
 revoke all on table private.ragnarok_save_limits from public, anon, authenticated;
 
-insert into private.ragnarok_save_limits (id, max_saves) values (1, 10);
+insert into private.ragnarok_save_limits (id, max_saves, min_seconds_between_uploads) values (1, 10, 60);
 
 -- ---------------------------------------------------------------------------------------------------------------
--- The upload function: the first version (20261123200952) with the size in bytes and the check on a first upload.
+-- The upload function: the first version (20261123200952) with the size in bytes, the check on a first upload, the pause
+-- between uploads, and `updated_at` taken from `clock_timestamp()`: `now()` is the start of the request, which is too
+-- early for one that waited for a lock.
 -- `create or replace` keeps its owner and its rights.
 -- ---------------------------------------------------------------------------------------------------------------
 
@@ -112,6 +119,9 @@ declare
   v_uid uuid := (select auth.uid());
   v_stored_version integer;
   v_stored_revision bigint;
+  v_stored_at timestamptz;
+  v_age_seconds double precision;
+  v_pause_seconds integer;
   v_new_revision bigint;
   v_max_saves integer;
 begin
@@ -130,8 +140,8 @@ begin
   end if;
 
   -- Lock the caller's row (if any) so two uploads of the same user are judged one after the other.
-  select s.save_version, s.revision
-    into v_stored_version, v_stored_revision
+  select s.save_version, s.revision, s.updated_at
+    into v_stored_version, v_stored_revision, v_stored_at
   from public.ragnarok_saves s
   where s.user_id = v_uid
   for update;
@@ -162,7 +172,7 @@ begin
       (user_id, save, save_version, game_clock_ms, device, app_version, summary, revision, updated_at)
     values
       (v_uid, p_save, p_save_version, p_game_clock_ms, p_device, p_app_version, p_summary,
-       nextval('public.ragnarok_saves_revision_seq'), now())
+       nextval('public.ragnarok_saves_revision_seq'), clock_timestamp())
     on conflict (user_id) do nothing
     returning revision into v_new_revision;
     if v_new_revision is null then
@@ -180,6 +190,15 @@ begin
     raise exception 'conflict';
   end if;
 
+  -- The pause. `updated_at` is set by this function only (or by the owner by hand), never by the caller. The clock is
+  -- read here, with the row locked. A missing limits row counts as 60 seconds, never as no pause. A stored time in the
+  -- future (typed by hand, or the server's clock was set back) must not lock the player out: it counts as long ago.
+  v_age_seconds := extract(epoch from clock_timestamp() - v_stored_at);
+  v_pause_seconds := coalesce((select l.min_seconds_between_uploads from private.ragnarok_save_limits l where l.id = 1), 60);
+  if v_age_seconds >= 0 and v_age_seconds < v_pause_seconds then
+    raise exception 'upload_too_soon' using detail = ceil(v_pause_seconds - v_age_seconds)::bigint::text;
+  end if;
+
   update public.ragnarok_saves s
   set save = p_save,
       save_version = p_save_version,
@@ -188,7 +207,7 @@ begin
       app_version = p_app_version,
       summary = p_summary,
       revision = nextval('public.ragnarok_saves_revision_seq'),
-      updated_at = now()
+      updated_at = clock_timestamp()
   where s.user_id = v_uid
   returning s.revision into v_new_revision;
 
