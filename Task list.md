@@ -1,5 +1,19 @@
 # Task list
 
+## 2026-12-22 — Web and exe builds finish again, smaller minimaps (Claude worker, branch build-and-minimaps)
+
+- ✅ "Too many open files": confirm, fix at the root in small groups, survives a fresh install, fails loudly on a later Expo, test — 8,528 real files: EMFILE and 630 empty before; 8,528 and 20,000 complete after; pinned pnpm patch, 32 writes at a time; a CLI version change stops `pnpm install`
+- ✅ Export check refuses empty or half-written files, test first — each asset against the hash in its name, scripts parsed, missing files reported
+- ✅ Minimaps 256 px on copy, never enlarged, fewer colours, originals untouched, unchanged ones not redone — 167 MB → 13 MB, second run makes 0
+- ✅ Leave out only maps that can never be shown; tests for every listed map and for a missing one — 81 left out, 668 kept
+- ✅ No new dependency — pngjs and Node only
+- ✅ Compare before/after on the fight screen and map details at 1x, 3x, 4x — 7 maps, no visible difference
+- ✅ Prove the web build in one headless browser, 360x800 and 320x640
+- ⚠️ Exe build finishes, unsigned, not published — the built exe was not started: it always opens the owner's save folder; its packed code and files were run with an own empty folder instead
+- ✅ Sizes: web 8,555 files 392.8 MB → 8,474 files 238.7 MB; exe installer 459.6 MB → 307.7 MB
+- ✅ Typecheck and full test suite, in parts — typecheck clean; 374 files, 3,866 passed / 40 skipped; one vitest worker RPC timeout in the core part (load, no failing test)
+- ✅ Extra: release builds left out minimaps and sounds (folder list in `cache-files.mjs`), own commit
+
 ## 2026-12-11 — Rebase rule-fixes (PR #2) and mercenary-rates (PR #3) onto main after UX PR #1 (Claude worker)
 
 - ✅ Rebase PR #2 onto main per PR #1 merge note; keep both sides in game-store.ts hunks — 6 hunks + replaceState: fellBackFrom/watchingNone and every `live: null` kept; step resets `live` when watchBack changes the watched party
