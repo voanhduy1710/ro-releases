@@ -14,6 +14,8 @@ import type { GetSaveResult, OnlineBackend, OnlineError, OnlineResult, RemoteSav
  * - `put(email, row)`: sets the online save directly, as another device or an older/newer app would have.
  * - `rates`: the `ragnarok_game_settings` row (null: missing); `setRates` changes it as the owner's dashboard edit would
  *   (a new `updated_at` from the server clock).
+ * - `maxSaveBytes`, `maxSaves`: the database's limits (`ragnarok_upload_save`); `maxSaves` counts only against an
+ *   account with no online save yet. Tests lower them.
  * - `signUps`: 'open' (sign in at once), 'confirmEmail' (an email must be confirmed first) or 'closed'.
  */
 export interface FakeOnlineServer {
@@ -26,6 +28,8 @@ export interface FakeOnlineServer {
   rows: Map<string, RemoteSave>
   rates: ServerRates | null
   signUps: 'open' | 'confirmEmail' | 'closed'
+  maxSaveBytes: number
+  maxSaves: number
   setRates(expRate: number, dropRate: number): void
   failNext(kind: OnlineError['kind']): void
   dropNextResponse(kind?: OnlineError['kind']): void
@@ -52,6 +56,8 @@ export function createFakeOnlineServer(options: { accounts?: Record<string, stri
     rows: new Map(),
     rates: { expRate: 100, dropRate: 100, updatedAt: '2026-11-20T00:00:00+00:00' },
     signUps: 'open',
+    maxSaveBytes: 2_000_000,
+    maxSaves: 20,
     setRates(expRate, dropRate) {
       server.rates = { expRate, dropRate, updatedAt: new Date(server.nowMs).toISOString() }
     },
@@ -138,9 +144,11 @@ export function createFakeOnlineServer(options: { accounts?: Record<string, stri
           }),
         uploadSave: (params: UploadParams, expected) =>
           call<{ revision: number }>('uploadSave', true, (email) => {
+            if (new TextEncoder().encode(params.save).length > server.maxSaveBytes) return { ok: false, error: { kind: 'save_too_large', message: 'save_too_large' } }
             const stored = server.rows.get(email!)
             if (stored === undefined) {
               if (expected !== null) return { ok: false, error: { kind: 'conflict', message: 'conflict' } }
+              if (server.rows.size >= server.maxSaves) return { ok: false, error: { kind: 'too_many_saves', message: 'too_many_saves' } }
             } else {
               if (params.saveVersion < stored.meta.saveVersion) return { ok: false, error: { kind: 'older_format', message: 'older_format' } }
               if (expected !== stored.meta.revision) return { ok: false, error: { kind: 'conflict', message: 'conflict' } }

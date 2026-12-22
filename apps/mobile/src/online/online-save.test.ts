@@ -613,3 +613,137 @@ describe('accounts made in the app, and the state line (owner 2026-12-01)', () =
     expect(a.status().conflict).toBeNull()
   })
 })
+
+describe('a game that would not load again is never uploaded (N1)', () => {
+  /** A bug in the game left a number that is not one: the save text is whole, but no version of the app can load it. */
+  const breakGame = (a: Awaited<ReturnType<typeof device>>): void => {
+    const state = a.state()
+    a.store.getState().replaceState({ ...state, account: { ...state.account, zeny: Number.NaN } })
+  }
+  const uploads = (server: FakeOnlineServer): number => server.requests.filter((name) => name === 'uploadSave').length
+
+  it('automatic: nothing is sent, the online save stays, and automatic upload pauses and says why', async () => {
+    const server = serverAt(3)
+    const a = await device(server, 'phone')
+    await a.setBase(3)
+    const row = structuredClone(server.rows.get(EMAIL))
+    breakGame(a)
+    await a.online.autoUpload()
+    expect(server.rows.get(EMAIL)).toEqual(row)
+    expect(uploads(server)).toBe(0)
+    expect(a.status().autoPaused).toMatch(/^Automatic online save is paused\. The game on this device has a problem and would not load again/)
+    expect(a.status().statusLine).toMatch(/failed: the game has a problem and would not load again$/)
+    expect(a.status().signedIn).not.toBeNull()
+    expect(a.base()).toBe(3)
+
+    // Paused: later automatic uploads do not try.
+    const requests = server.requests.length
+    await a.online.autoUpload()
+    expect(server.requests.length).toBe(requests)
+
+    // What the message tells the player to do works: opened again, the last good game is back and uploads go on.
+    const reopened = await device(server, 'phone', { fake: a.fake })
+    reopened.play()
+    await reopened.online.autoUpload()
+    expect(reopened.status().autoPaused).toBeNull()
+    expect(server.rows.get(EMAIL)!.save).toBe(serializeSave(reopened.state()))
+  })
+
+  it('manual: refused in plain words with nothing sent; once the game is sound again, Save online works and ends the pause', async () => {
+    const server = serverAt(3)
+    const a = await device(server, 'phone')
+    await a.setBase(3)
+    const good = a.state()
+    const row = structuredClone(server.rows.get(EMAIL))
+    breakGame(a)
+    const result = await a.online.uploadNow()
+    expect(result).toMatchObject({ kind: 'failed', message: expect.stringMatching(/would not load again, so it was not saved online/) })
+    expect(uploads(server)).toBe(0)
+    expect(server.rows.get(EMAIL)).toEqual(row)
+    expect(a.status().autoPaused).not.toBeNull()
+
+    a.store.getState().replaceState(good)
+    expect(await a.online.uploadNow()).toEqual({ kind: 'uploaded', revision: 4 })
+    expect(a.status().autoPaused).toBeNull()
+  })
+
+  it('overwrite: a Replace the player agreed to sends nothing either', async () => {
+    const server = serverAt(4)
+    const b = await device(server, 'exe')
+    const row = structuredClone(server.rows.get(EMAIL))
+    breakGame(b)
+    expect(await b.online.uploadNow({ overwriteRevision: 4 })).toMatchObject({ kind: 'failed' })
+    expect(uploads(server)).toBe(0)
+    expect(server.rows.get(EMAIL)).toEqual(row)
+    expect(b.status().autoPaused).not.toBeNull()
+  })
+
+  it('a game that breaks between a refused try and the next one is not sent', async () => {
+    const server = serverAt(2)
+    const a = await device(server, 'phone')
+    await a.setBase(2)
+    a.play()
+    // The answer is lost, so the next upload is refused once and tried again over this device's own revision.
+    server.dropNextResponse()
+    await a.online.autoUpload()
+    a.play()
+    const row = structuredClone(server.rows.get(EMAIL))
+    const before = uploads(server)
+    const setLink = a.local.setOnlineLink
+    a.local.setOnlineLink = async (link) => {
+      const result = await setLink(link)
+      if (link?.baseRevision === 3) breakGame(a)
+      return result
+    }
+    await a.online.autoUpload()
+    expect(uploads(server)).toBe(before + 1)
+    expect(server.rows.get(EMAIL)).toEqual(row)
+    expect(a.status().autoPaused).toMatch(/would not load again/)
+  })
+})
+
+describe('the limits of the online save server (N5)', () => {
+  it('a save over the size limit: its own words, automatic upload pauses, a manual try stays possible', async () => {
+    const server = serverAt(3)
+    const a = await device(server, 'phone')
+    await a.setBase(3)
+    a.play()
+    server.maxSaveBytes = 10
+    await a.online.autoUpload()
+    expect(a.status().autoPaused).toMatch(/^Automatic online save is paused\. The game is too large to be saved online/)
+    expect(a.status().statusLine).toMatch(/failed: the game is too large$/)
+    expect(server.rows.get(EMAIL)!.meta.revision).toBe(3)
+
+    const requests = server.requests.length
+    await a.online.autoUpload()
+    expect(server.requests.length).toBe(requests)
+
+    const asked = await a.online.uploadNow()
+    expect(asked).toMatchObject({ kind: 'failed', message: expect.stringMatching(/^The game is too large to be saved online/) })
+    expect(server.requests.length).toBeGreaterThan(requests)
+    expect(a.status().autoPaused).not.toBeNull()
+
+    server.maxSaveBytes = 2_000_000
+    expect(await a.online.uploadNow()).toEqual({ kind: 'uploaded', revision: 4 })
+    expect(a.status().autoPaused).toBeNull()
+  })
+
+  it('no room for another online save: a new account is told so and automatic upload pauses', async () => {
+    const server = serverAt(3)
+    server.maxSaves = 1
+    const a = await device(server, 'phone', { signedIn: false })
+    expect(await a.online.signUp('new@example.com', 'secret1')).toEqual({ ok: true })
+    expect(server.rows.has('new@example.com')).toBe(false)
+    expect(a.status().signedIn).toMatchObject({ email: 'new@example.com' })
+    expect(a.status().autoPaused).toMatch(/^Automatic online save is paused\. The online save server has no room for another player/)
+    expect(a.status().statusLine).toMatch(/failed: the server has no room for another player$/)
+
+    const requests = server.requests.length
+    await a.online.autoUpload()
+    expect(server.requests.length).toBe(requests)
+
+    server.maxSaves = 2
+    expect(await a.online.uploadNow()).toMatchObject({ kind: 'uploaded' })
+    expect(a.status().autoPaused).toBeNull()
+  })
+})

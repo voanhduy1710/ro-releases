@@ -3,7 +3,7 @@ import { getGameData } from '../data/game-data.ts'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 import type { OnlineLink } from '../save/envelope.ts'
 import type { OnlineBackend, OnlineError, SessionInfo } from './backend.ts'
-import { clockText, madeOn, pausedText, reasonOf, UPDATE_FIRST } from './online-messages.ts'
+import { clockText, isUploadStop, madeOn, pausedText, reasonOf, UPDATE_FIRST, UPLOAD_STOPS, type UploadStop } from './online-messages.ts'
 import { saveSummary, type SaveSummary } from './save-summary.ts'
 import { decideSync, type OnlineMeta } from './sync-decision.ts'
 
@@ -17,7 +17,7 @@ export interface OnlineStatus {
   remote: OnlineMeta | null
   /** Wall-clock time of this device's last upload that worked. */
   lastUploadAtMs: number | null
-  /** Set while automatic upload is paused (another device uploaded, or a newer format): the banner text. */
+  /** Set while automatic upload is paused (another device uploaded, a newer format, or a game the server or this app will not take): the banner text. */
   autoPaused: string | null
   /** One line about the last online action: "Last online save 14:02 — 14:22 failed: no network". */
   statusLine: string | null
@@ -136,7 +136,7 @@ export interface OnlineSave {
   uploadNow(force?: { overwriteRevision: number }): Promise<UploadOutcome>
   /** "Load online": the online save replaces this device's game (kept as `before-online-load`). */
   downloadNow(): Promise<DownloadOutcome>
-  /** The automatic upload: quiet, one status line on failure, pauses itself on a conflict. */
+  /** The automatic upload: quiet, one status line on failure, pauses itself on a conflict and on an `UploadStop`. */
   autoUpload(): Promise<void>
   /** At the start (and after signing in): offers the online save when it is not the one this device descends from. */
   checkOnStart(): Promise<void>
@@ -198,6 +198,13 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
     return `The ${what} did not work: ${reason}.`
   }
 
+  /** The same game would be refused again: automatic upload pauses until an upload or a load works. */
+  function stopped(kind: UploadStop, detail: string): UploadOutcome {
+    failed({ kind, message: detail }, 'online save')
+    set({ autoPaused: `Automatic online save is paused. ${UPLOAD_STOPS[kind]}` })
+    return { kind: 'failed', message: UPLOAD_STOPS[kind] }
+  }
+
   async function succeeded(revision: number, uploadedAtMs: number, summary: SaveSummary): Promise<UploadOutcome> {
     // If this write fails, the fingerprint written before the upload stays, so the next start still knows the
     // revision for this device's own (`adoptOwnUpload`) instead of offering it as another device's (review L6).
@@ -244,6 +251,10 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
     for (let attempt = 0; attempt < 3; attempt++) {
       const state = deps.getState()
       const text = serializeSave(state)
+      // The check the local save makes before it writes (`save-file.ts`): a game that would not load again must
+      // not replace the good one online, nor push the good copies out of its history.
+      const check = parseSave(text, undefined, getGameData())
+      if ('error' in check) return stopped('unloadable', `${check.error}: ${check.detail}`)
       const summary = saveSummary(state)
       // Kept with the save BEFORE sending: if the answer is lost, the app is closed or killed while it waits, or a
       // 5xx comes after the server committed, the next try or the next start can tell this upload from another
@@ -260,6 +271,7 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
         set({ statusLine: UPDATE_FIRST, ...(trigger === 'auto' && { autoPaused: `Automatic online save is paused. ${UPDATE_FIRST}` }) })
         return { kind: 'failed', message: UPDATE_FIRST }
       }
+      if (isUploadStop(error.kind)) return stopped(error.kind, error.message)
       if (error.kind !== 'conflict') return { kind: 'failed', message: failed(error, 'online save') }
 
       // Refused: the online save is not the one expected. Look at it and decide again.

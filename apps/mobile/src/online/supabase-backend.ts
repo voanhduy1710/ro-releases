@@ -238,6 +238,9 @@ export function createSupabaseBackend(deps: SupabaseBackendDeps): OnlineBackend 
     const message = textField(answer.value.body, 'message')
     if (message === 'conflict') return err('conflict', 'the online save has changed')
     if (message === 'older_format') return err('older_format', 'the online save is in a newer format')
+    // 413: refused for its size before it reached the database.
+    if (message === 'save_too_large' || status === 413) return err('save_too_large', describe(answer.value))
+    if (message === 'too_many_saves') return err('too_many_saves', describe(answer.value))
     if (message === 'not_signed_in') {
       await keep(null)
       return err('expired', 'not signed in')

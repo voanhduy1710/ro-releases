@@ -92,6 +92,24 @@ describe('More → Online save', () => {
     expect(screen.getByTestId('online-state').textContent).toBe('Signed out. The game is saved on this device only.')
   })
 
+  it('a save the server has no room for: the banner and the note say why, and Save online stays usable', async () => {
+    const { online, server } = controller({ configured: true, signedIn: true })
+    server.maxSaves = 0
+    await online.init()
+    render(<OnlineSaveSection online={online} />)
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('online-save'))
+    })
+    expect(screen.getByTestId('online-paused').textContent).toContain('no room for another player')
+    expect(screen.getByTestId('online-note').textContent).toContain('no room for another player')
+    server.maxSaves = 20
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('online-save'))
+    })
+    expect(screen.queryByTestId('online-paused')).toBeNull()
+    expect(screen.getByTestId('online-note').textContent).toBe('Saved online.')
+  })
+
   it('create an account: checks the two passwords, then signs in, uploads and says "Synced at"', async () => {
     const { online, server } = controller({ configured: true })
     await online.init()

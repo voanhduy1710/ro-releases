@@ -5,6 +5,9 @@ import type { OnlineMeta } from './sync-decision.ts'
  * Why a call to the online save did not work. Each kind has its own sentence on screen (`online-messages.ts`):
  * - `conflict`: the online save is not the revision this device said it descends from (database refused).
  * - `older_format`: this device's save is in an older format than the online one (database refused).
+ * - `save_too_large`: the save is over the size limit of the online save (database refused).
+ * - `too_many_saves`: this account has no online save yet and the most there may be are taken (database refused).
+ * - `unloadable`: the game on this device would not load again, so this app did not send it (no call was made).
  * - `wrongLogin`: email or password wrong.
  * - `offline`: no answer at all (no network, a dropped connection, a timeout).
  * - `paused`: the free project is paused (HTTP 540 / 503); it must be resumed in the dashboard.
@@ -13,7 +16,7 @@ import type { OnlineMeta } from './sync-decision.ts'
  *   off); `message` is the sentence to show.
  * - `other`: anything else; `message` says what.
  */
-export type OnlineErrorKind = 'conflict' | 'older_format' | 'wrongLogin' | 'offline' | 'paused' | 'expired' | 'refused' | 'other'
+export type OnlineErrorKind = 'conflict' | 'older_format' | 'save_too_large' | 'too_many_saves' | 'unloadable' | 'wrongLogin' | 'offline' | 'paused' | 'expired' | 'refused' | 'other'
 
 export type OnlineError = { kind: OnlineErrorKind; message: string }
 
@@ -65,7 +68,7 @@ export interface OnlineBackend {
   getSave(): Promise<OnlineResult<GetSaveResult>>
   /**
    * Writes the online save when it is still at `expectedRevision` (null: when there is none yet). Resolves with
-   * the new revision, or `conflict` / `older_format` from the database.
+   * the new revision, or `conflict` / `older_format` / `save_too_large` / `too_many_saves` from the database.
    */
   uploadSave(params: UploadParams, expectedRevision: number | null): Promise<OnlineResult<{ revision: number }>>
 }

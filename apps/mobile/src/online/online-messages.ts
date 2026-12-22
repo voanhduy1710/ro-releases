@@ -1,9 +1,24 @@
-import type { OnlineError } from './backend.ts'
+import type { OnlineError, OnlineErrorKind } from './backend.ts'
 import type { SaveSummary } from './save-summary.ts'
 import type { OnlineMeta } from './sync-decision.ts'
 
 /** The sentence a player reads for a newer online format (Review Focus 4). */
 export const UPDATE_FIRST = 'The online save was made by a newer version of the game: update this app first.'
+
+/** The refusals that sending the same game again cannot cure: automatic upload pauses on them. */
+export type UploadStop = 'unloadable' | 'save_too_large' | 'too_many_saves'
+
+/** What the player reads when an upload is stopped by one of them: what happened, what is safe, what to do. */
+export const UPLOAD_STOPS: Record<UploadStop, string> = {
+  unloadable:
+    'The game on this device has a problem and would not load again, so it was not saved online. An online save you already have is kept. Close the game and open it again to go back to the last good save on this device.',
+  save_too_large:
+    'The game is too large to be saved online. It is still saved on this device, and an online save you already have is kept. Sell equipment you do not need, then choose "Save online".',
+  too_many_saves:
+    'The online save server has no room for another player. The game is still saved on this device. Ask the game owner for a place, then choose "Save online".'
+}
+
+export const isUploadStop = (kind: OnlineErrorKind): kind is UploadStop => Object.hasOwn(UPLOAD_STOPS, kind)
 
 /** Why an online call failed, as the end of a status line ("… failed: no network"). */
 export function reasonOf(error: OnlineError): string {
@@ -20,6 +35,12 @@ export function reasonOf(error: OnlineError): string {
       return 'the online save is from a newer version of the game, update this app first'
     case 'conflict':
       return 'the online save was changed on another device'
+    case 'save_too_large':
+      return 'the game is too large'
+    case 'too_many_saves':
+      return 'the server has no room for another player'
+    case 'unloadable':
+      return 'the game has a problem and would not load again'
     case 'refused':
       return error.message
     case 'other':
