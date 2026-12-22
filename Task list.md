@@ -1,5 +1,13 @@
 # Task list
 
+## 2026-12-23 — Upload pause, corrections after the review (Claude worker, branch online-save-limits)
+
+- ✅ M1: after a Replace whose reply was lost, a second press within the minute no longer leaves automatic online save off; the same fault fixed after a "too large" and a "no room" pause; a pause that is still true stays
+- ✅ L1: a start try refused as too soon sets one more timer from the time the server names; two requests at most
+- ✅ L3: tests for the unguarded checks, each seen failing without its check. ⚠️ the third check (no retry while paused) was part of the M1 fault and is gone; its case has a test
+- ✅ L2, L4: docs on changing device within the minute and on the 2 free places; measured size of 10 full accounts (9 minutes)
+- ✅ Checks: typecheck, online, save, More screens and desktop tests 476 passed / 4 skipped (need the live project). ⚠️ full suite not repeated (only `online/` changed), not looked at in the running app
+
 ## 2026-12-23 — One upload a minute per account (Claude worker, branch online-save-limits)
 
 - ✅ Database: an overwrite within 60 s of the last accepted upload is refused (`upload_too_soon`), the seconds beside the cap; first upload never waits, a refused try writes nothing, conflict and older format win; undo script updated — 97 checks on a local Postgres 17
