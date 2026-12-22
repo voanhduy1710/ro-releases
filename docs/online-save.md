@@ -14,6 +14,10 @@ without network, without a project, or signed out, everything runs on the device
   overwritten; automatic upload pauses. The player picks **Keep online** (load it; the device's game is kept in
   the local backup file `before-online-load`) or **Keep this device's** (replace the online save, after a
   "Replace the online save?" confirm; the old one goes into `ragnarok_save_history`).
+- **Automatic online save is paused**: besides a conflict, when sending the same game again cannot work. The banner
+  says which: the game on this device has a problem and would not load again (it is not sent, the online save
+  stays), the game is too large, or the server has no room for another player. *Save online* can still be pressed;
+  an upload or a load that works ends the pause.
 - Each account sees only its own save (row-level security on `auth.uid()`).
 
 More → Rates shows the exp and drop rate **read-only**: the owner sets them for every player in the database
@@ -31,7 +35,8 @@ database and the sign-in service with it, so:
 - **Everything RO Idle creates starts with `ragnarok_`**: tables `ragnarok_saves`, `ragnarok_save_history`,
   `ragnarok_game_settings`; sequence `ragnarok_saves_revision_seq`; functions `public.ragnarok_get_save`,
   `public.ragnarok_upload_save`, `private.ragnarok_upload_save_impl`, `private.ragnarok_saves_keep_history`,
-  `private.ragnarok_game_settings_touch`; their policies, triggers, indexes and constraints. The schema `private`
+  `private.ragnarok_game_settings_touch`; table
+  `private.ragnarok_save_limits`; their policies, triggers, indexes and constraints. The schema `private`
   is created only `if not exists` and is never dropped. Never change or drop anything of the CV site.
 - **Migration history is shared** (`supabase_migrations.schema_migrations`). The CV site's 5 versions have
   comment-only placeholder files here (`supabase/migrations/*_cv_project_placeholder.sql`) so that `supabase db push`
@@ -61,6 +66,10 @@ database and the sign-in service with it, so:
   ```
 
   Players get them the next time the app starts or comes back to the front; nobody can change them from the app.
+- **See how full the online save is**, and change how many players may have one: *Limits* below.
+- **Never run `supabase config push`.** It would send `supabase/config.toml` (a local site address, `127.0.0.1`, and
+  its own sign-in settings) to the project, and the CV site shares those sign-in settings: its login and its emails
+  could stop working. Only `supabase db push` is used here. Change sign-in settings in the dashboard.
 - **Claude Code / MCP:** `.mcp.json` in the repository root starts the Supabase MCP server for this project and
   reads the token from the environment variable `RO_SUPABASE_ACCESS_TOKEN`. Set it once for your Windows user
   (PowerShell; paste your voanhduy1710 personal access token from supabase.com → Account → Access Tokens), then
@@ -81,6 +90,43 @@ database and the sign-in service with it, so:
 - **Security Advisor** (*Advisors*): no warning about the `ragnarok_` objects should appear.
 - **Password reset** has no screen in the app: *Authentication → Users*.
 - Still to do by hand: the phone ↔ exe round trip on real devices with a release build.
+
+## Limits
+
+Set by `supabase/migrations/20261222120000_ragnarok_save_limits.sql`, so that online saves cannot fill the database the CV
+site shares (free plan: 500 MB, after that it only allows reading):
+
+- **One save is at most 2,000,000 bytes.** A made-up save with 50,000 pieces of gear is about 613,000 bytes.
+- **At most 20 online saves.** Checked only when an account uploads for the first time. A player who already has an
+  online save is never refused by it, not even when the number is lowered below the saves there are.
+- **10 old copies** of each save are kept, as before.
+
+Together that is at most 20 × 11 × 2,000,000 = 440,000,000 bytes of saves. The database needs somewhat more room on
+disk: in a test on a local Postgres 17 it took 14% more (about 500 MB for 20 accounts that are all completely full).
+Real saves are far smaller.
+
+**Look first** (*SQL editor*; it only reads, and gives two numbers and no player data): the largest save in bytes,
+old copies included, and the number of online saves.
+
+```sql
+select
+  (select max(octet_length(t.save))
+   from (select save from public.ragnarok_saves union all select save from public.ragnarok_save_history) t
+  ) as largest_save_bytes,
+  (select count(*) from public.ragnarok_saves) as number_of_saves;
+```
+
+Run it before the migration is applied: over 2,000,000, the migration stops with a message and changes nothing. If
+there are already 20 saves or more, new players are refused at once until the number is raised.
+
+**Change the number of online saves** (*SQL editor*; it counts from the next first upload on):
+
+```sql
+update private.ragnarok_save_limits set max_saves = 30 where id = 1;
+```
+
+That row is the only place. `0` closes online save to new players. Removing an account (*Authentication → Users*)
+removes its save and old copies and frees its place.
 
 ## A paused project
 
@@ -128,11 +174,13 @@ Each device also keeps the game a *Load online* replaced, in its local file `bef
   security-invoker wrapper around `private.ragnarok_upload_save_impl(...)` (security definer, empty `search_path`, acts
   only on `auth.uid()`; the `private` schema is not exposed by the Data API, which keeps advisor lint 0029
   quiet). It refuses with `conflict` when the stored revision is not the one the device expected and with
-  `older_format` when the device's save version is older than the stored one. `ragnarok_get_save()` (security invoker,
+  `older_format` when the device's save version is older than the stored one, with `save_too_large` over 2,000,000 bytes,
+  and with `too_many_saves` when an account without a save finds no place left. First uploads lock the one row of
+  `private.ragnarok_save_limits` (no rights for any API role), so two at once cannot both take the last place. `ragnarok_get_save()` (security invoker,
   RLS) returns the row and the server's clock. `execute` is granted to `authenticated` only.
 - **App** (`apps/mobile/src/online/`):
-  - `backend.ts`: the `OnlineBackend` interface and its error kinds (`conflict`, `older_format`, `wrongLogin`,
-    `offline`, `paused`, `expired`, `other`).
+  - `backend.ts`: the `OnlineBackend` interface and its error kinds (`conflict`, `older_format`, `save_too_large`,
+    `too_many_saves`, `unloadable`, `wrongLogin`, `offline`, `paused`, `expired`, `other`).
   - `supabase-backend.ts`: the real one, plain `fetch` to GoTrue (`/auth/v1/token`, `/auth/v1/signup`) and PostgREST
     (`/rest/v1/rpc/ragnarok_get_save`, `/rest/v1/rpc/ragnarok_upload_save`). HTTP 540/503 → `paused`; no answer → `offline`;
     400 `invalid_grant`/`invalid_credentials` → `wrongLogin`; 401 / expired JWT that a refresh cannot cure →
@@ -144,7 +192,9 @@ Each device also keeps the game a *Load online* replaced, in its local file `bef
     (user id), `baseRevision` (the online revision the game descends from) and `unanswered` (a fingerprint of an
     upload whose answer never came, so it is recognised as this device's own even after a restart). A link to
     another account counts as none. An import or "undo import" writes no link, so the next upload asks before
-    replacing the online save. A never-synced save file is byte for byte what earlier builds wrote.
+    replacing the online save. Before every upload the save text is read back with `parseSave`, as the local save does;
+    a game that would not load again is not sent. That, `save_too_large` and `too_many_saves` pause automatic upload
+    (`UPLOAD_STOPS` in `online-messages.ts`). A never-synced save file is byte for byte what earlier builds wrote.
     After "Load online" the local file is stamped with the time still to make up (a restart makes it up again),
     and uploads wait until the game loop has made it up.
   - `auto-upload.ts`: every `tuning.onlineAutosaveIntervalMs` (20 minutes) while the app is in front, when it

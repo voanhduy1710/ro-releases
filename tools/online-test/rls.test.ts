@@ -5,7 +5,8 @@
  *   - `secrets/supabase-service-role.txt` (the service role key; git-ignored, never committed), and
  *   - a project URL and publishable key: `extra.supabaseUrl` / `extra.supabaseAnonKey` in apps/mobile/app.json
  *     (or the environment variables SUPABASE_URL / SUPABASE_ANON_KEY).
- * It creates throw-away users with the service key and deletes them at the end.
+ * It creates throw-away users with the service key and deletes them at the end. Two of them upload a save, so there
+ * must be room for two more online saves (`private.ragnarok_save_limits`, docs/online-save.md).
  *
  * Run: `ONLINE_TEST=1 npx vitest run tools/online-test`.
  */
@@ -167,9 +168,10 @@ describe.skipIf(config === null)('online save access rules (real project)', () =
     const kept = await call(`/rest/v1/ragnarok_save_history?select=id`, { method: 'GET', key: config!.anonKey, token: a.token })
     expect((kept.body as unknown[]).length).toBe(10)
 
-    // A save just over 8,000,000 characters is refused by name, and the stored save is unchanged.
-    const huge = await upload(a.token, revision, { save: 'x'.repeat(8_000_001) })
-    expect(message(huge)).toBe('save_too_large')
+    // A save just over 2,000,000 bytes is refused by name, counted in bytes and not characters, and the stored save is unchanged.
+    for (const save of ['x'.repeat(2_000_001), 'é'.repeat(1_000_001)]) {
+      expect(message(await upload(a.token, revision, { save }))).toBe('save_too_large')
+    }
     const last = await getSave(a.token)
     expect(Number((last.body as Record<string, unknown>[])[0]!.revision)).toBe(revision)
   }, 180_000)
