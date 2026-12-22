@@ -26,6 +26,10 @@ async function device(server: FakeOnlineServer, name: string, options: { appSave
   const store = createGameStore(data, 1)
   const saveStatus = createSaveStatus()
   let wallMs = Date.UTC(2026, 10, 20, 12, 0)
+  let held: string | null = null
+  /** Timers the online save set and did not clear; `fireTimer` runs the one there is. */
+  const timers = new Map<number, { callback: () => void; ms: number }>()
+  let lastTimer = 0
   const owed: number[] = []
   const caughtUp: number[] = []
   const local = createLocalSave({
@@ -52,7 +56,12 @@ async function device(server: FakeOnlineServer, name: string, options: { appSave
     backend,
     local,
     getState: () => store.getState().state,
-    heldBy: () => null,
+    heldBy: () => held,
+    setTimer: (callback, ms) => {
+      timers.set(++lastTimer, { callback, ms })
+      return lastTimer
+    },
+    clearTimer: (handle) => void timers.delete(handle as number),
     catchUp: (gapMs) => void caughtUp.push(gapMs),
     appSaveVersion: options.appSaveVersion ?? CURRENT_SAVE_VERSION,
     appVersion: '1.0.0',
@@ -74,6 +83,16 @@ async function device(server: FakeOnlineServer, name: string, options: { appSave
     /** The online revision this device's game descends from, for the account signed in. */
     base: () => local.onlineLink()?.baseRevision ?? null,
     setBase: (revision: number, account = ACCOUNT) => local.setOnlineLink({ account, baseRevision: revision, unanswered: null }),
+    hold: (why: string | null) => void (held = why),
+    /** How long each waiting timer was set for. */
+    timers: () => [...timers.values()].map((timer) => timer.ms),
+    /** The one waiting timer runs out; resolves when what it started is done. */
+    async fireTimer() {
+      const [[id, timer]] = [...timers] as [[number, { callback: () => void; ms: number }]]
+      timers.delete(id)
+      timer.callback()
+      for (let turn = 0; turn < 5; turn++) await new Promise((resolve) => setTimeout(resolve, 0))
+    },
     setWallClock: (ms: number) => void (wallMs = ms),
     status: () => online.status.getState()
   }
@@ -368,6 +387,8 @@ describe('a build without online save', () => {
       local: { onlineLink: () => null, setOnlineLink: async () => undefined, replaceWithOnline: async () => ({ ok: true }) },
       getState: () => store.getState().state,
       heldBy: () => null,
+      setTimer: () => 0,
+      clearTimer: () => {},
       catchUp: () => {},
       appSaveVersion: CURRENT_SAVE_VERSION,
       appVersion: '1.0.0',
@@ -745,5 +766,176 @@ describe('the limits of the online save server (N5)', () => {
     server.maxSaves = 2
     expect(await a.online.uploadNow()).toMatchObject({ kind: 'uploaded' })
     expect(a.status().autoPaused).toBeNull()
+  })
+})
+
+describe('the pause between two uploads of one account', () => {
+  const MINUTE = 60_000
+  const uploads = (server: FakeOnlineServer): number => server.requests.filter((name) => name === 'uploadSave').length
+  /** A device that uploaded a moment ago (server time stands still unless a test moves it) and has played on since. */
+  async function justUploaded(options: { ageMs?: number } = {}) {
+    const server = serverAt(3)
+    const a = await device(server, 'phone')
+    await a.setBase(3)
+    server.minMsBetweenUploads = MINUTE
+    a.play()
+    expect(await a.online.uploadNow()).toEqual({ kind: 'uploaded', revision: 4 })
+    server.nowMs += options.ageMs ?? 10_000
+    a.play()
+    return { server, a }
+  }
+
+  it('hiding the app right after an upload: no error, no pause, one more try after the wait, and it goes up', async () => {
+    const { server, a } = await justUploaded()
+    const line = a.status().statusLine
+    await a.online.autoUpload()
+    expect(server.rows.get(EMAIL)!.meta.revision).toBe(4)
+    expect(a.status()).toMatchObject({ autoPaused: null, conflict: null, statusLine: line })
+    expect(line).toMatch(/^Saved online at/)
+    // 50 s are left, and a second to be on the safe side.
+    expect(a.timers()).toEqual([51_000])
+
+    server.nowMs += 51_000
+    a.play()
+    await a.fireTimer()
+    expect(server.rows.get(EMAIL)!.save).toBe(serializeSave(a.state()))
+    expect(a.base()).toBe(5)
+    expect(a.timers()).toEqual([])
+  })
+
+  it('hidden, shown and hidden again while it waits: one timer, and no further request', async () => {
+    const { server, a } = await justUploaded()
+    await a.online.autoUpload()
+    const sent = server.requests.length
+    await a.online.autoUpload()
+    await a.online.autoUpload()
+    expect(server.requests.length).toBe(sent)
+    expect(a.timers().length).toBe(1)
+  })
+
+  it('the one more try is refused too: no loop, the next ordinary automatic upload does it', async () => {
+    const { server, a } = await justUploaded()
+    await a.online.autoUpload()
+    const sent = uploads(server)
+    await a.fireTimer()
+    expect(uploads(server)).toBe(sent + 1)
+    expect(a.timers()).toEqual([])
+    expect(a.status().autoPaused).toBeNull()
+    server.nowMs += 20 * MINUTE
+    await a.online.autoUpload()
+    expect(a.base()).toBe(5)
+  })
+
+  it('Save online twice: a short plain message, not a failure; the newer game goes up by itself', async () => {
+    const { server, a } = await justUploaded()
+    expect(await a.online.uploadNow()).toEqual({ kind: 'tooSoon', message: 'The online save was made only a moment ago. Try again in a minute.' })
+    expect(a.status().autoPaused).toBeNull()
+    expect(a.status().statusLine).toMatch(/^Saved online at/)
+    expect(onlineState(a.status()).kind).toBe('synced')
+    expect(a.timers()).toEqual([51_000])
+    server.nowMs += MINUTE
+    // Pressed again in time: that upload does it, and the waiting try is called off.
+    expect(await a.online.uploadNow()).toEqual({ kind: 'uploaded', revision: 5 })
+    expect(a.timers()).toEqual([])
+  })
+
+  it('a pause the owner made longer is said in minutes', async () => {
+    const { server, a } = await justUploaded()
+    server.minMsBetweenUploads = 5 * MINUTE
+    expect(await a.online.uploadNow()).toMatchObject({ message: 'The online save was made only a moment ago. Try again in 5 minutes.' })
+  })
+
+  it('the first upload after signing up is never refused; Save online right after it is only told to wait', async () => {
+    const server = createFakeOnlineServer()
+    server.minMsBetweenUploads = MINUTE
+    const a = await device(server, 'phone', { signedIn: false })
+    expect(await a.online.signUp('new@example.com', 'secret1')).toEqual({ ok: true })
+    expect(server.rows.get('new@example.com')!.meta.revision).toBe(1)
+    a.play()
+    expect(await a.online.uploadNow()).toMatchObject({ kind: 'tooSoon' })
+    expect(a.status().autoPaused).toBeNull()
+  })
+
+  it('a lost reply whose upload had arrived: the next try knows it as its own, says no error, and sends the rest later', async () => {
+    const server = serverAt(2)
+    const a = await device(server, 'phone')
+    await a.setBase(2)
+    server.minMsBetweenUploads = MINUTE
+    a.play()
+    server.dropNextResponse()
+    await a.online.autoUpload()
+    expect(a.status().statusLine).toMatch(/failed: no network$/)
+    server.nowMs += 5_000
+    a.play()
+    expect(await a.online.uploadNow()).toMatchObject({ kind: 'tooSoon' })
+    expect(a.base()).toBe(3)
+    expect(a.status()).toMatchObject({ autoPaused: null, conflict: null })
+    expect(a.status().statusLine).toMatch(/^Saved online at/)
+    expect(onlineState(a.status()).kind).toBe('synced')
+    server.nowMs += MINUTE
+    await a.fireTimer()
+    expect(server.rows.get(EMAIL)!.save).toBe(serializeSave(a.state()))
+  })
+
+  it('Replace agreed over a save another device made a moment ago: told to wait, still asks, never replaced by itself', async () => {
+    const server = serverAt(4, { updatedAtMs: createFakeOnlineServer().nowMs - 10_000 })
+    server.minMsBetweenUploads = MINUTE
+    const b = await device(server, 'exe')
+    expect(b.status().conflict).not.toBeNull()
+    const row = structuredClone(server.rows.get(EMAIL))
+    expect(await b.online.uploadNow({ overwriteRevision: 4 })).toMatchObject({ kind: 'tooSoon' })
+    expect(server.rows.get(EMAIL)).toEqual(row)
+    expect(b.status().conflict).not.toBeNull()
+    expect(b.timers()).toEqual([])
+    server.nowMs += MINUTE
+    expect(await b.online.uploadNow({ overwriteRevision: 4 })).toEqual({ kind: 'uploaded', revision: 5 })
+    expect(b.status().conflict).toBeNull()
+  })
+
+  it('the app closed before the one more try: the newer game is on the device and goes up at the next start', async () => {
+    const { server, a } = await justUploaded()
+    await a.online.autoUpload()
+    const newer = serializeSave(a.state())
+    server.nowMs += 5_000
+
+    const reopened = await device(server, 'phone', { fake: a.fake })
+    expect(serializeSave(reopened.state())).toBe(newer)
+    expect(reopened.status()).toMatchObject({ offer: null, conflict: null, autoPaused: null })
+    // 15 s old now: 45 s are left, and a second.
+    expect(reopened.timers()).toEqual([46_000])
+    server.nowMs += 46_000
+    // Time away is still being worked out: it waits, without a request.
+    reopened.hold('Wait until time away has been worked out.')
+    const sent = server.requests.length
+    await reopened.fireTimer()
+    expect(server.requests.length).toBe(sent)
+    expect(reopened.timers().length).toBe(1)
+    reopened.hold(null)
+    await reopened.fireTimer()
+    expect(server.rows.get(EMAIL)!.save).toBe(newer)
+    expect(reopened.base()).toBe(5)
+  })
+
+  it('opened again hours later: the newer game goes up at once; a game already online asks for nothing', async () => {
+    const { server, a } = await justUploaded()
+    await a.online.autoUpload()
+    server.nowMs += 3_600_000
+    const reopened = await device(server, 'phone', { fake: a.fake })
+    expect(reopened.timers()).toEqual([1_000])
+    await reopened.fireTimer()
+    expect(reopened.base()).toBe(5)
+    const again = await device(server, 'phone', { fake: a.fake })
+    expect(again.timers()).toEqual([])
+  })
+
+  it('signing out or loading the online save calls the waiting try off', async () => {
+    const one = await justUploaded()
+    await one.a.online.autoUpload()
+    await one.a.online.signOut()
+    expect(one.a.timers()).toEqual([])
+    const two = await justUploaded()
+    await two.a.online.autoUpload()
+    expect(await two.a.online.downloadNow()).toMatchObject({ kind: 'loaded' })
+    expect(two.a.timers()).toEqual([])
   })
 })

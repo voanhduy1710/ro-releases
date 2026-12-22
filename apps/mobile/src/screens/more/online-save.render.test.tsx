@@ -29,6 +29,8 @@ function controller(options: { configured: boolean; signedIn?: boolean }): { onl
     },
     getState: () => state,
     heldBy: () => null,
+    setTimer: () => 0,
+    clearTimer: () => {},
     catchUp: () => {},
     appSaveVersion: CURRENT_SAVE_VERSION,
     appVersion: '1.0.0',
@@ -108,6 +110,30 @@ describe('More → Online save', () => {
     })
     expect(screen.queryByTestId('online-paused')).toBeNull()
     expect(screen.getByTestId('online-note').textContent).toBe('Saved online.')
+  })
+
+  it('Save online twice in a minute: a plain note, not in the colour of an error, and no pause banner', async () => {
+    const { online, server } = controller({ configured: true, signedIn: true })
+    server.minMsBetweenUploads = 60_000
+    await online.init()
+    render(<OnlineSaveSection online={online} />)
+    const press = () => act(async () => void fireEvent.click(screen.getByTestId('online-save')))
+    const colour = () => getComputedStyle(screen.getByTestId('online-note').firstElementChild!).color
+    server.failNext('offline')
+    await press()
+    const bad = colour()
+    await press()
+    expect(screen.getByTestId('online-note').textContent).toBe('Saved online.')
+    await press()
+    expect(screen.getByTestId('online-note').textContent).toBe('The online save was made only a moment ago. Try again in a minute.')
+    expect(colour()).not.toBe(bad)
+    expect(screen.queryByTestId('online-paused')).toBeNull()
+    expect(screen.getByTestId('online-status-line').textContent).toMatch(/^Saved online at/)
+    // Once a later upload went up by itself, "try again in a minute" is no longer true and goes away.
+    server.nowMs += 60_000
+    await act(async () => void (await online.uploadNow()))
+    expect(server.rows.get(EMAIL)!.meta.revision).toBe(2)
+    expect(screen.queryByTestId('online-note')).toBeNull()
   })
 
   it('create an account: checks the two passwords, then signs in, uploads and says "Synced at"', async () => {

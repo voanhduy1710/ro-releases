@@ -12,7 +12,8 @@ import { Window } from '../../ui/Window.tsx'
 import { ConflictDialog } from './ConflictDialog.tsx'
 import { LoginDialog, type LoginMode } from './LoginDialog.tsx'
 
-type Note = { text: string; tone: 'good' | 'bad' }
+/** `untilAfter`: the note is true only while the online save is still this revision ("try again in a minute"). */
+type Note = { text: string; tone: 'good' | 'bad' | 'muted'; untilAfter?: number }
 
 const DOING: Record<OnlineDoing, string> = {
   resetting: 'Resetting this device…',
@@ -71,7 +72,10 @@ export function OnlineSaveSection({ online }: { online: OnlineSave }) {
     const result = await online.uploadNow(force)
     if (result.kind === 'uploaded') setNote({ text: 'Saved online.', tone: 'good' })
     else if (result.kind === 'confirmOverwrite') setOverwrite(result.remote)
-    else setNote({ text: result.message, tone: 'bad' })
+    else if (result.kind === 'tooSoon') {
+      const revision = online.status.getState().remote?.revision
+      setNote({ text: result.message, tone: 'muted', ...(revision !== undefined && { untilAfter: revision }) })
+    } else setNote({ text: result.message, tone: 'bad' })
   }
   const load = async (): Promise<void> => {
     setConfirmLoad(false)
@@ -166,7 +170,7 @@ export function OnlineSaveSection({ online }: { online: OnlineSave }) {
           </Text>
         </View>
       ) : null}
-      {note !== null ? (
+      {note !== null && (note.untilAfter === undefined || note.untilAfter === remote?.revision) ? (
         <View testID="online-note" style={{ marginTop: 6 }}>
           <Text tone={note.tone}>{note.text}</Text>
         </View>

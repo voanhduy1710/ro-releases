@@ -5,6 +5,18 @@ import type { OnlineMeta } from './sync-decision.ts'
 /** The sentence a player reads for a newer online format (Review Focus 4). */
 export const UPDATE_FIRST = 'The online save was made by a newer version of the game: update this app first.'
 
+/**
+ * The database's pause between two uploads of one account, as it is set up (`private.ragnarok_save_limits`). Only a
+ * first guess: a refusal says how long is really left.
+ */
+export const UPLOAD_PAUSE_MS = 60_000
+
+/** "Save online" pressed too soon after the last upload. It may have been another device's, so it does not say whose. */
+export function tooSoonText(waitMs: number): string {
+  const minutes = Math.ceil(waitMs / 60_000)
+  return `The online save was made only a moment ago. Try again in ${minutes <= 1 ? 'a minute' : `${minutes} minutes`}.`
+}
+
 /** The refusals that sending the same game again cannot cure: automatic upload pauses on them. */
 export type UploadStop = 'unloadable' | 'save_too_large' | 'too_many_saves'
 
@@ -39,6 +51,8 @@ export function reasonOf(error: OnlineError): string {
       return 'the game is too large'
     case 'too_many_saves':
       return 'the server has no room for another player'
+    case 'upload_too_soon':
+      return 'the online save was made only a moment ago'
     case 'unloadable':
       return 'the game has a problem and would not load again'
     case 'refused':

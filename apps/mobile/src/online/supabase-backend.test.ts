@@ -220,6 +220,16 @@ describe('Supabase adapter: status codes → error kinds', () => {
     expect(await kindOf({ status: 400, body: { code: 'P0001', message: 'too_many_saves', details: null, hint: null } }, 'upload')).toBe('too_many_saves')
   })
 
+  it('too soon after the last upload comes through by name with the wait the database gives; without one, a minute', async () => {
+    const refusal = async (details: unknown) => {
+      const { api } = backend([{ status: 400, body: { code: 'P0001', message: 'upload_too_soon', details, hint: null } }])
+      const result = await api.uploadSave(params, 1)
+      return result.ok ? null : result.error
+    }
+    expect(await refusal('37')).toMatchObject({ kind: 'upload_too_soon', retryAfterMs: 37_000 })
+    for (const odd of [null, '', 'soon', '-5']) expect(await refusal(odd)).toMatchObject({ kind: 'upload_too_soon', retryAfterMs: 60_000 })
+  })
+
   it('an answer that is not a row is other, never a crash', async () => {
     expect(await kindOf({ status: 200, body: { not: 'an array' } })).toBe('other')
     expect(await kindOf({ status: 200, body: [{ save: 1 }] })).toBe('other')
