@@ -75,6 +75,14 @@ the map when names change. The map cache is bounded, keyed by directory/platform
 or hashes. File edits are still rehashed and callers receive separate arrays. The same 5,808 item icons ship.
 Keep the patch when installing; when upgrading Expo/Metro, rerun the asset selection/hash tests before removing it.
 
+The pinned `patches/@expo__cli@58.1.21.patch` makes the web export write at most 32 files at a time. Unpatched, Expo
+starts every write at once; Node on Windows holds about 8,189 open files, so a larger game fails with `EMFILE` and
+leaves empty files behind. `pnpm install` stops with `ERR_PNPM_UNUSED_PATCH` when Expo moves to another CLI version:
+check whether `build/src/export/saveAssets.js` still writes everything at once, then make the patch again for the new
+version or remove it. `tools/release/src/expo-export-writes.test.ts` fails without it.
+
+`pnpm mobile:check:web` (also run by the exe build) refuses an export with an empty, cut-short or missing file.
+
 Tests run by default. For a main commit already verified locally, `node tools/release/test-green.mjs` runs the
 complete reference suite with `RO_REFERENCE_DIR=C:/rAthena/reference` and four workers, then records a pass under
 the git-ignored `.release-cache/`. `release.mjs <version> --skip-tests-if-green` skips only when that record names

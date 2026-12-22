@@ -12,4 +12,5 @@ allowBuilds:
   esbuild: true
 
 patchedDependencies:
+  '@expo/cli@58.1.21': patches/@expo__cli@58.1.21.patch
   metro@0.87.1: patches/metro@0.87.1.patch

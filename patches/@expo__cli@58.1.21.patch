@@ -1,0 +1,47 @@
+diff --git a/build/src/export/saveAssets.js b/build/src/export/saveAssets.js
+index af81cd80fbf52928a2384b21404c258b8db06d76..d896e26476eb8230f097e44940ce6a6bed82c7f3 100644
+--- a/build/src/export/saveAssets.js
++++ b/build/src/export/saveAssets.js
+@@ -236,17 +236,32 @@ async function persistMetroFilesAsync(files, outputDir) {
+         }
+     }
+     // Decouple logging from writing for better performance.
+-    await Promise.all([
++    // RO Idle: at most 32 files are open at a time. Starting every write at once fails with EMFILE on Windows,
++    // where Node holds about 8,189 open files, and leaves empty files behind.
++    const queue = [
+         ...files.entries()
+-    ].sort(([a], [b])=>a.localeCompare(b)).map(async ([file, { contents, targetDomain }])=>{
+-        // NOTE: Only use `targetDomain` if we have at least one server asset
+-        const domain = hasServerOutput && targetDomain || '';
+-        const outputPath = _path().default.join(outputDir, domain, file);
+-        await _fs().default.promises.mkdir(_path().default.dirname(outputPath), {
+-            recursive: true
+-        });
+-        await _fs().default.promises.writeFile(outputPath, contents);
+-    }));
++    ].sort(([a], [b])=>a.localeCompare(b));
++    let nextWrite = 0;
++    const writeFiles = async ()=>{
++        while(nextWrite < queue.length){
++            const [file, { contents, targetDomain }] = queue[nextWrite++];
++            // NOTE: Only use `targetDomain` if we have at least one server asset
++            const domain = hasServerOutput && targetDomain || '';
++            const outputPath = _path().default.join(outputDir, domain, file);
++            try {
++                await _fs().default.promises.mkdir(_path().default.dirname(outputPath), {
++                    recursive: true
++                });
++                await _fs().default.promises.writeFile(outputPath, contents);
++            } catch (error) {
++                nextWrite = queue.length;
++                throw error;
++            }
++        }
++    };
++    await Promise.all(Array.from({
++        length: 32
++    }, writeFiles));
+     _log.Log.log('');
+ }
+ function groupBy(array, key) {
