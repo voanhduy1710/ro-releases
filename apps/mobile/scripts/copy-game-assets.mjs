@@ -6,14 +6,17 @@ import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeChanged } from '../../../tools/release/cache-files.mjs'
+import { copyMinimaps, minimapsToShip } from './minimap-images.mjs'
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const sourceDir = resolve(appDir, '../../assets-out')
 const targetDir = resolve(appDir, 'assets/game')
+const mapsFile = resolve(appDir, '../../packages/game-data/data/maps.json')
 
 if (!existsSync(join(sourceDir, 'manifest.json'))) {
   throw new Error(`${sourceDir}/manifest.json is missing. Run "pnpm assets:extract all" first.`)
 }
+if (!existsSync(mapsFile)) throw new Error(`${mapsFile} is missing. Run "pnpm data:import" first.`)
 const manifest = JSON.parse(readFileSync(join(sourceDir, 'manifest.json'), 'utf8'))
 
 mkdirSync(targetDir, { recursive: true })
@@ -208,11 +211,13 @@ section('items', items)
 section('ui', ui)
 section('skillIcons', skillIcons)
 section('backgrounds', backgrounds)
-const minimaps = Object.entries(manifest.minimaps ?? {}).filter(([, e]) => existsSync(join(sourceDir, e.file))).map(([map, e]) => {
-  copy(e.file)
-  return [map, `() => ${req(e.file)}`]
-})
-section('minimaps', minimaps)
+// Minimaps are shrunk on the way in, and only the game's own maps get one. minimaps.json (not imported by the app)
+// remembers what each small copy was made from, so the next build leaves it alone.
+const minimaps = minimapsToShip(manifest.minimaps, JSON.parse(readFileSync(mapsFile, 'utf8')).map((map) => map.name), sourceDir)
+const minimapRecord = join(targetDir, 'minimaps.json')
+const minimapsMade = copyMinimaps(minimaps.map(([, file]) => file), sourceDir, targetDir, minimapRecord)
+for (const file of [minimapRecord, ...minimaps.map(([, file]) => join(targetDir, file))]) wanted.add(file)
+section('minimaps', minimaps.map(([map, file]) => [map, `() => ${req(file)}`]))
 lines.push('  music: {')
 lines.push(`    login: ${JSON.stringify(musicLogin)},`)
 lines.push(`    maps: ${JSON.stringify(Object.fromEntries(musicMaps))},`)
@@ -249,5 +254,5 @@ function sizeOf(dir) {
 const mb = (bytes) => (bytes / 1024 / 1024).toFixed(1)
 console.log(
   `Copied ${copied.size} files to ${targetDir}: ${monsters.length} monster names, ${bodies.length} bodies, ` +
-    `${heads.length} heads (${bodyDyes.length} bodies and ${headDyes.length} heads with dyes), ${items.length} item icons, ${ui.length} UI pieces, ${skillIcons.length} skill icons, ${backgrounds.length} backgrounds, ${musicTracks.length} music tracks (${mb(musicTracks.reduce((sum, [, e]) => sum + statSync(join(targetDir, e.file)).size, 0))} MB) for ${musicMaps.length} maps, ${soundCues.length} sound cues, ${mb(sizeOf(targetDir))} MB`
+    `${heads.length} heads (${bodyDyes.length} bodies and ${headDyes.length} heads with dyes), ${items.length} item icons, ${ui.length} UI pieces, ${skillIcons.length} skill icons, ${backgrounds.length} backgrounds, ${minimaps.length} minimaps (${minimapsMade} made now), ${musicTracks.length} music tracks (${mb(musicTracks.reduce((sum, [, e]) => sum + statSync(join(targetDir, e.file)).size, 0))} MB) for ${musicMaps.length} maps, ${soundCues.length} sound cues, ${mb(sizeOf(targetDir))} MB`
 )

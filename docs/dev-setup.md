@@ -83,6 +83,10 @@ version or remove it. `tools/release/src/expo-export-writes.test.ts` fails witho
 
 `pnpm mobile:check:web` (also run by the exe build) refuses an export with an empty, cut-short or missing file.
 
+`pnpm assets:copy` ships minimaps at 256 px with at most 256 colours (`scripts/minimap-images.mjs`), and only for maps
+in `packages/game-data/data/maps.json`; the originals in `assets-out/` are not changed. The first run takes about a
+minute. Later runs redo only changed ones, remembered in the git-ignored `assets/game/minimaps.json`.
+
 Tests run by default. For a main commit already verified locally, `node tools/release/test-green.mjs` runs the
 complete reference suite with `RO_REFERENCE_DIR=C:/rAthena/reference` and four workers, then records a pass under
 the git-ignored `.release-cache/`. `release.mjs <version> --skip-tests-if-green` skips only when that record names
