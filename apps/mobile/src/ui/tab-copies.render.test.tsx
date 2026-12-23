@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 /**
  * A page over the tabs that opens a tab with `push` or `replace` puts a second set of the five tabs on the stack. The
@@ -66,6 +66,10 @@ const driver = (): Driver => (globalThis as unknown as { tabCopies: Driver }).ta
 const tabBars = (): (string | null)[] => Array.from(document.querySelectorAll('[data-testid=tab-bar]'), (bar) => bar.textContent)
 const tap = (id: string): Promise<void> => driver().act(() => Array.from(document.querySelectorAll<HTMLElement>(`[data-testid=${id}]`)).at(-1)!.click())
 
+/** The router leaves short timers behind; one that fires after the last test would find no page. */
+const timers: ReturnType<typeof setTimeout>[] = []
+afterAll(() => timers.forEach((timer) => clearTimeout(timer)))
+
 beforeAll(async () => {
   const packed = await build({
     stdin: { contents: PAGE, resolveDir: mobile, loader: 'tsx' },
@@ -93,7 +97,12 @@ beforeAll(async () => {
     ]
   })
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
-  new Function(packed.outputFiles[0]!.text)()
+  const later = (run: () => void, ms?: number): ReturnType<typeof setTimeout> => {
+    const timer = setTimeout(run, ms)
+    timers.push(timer)
+    return timer
+  }
+  new Function('setTimeout', packed.outputFiles[0]!.text)(later)
 })
 
 describe('copies of the tab screens', () => {
