@@ -1,5 +1,16 @@
 # Task list
 
+## 2026-12-23 — Refine page can open empty (Claude worker, branch refine-blank-page)
+
+- ✅ Reproduced in fresh loads with a 12-character save: Refine empty in 4 of 5, also without device emulation; a new one-character save never showed it
+- ✅ v0.2.2 checked with its public files: affected, only on a slower PC (1 of 5 at half CPU speed, 4 of 5 at a third)
+- ✅ Windows app checked in a test twin with its own data folder: affected (3 of 5)
+- ✅ Cause: on the web each page was a separate, later-loaded file; React's low-priority retry for it was restarted by every frame of the game loop. Not the export patch, not the merge
+- ✅ Every page opened from a tab checked: all were slow or empty from the same cause on a slower PC
+- ✅ Fix: the web build holds every page from the start (one setting), with a test that failed before; then 0 empty in the export and the twin at 320, 360 and 450 px
+- ⚠️ Checks: typecheck clean; full suite in 3 parts, 8 files hit time limits on a PC at 100% load, none gave a wrong result; reruns passed except one slow engine test, whose printed result is within its limits but which was cut off before it was marked passed. The branch changes nothing in `packages`
+- ⚠️ Not on a phone: Android never had the setting (checked in the build settings only)
+
 ## 2026-12-23 — Merge online-save-limits and build-and-minimaps, test, build locally (Claude worker; owner: "Only merge and test, do not publish yet")
 
 - ✅ Merge both branches with merge commits; only this file conflicted, both sections kept in full; install, Expo patch applied
