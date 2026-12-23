@@ -1,5 +1,15 @@
 # Task list
 
+## 2026-12-23 — Merge online-save-limits and build-and-minimaps, test, build locally (Claude worker; owner: "Only merge and test, do not publish yet")
+
+- ✅ Merge both branches with merge commits; only this file conflicted, both sections kept in full; install, Expo patch applied
+- ✅ Typecheck and full suite in 3 parts: 374 files, 3,898 passed / 40 skipped, 0 failed. ⚠️ core part run twice: the first run had 5 tests over the 120 s limit on a loaded PC, all passed in the second; the known vitest `onTaskUpdate` runner timeout came in both
+- ✅ A new and a rich save made with the code of v0.2.2 load through the real load path with nothing lost; time away made up once
+- Exe from merged main, started only as a test twin with its own data folder (done after this commit; result in the worker's report)
+- Online save section at 320 px and normal width, fake backend (after this commit; same report)
+- Android APK built locally, signature compared with 0.2.2 (after this commit; same report)
+- Nothing published: no release, tag, upload or version change
+
 ## 2026-12-23 — Upload pause, corrections after the review (Claude worker, branch online-save-limits)
 
 - ✅ M1: after a Replace whose reply was lost, a second press within the minute no longer leaves automatic online save off; the same fault fixed after a "too large" and a "no room" pause; a pause that is still true stays
