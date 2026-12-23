@@ -1,5 +1,15 @@
 # Task list
 
+## 2026-12-23 — Merge refine-blank-page, test, build 0.3.0, not published (Claude worker; owner: "Yes, merge, test and publish 0.3.0")
+
+- ✅ Merge refine-blank-page with a merge commit; install, Expo patch applied
+- ✅ (Added) Changelog entry for 0.3.0 in the app, before the tests and the build
+- ✅ Typecheck and full suite in 3 parts: 375 files, 3,900 passed / 40 skipped, 0 failed, each part one complete run. ⚠️ the core part ended with the known Vitest `onTaskUpdate` runner error only; main pushed, merged branch deleted
+- Build 0.3.0 with the release script, without publishing; push the "Release 0.3.0" commit, no tag (this and the next points happen after this commit; results in the worker's report)
+- Check the built files: version, version code, signer, latest.yml, sizes, no secrets inside
+- Windows test twin: start, fight, restart, 0.2.2 save, every page at 320, 360 and 450 px
+- ✅ Release notes for players written, not published
+
 ## 2026-12-23 — Refine page can open empty (Claude worker, branch refine-blank-page)
 
 - ✅ Reproduced in fresh loads with a 12-character save: Refine empty in 4 of 5, also without device emulation; a new one-character save never showed it
