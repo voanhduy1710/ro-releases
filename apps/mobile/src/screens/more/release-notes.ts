@@ -1,5 +1,20 @@
 /** Source: Task list.md, release records 2026-11-30 and 2026-12-01. Keep notes with the release in the repo. */
 export const RELEASE_NOTES = [
+  { version: '0.3.0', date: '2026-12-23', notes: [
+    'Fight is the main screen: switch between parties, see your next goal and your earnings, and reach Map, Town, Rules and Bosses with one tap.',
+    'Livelier fights: melee characters walk up to their monster, HP and SP bars over every party member, monster names, and a minimap.',
+    'Background music for each map, and sounds for level ups, card drops, wipes and finished job changes, with switches and a volume control in More.',
+    'Maps sorted nearest first and grouped by area; tap a map to see its monsters, drops with their chances, and exp.',
+    'Roam through several maps, queue several bosses, and send a party home with the Town button.',
+    'Save a character’s gear as a loadout, and save whole parties.',
+    'Spend many stat points at once with a preview; the job change page shows what you still need and where to farm it.',
+    'Storage opens on recent finds, marks items a job change needs, and has a Sell loot button that keeps those items and your supplies.',
+    'Time away is always counted in full, and Welcome back shows first what needs you.',
+    'A character goes back to its party after a job change; new characters start with better healing and resting rules.',
+    'Homunculi and mercenaries now fall about as often while you are away as when you watch.',
+    'Fix: Refine and other pages could open empty in the Windows app on a busy or slow PC.',
+    'Fix: a confirmation could open behind the window that asked for it in the Windows app.'
+  ] },
   { version: '0.2.2', date: '2026-12-02', notes: [
     'Settings rebuilt in Ragnarok Online style: version and update check, Connect, Save/Load, Save Online/Load Online, Load Backup, legal pages (draft), this changelog and display options. Debug only in test builds.',
     'RO-style buttons and window title bars everywhere; new LogOn window for the online account (with a keep-signed-in tick).',
