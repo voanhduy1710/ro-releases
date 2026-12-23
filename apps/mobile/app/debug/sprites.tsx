@@ -36,7 +36,7 @@ export default function SpritesDebugScreen() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={styles.top}>
-        <Link href="/" style={styles.back}>
+        <Link href="/more" dismissTo style={styles.back}>
           ‹ Back
         </Link>
         <Text style={styles.title}>Sprites</Text>

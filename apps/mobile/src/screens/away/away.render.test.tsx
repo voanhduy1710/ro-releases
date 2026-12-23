@@ -14,8 +14,8 @@ vi.mock('../../store/use-game.ts', async () => {
     useGame: <T,>(selector: (store: GameStore) => T): T => useStore(runtime.store!, selector)
   }
 })
-const router = vi.hoisted(() => ({ push: vi.fn() }))
-vi.mock('expo-router', () => ({ useRouter: () => ({ push: router.push, replace: () => {}, back: () => {}, canGoBack: () => false }) }))
+const openTab = vi.hoisted(() => vi.fn())
+vi.mock('../../ui/open-tab.ts', () => ({ useOpenTab: () => openTab }))
 const prefs = vi.hoisted(() => ({ reduceAnimations: false }))
 vi.mock('../../ui/preferences.ts', () => ({ useVisualPreferences: () => ({ reduceAnimations: prefs.reduceAnimations, damageNumbers: false }) }))
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
@@ -76,14 +76,14 @@ describe('welcome back sheet (Task 6.2)', () => {
   })
 
   it('a route action closes the sheet, then goes there', () => {
-    router.push.mockClear()
+    openTab.mockClear()
     runtime.store!.setState((store) => ({ state: { ...store.state, characters: { ...store.state.characters, c1: { ...store.state.characters.c1!, statPoints: 5 } } } }))
     runtime.store!.setState({ awaySummary: { elapsedMs: 600_000, parties: { p1: { ...emptyPartySummary(), levelUps: [{ characterId: 'c1', kind: 'base', from: 1, to: 2 }] } } } })
     runtime.store!.getState().setAway({ awayMs: 600_000, coveredMs: 600_000, done: true })
     render(<AwaySummary />)
     fireEvent.click(screen.getByRole('button', { name: 'Spend' }))
     expect(runtime.store!.getState().away).toBeNull()
-    expect(router.push).toHaveBeenCalledWith(expect.stringMatching(/^\/character\?tab=status&id=c1&/))
+    expect(openTab).toHaveBeenCalledWith(expect.stringMatching(/^\/character\?tab=status&id=c1&/))
   })
 
   it('one card per party: tiles, drops merged as icons, no zero zeny; Continue closes it and drops the summary', () => {

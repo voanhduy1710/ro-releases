@@ -16,6 +16,7 @@ import { Scroller } from '../../ui/Scroller.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { TextField } from '../../ui/TextField.tsx'
 import { Window } from '../../ui/Window.tsx'
+import { useOpenTab } from '../../ui/open-tab.ts'
 import { colors, minTouch } from '../../ui/theme.ts'
 import {
   HAIR_COLOR,
@@ -63,6 +64,7 @@ function ArrowButton({ art, label, onPress, testID }: { art: string; label: stri
  */
 export function CreateCharacter({ from }: { from?: string | undefined } = {}) {
   const router = useRouter()
+  const openTab = useOpenTab()
   const insets = useSafeAreaInsets()
   const hasCharacter = useGame((store) => Object.keys(store.state.characters).length > 0)
   const locked = useGame((store) => creationProblem(store.state))
@@ -100,7 +102,7 @@ export function CreateCharacter({ from }: { from?: string | undefined } = {}) {
     setTouched(true)
     if (problem !== null || statProblem !== null || locked !== null) return
     const outcome = submitCharacter(gameStore, name, gender, style, color, start.stats, from)
-    if (outcome.ok) router.replace(outcome.route)
+    if (outcome.ok) openTab(outcome.route)
     else setRefusal({ place: refusalPlace(outcome.error), text: outcome.error.message })
   }
   const cancel = (): void => {
@@ -223,7 +225,7 @@ export function CreateCharacter({ from }: { from?: string | undefined } = {}) {
                 </Text>
               ) : null}
               <View style={styles.row}>
-                {hasCharacter ? <Button label="Cancel" onPress={cancel} style={{ flex: 1 }} testID="cancel" /> : <Button label="Save / Settings" onPress={() => router.replace('/more')} style={{ flex: 1 }} testID="creation-settings" />}
+                {hasCharacter ? <Button label="Cancel" onPress={cancel} style={{ flex: 1 }} testID="cancel" /> : <Button label="Save / Settings" onPress={() => openTab('/more')} style={{ flex: 1 }} testID="creation-settings" />}
                 <Button label="Create character" onPress={create} disabled={problem !== null || statProblem !== null || locked !== null} style={{ flex: 2 }} testID="create" />
               </View>
             </View>
