@@ -4,9 +4,11 @@ import { fromVersion3 } from './migrate-v3.ts'
 
 /**
  * Save format version written by this build. Raise it by one whenever the shape of `GameState` changes, and add
- * the step from the old version to `migrations` in the same change.
+ * the step from the old version to `migrations` in the same change. That includes a looser limit: the last release
+ * tells a save it cannot open from a damaged one by this number alone (`released-save.test.ts`). Several changes
+ * between two releases share one number.
  */
-export const CURRENT_SAVE_VERSION = 4
+export const CURRENT_SAVE_VERSION = 5
 
 /** Turns a save of one version into a save of the next. It gets and returns plain parsed JSON. */
 export type Migration = (old: unknown) => unknown
@@ -18,9 +20,12 @@ export type Migrations = Readonly<Record<number, Migration>>
  * Version 1 was stage 2's format. Version 2 is stage 3's: until the first release every change of stage 3 to the
  * shape of the state goes into the one step from 1 to 2 (`migrate-v1.ts`). Version 3 is stage 4's: until its first
  * release every change of stage 4 goes into the one step from 2 to 3 (`migrate-v2.ts`). Version 4 is stage 5's
- * (skills): its changes go into the one step from 3 to 4 (`migrate-v3.ts`) until the first release that writes it.
+ * (skills): its changes are the one step from 3 to 4 (`migrate-v3.ts`); releases 0.2.0 to 0.2.2 write it.
+ * Version 5 is release 0.3.0's. Every version 4 save already has its shape, so the step changes nothing. The number
+ * went up because a version 4 release refuses the longer `homunculusSample.outMs` (`background/shape.ts`) and does
+ * not know roaming, loadouts, saved parties, the boss queue or mercenary samples.
  */
-export const migrations: Migrations = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3 }
+export const migrations: Migrations = { 1: fromVersion1, 2: fromVersion2, 3: fromVersion3, 4: (old) => old }
 
 export type MigrateResult = { value: unknown } | { error: 'newerVersion' | 'invalid'; detail: string }
 

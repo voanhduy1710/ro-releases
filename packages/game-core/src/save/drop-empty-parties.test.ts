@@ -11,6 +11,7 @@ import { createRng } from '../rng.ts'
 import { deepFreeze } from '../fight/test-kit.ts'
 import type { GameState } from '../state/types.ts'
 import { parseSave, serializeSave } from './serialize.ts'
+import { CURRENT_SAVE_VERSION } from './migrate.ts'
 
 const data = loadTestData()
 const make = (name: string) => ({ kind: 'createCharacter', name, gender: 'Male', hair: { style: 1, color: 1 } }) as const
@@ -62,7 +63,7 @@ describe('empty party removal and v4 load normalization', () => {
     const text = serializeSave(empty)
     const parsed = parseSave(text, undefined, data)
     if ('error' in parsed) throw new Error(parsed.detail)
-    expect(parsed.state.version).toBe(4)
+    expect(parsed.state.version).toBe(CURRENT_SAVE_VERSION)
     expect(parsed.state.account).toEqual(normalAccount(state))
     expect(parsed.state.characters).toEqual(empty.characters)
     expect(Object.keys(parsed.state.parties)).toEqual(['p1'])

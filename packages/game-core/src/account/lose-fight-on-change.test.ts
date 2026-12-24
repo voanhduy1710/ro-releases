@@ -13,6 +13,7 @@ import { parseSave, serializeSave } from '../save/serialize.ts'
 import type { Character, GameState } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { inFightByRates } from './party-admin.ts'
+import { CURRENT_SAVE_VERSION } from '../save/migrate.ts'
 
 /**
  * Owner decision L3 (2026-11-25): a member leaving a party in a fight loses that fight (account/party-admin.ts).
@@ -163,7 +164,7 @@ describe('L3: a member leaving a watched fight loses it', () => {
     expect(play(before, data, command)).toEqual(after)
     const parsed = parseSave(serializeSave(after))
     if ('error' in parsed) throw new Error(parsed.error)
-    expect(parsed.state.version).toBe(4)
+    expect(parsed.state.version).toBe(CURRENT_SAVE_VERSION)
     expect(parsed.state).toEqual(after)
     const later = advance(parsed.state, data, 10 * 60_000, ['p1']).state
     expect(characterIn(later, 'c1').hp).toBeGreaterThan(0)

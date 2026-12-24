@@ -5,6 +5,7 @@ import { loadTestData } from '../data/test-data.ts'
 import { applyCommand } from '../engine/commands.ts'
 import type { GameState } from '../state/types.ts'
 import { fromVersion2 } from './migrate-v2.ts'
+import { CURRENT_SAVE_VERSION } from './migrate.ts'
 import { packText } from './pack.ts'
 import { parseSave, serializeSave } from './serialize.ts'
 import { shapeProblem } from './validate.ts'
@@ -65,7 +66,7 @@ describe('fromVersion2: companion fields (stage 6 Tasks 4b, 5, 6)', () => {
     delete old.account.pets
     delete old.account.tameOrders
     const state = load(old)
-    expect(state.version).toBe(4)
+    expect(state.version).toBe(CURRENT_SAVE_VERSION)
     expect(state.account.pets).toEqual({})
     expect(state.account.tameOrders).toEqual([])
     for (const character of Object.values(state.characters)) {

@@ -1,5 +1,12 @@
 # Task list
 
+## 2026-12-25 — Save version 5, before 0.3.0 is built (Claude worker, branch save-version-5, not merged; found by the review of 0.3.0)
+
+- ✅ Save version 5 with a step 4 to 5 that changes nothing in the game; every place that assumed version 4 looked at. Online database: 5 is taken and a 4 over a 5 refused, tried with both SQL files on a local test database. ⚠️ The live database was not touched or looked at
+- ✅ The real 0.2.2 code says "update" for a version 5 save in the file, in an import and online; nothing is overwritten and its automatic upload pauses. Saves of version 1 to 4 load and lose nothing. ⚠️ Tried with the 0.2.2 source code, not with the installed program or a phone
+- ✅ A test fails when the save changes in a way the last release refuses and the number stays the same. ⚠️ It must be renewed after every release (one command, docs/dev-setup.md)
+- ✅ One line in the 0.3.0 changelog and in the release notes: update every device
+
 ## 2026-12-25 — Side-by-side fight into 0.3.0, build again, not published (Claude worker; owner: "Put it in, but ask me again before publishing")
 
 - ✅ Merge fight-side-by-side (reviewed twice: ready), one line in the 0.3.0 changelog and in the release notes, changelog date set to the day of the build. away-equals-watched stays out, it is for the next version

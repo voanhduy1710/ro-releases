@@ -17,7 +17,7 @@ export type DropResult = { value: unknown; repairs: string[] }
  * of a removed monster is dropped. Nothing is changed when the save holds none of it, and the input is never
  * modified. `repairs` has one line per kind of change, for the log; it is empty when nothing was touched.
  *
- * It runs on every load and the save version stays 4: a version 4 save written before the removal needs the same
+ * It runs on every load, whatever the save version: a version 4 save written before the removal needs the same
  * repair as an older one. Idempotent.
  */
 export function dropRemovedArt(raw: unknown): DropResult {

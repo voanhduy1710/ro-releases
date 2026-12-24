@@ -6,6 +6,7 @@ import { addCharacter, debugGame, farmAt, KNIGHT, play } from '../engine/test-ki
 import type { GameState } from '../state/types.ts'
 import { packText } from './pack.ts'
 import { dropRemovedArt } from './drop-removed-art.ts'
+import { CURRENT_SAVE_VERSION } from './migrate.ts'
 import { parseSave, serializeSave } from './serialize.ts'
 
 const data = loadTestData()
@@ -122,10 +123,10 @@ describe('dropRemovedArt', () => {
 describe('parseSave with removed content', () => {
   const packed = (raw: unknown): string => packText(JSON.stringify(raw))
 
-  it('loads an old v4 save, strips the removed content and reports it, keeping version 4', () => {
+  it('loads an old v4 save, strips the removed content and reports it', () => {
     const parsed = parseSave(packed(oldSave()))
     if ('error' in parsed) throw new Error(parsed.detail)
-    expect(parsed.state.version).toBe(4)
+    expect(parsed.state.version).toBe(CURRENT_SAVE_VERSION)
     expect(parsed.state.account.storage.stacks).toEqual({ [KEPT_ITEM]: 5 })
     expect(parsed.repairs?.length).toBeGreaterThan(0)
   })

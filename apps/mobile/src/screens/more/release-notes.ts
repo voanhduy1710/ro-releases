@@ -1,6 +1,7 @@
 /** Source: Task list.md, release records 2026-11-30 and 2026-12-01. Keep notes with the release in the repo. */
 export const RELEASE_NOTES = [
   { version: '0.3.0', date: '2026-12-25', notes: [
+    'Update every device you play on: the older versions cannot open a game saved by 0.3.0.',
     'Fight is the main screen: switch between parties, see your next goal and your earnings, and reach Map, Town, Rules and Bosses with one tap.',
     'Fights are now side by side: your party stands on the left and monsters come in from the right.',
     'Livelier fights: melee characters walk up to their monster, HP and SP bars over every party member, monster names, and a minimap.',

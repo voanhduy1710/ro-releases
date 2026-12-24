@@ -223,7 +223,7 @@ describe('save: text that cannot be read (Review Focus 5)', () => {
 describe('save: migration of an old save', () => {
   /**
    * Test-only: pretend version 0 kept zeny at the top level and had no boss timers, and that nothing changed
-   * from version 1 to 3 (the real steps have their own tests, migrate-v1.test.ts and migrate-v2.test.ts).
+   * from version 1 on (the real steps have their own tests, migrate-v1.test.ts and migrate-v2.test.ts).
    */
   const fromVersion0: Migrations = {
     0: (old) => {
@@ -232,7 +232,8 @@ describe('save: migration of an old save', () => {
     },
     1: (old) => old,
     2: (old) => old,
-    3: (old) => old
+    3: (old) => old,
+    4: (old) => old
   }
   const current = play(smallState(), data, { kind: 'setRates', expRate: 300, dropRate: 200 })
   const { bosses: _bosses, ...withoutBosses } = current
@@ -256,7 +257,7 @@ describe('save: migration of an old save', () => {
   })
 
   it('checks the shape after migrating, so a bad migration cannot hand out a broken state', () => {
-    const forgetful: Migrations = { 0: (old) => old, 1: (old) => old, 2: (old) => old, 3: (old) => old }
+    const forgetful: Migrations = { 0: (old) => old, 1: (old) => old, 2: (old) => old, 3: (old) => old, 4: (old) => old }
     expect(parseSave(saveTextOf(version0), forgetful)).toEqual({ error: 'invalid', detail: expect.stringContaining('bosses') })
   })
 })

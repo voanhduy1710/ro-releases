@@ -126,8 +126,8 @@ animates and logs from `GameEvent`s only; it never looks inside an `Encounter` t
 Owner request 2026-12-02 (Norvane ideas), updated 2026-12-03: Optional active `Party.bossQueue` / `Party.roam`
 configurations use exact encounter events even while unwatched; the background wrapper reports their offline
 summaries. Parties without active automation keep the existing rate simulation and pins. Named lists, loadouts
-and saved parties are optional in save v4. Offline and online share reward rules and rates; the welcome-back
-summary remains. Retired optional bank fields are ignored and dropped when old v4 saves load. Automatic queue/roam
+and saved parties are optional fields, first released with save v5 (0.3.0); older releases answer a v5 save with
+"update the game". Offline and online share reward rules and rates; the welcome-back summary remains. Retired optional bank fields are ignored and dropped when old v4 saves load. Automatic queue/roam
 transitions preserve wipe streaks and use existing hunt, routing, entry and equipment/assignment rules.
 `CommandResult.notices` reports partial preset application and is not saved as game state.
 

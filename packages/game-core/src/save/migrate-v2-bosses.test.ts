@@ -8,6 +8,7 @@ import { migrate } from './migrate.ts'
 import { fromVersion2 } from './migrate-v2.ts'
 import { parseSave, serializeSave } from './serialize.ts'
 import { shapeProblem } from './validate.ts'
+import { CURRENT_SAVE_VERSION } from './migrate.ts'
 
 const data = loadTestData()
 const BAPHOMET = 'prt_maze03:1039'
@@ -21,7 +22,7 @@ describe('fromVersion2: boss timers (stage 6 Task 3)', () => {
     expect('value' in migrated).toBe(true)
     const value = (migrated as { value: any }).value
     expect(value.bosses).toEqual({})
-    expect(value.version).toBe(4)
+    expect(value.version).toBe(CURRENT_SAVE_VERSION)
     expect(shapeProblem(value)).toBeNull()
   })
 

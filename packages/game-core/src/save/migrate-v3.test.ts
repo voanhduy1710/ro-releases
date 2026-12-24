@@ -33,10 +33,8 @@ function load(save: unknown): GameState {
 }
 
 describe('fromVersion3: stage 5 fields (save version 4)', () => {
-  it('is the step from version 3, and version 4 is written today', () => {
-    expect(CURRENT_SAVE_VERSION).toBe(4)
+  it('is the step from version 3', () => {
     expect(migrations[3]).toBe(fromVersion3)
-    expect(createNewGame(1).version).toBe(4)
   })
 
   it('fills the status fields on characters and both sides of a fight, caps the copy, and copies what it changes', () => {
@@ -56,15 +54,15 @@ describe('fromVersion3: stage 5 fields (save version 4)', () => {
     expect(fromVersion3(next)).toBe(next)
   })
 
-  it('loads a version 3 save as version 4, the result passing the shape check', () => {
+  it('loads a version 3 save as the current version, the result passing the shape check', () => {
     const state = load({ ...oldGame(), version: 3 })
-    expect(state.version).toBe(4)
+    expect(state.version).toBe(CURRENT_SAVE_VERSION)
     expect(state.characters.c1?.statuses.Blessing).toEqual(filled)
     expect(state.characters.c1?.copiedSkill).toEqual({ skillId: BASH, level: 3 })
     expect(shapeProblem(state)).toBeNull()
   })
 
-  it('loads a version 2 save through both steps to version 4', () => {
+  it('loads a version 2 save through every step', () => {
     const old: any = { ...oldGame(), version: 2 }
     // Fields version 3 added: the version 2 step puts them back.
     for (const party of Object.values<any>(old.parties)) delete party.useKafra
@@ -72,14 +70,14 @@ describe('fromVersion3: stage 5 fields (save version 4)', () => {
       for (const field of ['jobChange', 'rebornFrom', 'petId', 'homunculus', 'mercenary', 'mercenaryOrder', 'mercenaryLoyalty']) delete character[field]
     }
     const state = load(old)
-    expect(state.version).toBe(4)
+    expect(state.version).toBe(CURRENT_SAVE_VERSION)
     expect(state.characters.c1?.jobChange).toBeNull()
     expect(state.characters.c1?.statuses.Blessing).toEqual(filled)
     expect(state.characters.c1?.copiedSkill).toEqual({ skillId: BASH, level: 3 })
     expect(shapeProblem(state)).toBeNull()
   })
 
-  it('round trips a version 4 save unchanged', () => {
+  it('round trips the loaded save unchanged', () => {
     const state = load({ ...oldGame(), version: 3 })
     const again = parseSave(serializeSave(state))
     expect(again).toEqual({ state })
