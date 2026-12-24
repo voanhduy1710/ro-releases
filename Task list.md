@@ -7,6 +7,7 @@
 - ✅ Tests measure real pixels; no blow from further than 60 px at a usual monster (before 9 to 20% with four and more members)
 - ✅ The fight stays around the middle from 320 to 480 px
 - ✅ Width 0 does not fail; the last blow of a fight is finished before the party goes home
+- ✅ Second review: a canvas first drawn after its page was hidden for over a minute is on time at once (it was late for minutes)
 - ⚠️ 12 members stand all around the monster, so left and right are not apart there
 
 ## 2026-12-24 — Fight side by side: party left, monsters right (Claude worker, branch fight-side-by-side, not merged; owner: "update gameplay to instead of front and back chars vs mobs Make ie left and right it feels better")

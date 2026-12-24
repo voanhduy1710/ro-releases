@@ -9,6 +9,8 @@ const LOOK_MS = 1000
 const LOOK_EVERY_MS = 5
 /** A correction is spread out, this much per frame, so that nothing on its way is seen to jump. */
 const EASE_MS = 2
+/** Further off than this it is set right at once: spread out, the picture would be late for minutes. */
+const EASE_MAX_MS = 1000
 
 /**
  * The time of the frame being drawn, on the `spriteNowMs()` clock. A browser stamps every frame with that very clock, so
@@ -34,22 +36,26 @@ export function useSpriteClock(): SharedValue<number> {
       return
     }
     counted.value = info.timeSinceFirstFrame
-    originMs.value += Math.max(-EASE_MS, Math.min(EASE_MS, wantedMs.value - originMs.value))
+    const offMs = wantedMs.value - originMs.value
+    originMs.value += Math.abs(offMs) > EASE_MAX_MS ? offMs : Math.max(-EASE_MS, Math.min(EASE_MS, offMs))
     shown.value = originMs.value + info.timeSinceFirstFrame
   }, [mountedMs, shown, counted, originMs, wantedMs])
   useFrameCallback(onFrame)
 
   useEffect(() => {
     let smallest = Infinity
+    // Counted from the first reading: a page that was hidden may draw its first frame long after the mount.
+    let lookUntilMs = Infinity
     const timer = setInterval(() => {
       const readMs = counted.value
       if (readMs > 0) {
+        if (smallest === Infinity) lookUntilMs = spriteNowMs() + LOOK_MS
         smallest = Math.min(smallest, spriteNowMs() - readMs)
         wantedMs.value = smallest
       }
       // Frames that carry the right time themselves need no looking.
       const told = readMs === -1 && shown.value !== mountedMs
-      if (told || (readMs > 0 && spriteNowMs() - mountedMs > LOOK_MS)) clearInterval(timer)
+      if (told || spriteNowMs() > lookUntilMs) clearInterval(timer)
     }, LOOK_EVERY_MS)
     return () => clearInterval(timer)
   }, [mountedMs, shown, counted, wantedMs])

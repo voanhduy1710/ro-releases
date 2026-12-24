@@ -69,3 +69,21 @@ it('finds the time by itself where frames are counted on another clock, and gets
   }
   expect(Math.abs(performance.now() - result.current.value)).toBeLessThanOrEqual(6)
 })
+
+it.each([['the page clock', 0], ['another clock', 7_000_000]])(
+  'is on time soon after a canvas is first drawn long after its mount, in a page that was hidden (%s)', (_name, base) => {
+    const { result } = renderHook(() => useSpriteClock())
+    const frame = player(base)
+    act(() => { vi.advanceTimersByTime(85_000) })
+    // Shown again: slow first frames, then the usual ones.
+    frame(130, 60)
+    frame(160, 150)
+    for (let at = 0; at < 4; at++) frame(15, 2)
+    expect(Math.abs(performance.now() - result.current.value)).toBeLessThan(200)
+    for (let at = 0; at < 100; at++) {
+      const before = result.current.value
+      frame(15, 2)
+      expect(Math.abs(result.current.value - before - 17)).toBeLessThanOrEqual(2.5)
+    }
+    expect(Math.abs(performance.now() - result.current.value)).toBeLessThanOrEqual(6)
+  })
