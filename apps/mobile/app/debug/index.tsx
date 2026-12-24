@@ -25,7 +25,7 @@ export default function DebugScreen() {
       ) : null}
       {potion !== null ? <Image source={potion} style={styles.icon} /> : null}
       <SkiaSwatch />
-      <Link href="/more" style={styles.link}>Back to More</Link>
+      <Link href="/more" dismissTo style={styles.link}>Back to More</Link>
       <Link href="/kit" style={styles.link}>UI kit</Link>
       <Link href="/debug/sprites" style={styles.link}>Debug → Sprites</Link>
       <Link href="/debug/loop" style={styles.link}>Debug → Loop</Link>

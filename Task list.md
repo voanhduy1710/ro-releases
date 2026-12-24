@@ -1,5 +1,14 @@
 # Task list
 
+## 2026-12-24 — Storage page stacks copies of the tabs (Claude worker, branch storage-page-copies; not merged, waits for the owner)
+
+- ✅ Test first with the real router: failed on the old code, passes after the fix
+- ✅ Every way to a tab page checked; stacked copies: Carried > Storage, Welcome back over another page, a new character, Save / Settings from character creation, Back links of the developer pages. All fixed the same way
+- ✅ Back button and browser back checked in the Windows twin. ⚠️ Android back key not tried on a phone
+- ✅ Measured before and after, large and small save: after 6 rounds 7 sets of tabs and 4 pictures a second before, 1 set and 60 after
+- ⚠️ v0.2.2 has the same code; not measured, its files were not at hand
+- ✅ Typecheck and all app tests (150 files, 1,205 passed); the full suite is still to be run after a merge
+
 ## 2026-12-23 — Merge refine-blank-page, test, build 0.3.0, not published (Claude worker; owner: "Yes, merge, test and publish 0.3.0")
 
 - ✅ Merge refine-blank-page with a merge commit; install, Expo patch applied

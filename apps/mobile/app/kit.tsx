@@ -10,7 +10,7 @@ export default function KitScreen() {
   if (!isDevBuild()) return <Redirect href="/more" />
   return (
     <View style={{ flex: 1, backgroundColor: colors.screen.b }}>
-      <Link href="/" style={{ padding: 12 }}>
+      <Link href="/more" dismissTo style={{ padding: 12 }}>
         <Text kind="heading" tone="info">‹ Back</Text>
       </Link>
       <KitGallery />

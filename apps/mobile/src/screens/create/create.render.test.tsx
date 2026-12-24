@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StoreApi } from 'zustand/vanilla'
 import type { GameStore } from '../../store/game-store.ts'
 
-const runtime = vi.hoisted(() => ({ store: null as StoreApi<GameStore> | null, routes: [] as string[], surfaces: [] as string[] }))
+const runtime = vi.hoisted(() => ({ store: null as StoreApi<GameStore> | null, routes: [] as string[], tabs: [] as string[], surfaces: [] as string[] }))
 vi.mock('../../ui/look.tsx', async () => {
   const actual = await vi.importActual<typeof import('../../ui/look.tsx')>('../../ui/look.tsx')
   return {
@@ -25,6 +25,7 @@ vi.mock('../../store/use-game.ts', async () => {
 vi.mock('expo-router', () => ({
   useRouter: () => ({ replace: (route: string) => runtime.routes.push(route), push: (route: string) => runtime.routes.push(route), back: () => {}, canGoBack: () => false })
 }))
+vi.mock('../../ui/open-tab.ts', () => ({ useOpenTab: () => (route: string) => runtime.tabs.push(route) }))
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }))
 vi.mock('../../data/asset-index.ts', () => ({
   assetIndex: {
@@ -53,6 +54,7 @@ const data = getGameData()
 beforeEach(() => {
   runtime.store = createGameStore(data, 7)
   runtime.routes.length = 0
+  runtime.tabs.length = 0
 })
 afterEach(cleanup)
 
@@ -155,6 +157,6 @@ describe('character creation without a plan (owner 2026-12-01)', () => {
     spendStartingPoints()
     fireEvent.click(screen.getByTestId('create'))
     expect(runtime.store!.getState().state.characters.c1?.buildPlan).toEqual({ stats: [], skills: [] })
-    expect(runtime.routes).toEqual(['/fight'])
+    expect(runtime.tabs).toEqual(['/fight'])
   })
 })

@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { mapPlaceName } from '../../data/map-names.ts'
@@ -8,6 +7,7 @@ import { ItemIcon } from '../../ui/ItemIcon.tsx'
 import { Sheet } from '../../ui/Sheet.tsx'
 import { Strip } from '../../ui/Strip.tsx'
 import { Text } from '../../ui/Text.tsx'
+import { useOpenTab } from '../../ui/open-tab.ts'
 import { colors, radius, spacing } from '../../ui/theme.ts'
 import { withTapNonce } from '../fight/character-route.ts'
 import { useResumeAndToast } from '../party/use-resume.tsx'
@@ -101,7 +101,7 @@ function PartyCard({ row, items }: { row: AwayPartyRow; items: AwayDropRow[] }) 
 export function AwaySummary() {
   const away = useGame((store) => store.away)
   const summary = useGame((store) => store.awaySummary)
-  const router = useRouter()
+  const openTab = useOpenTab()
   const resume = useResumeAndToast()
   // Bumped after Resume, so a lifted hold leaves the list.
   const [acted, setActed] = useState(0)
@@ -127,7 +127,7 @@ export function AwaySummary() {
     if (route !== undefined) {
       close()
       // The nonce is taken at the tap, not when the list was worked out.
-      router.push(withTapNonce(route))
+      openTab(withTapNonce(route))
     }
   }
   return (
