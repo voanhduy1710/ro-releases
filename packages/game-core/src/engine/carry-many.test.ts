@@ -4,6 +4,7 @@ import { applyCommand } from './commands.ts'
 import { createNewGame } from './new-game.ts'
 import { play } from './test-kit.ts'
 import { parseSave, serializeSave } from '../save/serialize.ts'
+import { CURRENT_SAVE_VERSION } from '../save/migrate.ts'
 
 const data = loadTestData()
 function stocked() {
@@ -23,7 +24,7 @@ describe('carryMany', () => {
     expect(moved.state.account.storage.stacks).toMatchObject({ 501: 995, 502: 996 })
     expect(applyCommand(before, data, { ...command, stacks: [...command.stacks] })).toEqual(moved)
     const read = parseSave(serializeSave(moved.state))
-    expect('state' in read && read.state.version).toBe(4)
+    expect('state' in read && read.state.version).toBe(CURRENT_SAVE_VERSION)
     expect('state' in read && read.state.characters.c1!.carried).toEqual(moved.state.characters.c1!.carried)
   })
   it('rolls back earlier moves when a later quantity or total weight is refused', () => {

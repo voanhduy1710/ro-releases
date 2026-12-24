@@ -31,8 +31,7 @@ describe('a version 2 save from stage 3', () => {
   const state = loaded.state
 
   it('loads as the current version with every party using Kafra', () => {
-    expect(CURRENT_SAVE_VERSION).toBe(4)
-    expect(state.version).toBe(4)
+    expect(state.version).toBe(CURRENT_SAVE_VERSION)
     expect(Object.keys(state.parties)).toEqual(['p1', 'p2'])
     expect(Object.values(state.parties).map((party) => party.useKafra)).toEqual([true, true])
     expect(shapeProblem(state)).toBeNull()

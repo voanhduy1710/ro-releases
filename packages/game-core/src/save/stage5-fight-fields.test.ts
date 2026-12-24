@@ -5,6 +5,7 @@ import { statusFight } from '../statuses/test-kit.ts'
 import { addCharacter, debugGame } from '../engine/test-kit.ts'
 import { placeZone } from '../skills/zones.ts'
 import { serializeSave, parseSave } from './serialize.ts'
+import { CURRENT_SAVE_VERSION } from './migrate.ts'
 
 function savedFight(){
   const f=statusFight()
@@ -16,7 +17,7 @@ function savedFight(){
   return {state,enc:f.enc,player:f.player,zone:f.enc.zones![0]!}
 }
 
-describe('stage 5 encounter fields (save version 4)',()=>{
+describe('stage 5 encounter fields',()=>{
   it('copies and saves a pending companion delay independently, with absence safe for old saves',()=>{
     const f=savedFight();f.player.companionSkillDelayUntilMs=9000
     const copy=openEncounter(f.enc)
@@ -71,7 +72,7 @@ describe('stage 5 encounter fields (save version 4)',()=>{
     const parsed=parseSave(serializeSave(state))
     expect('state' in parsed).toBe(true)
     if('state' in parsed){
-      expect(parsed.state.version).toBe(4)
+      expect(parsed.state.version).toBe(CURRENT_SAVE_VERSION)
       expect(parsed.state.parties.p1!.encounter).toEqual(enc)
     }
   })

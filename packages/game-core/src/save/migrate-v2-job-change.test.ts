@@ -4,6 +4,7 @@ import { playRoster } from '../engine/test-kit.ts'
 import { createNewGame } from '../engine/new-game.ts'
 import type { GameState } from '../state/types.ts'
 import { fromVersion2 } from './migrate-v2.ts'
+import { CURRENT_SAVE_VERSION } from './migrate.ts'
 import { packText } from './pack.ts'
 import { parseSave } from './serialize.ts'
 import { shapeProblem } from './validate.ts'
@@ -48,7 +49,7 @@ describe('fromVersion2: job change fields (stage 5 Task 14)', () => {
     old.version = 2
     for (const party of Object.values<any>(old.parties)) delete party.useKafra
     const state = load(old)
-    expect(state.version).toBe(4)
+    expect(state.version).toBe(CURRENT_SAVE_VERSION)
     for (const character of Object.values(state.characters)) {
       expect([character.jobChange, character.rebornFrom, character.copiedSkill]).toEqual([null, null, null])
     }

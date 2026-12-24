@@ -4,6 +4,7 @@ import { applyCommand } from '../engine/commands.ts'
 import { createNewGame } from '../engine/new-game.ts'
 import { deepFreeze } from '../fight/test-kit.ts'
 import { migrateStatusFields } from './migrate-status-fields.ts'
+import { CURRENT_SAVE_VERSION } from './migrate.ts'
 import { parseSave, serializeSave } from './serialize.ts'
 
 describe('stage-5 status fields (part of the version 3 -> 4 step)', () => {
@@ -27,13 +28,13 @@ describe('stage-5 status fields (part of the version 3 -> 4 step)', () => {
   it.each([null,[],42,{characters:[],parties:{p1:{encounter:null}}},{characters:{c1:{statuses:null}}}])('leaves malformed containers for the shape validator: %j', (old) => {
     expect(migrateStatusFields(old)).toBe(old)
   })
-  it('runs when a version 3 save loads, which then reads as version 4', () => {
+  it('runs when a version 3 save loads, which then reads as the current version', () => {
     const state = applyCommand(createNewGame(1),loadTestData(),{kind:'createCharacter',name:'Old buff',gender:'Male',hair:{style:1,color:0}}).state
     state.characters.c1!.statuses={Blessing:{endsAtMs:5000,level:2}}
     const parsed=parseSave(serializeSave({...state,version:3}))
     expect('state' in parsed).toBe(true)
     if ('state' in parsed) {
-      expect(parsed.state.version).toBe(4)
+      expect(parsed.state.version).toBe(CURRENT_SAVE_VERSION)
       expect(parsed.state.characters.c1!.statuses.Blessing).toEqual({endsAtMs:5000,level:2,sourceId:null,vals:[],nextTickAtMs:null})
     }
   })

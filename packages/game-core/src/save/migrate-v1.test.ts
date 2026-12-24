@@ -51,8 +51,7 @@ describe('a version 1 save from stage 2', () => {
   const state = load(VERSION_1_SAVE)
 
   it('loads as the current version', () => {
-    expect(CURRENT_SAVE_VERSION).toBe(4)
-    expect(state.version).toBe(4)
+    expect(state.version).toBe(CURRENT_SAVE_VERSION)
     expect(state.clockMs).toBe(3900)
     expect(Object.keys(state.characters)).toEqual(['c1', 'c2'])
   })

@@ -9,6 +9,7 @@ import { packText } from '../save/pack.ts'
 import { parseSave, serializeSave } from '../save/serialize.ts'
 import { creationProblem, startingStatsProblem } from './creation-rules.ts'
 import { buildPlanPreset } from './build-plan-presets.ts'
+import { CURRENT_SAVE_VERSION } from '../save/migrate.ts'
 
 const data = loadTestData()
 const stats = { str: 5, agi: 5, vit: 5, int: 5, dex: 5, luk: 5 }
@@ -74,7 +75,7 @@ describe('character progression gate (owner 2026-12-01)', () => {
     const loaded = parseSave(packText(JSON.stringify(old)))
     expect('error' in loaded).toBe(false)
     if ('error' in loaded) throw new Error(loaded.detail)
-    expect(loaded.state.version).toBe(4)
+    expect(loaded.state.version).toBe(CURRENT_SAVE_VERSION)
     expect(Object.keys(loaded.state.characters)).toEqual(['c1', 'c2'])
     expect(creationProblem(loaded.state)).toContain('30')
     const again = parseSave(serializeSave(loaded.state))

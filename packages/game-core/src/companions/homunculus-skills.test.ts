@@ -9,6 +9,7 @@ import { gameWith, withCharacter } from './test-kit.ts'
 import type { Homunculus } from './types.ts'
 import { upkeep } from './upkeep.ts'
 import { parseSave, serializeSave } from '../save/serialize.ts'
+import { CURRENT_SAVE_VERSION } from '../save/migrate.ts'
 
 const data = loadTestData()
 const HEALING_TOUCH = 8001
@@ -33,7 +34,7 @@ describe('learnHomunculusSkill (hom_skillup, homunculus.cpp:448-475; hom_calc_sk
     const fallen = withCharacter(recorded, 'c1', { homunculus: { ...recorded.characters.c1!.homunculus!, intimacy: 1000, skillPoints: 1 } })
     const loaded = parseSave(serializeSave(fallen))
     if (!('state' in loaded)) throw new Error('save failed')
-    expect(loaded.state.version).toBe(4)
+    expect(loaded.state.version).toBe(CURRENT_SAVE_VERSION)
     expect(applyCommand(loaded.state, data, { kind: 'learnHomunculusSkill', characterId: 'c1', skillId: MENTAL_CHARGE }).error).toBeNull()
     expect(h.unlockedSkills).toBeUndefined()
   })

@@ -87,6 +87,10 @@ version or remove it. `tools/release/src/expo-export-writes.test.ts` fails witho
 in `packages/game-data/data/maps.json`; the originals in `assets-out/` are not changed. The first run takes about a
 minute. Later runs redo only changed ones, remembered in the git-ignored `assets/game/minimaps.json`.
 
+After every published release, run `node tools/release/freeze-save-check.mjs v<version>` and commit the result. It keeps a
+copy of what that release accepts as a save; `released-save.test.ts` fails when a newer save would be refused by it while
+`CURRENT_SAVE_VERSION` stayed the same.
+
 Tests run by default. For a main commit already verified locally, `node tools/release/test-green.mjs` runs the
 complete reference suite with `RO_REFERENCE_DIR=C:/rAthena/reference` and four workers, then records a pass under
 the git-ignored `.release-cache/`. `release.mjs <version> --skip-tests-if-green` skips only when that record names
