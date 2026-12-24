@@ -1,7 +1,8 @@
 /** Source: Task list.md, release records 2026-11-30 and 2026-12-01. Keep notes with the release in the repo. */
 export const RELEASE_NOTES = [
-  { version: '0.3.0', date: '2026-12-23', notes: [
+  { version: '0.3.0', date: '2026-12-25', notes: [
     'Fight is the main screen: switch between parties, see your next goal and your earnings, and reach Map, Town, Rules and Bosses with one tap.',
+    'Fights are now side by side: your party stands on the left and monsters come in from the right.',
     'Livelier fights: melee characters walk up to their monster, HP and SP bars over every party member, monster names, and a minimap.',
     'Background music for each map, and sounds for level ups, card drops, wipes and finished job changes, with switches and a volume control in More.',
     'Maps sorted nearest first and grouped by area; tap a map to see its monsters, drops with their chances, and exp.',

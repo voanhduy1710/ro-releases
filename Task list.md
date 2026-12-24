@@ -1,6 +1,13 @@
 # Task list
 
-## 2026-12-24 — Fight side by side: findings of the separate review (Claude worker, branch fight-side-by-side, not merged)
+## 2026-12-25 — Side-by-side fight into 0.3.0, build again, not published (Claude worker; owner: "Put it in, but ask me again before publishing")
+
+- ✅ Merge fight-side-by-side (reviewed twice: ready), one line in the 0.3.0 changelog and in the release notes, changelog date set to the day of the build. away-equals-watched stays out, it is for the next version
+- Typecheck and complete test run, 0.3.0 built again without publishing (this and the next points happen after this commit, so that the release commit stays the last one; results in the worker's report)
+- Check the built files and the Windows test twin again: Storage rounds, 0.2.2 save, page list
+- New in the twin: Fight with 1, 4 and 12 members and a boss, minimised right after the start, wide and narrow window
+
+## 2026-12-24 — Fight side by side: findings of the separate review (Claude worker, branch fight-side-by-side, merged on 2026-12-24)
 
 - ✅ Sprite clock ran 80 to 180 ms ahead, walks started with a jump: takes the time of the frame itself now, within 1.5 ms. ⚠️ The way for a phone with another clock is only tested with made-up frames
 - ✅ Large parties walked all the time: 12 members 1.1 walks per member and minute (before 18.8), 8 members 1.1 (before 14.1). Everybody keeps a seat, the next monster steps in
@@ -10,7 +17,7 @@
 - ✅ Second review: a canvas first drawn after its page was hidden for over a minute is on time at once (it was late for minutes)
 - ⚠️ 12 members stand all around the monster, so left and right are not apart there
 
-## 2026-12-24 — Fight side by side: party left, monsters right (Claude worker, branch fight-side-by-side, not merged; owner: "update gameplay to instead of front and back chars vs mobs Make ie left and right it feels better")
+## 2026-12-24 — Fight side by side: party left, monsters right (Claude worker, branch fight-side-by-side, merged on 2026-12-24; owner: "update gameplay to instead of front and back chars vs mobs Make ie left and right it feels better")
 
 - ✅ Places and directions: party left, monsters right, facing each other; a melee fighter stands next to its target, archers and casters keep their place. Homunculi and mercenaries are not drawn in the scene today, none added
 - ✅ A melee fighter without a living target goes to the first living monster (first part of A1 only)
@@ -23,8 +30,8 @@
 ## 2026-12-24 — Storage page fix into 0.3.0, build again, not published (Claude worker; owner: "Fix and test, but ask me before publishing")
 
 - ✅ Merge storage-page-copies (reviewed separately: ready, no blocker), one line in the 0.3.0 changelog and in the release notes
-- Typecheck and complete test run, 0.3.0 built again without publishing (this and the next points happen after this commit, so that the release commit stays the last one; results in the worker's report)
-- Check the built files and the Windows test twin again: rounds and closing time, 0.2.2 save, page list
+- ✅ Typecheck and complete test run (3,907 passed, 40 skipped, 0 failed), 0.3.0 built again without publishing
+- ✅ Check the built files and the Windows test twin again: rounds and closing time, 0.2.2 save, page list (all 73 pages opened)
 
 ## 2026-12-24 — Storage page stacks copies of the tabs (Claude worker, branch storage-page-copies; merged on 2026-12-24)
 
