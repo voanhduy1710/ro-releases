@@ -78,9 +78,9 @@ export const MAX_MEASURES_30_DAYS = 15
  */
 export const MAX_STRETCHES_30_DAYS = 70
 
-/** The cap of measurements over 30 days for a party in this state. */
+/** The cap of measurements over 30 days for a bench party: only the one on gef_fild10 empties its bags soon enough to be sampled over whole cycles. */
 export function maxMeasures30Days(state: GameState, partyId: string): number {
-  return state.parties[partyId]?.background?.rates?.stretch === undefined ? MAX_MEASURES_30_DAYS : MAX_STRETCHES_30_DAYS
+  return state.parties[partyId]?.targetMap === 'gef_fild10' ? MAX_MEASURES_30_DAYS : MAX_STRETCHES_30_DAYS
 }
 
 /**
