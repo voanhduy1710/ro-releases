@@ -13,7 +13,8 @@ export const RELEASE_NOTES = [
     'A character goes back to its party after a job change; new characters start with better healing and resting rules.',
     'Homunculi and mercenaries now fall about as often while you are away as when you watch.',
     'Fix: Refine and other pages could open empty in the Windows app on a busy or slow PC.',
-    'Fix: a confirmation could open behind the window that asked for it in the Windows app.'
+    'Fix: a confirmation could open behind the window that asked for it in the Windows app.',
+    'Fix: the game became slower each time you went from Storage to your carried items and back, until you restarted it.'
   ] },
   { version: '0.2.2', date: '2026-12-02', notes: [
     'Settings rebuilt in Ragnarok Online style: version and update check, Connect, Save/Load, Save Online/Load Online, Load Backup, legal pages (draft), this changelog and display options. Debug only in test builds.',

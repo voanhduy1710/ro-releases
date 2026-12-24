@@ -1,6 +1,12 @@
 # Task list
 
-## 2026-12-24 — Storage page stacks copies of the tabs (Claude worker, branch storage-page-copies; not merged, waits for the owner)
+## 2026-12-24 — Storage page fix into 0.3.0, build again, not published (Claude worker; owner: "Fix and test, but ask me before publishing")
+
+- ✅ Merge storage-page-copies (reviewed separately: ready, no blocker), one line in the 0.3.0 changelog and in the release notes
+- Typecheck and complete test run, 0.3.0 built again without publishing (this and the next points happen after this commit, so that the release commit stays the last one; results in the worker's report)
+- Check the built files and the Windows test twin again: rounds and closing time, 0.2.2 save, page list
+
+## 2026-12-24 — Storage page stacks copies of the tabs (Claude worker, branch storage-page-copies; merged on 2026-12-24)
 
 - ✅ Test first with the real router: failed on the old code, passes after the fix
 - ✅ Every way to a tab page checked; stacked copies: Carried > Storage, Welcome back over another page, a new character, Save / Settings from character creation, Back links of the developer pages. All fixed the same way
