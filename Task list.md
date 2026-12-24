@@ -1,5 +1,15 @@
 # Task list
 
+## 2026-12-24 — Fight side by side: party left, monsters right (Claude worker, branch fight-side-by-side, not merged; owner: "update gameplay to instead of front and back chars vs mobs Make ie left and right it feels better")
+
+- ✅ Places and directions: party left, monsters right, facing each other; a melee fighter stands next to its target, archers and casters keep their place. Homunculi and mercenaries are not drawn in the scene today, none added
+- ✅ A melee fighter without a living target goes to the first living monster (first part of A1 only)
+- ✅ Monsters walk in from the right and stop beside the member they attack; ranged ones keep their distance
+- ✅ Fit: tall monsters and bosses are drawn whole, smaller when needed; small map moved to the top left. ⚠️ Very wide boss helpers cover the members at the left
+- ✅ (Added) Monsters that join a running fight are drawn; a fight the party was called away from leaves no monster standing in town; a walk is drawn to its end
+- ✅ Looked at in the running game at 320, 360 and 450 px: 1, 4 and 12 members, bosses, a loss, town, party switch, reduce animations. ⚠️ With 12 members around one small monster it is hard to see
+- ✅ Speed with the large test save: 59.8 pictures a second, today's build 59.9. ⚠️ Not tried on a phone or in the Windows program
+
 ## 2026-12-24 — Storage page fix into 0.3.0, build again, not published (Claude worker; owner: "Fix and test, but ask me before publishing")
 
 - ✅ Merge storage-page-copies (reviewed separately: ready, no blocker), one line in the 0.3.0 changelog and in the release notes
