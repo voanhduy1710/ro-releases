@@ -109,3 +109,35 @@ export function spBurners(data: GameData, options: { sit: boolean }, seed = 1): 
   state = play(state, data, { kind: 'debugGiveZeny', amount: 1_000_000 })
   return farmAt(state, data, 'orcsdun02')
 }
+
+/**
+ * For tests only: party `p1` of a Knight 85 and a Priest 95 on pay_dun00 with no potions: they use their HP and SP up
+ * over hours (item 307, review finding 2: +35% away over 8 hours). The Priest is out of SP in the second hour and dies
+ * around the fifth or sixth; the Knight goes on alone and dies after 10 to 14. `sit` adds a rule to rest that is
+ * hardly ever met. `alone` leaves the Priest out; `tired` has the Knight use Two-Hand Quicken, so its SP is soon low.
+ */
+export function slowDrainers(data: GameData, options: { sit?: boolean; alone?: boolean; tired?: boolean } = {}, seed = 1): GameState {
+  let state = debugGame(seed)
+  const onAlly = (name: string): SkillRule['then'] => ({ kind: 'skill', skillId: skillId(data, name), level: 10, target: 'ally' })
+  const sit: SkillRule[] = options.sit === true ? [{ id: 's', when: { kind: 'selfHpBelow', percent: 1 }, then: { kind: 'sit' } }] : []
+  const quicken: SkillRule[] = options.tired === true ? [{ id: 'q', when: { kind: 'selfLacksStatus', status: 'TwoHandQuicken' }, then: { kind: 'skill', skillId: skillId(data, 'KN_TWOHANDQUICKEN'), level: 10 } }] : []
+  const knight = addCharacter(state, data, {
+    name: 'Knight', job: 'Knight', baseLevel: 85, jobLevel: 50, stats: { str: 70, agi: 50, vit: 40, dex: 40 }, gear: ['Claymore', 'Chain_Mail', 'Boots'],
+    skills: { SM_RECOVERY: 10, KN_TWOHANDQUICKEN: 10 }
+  })
+  state = play(knight.state, data, { kind: 'setSkillRules', characterId: knight.id, rules: [...quicken, ...sit] })
+  if (options.alone !== true) {
+    const priest = addCharacter(state, data, {
+      name: 'Priest', job: 'Priest', baseLevel: 95, jobLevel: 45, stats: { int: 99, vit: 30, dex: 30 }, gear: ['Mace'],
+      skills: { AL_HEAL: 10, AL_BLESSING: 10, AL_INCAGI: 10 }
+    })
+    const rules: SkillRule[] = [
+      { id: 'h', when: { kind: 'allyHpBelow', percent: 60 }, then: onAlly('AL_HEAL') },
+      { id: 'a', when: { kind: 'allyLacksStatus', status: 'IncreaseAgi' }, then: onAlly('AL_INCAGI') },
+      ...sit
+    ]
+    state = play(priest.state, data, { kind: 'setSkillRules', characterId: priest.id, rules }, { kind: 'assignToParty', characterId: priest.id, partyId: 'p1' })
+  }
+  state = play(state, data, { kind: 'debugGiveZeny', amount: 1_000_000 })
+  return farmAt(state, data, 'pay_dun00')
+}

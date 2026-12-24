@@ -12,7 +12,7 @@ import type { FightWorld } from '../fight/world.ts'
 import { outOfStock } from '../party/activity.ts'
 import { restockParty } from '../party/restock.ts'
 import { createRng, mixSeed } from '../rng.ts'
-import type { Character, CharacterId, ExpPair, GameState, Party, PartyId, PartyRates } from '../state/types.ts'
+import type { Character, CharacterId, ExpPair, GameState, Party, PartyId, PartyRates, RateStretch } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { searchMs } from '../world/crowding.ts'
 import { HOUR_MS } from './chunk.ts'
@@ -70,8 +70,33 @@ const FOLLOW_MAX_STEPS = 100_000
 
 /** `measureRates` for `party` as given (it may be a working copy), at game time `atMs`; a party that drinks from its restock list empties its bags `bags` times. */
 export function measureAt(state: GameState, data: GameData, party: Party, atMs: number, bags: number = tuning.measureRunOuts): PartyRates {
+  return sample(state, data, party, atMs, bags, false).rates
+}
+
+/**
+ * Item 307 (review finding 2): the rates of a party paid in the background from `atMs` on. A party with no sit rule
+ * whose sample saw no refill (`tuning.measureSlowAfterMs`), or that is measured in stretches already, gets the rates of
+ * its next stretch: a sample from the HP, SP, statuses and items it really has, and how far ahead it holds.
+ */
+export function measureNext(state: GameState, data: GameData, party: Party, atMs: number, bags: number): PartyRates {
+  if (party.background?.rates?.stretch === undefined || canSit(state, party)) {
+    const { rates, slow } = sample(state, data, party, atMs, bags, false)
+    if (!slow) return rates
+  }
+  return sample(state, data, party, atMs, bags, true).rates
+}
+
+/** A living member has a rule to sit down: the party rests, so it is refilled now and then. */
+function canSit(state: GameState, party: Party): boolean {
+  return party.members.some((id) => {
+    const member = state.characters[id]
+    return member !== undefined && member.hp > 0 && member.skillRules.some((rule) => rule.then.kind === 'sit')
+  })
+}
+
+function sample(state: GameState, data: GameData, party: Party, atMs: number, bags: number, inStretch: boolean): { rates: PartyRates; slow: boolean } {
   const map = party.targetMap
-  if (map === null) return zeroRates(atMs, tuning.measureMaxSimMs)
+  if (map === null) return { rates: zeroRates(atMs, tuning.measureMaxSimMs), slow: false }
 
   const start: Record<CharacterId, Character> = {}
   const down = new Set<CharacterId>()
@@ -83,9 +108,9 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
       down.add(id)
       start[id] = known
     } else {
-      const calm: Character = { ...known, statuses: {} }
+      const calm: Character = inStretch ? known : { ...known, statuses: {} }
       // Stage 6 Task 4: its companions fight in the sample, at full HP and SP as it is.
-      start[id] = withFullCompanions(withFullHpSp(calm, playerFighter(calm, state, data)), data)
+      start[id] = withFullCompanions(inStretch ? calm : withFullHpSp(calm, playerFighter(calm, state, data)), data)
     }
     for (const rule of known.restock) stacks[rule.itemId] = PLENTY
   }
@@ -109,7 +134,8 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
 
   const draft = openDraft(scratch)
   // Every sample begins where a cycle of the bag begins: topped up by the real restock (out of the scratch storage).
-  restockParty(draft, data, scratchParty, [])
+  // A stretch goes on with the bag the party has.
+  if (!inStretch) restockParty(draft, data, scratchParty, [])
   const inner = worldOver(draft, data)
   const kills: Record<number, number> = {}
   const used: Record<CharacterId, Record<number, number>> = {}
@@ -228,6 +254,12 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
   const evidence = party.background?.wipeEvidence
   const safeAtRunOuts = (): boolean =>
     wipes + runOutWipes + (evidence?.wipes ?? 0) + (evidence?.runOutWipes ?? 0) === 0 && runOuts + (evidence?.runOuts ?? 0) >= tuning.measureSafeRunOuts
+  const sits = canSit(state, party)
+  const stretchMs = Math.max(tuning.stretchSampleMinMs, (tuning.stretchSampleMs * tuning.stretchSampleMembers) / Math.max(tuning.stretchSampleMembers, party.members.length))
+  let slow = false
+  // Item 307: the HP and SP each member lost in a stretch, a level up's refill left out.
+  const lost: Record<CharacterId, { hp: number; sp: number }> = {}
+  let wiped = false
   for (;;) {
     const party = partyRun.party
     const due = dueAtOf(party)
@@ -255,11 +287,13 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     branchNow = false
     const homAlive = party.members.filter((id) => draft.state.characters[id]?.homunculus?.alive === true)
     const mercsBefore = contracts()
+    const before = inStretch ? party.members.map((id) => draft.state.characters[id]) : null
     doNext(run, partyRun)
     countMercDeaths(mercsBefore, null)
+    if (before !== null) countLost(lost, before, draft.state)
     for (const id of homAlive) if (draft.state.characters[id]?.homunculus?.alive !== true) homDeaths[id] = (homDeaths[id] ?? 0) + 1
     const after = partyRun.party
-    if (branchNow && !replayed && !safeAtRunOuts()) {
+    if (branchNow && !replayed && !inStretch && !safeAtRunOuts()) {
       // The bag of this cycle is down to its last part: from this very moment the party's life up to the end of the
       // fight in which it runs out is played again `runOutReplays` times with other random seeds, so that the chance
       // of a wipe at a run-out rests on several outcomes, not one. The sample itself goes on with its own outcome.
@@ -272,6 +306,7 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     const wentToTown = onMap && after.activity.kind === 'travelling' && after.activity.to === 'town'
     const refilled = (kind === 'resting' && after.activity.kind !== 'resting') || after.wipeStreak > streak || wentToTown
     if (refilled) refills++
+    if (after.wipeStreak > streak) wiped = true
     if (after.wipeStreak > streak) {
       wipeDeaths += after.members.length
       // A wipe: the real code sent the party to town; it is served and walks back, never held. A wipe in the fight
@@ -309,7 +344,18 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     // A party that drinks from its restock list goes on past its kills until it has emptied its bag
     // `measureRunOuts` times (whole cycles from a full bag), so that the sample holds several fights with an empty
     // bag, where parties wipe. Any sample ends where a cycle of HP and SP ends (item 307, the head of this file).
-    if (killCount >= tuning.measureMinKills) {
+    if (inStretch) {
+      // Between two fights once it is long enough or somebody died in it, or at a wipe or a trip to town.
+      const died = party.members.some((id) => (start[id]?.hp ?? 0) > 0 && (draft.state.characters[id]?.hp ?? 0) <= 0)
+      if (refilled || (after.encounter === null && (died || onMapMs >= stretchMs))) {
+        stopAt = due
+        break
+      }
+    } else if (!sits && refills === 0 && onMapMs >= tuning.measureSlowAfterMs && !usesRestockItems(used, draft.state, after)) {
+      slow = true
+      stopAt = due
+      break
+    } else if (killCount >= tuning.measureMinKills) {
       const enough = usesRestockItems(used, draft.state, after)
         ? refilled && bagsEmptied >= (safeAtRunOuts() ? Math.min(bags, tuning.measureSafeBags) : bags)
         : refills > 0
@@ -321,6 +367,9 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
       }
     }
   }
+  // A party with no sit rule that ended its sample with no refill at all only goes down, however slowly: also one that
+  // happens to be at full HP and SP after its first minutes.
+  if (!sits && !inStretch && refills === 0 && killCount > 0) slow = true
   const open = partyRun.party.encounter
   if (open !== null) fightMs += Math.max(0, Math.min(stopAt, open.nowMs) - open.startedAtMs)
   // The bag in use when the sample ends (its time on the map ran out first) was cut short too.
@@ -369,6 +418,8 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
   // average. Only its death evidence is taken from this stretch: every other rate is the sample's, as before.
   // The wear of each homunculus that is not followed is read here, at the sample's end, before the follow changes the
   // scratch state (review of the follow, 2026-12-11).
+  // The members as the sample ends (the follow goes on changing them).
+  const atEnd = { ...draft.state.characters }
   const sampledToCap = onMapMs >= tuning.measureMaxSimMs
   // Followed only while the party's pooled evidence for it holds less than `measureHomunculusLifeMs` of time out
   // (2026-12-11, cost): a sturdy homunculus is then followed once, not at every measurement (an Amistr on pay_dun00
@@ -456,7 +507,22 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     if (!(outMs >= 1)) continue
     ;(mercenarySample ??= {})[id] = { outMs, deaths: Math.min(tuning.maxCountPerHour, mercDeaths[id] ?? 0) }
   }
-  return {
+  let stretch: RateStretch | undefined
+  if (inStretch) {
+    const downs = party.members.filter((id) => (start[id]?.hp ?? 0) > 0 && (atEnd[id]?.hp ?? 0) <= 0)
+    const leapMs = wiped || refills > 0 || downs.length > 0 ? 0 : leapAfter(atMs, sampleMs, start, atEnd, state, data, party, lost, used)
+    const poolsPerHour: RateStretch['poolsPerHour'] = {}
+    for (const [id, pools] of Object.entries(lost)) poolsPerHour[id] = { hp: -perHour(pools.hp) + 0, sp: -perHour(pools.sp) + 0 }
+    const statuses: RateStretch['statuses'] = {}
+    // At least a second, so that a sample that could not go on is not taken again and again.
+    const untilMs = atMs + Math.max(1_000, Math.round(sampleMs) + leapMs)
+    for (const id of party.members) {
+      const own = atEnd[id]?.statuses
+      if (own !== undefined && !wiped && !downs.includes(id) && Object.keys(own).length > 0) statuses[id] = statusesLater(own, stopAt, untilMs)
+    }
+    stretch = { untilMs, poolsPerHour, downs: wiped ? [] : downs, wipe: wiped, statuses }
+  }
+  const rates: PartyRates = {
     measuredAtMs: atMs,
     sampleMs,
     killsPerHour,
@@ -475,8 +541,75 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     standsAfterMs,
     bagMs,
     // With no whole bag the cut ones say nothing (no bag scale is drawn): left out, to keep the save small.
-    cutBagMs: bagMs.length > 0 ? cutBagMs : []
+    cutBagMs: bagMs.length > 0 ? cutBagMs : [],
+    ...(stretch === undefined ? {} : { stretch, bagMs: [], cutBagMs: [] })
   }
+  return { rates, slow }
+}
+
+/** Adds the HP and SP each member lost in one step to `lost`; a step in which it levelled up (and was refilled) is left out. */
+function countLost(lost: Record<CharacterId, { hp: number; sp: number }>, before: (Character | undefined)[], state: GameState): void {
+  for (const was of before) {
+    if (was === undefined || was.hp <= 0) continue
+    const is = state.characters[was.id]
+    if (is === undefined || is === was || is.baseLevel !== was.baseLevel || (is.hp === was.hp && is.sp === was.sp)) continue
+    const own = (lost[was.id] ??= { hp: 0, sp: 0 })
+    own.hp += was.hp - is.hp
+    own.sp += was.sp - is.sp
+  }
+}
+
+/**
+ * How long after its sample a stretch still holds (`tuning.stretchLeapMaxMs` and the lines after it): not so long that a
+ * member's HP or SP moves far from where it was measured, so nobody can die in it, nor an item run out.
+ */
+function leapAfter(
+  atMs: number,
+  sampleMs: number,
+  start: Record<CharacterId, Character>,
+  atEnd: Record<CharacterId, Character>,
+  state: GameState,
+  data: GameData,
+  party: Party,
+  lost: Record<CharacterId, { hp: number; sp: number }>,
+  used: Record<CharacterId, Record<number, number>>
+): number {
+  const background = party.background
+  const sinceMs = Math.max(0, atMs - (background?.anchorMs ?? atMs)) + sampleMs
+  // The time over which the party went from full to where it is.
+  const lifeMs = (background?.rates?.stretch?.life?.onMapMs ?? sinceMs) + sampleMs
+  let leap = Math.max(tuning.stretchLeapMaxMs, sinceMs * tuning.stretchLeapGrowth)
+  for (const id of party.members) {
+    const member = atEnd[id]
+    if (member === undefined || member.hp <= 0) continue
+    const { maxHp, maxSp } = playerFighter(member, state, data)
+    const own = lost[id] ?? { hp: 0, sp: 0 }
+    const pools: [gone: number, left: number, max: number][] = [[own.hp, member.hp, maxHp]]
+    // SP that was empty all through the sample only goes up and down there.
+    if (Math.max(member.sp, start[id]?.sp ?? 0) * 100 > maxSp * tuning.stretchEmptySpPercent) pools.push([own.sp, member.sp, maxSp])
+    for (const [gone, left, max] of pools) {
+      // A few minutes may happen to see no hit at all: never slower than on the way from full to here.
+      const perMs = Math.max(gone / sampleMs, (max - left) / lifeMs)
+      if (!(perMs > 0)) continue
+      const room = Math.min((tuning.stretchPoolPercent * max) / 100, (tuning.stretchLeftPercent * left) / 100) / perMs
+      leap = Math.min(leap, gone > 0 ? room : Math.max(room, tuning.stretchLeapMaxMs))
+    }
+    for (const [itemId, amount] of Object.entries(used[id] ?? {})) {
+      if (amount > 0) leap = Math.min(leap, (Math.max(0, (member.carried[Number(itemId)] ?? 0) - 1) * sampleMs) / amount)
+    }
+  }
+  // A leap shorter than the sample says that much changes: the next stretch is measured at once.
+  return leap < sampleMs ? 0 : Math.floor(leap)
+}
+
+/** `statuses` as they are at `fromMs`, with their times moved so that as much of each is left at `toMs`. */
+function statusesLater(statuses: Character['statuses'], fromMs: number, toMs: number): Character['statuses'] {
+  const by = toMs - fromMs
+  return Object.fromEntries(
+    Object.entries(statuses)
+      .filter(([, status]) => status.endsAtMs > fromMs)
+      .map(([name, status]) => [name, { ...status, endsAtMs: status.endsAtMs + by, ...(typeof status.nextTickAtMs === 'number' ? { nextTickAtMs: status.nextTickAtMs + by } : {}) }])
+  )
 }
 
 /**

@@ -73,6 +73,8 @@ function ratesProblem(rates: unknown, path: string): string | null {
   if (cut !== undefined && (!Array.isArray(cut) || cut.length > MAX_BAGS || !cut.every((ms) => isWholeMs(ms) && (ms as number) >= 1 && (ms as number) <= (rates.sampleMs as number)))) {
     return `${path}.cutBagMs: expected at most ${MAX_BAGS} whole numbers from 1 to sampleMs`
   }
+  const stretch = rates.stretch === undefined ? null : stretchProblem(rates.stretch, `${path}.stretch`)
+  if (stretch !== null) return stretch
   return (
     numbers(rates.killsPerHour, `${path}.killsPerHour`, 0, count) ??
     pairs(rates.expPerHour, `${path}.expPerHour`, -exp, exp) ??
@@ -80,6 +82,49 @@ function ratesProblem(rates: unknown, path: string): string | null {
     (rates.homunculusSample === undefined ? null : homunculusEvidenceProblem(rates.homunculusSample, `${path}.homunculusSample`, (rates.sampleMs as number) + tuning.measureHomunculusLifeMs, count)) ??
     (rates.mercenarySample === undefined ? null : homunculusEvidenceProblem(rates.mercenarySample, `${path}.mercenarySample`, (rates.sampleMs as number) + tuning.measureHomunculusLifeMs, count)) ??
     nested(rates.usedPerHour, `${path}.usedPerHour`, 0, count)
+  )
+}
+
+/** Item 307: the record of a party measured in stretches (`RateStretch`). */
+function stretchProblem(stretch: unknown, path: string): string | null {
+  if (!isObject(stretch)) return `${path}: expected an object`
+  if (!isWholeMs(stretch.untilMs)) return `${path}.untilMs: expected a whole number of 0 or more`
+  if (typeof stretch.wipe !== 'boolean') return `${path}.wipe: expected true or false`
+  if (!Array.isArray(stretch.downs) || stretch.downs.length > tuning.maxPartyMembers || !stretch.downs.every((id) => typeof id === 'string')) {
+    return `${path}.downs: expected at most ${tuning.maxPartyMembers} character ids`
+  }
+  const most = Number.MAX_SAFE_INTEGER
+  if (!isObject(stretch.poolsPerHour)) return `${path}.poolsPerHour: expected an object`
+  for (const [id, pools] of Object.entries(stretch.poolsPerHour)) {
+    if (!isObject(pools)) return `${path}.poolsPerHour.${id}: expected hp and sp numbers`
+    const problem = numbers({ hp: pools.hp, sp: pools.sp }, `${path}.poolsPerHour.${id}`, -most, most)
+    if (problem !== null) return problem
+  }
+  if (!isObject(stretch.statuses)) return `${path}.statuses: expected an object`
+  for (const [id, statuses] of Object.entries(stretch.statuses)) {
+    if (!isObject(statuses)) return `${path}.statuses.${id}: expected an object`
+    for (const [name, status] of Object.entries(statuses)) {
+      const right =
+        isObject(status) &&
+        isNumber(status.endsAtMs) &&
+        isNumber(status.level) &&
+        (status.hitsLeft === undefined || isNumber(status.hitsLeft)) &&
+        (status.sourceId === undefined || status.sourceId === null || typeof status.sourceId === 'string') &&
+        (status.nextTickAtMs === undefined || isWholeMsOrNull(status.nextTickAtMs)) &&
+        (status.vals === undefined || (Array.isArray(status.vals) && status.vals.every((value) => Number.isSafeInteger(value))))
+      if (!right) return `${path}.statuses.${id}.${name}: expected a status`
+    }
+  }
+  const life = stretch.life
+  if (life === undefined) return null
+  if (!isObject(life)) return `${path}.life: expected an object`
+  return (
+    numbers({ onMapMs: life.onMapMs, fightMs: life.fightMs, deaths: life.deaths }, `${path}.life`, 0, most) ??
+    numbers({ zeny: life.zeny }, `${path}.life`, -most, 0) ??
+    pairs(life.exp, `${path}.life.exp`, -most, most) ??
+    numbers(life.homunculusExp, `${path}.life.homunculusExp`, 0, most) ??
+    numbers(life.kills, `${path}.life.kills`, 0, most) ??
+    nested(life.used, `${path}.life.used`, 0, most)
   )
 }
 

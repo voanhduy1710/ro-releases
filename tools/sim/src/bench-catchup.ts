@@ -71,6 +71,19 @@ export function catchupBenchState(data: GameData): GameState {
 export const MAX_MEASURES_30_DAYS = 15
 
 /**
+ * The same cap for a party paid in stretches (item 307, `PartyRates.stretch`: no sit rule, no refill in its first ten
+ * minutes on the map), as four of the five bench parties are. Each of its measurements is a sample of 2 to 5 minutes, not of whole
+ * cycles of up to an hour, so it takes more of them for the same time: 15, 56, 16 and 13 over 30 days of the bench state
+ * advanced one party after another. The worst, plus a quarter. The time budgets of these tests did not change.
+ */
+export const MAX_STRETCHES_30_DAYS = 70
+
+/** The cap of measurements over 30 days for a party in this state. */
+export function maxMeasures30Days(state: GameState, partyId: string): number {
+  return state.parties[partyId]?.background?.rates?.stretch === undefined ? MAX_MEASURES_30_DAYS : MAX_STRETCHES_30_DAYS
+}
+
+/**
  * The 8 h PC budget of this bench: 1,200 ms, owner 2026-11-30, after the middle reuse setting (`tuning.rateReuseGrowth`
  * 1 re-measures stale rates after level-ups, measured 1026-1060 ms on a loaded PC, 876-911 ms alone). Raised from
  * `tuning.catchupPcBudgetMs` (1,000 ms), which still sets the other catch-up bounds (30 days, predictAlerts).

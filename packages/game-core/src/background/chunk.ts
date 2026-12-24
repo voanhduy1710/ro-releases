@@ -161,7 +161,8 @@ function wipesPerMs(bg: PartyBackground, rates: PartyRates): number {
  * base or job level of any living member, the moment a carried item a living member uses runs out, the moment stale
  * rates may be measured again (`reuseWindowMs`), the moment a member who is down stands up (`standsAfterMs` after
  * the measurement), `rateChunkMaxMs`, and the length over which one wipe is expected (so that the wipe draw of
- * `drawWipe` stays exact). Never before `startMs + 1`. The time the caller wants to advance is not one of them: a
+ * `drawWipe` stays exact). Rates of a stretch (`PartyRates.stretch`) end with it, whether stale or not, and draw no
+ * wipe. Never before `startMs + 1`. The time the caller wants to advance is not one of them: a
  * chunk may outlast a call, and the next call goes on paying it.
  */
 export function chunkEnd(state: GameState, data: GameData, party: Party, bg: PartyBackground, rates: PartyRates, startMs: number): number {
@@ -194,6 +195,8 @@ export function chunkEnd(state: GameState, data: GameData, party: Party, bg: Par
       end = Math.min(end, timeToReach(have, bg.carry.used[id]?.[itemId] ?? 0, (used[itemId] ?? 0) / bagScaleOf(bg), startMs))
     }
   }
+  const stretch = rates.stretch
+  if (stretch !== undefined) return Math.max(Math.min(end, stretch.untilMs), startMs + 1)
   if (bg.stale) end = Math.min(end, rates.measuredAtMs + reuseWindowMs(bg, rates))
   if (someoneDown && rates.standsAfterMs !== null) end = Math.min(end, rates.measuredAtMs + rates.standsAfterMs)
   const perMs = wipesPerMs(bg, rates)

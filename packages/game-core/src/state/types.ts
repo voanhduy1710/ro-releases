@@ -433,6 +433,45 @@ export type PartyRates = {
    * are not under-counted. Empty when the sample has no whole bag; absent in saves from before it (read as none).
    */
   cutBagMs?: number[]
+  /** Item 307: set for a party measured in stretches; its wipes are then the samples' own, never drawn. Absent otherwise. */
+  stretch?: RateStretch
+}
+
+/**
+ * Item 307 (review finding 2): what the rates of a party measured in stretches also say. Such a party has no sit rule
+ * and uses its HP and SP up over hours, so its rates hold for a while only, and its members' HP and SP really change
+ * while it is paid by them (background/apply.ts `payTo`).
+ */
+export type RateStretch = {
+  /** Game time up to which the rates hold; the next stretch is measured then, from the HP and SP of that moment. */
+  untilMs: number
+  /** What each living member's HP and SP change by per hour (below 0: used up), level ups left out. */
+  poolsPerHour: Record<CharacterId, { hp: number; sp: number }>
+  /** The members who died in the sample, in a stretch that ends with it: they are down from `untilMs` on. */
+  downs: CharacterId[]
+  /** The sample ended in a wipe: the party wipes at `untilMs`. */
+  wipe: boolean
+  /** The members' statuses at the stretch's end (their times count from `untilMs`): the next one starts with them. */
+  statuses: Record<CharacterId, Record<string, CombatantStatus>>
+  /**
+   * What the party was paid since it was last at full HP and SP, everybody standing (absent when it has not been so
+   * since it is measured in stretches). When it is refilled (a wipe, a trip to town) this is one whole life of it, and
+   * it is paid at the mean of that life from then on (background/apply.ts `atMeanOfLife`), so that a long time away
+   * costs the samples of one life only.
+   */
+  life?: StretchLife
+}
+
+/** Item 307: sums over a party's life so far; the amounts are what its rates owed, fractions included. */
+export type StretchLife = {
+  onMapMs: number
+  fightMs: number
+  exp: Record<CharacterId, ExpPair>
+  homunculusExp: Record<CharacterId, number>
+  kills: Record<number, number>
+  used: Record<CharacterId, Record<number, number>>
+  zeny: number
+  deaths: number
 }
 
 /**

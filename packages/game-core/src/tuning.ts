@@ -450,6 +450,30 @@ export const tuning = {
   measureSafeRunOuts: 18,
   measureSafeBags: 2,
   /**
+   * Item 307 (review finding 2): a party with no sit rule that was not refilled in this much time on the map, and used
+   * nothing of its restock list, uses its HP and SP up over hours: its first minutes say nothing about the rest of its
+   * life. It is measured in stretches from the HP and SP it really has (`PartyRates.stretch`). A party that runs dry
+   * sooner keeps its sample of whole cycles.
+   */
+  measureSlowAfterMs: 600_000,
+  /**
+   * Item 307: a stretch is this much time on the map played for real in a hidden sample (less for a party of more than
+   * `stretchSampleMembers`, whose fights cost more time to work out and show as much in a shorter time), and then at most
+   * `stretchLeapMaxMs` more paid at its rates (or `stretchLeapGrowth` × the time since the party's first measurement,
+   * when that is longer, as with `rateReuseGrowth`: a long time away costs few samples): until a member has used `stretchPoolPercent` percent of its
+   * maximum HP or SP, or `stretchLeftPercent` percent of what it had left, or the last but one of an item (SP under
+   * `stretchEmptySpPercent` percent at both ends of the sample counts as empty, and holds nothing up). A sample
+   * with a death, a wipe or a trip to town in it is paid as it was, with nothing after it.
+   */
+  stretchSampleMs: 300_000,
+  stretchSampleMembers: 5,
+  stretchSampleMinMs: 120_000,
+  stretchLeapMaxMs: 2_400_000,
+  stretchLeapGrowth: 0.5,
+  stretchPoolPercent: 20,
+  stretchLeftPercent: 60,
+  stretchEmptySpPercent: 5,
+  /**
    * Builder's call (`MEASURE_MAX_SIM_MS`): ... or after this much game time on the map, whichever comes first. Raised
    * from 30 minutes in the review fixes, so that a sample can empty its bag `measureRunOuts` times.
    */
