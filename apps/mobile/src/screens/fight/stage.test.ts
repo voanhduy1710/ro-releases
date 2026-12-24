@@ -125,6 +125,14 @@ describe('arrangeFight: monsters walk up to the member they attack', () => {
     }
   })
 
+  it('a boss and its wide helpers all stay on the right of the member they attack', () => {
+    for (const width of WIDTHS) for (let mobs = 2; mobs <= 6; mobs++) for (const hit of ['a', 'b', 'c', 'd']) {
+      const fit = fitMonster({ left: 72, right: 66, top: 190, bottom: 24 }, width)
+      const { members, monsters } = stage([melee('a', 'm1'), melee('b', 'm1'), ranged('c', 'm1'), ranged('d', 'm1')], many(mobs, (at) => walker(`m${at + 1}`, hit, { fit })), width)
+      for (const [id, one] of monsters) expect(one.x, `${id} of ${mobs} on ${hit} at ${width}`).toBeGreaterThan(members.get(hit)!.x)
+    }
+  })
+
   it('a ranged monster, one that cannot walk and one without a target keep their place on the right', () => {
     const { monsters } = stage([ranged('b')], [monster('m1', { targetId: 'b' }), walker('m2'), walker('m3', 'a helper that is not drawn')])
     for (const one of monsters.values()) expect(one.x).toBeGreaterThan(180)

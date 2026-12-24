@@ -70,6 +70,8 @@ const AROUND: readonly (readonly [number, number])[] = [
 ]
 /** Standing behind the back of the opponent mixes the two sides: only when a crowd leaves no other room. */
 const FAR_SIDE_COST = 90
+/** A monster does not walk round to the party's side: rather it stands half behind another. */
+const MONSTER_FAR_SIDE_COST = 600
 /** The feet of a member stay this far inside the picture: half a body to the sides, head and bars above. */
 const MEMBER_EDGE = { side: 18, top: 98, bottom: 12 }
 
@@ -114,7 +116,7 @@ function placeBeside(target: Spot, near: number, side: 1 | -1, cost: (spot: Spot
   for (const [ring, distance] of [near, near + OUTER_PX].entries()) {
     AROUND.forEach(([across, down], at) => {
       const spot = inside({ x: Math.round(target.x - side * across * distance), y: Math.round(target.y + down * (ring === 0 ? 1 : 1.15)) })
-      const here = cost(spot) + at * 3 + ring * 30 + (across > 0 ? FAR_SIDE_COST : 0)
+      const here = cost(spot) + at * 3 + ring * 30 + (across > 0 ? (side === 1 ? MONSTER_FAR_SIDE_COST : FAR_SIDE_COST) : 0)
       if (here < bestCost) [best, bestCost] = [spot, here]
     })
   }
