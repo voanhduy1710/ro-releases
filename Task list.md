@@ -1,5 +1,13 @@
 # Task list
 
+## 2026-12-24 — Item 307, fixes after the review (Claude worker, branch away-equals-watched; not merged)
+
+- ✅ Finding 1: old samples no longer count, also when the save was made while the party was watched, or an old version shares the save
+- ✅ Finding 2: parties without a sit rule that use HP and SP slowly: 8 hours away now within about 5% of watched (was +35% to +53%). ⚠️ A party of 12 of this kind costs about 1.3 s for 8 hours, five of them 3 to 4 s; the benchmark stays under its 1,200 ms limit
+- ✅ Finding 5: tests for the 90% rule, the 1 hour limit, the shortcut and a save with no rates
+- ✅ Finding 4: cause found, nothing to change: the test characters start with an empty exp bar, so an early death costs them almost nothing
+- ✅ Changelog line and contract text
+
 ## 2026-12-24 — Storage page fix into 0.3.0, build again, not published (Claude worker; owner: "Fix and test, but ask me before publishing")
 
 - ✅ Merge storage-page-copies (reviewed separately: ready, no blocker), one line in the 0.3.0 changelog and in the release notes
