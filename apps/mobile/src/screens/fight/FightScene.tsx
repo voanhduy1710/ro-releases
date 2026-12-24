@@ -7,7 +7,7 @@ import { SpriteCanvas, type SpriteSpec, spriteNowMs } from '../../render/SpriteC
 import { gameStore, useGame } from '../../store/use-game.ts'
 import { useVisualPreferences } from '../../ui/preferences.ts'
 import { Background } from './Background.tsx'
-import { MEMBER_HEIGHT, SCENE_HEIGHT, SPRITE_SCALE, backgroundFor, monsterHeight } from './scene-layout.ts'
+import { MEMBER_HEIGHT, SCENE_HEIGHT, SPRITE_SCALE, backgroundFor } from './scene-layout.ts'
 import { staysAtRange } from './scene-context.ts'
 import { NUMBER_HOLD_MAX_MS, type Pose, type Scene, monsterShown, poseAt } from './scene-model.ts'
 import { bodySheetOf, headSheetOf, monsterSheetOf } from './sheets.ts'
@@ -15,6 +15,7 @@ import { useAppearances } from './use-appearances.ts'
 import { coordinateAt } from '../../render/scene-motion.ts'
 import { type Placement, drawnSpot, placeMember } from './melee-stand.ts'
 import { arrangeFight } from './stage.ts'
+import { extentOf, fitMonster } from './monster-size.ts'
 import { maximaOf } from './maxima.ts'
 import { Minimap } from './Minimap.tsx'
 import { Text } from '../../ui/Text.tsx'
@@ -32,6 +33,9 @@ const FALLEN_LIFT = 13
 /** A monster's name starts this far below the top of its HP bar (the bar is 4 tall). */
 const NAME_BELOW_BAR = 4
 const NAME_WIDTH = 96
+const NAME_HEIGHT = 16
+/** The bar of a monster is this far above its head, with the name between the two. */
+const BAR_ABOVE = 22
 /** Damage numbers start at least this far inside the picture, so they are readable while they rise. */
 const NUMBER_EDGE = { side: 26, top: 58 }
 /** Monsters come in from this far beyond the right edge, a little brisker than a fighter walks. */
@@ -144,6 +148,7 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
       const character = state.characters[who.id]
       return scene.members[who.id]?.melee ?? (character !== undefined && !staysAtRange(character, state, data))
     })
+    const fits = new Map(scene.monsters.map((one) => [one.id, fitMonster(extentOf(monsterSheetOf(data.mob(one.mobId)?.aegisName ?? '')?.json ?? null), width)]))
     const stage = arrangeFight({
       width,
       height: SCENE_HEIGHT,
@@ -153,7 +158,7 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
       monsters: scene.monsters.map((one) => {
         const mob = data.mob(one.mobId)
         const shown = monsterShown(one, nowMs)
-        return { id: one.id, living: one.hp > 0 && shown, falling: one.hp <= 0 && shown, targetId: one.targetId ?? null, walksUp: mob !== undefined && mob.behavior.canMove && mob.attackRange <= MELEE_CELLS }
+        return { id: one.id, fit: fits.get(one.id)!, living: one.hp > 0 && shown, falling: one.hp <= 0 && shown, targetId: one.targetId ?? null, walksUp: mob !== undefined && mob.behavior.canMove && mob.attackRange <= MELEE_CELLS }
       }),
       before: { members: before, monsters: monstersBefore }
     })
@@ -222,9 +227,17 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
       if (spot === undefined || mob === undefined || !monsterShown(monster, nowMs)) return
       const motion = monstersPlaced.get(monster.id)?.motion
       const pose = poseAt(swingOf(monster.id, monster.pose, motion?.untilMs), 'idle', nowMs)
-      const barTop = -monsterHeight(mob.size) - 14
+      const fit = fits.get(monster.id)!
+      const barTop = -Math.round(fit.top) - BAR_ABOVE
       if (motion !== undefined) settleAt(motion.untilMs)
-      else if (monster.hp > 0) names.push({ id: monster.id, text: mob.name, left: Math.round(Math.max(0, Math.min(width - NAME_WIDTH, spot.x - NAME_WIDTH / 2))), top: spot.y + barTop + NAME_BELOW_BAR })
+      else if (monster.hp > 0) {
+        const name = { id: monster.id, text: mob.name, left: Math.round(Math.max(0, Math.min(width - NAME_WIDTH, spot.x - NAME_WIDTH / 2))), top: spot.y + barTop + NAME_BELOW_BAR }
+        // Two monsters of a kind close together share one name; two kinds would print over each other, so one gives way.
+        const covered = (): (typeof names)[number] | undefined => names.find((one) => Math.abs(one.left - name.left) < NAME_WIDTH * 0.6 && Math.abs(one.top - name.top) < NAME_HEIGHT - 3)
+        const other = covered()
+        if (other !== undefined && other.text !== name.text) name.top = other.top - NAME_HEIGHT >= 0 && other.top >= name.top ? other.top - NAME_HEIGHT : other.top + NAME_HEIGHT
+        if (covered() === undefined) names.push(name)
+      }
       sprites.push({
         key: `monster-${monster.id}`,
         sheet: monsterSheetOf(mob.aegisName),
@@ -233,7 +246,7 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
         facing: spot.facesRight ? MONSTER_FACING.right : MONSTER_FACING.left,
         x: spot.x,
         y: spot.y,
-        scale: SPRITE_SCALE,
+        scale: SPRITE_SCALE * fit.scale,
         effect: effectFor(monster.id, monster.maxHp, spot.facesRight ? -1 : 1),
         ...(monster.hp > 0 ? { bars: { hp: monster.hp, maxHp: monster.maxHp, top: barTop, width: BAR_WIDTH } } : {}),
         startedAtMs: pose.startedAtMs,
@@ -272,7 +285,7 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
       })
     })
     placed.current.swings = swings
-    return { sprites, stage, names, settleAtMs: settleAtMs === Infinity ? 0 : settleAtMs, nowMs, shownAt }
+    return { sprites, stage, fits, names, settleAtMs: settleAtMs === Infinity ? 0 : settleAtMs, nowMs, shownAt }
     // `walkedIn` only asks for the picture again once a walk is over.
   }, [scene, wakes, party, appearances, width, data, characters, visuals.reduceAnimations, walkedIn])
 
@@ -291,10 +304,9 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
     const motion = sprite?.motion
     const x = sprite && motion ? coordinateAt(sprite.x, motion.fromX, motion.targetX, motion, hitAtMs) : sprite?.x
     const y = sprite && motion ? coordinateAt(sprite.y, motion.fromY, motion.targetY, motion, hitAtMs) : sprite?.y
-    const monster = scene.monsters.find((one) => one.id === targetId)
     const spot = view.stage.monsters.get(targetId) ?? view.stage.members.get(targetId)
     if (spot === undefined) return null
-    const above = monster === undefined ? MEMBER_HEIGHT * 0.7 : monsterHeight(data.mob(monster.mobId)?.size ?? 'Medium') + 6
+    const above = (view.fits.get(targetId)?.top ?? MEMBER_HEIGHT * 0.7 - 6) + 6
     return {
       x: Math.max(NUMBER_EDGE.side, Math.min(width - NUMBER_EDGE.side, (x ?? spot.x) + jitter)),
       y: Math.max(NUMBER_EDGE.top, (y ?? spot.y) - above)

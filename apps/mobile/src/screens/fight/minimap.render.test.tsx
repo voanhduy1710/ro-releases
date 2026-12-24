@@ -37,3 +37,14 @@ it('lets a long place name take a second line instead of cutting it (phase 2 fix
   const label = screen.getByText('Training Ground 1')
   expect(getComputedStyle(label).whiteSpace).not.toBe('nowrap')
 })
+
+it('lies in the top left corner, away from where the monsters come in, and is easy to tap when it is hidden', () => {
+  render(<Minimap map="field" />)
+  const button = screen.getByRole('button', { name: 'Hide minimap' })
+  expect(getComputedStyle(button).left).toBe('2px')
+  expect(getComputedStyle(button).right).not.toBe('4px')
+  fireEvent.click(button)
+  const hidden = getComputedStyle(screen.getByRole('button', { name: 'Show minimap' }))
+  expect(parseFloat(hidden.minHeight)).toBeGreaterThanOrEqual(44)
+  expect(parseFloat(hidden.width)).toBeGreaterThanOrEqual(44)
+})

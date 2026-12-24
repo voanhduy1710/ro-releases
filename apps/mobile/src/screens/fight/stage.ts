@@ -1,4 +1,5 @@
-import { type Box, type Spot, faceAt, memberHomes, monsterSlots, overlapShare } from './fight-layout.ts'
+import { type MonsterFit, fitMonster } from './monster-size.ts'
+import { type Box, type Spot, MONSTER_PLACE_COUNT, faceAt, memberHomes, monsterSlots, overlapShare } from './fight-layout.ts'
 
 /**
  * Who stands where in the Fight scene, display only. Owner's rule (answer 1 of the plan, 2026-12-23): a melee fighter
@@ -27,6 +28,8 @@ export interface StageMonster {
   falling?: boolean
   /** It fights hand to hand and can walk. */
   walksUp?: boolean
+  /** Its size on the screen (`monster-size.ts`); a middling one when left out. */
+  fit?: MonsterFit
   /** The member it goes for. */
   targetId?: string | null
 }
@@ -50,10 +53,12 @@ export interface Stage {
   monsters: Map<string, MonsterStand>
 }
 
-/** Feet of a fighter beside the feet of its target: about one body. */
-const BESIDE = 46
-/** A second ring, for the fifth and later fighters on one monster. */
-const OUTER = 62
+/** A monster of the usual size. */
+const USUAL = fitMonster({ left: 38, right: 38, top: 81, bottom: 12 }, Infinity)
+/** Feet of a fighter beside the feet of a monster: about one body, further out for a wide one, at the edge of its body. */
+const besideOf = (fit: MonsterFit): number => Math.round(Math.max(40, Math.min(78, 21 + fit.left * 0.65)))
+/** A second ring this much further out, for those who find no room in the first. */
+const OUTER_PX = 16
 /** Places around a target, best first, as shares of the distance across and points down. */
 const AROUND: readonly (readonly [number, number])[] = [
   [-1, 4], [-0.74, 34], [-0.74, -28], [-0.2, 44], [-0.2, -40], [0.74, 34], [0.74, -28], [1, 4]
@@ -67,15 +72,17 @@ function insideForMember(spot: Spot, width: number, height: number): Spot {
   return { x: clamp(spot.x, MEMBER_EDGE.side, width - MEMBER_EDGE.side), y: clamp(spot.y, MEMBER_EDGE.top, height - MEMBER_EDGE.bottom) }
 }
 
-/** Whether feet at `spot` are next to a target standing at `target`. */
-export function isBeside(spot: Spot, target: Spot): boolean {
-  return Math.abs(spot.x - target.x) <= OUTER + 2 && Math.abs(spot.y - target.y) <= 52
+/** Whether feet at `spot` are next to feet at `target`, one of the two being a monster of size `fit`. */
+export function isBeside(spot: Spot, target: Spot, fit: MonsterFit = USUAL): boolean {
+  return Math.abs(spot.x - target.x) <= besideOf(fit) + OUTER_PX + 2 && Math.abs(spot.y - target.y) <= 52
 }
 
-/** Two monsters nearer than this hide each other. */
-const MONSTER_CORE = { width: 36, height: 44 }
-const coreAt = ({ x, y }: Spot): Box => ({ left: x - MONSTER_CORE.width / 2, top: y - MONSTER_CORE.height, width: MONSTER_CORE.width, height: MONSTER_CORE.height })
-const MONSTER_EDGE = { side: 18, top: 100, bottom: 12 }
+/** The part of a monster that hides what is behind it: without the ends of its wings and weapons. */
+function coreAt({ x, y }: Spot, fit: MonsterFit): Box {
+  const width = Math.max(28, (fit.left + fit.right) * 0.48)
+  const height = Math.max(24, fit.top * 0.56)
+  return { left: x - width / 2, top: y - height, width, height }
+}
 
 /** The body of a member below its face, which hides the face of whoever stands behind it. */
 const bodyAt = ({ x, y }: Spot): Box => ({ left: x - 17, top: y - 54, width: 34, height: 54 })
@@ -84,7 +91,8 @@ const bodyAt = ({ x, y }: Spot): Box => ({ left: x - 17, top: y - 54, width: 34,
 function crowding(spot: Spot, others: readonly Spot[]): number {
   let cost = 0
   for (const other of others) {
-    cost += 400 * overlapShare(faceAt(spot), faceAt(other))
+    const covered = overlapShare(faceAt(spot), faceAt(other))
+    if (covered > 0) cost += 60 + 400 * covered
     const [front, behind] = spot.y >= other.y ? [spot, other] : [other, spot]
     cost += 60 * overlapShare(bodyAt(front), faceAt(behind)) + 25 * overlapShare(bodyAt(spot), bodyAt(other))
     if (Math.hypot(spot.x - other.x, spot.y - other.y) < 14) cost += 400
@@ -93,10 +101,10 @@ function crowding(spot: Spot, others: readonly Spot[]): number {
 }
 
 /** The best free place around `target`; `side` -1 is its left, 1 its right. */
-function placeBeside(target: Spot, side: 1 | -1, cost: (spot: Spot) => number, inside: (spot: Spot) => Spot): Spot {
+function placeBeside(target: Spot, near: number, side: 1 | -1, cost: (spot: Spot) => number, inside: (spot: Spot) => Spot): Spot {
   let best: Spot | null = null
   let bestCost = Infinity
-  for (const [ring, distance] of [BESIDE, OUTER].entries()) {
+  for (const [ring, distance] of [near, near + OUTER_PX].entries()) {
     AROUND.forEach(([across, down], at) => {
       const spot = inside({ x: Math.round(target.x - side * across * distance), y: Math.round(target.y + down * (ring === 0 ? 1 : 1.15)) })
       const here = cost(spot) + at * 3 + ring * 30
@@ -112,7 +120,13 @@ export function arrangeFight({ width, height, fighting, members, monsters, befor
   const stands = new Map<string, MemberStand>()
   const monsterStands = new Map<string, MonsterStand>()
   const insideMember = (spot: Spot): Spot => insideForMember(spot, width, height)
-  const insideMonster = (spot: Spot): Spot => ({ x: clamp(spot.x, MONSTER_EDGE.side, width - MONSTER_EDGE.side), y: clamp(spot.y, MONSTER_EDGE.top, height - MONSTER_EDGE.bottom) })
+  const fits = new Map(monsters.map((one) => [one.id, one.fit ?? USUAL]))
+  const fitOf = (id: string): MonsterFit => fits.get(id)!
+  /** The whole monster in the picture, with its bar and name. The scene has a border of 2 above and below. */
+  const insideMonster = (spot: Spot, fit: MonsterFit): Spot => ({
+    x: Math.round(clamp(spot.x, Math.ceil(fit.left), Math.floor(width - fit.right))),
+    y: Math.round(clamp(spot.y, Math.ceil(fit.top + fit.room), Math.floor(height - 4 - fit.bottom)))
+  })
   const seatMember = (id: string, spot: Spot, target?: Spot): void => { stands.set(id, { x: spot.x, y: spot.y, facesLeft: target !== undefined && spot.x > target.x }) }
   const seatMonster = (id: string, spot: Spot, target?: Spot): void => { monsterStands.set(id, { x: spot.x, y: spot.y, facesRight: target !== undefined && spot.x < target.x }) }
   const standing = (): Spot[] => members.filter((one) => !one.dead && stands.has(one.id)).map((one) => stands.get(one.id)!)
@@ -120,31 +134,41 @@ export function arrangeFight({ width, height, fighting, members, monsters, befor
   const memberCost = (spot: Spot, target: Spot): number => {
     let cost = crowding(spot, standing())
     // Its own target may cover a little of it; another monster in front of its face is worse.
-    for (const other of monsterStands.values()) if (other !== target && other.y >= spot.y) cost += 50 * overlapShare(coreAt(other), faceAt(spot))
+    for (const [id, other] of monsterStands) if (other !== target && other.y >= spot.y) cost += 50 * overlapShare(coreAt(other, fitOf(id)), faceAt(spot))
     return cost
   }
   const monsterCost = (spot: Spot, own: string): number => {
     let cost = 0
+    const core = coreAt(spot, fitOf(own))
     for (const one of monsters) {
       const other = one.id !== own && one.living ? monsterStands.get(one.id) : undefined
-      if (other !== undefined) cost += 150 * overlapShare(coreAt(spot), coreAt(other))
+      if (other !== undefined) cost += 150 * overlapShare(core, coreAt(other, fitOf(one.id)))
     }
     for (const other of standing()) {
-      if (spot.y >= other.y) cost += 90 * overlapShare(coreAt(spot), faceAt(other))
-      cost += 30 * overlapShare(coreAt(spot), bodyAt(other))
+      if (spot.y >= other.y) cost += 90 * overlapShare(core, faceAt(other))
+      cost += 30 * overlapShare(core, bodyAt(other))
     }
     return cost
   }
 
-  // The monsters' own places: a newcomer takes the first one nobody stands on.
-  const taken: Spot[] = monsters.flatMap((one) => before.monsters.get(one.id) ?? [])
-  const slots = monsterSlots(monsters.length + taken.length, width)
+  // The monsters' own places: a newcomer takes the first one where it is not behind or in front of another.
+  const taken = monsters.flatMap((one) => { const spot = before.monsters.get(one.id); return spot === undefined ? [] : [{ spot, fit: fitOf(one.id) }] })
+  const slots = monsterSlots(MONSTER_PLACE_COUNT, width)
   const own = new Map<string, Spot>()
   for (const one of monsters) {
-    const known = before.monsters.get(one.id)
-    const spot = known ?? slots.find((slot) => taken.every((other) => Math.hypot(other.x - slot.x, other.y - slot.y) > 24)) ?? slots[taken.length % slots.length]!
-    if (known === undefined) taken.push(spot)
-    own.set(one.id, spot)
+    const fit = fitOf(one.id)
+    let spot = before.monsters.get(one.id)
+    if (spot === undefined) {
+      let bestCost = Infinity
+      for (const [at, slot] of slots.entries()) {
+        const place = insideMonster(slot, fit)
+        let cost = at * 0.02
+        for (const other of taken) cost += overlapShare(coreAt(place, fit), coreAt(other.spot, other.fit)) + (Math.hypot(other.spot.x - place.x, other.spot.y - place.y) < 20 ? 1 : 0)
+        if (cost < bestCost) [spot, bestCost] = [place, cost]
+      }
+      taken.push({ spot: spot!, fit })
+    }
+    own.set(one.id, spot!)
   }
 
   const firstLiving = monsters.find((one) => one.living)
@@ -171,6 +195,8 @@ export function arrangeFight({ width, height, fighting, members, monsters, befor
     else seatMonster(one.id, own.get(one.id)!, target === undefined ? undefined : before.members.get(target.id))
   }
 
+  // How crowded a place may get before its fighter looks for another: a large party has to stand closer.
+  const restless = members.length <= 4 ? 60 : 130
   // Then those who go to somebody, once that one has a place: first whoever still stands right, then who has to walk.
   let waiting = fighters
   while (waiting.length > 0 || walkers.length > 0) {
@@ -187,19 +213,20 @@ export function arrangeFight({ width, height, fighting, members, monsters, befor
     const moving = readyFighters.filter(({ id, target }) => {
       const spot = before.members.get(id)
       const at = monsterStands.get(target)!
-      if (spot === undefined || !isBeside(spot, at) || crowding(spot, standing()) >= 100) return true
+      if (spot === undefined || !isBeside(spot, at, fitOf(target)) || crowding(spot, standing()) >= restless) return true
       seatMember(id, spot, at)
       return false
     })
     for (const { id, target } of moving) {
       const at = monsterStands.get(target)!
-      seatMember(id, placeBeside(at, -1, (spot) => memberCost(spot, at), insideMember), at)
+      seatMember(id, placeBeside(at, besideOf(fitOf(target)), -1, (spot) => memberCost(spot, at), insideMember), at)
     }
     waiting = waiting.filter((one) => !readyFighters.includes(one))
     for (const { id, target } of readyWalkers) {
       const at = stands.get(target)!
+      const fit = fitOf(id)
       const spot = before.monsters.get(id)
-      seatMonster(id, spot !== undefined && isBeside(spot, at) ? spot : placeBeside(at, 1, (place) => monsterCost(place, id), insideMonster), at)
+      seatMonster(id, spot !== undefined && isBeside(spot, at, fit) ? spot : placeBeside(at, besideOf(fit), 1, (place) => monsterCost(place, id), (place) => insideMonster(place, fit)), at)
     }
     walkers = walkers.filter((one) => !readyWalkers.includes(one))
   }

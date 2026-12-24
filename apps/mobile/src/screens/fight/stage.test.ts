@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { faceAt, overlapShare } from './fight-layout.ts'
 import { SCENE_HEIGHT } from './scene-layout.ts'
+import { fitMonster } from './monster-size.ts'
 import { arrangeFight, isBeside, type StageInput, type StageMember, type StageMonster } from './stage.ts'
 
 const WIDTHS = [320, 360, 450]
@@ -11,8 +12,15 @@ const many = <T,>(count: number, make: (at: number) => T): T[] => Array.from({ l
 const stage = (members: StageMember[], monsters: StageMonster[], width = 360, more: Partial<StageInput> = {}) =>
   arrangeFight({ width, height: SCENE_HEIGHT, fighting: true, members, monsters, before: { members: new Map(), monsters: new Map() }, ...more })
 
+/** Real measures of the client's sheets: a boss in armour, the widest one, a horseman, a small one. */
+const SIZES = [
+  { left: 103, right: 78, top: 250, bottom: 37 }, { left: 127, right: 164, top: 284, bottom: 83 },
+  { left: 142, right: 79, top: 213, bottom: 44 }, { left: 39, right: 35, top: 159, bottom: 17 }, { left: 14, right: 14, top: 28, bottom: 5 }
+]
+const USUAL_SIZE = { left: 38, right: 38, top: 81, bottom: 12 }
+
 /** A small repeatable source of numbers, so a failing case can be run again. */
-export function dice(seed: number): (sides: number) => number {
+function dice(seed: number): (sides: number) => number {
   let state = seed
   return (sides) => { state = (state * 1103515245 + 12345) % 2147483648; return Math.floor((state / 2147483648) * sides) }
 }
@@ -139,7 +147,7 @@ describe('arrangeFight: monsters walk up to the member they attack', () => {
       const count = 1 + roll(12)
       const mobs = 1 + roll(6)
       let party = many(count, (at) => (roll(3) === 0 ? ranged : melee)(`c${at}`, null))
-      let foes = many(mobs, (at) => (roll(4) === 0 ? monster : walker)(`m${at + 1}`, { targetId: `c${roll(count)}` } as never)).map((one) => ({ ...one, targetId: `c${roll(count)}` }))
+      let foes = many(mobs, (at) => (roll(4) === 0 ? monster : walker)(`m${at + 1}`)).map((one) => ({ ...one, targetId: `c${roll(count)}`, fit: fitMonster(SIZES[roll(9)] ?? USUAL_SIZE, width) }))
       let before: StageInput['before'] = { members: new Map(), monsters: new Map() }
       for (let step = 0; step < 14; step++) {
         const now = stage(party, foes, width, { before })
@@ -151,19 +159,23 @@ describe('arrangeFight: monsters walk up to the member they attack', () => {
           expect(spot.y, where).toBeLessThanOrEqual(SCENE_HEIGHT - 10)
         }
         for (const spot of now.monsters.values()) {
-          expect(spot.x, where).toBeGreaterThanOrEqual(16)
-          expect(spot.x, where).toBeLessThanOrEqual(width - 16)
-          expect(spot.y, where).toBeLessThanOrEqual(SCENE_HEIGHT - 10)
+          expect(spot.x, where).toBeGreaterThanOrEqual(14)
+          expect(spot.x, where).toBeLessThanOrEqual(width - 14)
+        }
+        for (const { id, fit } of foes) {
+          const { x, y } = now.monsters.get(id)!
+          expect(Math.min(x - fit.left, width - x - fit.right, y - fit.top - fit.room, SCENE_HEIGHT - 4 - y - fit.bottom), `${where} ${id}`).toBeGreaterThanOrEqual(-1)
         }
         const living = foes.filter((one) => one.living)
         for (const one of party) if (!one.ranged && !one.dead && living.length > 0) {
           const target = living.find((foe) => foe.id === one.targetId) ?? living[0]!
-          expect(isBeside(now.members.get(one.id)!, now.monsters.get(target.id)!), `${where} ${one.id}`).toBe(true)
+          expect(isBeside(now.members.get(one.id)!, now.monsters.get(target.id)!, target.fit), `${where} ${one.id}`).toBe(true)
         }
-        // A monster may have to wait when the member it attacks is busy with another one that waits for it too.
-        for (const foe of living) if (foe.walksUp === true && !party.find((one) => one.id === foe.targetId)!.dead) {
+        // A monster may have to wait when the member it attacks is busy with another one that waits for it too, and the
+        // widest ones cannot come up to a member at the left edge without leaving the picture.
+        for (const foe of living) if (foe.walksUp === true && foe.fit.left < 70 && !party.find((one) => one.id === foe.targetId)!.dead) {
           asked++
-          if (!isBeside(now.monsters.get(foe.id)!, now.members.get(foe.targetId!)!)) apart++
+          if (!isBeside(now.monsters.get(foe.id)!, now.members.get(foe.targetId!)!, foe.fit)) apart++
         }
         const up = party.filter((one) => !one.dead)
         if (count <= 4) for (let i = 0; i < up.length; i++) for (let j = i + 1; j < up.length; j++) {
@@ -178,5 +190,36 @@ describe('arrangeFight: monsters walk up to the member they attack', () => {
       }
     }
     expect(apart / asked).toBeLessThan(0.05)
+  })
+})
+
+describe('tall and wide monsters', () => {
+  it('fits every one of them into the picture as a whole, alone or among others, wherever it stands', () => {
+    for (const width of WIDTHS) for (const size of SIZES) for (let others = 0; others <= 5; others++) for (const targetId of ['b', 'a', null]) {
+      const fit = fitMonster(size, width)
+      const crowd = many(others, (at) => monster(`m${at + 2}`, { fit: fitMonster(USUAL_SIZE, width), walksUp: true, targetId }))
+      const { members, monsters } = stage([melee('a', 'm1'), ranged('b', 'm1')], [monster('m1', { fit, walksUp: true, targetId }), ...crowd], width)
+      const { x, y } = monsters.get('m1')!
+      const where = `${size.top} px with ${others} others at ${width}`
+      expect(fit.scale, where).toBeLessThanOrEqual(1)
+      expect(y - fit.top - fit.room, where).toBeGreaterThanOrEqual(-0.5)
+      expect(y + fit.bottom, where).toBeLessThanOrEqual(SCENE_HEIGHT - 4 + 0.5)
+      expect(x - fit.left, where).toBeGreaterThanOrEqual(-0.5)
+      expect(x + fit.right, where).toBeLessThanOrEqual(width + 0.5)
+      expect(isBeside(members.get('a')!, { x, y }, fit), where).toBe(true)
+    }
+  })
+
+  it('leaves a monster that fits at its own size', () => {
+    expect(fitMonster(SIZES[3]!, 360).scale).toBe(1)
+    expect(fitMonster(SIZES[2]!, 360).scale).toBe(1)
+    expect(fitMonster(SIZES[1]!, 360).scale).toBeLessThan(1)
+  })
+
+  it('a fighter stands at the edge of a wide body, not inside it', () => {
+    const wide = fitMonster(SIZES[2]!, 360)
+    const small = fitMonster(SIZES[4]!, 360)
+    const gap = (fit: typeof wide) => { const now = stage([melee('a', 'm1')], [monster('m1', { fit })]); return now.monsters.get('m1')!.x - now.members.get('a')!.x }
+    expect(gap(wide)).toBeGreaterThan(gap(small) + 10)
   })
 })

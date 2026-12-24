@@ -22,7 +22,7 @@ export interface Box {
 }
 
 /** The top left corner the small map lies in (`Minimap.tsx`, with a name of two lines): no home is behind it. */
-export const MAP_CORNER = { width: 80, height: 95 }
+export const MAP_CORNER = { width: 80, height: 96 }
 
 /** In a wider window both sides stay this near each other, in the middle. */
 const STAGE_MAX = 480
@@ -58,7 +58,7 @@ const SMALL_PARTY: readonly (readonly (readonly [number, number])[])[] = [
 /** Homes of a larger party in four columns, from the front to the back. */
 const LARGE_PARTY: readonly (readonly [number, number])[] = [
   [3, 170], [3, 282], [2, 226], [2, 114], [3, 226], [3, 114], [2, 282], [2, 170],
-  [1, 237], [0, 282], [0, 192], [1, 192], [1, 282], [0, 237]
+  [1, 237], [0, 282], [0, 194], [1, 194], [1, 282], [0, 237]
 ]
 
 /** The home of each member, in the order given. Melee fighters take the places in front, ranged ones those behind. */
@@ -86,6 +86,8 @@ const MONSTER_PLACES: readonly (readonly [number, number])[] = [
   [0.64, 196], [0.8, 132], [0.78, 262], [0.93, 200], [0.95, 120], [0.95, 274],
   [0.64, 280], [0.64, 116], [0.86, 165], [0.86, 232], [0.71, 230], [0.72, 162]
 ]
+
+export const MONSTER_PLACE_COUNT = MONSTER_PLACES.length
 
 export function monsterSlots(count: number, width: number): Spot[] {
   const frame = stageFrame(width)
