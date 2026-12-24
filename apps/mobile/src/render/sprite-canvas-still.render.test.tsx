@@ -10,11 +10,11 @@ vi.mock('@shopify/react-native-skia', () => {
     Canvas: ({ children }: { children?: unknown }) => <>{children as never}</>,
     Picture: () => null,
     Skia: { Paint: paint, Color: () => 0, ColorFilter: { MakeBlend: () => ({}) } },
-    createPicture: skia.createPicture,
-    useClock: skia.useClock
+    createPicture: skia.createPicture
   }
 })
 vi.mock('react-native-reanimated', () => ({ useDerivedValue: skia.derived }))
+vi.mock('./use-sprite-clock.ts', () => ({ useSpriteClock: skia.useClock }))
 vi.mock('./use-srgb-buffer.ts', () => ({ useSrgbBuffer: () => null }))
 vi.mock('./sprite-cache.ts', () => ({ spriteCache: { state: () => 'loaded', get: () => null }, useSheetImages: () => 0 }))
 
