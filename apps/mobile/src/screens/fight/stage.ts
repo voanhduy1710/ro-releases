@@ -57,12 +57,19 @@ export interface Stage {
 const USUAL = fitMonster({ left: 38, right: 38, top: 81, bottom: 12 }, Infinity)
 /** Feet of a fighter beside the feet of a monster: about one body, further out for a wide one, at the edge of its body. */
 const besideOf = (fit: MonsterFit): number => Math.round(Math.max(40, Math.min(78, 21 + fit.left * 0.65)))
+/** A monster stops this much further from an archer or a caster, so the fighters find room around it. */
+const ROOM_FOR_FIGHTERS = 16
+/** More than this many fighters on one monster stand in a wider ring, so it can still be seen between them. */
+const CROWD = 5
+const CROWD_PX = 10
 /** A second ring this much further out, for those who find no room in the first. */
 const OUTER_PX = 16
 /** Places around a target, best first, as shares of the distance across and points down. */
 const AROUND: readonly (readonly [number, number])[] = [
-  [-1, 4], [-0.74, 34], [-0.74, -28], [-0.2, 44], [-0.2, -40], [0.74, 34], [0.74, -28], [1, 4]
+  [-1, 4], [-0.74, 34], [-0.74, -28], [-0.5, 45], [-0.5, -41], [-0.1, 45], [-0.1, -41], [0.74, 34], [0.74, -28], [1, 4]
 ]
+/** Standing behind the back of the opponent mixes the two sides: only when a crowd leaves no other room. */
+const FAR_SIDE_COST = 90
 /** The feet of a member stay this far inside the picture: half a body to the sides, head and bars above. */
 const MEMBER_EDGE = { side: 18, top: 98, bottom: 12 }
 
@@ -74,7 +81,7 @@ function insideForMember(spot: Spot, width: number, height: number): Spot {
 
 /** Whether feet at `spot` are next to feet at `target`, one of the two being a monster of size `fit`. */
 export function isBeside(spot: Spot, target: Spot, fit: MonsterFit = USUAL): boolean {
-  return Math.abs(spot.x - target.x) <= besideOf(fit) + OUTER_PX + 2 && Math.abs(spot.y - target.y) <= 52
+  return Math.abs(spot.x - target.x) <= besideOf(fit) + OUTER_PX + ROOM_FOR_FIGHTERS + 2 && Math.abs(spot.y - target.y) <= 52
 }
 
 /** The part of a monster that hides what is behind it: without the ends of its wings and weapons. */
@@ -92,7 +99,7 @@ function crowding(spot: Spot, others: readonly Spot[]): number {
   let cost = 0
   for (const other of others) {
     const covered = overlapShare(faceAt(spot), faceAt(other))
-    if (covered > 0) cost += 60 + 400 * covered
+    if (covered > 0) cost += 200 + 400 * covered
     const [front, behind] = spot.y >= other.y ? [spot, other] : [other, spot]
     cost += 60 * overlapShare(bodyAt(front), faceAt(behind)) + 25 * overlapShare(bodyAt(spot), bodyAt(other))
     if (Math.hypot(spot.x - other.x, spot.y - other.y) < 14) cost += 400
@@ -107,7 +114,7 @@ function placeBeside(target: Spot, near: number, side: 1 | -1, cost: (spot: Spot
   for (const [ring, distance] of [near, near + OUTER_PX].entries()) {
     AROUND.forEach(([across, down], at) => {
       const spot = inside({ x: Math.round(target.x - side * across * distance), y: Math.round(target.y + down * (ring === 0 ? 1 : 1.15)) })
-      const here = cost(spot) + at * 3 + ring * 30
+      const here = cost(spot) + at * 3 + ring * 30 + (across > 0 ? FAR_SIDE_COST : 0)
       if (here < bestCost) [best, bestCost] = [spot, here]
     })
   }
@@ -131,9 +138,12 @@ export function arrangeFight({ width, height, fighting, members, monsters, befor
   const seatMonster = (id: string, spot: Spot, target?: Spot): void => { monsterStands.set(id, { x: spot.x, y: spot.y, facesRight: target !== undefined && spot.x < target.x }) }
   const standing = (): Spot[] => members.filter((one) => !one.dead && stands.has(one.id)).map((one) => stands.get(one.id)!)
 
-  const memberCost = (spot: Spot, target: Spot): number => {
+  const memberCost = (spot: Spot, target: Spot, targetId: string): number => {
     let cost = crowding(spot, standing())
-    // Its own target may cover a little of it; another monster in front of its face is worse.
+    // Neither right in front of its target, which would hide it, nor half hidden behind it, as behind a tall one.
+    const { left, top } = fitOf(targetId)
+    if (spot.y >= target.y) cost += 45 * overlapShare(coreAt(target, fitOf(targetId)), { left: spot.x - 17, top: spot.y - 81, width: 34, height: 81 })
+    else cost += 60 * overlapShare({ left: target.x - left * 0.8, top: target.y - top * 0.8, width: left * 1.6, height: top * 0.8 }, bodyAt(spot))
     for (const [id, other] of monsterStands) if (other !== target && other.y >= spot.y) cost += 50 * overlapShare(coreAt(other, fitOf(id)), faceAt(spot))
     return cost
   }
@@ -196,7 +206,7 @@ export function arrangeFight({ width, height, fighting, members, monsters, befor
   }
 
   // How crowded a place may get before its fighter looks for another: a large party has to stand closer.
-  const restless = members.length <= 4 ? 60 : 130
+  const restless = members.length <= 4 ? 60 : 270
   // Then those who go to somebody, once that one has a place: first whoever still stands right, then who has to walk.
   let waiting = fighters
   while (waiting.length > 0 || walkers.length > 0) {
@@ -219,14 +229,14 @@ export function arrangeFight({ width, height, fighting, members, monsters, befor
     })
     for (const { id, target } of moving) {
       const at = monsterStands.get(target)!
-      seatMember(id, placeBeside(at, besideOf(fitOf(target)), -1, (spot) => memberCost(spot, at), insideMember), at)
+      seatMember(id, placeBeside(at, besideOf(fitOf(target)) + (fighters.filter((one) => one.target === target).length > CROWD ? CROWD_PX : 0), -1, (spot) => memberCost(spot, at, target), insideMember), at)
     }
     waiting = waiting.filter((one) => !readyFighters.includes(one))
     for (const { id, target } of readyWalkers) {
       const at = stands.get(target)!
       const fit = fitOf(id)
       const spot = before.monsters.get(id)
-      seatMonster(id, spot !== undefined && isBeside(spot, at, fit) ? spot : placeBeside(at, besideOf(fit), 1, (place) => monsterCost(place, id), (place) => insideMonster(place, fit)), at)
+      seatMonster(id, spot !== undefined && isBeside(spot, at, fit) ? spot : placeBeside(at, besideOf(fit) + (memberById.get(target)!.ranged ? ROOM_FOR_FIGHTERS : 0), 1, (place) => monsterCost(place, id), (place) => insideMonster(place, fit)), at)
     }
     walkers = walkers.filter((one) => !readyWalkers.includes(one))
   }

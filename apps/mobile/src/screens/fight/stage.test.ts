@@ -78,7 +78,7 @@ describe('arrangeFight: places and directions', () => {
     const fallen = stage([{ ...melee('a', 'm1'), dead: true }, ranged('b')], [], 360, { before: first, fighting: false })
     expect(fallen.members.get('a')).toMatchObject({ x: first.members.get('a')!.x, y: first.members.get('a')!.y })
     const over = stage([melee('a', 'm1'), ranged('b')], [], 360, { before: first, fighting: false })
-    expect(over.members.get('a')!.x).toBeLessThan(360 * 0.45)
+    expect(over.members.get('a')!.x).toBeLessThan(360 * 0.55)
   })
 })
 
@@ -87,7 +87,7 @@ describe('arrangeFight: a melee fighter without a living target', () => {
     for (const targetId of [null, 'm1', 'gone']) {
       const { members, monsters } = stage([melee('a', targetId), ranged('b', targetId)], [monster('m1', { living: false }), monster('m2'), monster('m3')])
       expect(isBeside(members.get('a')!, monsters.get('m2')!), String(targetId)).toBe(true)
-      expect(members.get('b')!.x).toBeLessThan(360 * 0.45)
+      expect(members.get('b')!.x).toBeLessThan(360 * 0.55)
     }
   })
 
@@ -112,6 +112,17 @@ describe('arrangeFight: monsters walk up to the member they attack', () => {
     expect(isBeside(m, b)).toBe(true)
     expect(m.x).toBeGreaterThan(b.x)
     expect(m.facesRight).toBe(false)
+  })
+
+  it('keeps the two sides apart whoever the monster goes for: up to four members stand left of it, the monster right of the middle line', () => {
+    for (const width of WIDTHS) for (let count = 2; count <= 4; count++) for (let archers = 1; archers <= count; archers++) for (let hit = 0; hit < count; hit++) {
+      const party = many(count, (at) => (at < archers ? ranged : melee)(`c${at}`, 'm1'))
+      const { members, monsters } = stage(party, [walker('m1', `c${hit}`)], width)
+      const m = monsters.get('m1')!
+      const where = `${count} with ${archers} archers, on c${hit}, at ${width}`
+      expect(m.x, where).toBeGreaterThan(width * 0.42)
+      for (const one of members.values()) expect(one.x, where).toBeLessThan(m.x)
+    }
   })
 
   it('a ranged monster, one that cannot walk and one without a target keep their place on the right', () => {

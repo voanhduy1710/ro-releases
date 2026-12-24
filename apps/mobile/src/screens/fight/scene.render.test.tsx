@@ -172,7 +172,7 @@ it('keeps a melee member where it fought while the party looks for the next mons
   const resting = { ...party, activity: { kind: 'resting' } } as Party
   view.rerender(<FightScene party={resting} width={360} scene={killed} wakes={2} drop={() => {}} />)
   const home = { x: byKey('member-c1').x, y: byKey('member-c1').y }
-  expect(home.x).toBeLessThan(360 * 0.45)
+  expect(home.x).toBeLessThan(360 * 0.55)
   expect(byKey('member-c1').motion).toMatchObject({ fromX: fought.x, fromY: fought.y, targetX: home.x, targetY: home.y })
 })
 
@@ -291,7 +291,7 @@ it('removes nobody from the picture and moves nobody when reduce animations is o
   render(<FightScene party={party} width={360} scene={scene()} wakes={0} drop={() => {}} />)
   const members = fixture.sprites.filter((sprite) => sprite.key.startsWith('member-'))
   expect(members).toHaveLength(3)
-  for (const member of members) expect(member.x).toBeLessThan(360 * 0.45)
+  for (const member of members) expect(member.x).toBeLessThan(360 * 0.55)
 })
 
 it('starts a number over a high target inside the picture, not above its top edge', () => {

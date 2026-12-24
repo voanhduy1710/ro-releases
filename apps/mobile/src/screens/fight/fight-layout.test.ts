@@ -19,7 +19,7 @@ describe('memberHomes: the party stands on the left', () => {
       expect(homes, where).toHaveLength(count)
       for (const { x, y } of homes) {
         expect(x - 17, where).toBeGreaterThanOrEqual(0)
-        expect(x, where).toBeLessThan(width * 0.45)
+        expect(x, where).toBeLessThanOrEqual(width * 0.55)
         expect(y, where).toBeLessThanOrEqual(SCENE_HEIGHT - 12)
         expect(y - 97, where).toBeGreaterThanOrEqual(0)
       }

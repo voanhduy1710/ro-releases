@@ -47,38 +47,37 @@ export function overlapShare(a: Box, b: Box): number {
   return (w * h) / Math.min(a.width * a.height, b.width * b.height)
 }
 
-/** Homes of a party of up to four, `[column, feet]`: column 0 is the back (below the small map), 1 the front. */
-const SMALL_PARTY: readonly (readonly (readonly [number, number])[])[] = [
-  [],
-  [[1, 214]],
-  [[1, 170], [0, 250]],
-  [[1, 142], [0, 208], [1, 262]],
-  [[1, 132], [1, 226], [0, 194], [0, 272]]
-]
-/** Homes of a larger party in four columns, from the front to the back. */
-const LARGE_PARTY: readonly (readonly [number, number])[] = [
-  [3, 170], [3, 282], [2, 226], [2, 114], [3, 226], [3, 114], [2, 282], [2, 170],
-  [1, 237], [0, 282], [0, 194], [1, 194], [1, 282], [0, 237]
+/**
+ * Homes of a party of up to four, `[column, feet]`: columns 0 and 1 are the back, 2 and 3 the front. Even the back is near the
+ * middle: a monster that goes for an archer stops in front of it, the fighters come up beside the archer, and so the
+ * party stays a line on the left with the monster on the right of it.
+ */
+const SMALL_FRONT: readonly (readonly (readonly [number, number])[])[] = [[], [[1, 200]], [[2, 166], [2, 256]], [[2, 134], [2, 270], [3, 202]], [[2, 126], [2, 234], [3, 180], [3, 282]]]
+const SMALL_BEHIND: readonly (readonly (readonly [number, number])[])[] = [[], [[1, 200]], [[1, 214], [0, 150]], [[1, 204], [0, 268], [0, 136]], [[1, 176], [0, 246], [1, 280], [0, 126]]]
+/** Homes of a larger party in five columns. The front one (4, and 5 a step behind it) is for the melee fighters. */
+const LARGE_FRONT: readonly (readonly [number, number])[] = [[4, 170], [5, 226], [4, 282], [5, 114]]
+const LARGE_BEHIND: readonly (readonly [number, number])[] = [
+  [3, 198], [3, 142], [3, 254], [2, 226], [2, 170], [2, 282], [2, 114], [1, 238], [1, 282], [1, 194], [0, 216], [0, 262]
 ]
 
 /** The home of each member, in the order given. Melee fighters take the places in front, ranged ones those behind. */
 export function memberHomes(ranged: readonly boolean[], width: number): Spot[] {
   const frame = stageFrame(width)
-  const small = ranged.length < SMALL_PARTY.length
+  const small = ranged.length < SMALL_FRONT.length
   const columnX = small
-    ? [Math.round(frame.width * 0.095), Math.max(98, Math.round(frame.width * 0.28))]
-    : [0, 1, 2, 3].map((column) => Math.round(26 + column * Math.max(34, Math.min(46, frame.width * 0.105))))
-  const places = small ? [...SMALL_PARTY[ranged.length]!].sort((a, b) => b[0] - a[0]) : LARGE_PARTY.slice()
-  // A larger party fills the front from the front and the back from the back; what is left in between stays free.
-  const front = ranged.filter((one) => !one).length
-  const back = small ? places.slice(front) : places.slice(front).reverse()
+    ? [0.34, 0.4, 0.52, 0.48].map((share) => Math.max(94, Math.round(frame.width * share)))
+    : [0, 1, 2, 3, 4, 3.6].map((column) => Math.round(28 + column * Math.max(32, Math.min(46, frame.width * 0.105))))
+  // In a large party the archers and casters stand right behind the front; melee fighters fill it and the places next to them.
+  const archers = ranged.filter((one) => one).length
+  const front = small ? SMALL_FRONT[ranged.length]! : [...LARGE_FRONT, ...LARGE_BEHIND.slice(archers)]
+  const back = small ? SMALL_BEHIND[ranged.length]! : LARGE_BEHIND
   const spotOf = (at: number, from: readonly (readonly [number, number])[]): Spot => {
     const [column, y] = from[at % from.length]!
     return { x: frame.left + columnX[column]!, y }
   }
-  let melee = 0
+  let inFront = 0
   let behind = 0
-  return ranged.map((one) => (one ? spotOf(behind++, back) : spotOf(melee++, places)))
+  return ranged.map((one) => (one ? spotOf(behind++, back) : spotOf(inFront++, front)))
 }
 
 /** The monsters' places, `[share of the width, feet]`. A place does not depend on how many monsters there are. */
