@@ -1,5 +1,25 @@
 # Task list
 
+## 2026-12-24 — Fight side by side: findings of the separate review (Claude worker, branch fight-side-by-side, not merged)
+
+- ✅ Sprite clock ran 80 to 180 ms ahead, walks started with a jump: takes the time of the frame itself now, within 1.5 ms. ⚠️ The way for a phone with another clock is only tested with made-up frames
+- ✅ Large parties walked all the time: 12 members 1.1 walks per member and minute (before 18.8), 8 members 1.1 (before 14.1). Everybody keeps a seat, the next monster steps in
+- ✅ Tests measure real pixels; no blow from further than 60 px at a usual monster (before 9 to 20% with four and more members)
+- ✅ The fight stays around the middle from 320 to 480 px
+- ✅ Width 0 does not fail; the last blow of a fight is finished before the party goes home
+- ✅ Second review: a canvas first drawn after its page was hidden for over a minute is on time at once (it was late for minutes)
+- ⚠️ 12 members stand all around the monster, so left and right are not apart there
+
+## 2026-12-24 — Fight side by side: party left, monsters right (Claude worker, branch fight-side-by-side, not merged; owner: "update gameplay to instead of front and back chars vs mobs Make ie left and right it feels better")
+
+- ✅ Places and directions: party left, monsters right, facing each other; a melee fighter stands next to its target, archers and casters keep their place. Homunculi and mercenaries are not drawn in the scene today, none added
+- ✅ A melee fighter without a living target goes to the first living monster (first part of A1 only)
+- ✅ Monsters walk in from the right and stop beside the member they attack; ranged ones keep their distance
+- ✅ Fit: tall monsters and bosses are drawn whole, smaller when needed; small map moved to the top left. ⚠️ Very wide boss helpers cover the members at the left
+- ✅ (Added) Monsters that join a running fight are drawn; a fight the party was called away from leaves no monster standing in town; a walk is drawn to its end
+- ✅ Looked at in the running game at 320, 360 and 450 px: 1, 4 and 12 members, bosses, a loss, town, party switch, reduce animations. ⚠️ With 12 members around one small monster it is hard to see
+- ✅ Speed with the large test save: 59.8 pictures a second, today's build 59.9. ⚠️ Not tried on a phone or in the Windows program
+
 ## 2026-12-24 — Storage page fix into 0.3.0, build again, not published (Claude worker; owner: "Fix and test, but ask me before publishing")
 
 - ✅ Merge storage-page-copies (reviewed separately: ready, no blocker), one line in the 0.3.0 changelog and in the release notes

@@ -210,3 +210,27 @@ describe('syncScene', () => {
     expect(syncScene(first, [entry(2, hit())], 'p2', null, ctx, 1100).partyId).toBe('p2')
   })
 })
+
+describe('monsters and whom they go for', () => {
+  const joined: GameEvent = { kind: 'monsterJoined', atMs: 20, partyId: 'p1', combatantId: 'm3', mobId: 1002, arrivesAtMs: 900, why: 'assist' }
+
+  it('shows a monster that joins the fight: it comes in like the others', () => {
+    const scene = play([start, joined], 1000)
+    expect(scene.monsters.map((one) => one.id)).toEqual(['m1', 'm2', 'm3'])
+    expect(scene.monsters[2]).toMatchObject({ mobId: 1002, hp: 50, maxHp: 50, enteredAtMs: 1000 })
+    expect(applyEvent(scene, joined, ctx, 1100).monsters).toHaveLength(3)
+  })
+
+  it('knows the target of each monster from the running fight, before its first blow', () => {
+    const encounter = { nowMs: 0, next: { m1: 2100 }, players: [], monsters: [{ id: 'm1', mobId: 1002, hp: 50, targetId: 'c2' }, { id: 'm2', mobId: 1002, hp: 50 }] } as unknown as Encounter
+    const feed = [start].map((event, at): FeedEntry => ({ seq: at + 1, event }) as FeedEntry)
+    const scene = syncScene({ ...emptyScene('p1'), lastSeq: 0 }, feed, 'p1', encounter, ctx, 1000)
+    expect(scene.monsters[0]).toMatchObject({ targetId: 'c2', walkMs: 1600 })
+    expect(scene.monsters[1]?.targetId ?? null).toBeNull()
+    expect(syncScene(emptyScene('p1'), feed, 'p1', encounter, ctx, 1000).monsters[0]).toMatchObject({ targetId: 'c2' })
+  })
+
+  it('a blow of a monster names its target too', () => {
+    expect(play([start, hit({ sourceId: 'm1', targetId: 'c1' })]).monsters[0]?.targetId).toBe('c1')
+  })
+})

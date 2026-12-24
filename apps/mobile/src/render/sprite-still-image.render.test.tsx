@@ -43,11 +43,11 @@ vi.mock('@shopify/react-native-skia', async () => {
         }
       }
     },
-    createPicture: (draw: (c: unknown) => void) => { draw(canvas()); return {} },
-    useClock: () => skia.useClock()
+    createPicture: (draw: (c: unknown) => void) => { draw(canvas()); return {} }
   }
 })
 vi.mock('react-native-reanimated', () => ({ useDerivedValue: () => ({ value: {} }) }))
+vi.mock('./use-sprite-clock.ts', () => ({ useSpriteClock: () => skia.useClock() }))
 vi.mock('./use-srgb-buffer.ts', () => ({ useSrgbBuffer: () => null }))
 vi.mock('./sprite-cache.ts', () => ({
   spriteCache: {

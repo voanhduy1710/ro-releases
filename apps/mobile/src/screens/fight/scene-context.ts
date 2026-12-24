@@ -28,6 +28,9 @@ function swingOf(character: Character, state: GameState, data: GameData): Swing 
   return made
 }
 
+/** True for a member the game puts on the back line (see `SceneContext.staysAtRange`), known before its first blow. */
+export const staysAtRange = (character: Character, state: GameState, data: GameData): boolean => swingOf(character, state, data).ranged
+
 /** The numbers the scene model asks for, read from the game data and the state as it is when asked. */
 export function makeSceneContext(data: GameData, readState: () => GameState): SceneContext {
   const swing = (id: string): Swing => {

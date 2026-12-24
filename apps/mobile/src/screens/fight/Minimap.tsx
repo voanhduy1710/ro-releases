@@ -8,8 +8,8 @@ import { mapPlaceName } from '../../data/map-names.ts'
 export function Minimap({ map }: { map: string }) {
   const [open, setOpen] = useState(true)
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={open ? 'Hide minimap' : 'Show minimap'} accessibilityState={{ expanded: open }} aria-expanded={open} onPress={() => setOpen(!open)} style={styles.corner} testID="fight-minimap-toggle">
-      <Text numberOfLines={2} style={styles.label}>{open ? mapPlaceName(map) : 'Map +'}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={open ? 'Hide minimap' : 'Show minimap'} accessibilityState={{ expanded: open }} aria-expanded={open} onPress={() => setOpen(!open)} style={[styles.corner, open ? styles.framed : styles.hidden]} testID="fight-minimap-toggle">
+      <Text numberOfLines={2} style={[styles.label, open ? null : [styles.framed, styles.hiddenLabel]]}>{open ? mapPlaceName(map) : 'Map +'}</Text>
       {open ? <MinimapPicture map={map} party testID="fight-minimap" /> : null}
     </Pressable>
   )
@@ -29,7 +29,12 @@ export function MinimapPicture({ map, party = false, testID }: { map: string; pa
 }
 
 const styles = StyleSheet.create({
-  corner: { position: 'absolute', top: 4, right: 4, width: 76, borderWidth: 1, borderColor: colors.minimap.border, backgroundColor: colors.minimap.bg },
+  // Top left: the monsters come in from the right, and no member's home is behind it (`MAP_CORNER`, fight-layout.ts).
+  corner: { position: 'absolute', top: 2, left: 2, width: 76 },
+  framed: { borderWidth: 1, borderColor: colors.minimap.border, backgroundColor: colors.minimap.bg },
+  // Hidden, it shows a small label but keeps a finger's room to tap.
+  hidden: { width: 56, minHeight: 44 },
+  hiddenLabel: { width: 48 },
   label: { fontSize: 12, lineHeight: 16, textAlign: 'center', color: colors.minimap.border },
   map: { width: 74, height: 58, backgroundColor: colors.minimap.map, overflow: 'hidden' },
   road: { position: 'absolute', top: 26, width: 74, height: 8, backgroundColor: colors.minimap.road, borderColor: colors.minimap.roadEdge, borderTopWidth: 1, borderBottomWidth: 1 },
