@@ -20,6 +20,8 @@ export default defineConfig({
       'apps/mobile/scripts/*.test.mjs'
     ],
     setupFiles: ['./vitest.setup.ts'],
-    testTimeout: 120_000
+    testTimeout: 120_000,
+    // The steps around a test (making and removing folders) stall as well on a busy PC; the default is 10 s.
+    hookTimeout: 120_000
   }
 })
