@@ -12,7 +12,7 @@ import {
   createPicture,
   useClock
 } from '@shopify/react-native-skia'
-import { type ReactNode, useMemo, useState } from 'react'
+import { type ReactNode, useMemo } from 'react'
 import { Image, Platform, StyleSheet, View } from 'react-native'
 import { useDerivedValue } from 'react-native-reanimated'
 import type { SheetRef } from '../data/asset-lookup.ts'
@@ -22,7 +22,7 @@ import { type PlayMode, frameIndexOf } from './sheet-math.ts'
 import { spriteCache, useSheetImages } from './sprite-cache.ts'
 import { useSrgbBuffer } from './use-srgb-buffer.ts'
 import { barFraction, hpColor, coordinateAt, knockbackAt, type SpriteMotion } from './scene-motion.ts'
-import { spriteNowMs } from './sprite-clock.ts'
+import { useClockOrigin } from './sprite-clock.ts'
 
 /** The clock sprite animations are timed on. Pass `spriteNowMs()` as `startedAtMs` to start an action now. */
 export { spriteNowMs } from './sprite-clock.ts'
@@ -427,7 +427,7 @@ function AnimatedSpriteCanvas({ width, height, sprites, children }: SpriteCanvas
   const clock = useClock()
   const wrapper = useSrgbBuffer()
   /** The `spriteNowMs()` time at which `clock` read zero. */
-  const [originMs] = useState(spriteNowMs)
+  const originMs = useClockOrigin(clock)
 
   // `cacheVersion` is listed so the lists are rebuilt when a sheet finishes loading.
   const { ready, missing } = useMemo(() => readySprites(sprites), [sprites, cacheVersion])
