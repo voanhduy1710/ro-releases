@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { loadTestData } from '../data/test-data.ts'
 import { advance } from '../engine/advance.ts'
 import type { GameEvent } from '../fight/events.ts'
-import type { GameState } from '../state/types.ts'
+import type { GameState, PartyBackground } from '../state/types.ts'
 import { parseSave, serializeSave } from '../save/serialize.ts'
 import { measureRates, totalExp } from './measure.ts'
 import { plannedNovice, spBurners } from './test-kit.ts'
@@ -70,11 +70,15 @@ describe('a party that uses much SP earns the same away as watched, 2 hours (ite
   })
 })
 
-/** The state as a version before item 307 saved it: the open chunk's rates come from a sample of 60 kills. */
-function fromOldVersion(state: GameState): GameState {
+/**
+ * The state as a version before item 307 saved it: the open chunk's rates come from a sample of 60 kills. That
+ * version writes the evidence with its own four fields only, so the mark of whole cycles is never in it.
+ */
+function fromOldVersion(state: GameState, change: Partial<PartyBackground> = {}): GameState {
   const party = state.parties.p1!
-  const { wholeCycles: _new, ...rates } = party.background!.rates!
-  const old = { ...state, parties: { ...state.parties, p1: { ...party, background: { ...party.background!, rates: { ...rates, tripsPerHour: 0, usedPerHour: {} } } } } }
+  const { wholeCycles: _new, ...wipeEvidence } = party.background!.wipeEvidence
+  const rates = { ...party.background!.rates!, tripsPerHour: 0, usedPerHour: {} }
+  const old = { ...state, parties: { ...state.parties, p1: { ...party, background: { ...party.background!, rates, wipeEvidence, ...change } } } }
   const read = parseSave(serializeSave(old))
   if ('error' in read) throw new Error(read.detail)
   return read.state
@@ -94,14 +98,14 @@ describe('rates saved by a version before whole cycles (item 307)', () => {
     const rate = old.parties.p1!.background!.rates!.expPerHour.c1!.base
     const gained = totalExp(before.characters.c1!, 'base', data) - totalExp(old.characters.c1!, 'base', data)
     expect(Math.abs(gained - (rate * (left - 1)) / HOUR)).toBeLessThanOrEqual(1)
-    expect(before.parties.p1?.background?.rates?.wholeCycles).toBeUndefined()
+    expect(before.parties.p1?.background?.wipeEvidence.wholeCycles).toBeUndefined()
   })
 
   it('they are measured again at the next chunk, once, and nothing the party had is lost', () => {
     const chunk = old.parties.p1!.background!.chunk!
     const after = advance(old, data, chunk.endMs - old.clockMs, []).state
     const bg = after.parties.p1!.background!
-    expect(bg.rates?.wholeCycles).toBe(true)
+    expect(bg.wipeEvidence.wholeCycles).toBe(true)
     expect(bg.rates?.tripsPerHour).toBeGreaterThan(0)
     expect(bg.measures).toBe(old.parties.p1!.background!.measures + 1)
     for (const id of old.parties.p1!.members) {
@@ -110,5 +114,36 @@ describe('rates saved by a version before whole cycles (item 307)', () => {
     }
     expect(after.account.zeny).toBe(old.account.zeny)
     for (const [item, amount] of Object.entries(old.account.storage.stacks)) expect(after.account.storage.stacks[Number(item)] ?? 0).toBeGreaterThanOrEqual(amount)
+  })
+
+  // Review of item 307, finding 1: 7 days of old samples that saw no wipe, saved while the party was on screen (its
+  // rates are dropped then and the evidence is kept), hid the wipes of the new samples: 3.2 times the watched exp.
+  const manySafeHours = { sampledFightMs: 4_395_260, wipes: 0, runOuts: 0, runOutWipes: 0 }
+
+  it('evidence saved with no rates (the party was watched) does not count either', () => {
+    const watched = fromOldVersion(away, { rates: null, chunk: null, wipeEvidence: manySafeHours })
+    const after = advance(watched, data, 1000, []).state.parties.p1!.background!
+    expect(after.rates).not.toBeNull()
+    expect(after.wipeEvidence).toEqual({ sampledFightMs: after.rates!.fightMs, wipes: after.rates!.wipes, runOuts: after.rates!.runOuts, runOutWipes: after.rates!.runOutWipes, wholeCycles: true })
+  })
+
+  it('nor does evidence an old version added while it shared the save: it writes its own four fields', () => {
+    const shared = fromOldVersion(away, { wipeEvidence: manySafeHours })
+    const chunk = shared.parties.p1!.background!.chunk!
+    const after = advance(shared, data, chunk.endMs - shared.clockMs, []).state.parties.p1!.background!
+    expect(after.wipeEvidence.sampledFightMs).toBe(after.rates!.fightMs)
+  })
+
+  it('evidence of this version is kept while the party is watched, and through a save', () => {
+    const watched = advance(away, data, 60_000, ['p1']).state
+    const before = watched.parties.p1!.background!
+    expect(before.rates).toBeNull()
+    expect(before.wipeEvidence).toEqual(away.parties.p1!.background!.wipeEvidence)
+    const read = parseSave(serializeSave(watched))
+    if ('error' in read) throw new Error(read.detail)
+    // Long enough for the fight the player left to end.
+    const after = advance(read.state, data, 300_000, []).state.parties.p1!.background!
+    expect(after.measures).toBe(before.measures + 1)
+    expect(after.wipeEvidence.sampledFightMs).toBe(before.wipeEvidence.sampledFightMs + after.rates!.fightMs)
   })
 })

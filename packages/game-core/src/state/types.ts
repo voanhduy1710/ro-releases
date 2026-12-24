@@ -433,12 +433,6 @@ export type PartyRates = {
    * are not under-counted. Empty when the sample has no whole bag; absent in saves from before it (read as none).
    */
   cutBagMs?: number[]
-  /**
-   * Item 307: true for a sample of whole cycles, from full HP and SP to full again (background/measure.ts). Absent in
-   * saves from before it, whose samples ended at the 60th kill: such rates are measured again at the next chunk
-   * (background/apply.ts `startChunk`).
-   */
-  wholeCycles?: boolean
 }
 
 /**
@@ -478,6 +472,13 @@ export type WipeEvidence = {
   /** Run-outs of a restock item in them, and those that ended in a wipe (drawn at each run-out, apply.ts). */
   runOuts: number
   runOutWipes: number
+  /**
+   * Item 307: true when every sample in it was one of whole cycles, from full HP and SP to full again
+   * (background/measure.ts). A version from before it samples 60 kills only, which hides wipes, and writes the four
+   * fields above alone, so the mark is absent whenever such a version measured: the evidence and any rates with it
+   * are then thrown away and measured again at the next chunk (background/apply.ts `startChunk`).
+   */
+  wholeCycles?: boolean
 }
 
 /** Final review F3: time on the map a homunculus was out (alive, its owner standing, whole ms) and its deaths in it (a number, 0 or more). */

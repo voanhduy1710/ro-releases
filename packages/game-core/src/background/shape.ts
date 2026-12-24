@@ -73,7 +73,6 @@ function ratesProblem(rates: unknown, path: string): string | null {
   if (cut !== undefined && (!Array.isArray(cut) || cut.length > MAX_BAGS || !cut.every((ms) => isWholeMs(ms) && (ms as number) >= 1 && (ms as number) <= (rates.sampleMs as number)))) {
     return `${path}.cutBagMs: expected at most ${MAX_BAGS} whole numbers from 1 to sampleMs`
   }
-  if (rates.wholeCycles !== undefined && typeof rates.wholeCycles !== 'boolean') return `${path}.wholeCycles: expected true or false`
   return (
     numbers(rates.killsPerHour, `${path}.killsPerHour`, 0, count) ??
     pairs(rates.expPerHour, `${path}.expPerHour`, -exp, exp) ??
@@ -143,6 +142,9 @@ export function backgroundProblem(background: unknown, path: string, emptyParty 
   const evidence = background.wipeEvidence
   if (!isObject(evidence) || !['sampledFightMs', 'wipes', 'runOuts', 'runOutWipes'].every((name) => isWholeMs(evidence[name])) || (evidence.runOutWipes as number) > (evidence.runOuts as number)) {
     return `${path}.wipeEvidence: expected whole numbers sampledFightMs, wipes, runOuts and runOutWipes of 0 or more (runOutWipes at most runOuts)`
+  }
+  if (evidence.wholeCycles !== undefined && typeof evidence.wholeCycles !== 'boolean') {
+    return `${path}.wipeEvidence.wholeCycles: expected true or false`
   }
   const carry = background.carry
   if (!isObject(carry)) return `${path}.carry: expected an object`

@@ -475,8 +475,7 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     standsAfterMs,
     bagMs,
     // With no whole bag the cut ones say nothing (no bag scale is drawn): left out, to keep the save small.
-    cutBagMs: bagMs.length > 0 ? cutBagMs : [],
-    wholeCycles: true
+    cutBagMs: bagMs.length > 0 ? cutBagMs : []
   }
 }
 

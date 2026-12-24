@@ -12,7 +12,7 @@ export function emptyCarry(): RateCarry {
 
 /** No wipe seen yet. */
 export function noEvidence(): WipeEvidence {
-  return { sampledFightMs: 0, wipes: 0, runOuts: 0, runOutWipes: 0 }
+  return { sampledFightMs: 0, wipes: 0, runOuts: 0, runOutWipes: 0, wholeCycles: true }
 }
 
 /** The record of a party that was never advanced by rates, with its own seed. */
@@ -209,7 +209,6 @@ export function zeroRates(atMs: number, sampleMs: number): PartyRates {
     tripsPerHour: 0,
     standsAfterMs: null,
     bagMs: [],
-    cutBagMs: [],
-    wholeCycles: true
+    cutBagMs: []
   }
 }

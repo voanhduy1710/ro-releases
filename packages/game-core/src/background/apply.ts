@@ -480,9 +480,10 @@ function startChunk(run: Run, partyRun: PartyRun, startMs: number): void {
   let hired = false
   for (const id of party.members) if (hireAtFightStart(run.draft, run.data, id, startMs, partyRun.events)) hired = true
   if (hired) run.world.upkeepChanged?.()
-  // Item 307: rates of a sample that ended at its 60th kill (a save from before whole cycles) pay a party that uses
-  // much SP far too much, and would last for good at the highest level. They are measured again, as after a command.
-  if (backgroundOf(party).rates !== null && backgroundOf(party).rates?.wholeCycles !== true) party.background = backgroundOf(withoutRates(party))
+  // Item 307: samples that ended at their 60th kill (a save from before whole cycles, or one an old version played in
+  // between) pay a party that uses much SP far too much and saw none of its wipes. The rates and the evidence of them
+  // are thrown away, as after a command, also when only the evidence is left (the party was watched when it saved).
+  if (backgroundOf(party).wipeEvidence.wholeCycles !== true) party.background = backgroundOf(withoutRates(party))
   let bg = backgroundOf(party)
   if (bg.rates === null || (bg.stale && startMs >= bg.rates.measuredAtMs + reuseWindowMs(bg, bg.rates)) || lacksHomunculusExp(run, party, bg.rates) || lacksMercenaryEvidence(run, party, bg.rates)) {
     const rates = measureAt(run.draft.state, run.data, party, startMs, bg.wipeEvidence.runOuts === 0 ? tuning.measureFirstRunOuts : tuning.measureRunOuts)
@@ -497,7 +498,8 @@ function startChunk(run: Run, partyRun: PartyRun, startMs: number): void {
         sampledFightMs: evidence.sampledFightMs + rates.fightMs,
         wipes: evidence.wipes + rates.wipes,
         runOuts: evidence.runOuts + rates.runOuts,
-        runOutWipes: evidence.runOutWipes + rates.runOutWipes
+        runOutWipes: evidence.runOutWipes + rates.runOutWipes,
+        wholeCycles: true
       },
       ...pooledHomunculusEvidence(bg, rates),
       ...pooledMercenaryEvidence(bg, rates)
