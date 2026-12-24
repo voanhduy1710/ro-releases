@@ -1,12 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { boxAt, crowdScale, fightLayout, monsterNameWidth, MEMBER_BOX, MONSTER_BOX, overlapShare, type Box } from './fight-layout.ts'
-import { SCENE_HEIGHT, memberSpots, monsterSpots } from './scene-layout.ts'
+import { MAP_CORNER, faceAt, memberHomes, monsterSlots, overlapShare, stageFrame, type Box } from './fight-layout.ts'
+import { SCENE_HEIGHT } from './scene-layout.ts'
 
-/** Every sprite box of a fight, by side. */
-function boxes(members: number, monsters: number, width: number, height: number): { players: Box[]; monsters: Box[] } {
-  const layout = fightLayout(members, monsters, width, height)
-  return { players: layout.players.map((slot) => boxAt(slot, MEMBER_BOX)), monsters: layout.monsters.map((slot) => boxAt(slot, MONSTER_BOX)) }
-}
+const WIDTHS = [320, 360, 450]
+const roles = (count: number, ranged: (at: number) => boolean) => Array.from({ length: count }, (_, at) => ranged(at))
 
 function worstOverlap(list: Box[]): number {
   let worst = 0
@@ -14,67 +11,55 @@ function worstOverlap(list: Box[]): number {
   return worst
 }
 
-function worstBetween(a: Box[], b: Box[]): number {
-  let worst = 0
-  for (const one of a) for (const other of b) worst = Math.max(worst, overlapShare(one, other))
-  return worst
-}
-
-const inside = (box: Box, width: number, height: number): boolean =>
-  box.left >= 0 && box.left + box.width <= width && box.top >= 0 && box.top + box.height <= height
-
-describe('fightLayout (stage 4 Task 9), checked on the real sprite boxes', () => {
-  it('places 12 against 12 in a 360 x 420 area: 24 slots inside it, no two sprites of a side sharing more than 20%', () => {
-    const { players, monsters } = boxes(12, 12, 360, 420)
-    expect(players.length + monsters.length).toBe(24)
-    for (const box of [...players, ...monsters]) expect(inside(box, 360, 420)).toBe(true)
-    expect(worstOverlap(players)).toBeLessThanOrEqual(0.2)
-    expect(worstOverlap(monsters)).toBeLessThanOrEqual(0.2)
-    expect(worstBetween(players, monsters)).toBe(0)
-  })
-
-  it('holds for every crowd in the real scene (phone width x SCENE_HEIGHT): sides apart, never more than 20% within a side', () => {
-    for (const width of [320, 360, 412]) {
-      for (let members = 1; members <= 12; members++) {
-        for (const monsters of [1, 3, 5, 6, 7, 9, 12, 16]) {
-          const { players, monsters: mobs } = boxes(members, monsters, width, SCENE_HEIGHT)
-          const where = `${members} v ${monsters} at ${width}`
-          for (const box of [...players, ...mobs]) expect(inside(box, width, SCENE_HEIGHT), where).toBe(true)
-          expect(worstOverlap(players), where).toBeLessThanOrEqual(0.2)
-          expect(worstOverlap(mobs), where).toBeLessThanOrEqual(0.2)
-          expect(worstBetween(players, mobs), where).toBeLessThanOrEqual(0.02)
-        }
+describe('memberHomes: the party stands on the left', () => {
+  it('keeps 1 to 12 members in the left part of the picture, with no two faces over each other', () => {
+    for (const width of WIDTHS) for (let count = 1; count <= 12; count++) for (const ranged of [() => true, () => false, (at: number) => at % 2 === 0]) {
+      const homes = memberHomes(roles(count, ranged), width)
+      const where = `${count} members at ${width}`
+      expect(homes, where).toHaveLength(count)
+      for (const { x, y } of homes) {
+        expect(x - 17, where).toBeGreaterThanOrEqual(0)
+        expect(x, where).toBeLessThan(width * 0.45)
+        expect(y, where).toBeLessThanOrEqual(SCENE_HEIGHT - 12)
+        expect(y - 97, where).toBeGreaterThanOrEqual(0)
       }
+      expect(worstOverlap(homes.map(faceAt)), where).toBe(0)
     }
   })
 
-  it('never makes a third row: 16 monsters stand in two rows, staggered', () => {
-    const { monsters } = fightLayout(1, 16, 360, SCENE_HEIGHT)
-    const rows = new Set(monsters.map((slot) => Math.round(slot.y / 20)))
-    expect(rows.size).toBeLessThanOrEqual(4) // two rows, each with its small stagger
-    expect(new Set(monsters.map((slot) => slot.y)).size).toBeGreaterThan(2)
-  })
-
-  it('draws every crowd at the client pixel size, so nearest sampling never drops pixel rows', () => {
-    expect([1, 4, 5, 6, 7, 12].map(crowdScale)).toEqual([1, 1, 1, 1, 1, 1])
-    for (const count of [1, 6, 7, 12, 16]) {
-      const layout = fightLayout(12, count, 360, SCENE_HEIGHT)
-      expect([...layout.players, ...layout.monsters].every((slot) => slot.scale === 1)).toBe(true)
+  it('leaves the corner of the small map free: no face and no bar behind it', () => {
+    for (const width of WIDTHS) for (let count = 1; count <= 12; count++) for (const { x, y } of memberHomes(roles(count, () => false), width)) {
+      const clear = x - 12 >= MAP_CORNER.width || y - 97 >= MAP_CORNER.height
+      expect(clear, `${count} members at ${width}: ${x},${y}`).toBe(true)
     }
   })
 
-  it('keeps the stage 3 places for a small fight', () => {
-    const { players, monsters } = fightLayout(3, 3, 400, 296)
-    expect(players.map(({ x, y }) => ({ x, y }))).toEqual(memberSpots(3, 400, 296))
-    expect(monsters.map(({ x, y }) => ({ x, y }))).toEqual(monsterSpots(3, 400))
+  it('puts ranged members behind the melee ones', () => {
+    const homes = memberHomes([true, false, false, true], 360)
+    expect(Math.max(homes[0]!.x, homes[3]!.x)).toBeLessThan(Math.min(homes[1]!.x, homes[2]!.x))
+  })
+
+  it('stays together in the middle of a wide window instead of spreading to its edges', () => {
+    expect(stageFrame(900)).toEqual({ left: 210, width: 480 })
+    expect(memberHomes([false], 900)[0]!.x).toBeGreaterThan(210)
   })
 })
 
-describe('monsterNameWidth', () => {
-  it('is the room one monster has along its row', () => {
-    expect(monsterNameWidth(1, 360)).toBe(180)
-    expect(monsterNameWidth(3, 360)).toBe(90)
-    expect(monsterNameWidth(12, 360)).toBe(360 / 7)
-    expect(monsterNameWidth(0, 360)).toBe(360)
+describe('monsterSlots: the monsters stand on the right', () => {
+  it('gives a monster the same place however many come after it', () => {
+    for (const width of WIDTHS) for (let count = 1; count <= 12; count++) expect(monsterSlots(12, width).slice(0, count)).toEqual(monsterSlots(count, width))
+  })
+
+  it('keeps every place inside the picture, right of the middle, and no two the same', () => {
+    for (const width of WIDTHS) {
+      const slots = monsterSlots(12, width)
+      for (const { x, y } of slots) {
+        expect(x).toBeGreaterThan(width / 2)
+        expect(x).toBeLessThanOrEqual(width - 16)
+        expect(y).toBeLessThanOrEqual(SCENE_HEIGHT - 12)
+        expect(y).toBeGreaterThanOrEqual(100)
+      }
+      expect(new Set(slots.map(({ x, y }) => `${x},${y}`)).size).toBe(12)
+    }
   })
 })
