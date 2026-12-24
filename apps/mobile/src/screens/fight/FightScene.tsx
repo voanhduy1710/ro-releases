@@ -110,6 +110,11 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
     // Where each member stands (and walks) first: its swing and its first hit's number wait for the walk to end.
     const state = gameStore.getState().state
     const isDead = (id: string): boolean => poseAt(scene.members[id]?.pose ?? null, rest, nowMs).group === 'die'
+    const isStriking = (id: string): boolean => {
+      const pose = scene.members[id]?.pose ?? null
+      const kept = placed.current.swings.get(id)
+      return pose !== null && pose.group.startsWith('attack') && nowMs < (kept?.from === pose ? kept.held : pose).untilMs
+    }
     const before = new Map<string, { x: number; y: number }>()
     for (const who of appearances) {
       const last = placed.current.members.get(who.id)
@@ -125,9 +130,9 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
         const member = scene.members[who.id]
         const character = state.characters[who.id]
         const melee = member?.melee ?? (character !== undefined && !staysAtRange(character, state, data))
-        return { id: who.id, ranged: !melee, targetId: member?.targetId ?? null, dead: isDead(who.id) }
+        return { id: who.id, ranged: !melee, targetId: member?.targetId ?? null, dead: isDead(who.id), striking: isStriking(who.id) }
       }),
-      monsters: scene.monsters.map((one) => ({ id: one.id, living: one.hp > 0 && monsterShown(one, nowMs) })),
+      monsters: scene.monsters.map((one) => ({ id: one.id, living: one.hp > 0 && monsterShown(one, nowMs), falling: one.hp <= 0 && monsterShown(one, nowMs) })),
       before: { members: before, monsters: new Map() }
     })
     for (const who of appearances) placements.set(who.id, placeMember(placed.current.members.get(who.id), stage.members.get(who.id)!, nowMs, visuals.reduceAnimations))

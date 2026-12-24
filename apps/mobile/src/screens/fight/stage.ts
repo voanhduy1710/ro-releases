@@ -15,11 +15,15 @@ export interface StageMember {
   /** The monster it hits; one that is not in the picture (any more) counts as none. */
   targetId: string | null
   dead: boolean
+  /** Its swing is still playing (or waits for it to arrive): it finishes the blow beside a monster that is falling. */
+  striking?: boolean
 }
 
 export interface StageMonster {
   id: string
   living: boolean
+  /** Dead, and its fall is still in the picture. */
+  falling?: boolean
 }
 
 export interface StageInput {
@@ -100,8 +104,13 @@ export function arrangeFight({ width, height, fighting, members, monsters, befor
 
   const stands = new Map<string, MemberStand>()
   const seat = (id: string, spot: Spot, facesLeft = false): void => { stands.set(id, { x: spot.x, y: spot.y, facesLeft }) }
-  const targetOf = (member: StageMember): MonsterStand | undefined =>
-    monsters.some((one) => one.id === member.targetId && one.living) ? monsterStands.get(member.targetId!) : undefined
+  const firstLiving = monsters.find((one) => one.living)
+  // Without a living target (before its first blow, after a kill) a fighter goes to the first living monster.
+  const targetOf = (member: StageMember): MonsterStand | undefined => {
+    const own = monsters.find((one) => one.id === member.targetId)
+    const target = own !== undefined && (own.living || (own.falling === true && member.striking === true)) ? own : firstLiving
+    return target === undefined ? undefined : monsterStands.get(target.id)
+  }
   const walkers: { member: StageMember; target: MonsterStand }[] = []
   // First everyone whose place does not depend on the others.
   members.forEach((member, at) => {

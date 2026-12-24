@@ -73,3 +73,24 @@ describe('arrangeFight: places and directions', () => {
     expect(over.members.get('a')!.x).toBeLessThan(360 * 0.45)
   })
 })
+
+describe('arrangeFight: a melee fighter without a living target', () => {
+  it('goes to the first living monster before its first blow and after a kill', () => {
+    for (const targetId of [null, 'm1', 'gone']) {
+      const { members, monsters } = stage([melee('a', targetId), ranged('b', targetId)], [monster('m1', { living: false }), monster('m2'), monster('m3')])
+      expect(isBeside(members.get('a')!, monsters.get('m2')!), String(targetId)).toBe(true)
+      expect(members.get('b')!.x).toBeLessThan(360 * 0.45)
+    }
+  })
+
+  it('finishes its blow beside the monster that blow killed, then goes on', () => {
+    const { members, monsters } = stage([{ ...melee('a', 'm1'), striking: true }], [monster('m1', { living: false, falling: true }), monster('m2')])
+    expect(isBeside(members.get('a')!, monsters.get('m1')!)).toBe(true)
+  })
+
+  it('stays where it is when no monster is left, and goes home when the fight is over', () => {
+    const first = stage([melee('a', 'm1')], [monster('m1')])
+    const waiting = stage([melee('a', 'm1')], [monster('m1', { living: false })], 360, { before: first })
+    expect(waiting.members.get('a')).toMatchObject({ x: first.members.get('a')!.x, y: first.members.get('a')!.y })
+  })
+})

@@ -54,7 +54,7 @@ it('shows event HP/SP with state fallback, a stationary archer/caster and critic
 })
 
 it('walks a melee member once to stand next to its monster, then attacks in place; ranged and casters stay home (2026-12-11)', () => {
-  const started = applyEvent(emptyScene('p1'), { kind: 'encounterStart', atMs: 0, partyId: 'p1', map: party.location, monsters: [{ id: 'm1', mobId: 1002 }] }, ctx, 1000)
+  const started = emptyScene('p1')
   const view = render(<FightScene party={party} width={360} scene={started} wakes={0} drop={() => {}} />)
   const byKey = (key: string) => fixture.sprites.find((sprite) => sprite.key === key)!
   const home = { x: byKey('member-c1').x, y: byKey('member-c1').y }
@@ -90,7 +90,7 @@ const firstHit = (nowMs: number, damage = 10) => applyEvent(
 it('plays the first swing on a new target when the walker arrives, not during the walk (fix round 1, I2)', () => {
   vi.useFakeTimers()
   try {
-    const started = applyEvent(emptyScene('p1'), { kind: 'encounterStart', atMs: 0, partyId: 'p1', map: party.location, monsters: [{ id: 'm1', mobId: 1002 }] }, ctx, 1000)
+    const started = emptyScene('p1')
     const view = render(<FightScene party={party} width={360} scene={started} wakes={0} drop={() => {}} />)
     const byKey = (key: string) => fixture.sprites.find((sprite) => sprite.key === key)!
     view.rerender(<FightScene party={party} width={360} scene={firstHit(1000)} wakes={0} drop={() => {}} />)
@@ -118,7 +118,7 @@ it("holds the first hit's damage number and hit flash until the walker arrives; 
   vi.useFakeTimers()
   try {
     fixture.showNumbers = true
-    const started = applyEvent(emptyScene('p1'), { kind: 'encounterStart', atMs: 0, partyId: 'p1', map: party.location, monsters: [{ id: 'm1', mobId: 1002 }] }, ctx, 1000)
+    const started = emptyScene('p1')
     const view = render(<FightScene party={party} width={360} scene={started} wakes={0} drop={() => {}} />)
     const byKey = (key: string) => fixture.sprites.find((sprite) => sprite.key === key)!
     fixture.numbers = []
@@ -144,7 +144,7 @@ it("holds the first hit's damage number and hit flash until the walker arrives; 
 })
 
 it('a melee member that falls mid-walk lies where it was drawn, not at its target spot (fix round 1, m2)', () => {
-  const started = applyEvent(emptyScene('p1'), { kind: 'encounterStart', atMs: 0, partyId: 'p1', map: party.location, monsters: [{ id: 'm1', mobId: 1002 }] }, ctx, 1000)
+  const started = emptyScene('p1')
   const view = render(<FightScene party={party} width={360} scene={started} wakes={0} drop={() => {}} />)
   const byKey = (key: string) => fixture.sprites.find((sprite) => sprite.key === key)!
   view.rerender(<FightScene party={party} width={360} scene={firstHit(1000)} wakes={0} drop={() => {}} />)
@@ -302,4 +302,25 @@ it('starts a number over a high target inside the picture, not above its top edg
     expect(x).toBeGreaterThanOrEqual(26)
     expect(x).toBeLessThanOrEqual(294)
   }
+})
+
+it('sends a melee member to the first monster as soon as the fight starts, before its first blow', () => {
+  const view = render(<FightScene party={party} width={360} scene={emptyScene('p1')} wakes={0} drop={() => {}} />)
+  const byKey = (key: string) => fixture.sprites.find((sprite) => sprite.key === key)!
+  const home = byKey('member-c1').x
+  const started = applyEvent(emptyScene('p1'), { kind: 'encounterStart', atMs: 0, partyId: 'p1', map: party.location, monsters: [{ id: 'm1', mobId: 1002 }] }, ctx, 1000)
+  view.rerender(<FightScene party={party} width={360} scene={started} wakes={0} drop={() => {}} />)
+  expect(byKey('member-c1').motion).toMatchObject({ fromX: home, targetX: byKey('member-c1').x })
+  expect(Math.hypot(byKey('member-c1').x - byKey('monster-m1').x, byKey('member-c1').y - byKey('monster-m1').y)).toBeLessThanOrEqual(48)
+})
+
+it('a kill with the first blow is struck beside the monster, not from the back', () => {
+  const started = applyEvent(emptyScene('p1'), { kind: 'encounterStart', atMs: 0, partyId: 'p1', map: party.location, monsters: [{ id: 'm1', mobId: 1002 }, { id: 'm2', mobId: 1002 }] }, ctx, 1000)
+  const view = render(<FightScene party={party} width={360} scene={started} wakes={0} drop={() => {}} />)
+  const byKey = (key: string) => fixture.sprites.find((sprite) => sprite.key === key)!
+  fixture.nowMs = 2000
+  const hit = applyEvent(started, { kind: 'attack', atMs: 0, partyId: 'p1', sourceId: 'c1', targetId: 'm2', damage: 100, targetHp: 0, outcome: 'hit', hits: 1, leftHandDamage: 0, killed: true }, ctx, 2000)
+  const killed = applyEvent(hit, { kind: 'death', atMs: 0, partyId: 'p1', id: 'm2' }, ctx, 2000)
+  view.rerender(<FightScene party={party} width={360} scene={killed} wakes={0} drop={() => {}} />)
+  expect(Math.hypot(byKey('member-c1').x - byKey('monster-m2').x, byKey('member-c1').y - byKey('monster-m2').y)).toBeLessThanOrEqual(48)
 })
