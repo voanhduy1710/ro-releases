@@ -357,3 +357,12 @@ it('a monster that dies on its way falls where it is', () => {
   expect(byKey('monster-m1').motion).toBeUndefined()
   expect(byKey('monster-m1').x).toBeCloseTo((motion!.fromX + motion!.targetX) / 2, 0)
 })
+
+it('a fight the party was called away from leaves no monster standing in town', () => {
+  for (const kind of ['restocking', 'idle', 'travelling']) {
+    const away = { ...party, activity: { kind } } as Party
+    render(<FightScene party={away} width={360} scene={scene()} wakes={0} drop={() => {}} />)
+    expect(fixture.sprites.map((one) => one.key), kind).toEqual(['member-c1', 'member-c2', 'member-c3'])
+    cleanup()
+  }
+})

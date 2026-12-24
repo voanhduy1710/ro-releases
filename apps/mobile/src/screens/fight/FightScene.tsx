@@ -118,6 +118,8 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
 
   const view = useMemo(() => {
     const nowMs = spriteNowMs()
+    // A party called away in the middle of a fight leaves its monsters behind: no event tells the scene.
+    const monsters = party.activity.kind === 'fighting' ? scene.monsters : scene.monsters.filter((one) => one.hp <= 0)
     const rest = restingGroup(party, scene, nowMs)
     const sprites: SpriteSpec[] = []
     const names: { id: string; text: string; left: number; top: number }[] = []
@@ -139,7 +141,7 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
       if (last !== undefined) before.set(who.id, isDead(who.id) ? drawnSpot(last, nowMs) : last.stand)
     }
     const monstersBefore = new Map<string, { x: number; y: number }>()
-    for (const one of scene.monsters) {
+    for (const one of monsters) {
       const last = placed.current.monsters.get(one.id)
       // Ids start again at m1 in every fight: the time it came in tells two monsters apart.
       if (last !== undefined && last.enteredAtMs === one.enteredAtMs) monstersBefore.set(one.id, one.hp > 0 ? last.stand : drawnSpot(last, nowMs))
@@ -148,14 +150,14 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
       const character = state.characters[who.id]
       return scene.members[who.id]?.melee ?? (character !== undefined && !staysAtRange(character, state, data))
     })
-    const fits = new Map(scene.monsters.map((one) => [one.id, fitMonster(extentOf(monsterSheetOf(data.mob(one.mobId)?.aegisName ?? '')?.json ?? null), width)]))
+    const fits = new Map(monsters.map((one) => [one.id, fitMonster(extentOf(monsterSheetOf(data.mob(one.mobId)?.aegisName ?? '')?.json ?? null), width)]))
     const stage = arrangeFight({
       width,
       height: SCENE_HEIGHT,
       // Reduce animations: nobody walks, so everyone stays home.
       fighting: party.activity.kind === 'fighting' && !visuals.reduceAnimations,
       members: appearances.map((who, at) => ({ id: who.id, ranged: roles[at] !== true, targetId: scene.members[who.id]?.targetId ?? null, dead: isDead(who.id), striking: isStriking(who.id) })),
-      monsters: scene.monsters.map((one) => {
+      monsters: monsters.map((one) => {
         const mob = data.mob(one.mobId)
         const shown = monsterShown(one, nowMs)
         return { id: one.id, fit: fits.get(one.id)!, living: one.hp > 0 && shown, falling: one.hp <= 0 && shown, targetId: one.targetId ?? null, walksUp: mob !== undefined && mob.behavior.canMove && mob.attackRange <= MELEE_CELLS }
@@ -163,7 +165,7 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
       before: { members: before, monsters: monstersBefore }
     })
     const monstersPlaced = new Map<string, Placement & { enteredAtMs: number | undefined }>()
-    for (const [at, one] of scene.monsters.entries()) {
+    for (const [at, one] of monsters.entries()) {
       const stand = stage.monsters.get(one.id)!
       const last = monstersBefore.has(one.id) ? placed.current.monsters.get(one.id) : undefined
       let placement = placeMember(last, stand, nowMs, visuals.reduceAnimations)
@@ -221,7 +223,7 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
       return held
     }
 
-    scene.monsters.forEach((monster) => {
+    monsters.forEach((monster) => {
       const spot = stage.monsters.get(monster.id)
       const mob = data.mob(monster.mobId)
       if (spot === undefined || mob === undefined || !monsterShown(monster, nowMs)) return
