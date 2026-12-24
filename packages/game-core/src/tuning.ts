@@ -430,6 +430,26 @@ export const tuning = {
    */
   measureMinKills: 60,
   /**
+   * Item 307 (owner 2026-12-24, away = watched): past `measureMinKills` a sample goes on until the party was refilled
+   * (a rest done, a trip to town, a wipe) this many times, and ends at a refill, so that it holds whole cycles from
+   * full HP and SP to full again. A party that drinks from its restock list ends by `measureRunOuts` instead.
+   */
+  measureMinRefills: 3,
+  /**
+   * Item 307: a party never refilled in its sample ends it at `measureMinKills` kills while every living member still
+   * has this share of its maximum HP and SP, in percent: it uses so little that its first minutes are its whole life.
+   */
+  measureFullPoolPercent: 90,
+  /**
+   * Item 307: run-outs with not one wipe (the replays of `runOutReplays` counted, over all samples of the party) after
+   * which a party is taken as safe at them: bag ends are no longer replayed, and a sample ends after
+   * `measureSafeBags` bags: more of either only sharpens the chance of a wipe. 18 is two bags with their 8 replays.
+   * It cuts a catch-up of 8 hours for the `spBurners` party from 850 to 276 ms; parties that lose now and then (level
+   * 40 and 45 on pay_dun00, a no-sit party of three) lost as often with it as without, 40 seeds each.
+   */
+  measureSafeRunOuts: 18,
+  measureSafeBags: 2,
+  /**
    * Builder's call (`MEASURE_MAX_SIM_MS`): ... or after this much game time on the map, whichever comes first. Raised
    * from 30 minutes in the review fixes, so that a sample can empty its bag `measureRunOuts` times.
    */

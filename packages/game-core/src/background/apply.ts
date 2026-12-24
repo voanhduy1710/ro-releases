@@ -25,7 +25,7 @@ import { tuning } from '../tuning.ts'
 import { searchMs } from '../world/crowding.ts'
 import { bagScaleOf, carryAt, chunkEnd, drawBagScale, drawHomunculusDeath, drawMercenaryDeath, drawWipe, paidAt, reuseWindowMs } from './chunk.ts'
 import { measureAt } from './measure.ts'
-import { backgroundSeed, emptyBackground, isRateFighting, partyHash, SEED_PURPOSE } from './rates.ts'
+import { backgroundSeed, emptyBackground, isRateFighting, partyHash, SEED_PURPOSE, withoutRates } from './rates.ts'
 import { huntIsDue } from '../bosses/hunt.ts'
 
 /**
@@ -480,6 +480,9 @@ function startChunk(run: Run, partyRun: PartyRun, startMs: number): void {
   let hired = false
   for (const id of party.members) if (hireAtFightStart(run.draft, run.data, id, startMs, partyRun.events)) hired = true
   if (hired) run.world.upkeepChanged?.()
+  // Item 307: rates of a sample that ended at its 60th kill (a save from before whole cycles) pay a party that uses
+  // much SP far too much, and would last for good at the highest level. They are measured again, as after a command.
+  if (backgroundOf(party).rates !== null && backgroundOf(party).rates?.wholeCycles !== true) party.background = backgroundOf(withoutRates(party))
   let bg = backgroundOf(party)
   if (bg.rates === null || (bg.stale && startMs >= bg.rates.measuredAtMs + reuseWindowMs(bg, bg.rates)) || lacksHomunculusExp(run, party, bg.rates) || lacksMercenaryEvidence(run, party, bg.rates)) {
     const rates = measureAt(run.draft.state, run.data, party, startMs, bg.wipeEvidence.runOuts === 0 ? tuning.measureFirstRunOuts : tuning.measureRunOuts)

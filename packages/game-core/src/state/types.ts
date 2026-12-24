@@ -357,7 +357,8 @@ export type PartyRates = {
   /** Game time of the measurement. */
   measuredAtMs: number
   /**
-   * Game time the sample spent on the party's map (fighting, searching, resting): up to the 60th kill or 30 minutes.
+   * Game time the sample spent on the party's map (fighting, searching, resting): whole cycles from full HP and SP to
+   * full again with at least 60 kills, or an hour (background/measure.ts).
    * The time of its town trips and of its returns after a wipe is not in it: in the background those trips are made
    * by the real trip code, so every per-hour number below is per hour on the map.
    */
@@ -432,6 +433,12 @@ export type PartyRates = {
    * are not under-counted. Empty when the sample has no whole bag; absent in saves from before it (read as none).
    */
   cutBagMs?: number[]
+  /**
+   * Item 307: true for a sample of whole cycles, from full HP and SP to full again (background/measure.ts). Absent in
+   * saves from before it, whose samples ended at the 60th kill: such rates are measured again at the next chunk
+   * (background/apply.ts `startChunk`).
+   */
+  wholeCycles?: boolean
 }
 
 /**

@@ -73,6 +73,7 @@ function ratesProblem(rates: unknown, path: string): string | null {
   if (cut !== undefined && (!Array.isArray(cut) || cut.length > MAX_BAGS || !cut.every((ms) => isWholeMs(ms) && (ms as number) >= 1 && (ms as number) <= (rates.sampleMs as number)))) {
     return `${path}.cutBagMs: expected at most ${MAX_BAGS} whole numbers from 1 to sampleMs`
   }
+  if (rates.wholeCycles !== undefined && typeof rates.wholeCycles !== 'boolean') return `${path}.wholeCycles: expected true or false`
   return (
     numbers(rates.killsPerHour, `${path}.killsPerHour`, 0, count) ??
     pairs(rates.expPerHour, `${path}.expPerHour`, -exp, exp) ??

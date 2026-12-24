@@ -1,5 +1,5 @@
 import type { GameData } from '../data/game-data.ts'
-import { addCharacter, debugGame, farmAt, play, skillId } from '../engine/test-kit.ts'
+import { addCharacter, debugGame, farmAt, play, skillId, type Build } from '../engine/test-kit.ts'
 import { itemId } from '../fight/test-kit.ts'
 import type { GameState, SkillRule } from '../state/types.ts'
 
@@ -44,4 +44,68 @@ export function potionSwordman(data: GameData, map: string, level = 40, potions 
   if (potions > 0) state = play(state, data, { kind: 'setRestock', characterId: built.id, rules: [{ itemId: potion, amount: potions }] })
   state = play(state, data, { kind: 'debugGiveZeny', amount: 1_000_000 })
   return farmAt(state, data, map)
+}
+
+/**
+ * For tests only: party `p1` of a Knight, a Priest and a Hunter around level 60 on Orc Dungeon F2, who use their SP up
+ * within minutes of fighting and carry Red Potions from their restock lists (item 307: the party that earned nearly
+ * three times as much away as watched). `sit` false leaves out the rules that make the party rest. `seed` is the game's.
+ */
+export function spBurners(data: GameData, options: { sit: boolean }, seed = 1): GameState {
+  let state = debugGame(seed)
+  const potion = itemId(data, 'Red_Potion')
+  const cast = (name: string, level = 10): SkillRule['then'] => ({ kind: 'skill', skillId: skillId(data, name), level })
+  const onAlly = (name: string): SkillRule['then'] => ({ kind: 'skill', skillId: skillId(data, name), level: 10, target: 'ally' })
+  const drink = (percent: number): Omit<SkillRule, 'id'> => ({ when: { kind: 'selfHpBelow', percent }, then: { kind: 'item', itemId: potion } })
+  const sit = (when: SkillRule['when']): Omit<SkillRule, 'id'>[] => (options.sit ? [{ when, then: { kind: 'sit' } }] : [])
+  const members: { build: Build; potions: number; rules: Omit<SkillRule, 'id'>[] }[] = [
+    {
+      build: {
+        name: 'Knight', job: 'Knight', baseLevel: 61, jobLevel: 33, stats: { str: 60, agi: 40, vit: 33, dex: 25 }, gear: ['Claymore', 'Chain_Mail', 'Boots'],
+        skills: { SM_BASH: 10, SM_RECOVERY: 10, KN_TWOHANDQUICKEN: 10, KN_BOWLINGBASH: 10 }
+      },
+      potions: 40,
+      rules: [
+        drink(40),
+        { when: { kind: 'selfLacksStatus', status: 'TwoHandQuicken' }, then: cast('KN_TWOHANDQUICKEN') },
+        { when: { kind: 'monstersAtLeast', count: 2 }, then: cast('KN_BOWLINGBASH') },
+        { when: { kind: 'selfSpAtLeast', percent: 30 }, then: cast('SM_BASH') },
+        ...sit({ kind: 'selfHpBelow', percent: 50 })
+      ]
+    },
+    {
+      build: {
+        name: 'Priest', job: 'Priest', baseLevel: 60, jobLevel: 32, stats: { int: 60, vit: 40, dex: 30 }, gear: ['Mace'],
+        skills: { AL_HEAL: 10, AL_BLESSING: 10, AL_INCAGI: 10, PR_MAGNIFICAT: 5 }
+      },
+      potions: 10,
+      rules: [
+        { when: { kind: 'allyHpBelow', percent: 60 }, then: onAlly('AL_HEAL') },
+        { when: { kind: 'allyLacksStatus', status: 'Blessing' }, then: onAlly('AL_BLESSING') },
+        { when: { kind: 'allyLacksStatus', status: 'IncreaseAgi' }, then: onAlly('AL_INCAGI') },
+        { when: { kind: 'selfLacksStatus', status: 'Magnificat' }, then: cast('PR_MAGNIFICAT', 5) },
+        ...sit({ kind: 'selfSpBelow', percent: 15 })
+      ]
+    },
+    {
+      build: {
+        name: 'Hunter', job: 'Hunter', baseLevel: 60, jobLevel: 33, stats: { agi: 45, vit: 10, dex: 69 }, gear: ['Hunter_Bow'], ammo: 'Fire_Arrow',
+        skills: { AC_DOUBLE: 10, AC_OWL: 10, AC_VULTURE: 10 }
+      },
+      potions: 30,
+      rules: [drink(45), { when: { kind: 'selfSpAtLeast', percent: 25 }, then: cast('AC_DOUBLE') }]
+    }
+  ]
+  members.forEach(({ build, potions, rules }, index) => {
+    const built = addCharacter(state, data, { ...build, carried: { Red_Potion: potions } })
+    state = play(
+      built.state,
+      data,
+      { kind: 'setSkillRules', characterId: built.id, rules: rules.map((rule, at) => ({ id: `r${at}`, ...rule })) },
+      { kind: 'setRestock', characterId: built.id, rules: [{ itemId: potion, amount: potions }] }
+    )
+    if (index > 0) state = play(state, data, { kind: 'assignToParty', characterId: built.id, partyId: 'p1' })
+  })
+  state = play(state, data, { kind: 'debugGiveZeny', amount: 1_000_000 })
+  return farmAt(state, data, 'orcsdun02')
 }

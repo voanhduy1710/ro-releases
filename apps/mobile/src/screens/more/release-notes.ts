@@ -1,5 +1,8 @@
 /** Source: Task list.md, release records 2026-11-30 and 2026-12-01. Keep notes with the release in the repo. */
 export const RELEASE_NOTES = [
+  { version: 'Next version', date: 'not released yet', notes: [
+    'Time away now earns the same as watching for parties that use a lot of SP: their rests, potions and trips to town are counted in full. Some parties earn a little less while away, and parties with no sit rule can earn much less.'
+  ] },
   { version: '0.3.0', date: '2026-12-23', notes: [
     'Fight is the main screen: switch between parties, see your next goal and your earnings, and reach Map, Town, Rules and Bosses with one tap.',
     'Livelier fights: melee characters walk up to their monster, HP and SP bars over every party member, monster names, and a minimap.',

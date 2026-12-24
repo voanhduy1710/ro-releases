@@ -27,6 +27,7 @@ function rates(state: GameState, given: Partial<PartyRates>): PartyRates {
   return {
     measuredAtMs: state.clockMs,
     sampleMs: 600_000,
+    wholeCycles: true,
     killsPerHour: {},
     expPerHour: {},
     usedPerHour: {},

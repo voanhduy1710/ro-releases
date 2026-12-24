@@ -37,8 +37,13 @@ import { backgroundSeed, SEED_PURPOSE, zeroRates } from './rates.ts'
  * - It runs THROUGH wipes: the real wipe code (party/wipe.ts) sends the scratch party to town, it is served and
  *   walks back, and the sample goes on; the scratch party's streak is set back to 0 at each wipe, so it is never
  *   held. The wipes and the time inside fights are kept (`wipes`, `fightMs`).
- * - It runs until `tuning.measureMinKills` kills or `tuning.measureMaxSimMs` of time on the map. Every per-hour
- *   number is per hour ON THE MAP (`sampleMs`): the time of trips and returns is left out, because in the
+ * - Item 307 (owner 2026-12-24, away = watched): it runs over whole cycles, from full HP and SP to full again. It ends
+ *   after `tuning.measureMinKills` kills at the moment the party is refilled (a rest done, a trip to town, a wipe),
+ *   once that has happened `tuning.measureMinRefills` times, or its bag was emptied often enough; or, with no refill
+ *   at all, between two fights while every living member still has `tuning.measureFullPoolPercent` of its HP and SP (a
+ *   party that hardly uses them). It used to end at the 60th kill: a party that uses its SP up was then paid
+ *   the first minutes of its full SP for the whole time away. At most `tuning.measureMaxSimMs` of time on the map.
+ * - Every per-hour number is per hour ON THE MAP (`sampleMs`): the time of trips and returns is left out, because in the
  *   background the party makes those trips by the real code, in real time. Exp and kills are therefore net of the
  *   wipes' death penalties but not diluted by their walks.
  *
@@ -163,6 +168,8 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
   let bagsEmptied = 0
   /** Time on the map of each whole bag (`PartyRates.bagMs`), and the time on the map when the bag in use was full. */
   const bagMs: number[] = []
+  /** Item 307: times the party was refilled: a rest done, a trip to town begun, a wipe. */
+  let refills = 0
   /** Time on the map of each bag cut short by a plain wipe or by the sample's end (`PartyRates.cutBagMs`). */
   const cutBagMs: number[] = []
   let bagFromMs = 0
@@ -216,6 +223,11 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
       if (mercExposed(id)) mercOutMs[id] = (mercOutMs[id] ?? 0) + ms
     }
   }
+  // A party seen to come through enough run-outs with no wipe at all is safe at them: more bags and replays would only
+  // cost time (`tuning.measureSafeRunOuts`). The party's pooled evidence counts, so later samples are short at once.
+  const evidence = party.background?.wipeEvidence
+  const safeAtRunOuts = (): boolean =>
+    wipes + runOutWipes + (evidence?.wipes ?? 0) + (evidence?.runOutWipes ?? 0) === 0 && runOuts + (evidence?.runOuts ?? 0) >= tuning.measureSafeRunOuts
   for (;;) {
     const party = partyRun.party
     const due = dueAtOf(party)
@@ -247,7 +259,7 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     countMercDeaths(mercsBefore, null)
     for (const id of homAlive) if (draft.state.characters[id]?.homunculus?.alive !== true) homDeaths[id] = (homDeaths[id] ?? 0) + 1
     const after = partyRun.party
-    if (branchNow && !replayed) {
+    if (branchNow && !replayed && !safeAtRunOuts()) {
       // The bag of this cycle is down to its last part: from this very moment the party's life up to the end of the
       // fight in which it runs out is played again `runOutReplays` times with other random seeds, so that the chance
       // of a wipe at a run-out rests on several outcomes, not one. The sample itself goes on with its own outcome.
@@ -257,6 +269,9 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
       runOutWipes += outcomes.wipes
     }
     if (enc !== null && after.encounter === null) fightMs += enc.nowMs - enc.startedAtMs
+    const wentToTown = onMap && after.activity.kind === 'travelling' && after.activity.to === 'town'
+    const refilled = (kind === 'resting' && after.activity.kind !== 'resting') || after.wipeStreak > streak || wentToTown
+    if (refilled) refills++
     if (after.wipeStreak > streak) {
       wipeDeaths += after.members.length
       // A wipe: the real code sent the party to town; it is served and walks back, never held. A wipe in the fight
@@ -275,7 +290,7 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
       bagFromMs = onMapMs
       after.wipeStreak = 0
       replayed = false
-    } else if (onMap && after.activity.kind === 'travelling' && after.activity.to === 'town') {
+    } else if (wentToTown) {
       trips++
       runOuts++
       bagsEmptied++
@@ -293,10 +308,17 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     }
     // A party that drinks from its restock list goes on past its kills until it has emptied its bag
     // `measureRunOuts` times (whole cycles from a full bag), so that the sample holds several fights with an empty
-    // bag, where parties wipe.
-    if (killCount >= tuning.measureMinKills && (bagsEmptied >= bags || !usesRestockItems(used, draft.state, after))) {
-      stopAt = due
-      break
+    // bag, where parties wipe. Any sample ends where a cycle of HP and SP ends (item 307, the head of this file).
+    if (killCount >= tuning.measureMinKills) {
+      const enough = usesRestockItems(used, draft.state, after)
+        ? refilled && bagsEmptied >= (safeAtRunOuts() ? Math.min(bags, tuning.measureSafeBags) : bags)
+        : refills > 0
+          ? refilled && refills >= tuning.measureMinRefills
+          : after.encounter === null && poolsNearlyFull(draft.state, data, after)
+      if (enough) {
+        stopAt = due
+        break
+      }
     }
   }
   const open = partyRun.party.encounter
@@ -453,7 +475,8 @@ export function measureAt(state: GameState, data: GameData, party: Party, atMs: 
     standsAfterMs,
     bagMs,
     // With no whole bag the cut ones say nothing (no bag scale is drawn): left out, to keep the save small.
-    cutBagMs: bagMs.length > 0 ? cutBagMs : []
+    cutBagMs: bagMs.length > 0 ? cutBagMs : [],
+    wholeCycles: true
   }
 }
 
@@ -547,6 +570,16 @@ function usesRestockItems(used: Record<CharacterId, Record<number, number>>, sta
     const member = state.characters[id]
     const own = used[id]
     return member !== undefined && own !== undefined && member.restock.some((rule) => rule.amount > 0 && (own[rule.itemId] ?? 0) > 0)
+  })
+}
+
+/** Every living member has at least `tuning.measureFullPoolPercent` of its HP and of its SP (between two fights). */
+function poolsNearlyFull(state: GameState, data: GameData, party: Party): boolean {
+  return party.members.every((id) => {
+    const member = state.characters[id]
+    if (member === undefined || member.hp <= 0) return true
+    const { maxHp, maxSp } = playerFighter(member, state, data)
+    return member.hp * 100 >= maxHp * tuning.measureFullPoolPercent && member.sp * 100 >= maxSp * tuning.measureFullPoolPercent
   })
 }
 

@@ -209,6 +209,7 @@ export function zeroRates(atMs: number, sampleMs: number): PartyRates {
     tripsPerHour: 0,
     standsAfterMs: null,
     bagMs: [],
-    cutBagMs: []
+    cutBagMs: [],
+    wholeCycles: true
   }
 }
