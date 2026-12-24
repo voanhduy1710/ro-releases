@@ -1,6 +1,6 @@
 # Task list
 
-## 2026-12-25 — Save version 5, before 0.3.0 is built (Claude worker, branch save-version-5, not merged; found by the review of 0.3.0)
+## 2026-12-25 — Save version 5, before 0.3.0 is built (Claude worker, branch save-version-5, reviewed: ready, merged on 2026-12-25; found by the review of 0.3.0)
 
 - ✅ Save version 5 with a step 4 to 5 that changes nothing in the game; every place that assumed version 4 looked at. Online database: 5 is taken and a 4 over a 5 refused, tried with both SQL files on a local test database. ⚠️ The live database was not touched or looked at
 - ✅ The real 0.2.2 code says "update" for a version 5 save in the file, in an import and online; nothing is overwritten and its automatic upload pauses. Saves of version 1 to 4 load and lose nothing. ⚠️ Tried with the 0.2.2 source code, not with the installed program or a phone
@@ -13,6 +13,8 @@
 - Typecheck and complete test run, 0.3.0 built again without publishing (this and the next points happen after this commit, so that the release commit stays the last one; results in the worker's report)
 - Check the built files and the Windows test twin again: Storage rounds, 0.2.2 save, page list
 - New in the twin: Fight with 1, 4 and 12 members and a boss, minimised right after the start, wide and narrow window
+- (Added) A save of 0.2.2 opens in the twin, plays on, is written as version 5, and its backups stay readable
+- ✅ (Added) The steps around a test get the same time limit as the tests, so that a busy PC does not fail them
 
 ## 2026-12-24 — Fight side by side: findings of the separate review (Claude worker, branch fight-side-by-side, merged on 2026-12-24)
 
