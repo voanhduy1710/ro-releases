@@ -94,12 +94,8 @@ function stretchProblem(stretch: unknown, path: string): string | null {
     return `${path}.downs: expected at most ${tuning.maxPartyMembers} character ids`
   }
   const most = Number.MAX_SAFE_INTEGER
-  if (!isObject(stretch.poolsPerHour)) return `${path}.poolsPerHour: expected an object`
-  for (const [id, pools] of Object.entries(stretch.poolsPerHour)) {
-    if (!isObject(pools)) return `${path}.poolsPerHour.${id}: expected hp and sp numbers`
-    const problem = numbers({ hp: pools.hp, sp: pools.sp }, `${path}.poolsPerHour.${id}`, -most, most)
-    if (problem !== null) return problem
-  }
+  const pools = poolsProblem(stretch.poolsPerHour, `${path}.poolsPerHour`, -most)
+  if (pools !== null) return pools
   if (!isObject(stretch.statuses)) return `${path}.statuses: expected an object`
   for (const [id, statuses] of Object.entries(stretch.statuses)) {
     if (!isObject(statuses)) return `${path}.statuses.${id}: expected an object`
@@ -115,16 +111,41 @@ function stretchProblem(stretch: unknown, path: string): string | null {
       if (!right) return `${path}.statuses.${id}.${name}: expected a status`
     }
   }
-  const life = stretch.life
-  if (life === undefined) return null
-  if (!isObject(life)) return `${path}.life: expected an object`
+  const { life, seen, whole } = stretch
+  if (seen !== undefined && !isObject(seen)) return `${path}.seen: expected an object`
+  if (whole !== undefined && (!isObject(whole) || !isWholeMs(whole.ms) || whole.ms < 1)) return `${path}.whole: expected an object with whole ms of 1 or more`
   return (
-    numbers({ onMapMs: life.onMapMs, fightMs: life.fightMs, deaths: life.deaths }, `${path}.life`, 0, most) ??
-    numbers({ zeny: life.zeny }, `${path}.life`, -most, 0) ??
-    pairs(life.exp, `${path}.life.exp`, -most, most) ??
-    numbers(life.homunculusExp, `${path}.life.homunculusExp`, 0, most) ??
-    numbers(life.kills, `${path}.life.kills`, 0, most) ??
-    nested(life.used, `${path}.life.used`, 0, most)
+    (life === undefined ? null : lifeProblem(life, `${path}.life`)) ??
+    (seen === undefined ? null : livesProblem(seen.lives, `${path}.seen.lives`) ?? lifeProblem(seen.sum, `${path}.seen.sum`) ?? poolsProblem(seen.lost, `${path}.seen.lost`, 0)) ??
+    (whole === undefined ? null : livesProblem(whole.lives, `${path}.whole.lives`) ?? poolsProblem(whole.lost, `${path}.whole.lost`, 0))
+  )
+}
+
+function poolsProblem(record: unknown, path: string, min: number): string | null {
+  if (!isObject(record)) return `${path}: expected an object`
+  for (const [id, pools] of Object.entries(record)) {
+    if (!isObject(pools)) return `${path}.${id}: expected hp and sp numbers`
+    const problem = numbers({ hp: pools.hp, sp: pools.sp }, `${path}.${id}`, min, Number.MAX_SAFE_INTEGER)
+    if (problem !== null) return problem
+  }
+  return null
+}
+
+function livesProblem(lives: unknown, path: string): string | null {
+  const right = Array.isArray(lives) && lives.length >= 1 && lives.length <= MAX_BAGS && lives.every((life) => isObject(life) && isWholeMs(life.ms) && life.ms >= 1 && typeof life.wiped === 'boolean')
+  return right ? null : `${path}: expected 1 to ${MAX_BAGS} lives with whole ms of 1 or more and wiped true or false`
+}
+
+function lifeProblem(life: unknown, path: string): string | null {
+  if (!isObject(life)) return `${path}: expected an object`
+  const most = Number.MAX_SAFE_INTEGER
+  return (
+    numbers({ onMapMs: life.onMapMs, fightMs: life.fightMs, deaths: life.deaths }, path, 0, most) ??
+    numbers({ zeny: life.zeny }, path, -most, 0) ??
+    pairs(life.exp, `${path}.exp`, -most, most) ??
+    numbers(life.homunculusExp, `${path}.homunculusExp`, 0, most) ??
+    numbers(life.kills, `${path}.kills`, 0, most) ??
+    nested(life.used, `${path}.used`, 0, most)
   )
 }
 

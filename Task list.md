@@ -1,5 +1,14 @@
 # Task list
 
+## 2026-12-24 — Item 307, fixes after the second review (Claude worker, branch away-equals-watched; not merged)
+
+- Finding 1: parties that wear out about once an hour are held in town while away, never watched
+- Finding 2: a full roster without sit rules takes 3 to 4 s for 8 hours; look for a safe speed-up, at most 45 minutes
+- Finding 3: cap the average of a life, upper limit on the end of a stretch
+- Finding 4: stretch.ts valid UTF-8
+- Finding 5: measurement cap by whether a party is measured in stretches, not by map
+- Changelog line
+
 ## 2026-12-24 — Item 307, fixes after the review (Claude worker, branch away-equals-watched; not merged)
 
 - ✅ Finding 1: old samples no longer count, also when the save was made while the party was watched, or an old version shares the save

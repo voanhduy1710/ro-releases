@@ -49,6 +49,8 @@ export const SEED_PURPOSE = {
   finishFight: 0x66696768,
   runOut: 0x72756e6f,
   bag: 0x62616773,
+  /** Item 307: which of the lives seen a new one is as long as. */
+  life: 0x6c696665,
   /** Final review F3: the level-up rolls of a homunculus paid by rates. */
   homunculus: 0x686f6d75,
   /** Final review F3: the draw of a homunculus death in a chunk. */

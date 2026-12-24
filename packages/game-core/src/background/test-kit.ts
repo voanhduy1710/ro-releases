@@ -115,18 +115,20 @@ export function spBurners(data: GameData, options: { sit: boolean }, seed = 1): 
  * over hours (item 307, review finding 2: +35% away over 8 hours). The Priest is out of SP in the second hour and dies
  * around the fifth or sixth; the Knight goes on alone and dies after 10 to 14. `sit` adds a rule to rest that is
  * hardly ever met. `alone` leaves the Priest out; `tired` has the Knight use Two-Hand Quicken, so its SP is soon low.
+ * `level60`: a Knight 60 alone, who wears out and loses about once an hour (second review, finding 1).
  */
-export function slowDrainers(data: GameData, options: { sit?: boolean; alone?: boolean; tired?: boolean } = {}, seed = 1): GameState {
+export function slowDrainers(data: GameData, options: { sit?: boolean; alone?: boolean; tired?: boolean; level60?: boolean } = {}, seed = 1): GameState {
   let state = debugGame(seed)
   const onAlly = (name: string): SkillRule['then'] => ({ kind: 'skill', skillId: skillId(data, name), level: 10, target: 'ally' })
   const sit: SkillRule[] = options.sit === true ? [{ id: 's', when: { kind: 'selfHpBelow', percent: 1 }, then: { kind: 'sit' } }] : []
   const quicken: SkillRule[] = options.tired === true ? [{ id: 'q', when: { kind: 'selfLacksStatus', status: 'TwoHandQuicken' }, then: { kind: 'skill', skillId: skillId(data, 'KN_TWOHANDQUICKEN'), level: 10 } }] : []
   const knight = addCharacter(state, data, {
-    name: 'Knight', job: 'Knight', baseLevel: 85, jobLevel: 50, stats: { str: 70, agi: 50, vit: 40, dex: 40 }, gear: ['Claymore', 'Chain_Mail', 'Boots'],
+    name: 'Knight', job: 'Knight', baseLevel: options.level60 === true ? 60 : 85, jobLevel: 50,
+    stats: options.level60 === true ? { str: 50, agi: 35, vit: 25, dex: 25 } : { str: 70, agi: 50, vit: 40, dex: 40 }, gear: ['Claymore', 'Chain_Mail', 'Boots'],
     skills: { SM_RECOVERY: 10, KN_TWOHANDQUICKEN: 10 }
   })
   state = play(knight.state, data, { kind: 'setSkillRules', characterId: knight.id, rules: [...quicken, ...sit] })
-  if (options.alone !== true) {
+  if (options.alone !== true && options.level60 !== true) {
     const priest = addCharacter(state, data, {
       name: 'Priest', job: 'Priest', baseLevel: 95, jobLevel: 45, stats: { int: 99, vit: 30, dex: 30 }, gear: ['Mace'],
       skills: { AL_HEAL: 10, AL_BLESSING: 10, AL_INCAGI: 10 }

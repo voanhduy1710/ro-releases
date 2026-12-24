@@ -433,7 +433,7 @@ export type PartyRates = {
    * are not under-counted. Empty when the sample has no whole bag; absent in saves from before it (read as none).
    */
   cutBagMs?: number[]
-  /** Item 307: set for a party measured in stretches; its wipes are then the samples' own, never drawn. Absent otherwise. */
+  /** Item 307: set for a party measured in stretches; its wipes then come where its samples or its lives end. Absent otherwise. */
   stretch?: RateStretch
 }
 
@@ -455,12 +455,30 @@ export type RateStretch = {
   statuses: Record<CharacterId, Record<string, CombatantStatus>>
   /**
    * What the party was paid since it was last at full HP and SP, everybody standing (absent when it has not been so
-   * since it is measured in stretches). When it is refilled (a wipe, a trip to town) this is one whole life of it, and
-   * it is paid at the mean of that life from then on (background/apply.ts `atMeanOfLife`), so that a long time away
-   * costs the samples of one life only.
+   * since it is measured in stretches). When it is refilled (a wipe, a trip to town) this is one whole life of it.
    */
   life?: StretchLife
+  /**
+   * The whole lives seen so far. Once they fill `tuning.stretchLivesMs` on the map (one is enough when it lasts for
+   * hours), the party is paid at their mean (background/apply.ts `lifeEnded`), so that a long time away costs the
+   * samples of those lives only.
+   */
+  seen?: SeenLives
+  /**
+   * Set when the rates are the mean of whole lives. They hold like those of a sample of whole cycles. Each time the
+   * party stands full a new life begins, `ms` long on the map, as long as one of `lives` drawn at random: its HP and SP go
+   * down evenly by `lost` until `untilMs`, and it wipes there if that life ended in a wipe (`wipe`). Second review, finding
+   * 1: the lives of a party that wears out are much of a length. Wipes drawn at any moment came close together three
+   * times in a row far too often, and held the party in its town.
+   */
+  whole?: { ms: number; lives: SeenLife[]; lost: SeenLives['lost'] }
 }
+
+/** Item 307: how long one whole life of a party was on the map, and whether a wipe ended it (or a trip to town). */
+export type SeenLife = { ms: number; wiped: boolean }
+
+/** Item 307: whole lives of a party, with what it was paid in them and its members' HP and SP below full at their ends, summed up. */
+export type SeenLives = { lives: SeenLife[]; sum: StretchLife; lost: Record<CharacterId, { hp: number; sp: number }> }
 
 /** Item 307: sums over a party's life so far; the amounts are what its rates owed, fractions included. */
 export type StretchLife = {

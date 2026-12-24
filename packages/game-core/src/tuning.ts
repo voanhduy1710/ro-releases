@@ -464,6 +464,8 @@ export const tuning = {
    * maximum HP or SP, or `stretchLeftPercent` percent of what it had left, or the last but one of an item (SP under
    * `stretchEmptySpPercent` percent at both ends of the sample counts as empty, and holds nothing up). A sample
    * with a death, a wipe or a trip to town in it is paid as it was, with nothing after it.
+   * Do not make the sample shorter to save time: Increase Agility and Blessing last 4 minutes, and a sample of a small
+   * party that sees no new cast takes it to use no SP (2 minutes: +28% over 8 hours).
    */
   stretchSampleMs: 300_000,
   stretchSampleMembers: 5,
@@ -473,6 +475,13 @@ export const tuning = {
   stretchPoolPercent: 20,
   stretchLeftPercent: 60,
   stretchEmptySpPercent: 5,
+  /**
+   * Item 307 (second review, finding 1): whole lives of a party measured in stretches (from full HP and SP to the wipe or
+   * the trip to town) are noted until they fill this much time on the map; then it is paid at their mean and its next
+   * lives are as long as those. One is enough for a party that lives for hours; of one that wears out in half an hour
+   * the short lives must be among them, as three in a row hold it in its town.
+   */
+  stretchLivesMs: 14_400_000,
   /**
    * Builder's call (`MEASURE_MAX_SIM_MS`): ... or after this much game time on the map, whichever comes first. Raised
    * from 30 minutes in the review fixes, so that a sample can empty its bag `measureRunOuts` times.

@@ -149,6 +149,17 @@ export function reuseWindowMs(bg: PartyBackground, rates: PartyRates): number {
   return Math.max(tuning.rateMinReuseMs, since * tuning.rateReuseGrowth)
 }
 
+/**
+ * The latest moment the rates' stretch may end when the clock is at `atMs` (second review of item 307, finding 3): as
+ * long as `measureNext` can make one, or one whole life ahead. Only a damaged save has one further on.
+ */
+export function latestStretchEndMs(bg: PartyBackground, rates: PartyRates, atMs: number): number {
+  if (rates.stretch?.whole !== undefined) return atMs + tuning.rateChunkMaxMs + rates.stretch.whole.ms
+  const sampleMs = Math.max(1_000, Math.min(rates.sampleMs, 2 * tuning.measureMaxSimMs))
+  const sinceMs = Math.max(0, rates.measuredAtMs - (bg.anchorMs ?? rates.measuredAtMs)) + sampleMs
+  return rates.measuredAtMs + sampleMs + Math.ceil(Math.max(tuning.stretchLeapMaxMs, sinceMs * tuning.stretchLeapGrowth))
+}
+
 /** Expected wipes per ms of the chunk's time (fighting time × the pooled evidence), 0 when there is none. */
 function wipesPerMs(bg: PartyBackground, rates: PartyRates): number {
   const evidence = bg.wipeEvidence
@@ -162,7 +173,7 @@ function wipesPerMs(bg: PartyBackground, rates: PartyRates): number {
  * rates may be measured again (`reuseWindowMs`), the moment a member who is down stands up (`standsAfterMs` after
  * the measurement), `rateChunkMaxMs`, and the length over which one wipe is expected (so that the wipe draw of
  * `drawWipe` stays exact). Rates of a stretch (`PartyRates.stretch`) end with it, whether stale or not, and draw no
- * wipe. Never before `startMs + 1`. The time the caller wants to advance is not one of them: a
+ * wipe; those of a whole life also end the chunk where that life ends, and are measured again as any others are. Never before `startMs + 1`. The time the caller wants to advance is not one of them: a
  * chunk may outlast a call, and the next call goes on paying it.
  */
 export function chunkEnd(state: GameState, data: GameData, party: Party, bg: PartyBackground, rates: PartyRates, startMs: number): number {
@@ -196,10 +207,11 @@ export function chunkEnd(state: GameState, data: GameData, party: Party, bg: Par
     }
   }
   const stretch = rates.stretch
-  if (stretch !== undefined) return Math.max(Math.min(end, stretch.untilMs), startMs + 1)
+  if (stretch !== undefined) end = Math.min(end, stretch.untilMs)
+  if (stretch !== undefined && stretch.whole === undefined) return Math.max(end, startMs + 1)
   if (bg.stale) end = Math.min(end, rates.measuredAtMs + reuseWindowMs(bg, rates))
   if (someoneDown && rates.standsAfterMs !== null) end = Math.min(end, rates.measuredAtMs + rates.standsAfterMs)
-  const perMs = wipesPerMs(bg, rates)
+  const perMs = stretch === undefined ? wipesPerMs(bg, rates) : 0
   if (perMs > 0) end = Math.min(end, startMs + Math.max(1, Math.floor(1 / perMs)))
   return Math.max(end, startMs + 1)
 }
