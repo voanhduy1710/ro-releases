@@ -109,7 +109,9 @@ applyCommand(state: GameState, data: GameData, command: Command): { state: GameS
 
 /** Step every party forward. `watch` parties are simulated blow by blow and report events; others are advanced by
  *  measured rates (stage 4), sampled over whole cycles from full HP and SP to full again, so that time away earns
- *  the same as watching (item 307, 2026-12-24). In stages 2–3 every party is simulated blow by blow. */
+ *  the same as watching (item 307, 2026-12-24). A party with no sit rule that uses its HP and SP up over hours is
+ *  measured in stretches from the HP and SP it really has, which go down while it is away. In
+ *  stages 2–3 every party is simulated blow by blow. */
 advance(state: GameState, data: GameData, dtMs: number, watch?: PartyId[]): { state: GameState; events: GameEvent[] }
 
 /** Offline progress (stage 4): advance by a long time, return what happened in summary. */

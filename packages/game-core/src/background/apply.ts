@@ -41,8 +41,10 @@ import { huntIsDue } from '../bosses/hunt.ts'
  *    watched party (`arrive`, `serveInTown`, engine/trips.ts): that code already is arithmetic on end times. A party
  *    idle, held, or with nothing due before the call's end is not touched at all (the very same object).
  * 2. On its map the party fights by rates (`isRateFighting`). With no rates, or stale rates old enough
- *    (`reuseWindowMs`, chunk.ts), they are measured first (`measureAt`, a hidden run of its real fights through
- *    trips and wipes, measure.ts).
+ *    (`reuseWindowMs`, chunk.ts), they are measured first (`measureNext`, a hidden run of its real fights through
+ *    trips and wipes, measure.ts). Item 307: a party with no sit rule that uses its HP and SP up over hours is measured
+ *    in stretches (`PartyRates.stretch`) from the HP and SP it really has: they go down as it is paid, and the deaths,
+ *    trips and wipes of the samples happen as they were seen. After one whole life it is paid at the mean of that life.
  * 3. A chunk ends at the first of: the next base or job level of any member, a carried item running out, stale rates
  *    falling due for measuring, a down member standing up, `rateChunkMaxMs`, and the wipe drawn for it when it began
  *    (`drawWipe`, chunk.ts). Its end time is kept in the state, so a chunk may outlast a call: each call pays it up to
