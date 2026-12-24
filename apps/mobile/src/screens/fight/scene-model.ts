@@ -56,6 +56,10 @@ export interface Pose {
 
 export interface SceneMonster {
   enteredAtMs?: number
+  /** The member it goes for; it stops beside that one (`stage.ts`). */
+  targetId?: string | null
+  /** How long the fight lets it walk before it can strike, known when it came in. */
+  walkMs?: number
   id: string
   mobId: number
   hp: number
@@ -160,7 +164,7 @@ const meleeOf = (ctx: SceneContext, id: string): boolean => !(ctx.staysAtRange?.
 function swing(scene: Scene, ctx: SceneContext, sourceId: string, targetId: string, nowMs: number): Scene {
   if (isMonsterId(sourceId)) {
     const monster = scene.monsters.find((one) => one.id === sourceId)
-    return monster === undefined ? scene : withMonster(scene, { ...monster, pose: playing('attack', nowMs, ctx.mobAttackMs(monster.mobId)) })
+    return monster === undefined ? scene : withMonster(scene, { ...monster, targetId, pose: playing('attack', nowMs, ctx.mobAttackMs(monster.mobId)) })
   }
   // Every swing plays in place. A melee attacker walks up to its target once and stays there (the screen places it,
   // `melee-stand.ts`); it no longer runs from home and back on each swing, which read as a jump (2026-12-11).
@@ -168,8 +172,12 @@ function swing(scene: Scene, ctx: SceneContext, sourceId: string, targetId: stri
   return withMember(scene, { ...member, targetId, melee: meleeOf(ctx, sourceId), pose: playing(ctx.attackGroup(sourceId), nowMs, ctx.swingMs(sourceId)) })
 }
 
+function newMonster(id: string, mobId: number, ctx: SceneContext, nowMs: number): SceneMonster {
+  return { id, mobId, hp: ctx.mobHp(mobId), maxHp: ctx.mobHp(mobId), pose: null, removeAtMs: null, enteredAtMs: nowMs }
+}
+
 function startFight(scene: Scene, event: Extract<GameEvent, { kind: 'encounterStart' }>, ctx: SceneContext, nowMs: number): Scene {
-  const monsters = event.monsters.map((one): SceneMonster => ({ id: one.id, mobId: one.mobId, hp: ctx.mobHp(one.mobId), maxHp: ctx.mobHp(one.mobId), pose: null, removeAtMs: null, enteredAtMs: nowMs }))
+  const monsters = event.monsters.map((one) => newMonster(one.id, one.mobId, ctx, nowMs))
   // The party stands up for a fight: whatever pose the last one left (a death) is over.
   const members = Object.fromEntries(Object.entries(scene.members).map(([id, member]) => [id, { ...member, pose: null, targetId: null, skillId: null, dead: false }]))
   return { ...scene, monsters, members }
@@ -188,6 +196,10 @@ export function applyEvent(scene: Scene, event: GameEvent, ctx: SceneContext, no
   switch (event.kind) {
     case 'encounterStart':
       return startFight(scene, event, ctx, nowMs)
+    case 'monsterJoined':
+      // One that joined while the party sat is in the list of the fight's start already.
+      if (scene.monsters.some((one) => one.id === event.combatantId)) return scene
+      return { ...scene, monsters: [...scene.monsters, newMonster(event.combatantId, event.mobId, ctx, nowMs)] }
     case 'attack': {
       const swung = swing(scene, ctx, event.sourceId, event.targetId, nowMs)
       const landed = landBlow(swung, ctx, event.targetId, event.damage, event.targetHp, event.killed, nowMs)
@@ -261,11 +273,31 @@ export function sceneFromEncounter(partyId: PartyId | null, lastSeq: number, enc
   if (encounter === null) return scene
   const monsters = encounter.monsters
     .filter((one) => one.hp > 0 && one.mobId !== null)
-    .map((one): SceneMonster => ({ id: one.id, mobId: one.mobId ?? 0, hp: one.hp, maxHp: ctx.mobHp(one.mobId ?? 0), pose: null, removeAtMs: null }))
+    .map((one): SceneMonster => ({ id: one.id, mobId: one.mobId ?? 0, hp: one.hp, maxHp: ctx.mobHp(one.mobId ?? 0), pose: null, removeAtMs: null, targetId: one.targetId ?? null }))
   const members = Object.fromEntries(
     encounter.players.map((one): [string, SceneMember] => [one.id, { id: one.id, hp: one.hp, sp: one.sp, pose: null, targetId: null, skillId: null, dead: one.hp <= 0 }])
   )
   return { ...scene, monsters, members }
+}
+
+/**
+ * Takes over whom each monster goes for from the running fight: no event says it before the first blow, and by then
+ * the monster should already stand there. The time until that blow, without the blow itself, is its time to walk.
+ */
+function withTargets(scene: Scene, encounter: Encounter | null, ctx: SceneContext): Scene {
+  if (encounter === null) return scene
+  let changed = false
+  const monsters = scene.monsters.map((one) => {
+    const fighter = one.hp > 0 ? encounter.monsters.find((other) => other.id === one.id) : undefined
+    if (fighter === undefined) return one
+    const targetId = fighter.targetId ?? null
+    const next = encounter.next[one.id]
+    const walkMs = one.walkMs ?? (one.enteredAtMs === undefined || next === undefined ? 0 : Math.max(0, next - encounter.nowMs - ctx.mobAttackMs(one.mobId)))
+    if (targetId === (one.targetId ?? null) && walkMs === one.walkMs) return one
+    changed = true
+    return { ...one, targetId, walkMs }
+  })
+  return changed ? { ...scene, monsters } : scene
 }
 
 /**
@@ -280,7 +312,7 @@ export function syncScene(scene: Scene, feed: readonly FeedEntry[], partyId: Par
   if (scene.partyId !== partyId || scene.lastSeq < 0 || missedSome) return sceneFromEncounter(partyId, Math.max(newest, 0), encounter, ctx)
   if (fresh.length === 0) return scene
   const played = fresh.reduce((now, entry) => applyEvent(now, entry.event, ctx, nowMs), scene)
-  return { ...played, lastSeq: newest }
+  return { ...withTargets(played, encounter, ctx), lastSeq: newest }
 }
 
 /** Whether a monster is still to be drawn: a dead one leaves the picture when its death animation is over. */

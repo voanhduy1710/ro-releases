@@ -94,3 +94,89 @@ describe('arrangeFight: a melee fighter without a living target', () => {
     expect(waiting.members.get('a')).toMatchObject({ x: first.members.get('a')!.x, y: first.members.get('a')!.y })
   })
 })
+
+describe('arrangeFight: monsters walk up to the member they attack', () => {
+  const walker = (id: string, targetId: string | null = null, more: Partial<StageMonster> = {}): StageMonster => monster(id, { walksUp: true, targetId, ...more })
+
+  it('stops beside the ranged member it attacks, on the side it came from', () => {
+    const { members, monsters } = stage([ranged('b', 'm1')], [walker('m1', 'b')])
+    const [b, m] = [members.get('b')!, monsters.get('m1')!]
+    expect(isBeside(m, b)).toBe(true)
+    expect(m.x).toBeGreaterThan(b.x)
+    expect(m.facesRight).toBe(false)
+  })
+
+  it('a ranged monster, one that cannot walk and one without a target keep their place on the right', () => {
+    const { monsters } = stage([ranged('b')], [monster('m1', { targetId: 'b' }), walker('m2'), walker('m3', 'a helper that is not drawn')])
+    for (const one of monsters.values()) expect(one.x).toBeGreaterThan(180)
+  })
+
+  it('waits at its place for the fighter that comes to it, and joins that fighter when it hits another monster', () => {
+    const { members, monsters } = stage([melee('a', 'm1')], [walker('m1', 'a'), walker('m2', 'a')])
+    expect(monsters.get('m1')!.x).toBeGreaterThan(180)
+    for (const id of ['m1', 'm2']) expect(isBeside(monsters.get(id)!, members.get('a')!), id).toBe(true)
+  })
+
+  it('does not move while it is still beside its target, nor after its death', () => {
+    const first = stage([melee('a', 'm1'), ranged('b')], [walker('m1', 'a'), walker('m2', 'b')])
+    expect(stage([melee('a', 'm1'), ranged('b')], [walker('m1', 'a'), walker('m2', 'b')], 360, { before: first })).toEqual(first)
+    const dead = stage([melee('a', 'm1'), ranged('b')], [walker('m1', 'a'), walker('m2', 'a', { living: false })], 360, { before: first })
+    expect(dead.monsters.get('m2')).toMatchObject({ x: first.monsters.get('m2')!.x, y: first.monsters.get('m2')!.y })
+  })
+
+  it('gives a newcomer a place nobody stands on', () => {
+    const first = stage([ranged('b')], [monster('m1'), monster('m2')])
+    const { monsters } = stage([ranged('b')], [monster('m2'), monster('m3')], 360, { before: first })
+    expect(monsters.get('m2')).toEqual(first.monsters.get('m2'))
+    expect(monsters.get('m3')).not.toEqual(monsters.get('m2'))
+  })
+
+  it('a whole fight, change after change: the rule holds after every one of them', () => {
+    let apart = 0
+    let asked = 0
+    for (const width of WIDTHS) for (let seed = 1; seed <= 60; seed++) {
+      const roll = dice(seed * 104729 + width)
+      const count = 1 + roll(12)
+      const mobs = 1 + roll(6)
+      let party = many(count, (at) => (roll(3) === 0 ? ranged : melee)(`c${at}`, null))
+      let foes = many(mobs, (at) => (roll(4) === 0 ? monster : walker)(`m${at + 1}`, { targetId: `c${roll(count)}` } as never)).map((one) => ({ ...one, targetId: `c${roll(count)}` }))
+      let before: StageInput['before'] = { members: new Map(), monsters: new Map() }
+      for (let step = 0; step < 14; step++) {
+        const now = stage(party, foes, width, { before })
+        const where = `${count} v ${mobs} at ${width}, seed ${seed}, step ${step}`
+        for (const spot of now.members.values()) {
+          expect(spot.x, where).toBeGreaterThanOrEqual(17)
+          expect(spot.x, where).toBeLessThanOrEqual(width - 17)
+          expect(spot.y, where).toBeGreaterThanOrEqual(97)
+          expect(spot.y, where).toBeLessThanOrEqual(SCENE_HEIGHT - 10)
+        }
+        for (const spot of now.monsters.values()) {
+          expect(spot.x, where).toBeGreaterThanOrEqual(16)
+          expect(spot.x, where).toBeLessThanOrEqual(width - 16)
+          expect(spot.y, where).toBeLessThanOrEqual(SCENE_HEIGHT - 10)
+        }
+        const living = foes.filter((one) => one.living)
+        for (const one of party) if (!one.ranged && !one.dead && living.length > 0) {
+          const target = living.find((foe) => foe.id === one.targetId) ?? living[0]!
+          expect(isBeside(now.members.get(one.id)!, now.monsters.get(target.id)!), `${where} ${one.id}`).toBe(true)
+        }
+        // A monster may have to wait when the member it attacks is busy with another one that waits for it too.
+        for (const foe of living) if (foe.walksUp === true && !party.find((one) => one.id === foe.targetId)!.dead) {
+          asked++
+          if (!isBeside(now.monsters.get(foe.id)!, now.members.get(foe.targetId!)!)) apart++
+        }
+        const up = party.filter((one) => !one.dead)
+        if (count <= 4) for (let i = 0; i < up.length; i++) for (let j = i + 1; j < up.length; j++) {
+          expect(overlapShare(faceAt(now.members.get(up[i]!.id)!), faceAt(now.members.get(up[j]!.id)!)), `${where} faces`).toBe(0)
+        }
+        before = now
+        const what = roll(4)
+        if (what === 0) foes = foes.map((one, at) => (at === roll(mobs) ? { ...one, living: false } : one))
+        else if (what === 1) foes = foes.map((one) => (roll(3) === 0 ? { ...one, targetId: `c${roll(count)}` } : one))
+        else if (what === 2) party = party.map((one) => (roll(8) === 0 ? { ...one, dead: true } : one))
+        else party = party.map((one) => (roll(2) === 0 ? { ...one, targetId: `m${roll(mobs) + 1}` } : one))
+      }
+    }
+    expect(apart / asked).toBeLessThan(0.05)
+  })
+})

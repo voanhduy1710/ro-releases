@@ -27,10 +27,10 @@ export function drawnSpot(placed: Placement, nowMs: number): Spot {
 
 /**
  * The next placement for a member that should stand at `stand`. Same spot: the walk still going is kept, a finished
- * one is dropped (the member faces its target again). A new spot: a walk at `WALK_PX_PER_MS` from where it is drawn
+ * one is dropped (the member faces its target again). A new spot: a walk at `pace` from where it is drawn
  * now, so a change of target never jumps. The first placement, and any with reduce animations, has no walk.
  */
-export function placeMember(previous: Placement | undefined, { x, y }: Spot, nowMs: number, reduce: boolean): Placement {
+export function placeMember(previous: Placement | undefined, { x, y }: Spot, nowMs: number, reduce: boolean, pace = WALK_PX_PER_MS): Placement {
   const stand = { x, y }
   if (previous === undefined || reduce) return { stand }
   if (previous.stand.x === stand.x && previous.stand.y === stand.y) {
@@ -39,7 +39,7 @@ export function placeMember(previous: Placement | undefined, { x, y }: Spot, now
   const from = drawnSpot(previous, nowMs)
   const distance = Math.hypot(stand.x - from.x, stand.y - from.y)
   if (distance < 0.5) return { stand }
-  const arriveAtMs = nowMs + Math.ceil(distance / WALK_PX_PER_MS)
+  const arriveAtMs = nowMs + Math.ceil(distance / pace)
   return {
     stand,
     motion: { startedAtMs: nowMs, attackAtMs: arriveAtMs, returnAtMs: arriveAtMs, untilMs: arriveAtMs, fromX: from.x, fromY: from.y, targetX: stand.x, targetY: stand.y }
