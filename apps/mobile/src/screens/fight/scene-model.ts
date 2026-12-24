@@ -1,4 +1,4 @@
-import type { Encounter, GameEvent, PartyId } from '@ro-idle/game-core'
+import { type Encounter, type GameEvent, type PartyId, focusTarget } from '@ro-idle/game-core'
 import type { FeedEntry } from '../../store/feed.ts'
 
 /**
@@ -103,6 +103,8 @@ export interface Scene {
   /** `seq` of the newest event read; -1 before the first look at the feed. */
   lastSeq: number
   monsters: SceneMonster[]
+  /** The monster the whole party goes for, by the game's own rule. */
+  focusId?: string | null
   members: Record<string, SceneMember>
   numbers: SceneNumber[]
   nextNumberId: number
@@ -277,7 +279,7 @@ export function sceneFromEncounter(partyId: PartyId | null, lastSeq: number, enc
   const members = Object.fromEntries(
     encounter.players.map((one): [string, SceneMember] => [one.id, { id: one.id, hp: one.hp, sp: one.sp, pose: null, targetId: null, skillId: null, dead: one.hp <= 0 }])
   )
-  return { ...scene, monsters, members }
+  return { ...scene, monsters, members, focusId: focusTarget(encounter) }
 }
 
 /**
@@ -286,7 +288,8 @@ export function sceneFromEncounter(partyId: PartyId | null, lastSeq: number, enc
  */
 function withTargets(scene: Scene, encounter: Encounter | null, ctx: SceneContext): Scene {
   if (encounter === null) return scene
-  let changed = false
+  const focusId = focusTarget(encounter)
+  let changed = focusId !== scene.focusId
   const monsters = scene.monsters.map((one) => {
     const fighter = one.hp > 0 ? encounter.monsters.find((other) => other.id === one.id) : undefined
     if (fighter === undefined) return one
@@ -297,7 +300,7 @@ function withTargets(scene: Scene, encounter: Encounter | null, ctx: SceneContex
     changed = true
     return { ...one, targetId, walkMs }
   })
-  return changed ? { ...scene, monsters } : scene
+  return changed ? { ...scene, monsters, focusId } : scene
 }
 
 /**

@@ -44,7 +44,8 @@ export function faceAt({ x, y }: Spot): Box {
 export function overlapShare(a: Box, b: Box): number {
   const w = Math.max(0, Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left))
   const h = Math.max(0, Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top))
-  return (w * h) / Math.min(a.width * a.height, b.width * b.height)
+  // A box without a size (a picture without a width yet) covers nothing.
+  return w * h === 0 ? 0 : (w * h) / Math.min(a.width * a.height, b.width * b.height)
 }
 
 /**
@@ -78,6 +79,37 @@ export function memberHomes(ranged: readonly boolean[], width: number): Spot[] {
   let inFront = 0
   let behind = 0
   return ranged.map((one) => (one ? spotOf(behind++, back) : spotOf(inFront++, front)))
+}
+
+/** Where the monster the party goes for stands: a little right of the middle of the picture at every width. */
+export function middleOf(width: number): Spot {
+  const frame = stageFrame(width)
+  return { x: frame.left + Math.round(frame.width * 0.55), y: 200 }
+}
+
+/**
+ * Seats around that monster, `[across, down]` from its feet, best first. All are within one body width (60) of it. Up to
+ * four members stand in a line on its left, close to it; a larger party goes on above it and to its far side, and leaves
+ * the front open, or a small monster could not be seen.
+ */
+const SMALL_SEATS: readonly (readonly [number, number])[] = [[-46, 4], [-34, 33], [-35, -27], [-14, -54]]
+const LARGE_SEATS: readonly (readonly [number, number])[] = [
+  [-55, -6], [-56, 21], [-45, -33], [-38, 46], [-24, -54], [0, -58], [24, -54], [45, -33], [55, -6], [38, 46], [56, 21], [0, -30]
+]
+
+/** The seat of each member in a fight, from the monster. Archers and casters take the leftmost, melee fighters the rest. */
+export function memberSeats(ranged: readonly boolean[]): Spot[] {
+  const seats = ranged.length <= SMALL_SEATS.length ? SMALL_SEATS : LARGE_SEATS
+  const used = ranged.map((_, at) => ({ x: seats[at % seats.length]![0], y: seats[at % seats.length]![1], at }))
+  const fromLeft = [...used].sort((a, b) => a.x - b.x)
+  const archers = ranged.filter((one) => one).length
+  const behind = fromLeft.slice(0, archers)
+  const front = fromLeft.slice(archers).sort((a, b) => a.at - b.at)
+  let [b, f] = [0, 0]
+  return ranged.map((one) => {
+    const { x, y } = one ? behind[b++]! : front[f++]!
+    return { x, y }
+  })
 }
 
 /** The monsters' places, `[share of the width, feet]`. A place does not depend on how many monsters there are. */

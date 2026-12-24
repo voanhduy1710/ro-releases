@@ -1,5 +1,5 @@
 import { type MonsterFit, fitMonster } from './monster-size.ts'
-import { type Box, type Spot, MONSTER_PLACE_COUNT, faceAt, memberHomes, monsterSlots, overlapShare } from './fight-layout.ts'
+import { type Box, type Spot, MONSTER_PLACE_COUNT, faceAt, memberHomes, memberSeats, middleOf, monsterSlots, overlapShare } from './fight-layout.ts'
 
 /**
  * Who stands where in the Fight scene, display only. Owner's rule (answer 1 of the plan, 2026-12-23): a melee fighter
@@ -7,7 +7,8 @@ import { type Box, type Spot, MONSTER_PLACE_COUNT, faceAt, memberHomes, monsterS
  * picture. It stands on the party's side of the target; several fighters on one monster spread around it. Archers and
  * casters keep their place. Pure: the same input gives the same places, and someone who still stands right is left
  * alone, so the picture stays calm. A monster that fights hand to hand walks up to the member it attacks; one that
- * shoots keeps its distance.
+ * shoots keeps its distance. Everybody has a seat around the middle, and the monster the party goes for steps in between
+ * them: with a kill every two seconds the whole party would otherwise be walking all the time.
  */
 
 export interface StageMember {
@@ -41,6 +42,8 @@ export interface StageInput {
   fighting: boolean
   members: readonly StageMember[]
   monsters: readonly StageMonster[]
+  /** The monster the whole party goes for next (the game's own choice); the first living one when left out. */
+  focusId?: string | null
   /** Where everyone stood, by id. */
   before: { members: ReadonlyMap<string, Spot>; monsters: ReadonlyMap<string, Spot> }
 }
@@ -58,19 +61,16 @@ const USUAL = fitMonster({ left: 38, right: 38, top: 81, bottom: 12 }, Infinity)
 /** Feet of a fighter beside the feet of a monster: about one body, further out for a wide one, at the edge of its body. */
 const besideOf = (fit: MonsterFit): number => Math.round(Math.max(40, Math.min(78, 21 + fit.left * 0.65)))
 /** A monster stops this much further from an archer or a caster, so the fighters find room around it. */
-const ROOM_FOR_FIGHTERS = 16
-/** More than this many fighters on one monster stand in a wider ring, so it can still be seen between them. */
-const CROWD = 5
-const CROWD_PX = 10
+const ROOM_FOR_FIGHTERS = 13
 /** A second ring this much further out, for those who find no room in the first. */
-const OUTER_PX = 16
+const OUTER_PX = 13
 /** Places around a target, best first, as shares of the distance across and points down. */
 const AROUND: readonly (readonly [number, number])[] = [
   [-1, 4], [-0.74, 34], [-0.74, -28], [-0.5, 45], [-0.5, -41], [-0.1, 45], [-0.1, -41], [0.74, 34], [0.74, -28], [1, 4]
 ]
 /** Standing behind the back of the opponent mixes the two sides: only when a crowd leaves no other room. */
 const FAR_SIDE_COST = 90
-/** A monster does not walk round to the party's side: rather it stands half behind another. */
+/** A monster does not walk round to the side of a small party: rather it stands half behind another. */
 const MONSTER_FAR_SIDE_COST = 600
 /** The feet of a member stay this far inside the picture: half a body to the sides, head and bars above. */
 const MEMBER_EDGE = { side: 18, top: 98, bottom: 12 }
@@ -81,10 +81,17 @@ function insideForMember(spot: Spot, width: number, height: number): Spot {
   return { x: clamp(spot.x, MEMBER_EDGE.side, width - MEMBER_EDGE.side), y: clamp(spot.y, MEMBER_EDGE.top, height - MEMBER_EDGE.bottom) }
 }
 
-/** Whether feet at `spot` are next to feet at `target`, one of the two being a monster of size `fit`. */
+/** Whether feet at `spot` are next to feet at `target`, one of the two being a monster of size `fit`: about one body. */
 export function isBeside(spot: Spot, target: Spot, fit: MonsterFit = USUAL): boolean {
-  return Math.abs(spot.x - target.x) <= besideOf(fit) + OUTER_PX + ROOM_FOR_FIGHTERS + 2 && Math.abs(spot.y - target.y) <= 52
+  return Math.hypot(spot.x - target.x, spot.y - target.y) <= Math.max(60, besideOf(fit) + OUTER_PX + 1)
 }
+
+const isWide = (fit: MonsterFit): boolean => besideOf(fit) > 56
+/** Behind a tall monster not even the head of a member can be seen. */
+const hidden = (spot: Spot, target: Spot, fit: MonsterFit): boolean => fit.top > 125 && spot.y < target.y - 20 && Math.abs(spot.x - target.x) < fit.left * 0.8
+/** Whether a fighter can stay where it stands: next to its target, not inside a wide body and not hidden by a tall one. */
+const standsWell = (spot: Spot, target: Spot, fit: MonsterFit): boolean =>
+  isBeside(spot, target, fit) && !hidden(spot, target, fit) && (!isWide(fit) || Math.abs(spot.x - target.x) >= besideOf(fit) * 0.6 || spot.y - target.y > 30)
 
 /** The part of a monster that hides what is behind it: without the ends of its wings and weapons. */
 function coreAt({ x, y }: Spot, fit: MonsterFit): Box {
@@ -110,20 +117,21 @@ function crowding(spot: Spot, others: readonly Spot[]): number {
 }
 
 /** The best free place around `target`; `side` -1 is its left, 1 its right. */
-function placeBeside(target: Spot, near: number, side: 1 | -1, cost: (spot: Spot) => number, inside: (spot: Spot) => Spot): Spot {
-  let best: Spot | null = null
+function placeBeside(target: Spot, near: number, side: 1 | -1, farSide: number, cost: (spot: Spot) => number, inside: (spot: Spot) => Spot): Spot {
+  let best = inside({ x: target.x - side * near, y: target.y })
   let bestCost = Infinity
   for (const [ring, distance] of [near, near + OUTER_PX].entries()) {
     AROUND.forEach(([across, down], at) => {
-      const spot = inside({ x: Math.round(target.x - side * across * distance), y: Math.round(target.y + down * (ring === 0 ? 1 : 1.15)) })
-      const here = cost(spot) + at * 3 + ring * 30 + (across > 0 ? (side === 1 ? MONSTER_FAR_SIDE_COST : FAR_SIDE_COST) : 0)
+      const spot = inside({ x: Math.round(target.x - side * across * distance), y: Math.round(target.y + down * (ring === 0 ? 1 : 1.1)) })
+      const here = cost(spot) + at * 3 + ring * 30 + (across > 0 ? farSide : 0)
       if (here < bestCost) [best, bestCost] = [spot, here]
     })
   }
-  return best!
+  return best
 }
 
-export function arrangeFight({ width, height, fighting, members, monsters, before }: StageInput): Stage {
+export function arrangeFight({ width, height, fighting, members, monsters, focusId, before }: StageInput): Stage {
+  const small = members.length <= 4
   const homes = memberHomes(members.map((one) => one.ranged), width)
   const memberById = new Map(members.map((one) => [one.id, one]))
   const stands = new Map<string, MemberStand>()
@@ -183,32 +191,44 @@ export function arrangeFight({ width, height, fighting, members, monsters, befor
     own.set(one.id, spot!)
   }
 
-  const firstLiving = monsters.find((one) => one.living)
-  // Without a living target (before its first blow, after a kill) a fighter goes to the first living monster.
+  const focus = monsters.find((one) => one.living && one.id === focusId) ?? monsters.find((one) => one.living)
+  // Without a living target (before its first blow, after a kill) a fighter goes to the monster the party hits next.
   const targetOf = (member: StageMember): StageMonster | undefined => {
     const hit = monsters.find((one) => one.id === member.targetId)
-    return hit !== undefined && (hit.living || (hit.falling === true && member.striking === true)) ? hit : firstLiving
+    return hit !== undefined && (hit.living || (hit.falling === true && member.striking === true)) ? hit : focus
   }
+
+  // In a fight everybody has a seat around the middle, and the monster the party goes for steps in there.
+  const middle = middleOf(width)
+  const stepsIn = fighting && focus?.walksUp === true ? focus.id : undefined
+  if (stepsIn !== undefined) seatMonster(stepsIn, insideMonster(middle, fitOf(stepsIn)))
+  const seats = memberSeats(members.map((one) => one.ranged))
+  /** A seat around feet at `at`; the edge of a wide body is further out. */
+  const seatAt = (index: number, at: Spot, fit: MonsterFit): Spot => {
+    const { x, y } = seats[index]!
+    return insideMember({ x: Math.round(at.x + x * (isWide(fit) ? besideOf(fit) / besideOf(USUAL) : 1)), y: at.y + y })
+  }
+  const waitingPlace = (index: number): Spot => (fighting ? seatAt(index, middle, USUAL) : homes[index]!)
 
   // First everyone whose place does not depend on the others.
   const fighters: { id: string; target: string }[] = []
   members.forEach((member, at) => {
     const target = fighting && !member.dead && !member.ranged ? targetOf(member) : undefined
     if (target !== undefined) fighters.push({ id: member.id, target: target.id })
-    else if (member.dead || (fighting && !member.ranged)) seatMember(member.id, before.members.get(member.id) ?? homes[at]!)
-    else seatMember(member.id, homes[at]!)
+    else seatMember(member.id, (member.dead || (fighting ? !member.ranged : member.striking === true) ? before.members.get(member.id) : undefined) ?? waitingPlace(at), fighting ? middle : undefined)
   })
   const hits = new Map(fighters.map((one) => [one.id, one.target]))
   let walkers: { id: string; target: string }[] = []
   for (const one of monsters) {
+    if (one.id === stepsIn) continue
     const target = one.targetId === null || one.targetId === undefined ? undefined : memberById.get(one.targetId)
     // One whose member comes to it waits; so does one that shoots, or has nobody in the picture to go to.
     if (fighting && one.living && one.walksUp === true && target !== undefined && !target.dead && hits.get(target.id) !== one.id) walkers.push({ id: one.id, target: target.id })
     else seatMonster(one.id, own.get(one.id)!, target === undefined ? undefined : before.members.get(target.id))
   }
 
-  // How crowded a place may get before its fighter looks for another: a large party has to stand closer.
-  const restless = members.length <= 4 ? 60 : 270
+  // How crowded a place may get before its fighter looks for another; in a larger party only one that is taken.
+  const restless = small ? 60 : 600
   // Then those who go to somebody, once that one has a place: first whoever still stands right, then who has to walk.
   let waiting = fighters
   while (waiting.length > 0 || walkers.length > 0) {
@@ -225,20 +245,22 @@ export function arrangeFight({ width, height, fighting, members, monsters, befor
     const moving = readyFighters.filter(({ id, target }) => {
       const spot = before.members.get(id)
       const at = monsterStands.get(target)!
-      if (spot === undefined || !isBeside(spot, at, fitOf(target)) || crowding(spot, standing()) >= restless) return true
+      if (spot === undefined || !standsWell(spot, at, fitOf(target)) || crowding(spot, standing()) >= restless) return true
       seatMember(id, spot, at)
       return false
     })
     for (const { id, target } of moving) {
       const at = monsterStands.get(target)!
-      seatMember(id, placeBeside(at, besideOf(fitOf(target)) + (fighters.filter((one) => one.target === target).length > CROWD ? CROWD_PX : 0), -1, (spot) => memberCost(spot, at, target), insideMember), at)
+      const seat = seatAt(members.findIndex((one) => one.id === id), at, fitOf(target))
+      const free = isBeside(seat, at, fitOf(target)) && !hidden(seat, at, fitOf(target)) && crowding(seat, standing()) < restless
+      seatMember(id, free ? seat : placeBeside(at, besideOf(fitOf(target)), -1, FAR_SIDE_COST, (spot) => memberCost(spot, at, target), insideMember), at)
     }
     waiting = waiting.filter((one) => !readyFighters.includes(one))
     for (const { id, target } of readyWalkers) {
       const at = stands.get(target)!
       const fit = fitOf(id)
       const spot = before.monsters.get(id)
-      seatMonster(id, spot !== undefined && isBeside(spot, at, fit) ? spot : placeBeside(at, besideOf(fit) + (memberById.get(target)!.ranged ? ROOM_FOR_FIGHTERS : 0), 1, (place) => monsterCost(place, id), (place) => insideMonster(place, fit)), at)
+      seatMonster(id, spot !== undefined && isBeside(spot, at, fit) ? spot : placeBeside(at, besideOf(fit) + (memberById.get(target)!.ranged ? ROOM_FOR_FIGHTERS : 0), 1, small ? MONSTER_FAR_SIDE_COST : FAR_SIDE_COST, (place) => monsterCost(place, id), (place) => insideMonster(place, fit)), at)
     }
     walkers = walkers.filter((one) => !readyWalkers.includes(one))
   }

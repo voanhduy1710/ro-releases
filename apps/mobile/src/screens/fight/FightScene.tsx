@@ -162,6 +162,7 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
         const shown = monsterShown(one, nowMs)
         return { id: one.id, fit: fits.get(one.id)!, living: one.hp > 0 && shown, falling: one.hp <= 0 && shown, targetId: one.targetId ?? null, walksUp: mob !== undefined && mob.behavior.canMove && mob.attackRange <= MELEE_CELLS }
       }),
+      focusId: scene.focusId ?? null,
       before: { members: before, monsters: monstersBefore }
     })
     const monstersPlaced = new Map<string, Placement & { enteredAtMs: number | undefined }>()
@@ -264,6 +265,8 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
       const member = scene.members[who.id]
       const motion = placement.motion
       if (motion !== undefined) settleAt(motion.untilMs)
+      // Whoever strikes the last blow walks home when that blow is over.
+      if (isStriking(who.id)) settleAt(member?.pose?.untilMs ?? 0)
       const held = swingOf(who.id, member?.pose ?? null, readyAtMs(who.id))
       const pose = poseAt(held, rest, nowMs)
       const character = state.characters[who.id]

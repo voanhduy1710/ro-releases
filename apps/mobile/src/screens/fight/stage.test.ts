@@ -2,15 +2,23 @@ import { describe, expect, it } from 'vitest'
 import { faceAt, overlapShare } from './fight-layout.ts'
 import { SCENE_HEIGHT } from './scene-layout.ts'
 import { fitMonster } from './monster-size.ts'
-import { arrangeFight, isBeside, type StageInput, type StageMember, type StageMonster } from './stage.ts'
+import { arrangeFight, type StageInput, type StageMember, type StageMonster } from './stage.ts'
 
-const WIDTHS = [320, 360, 450]
+const WIDTHS = [320, 360, 450, 480]
 const melee = (id: string, targetId: string | null = null): StageMember => ({ id, ranged: false, targetId, dead: false })
 const ranged = (id: string, targetId: string | null = null): StageMember => ({ id, ranged: true, targetId, dead: false })
 const monster = (id: string, more: Partial<StageMonster> = {}): StageMonster => ({ id, living: true, ...more })
 const many = <T,>(count: number, make: (at: number) => T): T[] => Array.from({ length: count }, (_, at) => make(at))
 const stage = (members: StageMember[], monsters: StageMonster[], width = 360, more: Partial<StageInput> = {}) =>
   arrangeFight({ width, height: SCENE_HEIGHT, fighting: true, members, monsters, before: { members: new Map(), monsters: new Map() }, ...more })
+
+/**
+ * The owner's rule in plain pixels, not the code's own measure: feet within about one body width (the usual body is
+ * 46 wide, two feet marks 60 apart); only beside a wide monster further out, at the edge of its body.
+ */
+const reach = (fit?: { left: number }): number => (fit === undefined ? 61 : Math.max(61, Math.min(93, 21 + fit.left * 0.65 + 14)))
+const apartOf = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y)
+const isBeside = (a: { x: number; y: number }, b: { x: number; y: number }, fit?: { left: number }): boolean => apartOf(a, b) <= reach(fit)
 
 /** Real measures of the client's sheets: a boss in armour, the widest one, a horseman, a small one. */
 const SIZES = [
@@ -96,10 +104,76 @@ describe('arrangeFight: a melee fighter without a living target', () => {
     expect(isBeside(members.get('a')!, monsters.get('m1')!)).toBe(true)
   })
 
+  it('finishes the last blow of a fight beside its monster before it goes home', () => {
+    const first = stage([melee('a', 'm1'), melee('b', 'm1')], [monster('m1', { walksUp: true, targetId: 'a' })])
+    const over = stage([{ ...melee('a', 'm1'), striking: true }, melee('b', 'm1')], [monster('m1', { living: false, falling: true })], 360, { before: first, fighting: false })
+    expect(over.members.get('a')).toEqual(first.members.get('a'))
+    expect(over.members.get('b')).not.toEqual(first.members.get('b'))
+  })
+
   it('stays where it is when no monster is left, and goes home when the fight is over', () => {
     const first = stage([melee('a', 'm1')], [monster('m1')])
     const waiting = stage([melee('a', 'm1')], [monster('m1', { living: false })], 360, { before: first })
     expect(waiting.members.get('a')).toMatchObject({ x: first.members.get('a')!.x, y: first.members.get('a')!.y })
+  })
+})
+
+describe('arrangeFight: the monster the party goes for', () => {
+  it('a fighter whose monster fell goes to the one the party hits next, not to the first in the list', () => {
+    const { members, monsters } = stage([melee('a', 'm1')], [monster('m1', { living: false }), monster('m2'), monster('m3')], 360, { focusId: 'm3' })
+    expect(isBeside(members.get('a')!, monsters.get('m3')!)).toBe(true)
+  })
+})
+
+describe('arrangeFight: a large party keeps its places and the monsters come to it', () => {
+  const walker = (id: string, targetId: string | null = null, more: Partial<StageMonster> = {}): StageMonster => monster(id, { walksUp: true, targetId, ...more })
+
+  it('kill after kill nobody walks, and every fighter is next to the next monster', () => {
+    for (const width of WIDTHS) for (let count = 5; count <= 12; count++) for (let archers = 0; archers <= 4; archers++) {
+      const party = (target: string): StageMember[] => many(count, (at) => (at < archers ? ranged : melee)(`c${at}`, target))
+      const foes = many(5, (at) => walker(`m${at + 1}`, `c${(at * 5) % count}`))
+      let last = stage(party('m1'), foes, width, { focusId: 'm1' })
+      for (const next of ['m4', 'm2', 'm5', 'm3']) {
+        const now = stage(party('m1'), foes.map((one) => (one.id === next || Number(one.id[1]) > Number(next[1]) ? one : { ...one, living: false })), width, { before: last, focusId: next })
+        const where = `${count} with ${archers} archers at ${width}, ${next}`
+        for (const one of party(next)) {
+          expect(now.members.get(one.id), where).toMatchObject({ x: last.members.get(one.id)!.x, y: last.members.get(one.id)!.y })
+          if (!one.ranged) expect(apartOf(now.members.get(one.id)!, now.monsters.get(next)!), where).toBeLessThanOrEqual(61)
+        }
+        last = now
+      }
+    }
+  })
+
+  it('keeps looking at the middle between two monsters', () => {
+    const party = many(12, (at) => melee(`c${at}`, 'm1'))
+    const first = stage(party, [walker('m1', 'c0')], 360, { focusId: 'm1' })
+    expect(stage(party, [walker('m1', 'c0', { living: false })], 360, { before: first }).members).toEqual(first.members)
+  })
+
+  it('stands around the middle of the picture at every width, not in a corner', () => {
+    for (const width of WIDTHS) for (let count = 5; count <= 12; count++) {
+      const { members } = stage(many(count, (at) => melee(`c${at}`, 'm1')), many(4, (at) => walker(`m${at + 1}`, `c${at}`)), width, { focusId: 'm1' })
+      const spots = [...members.values()]
+      const middle = spots.reduce((sum, one) => sum + one.x, 0) / count
+      expect(middle, `${count} at ${width}`).toBeGreaterThan(width * 0.38)
+      expect(middle, `${count} at ${width}`).toBeLessThan(width * 0.6)
+      expect(Math.max(...spots.map((one) => one.x)), `${count} at ${width}`).toBeLessThan(width * 0.78)
+    }
+  })
+
+  it('goes to a monster that keeps its distance, and stays there while it lives', () => {
+    const party = many(9, (at) => melee(`c${at}`, 'm1'))
+    const first = stage(party, [monster('m1', { targetId: 'c1' })], 360, { focusId: 'm1' })
+    for (const one of party) expect(isBeside(first.members.get(one.id)!, first.monsters.get('m1')!), one.id).toBe(true)
+    expect(stage(party, [monster('m1', { targetId: 'c3' })], 360, { focusId: 'm1', before: first }).members).toEqual(first.members)
+  })
+})
+
+describe('arrangeFight: a picture without a size yet', () => {
+  it('finds a place for everybody at width 0 instead of failing', () => {
+    const { members, monsters } = stage(many(12, (at) => melee(`c${at}`, `m${(at % 6) + 1}`)), many(6, (at) => monster(`m${at + 1}`, { walksUp: true, targetId: `c${at}`, fit: fitMonster(SIZES[at % 5]!, 0) })), 0)
+    for (const one of [...members.values(), ...monsters.values()]) expect(Number.isFinite(one.x + one.y)).toBe(true)
   })
 })
 
