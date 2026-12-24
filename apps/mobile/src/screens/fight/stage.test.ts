@@ -172,8 +172,13 @@ describe('arrangeFight: a large party keeps its places and the monsters come to 
 
 describe('arrangeFight: a picture without a size yet', () => {
   it('finds a place for everybody at width 0 instead of failing', () => {
-    const { members, monsters } = stage(many(12, (at) => melee(`c${at}`, `m${(at % 6) + 1}`)), many(6, (at) => monster(`m${at + 1}`, { walksUp: true, targetId: `c${at}`, fit: fitMonster(SIZES[at % 5]!, 0) })), 0)
-    for (const one of [...members.values(), ...monsters.values()]) expect(Number.isFinite(one.x + one.y)).toBe(true)
+    for (let seed = 1; seed <= 300; seed++) {
+      const roll = dice(seed * 7919)
+      const party = many(1 + roll(13), (at) => ({ ...(roll(3) === 0 ? ranged : melee)(`c${at}`, `m${roll(13)}`), dead: roll(6) === 0 }))
+      const foes = many(1 + roll(13), (at) => monster(`m${at}`, { walksUp: roll(4) > 0, targetId: `c${roll(13)}`, fit: fitMonster(SIZES[at % 5]!, 0) }))
+      const { members, monsters } = stage(party, foes, 0)
+      for (const one of [...members.values(), ...monsters.values()]) expect(Number.isFinite(one.x + one.y), `seed ${seed}`).toBe(true)
+    }
   })
 })
 

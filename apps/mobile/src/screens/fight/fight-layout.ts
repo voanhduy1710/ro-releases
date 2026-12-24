@@ -49,9 +49,8 @@ export function overlapShare(a: Box, b: Box): number {
 }
 
 /**
- * Homes of a party of up to four, `[column, feet]`: columns 0 and 1 are the back, 2 and 3 the front. Even the back is near the
- * middle: a monster that goes for an archer stops in front of it, the fighters come up beside the archer, and so the
- * party stays a line on the left with the monster on the right of it.
+ * Homes are for a party that is not fighting: in town, resting, or with "reduce animations". Up to four members,
+ * `[column, feet]`: columns 0 and 1 are the back, 2 and 3 the front.
  */
 const SMALL_FRONT: readonly (readonly (readonly [number, number])[])[] = [[], [[1, 200]], [[2, 166], [2, 256]], [[2, 134], [2, 270], [3, 202]], [[2, 126], [2, 234], [3, 180], [3, 282]]]
 const SMALL_BEHIND: readonly (readonly (readonly [number, number])[])[] = [[], [[1, 200]], [[1, 214], [0, 150]], [[1, 204], [0, 268], [0, 136]], [[1, 176], [0, 246], [1, 280], [0, 126]]]
