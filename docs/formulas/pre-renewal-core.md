@@ -207,7 +207,8 @@ its full attack. Both defences are ignored (`3336`), which also means defence-ra
 refine attack, element and cards apply as usual.
 
 **Not built in stage 2, by decision:** masteries and other passive skills, statuses, damage reflection, HP / SP
-drain, statuses and auto-casts on hit (the fight engine and stage 3 fire those from the bonus records).
+drain, statuses and auto-casts on hit. The bonus records of gear for these are stored, but no rule reads them yet:
+the kinds marked `unread` in `equipment/bonus-homes.ts`.
 A bow or gun without ammunition cannot attack at all in the reference (`7163–7200`); the damage rules here would
 let it shoot with arrow attack 0, so the fight engine must refuse the attack.
 

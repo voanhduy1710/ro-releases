@@ -32,8 +32,7 @@ export function importCombos(ref: Reference, report: Report, ctx: ScriptContext)
       sets,
       script,
       effects: translation.effects,
-      fullyTranslated: translation.untranslated.length === 0,
-      hasInactiveEffects: translation.effects.some((e) => e.kind === 'timedBonus')
+      fullyTranslated: translation.untranslated.length === 0
     })
   })
 

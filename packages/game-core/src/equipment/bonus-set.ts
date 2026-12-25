@@ -7,6 +7,7 @@ import type {
   ElementKind,
   FlagKind,
   KeyedKind,
+  ReadKind,
   RecordKind,
   TotalKind,
   TriggeredKind
@@ -42,11 +43,6 @@ export type BonusSet = {
   grantedSkills?: Record<number, number>
   /** Ids of worn items whose effects could only be partly translated from the reference. */
   untranslated: number[]
-  /**
-   * Ids of worn items and cards, and of the items of complete combos, whose translated timed bonuses (autobonus) are
-   * skipped until the status engine exists (stage 5 Task 1). Left out when there are none.
-   */
-  inactive?: number[]
 }
 
 /** One group of bonuses; which field a kind lives in is listed in `BONUS_HOMES`. */
@@ -174,27 +170,27 @@ function copyOf<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
 }
 
-// ---- Reading ----
+// ---- Reading: only kinds that are not marked `unread` in `BONUS_HOMES` ----
 
 /** A summed (or highest / latest) bonus: `bonusValue(set, 'maxHpPercent')`. 0 when there is none. */
-export function bonusValue(set: BonusSet, kind: TotalKind, source: BonusSource = 'main'): number {
+export function bonusValue(set: BonusSet, kind: ReadKind<TotalKind>, source: BonusSource = 'main'): number {
   return set[source]?.totals?.[kind] ?? 0
 }
 
 /** An on / off bonus: `hasBonus(set, 'ignoreSizePenalty')`. */
-export function hasBonus(set: BonusSet, kind: FlagKind, source: BonusSource = 'main'): boolean {
+export function hasBonus(set: BonusSet, kind: ReadKind<FlagKind>, source: BonusSource = 'main'): boolean {
   return set[source]?.flags?.[kind] === true
 }
 
 /** The element the gear gives to attacks (`attackElement`) or to the armour (`armorElement`), if any. */
-export function bonusElement(set: BonusSet, kind: ElementKind, source: BonusSource = 'main'): Element | undefined {
+export function bonusElement(set: BonusSet, kind: ReadKind<ElementKind>, source: BonusSource = 'main'): Element | undefined {
   return set[source]?.elements?.[kind]
 }
 
 /** A keyed bonus for exactly this key, without the `All` entry: `modifierExactly(set, 'castTimePercent', 'All')`. */
 export function modifierExactly(
   set: BonusSet,
-  kind: KeyedKind,
+  kind: ReadKind<KeyedKind>,
   key: string | number,
   source: BonusSource = 'main'
 ): number {
@@ -211,7 +207,7 @@ export function modifierExactly(
  */
 export function modifierFor(
   set: BonusSet,
-  kind: KeyedKind,
+  kind: ReadKind<KeyedKind>,
   key: string | number,
   attack?: AttackKind,
   source: BonusSource = 'main'
@@ -229,7 +225,7 @@ export function modifierFor(
 }
 
 /** A yes / no keyed bonus: `appliesTo(set, 'ignoreDefVsRace', 'Demihuman')` (true for the race itself or `All`). */
-export function appliesTo(set: BonusSet, kind: KeyedKind, key: string | number, source: BonusSource = 'main'): boolean {
+export function appliesTo(set: BonusSet, kind: ReadKind<KeyedKind>, key: string | number, source: BonusSource = 'main'): boolean {
   return modifierFor(set, kind, key, undefined, source) > 0
 }
 
@@ -240,9 +236,9 @@ export function statBonus(set: BonusSet, stat: Stat): number {
 
 /**
  * The bonuses that are kept whole, one entry each: on-attack and when-hit statuses, automatic casts, drains,
- * extra drops and the like. Nothing fires them yet; they are stored for the stages that will.
+ * extra drops and the like. No rule reads any of them yet (`unread` in `BONUS_HOMES`), so this takes no kind today.
  */
-export function bonusRecords<K extends RecordKind>(
+export function bonusRecords<K extends ReadKind<RecordKind>>(
   set: BonusSet,
   kind: K,
   source: BonusSource = 'main'

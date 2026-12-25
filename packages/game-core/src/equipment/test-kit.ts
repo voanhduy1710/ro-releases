@@ -1,5 +1,19 @@
 import { createCharacter } from '../character/create.ts'
 import type { Character, EquipmentPiece, GameState, WornSlot } from '../state/types.ts'
+import type { BonusSource, FlagKind, KeyedKind, RecordKind, TotalKind } from './bonus-homes.ts'
+import { bonusRecords, bonusValue, hasBonus, modifierFor } from './bonus-set.ts'
+import type { AttackKind, BonusSet, ResolvedBonus } from './bonus-set.ts'
+
+/**
+ * For tests only: the reading functions for every kind, also those no rule reads (`unread` in `BONUS_HOMES`), to look
+ * at what gathering bonuses has stored. A rule must not use them: `bonus-set.ts` refuses such kinds on purpose.
+ */
+export const stored = {
+  value: bonusValue as (set: BonusSet, kind: TotalKind, source?: BonusSource) => number,
+  has: hasBonus as (set: BonusSet, kind: FlagKind, source?: BonusSource) => boolean,
+  modifier: modifierFor as (set: BonusSet, kind: KeyedKind, key: string | number, attack?: AttackKind) => number,
+  records: bonusRecords as unknown as <K extends RecordKind>(set: BonusSet, kind: K) => readonly ResolvedBonus<K>[]
+}
 
 /** For tests only: a short way to describe what a character wears. */
 export type Gear = Partial<Record<WornSlot, { item: number; refine?: number; cards?: number[] }>>

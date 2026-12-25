@@ -71,11 +71,11 @@ describe('items', () => {
     expect(conditional?.fullyTranslated).toBe(true)
   })
 
-  it('marks items whose timed bonus (autobonus) is translated but not active yet', () => {
+  it('translates timed bonuses (autobonus) and says nothing about whether the game uses an effect', () => {
     const timed = result.items.filter((i) => [...i.effects, ...i.equipEffects, ...i.unequipEffects].some((e) => e.kind === 'timedBonus'))
     expect(timed.length).toBeGreaterThan(20)
-    expect(timed.every((i) => i.hasInactiveEffects)).toBe(true)
-    expect(result.items.filter((i) => i.hasInactiveEffects)).toHaveLength(timed.length)
+    // The rules know what they use (game-core, equipment/effect-use.ts); a mark in the data was wrong for 510 items.
+    expect(result.items.some((i) => 'hasInactiveEffects' in i)).toBe(false)
   })
 
   it('turns refine-based values into formulas', () => {
@@ -169,12 +169,10 @@ describe('ignored script statements', () => {
 })
 
 describe('combos and refine', () => {
-  it('marks combos with a timed bonus as having inactive effects (Safety Ring-style sets, e.g. 2135 + 2426)', () => {
+  it('translates sets with a timed bonus (Safety Ring-style sets, e.g. 2135 + 2426)', () => {
     const timed = combos.filter((c) => c.effects.some((e) => e.kind === 'timedBonus'))
     expect(timed).toHaveLength(7)
-    expect(timed.every((c) => c.hasInactiveEffects)).toBe(true)
-    expect(combos.filter((c) => c.hasInactiveEffects)).toHaveLength(7)
-    expect(combos.find((c) => c.sets.some((s) => s.includes(2135) && s.includes(2426)))?.hasInactiveEffects).toBe(true)
+    expect(timed.some((c) => c.sets.some((s) => s.includes(2135) && s.includes(2426)))).toBe(true)
   })
 
   it('imports set bonuses with item ids', () => {

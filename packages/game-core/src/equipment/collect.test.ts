@@ -3,7 +3,6 @@ import { loadTestData } from '../data/test-data.ts'
 import {
   appliesTo,
   bonusElement,
-  bonusRecords,
   bonusValue,
   grantedSkillLevel,
   modifierFor,
@@ -11,7 +10,8 @@ import {
   statBonus
 } from './bonus-set.ts'
 import { collectBonuses } from './collect.ts'
-import { dressed } from './test-kit.ts'
+import { effectWorks, gearEffects } from './effect-use.ts'
+import { dressed, stored } from './test-kit.ts'
 import type { Gear } from './test-kit.ts'
 import type { Character } from '../state/types.ts'
 
@@ -105,7 +105,7 @@ describe('collectBonuses: gear and cards', () => {
 
     const falchion = collect('Knight', { rightHand: { item: ICE_FALCHION } })
     expect(bonusElement(falchion, 'attackElement')).toBe('Water')
-    expect(bonusRecords(falchion, 'statusOnAttack').map((r) => [r.status, r.chance])).toEqual([
+    expect(stored.records(falchion, 'statusOnAttack').map((r) => [r.status, r.chance])).toEqual([
       ['Freeze', 500],
       ['Freeze', 10]
     ])
@@ -138,7 +138,7 @@ describe('collectBonuses: partly translated items (Review Focus 1)', () => {
     expect(data.item(SHELTER_RESISTANCE)?.fullyTranslated).toBe(false)
     const set = collect('Knight', { leftHand: { item: SHELTER_RESISTANCE } })
     expect(modifierFor(set, 'damageReductionFromElement', 'Fire')).toBe(20)
-    expect(bonusValue(set, 'meleeReflectPercent')).toBe(1)
+    expect(stored.value(set, 'meleeReflectPercent')).toBe(1)
     expect(set.untranslated).toEqual([SHELTER_RESISTANCE])
   })
 
@@ -148,16 +148,17 @@ describe('collectBonuses: partly translated items (Review Focus 1)', () => {
     const set = collect('Knight', { leftHand: { item: GUARD_SLOTTED, cards: [card] }, armor: { item: COTTON_SHIRT, cards: [card] } })
     expect(set.untranslated).toEqual([card])
     // Its on-removal heal needs map flags and has no typed form; the passive part is applied (twice, two cards).
-    expect(bonusValue(set, 'hpRegenPercent')).toBe(-200)
+    expect(stored.value(set, 'hpRegenPercent')).toBe(-200)
   })
 })
 
 describe('collectBonuses: translated but not yet active effects (Stage 6 Task 2)', () => {
-  it('skips a timed bonus (autobonus) and says the item has one, without calling it untranslated', () => {
+  it('skips a timed bonus (autobonus), which is marked as missing without being called untranslated', () => {
     const card = item('Vanberk_Card')
     const vanberk = data.item(card)
     expect(vanberk?.effects.some((e) => e.kind === 'timedBonus')).toBe(true)
-    expect(vanberk).toMatchObject({ fullyTranslated: true, hasInactiveEffects: true })
+    expect(vanberk?.fullyTranslated).toBe(true)
+    expect(gearEffects(vanberk!)).toMatchObject({ state: 'part', missing: [{ at: 'worn', effect: { kind: 'timedBonus' } }], untranslated: false })
     const set = collect('Knight', { leftHand: { item: GUARD_SLOTTED, cards: [card] } })
     const without = collect('Knight', { leftHand: { item: GUARD_SLOTTED } })
     // The plain stat bonus of the card applies; the timed one adds nothing yet.
@@ -165,13 +166,12 @@ describe('collectBonuses: translated but not yet active effects (Stage 6 Task 2)
       statBonus(without, 'agi') + statBonus(without, 'str') + statBonus(without, 'dex')
     )
     expect(set.untranslated).toEqual([])
-    expect(set.inactive).toEqual([card])
-    expect(without.inactive).toBeUndefined()
-    expect(data.item(ANUBIS_CARD)?.hasInactiveEffects).toBe(false)
+    expect(gearEffects(data.item(ANUBIS_CARD)!).state).toBe('works')
   })
 
-  it('carries the flag on combos with a timed bonus (items 2135 + 2426)', () => {
-    expect(data.combosFor(2135).some((c) => c.hasInactiveEffects && c.sets.some((s) => s.includes(2426)))).toBe(true)
+  it('knows the timed bonus of a set as missing too (items 2135 + 2426)', () => {
+    const set = data.combosFor(2135).find((c) => c.sets.some((s) => s.includes(2426)))
+    expect(set?.effects.some((effect) => effect.kind === 'timedBonus' && !effectWorks(effect))).toBe(true)
   })
 })
 
@@ -222,9 +222,9 @@ describe('collectBonuses: combos', () => {
     const both = collect('Wizard', { rightHand: { item: STAFF_OF_WING }, garment: { item: WING_OF_EAGLE } })
     const staffOnly = collect('Wizard', { rightHand: { item: STAFF_OF_WING } })
     const capeOnly = collect('Wizard', { garment: { item: WING_OF_EAGLE } })
-    expect(bonusValue(both, 'moveSpeedPercent')).toBe(25)
-    expect(bonusValue(staffOnly, 'moveSpeedPercent')).toBe(0)
-    expect(bonusValue(capeOnly, 'moveSpeedPercent')).toBe(0)
+    expect(stored.value(both, 'moveSpeedPercent')).toBe(25)
+    expect(stored.value(staffOnly, 'moveSpeedPercent')).toBe(0)
+    expect(stored.value(capeOnly, 'moveSpeedPercent')).toBe(0)
     expect(bonusValue(staffOnly, 'matkPercent')).toBe(15)
   })
 
