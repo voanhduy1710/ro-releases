@@ -1,5 +1,14 @@
 # Task list
 
+## 2026-12-25 — Merge the away fix for the version after 0.3.0 (Claude worker, item 307; owner: "Yes, in the next version after 0.3.0")
+
+- ✅ 0.3.0 published on 25 December 2026 (tag v0.3.0 at ac81602)
+- ✅ Merge away-equals-watched (reviewed three times: ready). Its changelog line stands above 0.3.0 under "Next version · not released yet"; the 0.3.0 section is unchanged
+- ✅ Saves of the merged code are accepted by the real code of v0.3.0 and the other way round: 834 of 834, homunculi and mercenaries among them; nothing changes in reading. The save version stays 5
+- ✅ Merged diff read against 0.3.0: nothing touches the save version 5 step, and no rule of the saved sets clashes. ⚠️ Found, not changed: a member can now be down when the player comes back, and the Fight page then draws it standing with an empty HP bar (the text says Defeated)
+- ✅ Typecheck; complete tests: 389 files, 4,000 passed, 40 skipped, 0 failed (⚠️ the known vitest `onTaskUpdate` runner error came with the background tests, also when they were run again in parts; no test failed). Bench tests of the away fix pass; Knight 60 held in town 0 of 12
+- ✅ No version bump, tag, release or build. ⚠️ The frozen save check still holds 0.2.2; it is renewed in the next job, with the repair of that guard
+
 ## 2026-12-25 — Two repairs before the 0.3.0 build (Claude worker, branch repairs-0.3.0, reviewed twice: ready, merged on 2026-12-25; owner said yes)
 
 - ✅ Map picker: the list of maps has a limited height again and draws only the rows near the window (level 45: 24 rows instead of 209). What stands above the maps scrolls with them. ⚠️ Not tried on a phone
@@ -42,6 +51,23 @@
 - ✅ (Added) Monsters that join a running fight are drawn; a fight the party was called away from leaves no monster standing in town; a walk is drawn to its end
 - ✅ Looked at in the running game at 320, 360 and 450 px: 1, 4 and 12 members, bosses, a loss, town, party switch, reduce animations. ⚠️ With 12 members around one small monster it is hard to see
 - ✅ Speed with the large test save: 59.8 pictures a second, today's build 59.9. ⚠️ Not tried on a phone or in the Windows program
+
+## 2026-12-24 — Item 307, fixes after the second review (Claude worker, branch away-equals-watched, merged on 2026-12-25)
+
+- ✅ Finding 1: parties that wear out about once an hour are held in town while away, never watched. Now 0 held at level 60, 65, 70 and 85; exp within about 3% of watched
+- ⚠️ Finding 2: a full roster without sit rules takes 2 to 3.5 s for 8 hours; no safe speed-up found, nothing changed, the owner decides
+- ✅ Finding 3: cap the average of a life, upper limit on the end of a stretch
+- ✅ Finding 4: stretch.ts valid UTF-8
+- ✅ Finding 5: measurement cap by whether a party is measured in stretches, not by map
+- ✅ Changelog line
+
+## 2026-12-24 — Item 307, fixes after the review (Claude worker, branch away-equals-watched, merged on 2026-12-25)
+
+- ✅ Finding 1: old samples no longer count, also when the save was made while the party was watched, or an old version shares the save
+- ✅ Finding 2: parties without a sit rule that use HP and SP slowly: 8 hours away now within about 5% of watched (was +35% to +53%). ⚠️ A party of 12 of this kind costs about 1.3 s for 8 hours, five of them 3 to 4 s; the benchmark stays under its 1,200 ms limit
+- ✅ Finding 5: tests for the 90% rule, the 1 hour limit, the shortcut and a save with no rates
+- ✅ Finding 4: cause found, nothing to change: the test characters start with an empty exp bar, so an early death costs them almost nothing
+- ✅ Changelog line and contract text
 
 ## 2026-12-24 — Storage page fix into 0.3.0, build again, not published (Claude worker; owner: "Fix and test, but ask me before publishing")
 

@@ -1,7 +1,7 @@
 import { performance } from 'node:perf_hooks'
 import { describe, expect, it } from 'vitest'
 import { advance, measureCount, type GameState } from '@ro-idle/game-core'
-import { benchCatchup, CATCHUP_MAPS, MAX_MEASURES_30_DAYS, catchupBenchState, formatCatchup } from './bench-catchup.ts'
+import { benchCatchup, CATCHUP_MAPS, catchupBenchState, formatCatchup, maxMeasures30Days } from './bench-catchup.ts'
 import { loadGameData } from './load-data.ts'
 
 const data = loadGameData()
@@ -48,7 +48,7 @@ describe('30 days of the bench state through advance (review fix 5: the reuse wi
     return state
   }
 
-  it('one call equals 540 calls of 80 minutes equals irregular calls, the whole state; at most MAX_MEASURES_30_DAYS (15) measurements per party', () => {
+  it('one call equals 540 calls of 80 minutes equals irregular calls, the whole state; at most MAX_MEASURES_30_DAYS (15) measurements per party, 70 in stretches', () => {
     const start = catchupBenchState(data)
     const once = advance(start, data, 30 * DAY, [], { collectEvents: false }).state
     expect(once.clockMs).toBe(start.clockMs + 30 * DAY)
@@ -56,7 +56,7 @@ describe('30 days of the bench state through advance (review fix 5: the reuse wi
     expect(inSteps(start, 30 * DAY, [1, 7 * 60_000 + 3, 5 * 3_600_000, 999, 2 * DAY + 17])).toEqual(once)
     const measures = Object.keys(once.parties).map((id) => measureCount(once, id))
     console.log(`30 days: measurements per party ${measures.join(', ')}`)
-    for (const count of measures) expect(count).toBeLessThanOrEqual(MAX_MEASURES_30_DAYS)
+    for (const id of Object.keys(once.parties)) expect(measureCount(once, id)).toBeLessThanOrEqual(maxMeasures30Days(once, id))
     // Every exp and the zeny stay non-negative safe integers.
     expect(Number.isSafeInteger(once.account.zeny) && once.account.zeny >= 0).toBe(true)
     for (const character of Object.values(once.characters)) {

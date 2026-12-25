@@ -430,6 +430,59 @@ export const tuning = {
    */
   measureMinKills: 60,
   /**
+   * Item 307 (owner 2026-12-24, away = watched): past `measureMinKills` a sample goes on until the party was refilled
+   * (a rest done, a trip to town, a wipe) this many times, and ends at a refill, so that it holds whole cycles from
+   * full HP and SP to full again. A party that drinks from its restock list ends by `measureRunOuts` instead.
+   */
+  measureMinRefills: 3,
+  /**
+   * Item 307: a party never refilled in its sample ends it at `measureMinKills` kills while every living member still
+   * has this share of its maximum HP and SP, in percent: it uses so little that its first minutes are its whole life.
+   */
+  measureFullPoolPercent: 90,
+  /**
+   * Item 307: run-outs with not one wipe (the replays of `runOutReplays` counted, over all samples of the party) after
+   * which a party is taken as safe at them: bag ends are no longer replayed, and a sample ends after
+   * `measureSafeBags` bags: more of either only sharpens the chance of a wipe. 18 is two bags with their 8 replays.
+   * It cuts a catch-up of 8 hours for the `spBurners` party from 850 to 276 ms; parties that lose now and then (level
+   * 40 and 45 on pay_dun00, a no-sit party of three) lost as often with it as without, 40 seeds each.
+   */
+  measureSafeRunOuts: 18,
+  measureSafeBags: 2,
+  /**
+   * Item 307 (review finding 2): a party with no sit rule that was not refilled in this much time on the map, and used
+   * nothing of its restock list, uses its HP and SP up over hours: its first minutes say nothing about the rest of its
+   * life. It is measured in stretches from the HP and SP it really has (`PartyRates.stretch`). A party that runs dry
+   * sooner keeps its sample of whole cycles.
+   */
+  measureSlowAfterMs: 600_000,
+  /**
+   * Item 307: a stretch is this much time on the map played for real in a hidden sample (less for a party of more than
+   * `stretchSampleMembers`, whose fights cost more time to work out and show as much in a shorter time), and then at most
+   * `stretchLeapMaxMs` more paid at its rates (or `stretchLeapGrowth` × the time since the party's first measurement,
+   * when that is longer, as with `rateReuseGrowth`: a long time away costs few samples): until a member has used `stretchPoolPercent` percent of its
+   * maximum HP or SP, or `stretchLeftPercent` percent of what it had left, or the last but one of an item (SP under
+   * `stretchEmptySpPercent` percent at both ends of the sample counts as empty, and holds nothing up). A sample
+   * with a death, a wipe or a trip to town in it is paid as it was, with nothing after it.
+   * Do not make the sample shorter to save time: Increase Agility and Blessing last 4 minutes, and a sample of a small
+   * party that sees no new cast takes it to use no SP (2 minutes: +28% over 8 hours).
+   */
+  stretchSampleMs: 300_000,
+  stretchSampleMembers: 5,
+  stretchSampleMinMs: 120_000,
+  stretchLeapMaxMs: 2_400_000,
+  stretchLeapGrowth: 0.5,
+  stretchPoolPercent: 20,
+  stretchLeftPercent: 60,
+  stretchEmptySpPercent: 5,
+  /**
+   * Item 307 (second review, finding 1): whole lives of a party measured in stretches (from full HP and SP to the wipe or
+   * the trip to town) are noted until they fill this much time on the map; then it is paid at their mean and its next
+   * lives are as long as those. One is enough for a party that lives for hours; of one that wears out in half an hour
+   * the short lives must be among them, as three in a row hold it in its town.
+   */
+  stretchLivesMs: 14_400_000,
+  /**
    * Builder's call (`MEASURE_MAX_SIM_MS`): ... or after this much game time on the map, whichever comes first. Raised
    * from 30 minutes in the review fixes, so that a sample can empty its bag `measureRunOuts` times.
    */

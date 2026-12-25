@@ -19,13 +19,14 @@ import { countWipeFreeFight, wipeParty } from '../party/wipe.ts'
 import { dropChance } from '../rewards/drops.ts'
 import { createRng, mixSeed, type Rng } from '../rng.ts'
 import { regenBasisPoints, restGain, restTickNumber } from '../rules/rest.ts'
-import type { Character, CharacterId, ExpPair, GameState, ItemInstanceId, Party, PartyBackground, PartyId } from '../state/types.ts'
+import type { Character, CharacterId, ExpPair, GameState, ItemInstanceId, Party, PartyBackground, PartyId, PartyRates, SeenLives } from '../state/types.ts'
 import { applyAutoSell } from '../storage/auto-sell.ts'
 import { tuning } from '../tuning.ts'
 import { searchMs } from '../world/crowding.ts'
-import { bagScaleOf, carryAt, chunkEnd, drawBagScale, drawHomunculusDeath, drawMercenaryDeath, drawWipe, paidAt, reuseWindowMs } from './chunk.ts'
-import { measureAt } from './measure.ts'
-import { backgroundSeed, emptyBackground, isRateFighting, partyHash, SEED_PURPOSE } from './rates.ts'
+import { bagScaleOf, carryAt, chunkEnd, drawBagScale, drawHomunculusDeath, drawMercenaryDeath, drawWipe, latestStretchEndMs, paidAt, reuseWindowMs } from './chunk.ts'
+import { measureNext } from './measure.ts'
+import { emptyLife, MAX_LIVES, nextLife, ratesOfLives, withLifeEnded, withTimePaid } from './stretch.ts'
+import { backgroundSeed, emptyBackground, isRateFighting, partyHash, SEED_PURPOSE, withoutRates } from './rates.ts'
 import { huntIsDue } from '../bosses/hunt.ts'
 
 /**
@@ -40,8 +41,11 @@ import { huntIsDue } from '../bosses/hunt.ts'
  *    watched party (`arrive`, `serveInTown`, engine/trips.ts): that code already is arithmetic on end times. A party
  *    idle, held, or with nothing due before the call's end is not touched at all (the very same object).
  * 2. On its map the party fights by rates (`isRateFighting`). With no rates, or stale rates old enough
- *    (`reuseWindowMs`, chunk.ts), they are measured first (`measureAt`, a hidden run of its real fights through
- *    trips and wipes, measure.ts).
+ *    (`reuseWindowMs`, chunk.ts), they are measured first (`measureNext`, a hidden run of its real fights through
+ *    trips and wipes, measure.ts). Item 307: a party with no sit rule that uses its HP and SP up over hours is measured
+ *    in stretches (`PartyRates.stretch`) from the HP and SP it really has: they go down as it is paid, and the deaths,
+ *    trips and wipes of the samples happen as they were seen. After whole lives of `tuning.stretchLivesMs` together it is
+ *    paid at the mean of them, and each new life is as long as one of those and ends as it did (`nextLife`, stretch.ts).
  * 3. A chunk ends at the first of: the next base or job level of any member, a carried item running out, stale rates
  *    falling due for measuring, a down member standing up, `rateChunkMaxMs`, and the wipe drawn for it when it began
  *    (`drawWipe`, chunk.ts). Its end time is kept in the state, so a chunk may outlast a call: each call pays it up to
@@ -214,6 +218,11 @@ function repairChunk(run: Run, partyRun: PartyRun, atMs: number): void {
     party.background = bg = { ...bg, rates: null, chunk: null, stale: false }
   }
   if (bg.anchorMs !== null && bg.anchorMs > ahead) party.background = bg = { ...bg, anchorMs: null }
+  // A stretch that would never end is ended where the longest one could.
+  if (bg.rates?.stretch !== undefined) {
+    const latest = latestStretchEndMs(bg, bg.rates, atMs)
+    if (bg.rates.stretch.untilMs > latest) party.background = bg = { ...bg, rates: { ...bg.rates, stretch: { ...bg.rates.stretch, untilMs: latest } } }
+  }
   const chunk = bg.chunk
   if (chunk === null) return
   const broken =
@@ -468,7 +477,7 @@ function startChunk(run: Run, partyRun: PartyRun, startMs: number): void {
   }
   if (someoneOutOfStock(run, party)) {
     // The bag is filled again in town: the next one draws its own length.
-    if (party.background !== undefined) party.background = { ...party.background, chunk: null, bagScale: null }
+    if (party.background !== undefined) party.background = { ...lifeEnded(run, party, false, startMs), chunk: null, bagScale: null }
     goToTown(run, partyRun, startMs, 'restock')
     const tally = partyRun.background?.tally ?? null
     if (tally !== null) tally.townTrips++
@@ -480,9 +489,13 @@ function startChunk(run: Run, partyRun: PartyRun, startMs: number): void {
   let hired = false
   for (const id of party.members) if (hireAtFightStart(run.draft, run.data, id, startMs, partyRun.events)) hired = true
   if (hired) run.world.upkeepChanged?.()
+  // Item 307: samples that ended at their 60th kill (a save from before whole cycles, or one an old version played in
+  // between) pay a party that uses much SP far too much and saw none of its wipes. The rates and the evidence of them
+  // are thrown away, as after a command, also when only the evidence is left (the party was watched when it saved).
+  if (backgroundOf(party).wipeEvidence.wholeCycles !== true) party.background = backgroundOf(withoutRates(party))
   let bg = backgroundOf(party)
-  if (bg.rates === null || (bg.stale && startMs >= bg.rates.measuredAtMs + reuseWindowMs(bg, bg.rates)) || lacksHomunculusExp(run, party, bg.rates) || lacksMercenaryEvidence(run, party, bg.rates)) {
-    const rates = measureAt(run.draft.state, run.data, party, startMs, bg.wipeEvidence.runOuts === 0 ? tuning.measureFirstRunOuts : tuning.measureRunOuts)
+  if (bg.rates === null || ratesEnded(bg, bg.rates, startMs) || lacksHomunculusExp(run, party, bg.rates) || lacksMercenaryEvidence(run, party, bg.rates)) {
+    const rates = measureNext(run.draft.state, run.data, party, startMs, bg.wipeEvidence.runOuts === 0 ? tuning.measureFirstRunOuts : tuning.measureRunOuts)
     const evidence = bg.wipeEvidence
     bg = {
       ...bg,
@@ -490,33 +503,48 @@ function startChunk(run: Run, partyRun: PartyRun, startMs: number): void {
       stale: false,
       measures: bg.measures + 1,
       anchorMs: bg.anchorMs ?? startMs,
-      wipeEvidence: {
+      // A stretch's own deaths and wipes happen as they were seen (item 307): none is drawn, so none is pooled.
+      wipeEvidence: rates.stretch !== undefined ? evidence : {
         sampledFightMs: evidence.sampledFightMs + rates.fightMs,
         wipes: evidence.wipes + rates.wipes,
         runOuts: evidence.runOuts + rates.runOuts,
-        runOutWipes: evidence.runOutWipes + rates.runOutWipes
+        runOutWipes: evidence.runOutWipes + rates.runOutWipes,
+        wholeCycles: true
       },
       ...pooledHomunculusEvidence(bg, rates),
       ...pooledMercenaryEvidence(bg, rates)
     }
     // Review of the F3 fix: a homunculus out now that the new sample still has no rate for gets 0, so that these
     // rates are measured once for it, never at every chunk (`lacksHomunculusExp`).
-    const filled = withHomunculusEntries(run, party, rates)
+    let filled = withHomunculusEntries(run, party, rates)
+    if (filled.stretch !== undefined) {
+      // Item 307: a life begins when everybody stands at full HP and SP, and goes on from stretch to stretch.
+      const before = partyRun.party.background?.rates?.stretch
+      const life = allFull(run, party) ? emptyLife() : before?.life
+      const seen = before?.seen
+      filled = { ...filled, stretch: { ...filled.stretch, ...(life === undefined ? {} : { life }), ...(seen === undefined ? {} : { seen }) } }
+    }
     if (filled !== rates) bg = { ...bg, rates: filled }
   }
-  const rates = bg.rates
+  let rates = bg.rates
   if (rates === null) return
+  if (rates.stretch?.whole !== undefined && (startMs >= rates.stretch.untilMs || allFull(run, party))) {
+    // Item 307: the next life begins.
+    rates = { ...rates, stretch: nextLife(rates.stretch, startMs, createRng(backgroundSeed(bg.seed, party.id, startMs, SEED_PURPOSE.life)).next()) }
+    bg = { ...bg, rates }
+  }
   // The bag's scale is drawn once per bag: a trip or a wipe (the bag filled again) clears it, and the next chunk draws
   // a new one. Everything else keeps it, as the party carries the same partly used bag: a stale re-measure, the rates
   // dropped after a command (`withoutRates`), a party that was watched for a while (`leaveBackground`). Review L7: a
   // new draw in the middle of a bag made parties changed often use more items (rates.ts, `withoutRates`).
-  if ((bg.bagScale ?? null) === null) {
+  if (rates.stretch !== undefined) bg = { ...bg, bagScale: null }
+  else if ((bg.bagScale ?? null) === null) {
     const scale = drawBagScale(rates, createRng(backgroundSeed(bg.seed, party.id, startMs, SEED_PURPOSE.bag)).next())
     if (scale !== null) bg = { ...bg, bagScale: scale }
   }
   let endMs = chunkEnd(run.draft.state, run.data, party, bg, rates, startMs)
   const u = createRng(backgroundSeed(bg.seed, party.id, startMs, SEED_PURPOSE.wipe)).next()
-  let wipeAtMs = drawWipe(bg, rates, startMs, endMs, u)
+  let wipeAtMs = rates.stretch === undefined ? drawWipe(bg, rates, startMs, endMs, u) : rates.stretch.wipe && endMs >= rates.stretch.untilMs ? endMs : null
   if (wipeAtMs !== null) endMs = wipeAtMs
   // Final review F3: a homunculus may die in the chunk; the chunk then ends there (a wipe drawn after it is dropped).
   const homRng = bg.homunculusEvidence === undefined ? null : createRng(backgroundSeed(bg.seed, party.id, startMs, SEED_PURPOSE.homunculusDeath))
@@ -538,6 +566,64 @@ function startChunk(run: Run, partyRun: PartyRun, startMs: number): void {
     ...bg,
     chunk: { startMs, endMs, paidToMs: startMs, wipeAtMs, ...(homKept === null ? {} : { homunculusDeath: homKept }), ...(mercenaryDeath === null ? {} : { mercenaryDeath }) }
   }
+}
+
+/** The rates with their stretch over at `atMs` at the latest (those of whole lives are as they were). */
+function cutStretch(rates: PartyRates | null, atMs: number): PartyRates | null {
+  if (rates === null || rates.stretch === undefined || rates.stretch.whole !== undefined) return rates
+  return { ...rates, stretch: { ...rates.stretch, untilMs: Math.min(rates.stretch.untilMs, atMs) } }
+}
+
+/** Every member stands at full HP and SP. */
+function allFull(run: Run, party: Party): boolean {
+  return party.members.every((id) => {
+    const member = run.draft.state.characters[id]
+    if (member === undefined) return true
+    const { maxHp, maxSp } = playerFighter(member, run.draft.state, run.data)
+    return member.hp >= maxHp && member.sp >= maxSp
+  })
+}
+
+/**
+ * Item 307: the party is refilled at `atMs` (a wipe, or a trip to town). When it is measured in stretches and its whole
+ * life since the last time it was full is known, that life is noted; once enough of them are, it is paid at their mean
+ * from now on, life after life (`RateStretch.whole`). Its background record then, or as it was.
+ */
+function lifeEnded(run: Run, party: Party, wiped: boolean, atMs: number): PartyBackground {
+  const bg = backgroundOf(party)
+  const stretch = bg.rates?.stretch
+  const life = stretch?.life
+  if (bg.rates === null || stretch === undefined || life === undefined || !(life.onMapMs >= 1)) return bg
+  const lost: SeenLives['lost'] = {}
+  for (const id of party.members) {
+    const member = run.draft.state.characters[id]
+    if (member === undefined) continue
+    const { maxHp, maxSp } = playerFighter(member, run.draft.state, run.data)
+    lost[id] = { hp: Math.max(0, maxHp - member.hp), sp: Math.max(0, maxSp - member.sp) }
+  }
+  const seen = withLifeEnded(stretch.seen, life, wiped, lost)
+  if (seen.sum.onMapMs >= tuning.stretchLivesMs || seen.lives.length >= MAX_LIVES) return { ...bg, rates: ratesOfLives(seen, bg.rates, atMs), stale: false }
+  // The next stretch begins with the next life.
+  const { life: _ended, ...kept } = stretch
+  return { ...bg, rates: { ...bg.rates, stretch: { ...kept, seen, untilMs: Math.min(stretch.untilMs, atMs) } } }
+}
+
+/** The rates no longer hold at `atMs`: their stretch is over (item 307, not of whole lives), or they are stale and were used long enough. */
+function ratesEnded(bg: PartyBackground, rates: PartyRates, atMs: number): boolean {
+  if (rates.stretch !== undefined && rates.stretch.whole === undefined) return atMs >= rates.stretch.untilMs
+  return bg.stale && atMs >= rates.measuredAtMs + reuseWindowMs(bg, rates)
+}
+
+/**
+ * Item 307: the HP and SP a member of a party measured in stretches uses up as it is paid: `hp` and `sp` are what it
+ * gains (below 0: loses). It stays alive on 1 HP at least: who dies in a stretch is down at its end (`finishChunk`).
+ */
+function withPoolChange(member: Character, hp: number, sp: number, state: GameState, data: GameData): Character {
+  if (hp === 0 && sp === 0) return member
+  const max = hp > 0 || sp > 0 ? playerFighter(member, state, data) : { maxHp: Infinity, maxSp: Infinity }
+  const nowHp = hp > 0 ? Math.max(member.hp, Math.min(max.maxHp, member.hp + hp)) : Math.max(1, member.hp + hp)
+  const nowSp = sp > 0 ? Math.max(member.sp, Math.min(max.maxSp, member.sp + sp)) : Math.max(0, member.sp + sp)
+  return { ...member, hp: nowHp, sp: nowSp }
 }
 
 /**
@@ -689,6 +775,12 @@ function payTo(run: Run, partyRun: PartyRun, atMs: number): void {
   const tally = partyRun.background?.tally ?? null
   const delta = (carry: number, perHour: number): number => paidAt(carry, perHour, start, to) - paidAt(carry, perHour, start, from) + 0
   const draft = run.draft
+
+  // Item 307: before the exp, whose level up fills HP and SP (it only comes at the chunk's end).
+  for (const [id, pools] of Object.entries(rates.stretch?.poolsPerHour ?? {})) {
+    const member = draft.state.characters[id]
+    if (member !== undefined && member.hp > 0) putCharacter(draft, withPoolChange(member, delta(0, pools.hp), delta(0, pools.sp), draft.state, run.data))
+  }
 
   for (const id of party.members) {
     const rate = rates.expPerHour[id]
@@ -883,13 +975,32 @@ function finishChunk(run: Run, partyRun: PartyRun): void {
   const mercDeath = chunk.mercenaryDeath
   const mercenaryDied = mercDeath !== undefined && mercDeath.atMs === endMs && mercenaryDiesByRates(run, partyRun, mercDeath.ownerId, endMs)
   const mercenaryGone = mercenaryDied && run.draft.state.characters[mercDeath.ownerId]?.mercenaryOrder?.autoRenew !== true
-  const wiped = chunk.wipeAtMs !== null && endMs === chunk.wipeAtMs
-  if (!wiped) countWipeFreeFight(party, Math.round((endMs - chunk.startMs) * rates.fightShare))
+  const stretch = rates.stretch
+  // The fight a stretch's wipe came in may use up the bag as well, a moment before by rates: it is the wipe that counts.
+  const wipeNear = stretch?.wipe === true && (stretch.whole === undefined || (stretch.untilMs - endMs) * 10 < stretch.whole.ms)
+  const wiped = (chunk.wipeAtMs !== null && endMs === chunk.wipeAtMs) || (wipeNear && someoneOutOfStock(run, party))
+  if (stretch !== undefined && endMs >= stretch.untilMs) {
+    // The end of a stretch: who died in it is down, the others go on with the statuses they had.
+    for (const id of party.members) {
+      const member = state.characters[id]
+      if (member === undefined || member.hp <= 0) continue
+      putCharacter(run.draft, stretch.downs.includes(id) ? { ...member, hp: 0, statuses: {} } : { ...member, statuses: stretch.statuses[id] ?? {} })
+    }
+  }
+  // Item 307: the fighting before a wipe was without one as well, so it can end the streak first, as in a watched party.
+  countWipeFreeFight(party, Math.round((endMs - chunk.startMs) * rates.fightShare))
+  if (stretch?.life !== undefined) {
+    party.background = { ...backgroundOf(party), rates: { ...rates, stretch: { ...stretch, life: withTimePaid(stretch.life, rates, endMs - chunk.startMs) } } }
+  }
+  // The party of the stretch is not the party of now: the next one is measured at once.
+  if (stretch !== undefined && (ranOutUnlisted || stood || homunculusDied || mercenaryGone)) {
+    party.background = { ...backgroundOf(party), rates: cutStretch(backgroundOf(party).rates, endMs) }
+  }
   party.background = { ...backgroundOf(party), stale: before.stale || levelled || ranOutUnlisted || stood || homunculusDied || mercenaryGone }
 
   // The chunk's `backgroundProgress` event comes once what ended it was acted on, so it holds the wipe's deaths or
   // the trip to town it led to (stage 4 Task 7).
-  if (wiped || (someoneOutOfStock(run, party) && wipesAtRunOut(backgroundOf(party), endMs, party.id))) {
+  if (wiped || (stretch === undefined && someoneOutOfStock(run, party) && wipesAtRunOut(backgroundOf(party), endMs, party.id))) {
     // A wipe: every member is down, and the party is in its town at once (party/wipe.ts). Its exp cost is in the
     // rates already (the sample's wipes took it). The members it kills are counted as deaths in the tally here (stage
     // 4 Task 7); the rate's deaths leave out those of the sample's wipes (background/measure.ts), so none is counted twice.
@@ -901,7 +1012,7 @@ function finishChunk(run: Run, partyRun: PartyRun): void {
       if (tally !== null) tally.deaths++
     }
     // The town fills the bags again: the next one draws its own length.
-    party.background = { ...backgroundOf(party), bagScale: null }
+    party.background = { ...lifeEnded(run, party, true, endMs), bagScale: null }
     wipeParty(partyRun, endMs)
   } else startChunk(run, partyRun, endMs)
   emitProgress(partyRun, endMs)

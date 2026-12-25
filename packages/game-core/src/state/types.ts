@@ -357,7 +357,8 @@ export type PartyRates = {
   /** Game time of the measurement. */
   measuredAtMs: number
   /**
-   * Game time the sample spent on the party's map (fighting, searching, resting): up to the 60th kill or 30 minutes.
+   * Game time the sample spent on the party's map (fighting, searching, resting): whole cycles from full HP and SP to
+   * full again with at least 60 kills, or an hour (background/measure.ts).
    * The time of its town trips and of its returns after a wipe is not in it: in the background those trips are made
    * by the real trip code, so every per-hour number below is per hour on the map.
    */
@@ -432,6 +433,63 @@ export type PartyRates = {
    * are not under-counted. Empty when the sample has no whole bag; absent in saves from before it (read as none).
    */
   cutBagMs?: number[]
+  /** Item 307: set for a party measured in stretches; its wipes then come where its samples or its lives end. Absent otherwise. */
+  stretch?: RateStretch
+}
+
+/**
+ * Item 307 (review finding 2): what the rates of a party measured in stretches also say. Such a party has no sit rule
+ * and uses its HP and SP up over hours, so its rates hold for a while only, and its members' HP and SP really change
+ * while it is paid by them (background/apply.ts `payTo`).
+ */
+export type RateStretch = {
+  /** Game time up to which the rates hold; the next stretch is measured then, from the HP and SP of that moment. */
+  untilMs: number
+  /** What each living member's HP and SP change by per hour (below 0: used up), level ups left out. */
+  poolsPerHour: Record<CharacterId, { hp: number; sp: number }>
+  /** The members who died in the sample, in a stretch that ends with it: they are down from `untilMs` on. */
+  downs: CharacterId[]
+  /** The sample ended in a wipe: the party wipes at `untilMs`. */
+  wipe: boolean
+  /** The members' statuses at the stretch's end (their times count from `untilMs`): the next one starts with them. */
+  statuses: Record<CharacterId, Record<string, CombatantStatus>>
+  /**
+   * What the party was paid since it was last at full HP and SP, everybody standing (absent when it has not been so
+   * since it is measured in stretches). When it is refilled (a wipe, a trip to town) this is one whole life of it.
+   */
+  life?: StretchLife
+  /**
+   * The whole lives seen so far. Once they fill `tuning.stretchLivesMs` on the map (one is enough when it lasts for
+   * hours), the party is paid at their mean (background/apply.ts `lifeEnded`), so that a long time away costs the
+   * samples of those lives only.
+   */
+  seen?: SeenLives
+  /**
+   * Set when the rates are the mean of whole lives. They hold like those of a sample of whole cycles. Each time the
+   * party stands full a new life begins, `ms` long on the map, as long as one of `lives` drawn at random: its HP and SP go
+   * down evenly by `lost` until `untilMs`, and it wipes there if that life ended in a wipe (`wipe`). Second review, finding
+   * 1: the lives of a party that wears out are much of a length. Wipes drawn at any moment came close together three
+   * times in a row far too often, and held the party in its town.
+   */
+  whole?: { ms: number; lives: SeenLife[]; lost: SeenLives['lost'] }
+}
+
+/** Item 307: how long one whole life of a party was on the map, and whether a wipe ended it (or a trip to town). */
+export type SeenLife = { ms: number; wiped: boolean }
+
+/** Item 307: whole lives of a party, with what it was paid in them and its members' HP and SP below full at their ends, summed up. */
+export type SeenLives = { lives: SeenLife[]; sum: StretchLife; lost: Record<CharacterId, { hp: number; sp: number }> }
+
+/** Item 307: sums over a party's life so far; the amounts are what its rates owed, fractions included. */
+export type StretchLife = {
+  onMapMs: number
+  fightMs: number
+  exp: Record<CharacterId, ExpPair>
+  homunculusExp: Record<CharacterId, number>
+  kills: Record<number, number>
+  used: Record<CharacterId, Record<number, number>>
+  zeny: number
+  deaths: number
 }
 
 /**
@@ -471,6 +529,13 @@ export type WipeEvidence = {
   /** Run-outs of a restock item in them, and those that ended in a wipe (drawn at each run-out, apply.ts). */
   runOuts: number
   runOutWipes: number
+  /**
+   * Item 307: true when every sample in it was one of whole cycles, from full HP and SP to full again
+   * (background/measure.ts). A version from before it samples 60 kills only, which hides wipes, and writes the four
+   * fields above alone, so the mark is absent whenever such a version measured: the evidence and any rates with it
+   * are then thrown away and measured again at the next chunk (background/apply.ts `startChunk`).
+   */
+  wholeCycles?: boolean
 }
 
 /** Final review F3: time on the map a homunculus was out (alive, its owner standing, whole ms) and its deaths in it (a number, 0 or more). */
