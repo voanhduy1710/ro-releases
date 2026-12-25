@@ -70,7 +70,8 @@ about 50s each. See `docs/superpowers/plans/2026-12-02-release-speed-results.md`
 
 ## Hard rules
 
-- **Save format v4.** Old saves must always load. Normalizers are idempotent. Any new saved field is optional and has a safe default. Add migration tests.
+- **Save format v5** (0.3.0 and later; 0.2.x wrote v4). Old saves must always load. Normalizers are idempotent. Any new saved field is optional and has a safe default. Add migration tests.
+- **The save is checked before it is written.** The app reads every save back before it writes it and refuses one that `parseSave` refuses. So a state the save check does not accept stops all saving. A new number in the background bookkeeping (`carry`, rates) must stay inside what `background/shape.ts` accepts after every command, not only after a chunk.
 - **Pinned checksums.** The self-test and save-proof checksums are pinned. Change a pin only with a written reason.
 - **Numbers come from the reference.** Numbers, names and formulas come from `C:\rAthena\reference`; cite file:line in comments. Never invent them.
 - **Game rules belong to the owner.** Rules, balance and rates are the owner's decisions. Where you must choose, take the plan's default and list it in your report as needing the owner's OK.
@@ -87,5 +88,5 @@ about 50s each. See `docs/superpowers/plans/2026-12-02-release-speed-results.md`
 
 - **Offline catch-up, 8 h at level 30 on pay_dun00:** root cause found (2026-11-30): stale rates from a lower level kept too long after level-ups (−6.7% exp over 2000 seeds). Owner's call (2026-11-30): the middle setting, `rateReuseGrowth` 1 (windows double), measures cap 15 in 30 days (worst bench party 12). The gap is −3.6% (SE 2.3) over seeds 1-2000, the same gain as option B (growth 0, −3.4%) but within the wall-clock budgets. The rest of the gap is not explained. Numbers in `docs/superpowers/plans/2026-11-30-catchup-8h-rootcause.md`.
 - **Last owner rules before v0.2.0 (2026-11-30):** O2 — sending a party to another map or home, or starting or calling off a boss hunt that moves it, during a fight loses that fight like a member leaving (`loseFightOnChange`; app asks first). O3 — a command that drops the rates first no longer makes a leave free: `PartyBackground.lastFight` keeps the share and the measured members. O4 — the 8 h bench budget is 1,200 ms (`CATCHUP_8H_BUDGET_MS`). L6 — README rewritten for the public `voanhduy1710/ro-releases`. Still open for the owner: O1 (RO client art in the public APK/exe).
-- **Review lows L7, L9, L12, L13 and L-11:** fixed in the 2026-11-30 Codex worker commits; `Task list.md` has evidence. Save remains v4 and checksum pins are unchanged. Old saves cannot reconstruct an unrecorded past homunculus unlock, so absent markers derive current eligibility or known skills.
+- **Review lows L7, L9, L12, L13 and L-11:** fixed in the 2026-11-30 Codex worker commits; `Task list.md` has evidence. The save was v4 then (v5 since 0.3.0) and the checksum pins did not change. Old saves cannot reconstruct an unrecorded past homunculus unlock, so absent markers derive current eligibility or known skills.
 - **Phone USB test and the v0.2.0 release:** these are owner steps.
