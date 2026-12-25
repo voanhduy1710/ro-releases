@@ -3,7 +3,7 @@ import { monsterCombatant } from '../combat/monster.ts'
 import { inReach, inReachAt } from '../fight/approach.ts'
 import { reportDeath } from '../fight/damage.ts'
 import { endStatuses, refit } from '../fight/status-changes.ts'
-import { countAttackers, pickTarget } from '../fight/targeting.ts'
+import { countAttackers, pickTarget, targetOf } from '../fight/targeting.ts'
 import { initialTarget } from '../fight/monster-target.ts'
 import type { FightStep } from '../fight/world.ts'
 import type { GameData } from '../data/game-data.ts'
@@ -223,11 +223,19 @@ function enemiesOf(enc: Encounter, monster: Combatant): Combatant[] {
 }
 
 /**
- * The monster's target for its skills. Wink of Charm only stops its attacks on the charmer (unit_can_attack,
- * unit.cpp:3394-3395, called at unit.cpp:2932 and 3227); the target search and skill use do not check it, so a
- * charmed monster's skill lines still go at the charmer.
+ * The monster's target for its skills: the member it fights (`md->target_id`, mob.cpp:4402-4407 and 4433-4438), as
+ * for its attacks (`pickTarget`). While that one is hidden the first member it can see; nobody when it has lost its
+ * target. A caster of the players' side has no such target and takes the first enemy it can see.
+ *
+ * Wink of Charm only stops a monster's attacks on the charmer (unit_can_attack, unit.cpp:3394-3395, called at
+ * unit.cpp:2932 and 3227); the target search and skill use do not check it, so a charmed monster's skill lines still
+ * go at the charmer.
  */
 function skillTargetOf(enc: Encounter, monster: Combatant, data: GameData): Combatant | null {
+  if (enc.monsters.includes(monster)) {
+    const target = targetOf(enc, monster)
+    if (target === null || canBeSeen(monster, target, false, data)) return target
+  }
   return enemiesOf(enc, monster).find((f) => canBeSeen(monster, f, false, data)) ?? null
 }
 
