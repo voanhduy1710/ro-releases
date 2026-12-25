@@ -94,7 +94,7 @@ describe('where a player decides about a card or a piece of gear', () => {
     fireEvent.click(screen.getAllByText(/\+4 Blade/)[0]!)
     expect(screen.getAllByTestId('effect-note').map((line) => line.textContent)).toEqual([
       'Savage Babe Card: nothing it does works in this version.',
-      'Familiar Card: not in this version: Blind on attack.'
+      'Familiar Card, not in this version: Blind on attack.'
     ])
   })
 
@@ -105,7 +105,7 @@ describe('where a player decides about a card or a piece of gear', () => {
     const hero = (): Character => store().state.characters.c1!
     const view = render(<NoticeProvider><EquipmentTab character={hero()} initialSlot="rightHand" /></NoticeProvider>)
     expect(screen.getByText('Its special effects do not work in this version.')).toBeTruthy()
-    expect(screen.getByText('Familiar Card: not in this version: Blind on attack.')).toBeTruthy()
+    expect(screen.getByText('Familiar Card, not in this version: Blind on attack.')).toBeTruthy()
     view.unmount()
 
     const bow = pieceOf(1701)

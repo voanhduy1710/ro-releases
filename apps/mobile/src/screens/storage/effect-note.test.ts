@@ -28,6 +28,13 @@ describe('the note on effects that are not in this version', () => {
     expect(effectNote(undefined, data)).toBeNull()
   })
 
+  it('calls a drawback a drawback', () => {
+    const of = (name: string): string | null => text(items.find((item) => item.name === name)!.id)
+    expect(of('Ghostring Card')).toBe('Not in this version: slower HP recovery.')
+    expect(of('Sohee Card')).toBe('Not in this version: faster SP recovery.')
+    expect(of('The Paper Card')).toBe('Not in this version: losing SP per hit.')
+  })
+
   it('a list names the first parts and counts the rest', () => {
     expect(text(ICE_FALCHION, PARTS_IN_A_LIST)).toBe('Not in this version: Freeze on attack; Freeze on yourself on attack; and 2 more.')
     expect(text(FAMILIAR, PARTS_IN_A_LIST)).toBe(text(FAMILIAR))
@@ -36,7 +43,7 @@ describe('the note on effects that are not in this version', () => {
   it('a piece tells of itself and of each card in it, the same card once', () => {
     expect(pieceNotes(BLADE, [SAVAGE_BABE, SAVAGE_BABE, FAMILIAR, SKELETON_WORKER], data)).toEqual([
       'Savage Babe Card: nothing it does works in this version.',
-      'Familiar Card: not in this version: Blind on attack.'
+      'Familiar Card, not in this version: Blind on attack.'
     ])
     expect(pieceNotes(STUNNER, [], data)).toEqual(['Its special effects do not work in this version.'])
   })

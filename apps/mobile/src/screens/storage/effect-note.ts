@@ -1,5 +1,5 @@
 import { gearEffects, type GameData, type MissingEffect, type UnreadBonusKind } from '@ro-idle/game-core'
-import type { AttackTrigger, Effect, Item } from '@ro-idle/game-data'
+import type { Amount, AttackTrigger, Effect, Item } from '@ro-idle/game-data'
 
 /**
  * What a player is told about a card or a piece of gear whose effects are not all in this version. What is missing
@@ -18,6 +18,8 @@ const race = (one: { race?: string | undefined; class?: string | undefined }): s
 }
 const points = (one: { resource: 'hp' | 'sp' }): string => one.resource.toUpperCase()
 const words = (before: string, names?: string, after?: string): Words => ({ before, ...(names !== undefined && { names }), ...(after !== undefined && { after }) })
+/** Some missing effects are drawbacks, and the note must not make a gain of them. */
+const isLoss = (amount: Amount): boolean => typeof amount === 'number' && amount < 0
 /** "on attack" unless the effect asks for magic only, which a sword does not set off. */
 const whenAttacking = (trigger: AttackTrigger | undefined): string => (trigger !== undefined && trigger.magic && !trigger.weapon ? 'on magic' : 'on attack')
 
@@ -28,8 +30,8 @@ const whenAttacking = (trigger: AttackTrigger | undefined): string => (trigger !
 const UNREAD: { [K in UnreadBonusKind]: (effect: OneOf<K>, say: Say) => Words } = {
   moveSpeedPercent: () => words('walking speed'),
   moveSpeedAddPercent: () => words('walking speed'),
-  hpRegenPercent: () => words('', 'HP', 'recovery'),
-  spRegenPercent: () => words('', 'SP', 'recovery'),
+  hpRegenPercent: (one) => words(isLoss(one.percent) ? 'slower' : 'faster', 'HP', 'recovery'),
+  spRegenPercent: (one) => words(isLoss(one.percent) ? 'slower' : 'faster', 'SP', 'recovery'),
   gainOverTime: (one) => words('gaining', points(one), 'over time'),
   lossOverTime: (one) => words('losing', points(one), 'over time'),
   noRegen: (one) => words('no', points(one), 'recovery'),
@@ -55,7 +57,7 @@ const UNREAD: { [K in UnreadBonusKind]: (effect: OneOf<K>, say: Say) => Words } 
   autoCastOnAttack: (one, say) => words('casting', say.skill(one.skillId), whenAttacking(one.trigger)),
   autoCastWhenHit: (one, say) => words('casting', say.skill(one.skillId), 'when hit'),
   autoCastOnSkill: (one, say) => words('casting', say.skill(one.skillId), `with ${say.skill(one.triggerSkillId)}`),
-  gainPerHit: (one) => words('', points(one), 'per hit'),
+  gainPerHit: (one) => words(isLoss(one.value) ? 'losing' : '', points(one), 'per hit'),
   drain: (one) => words('draining', points(one)),
   vanish: (one) => words('burning', points(one), 'of monsters'),
   gainOnKill: (one) => words('', points(one), 'per kill'),
@@ -145,7 +147,7 @@ export function pieceNotes(itemId: number, cards: readonly number[], data: GameD
   for (const cardId of new Set(cards)) {
     const card = data.item(cardId)
     const note = effectNote(card, data, most)
-    if (card !== undefined && note !== null) notes.push(note.state === 'none' ? `${card.name}: nothing it does works in this version.` : `${card.name}: ${lowerFirst(note.text)}`)
+    if (card !== undefined && note !== null) notes.push(note.state === 'none' ? `${card.name}: nothing it does works in this version.` : `${card.name}, ${lowerFirst(note.text)}`)
   }
   return notes
 }
