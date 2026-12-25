@@ -154,7 +154,7 @@ function contractTick(run: UpkeepRun, characterId: string, t: number): void {
     character = { ...character, mercenary: null, mercenaryLoyalty: { ...loyalty } }
     if (order === null || !order.autoRenew) {
       putCharacter(draft, { ...character, mercenaryOrder: null })
-      mercenaryGone(draft, run.data, character)
+      mercenaryGone(draft, run.data, character, run.events)
       return
     }
   }
@@ -163,7 +163,7 @@ function contractTick(run: UpkeepRun, characterId: string, t: number): void {
   if (row === undefined) {
     // An order naming a grade the data lacks can never be met; it is dropped.
     putCharacter(draft, { ...character, mercenaryOrder: null })
-    if (mercenary !== null) mercenaryGone(draft, run.data, character)
+    if (mercenary !== null) mercenaryGone(draft, run.data, character, run.events)
     return
   }
   const problem = hireProblem(character, draft.state.account.zeny, order.type, order.grade)
@@ -172,7 +172,7 @@ function contractTick(run: UpkeepRun, characterId: string, t: number): void {
     putCharacter(draft, renewed)
     if (mercenary !== null) mercenaryInFight(draft, run.data, renewed, renewed.mercenary ?? null)
     // A mercenary hired after a wait changes how the party fights; a renewal of the one it had does not.
-    else invalidateRatesInDraft(draft, renewed.partyId)
+    else invalidateRatesInDraft(draft, renewed.partyId, run.events)
     return
   }
   order = {
@@ -182,13 +182,13 @@ function contractTick(run: UpkeepRun, characterId: string, t: number): void {
   }
   const waiting = { ...character, mercenaryOrder: order }
   putCharacter(draft, waiting)
-  if (mercenary !== null) mercenaryGone(draft, run.data, waiting)
+  if (mercenary !== null) mercenaryGone(draft, run.data, waiting, run.events)
 }
 
 /** The character's mercenary has left for good (no renewal): out of a fight under way, and the party's rates are stale. */
-function mercenaryGone(draft: Draft, data: GameData, character: Character): void {
+function mercenaryGone(draft: Draft, data: GameData, character: Character, events: GameEvent[] | null): void {
   mercenaryInFight(draft, data, character, null)
-  invalidateRatesInDraft(draft, character.partyId)
+  invalidateRatesInDraft(draft, character.partyId, events)
 }
 
 /**

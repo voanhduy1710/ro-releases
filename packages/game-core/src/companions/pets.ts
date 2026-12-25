@@ -8,6 +8,7 @@ import type { Rng } from '../rng.ts'
 import type { Character, GameState } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import type { CompanionCommand } from './command-types.ts'
+import type { GameEvent } from '../fight/events.ts'
 import type { TameTriedEvent } from './events.ts'
 import { ownerOfPet, petIdOf, petsOf, putPet, putTameOrders, tameOrdersOf } from './fields.ts'
 import { intimacyCuts, petBonusKey } from './pet-bonus.ts'
@@ -259,7 +260,7 @@ function petTick(run: UpkeepRun, characterId: string, petId: string, t: number):
   }
   // ref: src/map/pet.cpp:884
   putPet(draft, { ...pet, hunger, intimacy, nextHungerAtMs: t + Math.max(interval, 1), upkeepStopped: stopped })
-  if (intimacy !== pet.intimacy) refreshIfBonusChanged(draft, data, owner, before)
+  if (intimacy !== pet.intimacy) refreshIfBonusChanged(draft, data, owner, before, run.events)
 }
 
 /**
@@ -267,13 +268,13 @@ function petTick(run: UpkeepRun, characterId: string, petId: string, t: number):
  * changed what the owner gets, as `status_calc_pc` does in the reference; the measured rates of its party are
  * thrown away then (stage 4 Task 6).
  */
-function refreshIfBonusChanged(draft: Draft, data: GameData, owner: Character, before: { mobId: number; band: number }): void {
+function refreshIfBonusChanged(draft: Draft, data: GameData, owner: Character, before: { mobId: number; band: number }, events: GameEvent[] | null): void {
   const current = draft.state.characters[owner.id] ?? owner
   const after = petBonusKey(current, draft.state, data)
   if (after.mobId === before.mobId && after.band === before.band) return
   putChangedCharacter(draft, data, current)
   // Stage 4 Task 6: the owner's numbers changed (a pet crossing loyal, outside any command): its party's rates are stale.
-  invalidateRatesInDraft(draft, current.partyId)
+  invalidateRatesInDraft(draft, current.partyId, events)
 }
 
 // Commands

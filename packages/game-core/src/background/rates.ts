@@ -1,5 +1,6 @@
 import { giveZeny, openDraft, putParty, takeZeny, type Draft } from '../engine/draft.ts'
 import { mixSeed } from '../rng.ts'
+import type { GameEvent } from '../fight/events.ts'
 import type { GameState, Party, PartyBackground, PartyId, PartyRates, RateCarry, WipeEvidence } from '../state/types.ts'
 import { bagScaleOf, carryAt } from './chunk.ts'
 
@@ -144,24 +145,31 @@ export function invalidateRates(state: GameState, partyId: PartyId): GameState {
  * Repair after 0.3.0: pays the whole zeny a party is owed or owes (`carry.zeny`) once its chunk is closed, so that only
  * the fraction stays (never below 0 in the purse, as at a chunk's end). `withoutRates` keeps the whole sum, and the save
  * check refuses that ("expected a fraction above -1 and below 1"): the app then saved nothing until the debt was paid.
+ * `events` is given where this happens inside `advance`: a `backgroundProgress` event tells the away summary what was
+ * paid (`advance` drops it unless it was asked for).
  */
-export function withOwedZenyPaid(draft: Draft, party: Party): Party {
+export function withOwedZenyPaid(draft: Draft, party: Party, events: GameEvent[] | null = null): Party {
   const bg = party.background
   if (bg === undefined || bg.chunk !== null) return party
   const whole = Math.trunc(bg.carry.zeny)
   if (whole === 0) return party
-  if (whole > 0) giveZeny(draft, whole)
-  else takeZeny(draft, Math.min(-whole, Math.max(0, draft.state.account.zeny)))
+  const paid = Math.max(whole, -Math.max(0, draft.state.account.zeny))
+  if (paid > 0) giveZeny(draft, paid)
+  else takeZeny(draft, -paid)
+  if (paid !== 0) {
+    const atMs = draft.state.clockMs
+    events?.push({ kind: 'backgroundProgress', atMs, partyId: party.id, fromMs: atMs, kills: {}, exp: {}, used: {}, deaths: 0, zeny: paid, drops: {}, pieces: [], autoSoldZeny: 0, travelZeny: 0, townTrips: 0 })
+  }
   return { ...party, background: { ...bg, carry: { ...bg.carry, zeny: bg.carry.zeny - whole } } }
 }
 
 /** `invalidateRates` inside a draft, for code that changes a party's fighting numbers outside a command. */
-export function invalidateRatesInDraft(draft: Draft, partyId: PartyId | null | undefined): void {
+export function invalidateRatesInDraft(draft: Draft, partyId: PartyId | null | undefined, events: GameEvent[] | null = null): void {
   if (partyId === null || partyId === undefined) return
   const party = draft.state.parties[partyId]
   if (party === undefined) return
   const cleared = withoutRates(party)
-  if (cleared !== party) putParty(draft, withOwedZenyPaid(draft, cleared))
+  if (cleared !== party) putParty(draft, withOwedZenyPaid(draft, cleared, events))
 }
 
 /**

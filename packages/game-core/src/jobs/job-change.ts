@@ -406,7 +406,7 @@ function rejoinParty(draft: Draft, data: GameData, characterId: CharacterId, cha
   if (character === undefined || character.partyId !== null) return
   const party = Object.hasOwn(draft.state.parties, partyId) ? draft.state.parties[partyId] : undefined
   if (party !== undefined && !partyIsFull(party)) {
-    joinParty(draft, party, characterId)
+    joinParty(draft, party, characterId, events)
     events?.push({ kind: 'jobChangeRejoined', atMs, characterId, partyId })
     return
   }
