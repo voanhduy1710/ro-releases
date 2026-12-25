@@ -6,6 +6,8 @@ import { colors, minTouch } from './theme.ts'
 interface Props {
   title: string
   subtitle?: string
+  /** Something to know before choosing the row, in full under the subtitle (it wraps; the subtitle does not). */
+  note?: string
   /** Why the row cannot be used (shown in red under the subtitle). */
   reason?: string
   /** Usually an `ItemIcon` or `SkillIcon`. */
@@ -29,7 +31,7 @@ interface Props {
  * pressed and its right part is a control (`rightIsAction`), that part sits beside the pressable part, not inside it,
  * so a button is never inside a button (review L11); a plain marker on the right stays part of the tap area.
  */
-export function ListRow({ title, subtitle, reason, left, right, rightIsAction = false, onPress, disabled = false, last = false, selected, testID }: Props) {
+export function ListRow({ title, subtitle, note, reason, left, right, rightIsAction = false, onPress, disabled = false, last = false, selected, testID }: Props) {
   const split = onPress !== undefined && rightIsAction && right !== undefined
   const rowStyle = [styles.row, !last && styles.line, selected === true && styles.selected, disabled && { opacity: 0.55 }]
   const body = (
@@ -42,6 +44,11 @@ export function ListRow({ title, subtitle, reason, left, right, rightIsAction = 
         {subtitle ? (
           <Text kind="small" tone="muted" numberOfLines={1}>
             {subtitle}
+          </Text>
+        ) : null}
+        {note ? (
+          <Text kind="small" tone="muted">
+            {note}
           </Text>
         ) : null}
         {reason ? (

@@ -1,3 +1,4 @@
+import { effectNote, PARTS_IN_A_LIST } from './effect-note.ts'
 import { compatibleCards, type EquipmentPiece, type GameData, type Storage } from '@ro-idle/game-core'
 
 /** One card the storage holds that fits the piece (`compatibleCards`), with how many there are. */
@@ -7,6 +8,10 @@ export interface CardChoice {
   amount: number
   /** "×3 in storage". */
   subtitle: string
+  /** What of the card does nothing in this version, short for the list; null when all of it works. */
+  note: string | null
+  /** The same with every part named, for the question before the card goes in. */
+  fullNote: string | null
 }
 
 export function cardChoices(piece: EquipmentPiece, storage: Storage, data: GameData): CardChoice[] {
@@ -16,7 +21,9 @@ export function cardChoices(piece: EquipmentPiece, storage: Storage, data: GameD
       cardItemId,
       name: card?.name ?? `card ${cardItemId}`,
       amount: storage.stacks[cardItemId] ?? 0,
-      subtitle: `×${(storage.stacks[cardItemId] ?? 0).toLocaleString('en-US')} in storage`
+      subtitle: `×${(storage.stacks[cardItemId] ?? 0).toLocaleString('en-US')} in storage`,
+      note: effectNote(card, data, PARTS_IN_A_LIST)?.text ?? null,
+      fullNote: effectNote(card, data)?.text ?? null
     }
   })
 }

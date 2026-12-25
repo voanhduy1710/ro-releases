@@ -98,6 +98,7 @@ export function CardScreen({ pieceId }: { pieceId: string | null }) {
               testID={`card-${card.cardItemId}`}
               title={card.name}
               subtitle={card.subtitle}
+              {...(card.note !== null && { note: card.note })}
               left={<ItemIcon itemId={card.cardItemId} name={card.name} />}
               right={<Text kind="label" tone="info">Slot</Text>}
               onPress={() => setAsking(card)}
@@ -118,6 +119,11 @@ export function CardScreen({ pieceId }: { pieceId: string | null }) {
       >
         <View style={{ gap: 6 }}>
           <Text>{asking === null ? '' : `${asking.name} goes into ${label}.`}</Text>
+          {asking !== null && asking.fullNote !== null ? (
+            <Text tone="bad" testID="card-note">
+              {asking.fullNote}
+            </Text>
+          ) : null}
           <WarningBox>This is permanent: a card cannot be taken out of a piece again.</WarningBox>
         </View>
       </Popup>

@@ -8,6 +8,7 @@ import { ItemIcon } from '../../ui/ItemIcon.tsx'
 import { Popup } from '../../ui/Popup.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { AmountField } from './AmountField.tsx'
+import { effectNote } from './effect-note.ts'
 import { buyCommand, effectLine, itemFacts, parseAmount, sellCommand } from './item-facts.ts'
 import { zeny, type StorageRow } from './storage-rows.ts'
 
@@ -36,6 +37,7 @@ export function ItemPopup({ itemId, row, onClose }: Props) {
   const canSell = row !== null && row.sellEach > 0
   const isStack = row !== null && row.pieceId === undefined
   const effect = effectLine(item)
+  const missing = effectNote(item, data)
 
   /** Sends one command and says what came of it. */
   const send = (command: Command, success: string) => {
@@ -76,6 +78,11 @@ export function ItemPopup({ itemId, row, onClose }: Props) {
           </View>
         </View>
         {effect !== null ? <Text kind="small">{effect}</Text> : null}
+        {missing !== null ? (
+          <Text kind="small" tone="muted" testID="effect-note">
+            {missing.text}
+          </Text>
+        ) : null}
         {row !== null && row.cards.length > 0 ? <Text kind="small">Cards: {row.cards.join(', ')}</Text> : null}
         {row?.worn ? (
           <Text kind="small" tone="bad">

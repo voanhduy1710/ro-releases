@@ -7,7 +7,8 @@ export const RELEASE_NOTES = [
     'Fix: some buff rules never ended, and the character cast the buff all the time instead of fighting. This was so for Maximize Power, Fury, Mental Strength, Root, Counter Instinct, Stealth, Hindsight, Marionette Control and several songs with the condition “lacks status”. Your saved rules work without a change.',
     'Monsters aim their skills at the member they are fighting, as they do with their blows. Until now every aimed skill went at the first member of the party, so the order of the party decided who was hit; the Knight in front now also takes the spells of the monsters on him.',
     'Stolen items go straight into the storage like every other drop, with the message, the counters and auto-sell, also while you are away; Mug brings its zeny while you are away too. Until now they filled the thief’s bag until the thief became slow.',
-    'Whenever you open your game, things in a thief’s bag that the thief has no use for move into the storage, also those you put there yourself. Nothing is sold, and healing items, ammunition and what the thief’s rules and skills need stay with the thief, stolen healing items too.'
+    'Whenever you open your game, things in a thief’s bag that the thief has no use for move into the storage, also those you put there yourself. Nothing is sold, and healing items, ammunition and what the thief’s rules and skills need stay with the thief, stolen healing items too.',
+    'Cards, gear and arrows with effects that this version does not have now say so: in the item window, in the shop, in the list of gear to wear, and before you put a card in for good. The note tells whether nothing works or which part does not.'
   ] },
   { version: '0.3.1', date: '2026-12-26', notes: [
     'Fix: the game no longer stops saving when a Merchant or Blacksmith uses Mammonite in a party that is not on the screen.'
