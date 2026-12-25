@@ -6,7 +6,7 @@ export const RELEASE_NOTES = [
     'Fights are now side by side: your party stands on the left and monsters come in from the right.',
     'Livelier fights: melee characters walk up to their monster, HP and SP bars over every party member, monster names, and a minimap.',
     'Background music for each map, and sounds for level ups, card drops, wipes and finished job changes, with switches and a volume control in More.',
-    'Maps sorted nearest first and grouped by area; tap a map to see its monsters, drops with their chances, and exp.',
+    'Maps sorted nearest first, or grouped by area; tap a map to see its monsters, drops with their chances, and exp.',
     'Roam through several maps, queue several bosses, and send a party home with the Town button.',
     'Save a character’s gear as a loadout, and save whole parties. The game asks before a loadout replaces skill rules you changed.',
     'Spend many stat points at once with a preview; the job change page shows what you still need and where to farm it.',

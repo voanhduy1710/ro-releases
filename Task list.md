@@ -1,8 +1,8 @@
 # Task list
 
-## 2026-12-25 — Two repairs before the 0.3.0 build (Claude worker, branch repairs-0.3.0, not merged; owner said yes)
+## 2026-12-25 — Two repairs before the 0.3.0 build (Claude worker, branch repairs-0.3.0, reviewed twice: ready, merged on 2026-12-25; owner said yes)
 
-- ✅ Map picker: the list of maps has a limited height again and draws only the rows near the window (level 45: 31 rows instead of 209). What stands above the maps scrolls with them. ⚠️ Not tried on a phone
+- ✅ Map picker: the list of maps has a limited height again and draws only the rows near the window (level 45: 24 rows instead of 209). What stands above the maps scrolls with them. ⚠️ Not tried on a phone
 - ✅ (Found by the separate review) Map picker: switching Suited off drew all 324 maps. Every filter, search, area and the roam editor now keep it to the rows near the window, at any order; the search box keeps focus and text
 - ✅ "Equip" on a saved set: a piece refined or carded since is put on as it is now, and the game asks before it replaces skill rules that differ (use the saved ones, keep, cancel); one question for a whole saved party
 
@@ -16,8 +16,9 @@
 ## 2026-12-25 — Side-by-side fight into 0.3.0, build again, not published (Claude worker; owner: "Put it in, but ask me again before publishing")
 
 - ✅ Merge fight-side-by-side (reviewed twice: ready), one line in the 0.3.0 changelog and in the release notes, changelog date set to the day of the build. away-equals-watched stays out, it is for the next version
-- Typecheck and complete test run, 0.3.0 built again without publishing (this and the next points happen after this commit, so that the release commit stays the last one; results in the worker's report)
+- Typecheck and complete test run, 0.3.0 built again without publishing, with the save version 5 and the two repairs in it (this and the next points happen after this commit, so that the release commit stays the last one; results in the worker's report)
 - Check the built files and the Windows test twin again: Storage rounds, 0.2.2 save, page list
+- (Added) In the twin too: the map picker after every filter, and "Equip" on a saved set with all three answers about the rules
 - New in the twin: Fight with 1, 4 and 12 members and a boss, minimised right after the start, wide and narrow window
 - (Added) A save of 0.2.2 opens in the twin, plays on, is written as version 5, and its backups stay readable
 - ✅ (Added) The steps around a test get the same time limit as the tests, so that a busy PC does not fail them
