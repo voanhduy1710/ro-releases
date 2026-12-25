@@ -1,6 +1,7 @@
 import type { Job, Skill, SkillTree, SkillTreeEntry } from '@ro-idle/game-data'
 import type { Character, RuleError } from '../state/types.ts'
 import type { GameData } from '../data/game-data.ts'
+import { missingSkill } from './requirements.ts'
 import { ruleError } from './rule-error.ts'
 
 /**
@@ -48,9 +49,9 @@ function effectiveTree(character: Character, job: Job, data: GameData): { tree: 
 
 function missingRequirement(character: Character, entry: SkillTreeEntry): string | null {
   // pc_calc_skilltree (pc.cpp:2690-2720): prerequisite levels, then base level and job level.
-  for (const need of entry.requires) {
-    if ((character.skills[need.skillId] ?? 0) < need.level) return `needs skill ${need.skillId} at level ${need.level}`
-  }
+  // A required skill that is not in this version falls away (character/requirements.ts).
+  const need = missingSkill(entry, character.skills)
+  if (need !== undefined) return `needs skill ${need.skillId} at level ${need.level}`
   if (character.baseLevel < entry.minBaseLevel) return `needs base level ${entry.minBaseLevel}`
   if (character.jobLevel < entry.minJobLevel) return `needs job level ${entry.minJobLevel}`
   return null

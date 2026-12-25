@@ -79,6 +79,7 @@ export const colors = {
   statusBarBorder: '#c3c3c3',
   needMet: '#e6f2e6',
   needUnmet: '#fbe3e1',
+  needNone: '#eceff6',
   doll: '#e3e8f4',
   ringOn: '#e69a1c',
   ruleCard: '#f6f8fd',

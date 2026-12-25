@@ -186,6 +186,7 @@ function playerTurn(step: FightStep, world: FightWorld, actor: Combatant): void 
     }
     const { action, allyId } = chooseTurn(character, actor, step.enc, step.data, {
       zeny: world.zeny(),
+      world,
       onSkillFailure:failureHandler(step),
       items: itemsUsed < tuning.itemUsesPerTurn
     })

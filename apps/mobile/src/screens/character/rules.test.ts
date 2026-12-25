@@ -1,7 +1,7 @@
 import { applyCommand, createNewGame, SKILL, type Character, type SkillRule } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
-import { buildRule, conditionChoices, defaultCondition, draftOf, itemChoices, newDraft, skillChoices, statusChoices, targetStatusChoices } from './rule-draft.ts'
+import { buildRule, conditionChoices, conditionSkillChoices, defaultCondition, draftOf, itemChoices, newDraft, skillChoices, statusChoices, targetStatusChoices } from './rule-draft.ts'
 import { copiedRules, copyTargets, sameJobLine } from './rule-copy.ts'
 import { dropIndex, moveRule, moveRuleTo, nextRuleId, removeRule, replaceRule } from './rule-list.ts'
 import { actionTitle, aimText, conditionText, lacksSkill, ruleIcon, ruleText } from './rule-text.ts'
@@ -78,6 +78,7 @@ describe('rule drafts', () => {
 })
 
 describe('picker choices', () => {
+  const id = (aegis: string): number => data.skillByName(aegis)!.id
   const swordman: Character = { ...made.characters.c1!, job: 'Swordman', skills: { [SKILL.NV_BASIC]: 9, [SKILL.SM_BASH]: 4, [SKILL.SM_SWORD]: 3, [SKILL.SM_ENDURE]: 1 }, carried: { 501: 10 } }
 
   it('offers learned active skills only, not passive ones', () => {
@@ -85,6 +86,16 @@ describe('picker choices', () => {
     expect(names).toContain('Bash')
     expect(names).not.toContain('Sword Mastery')
     expect(skillChoices(swordman, data).find((choice) => choice.name === 'Bash')).toMatchObject({ learned: 4, aims: ['enemy', 'frontRow', 'backRow'] })
+  })
+
+  it('leaves out what no fight can use: Call Homunculus works by itself, Upgrade Weapon in the Storage', () => {
+    const creator: Character = { ...swordman, job: 'Creator', skills: { [id('AM_CALLHOMUN')]: 1, [id('WS_WEAPONREFINE')]: 10, [id('AM_DEMONSTRATION')]: 5 } }
+    expect(skillChoices(creator, data).map((choice) => choice.name)).toEqual([data.skill(id('AM_DEMONSTRATION'))!.name])
+  })
+
+  it('"Own ground effect not down" names only skills that leave one: for the others it would hold for ever', () => {
+    const caster: Character = { ...swordman, job: 'High_Priest', skills: { [id('PR_BENEDICTIO')]: 5, [id('CR_SLIMPITCHER')]: 10, [id('AC_SHOWER')]: 10, [id('PR_MAGNUS')]: 10 } }
+    expect(conditionSkillChoices('zoneAbsent', caster, data).map((choice) => choice.skillId)).toEqual([id('PR_MAGNUS')])
   })
 
   it('offers healing items the character carries and buffs its skills give', () => {

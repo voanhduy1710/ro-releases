@@ -10,6 +10,7 @@ function novice(): Character {
   const state: GameState = applyCommand(createNewGame(1), data, { kind: 'createCharacter', name: 'Aldric', gender: 'Male', hair: { style: 1, color: 0 } }).state
   return state.characters.c1!
 }
+const id = (aegis: string) => data.skillByName(aegis)!.id
 const swordman = (over: Partial<Character>): Character => ({ ...novice(), job: 'Swordman', baseLevel: 30, jobLevel: 20, ...over })
 
 describe('skillRows', () => {
@@ -39,6 +40,14 @@ describe('skillRows', () => {
     const missing = rows.filter((row) => row.notInVersion)
     expect(missing.length).toBeGreaterThan(0)
     for (const row of missing) expect(row).toMatchObject({ canLearn: false, why: 'Not in this version', dimmed: true })
+  })
+
+  it('a requirement that is not in this version falls away, and the row says so', () => {
+    const bard: Character = { ...novice(), job: 'Bard', baseLevel: 99, jobLevel: 50, skillPoints: 5, skills: { [SKILL.NV_BASIC]: 9, [id('BA_MUSICALLESSON')]: 10 } }
+    const row = skillRows(bard, data).find((r) => r.skillId === id('BA_DISSONANCE'))!
+    expect(row.needs).toContainEqual({ skillId: id('BD_ADAPTATION'), text: `${data.skill(id('BD_ADAPTATION'))!.name} 1: not in this version, not needed`, met: true, notNeeded: true })
+    expect(row.needs).toContainEqual({ skillId: id('BA_MUSICALLESSON'), text: 'Music Lessons 1', met: true, notNeeded: false })
+    expect(row.why ?? '').not.toContain(data.skill(id('BD_ADAPTATION'))!.name)
   })
 })
 

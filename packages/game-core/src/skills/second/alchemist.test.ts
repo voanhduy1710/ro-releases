@@ -8,6 +8,8 @@ import {createRng,type Rng} from '../../rng.ts'
 import {breakEquip} from '../../statuses/gear-break.ts'
 import {addBonus,emptyBonusSet} from '../../equipment/bonus-set.ts'
 import {refundCast} from './alchemist.ts'
+import {addCharacter,debugGame,duel,play} from '../../engine/test-kit.ts'
+import {loadTestData} from '../../data/test-data.ts'
 import '../all.ts'
 
 type Fight=ReturnType<typeof skillTest>
@@ -84,6 +86,21 @@ describe('Alchemist reference skills',()=>{
     run(f,onSelf(f,'AM_CP_WEAPON',1,refunds))
     expect(f.player.statuses.Cp_Weapon).toBeUndefined()
     expect(refunds).toEqual([[7139,1]])
+  })
+  it.each([['AM_CP_SHIELD','Cp_Shield','Guard',0],['AM_CP_HELM','Cp_Helm','Cap',0],['CR_FULLPROTECTION','Cp_Shield','Guard',1]] as const)(
+    '%s with the rule "self lacks %s": passed over while there is nothing left to protect, and over after one cast otherwise (it was cast without end)',(name,status,piece,bareCasts)=>{
+    const data=loadTestData(),skill=data.skillByName(name)!
+    const casts=(gear:string[])=>{
+      const built=addCharacter(debugGame(),data,{job:'Creator',baseLevel:90,jobLevel:50,stats:{str:40,vit:60},gear,skills:{[name]:5},carried:{Coating_Bottle:20}}).state
+      const state=play(built,data,{kind:'setSkillRules',characterId:'c1',rules:[{id:'r',when:{kind:'selfLacksStatus',status},then:{kind:'skill',skillId:skill.id,level:5}}]})
+      const {events}=duel(state,data,1023,60_000)
+      return {casts:events.filter(e=>e.kind==='skillUsed'&&e.skillId===skill.id).length,blows:events.filter(e=>e.kind==='attack'&&e.sourceId==='c1').length}
+    }
+    const bare=casts([]),worn=casts([piece])
+    // Full Protection guards the knife and shirt a new character has: once.
+    expect(bare.casts).toBe(bareCasts)
+    expect(bare.blows).toBeGreaterThan(5)
+    expect(worn.casts).toBe(1)
   })
   it('an axe in the left hand keeps a dual-wielded weapon from breaking (skill.cpp:1979-1981)',()=>{
     const f=fixed()

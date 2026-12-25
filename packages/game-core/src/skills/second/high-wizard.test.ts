@@ -49,6 +49,14 @@ describe('High Wizard reference skills',()=>{
     skillHandler(400)!.use({...f.context('HW_NAPALMVULCAN',5),rng:f.step.rng})
     expect(f.step.events!.filter(e=>e.kind==='skillDamage').map(e=>e.damage)).toEqual([310,310])
   })
+  it('Ganbantein is passed over while no monster has a ground effect down',()=>{
+    const f=skillTest({job:'High_Wizard',skills:{HW_GANBANTEIN:1}}),usable=()=>skillHandler(483)!.usableOn!(f.player,f.monster,f.enc)
+    expect(usable()).toBe(false)
+    f.enc.zones=[{id:'z1',skillId:12,level:1,ownerId:f.player.id,side:'party',covers:'one',targetId:null,row:null,endsAtMs:9000,tickMs:null,nextTickAtMs:null,hitsLeft:null}]
+    expect(usable()).toBe(false)
+    f.enc.zones=[{...f.enc.zones[0]!,ownerId:f.monster.id}]
+    expect(usable()).toBe(true)
+  })
   it('Ganbantein removes the oldest hostile terrain zone at an 80-percent boundary and refunds failed gems',()=>{
     const f=fixed();const make=(skillId:number,side:'party'|'monsters',ownerId=f.player.id)=>placeZone(f.step,{skillId,level:1,ownerId,side,covers:'all',targetId:null,row:null,endsAtMs:10000,tickMs:null,nextTickAtMs:null,hitsLeft:null})
     make(12,'party');const oldest=make(89,'party',f.monster.id)!;const later=make(85,'party',f.monster.id)!

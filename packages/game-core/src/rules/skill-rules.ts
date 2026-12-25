@@ -2,6 +2,7 @@ import type { Item } from '@ro-idle/game-data'
 import type { GameData } from '../data/game-data.ts'
 import { hasArrived } from '../fight/focus.ts'
 import { allyPicked } from '../fight/row-pick.ts'
+import type { FightWorld } from '../fight/world.ts'
 import { isUsableItem, itemHealing } from '../items/consumables.ts'
 import { revivePercent } from '../items/revive.ts'
 import type { Rng } from '../rng.ts'
@@ -27,6 +28,8 @@ const HEAL_PREVIEW: Rng = { next: () => 0, int: (_min, max) => max, chance: (rat
 /** What the chooser may count on besides the character and the fight. */
 export type RuleMeans = {
   onSkillFailure?:(skillId:number)=>void
+  /** What the fight may read outside itself, for a skill that asks what its target wears. */
+  world?: FightWorld
   /** Zeny in the purse, for skills that cost it. */
   zeny: number
   /** False once the character has used its items for this turn. */
@@ -79,7 +82,7 @@ export function chooseTurn(
   for (const rule of character.skillRules) {
     if (rule.enabled === false) continue
     const action = aimedAction(rule, data)
-    const fits = allyFits(action, actor, data, encounter)
+    const fits = allyFits(action, actor, data, encounter, means.world)
     const ally = allyFound(rule.when, encounter, fits, actor, data)
     if (ally === null || !holds(rule.when, actor, encounter, data)) continue
     const allyId = allyFor(action, ally, encounter, data, fits)
@@ -98,7 +101,7 @@ const ANY_ALLY: AllyFilter = () => true
  * oneself) never goes at its user, and an ally the handler's `usableOn` refuses is passed over, so the rule finds
  * the next ally instead of failing on the first.
  */
-export function allyFits(action: RuleAction, caster: Combatant, data: GameData, encounter: Encounter | null = null): AllyFilter {
+export function allyFits(action: RuleAction, caster: Combatant, data: GameData, encounter: Encounter | null = null, world?: FightWorld): AllyFilter {
   if (action.kind !== 'skill' || action.target !== 'ally') return ANY_ALLY
   const noSelf = data.skill(action.skillId)?.flags.includes('NoTargetSelf') ?? false
   const usableOn = skillHandler(action.skillId)?.usableOn
@@ -109,7 +112,7 @@ export function allyFits(action: RuleAction, caster: Combatant, data: GameData, 
   return (ally) =>
     !(noSelf && ally.id === caster.id) &&
     allyPicked(pick, ally, encounter) &&
-    (usableOn === undefined || handlerAllows(() => usableOn(caster, ally, enc, action.level, action.selectedSkillId, data)))
+    (usableOn === undefined || handlerAllows(() => usableOn(caster, ally, enc, action.level, action.selectedSkillId, data, undefined, world)))
 }
 
 /** A throwing `usableOn` lets the ally through: `skillProblem` then meets the throw and disables the skill once. */
@@ -295,7 +298,7 @@ function possible(
       return revivePercent(item) > 0 && ally !== undefined && ally.hp <= 0
     }
     case 'skill':
-      return encounter !== null && skillProblem(character, actor, action, encounter, data, means.zeny, allyId, undefined, means.onSkillFailure) === null
+      return encounter !== null && skillProblem(character, actor, action, encounter, data, means.zeny, allyId, undefined, means.onSkillFailure, means.world) === null
   }
 }
 

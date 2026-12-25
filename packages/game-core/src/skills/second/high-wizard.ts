@@ -1,3 +1,5 @@
+import type {GameData} from '../../data/game-data.ts'
+import type {Combatant,Encounter} from '../../state/types.ts'
 import {registerSkill} from '../registry.ts'
 import {registerPassive} from '../passives.ts'
 import {statusSkill,miscDamage,firstUnitPassAt} from '../generic.ts'
@@ -21,11 +23,16 @@ statusSkill(366)
 registerSkill(400,{use(ctx){const targets=enemiesOf(ctx),splitAmong=targets.length;for(const target of targets){
   if(magicHit(ctx,target,{ratioPercent:125,splitAmong})>0&&target.hp>0)applyStatus(ctx.step,target,'Curse',{source:ctx.caster,level:ctx.level,durationMs:skillLevel(ctx.skill.duration2,ctx.level) ?? 0,ratePer10000:5*ctx.level*100})
 }}})
+/** The oldest ground effect an enemy of the caster has down. */
+function hostileZone(enc:Encounter,caster:Combatant,data:GameData|undefined):NonNullable<Encounter['zones']>[number]|undefined {
+  const enemies=enc.players.includes(caster)?enc.monsters:enc.players
+  return enc.zones?.find(zone=>enemies.some(enemy=>enemy.id===zone.ownerId)&&(data===undefined||data.skill(zone.skillId)?.unit!=null))
+}
 // ref: mage/ganbantein.cpp:15-26; plan maps successful cell removal to the oldest hostile terrain zone.
-registerSkill(483,{use(ctx){
+// Repair after 0.3.0: a rule passes it over while no enemy has a ground effect down; it was cast at nothing all day.
+registerSkill(483,{usableOn:(caster,_target,enc,_level,_selected,data)=>caster.kind!=='player'||enc===undefined||hostileZone(enc,caster,data)!==undefined,use(ctx){
   if(ctx.rng.int(0,99)>=80){for(const item of itemRequirements(ctx.skill,ctx.level,ctx.caster))ctx.refundItem?.(item.itemId,item.amount);return}
-  const enemies=ctx.enc.players.includes(ctx.caster)?ctx.enc.monsters:ctx.enc.players
-  const zone=ctx.enc.zones?.find(zone=>enemies.some(enemy=>enemy.id===zone.ownerId)&&ctx.data.skill(zone.skillId)?.unit!=null)
+  const zone=hostileZone(ctx.enc,ctx.caster,ctx.data)
   if(zone!==undefined)removeZone(ctx.step,zone.id,'removed')
 }})
 // ref: mage/gravitationfield.cpp:29-37; battle.cpp:6418-6426; skill.cpp:6597-6600,6789-6826.

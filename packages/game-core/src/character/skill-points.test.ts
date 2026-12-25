@@ -63,6 +63,15 @@ describe('learnSkill', () => {
     expect(learn({ ...swordman, skills: { ...swordman.skills, [BASH]: 5 } }, MAGNUM)).toMatchObject({ skills: { [MAGNUM]: 1 } })
   })
 
+  it('a required skill that is not in this version counts as met; the others are still asked for', () => {
+    // Pneuma asks for Warp Portal 4 (skill_tree.yml), which this version leaves out; Warp Portal's own needs do not count.
+    const acolyteDone: Record<number, number> = { [BASIC]: 9, [id('AL_HEAL')]: 10, [id('AL_DP')]: 10, [id('AL_DEMONBANE')]: 10, [id('AL_BLESSING')]: 10, [id('AL_INCAGI')]: 9 }
+    const priest: Character = { ...novice, job: 'Priest', baseLevel: 99, jobLevel: 50, skillPoints: 5, skills: acolyteDone }
+    expect(learn(priest, id('AL_PNEUMA'))).toMatchObject({ skills: { [id('AL_PNEUMA')]: 1 } })
+    // Aspersio asks for Aqua Benedicta (left out) and for Impositio Manus 3 (in the game).
+    expect(learn(priest, id('PR_ASPERSIO'))).toMatchObject({ kind: 'requirement', message: expect.stringContaining(String(id('PR_IMPOSITIO'))) })
+  })
+
   it('a first job must spend the Novice points on Basic Skill before any job skill', () => {
     const early = { ...swordman, skills: { [BASIC]: 8 } }
     expect(learn(early, BASH)).toMatchObject({ kind: 'not-on-tree' })

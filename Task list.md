@@ -1,5 +1,14 @@
 # Task list
 
+## 2026-12-26 — Repairs after 0.3.0, part B: four faults in the rules (Claude worker, branch after-030-rules)
+
+- ✅ 1. 55 finished skills can never be learned: a required skill that is not in this version counts as met; one helper for rules and app; the skill page says so; try the skills that open, repair the small ones, name the others. All 27 jobs can now learn every finished skill they have, by the "+" alone (19 jobs could not). ⚠️ Open but not good yet, named in the report: Encore, Magnus Exorcismus on weak maps, songs keep the singer from attacking, Aid Potion level 5 gives SP only
+- 2. Buff rules that never end: status names for "self" compared as for the target; test over all skills that give a status
+- 3. The thief's bag: stolen items go into the shared storage like every drop, also while away; a filled bag gets free when the save is loaded
+- 4. Aimed monster skills go at the monster's own target, as its blows do
+- 5. Pinned self-test numbers once at the end; normal parties before and after; timings of 30 days away and the one day forecast
+- 6. Changelog, handover; look at the app (Bard, Alchemist, Priest, a called homunculus, stolen items) at 320 px and normal width
+
 ## 2026-12-25 — Repairs after 0.3.0, part A: the safety net and one display fault (Claude worker, branch after-030-safety)
 
 - ✅ 1a. Save guard M1: freezing right after publishing keeps the tests green while app.json still holds that version. v0.3.0 is frozen; the copy holds rule numbers, field names and error texts only, nothing private and nothing from the RO client
