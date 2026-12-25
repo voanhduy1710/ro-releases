@@ -12,17 +12,22 @@ export type Loadout = { name: string; equipment: Partial<Record<WornSlot, Equipm
 export type SavedParty = { name: string; members: { characterId: string; loadout?: string }[] }
 export type PresetCommand =
   | { kind: 'saveLoadout'; characterId: string; name: string; includeRules?: boolean }
-  | { kind: 'applyLoadout'; characterId: string; name: string }
+  /** `keepRules`: the skill rules of now stay, whatever the set holds. Left out: the set's rules replace them. */
+  | { kind: 'applyLoadout'; characterId: string; name: string; keepRules?: boolean }
   | { kind: 'deleteLoadout'; characterId: string; name: string }
   | { kind: 'saveParty'; partyId: string; name: string; loadouts?: Record<string, string> }
-  | { kind: 'applySavedParty'; partyId: string; name: string }
+  | { kind: 'applySavedParty'; partyId: string; name: string; keepRules?: boolean }
   | { kind: 'deleteSavedParty'; name: string }
 
 const validName = (s: unknown): s is string => typeof s === 'string' && s.trim().length > 0 && s.length <= 80
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 
-/** Exact piece identities are intentional: never substitute another refined/carded copy. Partial results are reported. */
-export function applyLoadout(state: GameState, data: GameData, characterId: string, name: string): CommandResult {
+/**
+ * Puts on the very pieces of the set, by id: refining and cards change a piece and keep its id, so an improved piece is
+ * still the saved one and goes on as it is now. Another copy of the item never takes the place of a piece that is gone.
+ * What cannot be put on is reported in `notices`, and its place stays empty.
+ */
+export function applyLoadout(state: GameState, data: GameData, characterId: string, name: string, keepRules = false): CommandResult {
   const c = state.characters[characterId], l = c?.loadouts?.find(l => l.name === name)
   if (!c || !l) return invalid(state, 'name', `Loadout ${name} is missing for ${c?.name ?? characterId}.`)
   let next = state
@@ -34,24 +39,39 @@ export function applyLoadout(state: GameState, data: GameData, characterId: stri
     const wanted = l.equipment[slot]
     if (!wanted) continue
     const piece = next.account.storage.pieces[wanted.id]
-    const label = `${data.item(wanted.itemId)?.name ?? wanted.itemId} +${wanted.refine} (${wanted.id})`
-    if (!piece || piece.itemId !== wanted.itemId || piece.refine !== wanted.refine || JSON.stringify(piece.cards) !== JSON.stringify(wanted.cards)) { notices.push(`Missing or changed: ${label}.`); continue }
+    const found = piece !== undefined && piece.itemId === wanted.itemId
+    const label = `${data.item(wanted.itemId)?.name ?? wanted.itemId} +${found ? piece.refine : wanted.refine} (${wanted.id})`
+    if (!found) { notices.push(`Missing: ${label}.`); continue }
     const worn = equip(next, data, { kind: 'equip', characterId, pieceId: piece.id, slot })
     if (worn.error) notices.push(`${label}: ${worn.error.message}`)
     else next = worn.state
   }
   const ammo = equipAmmo(next, data, { kind: 'equipAmmo', characterId, itemId: l.ammo })
   if (ammo.error) notices.push(ammo.error.message); else next = ammo.state
-  if (l.rules) {
+  if (l.rules && !keepRules) {
     const rules = setSkillRules(next, data, { kind: 'setSkillRules', characterId, rules: copy(l.rules) })
     if (rules.error) notices.push(`Rules: ${rules.error.message}`); else next = rules.state
   }
   return { state: { ...next, characters: { ...next.characters, [characterId]: { ...next.characters[characterId]!, currentLoadout: name } } }, error: null, notices }
 }
+
+/** Rules as text, with the fields of each object in one order, so that equal rules give equal text. */
+const rulesText = (rules: SkillRule[]): string =>
+  JSON.stringify(rules, (_, value: unknown) => (obj(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value))
+
+/**
+ * The characters whose skill rules the command would replace by other ones, for the question before it is sent. Tries
+ * the command on the state and changes nothing, so members it could not move or dress are not named.
+ */
+export function presetRuleChanges(state: GameState, data: GameData, command: Extract<PresetCommand, { kind: 'applyLoadout' | 'applySavedParty' }>): string[] {
+  const after = presetCommand(state, data, { ...command, keepRules: false }).state.characters
+  return Object.values(state.characters).filter((c) => after[c.id] !== undefined && rulesText(after[c.id]!.skillRules) !== rulesText(c.skillRules)).map((c) => c.id)
+}
+
 export function presetCommand(state: GameState, data: GameData, cmd: PresetCommand): CommandResult {
   if (!validName(cmd.name)) return invalid(state, 'name', 'Use a name of 1–80 characters.')
   const name = cmd.name.trim()
-  if (cmd.kind === 'applyLoadout') return applyLoadout(state, data, cmd.characterId, name)
+  if (cmd.kind === 'applyLoadout') return applyLoadout(state, data, cmd.characterId, name, cmd.keepRules === true)
   if (cmd.kind === 'saveLoadout' || cmd.kind === 'deleteLoadout') {
     const c = state.characters[cmd.characterId]
     if (!c) return invalid(state, 'characterId', 'Character missing.')
@@ -89,7 +109,7 @@ export function presetCommand(state: GameState, data: GameData, cmd: PresetComma
     if (result.error) { notices.push(result.error.message); continue }
     next = result.state
     if (m.loadout) {
-      const dressed = applyLoadout(next, data, m.characterId, m.loadout)
+      const dressed = applyLoadout(next, data, m.characterId, m.loadout, cmd.keepRules === true)
       if (dressed.error) notices.push(dressed.error.message)
       else { next = dressed.state; notices.push(...(dressed.notices ?? [])) }
     }

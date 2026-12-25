@@ -8,7 +8,7 @@ export const RELEASE_NOTES = [
     'Background music for each map, and sounds for level ups, card drops, wipes and finished job changes, with switches and a volume control in More.',
     'Maps sorted nearest first and grouped by area; tap a map to see its monsters, drops with their chances, and exp.',
     'Roam through several maps, queue several bosses, and send a party home with the Town button.',
-    'Save a character’s gear as a loadout, and save whole parties.',
+    'Save a character’s gear as a loadout, and save whole parties. The game asks before a loadout replaces skill rules you changed.',
     'Spend many stat points at once with a preview; the job change page shows what you still need and where to farm it.',
     'Storage opens on recent finds, marks items a job change needs, and has a Sell loot button that keeps those items and your supplies.',
     'Time away is always counted in full, and Welcome back shows first what needs you.',

@@ -3,6 +3,7 @@
 ## 2026-12-25 — Two repairs before the 0.3.0 build (Claude worker, branch repairs-0.3.0, not merged; owner said yes)
 
 - ✅ Map picker: the list of maps has a limited height again and draws only the rows near the window (level 45: 31 rows instead of 209). What stands above the maps scrolls with them. ⚠️ Not tried on a phone
+- ✅ "Equip" on a saved set: a piece refined or carded since is put on as it is now, and the game asks before it replaces skill rules that differ (use the saved ones, keep, cancel); one question for a whole saved party
 
 ## 2026-12-25 — Save version 5, before 0.3.0 is built (Claude worker, branch save-version-5, reviewed: ready, merged on 2026-12-25; found by the review of 0.3.0)
 
