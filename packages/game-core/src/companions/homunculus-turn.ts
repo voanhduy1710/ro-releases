@@ -3,6 +3,7 @@ import { companionSkillLanded, HOMUNCULUS_SKILL } from '../skills/homunculus.ts'
 import { beginSkill, finishCast, skillCost, skillProblem } from '../skills/pipeline.ts'
 import { hasSkillHandler, skillHandler } from '../skills/registry.ts'
 import type { Character, Combatant, RuleAction } from '../state/types.ts'
+import { statusEntry } from '../statuses/registry.ts'
 import { tuning } from '../tuning.ts'
 import { homunculusOf } from './fields.ts'
 import { ownerKey } from './ids.ts'
@@ -75,7 +76,7 @@ function wants(step: FightStep, actor: Combatant, skillId: number): boolean {
       return true
     default: {
       const status = step.data.skill(skillId)?.status ?? null
-      return status !== null && actor.statuses[status] === undefined
+      return status !== null && statusEntry(actor.statuses, status) === undefined
     }
   }
 }

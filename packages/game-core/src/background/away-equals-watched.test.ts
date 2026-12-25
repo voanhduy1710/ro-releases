@@ -43,7 +43,8 @@ async function compare(make: (seed: number) => GameState, seeds: number): Promis
  */
 describe('a party that uses much SP earns the same away as watched, 2 hours (item 307)', () => {
   it('without a sit rule: it runs dry, drinks its potions and walks to town away as well', async () => {
-    const { watched, away } = await compare((seed) => spBurners(data, { sit: false }, seed), 4)
+    // 16 games: the exp of one game of 2 hours away varies by about 10%, so four of them could miss 8% by luck alone.
+    const { watched, away } = await compare((seed) => spBurners(data, { sit: false }, seed), 16)
     expect(watched.trips).toBeGreaterThan(4)
     expect(Math.abs(away.trips - watched.trips)).toBeLessThanOrEqual(1)
     expect(Math.abs(away.exp / watched.exp - 1)).toBeLessThan(0.08)

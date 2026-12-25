@@ -23,12 +23,22 @@ export function lootKill(
   atMs: number,
   events: GameEvent[] | null
 ): void {
-  for (const drop of rollDrops(mob, draft.state.settings, rng)) {
-    const pieces = storeItem(draft, data, drop.itemId, drop.amount)
-    events?.push({ kind: 'drop', atMs, partyId, mobId: mob.id, itemId: drop.itemId, amount: drop.amount, pieceId: pieces[0] ?? null })
-    if (pieces.length === 0) {
-      const sold = applyAutoSell(draft, data, drop.itemId, atMs)
-      if (sold !== null) events?.push(sold)
-    }
-  }
+  for (const drop of rollDrops(mob, draft.state.settings, rng)) storeLoot(draft, data, mob.id, drop, partyId, atMs, events)
+}
+
+/** Puts one item a monster gave, by dropping it or by being robbed of it, into the shared storage, with its events. */
+export function storeLoot(
+  draft: Draft,
+  data: GameData,
+  mobId: number,
+  loot: { itemId: number; amount: number },
+  partyId: PartyId | null,
+  atMs: number,
+  events: GameEvent[] | null
+): void {
+  const pieces = storeItem(draft, data, loot.itemId, loot.amount)
+  if (partyId !== null) events?.push({ kind: 'drop', atMs, partyId, mobId, itemId: loot.itemId, amount: loot.amount, pieceId: pieces[0] ?? null })
+  if (pieces.length > 0) return
+  const sold = applyAutoSell(draft, data, loot.itemId, atMs)
+  if (sold !== null) events?.push(sold)
 }

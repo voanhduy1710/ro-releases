@@ -138,6 +138,10 @@ export const PROTECTION: Record<GearPart, string> = { weapon: 'Cp_Weapon', shiel
  */
 function chemicalProtection(skillId: number, part: GearPart): void {
   registerSkill(skillId, {
+    // Repair after 0.3.0: a rule passes over a target with nothing there. The cast only failed and gave the coat back, so
+    // "Self lacks Cp_Shield" on somebody without a shield was cast again and again, and nothing else was done.
+    usableOn: (caster, target, _enc, _level, _selected, _data, _character, world) =>
+      caster.kind !== 'player' || (target.kind === 'player' && (world === undefined || wears({ world }, target, part))),
     use(ctx) {
       const target = ctx.target
       if (target === null) return

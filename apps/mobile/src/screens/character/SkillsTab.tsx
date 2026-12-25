@@ -87,7 +87,7 @@ export function SkillsTab({ character }: { character: Character }) {
           </View>
         ))}
         <Text kind="small" tone="muted" style={{ marginTop: 8 }}>
-          Green: prerequisite met. Red: still needed. Tap a skill for its levels and what it does. Skills marked "Not in this version" cannot be learned or used in rules.
+          Green: prerequisite met. Red: still needed. Grey: not in this version, so not needed. Tap a skill for its levels and what it does. Skills marked "Not in this version" cannot be learned or used in rules.
         </Text>
       </Window>
       <SkillDetailPopup character={character} row={detail} onClose={() => setDetailId(null)} />

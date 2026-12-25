@@ -1,10 +1,11 @@
+import type { GameEvent } from '../fight/events.ts'
 import type { GameData } from '../data/game-data.ts'
 import { characterOf, invalid, refuse, unknownCharacter } from '../engine/command-kit.ts'
 import type { Command, CommandResult } from '../engine/command-types.ts'
 import { openDraft, putCharacter, putParty } from '../engine/draft.ts'
 import type { Draft } from '../engine/draft.ts'
 import { writeBackPlayers } from '../engine/write-back.ts'
-import { backgroundSeed, isRateFighting, SEED_PURPOSE, withoutRates } from '../background/rates.ts'
+import { backgroundSeed, isRateFighting, SEED_PURPOSE, withoutRates, withOwedZenyPaid } from '../background/rates.ts'
 import { afterBossFight } from '../bosses/hunt.ts'
 import { worldOver } from '../engine/fight-world.ts'
 import { playerFighter } from '../engine/fighter.ts'
@@ -167,10 +168,10 @@ export function partyIsFull(party: Party): boolean {
  * fighting by rates is measured again with it from now: its rates are thrown away (`withoutRates`) and its wipe
  * streak is back at 0, as `applyCommand` does after any change of members (`invalidateRatesAfterCommand`,
  * `resetStreakAfterCommand`). Done here too so a join inside `advance`, where no command runs, ends the same; for a
- * command the second pass changes nothing.
+ * command the second pass changes nothing. `events`: where to tell of zeny the party owed (`withOwedZenyPaid`).
  */
-export function joinParty(draft: Draft, party: Party, characterId: CharacterId): void {
-  putParty(draft, withoutStreak(withoutRates({ ...party, members: [...party.members, characterId] })))
+export function joinParty(draft: Draft, party: Party, characterId: CharacterId, events: GameEvent[] | null = null): void {
+  putParty(draft, withOwedZenyPaid(draft, withoutStreak(withoutRates({ ...party, members: [...party.members, characterId] })), events))
   const character = draft.state.characters[characterId]
   if (character !== undefined) putCharacter(draft, { ...character, partyId: party.id })
 }

@@ -13,7 +13,7 @@ import { endStatuses,refit,startStatus } from '../fight/status-changes.ts'
 import { hasArrived } from '../fight/focus.ts'
 import { isOnPlayerSide, pickTarget } from '../fight/targeting.ts'
 import { enemyPicked } from '../fight/row-pick.ts'
-import type { FightStep } from '../fight/world.ts'
+import type { FightStep, FightWorld } from '../fight/world.ts'
 import type { Character, Combatant, CombatantStatus, Encounter, RuleAction,PendingCast } from '../state/types.ts'
 import { SKILL } from './ids.ts'
 import { skillHandler } from './registry.ts'
@@ -244,7 +244,8 @@ export function skillProblem(
   zeny: number,
   allyId: string | null = null,
   castTarget?: Combatant,
-  onFailure?:(skillId:number)=>void
+  onFailure?:(skillId:number)=>void,
+  world?: FightWorld
 ): string | null {
   const skill = data.skill(action.skillId)
   const handler = skillHandler(action.skillId)
@@ -285,7 +286,7 @@ export function skillProblem(
   if (hpLimit>0 && Math.trunc(caster.hp*100/caster.maxHp)>hpLimit) return 'hp'
   // A homunculus's or mercenary's skill asks HP, SP and items only (`skill_check_condition_mercenary`,
   // skill.cpp:3552-3640: no weapon, ammunition or state such as a shield; ST_MOVE_ENABLE has no meaning here).
-  if (caster.kind === 'homunculus' || caster.kind === 'mercenary') return targetProblem(skill, handler, character, caster, action, enc, data, level, allyId, castTarget, onFailure)
+  if (caster.kind === 'homunculus' || caster.kind === 'mercenary') return targetProblem(skill, handler, character, caster, action, enc, data, level, allyId, castTarget, onFailure, world)
   // A stripped or broken shield is unequipped in the reference (status.cpp:10396-10410, skill.cpp:2014-2040), so the
   // ST_SHIELD check (sd.status.shield, skill.cpp:9062-9066) no longer finds it.
   if (requires.state==='Shield' && (character.equipment.leftHand===undefined || character.equipment.leftHand===character.equipment.rightHand || caster.leftWeapon!==null
@@ -298,7 +299,7 @@ export function skillProblem(
     const ammo = character.ammo === null ? undefined : data.item(character.ammo)
     if (ammo === undefined || ammo.ammoType === null || !requires.ammo.includes(ammo.ammoType)) return 'ammo'
   }
-  return targetProblem(skill, handler, character, caster, action, enc, data, level, allyId, castTarget, onFailure)
+  return targetProblem(skill, handler, character, caster, action, enc, data, level, allyId, castTarget, onFailure, world)
 }
 
 /** The target checks of `skillProblem`: who the skill goes at, whether its handler takes it, and reach. */
@@ -313,11 +314,12 @@ function targetProblem(
   level: number,
   allyId: string | null,
   castTarget: Combatant | undefined,
-  onFailure: ((skillId: number) => void) | undefined
+  onFailure: ((skillId: number) => void) | undefined,
+  world: FightWorld | undefined
 ): string | null {
   const aim = aimOf(skill, action)
   if (aim === 'self') {
-    try{return handler.usableOn?.(caster,caster,enc,level,action.selectedSkillId,data,character)===false?'wrongTarget':null}
+    try{return handler.usableOn?.(caster,caster,enc,level,action.selectedSkillId,data,character,world)===false?'wrongTarget':null}
     catch{onFailure?.(skill.id);return 'handlerFailed'}
   }
   if (aim === 'ally') {
@@ -325,14 +327,14 @@ function targetProblem(
     if (ally === undefined || (ally.hp <= 0 && handler.fallenAllies !== true)) return 'noTarget'
     // ref: unit.cpp:2214-2215: a NoTargetSelf skill (Devotion, Providence) is never cast on its user.
     if (ally.id === caster.id && skill.flags.includes('NoTargetSelf')) return 'wrongTarget'
-    try{return handler.usableOn?.(caster,ally,enc,level,action.selectedSkillId,data,character)===false?'wrongTarget':null}
+    try{return handler.usableOn?.(caster,ally,enc,level,action.selectedSkillId,data,character,world)===false?'wrongTarget':null}
     catch{onFailure?.(skill.id);return 'handlerFailed'}
   }
   const target = castTarget ?? enemyTarget(enc, caster, action, data, isArea(skill,level))
   if (target === null) return 'noTarget'
   if(!canBeTargeted(enc,caster,target,(skillLevel(skill.splashArea,level) ?? 0)!==0 || skill.unit!==null,data)) return 'noTarget'
   if(handler.usableOn!==undefined){
-    try {if(!handler.usableOn(caster,target,enc,level,action.selectedSkillId,data,character)) return 'wrongTarget'}
+    try {if(!handler.usableOn(caster,target,enc,level,action.selectedSkillId,data,character,world)) return 'wrongTarget'}
     catch {onFailure?.(skill.id);return 'handlerFailed'}
   }
   return inReach(enc, target, skillReachCells(skill, level, caster), enc.nowMs, data) ? null : 'outOfReach'
@@ -345,7 +347,7 @@ function targetProblem(
  */
 export function beginSkill(step: FightStep, caster: Combatant, character: Character, action: SkillAction, allyId: string | null = null): void {
   const skill = step.data.skill(action.skillId)
-  if (skill === undefined || skillProblem(character,caster,action,step.enc,step.data,step.world?.zeny() ?? 0,allyId,undefined,id=>disableSkill(step,id))!==null) {
+  if (skill === undefined || skillProblem(character,caster,action,step.enc,step.data,step.world?.zeny() ?? 0,allyId,undefined,id=>disableSkill(step,id),step.world ?? undefined)!==null) {
     step.enc.next[caster.id]=step.atMs+Math.max(caster.attackDelayMs,MIN_SKILL_DELAY_MS)
     return
   }
@@ -431,7 +433,7 @@ function landSkill(
     world === null ||
     target === undefined ||
     (target.hp <= 0 && !(onAlly && handler?.fallenAllies === true)) ||
-    skillProblem(character, caster, action, enc, data, world.zeny(), onAlly ? target.id : null, onAlly ? undefined : target,id=>disableSkill(step,id)) !== null
+    skillProblem(character, caster, action, enc, data, world.zeny(), onAlly ? target.id : null, onAlly ? undefined : target,id=>disableSkill(step,id),world) !== null
   const fogFailed=!failed&&!selfAimed&&skill.targetType==='Attack'&&enc.players.includes(caster)!==enc.players.includes(target)&&hasStatus(target,'Fogwall')&&step.rng.int(0,99)<75
   if (failed||fogFailed) {
     enc.next[caster.id] = Math.max(freeAt, atMs + MIN_SKILL_DELAY_MS)

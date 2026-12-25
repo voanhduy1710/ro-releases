@@ -122,9 +122,9 @@ function ownerFighter(enc: { players: Combatant[] }, caster: Combatant): Combata
 function ownerOnly(handler: SkillHandler): SkillHandler {
   return {
     ...handler,
-    usableOn: (caster, target, enc, level, selected, data, character) =>
+    usableOn: (caster, target, enc, level, selected, data, character, world) =>
       (caster.kind !== 'mercenary' || target.id === ownerKey(caster.id)) &&
-      (handler.usableOn?.(caster, target, enc, level, selected, data, character) ?? true),
+      (handler.usableOn?.(caster, target, enc, level, selected, data, character, world) ?? true),
     use(ctx) {
       if (ctx.caster.kind === 'mercenary' && ctx.target?.id !== ownerKey(ctx.caster.id)) return
       handler.use(ctx)

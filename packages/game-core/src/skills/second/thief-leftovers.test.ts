@@ -30,14 +30,15 @@ describe('Thief first-job carry-over',()=>{
     const f=skillTest({job:'Thief',stats:{dex:51},skills:{TF_STEAL:10}})
     // rate = (51-6)/2 + 60 + 4 = 86; Jellopy 7000 -> 6020 of 10000, the Knife line 100 -> 86.
     use(f as never,'TF_STEAL',10,scripted([6020,85]).rng)
-    expect(f.draft.state.characters.c1!.carried[1202]).toBe(1)
+    expect(Object.values(f.draft.state.account.storage.pieces).some(piece=>piece.itemId===1202)).toBe(true)
+    expect(f.draft.state.characters.c1!.carried).toEqual({})
     expect(f.monster.stolen).toBe(1)
     const g=skillTest({job:'Thief',stats:{dex:51},skills:{TF_STEAL:10}})
     use(g as never,'TF_STEAL',10,scripted([6019]).rng)
-    expect(g.draft.state.characters.c1!.carried[909]).toBe(1)
+    expect(g.draft.state.account.storage.stacks[909]).toBe(1)
     // A robbed monster gives nothing more and a rule no longer aims Steal at it.
     use(g as never,'TF_STEAL',10,scripted([0]).rng)
-    expect(g.draft.state.characters.c1!.carried[909]).toBe(1)
+    expect(g.draft.state.account.storage.stacks[909]).toBe(1)
     expect(skillHandler(50)!.usableOn!(g.player,g.monster)).toBe(false)
   })
   it('Steal fails without closing the monster when every line misses',()=>{

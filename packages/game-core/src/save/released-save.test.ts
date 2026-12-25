@@ -50,7 +50,7 @@ function fullSample(from: GameState): Json {
   const fill = (path: string, fields: Json): void => void Object.assign(at(path), fields)
   const times = { startMs: 5, endMs: 9, paidToMs: 6 }
   const pool = { c1: { hp: 1, sp: 1 } }
-  const life = { onMapMs: 1, fightMs: 1, deaths: 1, zeny: -1, exp: { c1: { base: 1, job: 1 } }, homunculusExp: { c1: 1 }, kills: { 1002: 1 }, used: { c1: { 501: 1 } } }
+  const life = { onMapMs: 1, fightMs: 1, deaths: 1, zeny: -1, exp: { c1: { base: 1, job: 1 } }, homunculusExp: { c1: 1 }, kills: { 1002: 1 }, used: { c1: { 501: 1 } }, stolen: { 1002: { 909: 1 } }, stolenZeny: 1 }
   const lives = [{ ms: 1, wiped: true }]
   const status = { endsAtMs: 9, level: 1, hitsLeft: 1, sourceId: 'c1', nextTickAtMs: 1, vals: [1] }
   const roam = { maps: ['prt_fild08', 'prt_fild07'], mode: 'minutes', every: 5, index: 0, kills: 0, nextAtMs: 1, active: true, note: 'n' }
@@ -105,12 +105,12 @@ function fullSample(from: GameState): Json {
     background: {
       stale: false, seed: 1, measures: 1, anchorMs: 1, bagScale: 1, lastFight: { share: 0.5, members: ['c2'] }, unrolledKills: { 1002: 1 },
       wipeEvidence: { sampledFightMs: 1, wipes: 1, runOuts: 1, runOutWipes: 1, wholeCycles: true },
-      carry: { zeny: 0.5, deaths: 0.5, exp: { c2: { base: 0.5, job: 0.5 } }, homunculusExp: { c2: 0.5 }, kills: { 1002: 0.5 }, used: { c2: { 501: 0.5 } } },
+      carry: { zeny: 0.5, deaths: 0.5, exp: { c2: { base: 0.5, job: 0.5 } }, homunculusExp: { c2: 0.5 }, kills: { 1002: 0.5 }, used: { c2: { 501: 0.5 } }, stolen: { 1002: { 909: 0.5 } } },
       homunculusEvidence: { c2: { outMs: 1, deaths: 1 } }, mercenaryEvidence: { c2: { outMs: 1, deaths: 1 } },
       chunk: { ...times, wipeAtMs: times.endMs, homunculusDeath: { ownerId: 'c2', atMs: times.endMs }, mercenaryDeath: { ownerId: 'c2', atMs: times.endMs } },
       rates: {
         measuredAtMs: 1, sampleMs: 9, zenyPerHour: -1, deathsPerHour: 1, tripsPerHour: 1, fightShare: 0.5, wipes: 1, runOuts: 1, runOutWipes: 1, fightMs: 1, standsAfterMs: 1, bagMs: [1], cutBagMs: [1],
-        killsPerHour: { 1002: 1 }, expPerHour: { c2: { base: 1, job: 1 } }, homunculusExpPerHour: { c2: 1 }, usedPerHour: { c2: { 501: 1 } },
+        killsPerHour: { 1002: 1 }, expPerHour: { c2: { base: 1, job: 1 } }, homunculusExpPerHour: { c2: 1 }, usedPerHour: { c2: { 501: 1 } }, stolenPerHour: { 1002: { 909: 1 } }, stolenZenyPerHour: 1,
         homunculusSample: { c2: { outMs: 1, deaths: 1 } }, mercenarySample: { c2: { outMs: 1, deaths: 1 } },
         stretch: { untilMs: 1, wipe: true, downs: ['c2'], poolsPerHour: pool, statuses: { c2: { Blessing: status } }, life, seen: { lives, sum: life, lost: pool }, whole: { ms: 1, lives, lost: pool } }
       }

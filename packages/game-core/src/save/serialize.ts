@@ -2,7 +2,9 @@ import type { GameState } from '../state/types.ts'
 import { dropRemovedArt } from './drop-removed-art.ts'
 import { migrate, migrations } from './migrate.ts'
 import type { Migrations } from './migrate.ts'
+import { payOwedZeny } from './owed-zeny.ts'
 import { packText, unpackText } from './pack.ts'
+import { freeThiefBags } from './thief-bags.ts'
 import { shapeProblem } from './validate.ts'
 import type { GameData } from '../data/game-data.ts'
 import { openDraft } from '../engine/draft.ts'
@@ -11,7 +13,10 @@ import { settlePartyRewards } from '../background/apply.ts'
 /** Why a save text could not be read. */
 export type SaveError = 'notBase64' | 'notGzip' | 'notJson' | 'newerVersion' | 'invalid'
 
-/** `repairs`: what was taken out of an old save because the game no longer has it (`dropRemovedArt`); left out when nothing was. */
+/**
+ * `repairs`: what was taken out of an old save because the game no longer has it (`dropRemovedArt`), debts that were
+ * paid (`payOwedZeny`) and bags that were freed (`freeThiefBags`); left out when there was nothing.
+ */
 export type ParseSaveResult = { state: GameState; repairs?: string[] } | { error: SaveError; detail: string }
 
 /**
@@ -43,7 +48,7 @@ export function parseSave(text: string, table: Migrations = migrations, data?: G
 
   const migrated = migrate(raw, table)
   if ('error' in migrated) return migrated
-  const dropped = dropRemovedArt(withoutRetiredBank(migrated.value))
+  const dropped = payOwedZeny(dropRemovedArt(withoutRetiredBank(migrated.value)))
   const problem = shapeProblem(dropped.value)
   if (problem !== null) return { error: 'invalid', detail: problem }
   const draft = openDraft(dropped.value as GameState)
@@ -54,7 +59,7 @@ export function parseSave(text: string, table: Migrations = migrations, data?: G
       return { error: 'invalid', detail: `empty party ${party.id} is still referenced by a character` }
     }
     const bg = party.background
-    const pending = bg !== undefined && (Object.values(bg.unrolledKills).some((kills) => kills > 0) || Math.trunc(bg.carry.zeny) !== 0 || (bg.chunk !== null && (bg.rates?.zenyPerHour ?? 0) !== 0))
+    const pending = bg !== undefined && (Object.values(bg.unrolledKills).some((kills) => kills > 0) || Math.trunc(bg.carry.zeny) !== 0 || (bg.chunk !== null && ((bg.rates?.zenyPerHour ?? 0) !== 0 || bg.rates?.stolenPerHour !== undefined || bg.rates?.stolenZenyPerHour !== undefined)) || bg.carry.stolen !== undefined)
     if (data === undefined && pending) {
       return { error: 'invalid', detail: `game data is required to settle empty party ${party.id}` }
     }
@@ -63,6 +68,8 @@ export function parseSave(text: string, table: Migrations = migrations, data?: G
     delete draft.state.parties[party.id]
     dropped.repairs.push(`Removed empty party ${party.name} after settling its shared rewards`)
   }
+  // Stolen things in a thief's bag (up to 0.3.0) move into the storage; what an item is, only the data can tell.
+  if (data !== undefined) dropped.repairs.push(...freeThiefBags(draft, data))
   return dropped.repairs.length === 0
     ? { state: draft.state }
     : { state: draft.state, repairs: dropped.repairs }

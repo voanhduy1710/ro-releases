@@ -398,6 +398,14 @@ export type PartyRates = {
    * from the drops, which are rolled from the kills, through the auto-sell rules.
    */
   zenyPerHour: number
+  /**
+   * Repair after 0.3.0: items stolen, monster id to item id to amount (Steal, Gank). Each is the summed chance of every
+   * try in the sample, so that a rare item is as rare as it is and not what a few minutes happened to give. Left out
+   * when nothing was tried, and in saves of 0.3.0 and before, which stole nothing by rates (they skip this field).
+   */
+  stolenPerHour?: Record<number, Record<number, number>>
+  /** Zeny stolen (Mug), above 0; apart from `zenyPerHour`, which 0.3.0 refuses above 0. Left out when none. */
+  stolenZenyPerHour?: number
   /** Member deaths (wipes included), for the summary; their exp cost is already in `expPerHour`. */
   deathsPerHour: number
   /** Share of the sample's time on the map spent inside fights, 0 to 1. */
@@ -490,6 +498,9 @@ export type StretchLife = {
   used: Record<CharacterId, Record<number, number>>
   zeny: number
   deaths: number
+  /** What was stolen, as `PartyRates.stolenPerHour` and `stolenZenyPerHour`; left out when nothing was. */
+  stolen?: Record<number, Record<number, number>>
+  stolenZeny?: number
 }
 
 /**
@@ -550,6 +561,11 @@ export type RateCarry = {
   used: Record<CharacterId, Record<number, number>>
   zeny: number
   deaths: number
+  /**
+   * Items stolen up to the last closed chunk and not in the storage yet, monster id to item id to the amount expected
+   * (fractions included): they come with the drops of the next chunk's end. Left out when there are none.
+   */
+  stolen?: Record<number, Record<number, number>>
 }
 
 export type PartyBackground = {

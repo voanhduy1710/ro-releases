@@ -76,6 +76,8 @@ function ratesProblem(rates: unknown, path: string): string | null {
   const stretch = rates.stretch === undefined ? null : stretchProblem(rates.stretch, `${path}.stretch`)
   if (stretch !== null) return stretch
   return (
+    (rates.stolenPerHour === undefined ? null : nested(rates.stolenPerHour, `${path}.stolenPerHour`, 0, count)) ??
+    (rates.stolenZenyPerHour === undefined ? null : numbers({ stolenZenyPerHour: rates.stolenZenyPerHour }, path, 0, exp)) ??
     numbers(rates.killsPerHour, `${path}.killsPerHour`, 0, count) ??
     pairs(rates.expPerHour, `${path}.expPerHour`, -exp, exp) ??
     (rates.homunculusExpPerHour === undefined ? null : numbers(rates.homunculusExpPerHour, `${path}.homunculusExpPerHour`, 0, exp)) ??
@@ -145,7 +147,9 @@ function lifeProblem(life: unknown, path: string): string | null {
     pairs(life.exp, `${path}.exp`, -most, most) ??
     numbers(life.homunculusExp, `${path}.homunculusExp`, 0, most) ??
     numbers(life.kills, `${path}.kills`, 0, most) ??
-    nested(life.used, `${path}.used`, 0, most)
+    nested(life.used, `${path}.used`, 0, most) ??
+    (life.stolen === undefined ? null : nested(life.stolen, `${path}.stolen`, 0, most)) ??
+    (life.stolenZeny === undefined ? null : numbers({ stolenZeny: life.stolenZeny }, path, 0, most))
   )
 }
 
@@ -223,6 +227,7 @@ export function backgroundProblem(background: unknown, path: string, emptyParty 
     (carry.homunculusExp === undefined ? null : numbers(carry.homunculusExp, `${path}.carry.homunculusExp`, 0, CARRY)) ??
     numbers(carry.kills, `${path}.carry.kills`, 0, CARRY) ??
     nested(carry.used, `${path}.carry.used`, 0, CARRY) ??
+    (carry.stolen === undefined ? null : nested(carry.stolen, `${path}.carry.stolen`, 0, tuning.maxUnrolledKills)) ??
     numbers(background.unrolledKills, `${path}.unrolledKills`, 0, tuning.maxUnrolledKills, true) ??
     (background.homunculusEvidence === undefined ? null : homunculusEvidenceProblem(background.homunculusEvidence, `${path}.homunculusEvidence`, Number.MAX_SAFE_INTEGER, tuning.maxCountPerHour)) ??
     (background.mercenaryEvidence === undefined ? null : homunculusEvidenceProblem(background.mercenaryEvidence, `${path}.mercenaryEvidence`, Number.MAX_SAFE_INTEGER, tuning.maxCountPerHour)) ??

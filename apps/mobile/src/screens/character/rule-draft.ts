@@ -1,4 +1,5 @@
 import {
+  hasActiveSkill,
   hasSkillHandler,
   hasStatusHandler,
   isUsableItem,
@@ -218,7 +219,7 @@ export function conditionChoices(character: Character, data: GameData): Conditio
 
 /**
  * The learned skills a skill condition can name: combo openers for "right after a combo skill" (skills whose next
- * step needs the Combo status), ground skills for "own ground effect not down", ensembles for "partner ready".
+ * step needs the Combo status), ground skills that leave something on the ground (`unit`) for "own ground effect not down", ensembles for "partner ready".
  */
 export function conditionSkillChoices(kind: 'inCombo' | 'zoneAbsent' | 'partnerAvailable', character: Character, data: GameData): { skillId: number; name: string }[] {
   const list: { skillId: number; name: string }[] = []
@@ -227,7 +228,7 @@ export function conditionSkillChoices(kind: 'inCombo' | 'zoneAbsent' | 'partnerA
     if (skill === undefined || level <= 0 || !hasSkillHandler(skill.id)) continue
     const fits =
       kind === 'zoneAbsent'
-        ? skill.targetType === 'Ground'
+        ? skill.targetType === 'Ground' && skill.unit !== null
         : kind === 'partnerAvailable'
           ? ENSEMBLE_JOBS.has(character.job) && skill.flags.includes('IsEnsemble')
           : COMBO_OPENERS.has(skill.id)
@@ -239,7 +240,7 @@ export function conditionSkillChoices(kind: 'inCombo' | 'zoneAbsent' | 'partnerA
 /** Monk and Champion skills that open a combo window for the next (Triple Attack, Chain Combo, Combo Finish, Tiger Knuckle Fist, Chain Crush Combo). */
 const COMBO_OPENERS = new Set([263, 272, 273, 371, 372])
 
-/** A learned skill a rule may use: learned, active, and doing something in this version. */
+/** A learned skill a rule may use: learned, active, and doing something in a fight of this version. */
 export interface SkillChoice {
   skillId: number
   name: string
@@ -271,7 +272,7 @@ export function skillChoices(character: Character, data: GameData): SkillChoice[
   const choices: SkillChoice[] = []
   for (const [id, level] of Object.entries(character.skills)) {
     const skill = data.skill(Number(id))
-    if (skill === undefined || level <= 0 || skill.targetType === 'Passive' || !hasSkillHandler(skill.id)) continue
+    if (skill === undefined || level <= 0 || skill.targetType === 'Passive' || !hasActiveSkill(skill.id)) continue
     choices.push({ skillId: skill.id, name: skill.name, learned: level, aims: skillAims(skill.targetType) })
   }
   return choices.sort((a, b) => a.name.localeCompare(b.name))

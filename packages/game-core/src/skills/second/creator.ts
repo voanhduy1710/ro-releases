@@ -3,7 +3,7 @@ import { requiredItems } from '../pipeline.ts'
 import { miscDamage } from '../generic.ts'
 import { alliesInArea } from '../area.ts'
 import { SKILL } from '../ids.ts'
-import { applyStatus } from '../../statuses/engine.ts'
+import { applyStatus, hasStatus } from '../../statuses/engine.ts'
 import { breakEquip, wears, type GearPart } from '../../statuses/gear-break.ts'
 import { modifierExactly } from '../../equipment/bonus-set.ts'
 import { tuning } from '../../tuning.ts'
@@ -57,6 +57,10 @@ const ALL_PARTS: GearPart[] = ['weapon', 'shield', 'armor', 'helm']
  * protection; a player's cast with nothing to protect (or on a monster) fails and gives the Glistening Coat back.
  */
 registerSkill(479, {
+  // Repair after 0.3.0: a rule passes over a target whose worn slots are all protected already (see `chemicalProtection`).
+  usableOn: (caster, target, _enc, _level, _selected, _data, _character, world) =>
+    caster.kind !== 'player' || (target.kind === 'player' &&
+      (world === undefined || ALL_PARTS.some((part) => wears({ world }, target, part) && !hasStatus(target, PROTECTION[part])))),
   use(ctx) {
     const target = ctx.target
     if (target === null) return

@@ -257,6 +257,73 @@ describe('monster skill lines (mobskill_use)', () => {
   })
 })
 
+/** A Wizard first in the list and the tank last, with the monster on the tank. */
+function tankLast() {
+  const f = arena()
+  f.enc.players.push({ ...structuredClone(f.player), id: 'tank' })
+  f.monster.targetId = 'tank'
+  const tank = f.enc.players[1]!
+  /** Whom one try of a line goes at; undefined when it does not begin. */
+  const aimedAt = (target: MobSkill['target'], extra: Partial<MobSkill> = {}) => {
+    delete f.monster.casting
+    const begun = tryMonsterLines(f.step, f.monster, [line(19, 10000, { castTime: 1000, target, ...extra })], null)
+    return begun ? (f.monster as Combatant).casting?.targetId : undefined
+  }
+  return { ...f, tank, aimedAt }
+}
+
+describe('whom a monster\'s skill line goes at (mob.cpp:4391-4478)', () => {
+  it('"target" is the one the monster fights, wherever the tank stands in the list (md->target_id)', () => {
+    const f = tankLast()
+    expect(f.aimedAt({ kind: 'target' })).toBe('tank')
+    f.monster.targetId = f.player.id
+    expect(f.aimedAt({ kind: 'target' })).toBe(f.player.id)
+  })
+  it('"around the target" is around the one the monster fights, "around itself" is the monster', () => {
+    const f = tankLast()
+    expect(f.aimedAt({ kind: 'area', around: 'target', radius: 1 })).toBe('tank')
+    expect(f.aimedAt({ kind: 'area', around: 'self', radius: 1 }, { skillId: 28 })).toBe(f.monster.id)
+  })
+  it('while the target is hidden the line goes at the first one the monster can see, as its attacks do', () => {
+    const f = tankLast()
+    f.tank.statuses = { Hiding: { sinceMs: 0, untilMs: 1e9, level: 10 } } as unknown as Combatant['statuses']
+    expect(f.aimedAt({ kind: 'target' })).toBe(f.player.id)
+    f.tank.statuses = {}
+    expect(f.aimedAt({ kind: 'target' })).toBe('tank')
+  })
+  it('a monster that lost its target aims at nobody until it has a new one (mob.cpp:4463-4468)', () => {
+    const f = tankLast()
+    f.tank.hp = 0
+    expect(f.aimedAt({ kind: 'target' })).toBeUndefined()
+    f.monster.targetId = null
+    expect(f.aimedAt({ kind: 'target' })).toBeUndefined()
+    f.monster.targetId = f.player.id
+    expect(f.aimedAt({ kind: 'target' })).toBe(f.player.id)
+  })
+  it('a monster of a fight begun before stage 4 keeps the first living player', () => {
+    const f = tankLast()
+    delete f.monster.targetId
+    expect(f.aimedAt({ kind: 'target' })).toBe(f.player.id)
+  })
+  it('self, friend and master lines do not look at the monster\'s target', () => {
+    const f = tankLast()
+    const boss = { ...structuredClone(f.monster), id: 'boss' }
+    f.enc.monsters.push(boss)
+    expect(f.aimedAt({ kind: 'self' }, { skillId: 28 })).toBe(f.monster.id)
+    expect(f.aimedAt({ kind: 'master' }, { skillId: 28 })).toBe(f.monster.id)
+    f.monster.masterId = 'boss'
+    expect(f.aimedAt({ kind: 'master' }, { skillId: 28 })).toBe('boss')
+    boss.hp = 1
+    expect(f.aimedAt({ kind: 'friend' }, { skillId: 28, condition: { kind: 'friendHpBelow', percent: 50 } })).toBe('boss')
+  })
+  it('a random line goes at every member in turn, not only at the one the monster fights (battle_getenemy)', () => {
+    const f = tankLast()
+    const seen = new Set<string | undefined>()
+    for (let i = 0; i < 60; i++) seen.add(f.aimedAt({ kind: 'randomEnemy' }))
+    expect([...seen].sort()).toEqual([f.player.id, 'tank'].sort())
+  })
+})
+
 describe('every monster line with a handler runs from a monster caster', () => {
   it('casts each skill and level used in mob_skill_db without a refusal or a handler failure', () => {
     const data = arena().step.data

@@ -1031,7 +1031,7 @@ function wipesAtRunOut(bg: PartyBackground, atMs: number, partyId: PartyId): boo
 }
 
 /**
- * Rolls the drops of the kills not yet rolled, at `atMs`, with the party's own random source for that moment and
+ * Rolls the drops of the kills not yet rolled and what was stolen, at `atMs`, with the party's own random source for that moment and
  * `purpose` (rates.ts). Monsters in id order, drop lines in the data's order. Each item goes into the shared storage
  * (equipment as pieces) and through the auto-sell rules, as a drop of a watched fight.
  */
@@ -1041,10 +1041,22 @@ function rollKills(run: Run, partyRun: PartyRun, atMs: number, purpose: number):
   const mobIds = Object.keys(bg.unrolledKills)
     .map(Number)
     .sort((a, b) => a - b)
-  if (mobIds.length === 0) return
+  const stolen = bg.carry.stolen
+  if (mobIds.length === 0 && stolen === undefined) return
   const rng = createRng(backgroundSeed(bg.seed, party.id, atMs, purpose))
   const tally = partyRun.background?.tally ?? null
   const settings = run.draft.state.settings
+  const store = (mobId: number, itemId: number, amount: number, rare: boolean): void => {
+    const pieces = storeItem(run.draft, run.data, itemId, amount)
+    if (tally !== null) {
+      tally.drops[itemId] = (tally.drops[itemId] ?? 0) + amount
+      for (const piece of pieces) tally.pieces.push(piece)
+    }
+    if (rare) partyRun.events?.push({ kind: 'drop', atMs, partyId: party.id, mobId, itemId, amount, pieceId: pieces[0] ?? null })
+    if (pieces.length > 0) return
+    const sold = applyAutoSell(run.draft, run.data, itemId, atMs)
+    if (sold !== null && tally !== null) tally.autoSoldZeny += sold.zeny
+  }
   for (const mobId of mobIds) {
     const kills = Math.min(bg.unrolledKills[mobId] ?? 0, tuning.maxUnrolledKills)
     const mob = run.data.mob(mobId)
@@ -1054,21 +1066,24 @@ function rollKills(run: Run, partyRun: PartyRun, atMs: number, purpose: number):
       const expected = kills * chance
       const amount = Math.floor(expected / 10_000) + (expected % 10_000 > 0 && rng.chance(expected % 10_000) ? 1 : 0)
       if (amount <= 0) continue
-      const pieces = storeItem(run.draft, run.data, line.itemId, amount)
-      if (tally !== null) {
-        tally.drops[line.itemId] = (tally.drops[line.itemId] ?? 0) + amount
-        for (const piece of pieces) tally.pieces.push(piece)
-      }
-      if (chance <= tuning.backgroundRareDropChance) {
-        partyRun.events?.push({ kind: 'drop', atMs, partyId: party.id, mobId, itemId: line.itemId, amount, pieceId: pieces[0] ?? null })
-      }
-      if (pieces.length === 0) {
-        const sold = applyAutoSell(run.draft, run.data, line.itemId, atMs)
-        if (sold !== null && tally !== null) tally.autoSoldZeny += sold.zeny
-      }
+      store(mobId, line.itemId, amount, chance <= tuning.backgroundRareDropChance)
     }
   }
-  party.background = { ...backgroundOf(party), unrolledKills: {} }
+  // Repair after 0.3.0: what was stolen comes the same way, after the drops.
+  for (const [key, items] of Object.entries(stolen ?? {})) {
+    const mob = run.data.mob(Number(key))
+    if (mob === undefined) continue
+    for (const [id, expected] of Object.entries(items)) {
+      const itemId = Number(id)
+      if (!(expected > 0) || run.data.item(itemId) === undefined) continue
+      const amount = Math.floor(expected) + (rng.next() < expected % 1 ? 1 : 0)
+      if (amount <= 0) continue
+      const chance = Math.max(0, ...mob.drops.filter((line) => line.itemId === itemId).map((line) => dropChance(line.rate, mob, settings)))
+      store(mob.id, itemId, amount, chance <= tuning.backgroundRareDropChance)
+    }
+  }
+  const { stolen: _stored, ...carry } = bg.carry
+  party.background = { ...backgroundOf(party), carry, unrolledKills: {} }
 }
 
 /** A `backgroundProgress` event for what was paid since the last one, if anything was and they were asked for. */

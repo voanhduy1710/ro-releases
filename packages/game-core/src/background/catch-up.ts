@@ -40,9 +40,9 @@ export type LevelUpLine = { characterId: CharacterId; kind: 'base' | 'job'; from
  *   2026-12-11 it goes back to its party at the moment the change is done (`jobChangeRejoined`), so this does arise:
  *   its `exp` in that party is what it earned after the change, while Δ total exp also counts the reset.
  * - `levelUps`: one line per level-up event and track, `from` the level before it and `to` the level after.
- * - `drops`: item id to amount rolled from the kills (equipment counted once per piece; `pieces` are those pieces,
+ * - `drops`: item id to amount rolled from the kills and stolen (equipment counted once per piece; `pieces` are those pieces,
  *   in the shared storage unless an auto-sell rule sold them).
- * - `zenyEarned`: what auto-sell rules made of the drops. `zenySpent`: shop purchases in town, Kafra fees of its
+ * - `zenyEarned`: what auto-sell rules made of the drops, and zeny stolen (less what the fights cost meanwhile). `zenySpent`: shop purchases in town, Kafra fees of its
  *   trips, and what its fights cost (skills that cost zeny). Both are whole zeny, 0 or more.
  * - `townTrips`: trips to town because a restock item ran out; the return after a wipe is counted in `wipes`.
  * - `deaths`: member deaths (those of wipes included), `wipes`: wipes.

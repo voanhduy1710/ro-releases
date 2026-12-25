@@ -28,7 +28,7 @@ const BREAK_MOB_EQUIP = false
 const UNBREAKABLE_WEAPONS = new Set(['Fist', '1hAxe', '2hAxe', 'Mace', '2hMace', 'Staff', '2hStaff', 'Book', 'Huuma'])
 
 /** Whether the fighter has something in that slot (`pc_checkequip`): a held weapon, a shield, body armour, a top headgear. */
-export function wears(step: FightStep, fighter: Combatant, part: GearPart): boolean {
+export function wears(step: Pick<FightStep, 'world'>, fighter: Combatant, part: GearPart): boolean {
   // A broken piece is unequipped in the reference, so pc_checkequip no longer finds it.
   if (statusEntry(fighter.statuses, BROKEN[part]) !== undefined) return false
   if (part === 'weapon') return fighter.weapon.type !== 'Fist' || fighter.leftWeapon !== null

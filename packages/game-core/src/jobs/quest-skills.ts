@@ -1,4 +1,5 @@
 import { ARROW_CRAFTING_SKILL_ID } from '../arrows.ts'
+import { missingSkill } from '../character/requirements.ts'
 import type { GameData } from '../data/game-data.ts'
 import { hasSkillHandler } from '../skills/registry.ts'
 import type { Character } from '../state/types.ts'
@@ -31,7 +32,7 @@ export function withQuestSkills(character: Character, data: GameData): Character
       const known = skills ?? character.skills
       if ((known[entry.skillId] ?? 0) > 0) continue
       if (character.baseLevel < entry.minBaseLevel || character.jobLevel < entry.minJobLevel) continue
-      if (entry.requires.some((need) => (known[need.skillId] ?? 0) < need.level)) continue
+      if (missingSkill(entry, known) !== undefined) continue
       skills ??= { ...character.skills }
       skills[entry.skillId] = entry.maxLevel
       granted = true

@@ -1,5 +1,5 @@
 import type { SkillTreeEntry } from '@ro-idle/game-data'
-import { hasSkillHandler, isRuleError, learnSkill, type Character, type GameData } from '@ro-idle/game-core'
+import { hasSkillHandler, isRuleError, learnSkill, missingSkill, requiredSkills, type Character, type GameData } from '@ro-idle/game-core'
 
 /** One line of the Skills tab. */
 export interface SkillRow {
@@ -29,13 +29,14 @@ export interface SkillNeed {
   skillId: number
   text: string
   met: boolean
+  /** It is not in this version, so the tree does not ask for it. */
+  notNeeded: boolean
 }
 
 /** The first thing the tree asks for that the character lacks, in words ("Needs Bash 5"); null when nothing is lacking. */
 function missingText(entry: SkillTreeEntry, character: Character, data: GameData): string | null {
-  for (const need of entry.requires) {
-    if ((character.skills[need.skillId] ?? 0) < need.level) return `Needs ${data.skill(need.skillId)?.name ?? 'another skill'} ${need.level}`
-  }
+  const need = missingSkill(entry, character.skills)
+  if (need !== undefined) return `Needs ${data.skill(need.skillId)?.name ?? 'another skill'} ${need.level}`
   if (character.baseLevel < entry.minBaseLevel) return `Needs base level ${entry.minBaseLevel}`
   if (character.jobLevel < entry.minJobLevel) return `Needs job level ${entry.minJobLevel}`
   return null
@@ -76,10 +77,11 @@ export function skillRows(character: Character, data: GameData): SkillRow[] {
       fromJob: entry.fromJob,
       passive: skill.targetType === 'Passive',
       quest: skill.flags.includes('IsQuest'),
-      needs: entry.requires.map(need => ({
+      needs: requiredSkills(entry, character.skills).map(need => ({
         skillId: need.skillId,
-        text: `${data.skill(need.skillId)?.name ?? 'Skill'} ${need.level}`,
-        met: (character.skills[need.skillId] ?? 0) >= need.level
+        text: `${data.skill(need.skillId)?.name ?? 'Skill'} ${need.level}${need.fallsAway ? ': not in this version, not needed' : ''}`,
+        met: need.met,
+        notNeeded: need.fallsAway
       }))
     })
   }

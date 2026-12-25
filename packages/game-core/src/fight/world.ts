@@ -1,3 +1,4 @@
+import type { Mob } from '@ro-idle/game-data'
 import type { GameData } from '../data/game-data.ts'
 import type { Rng } from '../rng.ts'
 import type { Character, Combatant, Encounter, PartyId } from '../state/types.ts'
@@ -20,7 +21,15 @@ export type FightWorld = {
   spendZeny(amount: number): void
   /** Takes carried items from a character. The caller has checked that it carries them. */
   takeCarried(characterId: string, itemId: number, amount: number): void
+  /** Puts items back into what a character carries (a skill that gives its catalyst back). */
   giveCarried?(characterId:string,itemId:number,amount:number):void
+  /** An item was stolen from a monster: loot for the shared storage like its drops (party/loot.ts). */
+  stole?(step:FightStep,mobId:number,itemId:number):void
+  /**
+   * A try to steal from this monster is about to be rolled at `rate` percent (skills/thief.ts `stealChances`). Only the
+   * hidden sample of a background party listens (background/measure.ts).
+   */
+  stealTried?(mob:Mob,rate:number):void
   unequipRightHand?(characterId:string):void
   /** Puts zeny into the shared purse (Steal Coin). */
   giveZeny?(amount:number):void

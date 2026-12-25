@@ -94,7 +94,7 @@ export function advance(
     const stepped = advanceAcrossJobChanges(state, data, until, options.collectEvents !== false, (from, dt) =>
       advance(from, data, dt, watch, { ...options, jobChangesHandled: true })
     )
-    if (stepped !== null) return stepped
+    if (stepped !== null) return asked(stepped, options)
   }
   // Boss respawns falling due inside this step happen at their moment, between steps (bosses/timers.ts).
   if (options.bossRespawnsHandled !== true) {
@@ -108,7 +108,7 @@ export function advance(
     const stepped = advanceAcrossUpkeep(state, data, until, options.collectEvents !== false, (from, dt) =>
       advance(from, data, dt, watch, { ...options, upkeepHandled: true }), options.diagnostics
     )
-    if (stepped !== null) return stepped
+    if (stepped !== null) return asked(stepped, options)
   }
 
   const collect = options.collectEvents !== false
@@ -204,4 +204,10 @@ export function advance(
   })
   for (const event of rest.events) events.push(event)
   return { state: rest.state, events }
+}
+
+/** What a step between two moments gives back: zeny paid at such a moment (`withOwedZenyPaid`) is told only when asked for. */
+function asked(stepped: { state: GameState; events: GameEvent[] }, options: AdvanceOptions): { state: GameState; events: GameEvent[] } {
+  if (options.backgroundProgress === true) return stepped
+  return { state: stepped.state, events: stepped.events.filter((event) => event.kind !== 'backgroundProgress') }
 }

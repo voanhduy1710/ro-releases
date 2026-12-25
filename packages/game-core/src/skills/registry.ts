@@ -1,7 +1,7 @@
 import type { Skill } from '@ro-idle/game-data'
 import type { GameData } from '../data/game-data.ts'
 import type { GameEvent } from '../fight/events.ts'
-import type { FightStep } from '../fight/world.ts'
+import type { FightStep, FightWorld } from '../fight/world.ts'
 import type { Rng } from '../rng.ts'
 import type { Character, Combatant, Encounter } from '../state/types.ts'
 
@@ -39,9 +39,10 @@ export type SkillHandler = {
   /**
    * Left out: the skill can be aimed at anyone it is aimed at. Heal says no to a living enemy that is not Undead.
    * `enc` lets a skill look at the rest of the fight (Resurrection needs a fallen member); `level`, the chosen
-   * `selectedSkillId` (Auto Spell) and `data` (monster immunities) come after it.
+   * `selectedSkillId` (Auto Spell) and `data` (monster immunities) come after it, then the caster's character and
+   * the world outside the fight (what a target wears: Chemical Protection). Without a world the answer is yes.
    */
-  usableOn?(caster: Combatant, target: Combatant, enc?: Encounter, level?: number, selectedSkillId?: number, data?: GameData, character?: Character): boolean
+  usableOn?(caster: Combatant, target: Combatant, enc?: Encounter, level?: number, selectedSkillId?: number, data?: GameData, character?: Character, world?: FightWorld): boolean
   /** Spheres this use needs and pays, from the listed cost (skill_get_requirement, skill.cpp:9986-10019). */
   sphereCost?(caster: Combatant, level: number, listed: number): number
   /** The cast after DEX and gear, before statuses (unit.cpp:2380-2393); 0 casts at once. */
@@ -77,6 +78,11 @@ export function registerPassive(skillId: number): void {
 /** True when the skill does something in this version, as an active or as a passive skill. The UI offers no other. */
 export function hasSkillHandler(skillId: number): boolean {
   return active.has(skillId) || passive.has(skillId)
+}
+
+/** True when the skill can be used in a fight, so by a rule: Call Homunculus and Upgrade Weapon are in this version, but work outside fights. */
+export function hasActiveSkill(skillId: number): boolean {
+  return active.has(skillId)
 }
 
 /** The handler of an active skill; undefined for passive skills and for skills not in this version. */
