@@ -17,7 +17,7 @@
 - ✅ 2. Save guard: also finds kinds that are only the names of an object's fields. The three cases of the review are tests; no false alarm on this build
 - ✅ 3. Low findings: the shortest text (and list) is compared as well; the handover says to freeze the save check right after publishing; a changelog date that does not exist is refused
 - ✅ 4. The line above about the town service is corrected
-- 5. One complete run of typecheck and tests
+- ✅ 5. Typecheck exit 0; complete tests: 387 files, 4,041 passed, 40 skipped, 0 failed, exit 0, no runner error. ⚠️ Not tried on a phone or in the Windows app
 
 ## 2026-12-25 — Merge the away fix for the version after 0.3.0 (Claude worker, item 307; owner: "Yes, in the next version after 0.3.0")
 
