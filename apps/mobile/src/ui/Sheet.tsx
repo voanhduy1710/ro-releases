@@ -18,10 +18,16 @@ interface Props {
   testID?: string
   /** False hides the × (a sheet that cannot be closed yet, such as while a summary is still being worked out). */
   closable?: boolean
+  /**
+   * False for content with a list of its own (FlatList, SectionList): the body is then a plain box of the height that
+   * is left, and the list scrolls in it. Inside the sheet's own scroll box a list has no height limit and draws every
+   * row. Use it with `height="full"`; everything that may not fit belongs into the list (its header).
+   */
+  scrolls?: boolean
 }
 
 /** A panel that slides up from the bottom, over a dimmed scrim: for pickers and lists. */
-export function Sheet({ visible, title, onRequestClose, children, footer, height = 'auto', testID, closable = true }: Props) {
+export function Sheet({ visible, title, onRequestClose, children, footer, height = 'auto', testID, closable = true, scrolls = true }: Props) {
   const visuals = useVisualPreferences()
   // Preferences not loaded yet count as reduced. Decided when the sheet is closed, so it never slides in late.
   const reducedNow = visuals.reduceAnimations || visuals.loaded === false
@@ -72,9 +78,13 @@ export function Sheet({ visible, title, onRequestClose, children, footer, height
               </Pressable>
             ) : <View style={styles.close} />}
           </View>
-          <ScrollView testID={testID ? `${testID}-body` : undefined} style={[styles.body, focus.style]} contentContainerStyle={styles.bodyContent} {...focus.props}>
-            {children}
-          </ScrollView>
+          {scrolls ? (
+            <ScrollView testID={testID ? `${testID}-body` : undefined} style={[styles.body, focus.style]} contentContainerStyle={styles.bodyContent} {...focus.props}>
+              {children}
+            </ScrollView>
+          ) : (
+            <View testID={testID ? `${testID}-body` : undefined} style={styles.plainBody}>{children}</View>
+          )}
           {footer ? <View style={[styles.footer, { paddingBottom: spacing.lg + insets.bottom }]}>{footer}</View> : <View style={{ height: insets.bottom }} />}
         </Animated.View>
         <ModalToastHost layer={toastLayer} />
@@ -93,5 +103,6 @@ const styles = StyleSheet.create({
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   body: { flexGrow: 0, flexShrink: 1 },
   bodyContent: { paddingHorizontal: spacing.xl, paddingBottom: spacing.lg, gap: spacing.md },
+  plainBody: { flex: 1, minHeight: 0, paddingHorizontal: spacing.xl },
   footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.md, backgroundColor: colors.sheet }
 })

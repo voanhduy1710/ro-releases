@@ -1,5 +1,9 @@
 # Task list
 
+## 2026-12-25 — Two repairs before the 0.3.0 build (Claude worker, branch repairs-0.3.0, not merged; owner said yes)
+
+- ✅ Map picker: the list of maps has a limited height again and draws only the rows near the window (level 45: 31 rows instead of 209). What stands above the maps scrolls with them. ⚠️ Not tried on a phone
+
 ## 2026-12-25 — Save version 5, before 0.3.0 is built (Claude worker, branch save-version-5, reviewed: ready, merged on 2026-12-25; found by the review of 0.3.0)
 
 - ✅ Save version 5 with a step 4 to 5 that changes nothing in the game; every place that assumed version 4 looked at. Online database: 5 is taken and a 4 over a 5 refused, tried with both SQL files on a local test database. ⚠️ The live database was not touched or looked at

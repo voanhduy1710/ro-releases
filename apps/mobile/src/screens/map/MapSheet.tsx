@@ -32,7 +32,8 @@ export const MapSheet = memo(function MapSheet({ visible, partyId, onClose }: Pr
     if (visible && name === '') onClose()
   }, [visible, name, onClose])
   return (
-    <Sheet visible={shown} height="full" title={`Where should ${name} go?`} onRequestClose={onClose} testID="map-sheet">
+    // The map list scrolls by itself: inside the sheet's scroll box it would draw every map at once.
+    <Sheet visible={shown} height="full" scrolls={false} title={`Where should ${name} go?`} onRequestClose={onClose} testID="map-sheet">
       {shown ? <MapScreen partyId={id} onSent={onClose} inSheet /> : null}
     </Sheet>
   )

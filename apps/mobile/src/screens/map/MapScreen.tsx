@@ -1,11 +1,11 @@
 import { placeOf } from '@ro-idle/game-core'
 import { partyLabel } from '../party/party-rows.ts'
 import { memo, useCallback, useMemo, useState } from 'react'
-import { FlatList, SectionList, View } from 'react-native'
+import { SectionList, View } from 'react-native'
 import { Button } from '../../ui/Button.tsx'
 import { Chip } from '../../ui/Chip.tsx'
 import { Popup } from '../../ui/Popup.tsx'
-import { Scroller } from '../../ui/Scroller.tsx'
+import { Scroller, useFocusRing } from '../../ui/Scroller.tsx'
 import { RoamPanel } from './RoamPanel.tsx'
 import { mapRegion, mapRegionName, mapKind } from './map-areas.ts'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -15,7 +15,7 @@ import { useGame } from '../../store/use-game.ts'
 import { Text } from '../../ui/Text.tsx'
 import { TextField } from '../../ui/TextField.tsx'
 import { Window } from '../../ui/Window.tsx'
-import { colors, spacing } from '../../ui/theme.ts'
+import { colors, radius, spacing } from '../../ui/theme.ts'
 import { MapDetailSheet } from './MapDetailSheet.tsx'
 import { MapRowItem } from './MapRowItem.tsx'
 import { PartyPanel } from './PartyPanel.tsx'
@@ -23,6 +23,11 @@ import { TownButton } from '../travel/TownButton.tsx'
 import { mapRows, type MapRow } from './map-rows.ts'
 
 const data = getGameData()
+
+/** The frame around the rows, drawn piece by piece as they scroll together with what stands above them. */
+const rowBox = { backgroundColor: colors.panel, borderColor: colors.panelBorder, borderLeftWidth: 1, borderRightWidth: 1, paddingHorizontal: 8 } as const
+const listTop = { height: 8, marginTop: spacing.md, borderTopWidth: 1, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet } as const
+const listBottom = { height: 8, marginBottom: spacing.lg, borderBottomWidth: 1, borderBottomLeftRadius: radius.sheet, borderBottomRightRadius: radius.sheet } as const
 
 interface Props {
   /** The party to choose a map for; left out: the watched one. */
@@ -32,7 +37,7 @@ interface Props {
   /**
    * Task 3.3: drawn as the body of the Fight map sheet. No status-bar padding and no party panel (the sheet's title
    * names the party); on top a `Town · <town>` row (the Town button's action) and a `Roam…` row that opens the roam
-   * editor as a step. The search, chips, list and detail sheet are the same as on the page.
+   * editor as a step. The search, chips, list and detail sheet are the same as on the page. Needs a body that does not scroll itself.
    */
   inSheet?: boolean
 }
@@ -44,6 +49,7 @@ interface Props {
  */
 export const MapScreen = memo(function MapScreen({ partyId: chosenId, onSent, inSheet = false }: Props = {}) {
   const insets = useSafeAreaInsets()
+  const focus = useFocusRing()
   // Stage 4 Task 9: a party's page opens this for that party (`partyId`) without changing the watched one.
   const partyId = useGame((store) => {
     const id = chosenId === undefined ? store.watchPartyId : chosenId
@@ -76,7 +82,7 @@ export const MapScreen = memo(function MapScreen({ partyId: chosenId, onSent, in
   const inView = useCallback((r: MapRow) => (region === 'All' || mapRegion(data, r.map) === region) && (kind === 'All' || mapKind(r.map) === kind), [region, kind])
   const filtered = useMemo(() => rows.filter(inView), [rows, inView])
   const areaMaps = useMemo(() => allRows.filter(inView).map(r => r.map), [allRows, inView])
-  const sections = useMemo(() => !byArea ? [] : [...new Set(filtered.map(r => mapRegion(data, r.map)))].sort().map(area => ({ title: area, data: filtered.filter(r => mapRegion(data, r.map) === area) })), [filtered, byArea])
+  const sections = useMemo(() => filtered.length === 0 ? [] : !byArea ? [{ title: '', data: filtered }] : [...new Set(filtered.map(r => mapRegion(data, r.map)))].sort().map(area => ({ title: area, data: filtered.filter(r => mapRegion(data, r.map) === area) })), [filtered, byArea])
   const pickedRow: MapRow | null = picked === null ? null : (allRows.find((row) => row.map === picked) ?? null)
   const open = useCallback((map: string) => setPicked(map), [])
   // From the detail sheet: the map joins the roam list and the roam editor opens to show it.
@@ -86,16 +92,41 @@ export const MapScreen = memo(function MapScreen({ partyId: chosenId, onSent, in
     setPicked(null)
   }, [])
 
-  const listStyle = { flex: 1, minHeight: 180, marginTop: spacing.md, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.panelBorder, borderRadius: 10 } as const
   const empty = (
-    <View style={{ padding: spacing.xl }}>
+    <View style={[rowBox, { padding: spacing.xl }]}>
       <Text tone="muted">{suited ? 'No suited maps here. Turn off Suited to see all.' : 'No map matches.'}</Text>
     </View>
   )
   const renderRow = (item: MapRow) => (
-    <View>
+    <View style={rowBox}>
       <MapRowItem row={item} current={item.map === target} onPress={open} partyId={partyId ?? ''} />
       {roamEditor ? <Button label={`${roamMaps.includes(item.map) ? `${roamMaps.indexOf(item.map) + 1}. Selected` : 'Add to roam'}`} selected={roamMaps.includes(item.map)} onPress={() => setRoamMaps(roamMaps.includes(item.map) ? roamMaps.filter(m => m !== item.map) : [...roamMaps, item.map])} /> : null}
+    </View>
+  )
+
+  // One element for both orders, inside the list: it scrolls away with the rows, so that everything stays reachable in a
+  // low window, with the keyboard up or with the tall roam editor open, and the search box and the roam editor keep
+  // what was typed when the order changes.
+  const head = partyId === null ? undefined : (
+    <View>
+      {inSheet ? null : roamEditor ? <Text kind="small">{name} · {mapPlaceName(place)} · {memberCount} members</Text> : <PartyPanel partyId={partyId} />}
+      {inSheet && !roamEditor ? (
+        <View style={{ gap: spacing.md }}>
+          <TownButton partyId={partyId} label={`Town · ${mapPlaceName(town)}`} testID="map-sheet-town" {...(onSent === undefined ? {} : { onSent })} />
+          <Button label="Roam…" onPress={() => setRoamEditor(true)} testID="map-sheet-roam" />
+        </View>
+      ) : (
+        <RoamPanel partyId={partyId} maps={roamMaps} areaMaps={areaMaps} expanded={roamEditor} onToggle={() => setRoamEditor(!roamEditor)} onUseArea={() => setRoamMaps(areaMaps)} onClear={() => setRoamMaps([])} {...(inSheet && onSent !== undefined ? { onSent } : {})} />
+      )}
+      <View style={{ height: 8 }} />
+      <TextField value={query} onChangeText={setQuery} placeholder="Search maps, monsters or drops" accessibilityLabel="Search maps" testID="map-search" />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <Chip label="Suited" selected={suited} onPress={() => setSuited(!suited)} />
+        <Chip label="By area" selected={byArea} onPress={() => setByArea(!byArea)} />
+        <Button label={`Area: ${region === 'All' ? 'All' : mapRegionName(region)}`} onPress={() => setChoosingArea(true)} />
+        {(['All', 'Field', 'Dungeon'] as const).map(k => <Button key={k} label={k} selected={kind === k} onPress={() => setKind(k)} />)}
+      </View>
+      <View style={[rowBox, listTop]} />
     </View>
   )
 
@@ -107,48 +138,22 @@ export const MapScreen = memo(function MapScreen({ partyId: chosenId, onSent, in
         </Window>
       ) : (
         <>
-          {inSheet ? null : roamEditor ? <Text kind="small">{name} · {mapPlaceName(place)} · {memberCount} members</Text> : <PartyPanel partyId={partyId} />}
-          {inSheet && !roamEditor ? (
-            <View style={{ gap: spacing.md }}>
-              <TownButton partyId={partyId} label={`Town · ${mapPlaceName(town)}`} testID="map-sheet-town" {...(onSent === undefined ? {} : { onSent })} />
-              <Button label="Roam…" onPress={() => setRoamEditor(true)} testID="map-sheet-roam" />
-            </View>
-          ) : (
-            <RoamPanel partyId={partyId} maps={roamMaps} areaMaps={areaMaps} expanded={roamEditor} onToggle={() => setRoamEditor(!roamEditor)} onUseArea={() => setRoamMaps(areaMaps)} onClear={() => setRoamMaps([])} {...(inSheet && onSent !== undefined ? { onSent } : {})} />
-          )}
-          <View style={{ height: 8 }} />
-          <TextField value={query} onChangeText={setQuery} placeholder="Search maps, monsters or drops" accessibilityLabel="Search maps" testID="map-search" />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <Chip label="Suited" selected={suited} onPress={() => setSuited(!suited)} />
-            <Chip label="By area" selected={byArea} onPress={() => setByArea(!byArea)} />
-            <Button label={`Area: ${region === 'All' ? 'All' : mapRegionName(region)}`} onPress={() => setChoosingArea(true)} />
-            {(['All', 'Field', 'Dungeon'] as const).map(k => <Button key={k} label={k} selected={kind === k} onPress={() => setKind(k)} />)}
-          </View>
-          {byArea ? (
-            <SectionList
-              style={listStyle}
-              contentContainerStyle={{ paddingHorizontal: 8 }}
-              sections={sections}
-              stickySectionHeadersEnabled={false}
-              renderSectionHeader={({ section }) => <Text kind="heading">{mapRegionName(section.title)}</Text>}
-              keyExtractor={(row) => row.map}
-              renderItem={({ item }) => renderRow(item)}
-              initialNumToRender={12}
-              windowSize={7}
-              ListEmptyComponent={empty}
-            />
-          ) : (
-            <FlatList
-              style={listStyle}
-              contentContainerStyle={{ paddingHorizontal: 8 }}
-              data={filtered}
-              keyExtractor={(row) => row.map}
-              renderItem={({ item }) => renderRow(item)}
-              initialNumToRender={12}
-              windowSize={7}
-              ListEmptyComponent={empty}
-            />
-          )}
+          <SectionList
+            testID="map-list"
+            style={[{ flex: 1, minHeight: 0 }, focus.style]}
+            sections={sections}
+            stickySectionHeadersEnabled={false}
+            ListHeaderComponent={head}
+            renderSectionHeader={({ section }) => (section.title === '' ? null : <View style={rowBox}><Text kind="heading">{mapRegionName(section.title)}</Text></View>)}
+            keyExtractor={(row) => row.map}
+            renderItem={({ item }) => renderRow(item)}
+            initialNumToRender={12}
+            windowSize={7}
+            ListEmptyComponent={empty}
+            ListFooterComponent={<View style={[rowBox, listBottom]} />}
+            keyboardShouldPersistTaps="handled"
+            {...focus.props}
+          />
           <Popup visible={choosingArea} title="Choose an area" onRequestClose={() => setChoosingArea(false)} buttons={[{ label: 'Close', onPress: () => setChoosingArea(false) }]}>
             <Scroller style={{ maxHeight: 360 }}>
               {['All', ...regions].map(r => <Button key={r} label={r === 'All' ? 'All areas' : mapRegionName(r)} selected={region === r} onPress={() => { setRegion(r); setChoosingArea(false) }} />)}
