@@ -2,9 +2,9 @@
 
 ## 2026-12-26 — Repairs after 0.3.0, part C: cards and gear whose effect is not in the game (Claude worker, branch after-030-cards)
 
-- 1. Part B (reviewed: merge): the changelog line on thief bags says what really happens; merge into main, push, delete the branch
+- ✅ 1. Part B (reviewed: merge): the changelog line on thief bags says what really happens; merge into main, push, delete the branch. Merge commit 68fc8c0
 - 2. The mark "effect not in this version" comes from the one place that knows it; the item window, card picker, gear list, shop and the question before a card goes in say it in plain words; changelog
-- 3. Weapons and armour that lie as a stack in the storage become real pieces when the game is opened, if it stays small
+- ✅ 3. Weapons and armour that lie as a stack in the storage become real pieces when the game is opened, if it stays small. Rebirth and deletion now make pieces themselves. Save version stays 5; a save written by the real 0.3.1 code loads here, and 0.3.1 reads what is saved then
 - 4. The plan for the effects themselves, no code: docs/superpowers/plans/2026-12-26-card-effects.md
 - 5. Looked at before and after at 320 px and normal width; one complete run of typecheck and tests; report
 

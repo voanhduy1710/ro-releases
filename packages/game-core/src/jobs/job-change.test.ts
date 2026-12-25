@@ -264,6 +264,15 @@ describe('rebirth', () => {
     expect(done.account.storage.stacks[potion]).toBe(stored + 120)
   })
 
+  it('gear in the bag comes back as pieces, which can be worn, not as a stack', () => {
+    const knife = itemId(data, 'Knife')
+    const ready = change(rebirthReady(), 'c1', { carried: { [knife]: 2 } })
+    const knives = (state: GameState): number => Object.values(state.account.storage.pieces).filter((piece) => piece.itemId === knife).length
+    const done = advance(applyCommand(ready, data, { kind: 'rebirth', characterId: 'c1' }).state, data, 28_800_000).state
+    expect(knives(done)).toBe(knives(ready) + 2)
+    expect(done.account.storage.stacks[knife]).toBeUndefined()
+  })
+
   it('debugSetLevel counts the 52 transcendent points of a reborn character', () => {
     const reborn = advance(applyCommand(rebirthReady(), data, { kind: 'rebirth', characterId: 'c1' }).state, data, 28_800_000).state
     const earned = (state: GameState) => characterIn(state, 'c1').statPoints + pointsSpent(characterIn(state, 'c1').stats)

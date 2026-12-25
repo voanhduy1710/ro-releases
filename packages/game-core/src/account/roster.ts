@@ -1,7 +1,7 @@
 import type { GameData } from '../data/game-data.ts'
 import type { Command, CommandResult } from '../engine/command-types.ts'
 import { characterOf, refuse, unknownCharacter } from '../engine/command-kit.ts'
-import { changeStack, openDraft, takeZeny } from '../engine/draft.ts'
+import { openDraft, storeItem, takeZeny } from '../engine/draft.ts'
 import type { GameState } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { putPartyWithout } from './party-admin.ts'
@@ -42,7 +42,7 @@ export function deleteCharacter(state: GameState, data: GameData, command: Extra
   const draft = openDraft(state)
   // Worn pieces already live in the shared storage; dropping the character is all it takes to unequip them.
   for (const [itemId, amount] of Object.entries(character.carried)) {
-    if (amount > 0) changeStack(draft, Number(itemId), amount)
+    if (amount > 0) storeItem(draft, data, Number(itemId), amount)
   }
   dropTameOrders(draft, data, (order) => order.characterId === character.id)
   const pet = petOutWith(character, state)

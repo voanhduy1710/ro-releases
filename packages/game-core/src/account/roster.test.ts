@@ -113,6 +113,16 @@ describe('deleting a character', () => {
     expect(before.characters.c1).toBeDefined()
   })
 
+  it('gear in its bag becomes pieces in the storage, not a stack', () => {
+    const state = play(debugGame(), data, make('Smith'))
+    const smith = state.characters.c1!
+    const before = deepFreeze({ ...state, characters: { ...state.characters, c1: { ...smith, carried: { 1201: 3 } } } })
+    const after = applyCommand(before, data, { kind: 'deleteCharacter', characterId: 'c1' }).state
+    const knives = (one: GameState): number => Object.values(one.account.storage.pieces).filter((piece) => piece.itemId === 1201).length
+    expect(knives(after)).toBe(knives(before) + 3)
+    expect(after.account.storage.stacks[1201]).toBeUndefined()
+  })
+
   it('returns the taming item of its tame order to the storage, puts its pet back in its egg, and takes its homunculus and mercenary with it', () => {
     const lif = homunculusRow(data, 'Lif')
     if (lif === undefined) throw new Error('no Lif')
