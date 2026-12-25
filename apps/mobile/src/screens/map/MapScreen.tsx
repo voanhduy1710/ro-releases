@@ -21,6 +21,7 @@ import { MapRowItem } from './MapRowItem.tsx'
 import { PartyPanel } from './PartyPanel.tsx'
 import { TownButton } from '../travel/TownButton.tsx'
 import { mapRows, type MapRow } from './map-rows.ts'
+import { ABOVE, headingId, rowId, useRowPlaces } from './row-places.ts'
 
 const data = getGameData()
 
@@ -83,6 +84,7 @@ export const MapScreen = memo(function MapScreen({ partyId: chosenId, onSent, in
   const filtered = useMemo(() => rows.filter(inView), [rows, inView])
   const areaMaps = useMemo(() => allRows.filter(inView).map(r => r.map), [allRows, inView])
   const sections = useMemo(() => filtered.length === 0 ? [] : !byArea ? [{ title: '', data: filtered }] : [...new Set(filtered.map(r => mapRegion(data, r.map)))].sort().map(area => ({ title: area, data: filtered.filter(r => mapRegion(data, r.map) === area) })), [filtered, byArea])
+  const { measured, places } = useRowPlaces(sections, roamEditor)
   const pickedRow: MapRow | null = picked === null ? null : (allRows.find((row) => row.map === picked) ?? null)
   const open = useCallback((map: string) => setPicked(map), [])
   // From the detail sheet: the map joins the roam list and the roam editor opens to show it.
@@ -98,7 +100,7 @@ export const MapScreen = memo(function MapScreen({ partyId: chosenId, onSent, in
     </View>
   )
   const renderRow = (item: MapRow) => (
-    <View style={rowBox}>
+    <View style={rowBox} onLayout={measured(rowId(item.map, roamEditor))}>
       <MapRowItem row={item} current={item.map === target} onPress={open} partyId={partyId ?? ''} />
       {roamEditor ? <Button label={`${roamMaps.includes(item.map) ? `${roamMaps.indexOf(item.map) + 1}. Selected` : 'Add to roam'}`} selected={roamMaps.includes(item.map)} onPress={() => setRoamMaps(roamMaps.includes(item.map) ? roamMaps.filter(m => m !== item.map) : [...roamMaps, item.map])} /> : null}
     </View>
@@ -108,7 +110,7 @@ export const MapScreen = memo(function MapScreen({ partyId: chosenId, onSent, in
   // low window, with the keyboard up or with the tall roam editor open, and the search box and the roam editor keep
   // what was typed when the order changes.
   const head = partyId === null ? undefined : (
-    <View>
+    <View onLayout={measured(ABOVE)}>
       {inSheet ? null : roamEditor ? <Text kind="small">{name} · {mapPlaceName(place)} · {memberCount} members</Text> : <PartyPanel partyId={partyId} />}
       {inSheet && !roamEditor ? (
         <View style={{ gap: spacing.md }}>
@@ -144,11 +146,12 @@ export const MapScreen = memo(function MapScreen({ partyId: chosenId, onSent, in
             sections={sections}
             stickySectionHeadersEnabled={false}
             ListHeaderComponent={head}
-            renderSectionHeader={({ section }) => (section.title === '' ? null : <View style={rowBox}><Text kind="heading">{mapRegionName(section.title)}</Text></View>)}
+            renderSectionHeader={({ section }) => (section.title === '' ? null : <View style={rowBox} onLayout={measured(headingId(section.title))}><Text kind="heading">{mapRegionName(section.title)}</Text></View>)}
             keyExtractor={(row) => row.map}
+            {...places}
             renderItem={({ item }) => renderRow(item)}
             initialNumToRender={12}
-            windowSize={7}
+            windowSize={5}
             ListEmptyComponent={empty}
             ListFooterComponent={<View style={[rowBox, listBottom]} />}
             keyboardShouldPersistTaps="handled"
