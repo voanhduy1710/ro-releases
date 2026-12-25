@@ -44,8 +44,8 @@ const NEEDS: Record<string, { gear?: string[]; skills?: Record<string, number>; 
 }
 /** Skills whose status goes on monsters or on nobody, so a rule for oneself or an ally never fits them. */
 const NOT_ON_THE_PARTY = new Set([
-  // Its status goes on monsters: there the rule is "Target lacks status".
-  'AL_CRUCIS', 'CR_GRANDCROSS', 'WZ_FROSTNOVA', 'BD_LULLABY', 'BD_RICHMANKIM', 'BD_ETERNALCHAOS', 'BD_ROKISWEIL', 'DC_SCREAM', 'DC_DONTFORGETME', 'CH_TIGERFIST', 'RG_RAID',
+  // Its status goes on monsters: there the rule is "Target lacks status". Scream and Frost Joker may hit a member by chance.
+  'AL_CRUCIS', 'CR_GRANDCROSS', 'WZ_FROSTNOVA', 'BD_LULLABY', 'BD_RICHMANKIM', 'BD_ETERNALCHAOS', 'BD_ROKISWEIL', 'DC_SCREAM', 'BA_FROSTJOKER', 'DC_DONTFORGETME', 'CH_TIGERFIST', 'RG_RAID',
   // It cures the status named in the data.
   'PR_STRECOVERY',
   // It repeats the last song; the status is the one of performing.
