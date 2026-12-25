@@ -1,7 +1,7 @@
-import { applyCommand, createNewGame, type GameState } from '@ro-idle/game-core'
+import { applyCommand, createNewGame, type Encounter, type GameState } from '@ro-idle/game-core'
 import { describe, expect, it } from 'vitest'
 import { getGameData } from '../../data/game-data.ts'
-import { actionText, expBarText, memberView } from './member-view.ts'
+import { actionText, downMembers, expBarText, isDown, memberView } from './member-view.ts'
 import { type Scene, emptyScene } from './scene-model.ts'
 
 const data = getGameData()
@@ -31,7 +31,7 @@ describe('actionText', () => {
     const fighting = party({ kind: 'fighting', nextEncounterAtMs: null })
     expect(actionText(character, fighting, fightScene(), data, 0)).toBe('Attacking Poring')
     const casting = fightScene({
-      members: { c1: { id: 'c1', hp: null, sp: null, pose: { group: 'cast', startedAtMs: 0, durationMs: 700, untilMs: 700 }, targetId: 'm1', skillId: 19, dead: false } }
+      members: { c1: { id: 'c1', hp: null, sp: null, pose: { group: 'cast', startedAtMs: 0, durationMs: 700, untilMs: 700 }, targetId: 'm1', skillId: 19 } }
     })
     expect(actionText(character, fighting, casting, data, 100)).toBe('Casting Fire Bolt')
   })
@@ -45,17 +45,59 @@ describe('actionText', () => {
     expect(actionText(character, { ...fighting, encounter: among }, fightScene(), data, 0)).toBe('Attacking Poring')
   })
 
-  it('says defeated for a fallen member', () => {
-    const dead = fightScene({ members: { c1: { id: 'c1', hp: 0, sp: 0, pose: null, targetId: null, skillId: null, dead: true } } })
-    expect(actionText(character, party({ kind: 'fighting', nextEncounterAtMs: null }), dead, data, 0)).toBe('Defeated')
+  it('says defeated for a fallen member: in the fight, between fights, and whatever the scene still remembers', () => {
+    const fighting = party({ kind: 'fighting', nextEncounterAtMs: null })
+    const fallen = { ...character, hp: 0 }
+    const inFight = { ...fighting, encounter: { players: [{ id: 'c1', hp: 0 }] } as unknown as Encounter }
+    expect(actionText(character, inFight, fightScene(), data, 0)).toBe('Defeated')
+    expect(actionText(fallen, fighting, emptyScene('p1'), data, 0)).toBe('Defeated')
+    const casting = fightScene({ members: { c1: { id: 'c1', hp: 40, sp: 3, pose: { group: 'cast', startedAtMs: 0, durationMs: 700, untilMs: 700 }, targetId: 'm1', skillId: 19 } } })
+    expect(actionText(fallen, fighting, casting, data, 100)).toBe('Defeated')
+    expect(actionText(fallen, party({ kind: 'idle' }), emptyScene('p1'), data, 0)).toBe('Defeated')
+  })
+})
+
+describe('isDown: the one answer for the picture, the bar and the text', () => {
+  const fighting = party({ kind: 'fighting', nextEncounterAtMs: null })
+  const among = (hp: number) => ({ ...fighting, encounter: { players: [{ id: 'c1', hp }] } as unknown as Encounter })
+  const fallen = { ...character, hp: 0 }
+
+  it('asks the running fight first, then the character', () => {
+    expect(isDown(character, among(0))).toBe(true)
+    expect(isDown(fallen, among(35))).toBe(false)
+    expect(isDown(fallen, fighting)).toBe(true)
+    expect(isDown(character, fighting)).toBe(false)
+    const joining = { ...fighting, encounter: { players: [{ id: 'c2', hp: 9 }] } as unknown as Encounter }
+    expect(isDown(fallen, joining)).toBe(true)
+  })
+
+  it('has everyone on their feet on the road and while the town heals them, and nobody else exempt', () => {
+    expect(isDown(fallen, party({ kind: 'restocking', doneAtMs: 10_000 }))).toBe(false)
+    expect(isDown(fallen, party({ kind: 'travelling', route: ['x'], arriveAtMs: 1, to: 'map' }))).toBe(false)
+    expect(isDown(fallen, party({ kind: 'idle' }))).toBe(true)
+    expect(isDown(fallen, party({ kind: 'resting', sinceMs: 0, nextTickAtMs: 1 }))).toBe(true)
+  })
+
+  it('lists who is down in a party', () => {
+    const three = { ...fighting, members: ['c1', 'c2', 'gone'] }
+    expect(downMembers(three, { c1: character, c2: { ...fallen, id: 'c2' } })).toBe('c2')
+    expect(downMembers(three, { c1: fallen, c2: { ...fallen, id: 'c2' } })).toBe('c1,c2')
   })
 })
 
 describe('memberView', () => {
+  it('shows no HP for a member who is down and the real HP for one who is up, whatever the scene remembers', () => {
+    const maxima = { maxHp: 100, maxSp: 20 }
+    const fighting = party({ kind: 'fighting', nextEncounterAtMs: null })
+    const remembers = (hp: number) => fightScene({ members: { c1: { id: 'c1', hp, sp: 3, pose: null, targetId: null, skillId: null } } })
+    expect(memberView({ ...character, hp: 0 }, maxima, fighting, remembers(12), data, 0)).toMatchObject({ hp: 0, action: 'Defeated' })
+    expect(memberView({ ...character, hp: 30 }, maxima, fighting, remembers(0), data, 0)).toMatchObject({ hp: 30, action: 'Attacking Poring' })
+  })
+
   it('takes HP from the scene while a fight runs and from the character otherwise', () => {
     const maxima = { maxHp: 100, maxSp: 20 }
     expect(memberView(character, maxima, party({ kind: 'idle' }), emptyScene('p1'), data, 0)).toMatchObject({ name: 'Aldric', jobText: 'Novice Lv 1', hp: character.hp, maxHp: 100 })
-    const hurt = fightScene({ members: { c1: { id: 'c1', hp: 12, sp: 3, pose: null, targetId: null, skillId: null, dead: false } } })
+    const hurt = fightScene({ members: { c1: { id: 'c1', hp: 12, sp: 3, pose: null, targetId: null, skillId: null } } })
     expect(memberView(character, maxima, party({ kind: 'fighting', nextEncounterAtMs: null }), hurt, data, 0)).toMatchObject({ hp: 12, sp: 3 })
   })
 })

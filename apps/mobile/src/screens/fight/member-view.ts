@@ -1,4 +1,4 @@
-import type { Character, GameData, Party } from '@ro-idle/game-core'
+import type { Character, CharacterId, GameData, Party } from '@ro-idle/game-core'
 import type { Scene } from './scene-model.ts'
 
 /** One party member as the status row shows it. */
@@ -24,10 +24,34 @@ export function jobName(character: Character, data: GameData): string {
 }
 
 /**
+ * Whether a member is down: the one answer for the picture, the bar and the text, from the game's own state. The scene
+ * cannot say it: it only knows the falls whose event it saw, not one from the time away or before a party was watched,
+ * and a fallen member stays down from one fight to the next. While a fight runs its HP is in the fight; a member who
+ * is not in it, and everyone between fights, goes by the character. A party that walks to town is shown on its feet, there
+ * too until the town has healed it.
+ */
+export function isDown(character: Pick<Character, 'id' | 'hp'>, party: Party): boolean {
+  if (party.activity.kind === 'travelling' || party.activity.kind === 'restocking') return false
+  const fighter = party.encounter?.players.find((one) => one.id === character.id)
+  return (fighter?.hp ?? character.hp) <= 0
+}
+
+/** The ids of a party's members who are down, joined by commas: one text, so a component is made again only when it changes. */
+export function downMembers(party: Party, characters: Readonly<Record<CharacterId, Pick<Character, 'id' | 'hp'>>>): string {
+  return party.members.filter((id) => characters[id] !== undefined && isDown({ id, hp: characters[id].hp }, party)).join(',')
+}
+
+/** The HP to show: none for a member who is down; else what the scene last saw, unless that is its fall. */
+export function shownHp(character: Pick<Character, 'hp'>, seenHp: number | null | undefined, down: boolean): number {
+  return down ? 0 : seenHp != null && seenHp > 0 ? seenHp : character.hp
+}
+
+/**
  * What a member is doing, from the party's activity and the scene. A fight reads the scene (a cast being played,
  * the monster still standing); between fights the activity says it.
  */
 export function actionText(character: Character, party: Party, scene: Scene, data: GameData, nowMs: number): string {
+  if (isDown(character, party)) return 'Defeated'
   const member = scene.members[character.id]
   switch (party.activity.kind) {
     case 'idle':
@@ -41,12 +65,8 @@ export function actionText(character: Character, party: Party, scene: Scene, dat
     case 'resting':
       return 'Resting'
     case 'fighting': {
-      if (member?.dead === true) return 'Defeated'
-      // A member who joined while the fight was on is not in it (it fights from the next one); the scene knows nothing
-      // of it, so a dead one is told from the character.
-      if (party.encounter !== null && !party.encounter.players.some((one) => one.id === character.id)) {
-        return character.hp <= 0 ? 'Defeated' : 'Joins the next fight'
-      }
+      // A member who joined while the fight was on is not in it: it fights from the next one.
+      if (party.encounter !== null && !party.encounter.players.some((one) => one.id === character.id)) return 'Joins the next fight'
       if (member?.pose?.group === 'cast' && member.pose.untilMs > nowMs) {
         const skill = member.skillId === null ? undefined : data.skill(member.skillId)
         return `Casting ${skill?.name ?? 'a skill'}`
@@ -74,7 +94,7 @@ export function memberView(
     id: character.id,
     name: character.name,
     jobText: `${jobName(character, data)} Lv ${character.baseLevel}`,
-    hp: seen?.hp ?? character.hp,
+    hp: shownHp(character, seen?.hp, isDown(character, party)),
     sp: seen?.sp ?? character.sp,
     maxHp: maxima.maxHp,
     maxSp: maxima.maxSp,

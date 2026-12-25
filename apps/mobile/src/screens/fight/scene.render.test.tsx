@@ -155,8 +155,10 @@ it('a melee member that falls mid-walk lies where it was drawn, not at its targe
   const midway = (motion.startedAtMs + motion.untilMs) / 2
   fixture.nowMs = midway
   const fallen = applyEvent(firstHit(1000), { kind: 'death', atMs: 0, partyId: 'p1', id: 'c1' }, ctx, midway)
-  view.rerender(<FightScene party={party} width={360} scene={fallen} wakes={1} drop={() => {}} />)
+  const without = { ...party, encounter: { players: [{ id: 'c1', hp: 0 }] } } as unknown as Party
+  view.rerender(<FightScene party={without} width={360} scene={fallen} wakes={1} drop={() => {}} />)
   const lying = byKey('member-c1')
+  expect(lying.group).toBe('die')
   expect(lying.motion).toBeUndefined()
   expect(lying.x).toBeCloseTo((motion.fromX + motion.targetX) / 2, 0)
 })
@@ -379,4 +381,40 @@ it('nobody walks from kill to kill: the monster the party goes for next steps up
   expect(byKey('member-c1').motion).toBeUndefined()
   expect(byKey('monster-m3').motion).toBeDefined()
   expect(Math.hypot(stand.x - byKey('monster-m3').x, stand.y - byKey('monster-m3').y)).toBeLessThanOrEqual(48)
+})
+
+const death = (id: string): Parameters<typeof applyEvent>[1] => ({ kind: 'death', atMs: 0, partyId: 'p1', id })
+const spriteOf = (id: string) => fixture.sprites.find((sprite) => sprite.key === `member-${id}`)!
+/** A party in which c2 has the given HP in its running fight. */
+const withFighter = (hp: number) => ({ ...party, encounter: { players: [{ id: 'c1', hp: 90 }, { id: 'c2', hp }, { id: 'c3', hp: 60 }] } }) as unknown as Party
+afterEach(() => { for (const id of Object.keys(fixture.parties)) delete fixture.parties[id] })
+
+it.each([false, true])('a member who is down lies there with an empty bar although no event of its fall was seen (reduce animations: %s)', (reduce) => {
+  fixture.reduceAnimations = reduce
+  const standing = render(<FightScene party={withFighter(70)} width={360} scene={emptyScene('p1')} wakes={0} drop={() => {}} />)
+  const upright = spriteOf('c2')
+  expect(upright.group).toBe('idle')
+  standing.unmount()
+  render(<FightScene party={withFighter(0)} width={360} scene={emptyScene('p1')} wakes={0} drop={() => {}} />)
+  expect(spriteOf('c2')).toMatchObject({ group: 'die', bars: { hp: 0 } })
+  // Lifted like any fallen member, and the others stay on their feet.
+  expect(spriteOf('c2').y).toBeLessThan(upright.y)
+  expect(['c1', 'c3'].map((id) => spriteOf(id).group)).toEqual(['idle', 'idle'])
+})
+
+it('stays down when the next fight begins without it, and gets up when the game says so', () => {
+  const fight = scene()
+  const view = render(<FightScene party={withFighter(0)} width={360} scene={fight} wakes={0} drop={() => {}} />)
+  expect(spriteOf('c2')).toMatchObject({ group: 'die', bars: { hp: 0 } })
+  const fallen = applyEvent(fight, death('c2'), ctx, 1000)
+  view.rerender(<FightScene party={withFighter(70)} width={360} scene={fallen} wakes={0} drop={() => {}} />)
+  expect(spriteOf('c2').group).not.toBe('die')
+  expect(spriteOf('c2').bars).toMatchObject({ hp: 70 })
+})
+
+it('goes by the party the store holds now, not by the one it was last given', () => {
+  // Encounter updates alone do not hand it a new party (samePicture), so its own can be an old one.
+  fixture.parties.p1 = withFighter(0)
+  render(<FightScene party={withFighter(70)} width={360} scene={emptyScene('p1')} wakes={0} drop={() => {}} />)
+  expect(spriteOf('c2').group).toBe('die')
 })

@@ -9,7 +9,8 @@ import { useVisualPreferences } from '../../ui/preferences.ts'
 import { Background } from './Background.tsx'
 import { MEMBER_HEIGHT, SCENE_HEIGHT, SPRITE_SCALE, backgroundFor } from './scene-layout.ts'
 import { staysAtRange } from './scene-context.ts'
-import { NUMBER_HOLD_MAX_MS, type Pose, type Scene, monsterShown, poseAt } from './scene-model.ts'
+import { downMembers, shownHp } from './member-view.ts'
+import { NUMBER_HOLD_MAX_MS, type Pose, type Scene, memberPose, monsterShown, poseAt } from './scene-model.ts'
 import { bodySheetOf, headSheetOf, monsterSheetOf } from './sheets.ts'
 import { useAppearances } from './use-appearances.ts'
 import { coordinateAt } from '../../render/scene-motion.ts'
@@ -106,6 +107,8 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
   const data = useGame((store) => store.data)
   const characters = useGame((store) => store.state.characters)
   const appearances = useAppearances(party.members)
+  // From the party the store holds now: `party` can be an older one, as a fight's own updates do not come in here.
+  const down = useGame((store) => downMembers(store.state.parties[party.id] ?? party, store.state.characters))
   const inTown = party.activity.kind === 'restocking' || party.activity.kind === 'held'
   const placed = useRef<Memory>(nothingYet(party.id))
   // Bumped when something above is due, so the picture is made again even if nothing else changes.
@@ -128,9 +131,11 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
     const placements = new Map<string, Placement>()
     // Where each member stands (and walks) first: its swing and its first hit's number wait for the walk to end.
     const state = gameStore.getState().state
-    const isDead = (id: string): boolean => poseAt(scene.members[id]?.pose ?? null, rest, nowMs).group === 'die'
+    const downIds = new Set(down.split(','))
+    const poseOf = (id: string): Pose | null => memberPose(scene.members[id], downIds.has(id))
+    const isDead = (id: string): boolean => poseAt(poseOf(id), rest, nowMs).group === 'die'
     const isStriking = (id: string): boolean => {
-      const pose = scene.members[id]?.pose ?? null
+      const pose = poseOf(id)
       const kept = placed.current.swings.get(id)
       return pose !== null && pose.group.startsWith('attack') && nowMs < (kept?.from === pose ? kept.held : pose).untilMs
     }
@@ -267,7 +272,7 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
       if (motion !== undefined) settleAt(motion.untilMs)
       // Whoever strikes the last blow walks home when that blow is over.
       if (isStriking(who.id)) settleAt(member?.pose?.untilMs ?? 0)
-      const held = swingOf(who.id, member?.pose ?? null, readyAtMs(who.id))
+      const held = swingOf(who.id, poseOf(who.id), readyAtMs(who.id))
       const pose = poseAt(held, rest, nowMs)
       const character = state.characters[who.id]
       const maxima = character ? maximaOf(character, state, data) : null
@@ -284,7 +289,7 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
         y: pose.group === 'die' ? placement.stand.y - FALLEN_LIFT : placement.stand.y,
         scale: SPRITE_SCALE,
         effect: effectFor(who.id, maxima?.maxHp ?? 1, spot.facesLeft ? 1 : -1, member?.pose?.group === 'cast' ? member.pose.untilMs : 0),
-        ...(character && maxima ? { bars: { hp: member?.hp ?? character.hp, maxHp: maxima.maxHp, sp: member?.sp ?? character.sp, maxSp: maxima.maxSp, top: -MEMBER_HEIGHT - 12, width: 34 } } : {}),
+        ...(character && maxima ? { bars: { hp: shownHp(character, member?.hp, downIds.has(who.id)), maxHp: maxima.maxHp, sp: member?.sp ?? character.sp, maxSp: maxima.maxSp, top: -MEMBER_HEIGHT - 12, width: 34 } } : {}),
         startedAtMs: pose.startedAtMs,
         ...(pose.durationMs === null ? {} : { durationMs: pose.durationMs })
       })
@@ -292,7 +297,7 @@ export const FightScene = memo(function FightScene({ party, width, scene, wakes,
     placed.current.swings = swings
     return { sprites, stage, fits, names, settleAtMs: settleAtMs === Infinity ? 0 : settleAtMs, nowMs, shownAt }
     // `walkedIn` only asks for the picture again once a walk is over.
-  }, [scene, wakes, party, appearances, width, data, characters, visuals.reduceAnimations, walkedIn])
+  }, [scene, wakes, party, down, appearances, width, data, characters, visuals.reduceAnimations, walkedIn])
 
   // A walk ending, a held swing or a number: the picture is made again a frame past the moment it is due. If the sprite
   // clock has not reached it when the timer fires, the same moment comes back and this arms once more.

@@ -219,7 +219,9 @@ export function createGameStore(
     },
 
     clearFeed() {
-      if (get().feed.length > 0 || get().live !== null) set({ feed: [], live: null })
+      // Always a new empty feed, also when it is empty already (the app opened after time away): the scene follows the
+      // feed, and only a new one tells it that the fight it still shows is over.
+      set({ feed: [], live: null })
     },
 
     setAway(away) {
