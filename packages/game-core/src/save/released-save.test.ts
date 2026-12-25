@@ -15,8 +15,9 @@ import { shapeProblem } from './validate.ts'
  * from a damaged one by the save version alone, so a save it would refuse needs a higher number: `migrate.ts`.
  * `released-save-check.js` is the save check of the last release, unchanged (tools/release/freeze-save-check.mjs).
  *
- * The two checks are compared at every place of the saves below: the highest and the lowest number, the longest list
- * and text, every word the code of this build's check knows, another kind of value, and nothing at all.
+ * The two checks are compared at every place of the saves below: the highest and the lowest number, the longest and the
+ * shortest list and text, every word the code of this build's check knows (written as a text or as the name of a field),
+ * another kind of value, and nothing at all.
  * Not found: a limit on how deep condition groups nest, a new form of a record's keys (`map:mobId`, a skill id), and a
  * change that needs two values changed together.
  */
@@ -171,8 +172,8 @@ const longer = (first: unknown, count: number, distinct: boolean): unknown[] =>
     return { ...first, ...Object.fromEntries(Object.entries(first).filter(([key]) => IDS.test(key)).map(([key, id]) => [key, typeof id === 'number' ? id + index : `${String(id)}${index}`])) }
   })
 
-/** The texts written in a check's code: the words of its lists are among them. */
-const wordsIn = (code: string): string[] => [...new Set([...code.matchAll(/"([A-Za-z][\w ]*)"/g)].map((one) => one[1]!))]
+/** The texts and the names of object fields written in a check's code: the words of its lists and its kinds are among them. */
+const wordsIn = (code: string): string[] => [...new Set([...code.matchAll(/"([A-Za-z][\w ]*)"|[{,]([A-Za-z]\w*):/g)].map((one) => (one[1] ?? one[2])!))]
 
 /**
  * Changes saves in one place at a time and gives back, for each check of `before`, the changes `now` accepts and it
@@ -207,6 +208,7 @@ async function newlyAccepted(saves: unknown[], now: Check, before: Check[], word
     } else if (typeof value === 'string') {
       const padded = (length: number): string => value.padEnd(length, 'x')
       if (accepts(padded(value.length + 1))) compare(padded(furthest((length) => accepts(padded(length)), value.length, LONGEST, false)))
+      if (value !== '') compare(value.slice(0, furthest((length) => accepts(value.slice(0, length)), value.length, 0, false)))
       if (!accepts(NO_WORD)) {
         // A word a check knows but wants more fields for is refused for another reason than a word it does not know.
         const reason = (check: Check, word: string): string => refusal(check, word)?.replaceAll(word, NO_WORD) ?? 'accepted'
@@ -224,6 +226,7 @@ async function newlyAccepted(saves: unknown[], now: Check, before: Check[], word
         compare(longer(value[0], most, distinct))
         if (most === LONGEST) break
       }
+      compare(value.slice(0, furthest((count) => accepts(value.slice(0, count)), value.length, 0, false)))
     } else if (isBranch(value) && Object.keys(value).length > 0) {
       const first = Object.values(value)[0]
       const free = accepts({ ...value, [NO_WORD]: first })
@@ -276,20 +279,24 @@ function emptyPlaces(saves: unknown[], check: Check): string[] {
 }
 
 const repo = new URL('../../../../', import.meta.url)
+type Change = { file: string; written: string; changed: string }
 type Bundler = { bundleSaveCheck: (read: (file: string) => string) => Promise<string> }
-/** The code of this build's save check, with `written` in one of its files replaced by `stricter`. */
-async function checkCode(change?: { file: string; written: string; stricter: string }): Promise<string> {
+/** The code of this build's save check, with `written` replaced by `changed` in the files named. */
+async function checkCode(...changes: Change[]): Promise<string> {
   const { bundleSaveCheck } = (await import(new URL('tools/release/freeze-save-check.mjs', repo).href)) as Bundler
-  let changed = change === undefined
+  const open = new Set(changes)
   const code = await bundleSaveCheck((file) => {
-    const source = fs.readFileSync(new URL(file, repo), 'utf8')
-    if (change === undefined || !file.endsWith(`game-core/src/${change.file}`)) return source
-    changed = source.includes(change.written)
-    return source.replaceAll(change.written, change.stricter)
+    let source = fs.readFileSync(new URL(file, repo), 'utf8')
+    for (const change of changes.filter((one) => file.endsWith(`game-core/src/${one.file}`) && source.includes(one.written))) {
+      open.delete(change)
+      source = source.replaceAll(change.written, change.changed)
+    }
+    return source
   })
-  if (!changed) throw new Error(`"${change?.written}" is not in ${change?.file} any more: bring this case up to date`)
+  for (const change of open) throw new Error(`"${change.written}" is not in ${change.file} any more: bring this case up to date`)
   return code
 }
+const checkIn = async (code: string): Promise<Check> => ((await import(/* @vite-ignore */ `data:text/javascript,${encodeURIComponent(code)}`)) as { shapeProblem: Check }).shapeProblem
 
 it('the full sample is a good save and holds every field the check looks at', () => {
   const full = fullSample(samples()[1]!)
@@ -298,7 +305,7 @@ it('the full sample is a good save and holds every field the check looks at', ()
   expect(emptyPlaces([full], shapeProblem)).toEqual([])
 })
 
-// The review of save version 5 (2026-12-25) made the last release stricter in these nine ways; seven went unnoticed.
+// The review of save version 5 (2026-12-25) made the last release stricter in the first nine ways; seven went unnoticed.
 const STRICTER = [
   ['companions/shape.ts', 'intimacy: whole(0, 1000)', 'intimacy: whole(0, 900)', /^account\.pets\.\*\.intimacy = 1000:/m],
   ['companions/shape.ts', 'intimacy: whole(0, 100_000)', 'intimacy: whole(0, 90_000)', /homunculus\.intimacy = 100000:/],
@@ -308,19 +315,37 @@ const STRICTER = [
   ['save/validate.ts', '(spheres as number)>5', '(spheres as number)>3', /spheres = 5:/],
   ['rules/conditions.ts', "'targetCasting', 'fightStart']", "'targetCasting']", /when\(\w+\)\.kind = "fightStart":/],
   ['companions/shape.ts', "'baseLevelTooLow', 'loyaltyTooLow']", "'baseLevelTooLow']", /mercenaryOrder\.upkeepStopped = "loyaltyTooLow":/],
-  ['roam.ts', "['kills', 'minutes'].includes(r.mode)", "['minutes'].includes(r.mode)", /roam\.mode = "kills":/]
+  ['roam.ts', "['kills', 'minutes'].includes(r.mode)", "['minutes'].includes(r.mode)", /roam\.mode = "kills":/],
+  // Of the review after 0.3.0: the shortest text.
+  ['save/validate.ts', 'value.length >= 1 && value.length <= 64', 'value.length >= 2 && value.length <= 64', /^settings\.ratesFrom = "2":/m]
 ] as const
 
-it('a save the last release would call damaged has a higher save version, and the nine loosened checks of the review are found', async () => {
+// The three cases of the review after 0.3.0: a kind this build adds where the kinds are the names of an object's fields.
+const HELD = "  held: { reason: 'string' }"
+const RACE = "  targetRaceIs: { field: 'race', values: RACES },"
+const ADDED: [string, Change[], RegExp[]][] = [
+  ['an activity without fields and a rule condition', [
+    { file: 'save/validate.ts', written: HELD, changed: `${HELD},\n  camping: {}` },
+    { file: 'rules/conditions.ts', written: RACE, changed: `${RACE}\n  targetClassIs: { field: 'class', values: ['Boss'] },` }
+  ], [/activity\(\w+\)\.kind = "camping":/, /when\(\w+\)\.kind = "targetClassIs":/]],
+  ['an activity with a field', [{ file: 'save/validate.ts', written: HELD, changed: `${HELD},\n  camping: { untilMs: 'number' }` }], [/activity\(\w+\)\.kind = "camping":/]]
+]
+
+it('a save the last release would call damaged has a higher save version, and the loosened checks of the reviews are found', async () => {
   const saves = samples()
-  const stricter = await Promise.all(STRICTER.map(async ([file, written, other]) => {
-    const code = await checkCode({ file, written, stricter: other })
-    return ((await import(/* @vite-ignore */ `data:text/javascript,${encodeURIComponent(code)}`)) as { shapeProblem: Check }).shapeProblem
-  }))
+  const stricter = await Promise.all(STRICTER.map(async ([file, written, changed]) => checkIn(await checkCode({ file, written, changed }))))
   const [refused, ...loosened] = await newlyAccepted([...saves, fullSample(saves[1]!)], shapeProblem, [released.shapeProblem, ...stricter], wordsIn(await checkCode()))
   for (const [index, [, , , expected]] of STRICTER.entries()) expect(loosened[index]!.join('\n')).toMatch(expected)
   // Failed here? Raise CURRENT_SAVE_VERSION by one and add the step to `migrations` (migrate.ts).
   if (CURRENT_SAVE_VERSION <= released.saveVersion) expect(refused).toEqual([])
+}, 120_000)
+
+it.each(ADDED)('finds %s that this build adds and the last release does not know', async (_, changes, expected) => {
+  const code = await checkCode(...changes)
+  const [added] = await newlyAccepted([fullSample(samples()[1]!)], await checkIn(code), [shapeProblem], wordsIn(code))
+  for (const one of expected) expect(added!.join('\n')).toMatch(one)
+  // Nothing else: this build accepts what it accepts without the change.
+  expect(added!.filter((one) => !/"(camping|targetClassIs)"/.test(one))).toEqual([])
 }, 120_000)
 
 it('finds a limit that was loosened, a kind that was added and a field that may now be missing', async () => {
