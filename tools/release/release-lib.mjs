@@ -11,6 +11,28 @@ export const defaultBuildDir = 'C:\\rob'
 /** The whole test suite, for pnpm. No `--` before the limit: vitest would take it for a file name and use every core. */
 export const FULL_TEST_ARGS = ['test', '--maxWorkers=4']
 
+/** The changelog the app shows (More); its first entry is the release being made. */
+export const changelogFile = 'apps/mobile/src/screens/more/release-notes.ts'
+
+/** The headings of the changelog, newest first, read from its source: this script cannot import TypeScript. */
+function changelogHeadings(text) {
+  return [...text.matchAll(/\{\s*version:\s*(['"`])(.*?)\1\s*,\s*date:\s*(['"`])(.*?)\3/g)].map((found) => ({ version: found[2], date: found[4] }))
+}
+
+/**
+ * Why the changelog is not ready for this release, or null. New points are collected under "Next version, not released
+ * yet"; that heading has to get the version and the date before the release, or players read it in the released app.
+ */
+export function changelogProblem(text, version) {
+  const headings = changelogHeadings(text)
+  const first = headings[0]
+  if (first === undefined) return `no heading found in ${changelogFile}`
+  const ready = (one) => VERSION.test(one.version) && /^\d{4}-\d{2}-\d{2}$/.test(one.date)
+  if (first.version !== version || !ready(first)) return `${changelogFile} starts with "${first.version}, ${first.date}"; its first heading must be ${version} and the date of the release`
+  const waiting = headings.find((one) => !ready(one))
+  return waiting === undefined ? null : `${changelogFile} still has the heading "${waiting.version}, ${waiting.date}"`
+}
+
 export function parseVersion(text) {
   if (typeof text !== 'string' || !VERSION.test(text) || !text.split('.').map(Number).every(Number.isSafeInteger)) throw new Error('Version must be plain x.y.z')
   return text.split('.').map(Number)
@@ -195,6 +217,8 @@ export function executeRelease({ options, root, node, feed, paths, deps }) {
   const out = path.join(root, 'release-out', version)
   const names = artifactNames(version)
   const dirty = measure('check-clean-tree', () => deps.run('git', ['status', '--porcelain'], { cwd: root, capture: true }))
+  const changelog = deps.readText(path.join(root, changelogFile))
+  const unready = changelogProblem(changelog, version)
   const mobileConfig = JSON.parse(deps.readText(paths.mobile))
   const mobilePackage = JSON.parse(deps.readText(paths.mobilePackage))
   const desktopPackage = JSON.parse(deps.readText(paths.desktop))
@@ -205,6 +229,7 @@ export function executeRelease({ options, root, node, feed, paths, deps }) {
   if (dryRun) {
     deps.log(`DRY RUN: release ${version}; nothing is built, written or published.`)
     deps.log(`Working tree: ${dirty ? 'DIRTY (a real run would refuse)' : 'clean'}`)
+    deps.log(`Changelog: ${unready === null ? Object.values(changelogHeadings(changelog)[0]).join(', ') : `${unready} (a real run would refuse)`}`)
     deps.log(`Versions: app.json ${mobileConfig.expo.version} -> ${version} (versionCode ${mobileConfig.expo.android.versionCode} -> ${next.versionCode}), mobile package.json ${mobilePackage.version} -> ${version}, desktop package.json ${desktopPackage.version} -> ${version}`)
     deps.log('Update token: none (public updates need no token; no build reads one)')
     deps.log(`Build dir ${options.buildDir}: ${deps.exists(options.buildDir) ? 'exists (ownership and cleanliness checked on real run)' : 'free'}`)
@@ -213,6 +238,7 @@ export function executeRelease({ options, root, node, feed, paths, deps }) {
   }
 
   if (dirty) throw new Error('Release requires a clean working tree, including untracked files')
+  if (unready !== null) throw new Error(`Changelog not ready: ${unready}. Change it, commit, and run again`)
   if (publish) {
     if (next.mobileChanges || next.desktopChanges) throw new Error('Prepare this version first (run without --publish), then commit and tag it')
     if (!deps.exists(path.resolve(root, options.notesFile))) throw new Error('--notes-file does not exist')

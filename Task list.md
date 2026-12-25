@@ -6,7 +6,7 @@
 - ✅ 1b. Save guard M2: all nine cases of the review are found, and 64 of 64 more limits and words made stricter one by one. The comment in migrate.ts says what the guard does. ⚠️ Not found: how deep condition groups nest, a new form of a record's keys, a change that needs two values changed together; whether an old release misreads a save it accepts stays a judgement
 - ✅ 2. Full test runs end red although every test passes: the long loops pause once per round (test bodies and checks unchanged), `pnpm test --maxWorkers=4` now reaches vitest in both release scripts (with `--` before it the limit was dropped), advice removed from the handover. Three runs of the background tests: 163 passed each, exit 0, no onTaskUpdate error
 - 3. A member who is down is drawn standing after time away: repair for coming back, for another party and for opening the app; pictures before and after, narrow and normal
-- 4. The release script refuses while the changelog heading still says "Next version, not released yet"
+- ✅ 4. The release script (and the older Android one) refuses before it writes, builds or publishes while the changelog's first heading is not the released version with a date; a dry run says so
 - 5. Measure v0.3.0 beside main for the 30 days and the one day forecast (numbers only, no change)
 - 6. Delete %TEMP%\r307m, links first, and check the packages and the game data
 

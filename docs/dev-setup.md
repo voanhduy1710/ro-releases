@@ -87,6 +87,10 @@ version or remove it. `tools/release/src/expo-export-writes.test.ts` fails witho
 in `packages/game-data/data/maps.json`; the originals in `assets-out/` are not changed. The first run takes about a
 minute. Later runs redo only changed ones, remembered in the git-ignored `assets/game/minimaps.json`.
 
+Before a release, give the first heading in `apps/mobile/src/screens/more/release-notes.ts` ("Next version, not released
+yet") the version and the date, and commit it. `release.mjs` and `release-android.mjs` refuse a release while that heading
+is not the released version with a date; `--dry-run` says so and goes on.
+
 After every published release, run `node tools/release/freeze-save-check.mjs v<version>` and commit the result. It keeps a
 copy of what that release accepts as a save; `released-save.test.ts` fails when a newer save would be refused by it while
 `CURRENT_SAVE_VERSION` stayed the same. Do it right away: the tests pass while `app.json` still holds the released version,

@@ -9,7 +9,7 @@ import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, w
 import os from 'node:os'
 import path from 'node:path'
 import { productionDeps } from '../release.mjs'
-import { artifactNames, buildApkInWorktree, cleanupWorktree, checkArtifacts, checkLatestYml, executeRelease, FULL_TEST_ARGS, ghCommand, nextVersions, parseArgs, patchVersionText, planSteps } from '../release-lib.mjs'
+import { artifactNames, buildApkInWorktree, changelogProblem, cleanupWorktree, checkArtifacts, checkLatestYml, executeRelease, FULL_TEST_ARGS, ghCommand, nextVersions, parseArgs, patchVersionText, planSteps } from '../release-lib.mjs'
 
 const feed = { owner: 'o', repo: 'r' }
 
@@ -71,11 +71,22 @@ describe('nextVersions', () => {
   })
 })
 
+const notesFile = '/repo/apps/mobile/src/screens/more/release-notes.ts'
+const changelog = (version: string, date: string) => `/** Source */
+export const RELEASE_NOTES = [
+  { version: '${version}', date: '${date}', notes: [
+    'One.'
+  ] },
+  { version: '0.1.0', date: '2026-11-01', notes: ['First.'] }
+] as const
+`
+
 function fakeDeps(overrides = {}) {
   const files = new Map<string, string>([
     ['/repo/apps/mobile/app.json', JSON.stringify(mobile)],
     ['/repo/apps/mobile/package.json', JSON.stringify(mobilePkg)],
     ['/repo/apps/desktop/package.json', JSON.stringify(desktop)],
+    [notesFile, changelog('0.2.0', '2026-11-30')],
     ['/repo/secrets', 'dir']
   ])
   const calls: string[] = []
@@ -221,6 +232,51 @@ describe('the worker limit of the full test run', () => {
       expect(read(file), file).toContain(`pnpm ${FULL_TEST_ARGS.join(' ')}`)
       expect(read(file), file).not.toContain('pnpm test -- ')
     }
+  })
+})
+
+describe('the changelog heading', () => {
+  const release = (deps, ...flags) => executeRelease({ options: parseArgs(['0.2.0', ...flags]), root, node, feed, paths, deps })
+
+  it.each([
+    ['still says next version', changelog('Next version', 'not released yet'), 'Next version'],
+    ['has the version but no date', changelog('0.2.0', 'not released yet'), 'not released yet'],
+    ['has the date but not the version', changelog('Next version', '2026-12-26'), 'Next version'],
+    ['is the one of the release before', changelog('0.1.9', '2026-11-29'), '0.1.9'],
+    ['cannot be found', 'export const RELEASE_NOTES = []', 'heading']
+  ])('refuses a release before anything is written, built or published when it %s', (_, text, named) => {
+    for (const flags of [['--temporary-build', '--build-dir', '/ro'], ['--publish', '--notes-file', 'notes.md']]) {
+      const deps = fakeDeps()
+      deps.files.set(notesFile, text)
+      deps.files.set('/repo/notes.md', 'notes')
+      const before = new Map(deps.files)
+      expect(() => release(deps, ...flags)).toThrow(/release-notes\.ts/)
+      expect(() => release(deps, ...flags)).toThrow(named)
+      expect(deps.files).toEqual(before)
+      expect(deps.calls.filter((c) => !c.startsWith('log ') && c !== 'git status --porcelain')).toEqual([])
+    }
+  })
+  it('a dry run says so and goes on; with the right heading it says that too', () => {
+    const waiting = fakeDeps()
+    waiting.files.set(notesFile, changelog('Next version', 'not released yet'))
+    release(waiting, '--dry-run')
+    expect(waiting.calls.join('\n')).toMatch(/Changelog: .*Next version.*a real run would refuse/)
+    const ready = fakeDeps()
+    release(ready, '--dry-run')
+    expect(ready.calls.join('\n')).toContain('Changelog: 0.2.0, 2026-11-30')
+  })
+  it('refuses a forgotten heading further down as well', () => {
+    const text = changelog('0.2.0', '2026-11-30').replace("'0.1.0', date: '2026-11-01'", "'Next version', date: 'not released yet'")
+    expect(changelogProblem(text, '0.2.0')).toContain('Next version')
+  })
+  it('reads the real changelog: only the entry on top may still be waiting for its version', () => {
+    const text = readFileSync(fileURLToPath(new URL('../../../apps/mobile/src/screens/more/release-notes.ts', import.meta.url)), 'utf8')
+    const released = text.replace(/version: 'Next version', date: 'not released yet'/, "version: '99.0.0', date: '2026-12-26'").replace(/(RELEASE_NOTES = \[\s*\{ version: ')[^']+/, '$199.0.0')
+    expect(changelogProblem(released, '99.0.0')).toBeNull()
+  })
+  it('the older Android script refuses the same way', () => {
+    const script = readFileSync(fileURLToPath(new URL('../release-android.mjs', import.meta.url)), 'utf8')
+    expect(script).toContain('changelogProblem(')
   })
 })
 

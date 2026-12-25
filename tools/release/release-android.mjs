@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { changelogFile, changelogProblem } from './release-lib.mjs'
 import { apk, fail, mobile, releaseFeed, root, run } from './shared.mjs'
 
 try {
@@ -13,7 +14,7 @@ try {
     if (args[i] !== '--publish' && args[i] !== '--dry-run') throw new Error('Unknown release option')
   }
   if (dryRun) {
-    console.log(`Release ${version}; publish: ${publish}\nCheck clean tree; all three versions equal (no bump here, use release.mjs); pnpm typecheck; pnpm test; build-android.mjs${publish ? `; verify the local tag is HEAD; gh release create --repo ${releaseFeed.owner}/${releaseFeed.repo}` : '; report APK (no publish)'}`)
+    console.log(`Release ${version}; publish: ${publish}\nCheck clean tree; all three versions equal (no bump here, use release.mjs); changelog heading is this version; pnpm typecheck; pnpm test; build-android.mjs${publish ? `; verify the local tag is HEAD; gh release create --repo ${releaseFeed.owner}/${releaseFeed.repo}` : '; report APK (no publish)'}`)
   } else {
     if (run('git', ['status', '--porcelain'], { stdio: 'pipe' })) throw new Error('Release requires a clean working tree, including untracked files')
     const configFile = path.join(mobile, 'app.json')
@@ -21,6 +22,8 @@ try {
     // The version lives in three files; this older script no longer bumps them (release.mjs does, all together).
     const versions = [config.expo.version, JSON.parse(readFileSync(path.join(mobile, 'package.json'), 'utf8')).version, JSON.parse(readFileSync(path.join(root, 'apps/desktop/package.json'), 'utf8')).version]
     if (versions.some((v) => v !== version)) throw new Error(`app.json, apps/mobile/package.json and apps/desktop/package.json must all be ${version}; bump them together with tools/release/release.mjs`)
+    const unready = changelogProblem(readFileSync(path.join(root, changelogFile), 'utf8'), version)
+    if (unready !== null) throw new Error(`Changelog not ready: ${unready}. Change it, commit, and run again`)
     if (publish) {
       if (!notesFile || !existsSync(path.resolve(root, notesFile))) throw new Error('Publishing requires --notes-file pointing to reviewed release notes')
       const head = run('git', ['rev-parse', 'HEAD'], { stdio: 'pipe' })
