@@ -4,7 +4,7 @@ import type { Command, CommandResult } from '../engine/command-types.ts'
 import { openDraft, putCharacter, putParty } from '../engine/draft.ts'
 import type { Draft } from '../engine/draft.ts'
 import { writeBackPlayers } from '../engine/write-back.ts'
-import { backgroundSeed, isRateFighting, SEED_PURPOSE, withoutRates } from '../background/rates.ts'
+import { backgroundSeed, isRateFighting, SEED_PURPOSE, withoutRates, withOwedZenyPaid } from '../background/rates.ts'
 import { afterBossFight } from '../bosses/hunt.ts'
 import { worldOver } from '../engine/fight-world.ts'
 import { playerFighter } from '../engine/fighter.ts'
@@ -170,7 +170,7 @@ export function partyIsFull(party: Party): boolean {
  * command the second pass changes nothing.
  */
 export function joinParty(draft: Draft, party: Party, characterId: CharacterId): void {
-  putParty(draft, withoutStreak(withoutRates({ ...party, members: [...party.members, characterId] })))
+  putParty(draft, withOwedZenyPaid(draft, withoutStreak(withoutRates({ ...party, members: [...party.members, characterId] }))))
   const character = draft.state.characters[characterId]
   if (character !== undefined) putCharacter(draft, { ...character, partyId: party.id })
 }

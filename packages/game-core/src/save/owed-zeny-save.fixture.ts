@@ -1,0 +1,55 @@
+/**
+ * For tests only: made-up games in the state that 0.3.0 and 0.2.2 could not save, written by the `serializeSave` of
+ * those versions (tags v0.3.0 and v0.2.2). A Swordman's party is watched on prt_fild08 for 20 minutes while a Merchant's
+ * party fights with Mammonite on pay_fild08 off the screen; then the Merchant's rules are changed. The Merchant's party
+ * owes 82,374.06 zeny, the purse holds 2,000,000.
+ */
+export const OWED_ZENY_SAVE_0_3_0 = [
+  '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'
+].join('')
+
+export const OWED_ZENY_SAVE_0_2_2 = [
+  'H4sIAAAAAAAAA62YS5PTOBDHv4vP2SnL8jM3HkNBsQMUOXCgqC3FURJv/MjK8mTCFN99/92yE5sMwywLB0ZuqVst9U+tVu69W23aoqm9eTjz8r',
+  'LJdzetNxeBT/9mnqk3C6us9uaBFEkcBDJJZ16t7+ybFcbde/lWGZVbbby5nHl7ZezRtQqdQyv9NvNabW1Rb3i4vtt/ZHOCrK9MM/nUy27jzdeq',
+  'bDX0VJ43XW1J7auuYdY5hYFt2Vj2Ek3bGLWBhXs0Vb7jWSI/Qe/Mi0QALW5ENMfMi0XGPYkPgUzQEBKCaOZlPnqSGA0eSw2ZQoK/IXqwO/CRzM',
+  'EzXhzPVAj+f+XNqTnzCqurN/jCBmIWo9dFDd8wca4MbdjnL1AvYGZQCkZKgXxMCX4OSnI8k3hMKTwrhU92D+sflKInuxefleLxTI8qIUyDUjJW',
+  'in2E9kGlb1DrauJUr54Z0xxILJLI/wJgOtssdFl+7EqKzmeI9ppAuYeSVZV+b1agvZ/8RK7j+BxINIE4hqP9yjQgcOZtdA1VCG5UqfG9VQW+iL',
+  'kjvomovCkbiAQs/90sMXJxaMyqUjVGL1Wr/9S3ugRzWA36+68AX9R5fbf35lGGRaOPP2SUEdyK3UeDzhcGq03Bs90WOBekXdABgWCl7/hv2e2c',
+  'E6T7oUE3DCSguN0VZTkIBBknAVsXIYAkHf1PV+wr7c6cMhUtyCFqis3WvlZ1jx9tnzKm0PimzVVV1XjzuitLbA0tJYUrLRoJnVZ40rV8XjB02R',
+  'Xl6kOJfXFHltyhSA3ucGz4YwhjHxZDYTlsNSvuCnal1eX69f65LpsDOvfa5Oy89Cng06HE1gixyBdAaTBNS3ya6ewB0y2CMTJGp/MBY4tLY8EP',
+  'jWFDjEZuyxFN5pgSK/nt7QXv/jmFoHnCdVEVdvtruN7Aqa1i2Ee4hhNcJfLkGVcZwc7AaxpRypwCG10AC/0psODwQWIJnzGwEvn3DCzxClM/4Z',
+  'Zy14Tb+KfcJnSkiFsh+W75LeASdrpWy5JmtabTF3io8qCOLXn3PQxkDur8l8Ifwq3SBSM6I9f+dIYf0Bz+CoABwc6Cwl2CQHKAEc2L3FnpaunS',
+  'LqVW2LLKbLS9Udhnb2/sX2tsrJ9ipG0O8AQyKGqjIEGiV5bLk+lIJO4CSKEoOPm9plCjziAHUJ9c11w9aPPMUkVDMSZSBmkfRGNxjfAAIbJYJO',
+  'Cubg6TEmhfqqNz/zSVE2Gii0x/vkCqZknb5djqQ0YZ/CI9VuruNZpxgKoJ7cUoa45yP+I+PUoQTI4SgTGcpC2NIJV1qREJSefdFLbIFZwQVJ1p',
+  's9a5fdmsqHQSbGPd21pTkQPdikXkoJNRtaXs7qZAMOhgo6lo3j4nPLOYPISFahg0tGkU2get9hRInFAaSnr9tqDTHveEjNjyXhLOpXYH2nunO2',
+  'vg+KggwBJLvbafeotuj3GumwN7Ae8eUu9lfS6jqkRRieq91FWx7Vz82uIriW70qujo3FZN3YKWF6VqEQzvXWMqtqUsFZsvNUBgWPwMCcoJbxoC',
+  'lqRRiHvXCT+qeqNfoDZxuW3Z1H1iQTED9+q2RBkMXFwSmeQdZwAEvnDVMLFxeXX302i1OvY8o8SDV3SQ+0VMEO5lA7LVCFnUuajx+9gg6ERsEC',
+  'JcnBhPwIYBVtcDSzhPeIVggiv+Mq1c5Y8qFb4BHa4nWsew0vmbsMoGHJc9lgOplLp7VHs8ewhPpI5A5XN3hvnEKdrfc3raCvT1mL4qWkps/53R',
+  's8Y1Ug/d1D+C8k3dYtFnIhfgjuw/GUgqu78H8iQa40gl6P/AkQ4v53O+HJD6iDhKwENVPYCIgKkKT7XnnLQB3NCfBnSfWFWjpB91klDXG2gM5w',
+  'aCQ7HXC2u0cjGEW2/VGjcF33p0K53rIjQv6qLxVRRcXEXq+NSraDzyN1xFDo5H10bs5ruNgQrVLsDEUkScJiJEZR0/nF2Fw97gsc2bzHtC6MPu',
+  'lQijNAylDJE6ojimNzDfYv5VIPwkk0KEMgmSTPgclnOm4devf+WLNMlSkcoojKWfCYnzShmD+iRsx1EYRXGWRDIN+NEsfJ42TXwpZBxFfhr5Qe',
+  'K68DyFRZlEWSzjxM+CGDTEKCSFn7Ja5IdxlsFkCsNJIun11w7Vm/tV4I8UP0qEV34cJBImsZ6VVnZLZPMrr6uxn26futo0JYqkt9NFSaQ7twS6',
+  'lJzHdJM5B+k3AedORvjX+bYxQxhd0K5vixWi6X6EUNUeM7wiAmgUJRQMcS3T1e87ypKn9qe+j38moXXh6Rv6QibkU6VV26EKc+lStZat8ix4u3',
+  'I0owCFd+hnKQIZRxll5CnieDBT7dq0/QH+9i8KUPnQ8hEAAA=='
+].join('')
