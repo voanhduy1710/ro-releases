@@ -12,6 +12,7 @@ import type { FightWorld } from '../fight/world.ts'
 import { outOfStock } from '../party/activity.ts'
 import { restockParty } from '../party/restock.ts'
 import { createRng, mixSeed } from '../rng.ts'
+import { stealChances } from '../skills/thief.ts'
 import type { Character, CharacterId, ExpPair, GameState, Party, PartyId, PartyRates, RateStretch } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { searchMs } from '../world/crowding.ts'
@@ -149,11 +150,23 @@ function sample(state: GameState, data: GameData, party: Party, atMs: number, ba
   let branchNow = false
   let replayed = false
   let zenySpent = 0
+  let zenyStolen = 0
+  const stolen: Record<number, Record<number, number>> = {}
   const world: FightWorld = {
     ...inner,
     spendZeny(amount) {
       zenySpent += amount
       inner.spendZeny(amount)
+    },
+    giveZeny(amount) {
+      zenyStolen += amount
+      inner.giveZeny?.(amount)
+    },
+    // What was stolen is counted by the chance of each try (`PartyRates.stolenPerHour`); the scratch storage needs none of it.
+    stole() {},
+    stealTried(mob, rate) {
+      const own = (stolen[mob.id] ??= {})
+      for (const [itemId, chance] of stealChances(mob, rate, data)) own[itemId] = (own[itemId] ?? 0) + chance
     },
     takeCarried(characterId, itemId, amount) {
       // Taken, as in a watched fight, and counted.
@@ -407,6 +420,10 @@ function sample(state: GameState, data: GameData, party: Party, atMs: number, ba
   }
   const wholeFightMs = Math.min(sampleMs, Math.max(0, Math.round(fightMs)))
   const zenyPerHour = -perHour(zenySpent) + 0
+  const stolenPerHour = Object.fromEntries(
+    Object.entries(stolen).map(([mobId, items]) => [mobId, Object.fromEntries(Object.entries(items).map(([itemId, amount]) => [itemId, perHour(amount)]))])
+  )
+  const stolenZenyPerHour = perHour(zenyStolen)
   const deathsPerHour = perHour(Math.max(0, deaths - wipeDeaths))
 
   // Owner 2026-12-11 (offline = online, homunculus drift): a homunculus that was out from the start and is still
@@ -531,6 +548,8 @@ function sample(state: GameState, data: GameData, party: Party, atMs: number, ba
     ...(mercenarySample === undefined ? {} : { mercenarySample }),
     usedPerHour,
     zenyPerHour,
+    ...(Object.keys(stolenPerHour).length === 0 ? {} : { stolenPerHour }),
+    ...(stolenZenyPerHour > 0 ? { stolenZenyPerHour } : {}),
     deathsPerHour,
     fightShare: wholeFightMs / sampleMs,
     wipes,

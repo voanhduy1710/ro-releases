@@ -24,6 +24,20 @@ function plus(sums: Record<string, number>, perHour: Record<string, number>, hou
   return to
 }
 
+type Stolen = NonNullable<PartyRates['stolenPerHour']>
+/** `a` with `b` × `times` added, monster by monster and item by item; undefined when both are. */
+function plusStolen(a: Stolen | undefined, b: Stolen | undefined, times: number): Stolen | undefined {
+  if (b === undefined) return a
+  const to: Stolen = { ...a }
+  for (const [mobId, items] of Object.entries(b)) to[Number(mobId)] = plus(to[Number(mobId)] ?? {}, items, times)
+  return to
+}
+
+/** The fields of `StretchLife` for what was stolen, left out when nothing was. */
+function stolenPart(stolen: Stolen | undefined, zeny: number): Pick<StretchLife, 'stolen' | 'stolenZeny'> {
+  return { ...(stolen === undefined ? {} : { stolen }), ...(zeny > 0 ? { stolenZeny: zeny } : {}) }
+}
+
 /** `life` with `ms` of time paid at `rates` added. */
 export function withTimePaid(life: StretchLife, rates: PartyRates, ms: number): StretchLife {
   const hours = ms / HOUR_MS
@@ -42,7 +56,8 @@ export function withTimePaid(life: StretchLife, rates: PartyRates, ms: number): 
     kills: plus(life.kills, rates.killsPerHour, hours),
     used,
     zeny: add(life.zeny, rates.zenyPerHour * hours),
-    deaths: add(life.deaths, rates.deathsPerHour * hours)
+    deaths: add(life.deaths, rates.deathsPerHour * hours),
+    ...stolenPart(plusStolen(life.stolen, rates.stolenPerHour, hours), add(life.stolenZeny ?? 0, (rates.stolenZenyPerHour ?? 0) * hours))
   }
 }
 
@@ -69,7 +84,8 @@ export function withLifeEnded(seen: SeenLives | undefined, life: StretchLife, wi
       kills: plus(sum.kills, life.kills, 1),
       used: pairsOf(sum.used, life.used),
       zeny: add(sum.zeny, life.zeny),
-      deaths: add(sum.deaths, life.deaths)
+      deaths: add(sum.deaths, life.deaths),
+      ...stolenPart(plusStolen(sum.stolen, life.stolen, 1), add(sum.stolenZeny ?? 0, life.stolenZeny ?? 0))
     },
     lost: pairsOf(seen.lost, lost)
   }
@@ -88,8 +104,9 @@ export function ratesOfLives(seen: SeenLives, last: PartyRates, atMs: number): P
     Object.fromEntries(Object.entries(sums).map(([key, amount]) => [key, perHour(amount, most)]))
   const { maxCountPerHour: count, maxExpPerHour: exp } = tuning
   const wipes = lives.filter((life) => life.wiped).length
+  const { stolenPerHour: _items, stolenZenyPerHour: _zeny, ...lastPlain } = last
   return {
-    ...last,
+    ...lastPlain,
     measuredAtMs: atMs,
     sampleMs,
     killsPerHour: mean(sum.kills, count),
@@ -97,6 +114,8 @@ export function ratesOfLives(seen: SeenLives, last: PartyRates, atMs: number): P
     ...(last.homunculusExpPerHour === undefined ? {} : { homunculusExpPerHour: mean(sum.homunculusExp, exp) }),
     usedPerHour: Object.fromEntries(Object.entries(sum.used).map(([id, sums]) => [id, mean(sums, count)])),
     zenyPerHour: Math.min(0, perHour(sum.zeny, exp)),
+    ...(sum.stolen === undefined ? {} : { stolenPerHour: Object.fromEntries(Object.entries(sum.stolen).map(([mobId, items]) => [mobId, mean(items, count)])) }),
+    ...((sum.stolenZeny ?? 0) > 0 ? { stolenZenyPerHour: perHour(sum.stolenZeny ?? 0, exp) } : {}),
     deathsPerHour: perHour(sum.deaths, count),
     fightShare: Math.min(1, sum.fightMs / sampleMs),
     wipes,

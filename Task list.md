@@ -4,10 +4,11 @@
 
 - ✅ 1. 55 finished skills can never be learned: a required skill that is not in this version counts as met; one helper for rules and app; the skill page says so; try the skills that open, repair the small ones, name the others. All 27 jobs can now learn every finished skill they have, by the "+" alone (19 jobs could not). ⚠️ Open but not good yet, named in the report: Encore, Magnus Exorcismus on weak maps, songs keep the singer from attacking, Aid Potion level 5 gives SP only
 - ✅ 2. Buff rules that never end: status names for "self" compared as for the target; test over all skills that give a status. 13 skills never ended (the fight writes "Maximizepower", the rule asked for "MaximizePower"); found on the way and repaired: "Ally lacks Marionette" took the buff back with every second cast. 83 buff skills are cast in a real fight by the test; either spelling in an old save works
-- 3. The thief's bag: stolen items go into the shared storage like every drop, also while away; a filled bag gets free when the save is loaded
+- ⚠️ 3. The thief's bag: stolen items go into the shared storage like every drop, also while away; a filled bag gets free when the save is loaded. Half done: stolen items and Mug zeny come like every drop, watched and away. Still missing: a bag filled by an old version getting free on load (rule agreed on 2026-12-26: only characters with Steal; usable items, ammunition, worn gear, the restock list and what their skills need stay in the bag; the rest goes into the storage, nothing is sold)
 - ✅ 4. Aimed monster skills go at the monster's own target, as its blows do. The rules took the first living member of the list. Same party, Orc Dungeon, four runs of an hour: Wizard first against Knight first was 360,731 against 439,374 exp, now 420,591 against 405,153
 - 5. Pinned self-test numbers once at the end; normal parties before and after; timings of 30 days away and the one day forecast
 - 6. Changelog, handover; look at the app (Bard, Alchemist, Priest, a called homunculus, stolen items) at 320 px and normal width
+- ✅ Added on 2026-12-26: a change of a party that fights with Mammonite off the screen stopped all saving (0.2.0 to 0.3.0; no file was damaged). First commit of this branch, and alone on v0.3.0 as branch fix-0.3.1. ⚠️ No changelog line yet, it comes with the version that brings it
 
 ## 2026-12-25 — Repairs after 0.3.0, part A: the safety net and one display fault (Claude worker, branch after-030-safety)
 

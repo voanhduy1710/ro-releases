@@ -58,7 +58,7 @@ export function parseSave(text: string, table: Migrations = migrations, data?: G
       return { error: 'invalid', detail: `empty party ${party.id} is still referenced by a character` }
     }
     const bg = party.background
-    const pending = bg !== undefined && (Object.values(bg.unrolledKills).some((kills) => kills > 0) || Math.trunc(bg.carry.zeny) !== 0 || (bg.chunk !== null && (bg.rates?.zenyPerHour ?? 0) !== 0))
+    const pending = bg !== undefined && (Object.values(bg.unrolledKills).some((kills) => kills > 0) || Math.trunc(bg.carry.zeny) !== 0 || (bg.chunk !== null && ((bg.rates?.zenyPerHour ?? 0) !== 0 || bg.rates?.stolenPerHour !== undefined || bg.rates?.stolenZenyPerHour !== undefined)) || bg.carry.stolen !== undefined)
     if (data === undefined && pending) {
       return { error: 'invalid', detail: `game data is required to settle empty party ${party.id}` }
     }

@@ -332,7 +332,8 @@ export function drawHomunculusDeath(
 /**
  * The carry when the chunk is closed at `atMs`: every fraction owed by then and not paid (items at their rate over
  * the bag's `bagScale`, as they were paid). `zeny` is the whole sum
- * owed (whole part included): zeny is only paid when a chunk ends, by the caller.
+ * owed (whole part included): zeny is only paid when a chunk ends, by the caller. `stolen` is all that was stolen and is
+ * not in the storage yet, for the caller too.
  */
 export function carryAt(carry: RateCarry, rates: PartyRates, chunk: RateChunk, atMs: number, bagScale = 1): RateCarry {
   const start = chunk.startMs
@@ -356,12 +357,20 @@ export function carryAt(carry: RateCarry, rates: PartyRates, chunk: RateChunk, a
     for (const [key, rate] of Object.entries(items)) own[Number(key)] = leftAt(own[Number(key)] ?? 0, rate / bagScale, start, atMs)
     used[id] = own
   }
+  let stolen = carry.stolen
+  for (const [key, items] of Object.entries(rates.stolenPerHour ?? {})) {
+    const mobId = Number(key)
+    const own: Record<number, number> = { ...(stolen?.[mobId] ?? {}) }
+    for (const [id, rate] of Object.entries(items)) own[Number(id)] = Math.min(tuning.maxUnrolledKills, owedAt(own[Number(id)] ?? 0, rate, start, atMs))
+    stolen = { ...stolen, [mobId]: own }
+  }
   return {
     exp,
     ...(homunculusExp === undefined ? {} : { homunculusExp }),
     kills,
     used,
-    zeny: owedAt(carry.zeny, rates.zenyPerHour, start, atMs) + 0,
-    deaths: leftAt(carry.deaths, rates.deathsPerHour, start, atMs)
+    zeny: owedAt(carry.zeny, rates.zenyPerHour + (rates.stolenZenyPerHour ?? 0), start, atMs) + 0,
+    deaths: leftAt(carry.deaths, rates.deathsPerHour, start, atMs),
+    ...(stolen === undefined ? {} : { stolen })
   }
 }

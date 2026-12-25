@@ -9,6 +9,7 @@ import type { GameData } from '../data/game-data.ts'
 import { withHomunculusUnlocks } from '../companions/homunculus-unlocks.ts'
 import { refit } from '../fight/status-changes.ts'
 import type { FightStep, FightWorld } from '../fight/world.ts'
+import { storeLoot } from '../party/loot.ts'
 import { payKill, type LevelledUp } from '../party/pay-kill.ts'
 import { bossKilledInFight } from '../bosses/hunt.ts'
 import type { BossTimer, CharacterId } from '../state/types.ts'
@@ -78,6 +79,7 @@ export function worldOver(draft: Draft, data: GameData, hooks: WorldHooks = {}):
       const character=draft.state.characters[ownerKey(characterId)]
       if(character!==undefined&&amount>0)putCharacter(draft,{...character,carried:{...character.carried,[itemId]:(character.carried[itemId] ?? 0)+amount}})
     },
+    stole(step,mobId,itemId){storeLoot(draft,data,mobId,{itemId,amount:1},step.partyId,step.atMs,step.events)},
     giveZeny:(amount)=>{if(amount>0)giveZeny(draft,amount)},
     copySkill(characterId,copied){
       const character=draft.state.characters[characterId]

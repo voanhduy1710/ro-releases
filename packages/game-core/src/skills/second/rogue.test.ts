@@ -59,9 +59,9 @@ describe('Rogue reference skills',()=>{
     const blow=()=>hurt(f.step,f.player,f.monster,10,{sourceId:'c1',amount:10,kind:'weapon',ranged:false,skillId:null,blocked:false})
     // 150 + 55 + 100 = 305 > 304; then Steal 10 at rate 86: Jellopy 7000 -> 6020 of 10,000.
     f.step.rng=scripted([305]).rng;blow()
-    expect(character(f).carried[909]).toBeUndefined()
+    expect(f.draft.state.account.storage.stacks[909]).toBeUndefined()
     f.step.rng=scripted([304,6019]).rng;blow()
-    expect(character(f).carried[909]).toBe(1)
+    expect(f.draft.state.account.storage.stacks[909]).toBe(1)
     expect(f.monster.stolen).toBe(1)
   })
   it('Gank does nothing for a bow or a skill',()=>{

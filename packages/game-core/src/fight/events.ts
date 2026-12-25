@@ -67,8 +67,8 @@ export type GameEvent =
 /**
  * Stage 4 Task 6 (background/apply.ts): what a party advanced by measured rates was paid from `fromMs` to `atMs` -
  * one at the end of each chunk and one at the end of each call for a chunk still open. Kills, exp, items used and
- * deaths are whole amounts; `zeny` is what the fights themselves cost (0 or below); `drops` and `pieces` are
- * everything rolled from the kills (rare ones also get a `drop` event), and `autoSoldZeny` what auto-sell rules
+ * deaths are whole amounts; `zeny` is what the fights themselves cost (below 0) and what was stolen (Mug) together;
+ * `drops` and `pieces` are everything rolled from the kills and stolen (rare ones also get a `drop` event), and `autoSoldZeny` what auto-sell rules
  * made of them. `travelZeny` is the Kafra fees of the trips it set out on and `townTrips` its trips to town because a
  * restock item ran out (stage 4 Task 7; the trips themselves are not summary events). Adding these up over a time
  * away gives its summary (stage 4 Task 7, background/catch-up.ts).

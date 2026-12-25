@@ -1,3 +1,5 @@
+import type { Mob } from '@ro-idle/game-data'
+import type { GameData } from '../data/game-data.ts'
 import { SKILL } from './ids.ts'
 import { weaponHit } from './pipeline.ts'
 import { registerPassive, registerSkill } from './registry.ts'
@@ -21,9 +23,9 @@ export const STOLEN_COIN = 2
 /**
  * `pc_steal_item`, pre-renewal (pc.cpp:6814-6905): one try per use; a monster that gave an item (or cannot give
  * one) is never robbed again. Rate = (DEX − target DEX) / 2 + 6 × level + 4 + gear, each drop line in order is
- * rolled at line rate × rate / 100 out of 10,000 and the first success is taken. The item goes to the thief's
- * carried items, as `pc_additem` puts it in the inventory: the plan's "extra drop roll". `skill_steal_max_tries`
- * is 0 (conf/battle/skill.conf:240), so failing tries never close a monster.
+ * rolled at line rate × rate / 100 out of 10,000 and the first success is taken. `pc_additem` puts the item in the
+ * thief's inventory; here it is loot, which "goes straight into one storage" (design 6.6), as the monster's drops do.
+ * `skill_steal_max_tries` is 0 (conf/battle/skill.conf:240), so failing tries never close a monster.
  * The line rate is the data's, without the account's drop-rate setting, which a fight cannot see.
  */
 export function stealItem(step: FightStep, thief: Combatant, target: Combatant, level: number): boolean {
@@ -38,11 +40,28 @@ export function stealItem(step: FightStep, thief: Combatant, target: Combatant, 
   }
   const rate = Math.trunc((thief.stats.dex - target.stats.dex) / 2) + level * 6 + 4 + bonusValue(thief.bonuses, 'stealRate')
   if (rate < 1) return false
-  const drop = mob.drops.find((line) => !line.stealProtected && step.data.item(line.itemId) !== undefined && step.rng.int(0, 9999) < (line.rate * rate) / 100)
+  step.world?.stealTried?.(mob, rate)
+  const drop = mob.drops.find((line) => canBeStolen(line, step.data) && step.rng.int(0, 9999) < (line.rate * rate) / 100)
   if (drop === undefined) return false
   target.stolen = (target.stolen ?? 0) | STOLEN_ITEM
-  step.world?.giveCarried?.(thief.id, drop.itemId, 1)
+  step.world?.stole?.(step, mob.id, drop.itemId)
   return true
+}
+
+const canBeStolen = (line: Mob['drops'][number], data: GameData): boolean => !line.stealProtected && data.item(line.itemId) !== undefined
+
+/** The chance (0 to 1) that one try of `stealItem` at `rate` percent takes each item of the monster, by item id. */
+export function stealChances(mob: Mob, rate: number, data: GameData): Map<number, number> {
+  const chances = new Map<number, number>()
+  let nothingYet = 1
+  for (const line of mob.drops) {
+    if (!canBeStolen(line, data)) continue
+    // `int(0, 9999) < x` for a rate of x out of 10,000, which need not be whole.
+    const taken = Math.min(1, Math.max(0, Math.ceil((line.rate * rate) / 100)) / 10_000)
+    if (taken > 0) chances.set(line.itemId, (chances.get(line.itemId) ?? 0) + nothingYet * taken)
+    nothingYet *= 1 - taken
+  }
+  return chances
 }
 
 // ref: thief/steal.cpp:13-22; pc.cpp:6814-6905. Builder's call: a rule does not aim it at a monster already robbed.
