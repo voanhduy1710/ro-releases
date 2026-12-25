@@ -73,6 +73,7 @@ about 50s each. See `docs/superpowers/plans/2026-12-02-release-speed-results.md`
 - **Save format v5** (0.3.0 and later; 0.2.x wrote v4). Old saves must always load. Normalizers are idempotent. Any new saved field is optional and has a safe default. Add migration tests.
 - **The save is checked before it is written.** The app reads every save back before it writes it and refuses one that `parseSave` refuses. So a state the save check does not accept stops all saving. A new number in the background bookkeeping (`carry`, rates) must stay inside what `background/shape.ts` accepts after every command, not only after a chunk.
 - **Pinned checksums.** The self-test and save-proof checksums are pinned. Change a pin only with a written reason.
+- **An effect of gear or a card that no rule reads is marked `unread`** in `equipment/bonus-homes.ts`, and nowhere else. The reader functions refuse a marked kind, so a rule that wants one does not compile until the mark is gone; the note in the app (`gearEffects`, `storage/effect-note.ts`) follows from the mark. The plan for building them: `docs/superpowers/plans/2026-12-26-card-effects.md`.
 - **Numbers come from the reference.** Numbers, names and formulas come from `C:\rAthena\reference`; cite file:line in comments. Never invent them.
 - **Game rules belong to the owner.** Rules, balance and rates are the owner's decisions. Where you must choose, take the plan's default and list it in your report as needing the owner's OK.
 - **Never commit:**

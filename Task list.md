@@ -3,10 +3,10 @@
 ## 2026-12-26 — Repairs after 0.3.0, part C: cards and gear whose effect is not in the game (Claude worker, branch after-030-cards)
 
 - ✅ 1. Part B (reviewed: merge): the changelog line on thief bags says what really happens; merge into main, push, delete the branch. Merge commit 68fc8c0
-- 2. The mark "effect not in this version" comes from the one place that knows it; the item window, card picker, gear list, shop and the question before a card goes in say it in plain words; changelog
+- ✅ 2. The mark "effect not in this version" comes from the one place that knows it; the item window, card picker, gear list, shop and the question before a card goes in say it in plain words; changelog. To be had in the game: of 436 cards 122 do nothing and 77 lack a part, of 723 pieces of gear 36 and 108, of 34 kinds of ammunition 6 and 4. ⚠️ Sets and pets with such a part are not marked in the app
 - ✅ 3. Weapons and armour that lie as a stack in the storage become real pieces when the game is opened, if it stays small. Rebirth and deletion now make pieces themselves. Save version stays 5; a save written by the real 0.3.1 code loads here, and 0.3.1 reads what is saved then
-- 4. The plan for the effects themselves, no code: docs/superpowers/plans/2026-12-26-card-effects.md
-- 5. Looked at before and after at 320 px and normal width; one complete run of typecheck and tests; report
+- ✅ 4. The plan for the effects themselves, no code: docs/superpowers/plans/2026-12-26-card-effects.md
+- ✅ 5. Looked at before and after at 320 px and normal width; one complete run of typecheck and tests; report. Typecheck clean; 398 test files, 4,390 passed, 40 skipped, 0 failed, exit 0. ⚠️ Not tried on a phone or in the Windows app, only in the browser; the branch waits for its review, not merged
 
 ## 2026-12-26 — Repairs after 0.3.0, part B: four faults in the rules (Claude worker, branch after-030-rules)
 
