@@ -130,6 +130,13 @@ describe('what stays in the bag', () => {
     expect(load(before).state.characters[made.id]!.carried).toEqual(bag)
   })
 
+  it('but not stones: Throw Stone uses none in this version', () => {
+    const made = thief(debugGame(), { skills: { TF_THROWSTONE: 1 } })
+    const { state } = load(withBag(made.state, made.id, { [id('Stone')]: 300 }))
+    expect(state.characters[made.id]!.carried).toEqual({})
+    expect(state.account.storage.stacks[id('Stone')]).toBe(300)
+  })
+
   it('the food of the pet that is out', () => {
     const made = thief()
     const pet = { id: 'pet1', mobId: 1002, name: 'Poring', intimacy: 500, hunger: 80, accessory: false, nextHungerAtMs: 60_000, upkeepStopped: null }

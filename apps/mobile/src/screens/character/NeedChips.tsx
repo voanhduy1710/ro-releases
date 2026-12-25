@@ -8,7 +8,7 @@ export function NeedChips({ needs }: { needs: SkillNeed[] }) {
   return (
     <View style={styles.wrap}>
       {needs.map(need => (
-        <View key={need.skillId} style={[styles.chip, { backgroundColor: need.notNeeded ? colors.needNone : need.met ? colors.needMet : colors.needUnmet }]}>
+        <View key={need.skillId} style={[styles.chip, need.notNeeded && styles.long, { backgroundColor: need.notNeeded ? colors.needNone : need.met ? colors.needMet : colors.needUnmet }]}>
           <Text kind="small" style={{ color: need.notNeeded ? colors.muted : need.met ? colors.good : colors.bad }}>
             {need.text}
           </Text>
@@ -20,5 +20,6 @@ export function NeedChips({ needs }: { needs: SkillNeed[] }) {
 
 const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 2 },
-  chip: { maxWidth: '100%', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 9 }
+  chip: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 9 },
+  long: { maxWidth: '100%' }
 })

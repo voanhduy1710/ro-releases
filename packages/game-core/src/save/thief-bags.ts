@@ -5,6 +5,7 @@ import { putChangedCharacter } from '../engine/command-kit.ts'
 import { storeItem } from '../engine/draft.ts'
 import type { Draft } from '../engine/draft.ts'
 import { isUsableItem } from '../items/consumables.ts'
+import { requiredItems } from '../skills/pipeline.ts'
 import type { Character, SkillRule } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 
@@ -72,6 +73,9 @@ function usefulItems(character: Character, draft: Draft, data: GameData): Set<nu
   const pet = character.petId == null ? undefined : draft.state.account.pets?.[character.petId]
   const food = pet === undefined ? null : (data.pet(pet.mobId)?.foodItemId ?? null)
   if (food !== null) items.add(food)
-  for (const skillId of skills) for (const item of data.skill(skillId)?.requires.items ?? []) items.add(item.itemId)
+  for (const skillId of skills) {
+    const skill = data.skill(skillId)
+    for (let level = 1; skill !== undefined && level <= skill.maxLevel; level++) for (const item of requiredItems(skill, level)) items.add(item.itemId)
+  }
   return items
 }
