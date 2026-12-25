@@ -7,6 +7,7 @@ import { Text } from '../../ui/Text.tsx'
 import { TextField } from '../../ui/TextField.tsx'
 import { Window } from '../../ui/Window.tsx'
 import { useMoveConfirm } from './MoveConfirm.tsx'
+import { useRulesQuestion } from './RulesQuestion.tsx'
 import { NoteLine, useSend } from './use-send.tsx'
 
 export function SavedPartiesPanel({ partyId }: { partyId: string }) {
@@ -18,10 +19,11 @@ export function SavedPartiesPanel({ partyId }: { partyId: string }) {
   const [loadouts, setLoadouts] = useState<Record<string, string>>({})
   const { note, send } = useSend()
   const move = useMoveConfirm()
+  const rulesQuestion = useRulesQuestion()
   const apply = (preset: SavedParty): void => {
     const check = (at: number): void => {
       const member = preset.members[at]
-      if (!member) { send({ kind: 'applySavedParty', partyId, name: preset.name }, 'Saved members applied.'); return }
+      if (!member) { rulesQuestion.ask({ kind: 'applySavedParty', partyId, name: preset.name }, (command) => send(command, 'Saved members applied.')); return }
       if (!gameStore.getState().state.characters[member.characterId]) { check(at + 1); return }
       move.ask(member.characterId, partyId, () => check(at + 1))
     }
@@ -50,5 +52,6 @@ export function SavedPartiesPanel({ partyId }: { partyId: string }) {
       {(notices ?? []).map((n, i) => <Text key={i} kind="small" tone="bad">{n}</Text>)}
     </View>
     {move.popup}
+    {rulesQuestion.popup}
   </Window>
 }
