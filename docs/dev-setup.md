@@ -89,7 +89,8 @@ minute. Later runs redo only changed ones, remembered in the git-ignored `assets
 
 After every published release, run `node tools/release/freeze-save-check.mjs v<version>` and commit the result. It keeps a
 copy of what that release accepts as a save; `released-save.test.ts` fails when a newer save would be refused by it while
-`CURRENT_SAVE_VERSION` stayed the same.
+`CURRENT_SAVE_VERSION` stayed the same. Do it right away: the tests pass while `app.json` still holds the released version,
+and they fail at the next version if it was forgotten.
 
 Tests run by default. For a main commit already verified locally, `node tools/release/test-green.mjs` runs the
 complete reference suite with `RO_REFERENCE_DIR=C:/rAthena/reference` and four workers, then records a pass under

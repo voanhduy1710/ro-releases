@@ -1,5 +1,15 @@
 # Task list
 
+## 2026-12-25 — Repairs after 0.3.0, part A: the safety net and one display fault (Claude worker, branch after-030-safety)
+
+- ✅ 1a. Save guard M1: freezing right after publishing keeps the tests green while app.json still holds that version. v0.3.0 is frozen; the copy holds rule numbers, field names and error texts only, nothing private and nothing from the RO client
+- ✅ 1b. Save guard M2: all nine cases of the review are found, and 64 of 64 more limits and words made stricter one by one. The comment in migrate.ts says what the guard does. ⚠️ Not found: how deep condition groups nest, a new form of a record's keys, a change that needs two values changed together; whether an old release misreads a save it accepts stays a judgement
+- 2. Full test runs end red although every test passes: pause in the long loops, repair the ignored worker limit, remove the advice from the handover, three runs without the error
+- 3. A member who is down is drawn standing after time away: repair for coming back, for another party and for opening the app; pictures before and after, narrow and normal
+- 4. The release script refuses while the changelog heading still says "Next version, not released yet"
+- 5. Measure v0.3.0 beside main for the 30 days and the one day forecast (numbers only, no change)
+- 6. Delete %TEMP%\r307m, links first, and check the packages and the game data
+
 ## 2026-12-25 — Merge the away fix for the version after 0.3.0 (Claude worker, item 307; owner: "Yes, in the next version after 0.3.0")
 
 - ✅ 0.3.0 published on 25 December 2026 (tag v0.3.0 at ac81602)
