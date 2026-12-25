@@ -2,13 +2,14 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { parseCLI } from 'vitest/node'
 import { isMainModule } from '../shared.mjs'
 import { buildEnv } from '../build-android.mjs'
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { productionDeps } from '../release.mjs'
-import { artifactNames, buildApkInWorktree, cleanupWorktree, checkArtifacts, checkLatestYml, executeRelease, ghCommand, nextVersions, parseArgs, patchVersionText, planSteps } from '../release-lib.mjs'
+import { artifactNames, buildApkInWorktree, cleanupWorktree, checkArtifacts, checkLatestYml, executeRelease, FULL_TEST_ARGS, ghCommand, nextVersions, parseArgs, patchVersionText, planSteps } from '../release-lib.mjs'
 
 const feed = { owner: 'o', repo: 'r' }
 
@@ -201,8 +202,25 @@ describe('no update token', () => {
       return result
     }
     executeRelease({ options: parseArgs(['0.2.0', '--temporary-build', '--build-dir', '/ro', ...(flag ? ['--skip-tests-if-green'] : [])]), root, node, feed, paths, deps })
-    expect(deps.calls.includes('pnpm test -- --maxWorkers=4')).toBe(!skipped)
+    expect(deps.calls.includes('pnpm test --maxWorkers=4')).toBe(!skipped)
     expect(deps.calls.includes('pnpm typecheck')).toBe(true)
+  })
+})
+
+describe('the worker limit of the full test run', () => {
+  // `pnpm test X` runs `vitest run X`; with a `--` before it, vitest takes the limit for a file name and drops it.
+  it('reaches vitest', () => {
+    const { filter, options } = parseCLI(['vitest', 'run', ...FULL_TEST_ARGS.slice(1)])
+    expect(options.maxWorkers).toBe(4)
+    expect(filter).toEqual([])
+  })
+  it('both scripts that run the whole suite use these arguments, and the notes name the same command', () => {
+    const read = (rel: string) => readFileSync(fileURLToPath(new URL(`../../../${rel}`, import.meta.url)), 'utf8')
+    for (const file of ['tools/release/release-lib.mjs', 'tools/release/test-green.mjs']) expect(read(file), file).toContain("run('pnpm', FULL_TEST_ARGS")
+    for (const file of ['HANDOVER.md', 'docs/dev-setup.md']) {
+      expect(read(file), file).toContain(`pnpm ${FULL_TEST_ARGS.join(' ')}`)
+      expect(read(file), file).not.toContain('pnpm test -- ')
+    }
   })
 })
 

@@ -1,6 +1,7 @@
 // Record only the complete reference suite on a clean, unchanged commit. No selective test arguments accepted.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { FULL_TEST_ARGS } from './release-lib.mjs'
 import { fail, root, run } from './shared.mjs'
 import { timed } from './timing.mjs'
 
@@ -13,7 +14,7 @@ try {
   }
   const sha = cleanHead()
   rmSync(marker, { force: true })
-  timed('reference-tests', () => run('pnpm', ['test', '--', '--maxWorkers=4'], { env: { ...process.env, RO_REFERENCE_DIR: 'C:/rAthena/reference' } }))
+  timed('reference-tests', () => run('pnpm', FULL_TEST_ARGS, { env: { ...process.env, RO_REFERENCE_DIR: 'C:/rAthena/reference' } }))
   if (cleanHead() !== sha) throw new Error('HEAD changed during tests; no green proof recorded')
   mkdirSync(path.dirname(marker), { recursive: true })
   writeFileSync(marker, JSON.stringify({ sha, command: 'reference-tests-v1', result: 'passed', completedAt: new Date().toISOString() }) + '\n')

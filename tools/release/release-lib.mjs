@@ -8,6 +8,8 @@ const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
 /** Files that are not in git but a build needs; copied into the temporary worktree (secrets/ is mandatory). */
 export const untrackedInputs = ['secrets', 'assets-out', 'packages/game-data/data']
 export const defaultBuildDir = 'C:\\rob'
+/** The whole test suite, for pnpm. No `--` before the limit: vitest would take it for a file name and use every core. */
+export const FULL_TEST_ARGS = ['test', '--maxWorkers=4']
 
 export function parseVersion(text) {
   if (typeof text !== 'string' || !VERSION.test(text) || !text.split('.').map(Number).every(Number.isSafeInteger)) throw new Error('Version must be plain x.y.z')
@@ -247,7 +249,7 @@ export function executeRelease({ options, root, node, feed, paths, deps }) {
         try { deps.run('git', ['merge-base', '--is-ancestor', head, 'main'], { cwd: root, capture: true }) } catch { green = false }
       }
       if (green) deps.log(`[timing] tests duration=0.000s status=skipped exact-green-sha=${head}`)
-      else measure('tests', () => deps.run('pnpm', ['test', '--', '--maxWorkers=4'], { cwd: root }))
+      else measure('tests', () => deps.run('pnpm', FULL_TEST_ARGS, { cwd: root }))
       deps.mkdirp(out)
       const build = { buildDir: options.buildDir, root, outDir: out, version, node, deps, noUpdateToken: options.noUpdateToken, files: { 'apps/mobile/app.json': mobileText, 'apps/mobile/package.json': mobilePackageText, 'apps/desktop/package.json': desktopText } }
       if (!options.temporaryBuild) buildInCache(build)

@@ -4,7 +4,7 @@ import { homunculusRow, newHomunculus } from '../companions/homunculus.ts'
 import { withCharacter, withPet, withStorage } from '../companions/test-kit.ts'
 import { loadTestData } from '../data/test-data.ts'
 import { advance } from '../engine/advance.ts'
-import { addCharacter, debugGame, farmAt, KNIGHT, play } from '../engine/test-kit.ts'
+import { addCharacter, debugGame, farmAt, KNIGHT, play, yieldToWorker } from '../engine/test-kit.ts'
 import type { GameState } from '../state/types.ts'
 import { CURRENT_SAVE_VERSION } from './migrate.ts'
 import * as released from './released-save-check.js'
@@ -178,7 +178,7 @@ const wordsIn = (code: string): string[] => [...new Set([...code.matchAll(/"([A-
  * Changes saves in one place at a time and gives back, for each check of `before`, the changes `now` accepts and it
  * refuses. `words` are the texts to try where a check takes only certain ones.
  */
-function newlyAccepted(saves: unknown[], now: Check, before: Check[], words: string[]): string[][] {
+async function newlyAccepted(saves: unknown[], now: Check, before: Check[], words: string[]): Promise<string[][]> {
   const found = before.map(() => new Map<string, string>())
   const tried = new Set<string>()
   const short = (value: unknown): string => {
@@ -232,7 +232,7 @@ function newlyAccepted(saves: unknown[], now: Check, before: Check[], words: str
     compare(undefined)
     branch[key] = value
   }
-  const walk = (root: Json, branch: Json, path: string[]): void => {
+  const walk = async (root: Json, branch: Json, path: string[]): Promise<void> => {
     for (const [key, value] of Object.entries(branch)) {
       const at = [...path, stepOf(key, value)]
       const place = placeOf(at)
@@ -241,8 +241,9 @@ function newlyAccepted(saves: unknown[], now: Check, before: Check[], words: str
       if (!tried.has(place) && !tried.has(known)) {
         tried.add(known)
         visit(root, branch, key, place)
+        await yieldToWorker()
       }
-      if (isBranch(value)) walk(root, value, at)
+      if (isBranch(value)) await walk(root, value, at)
     }
   }
   for (const save of saves) {
@@ -252,7 +253,7 @@ function newlyAccepted(saves: unknown[], now: Check, before: Check[], words: str
       const problem = problemOf(check, root)
       if (problem !== null) found[index]!.set('as written', `as written: ${problem}`)
     }
-    walk(root, root, [])
+    await walk(root, root, [])
   }
   return found.map((one) => [...one.values()])
 }
@@ -316,13 +317,13 @@ it('a save the last release would call damaged has a higher save version, and th
     const code = await checkCode({ file, written, stricter: other })
     return ((await import(/* @vite-ignore */ `data:text/javascript,${encodeURIComponent(code)}`)) as { shapeProblem: Check }).shapeProblem
   }))
-  const [refused, ...loosened] = newlyAccepted([...saves, fullSample(saves[1]!)], shapeProblem, [released.shapeProblem, ...stricter], wordsIn(await checkCode()))
+  const [refused, ...loosened] = await newlyAccepted([...saves, fullSample(saves[1]!)], shapeProblem, [released.shapeProblem, ...stricter], wordsIn(await checkCode()))
   for (const [index, [, , , expected]] of STRICTER.entries()) expect(loosened[index]!.join('\n')).toMatch(expected)
   // Failed here? Raise CURRENT_SAVE_VERSION by one and add the step to `migrations` (migrate.ts).
   if (CURRENT_SAVE_VERSION <= released.saveVersion) expect(refused).toEqual([])
 }, 120_000)
 
-it('finds a limit that was loosened, a kind that was added and a field that may now be missing', () => {
+it('finds a limit that was loosened, a kind that was added and a field that may now be missing', async () => {
   const save = { sampleMs: 100, sample: { c1: { outMs: 40 } }, mode: 'a', note: 'n', share: 0.5 }
   const check = (limit: number, modes: string[], note: boolean, share = 1): Check => (raw) => {
     const one = raw as Partial<typeof save>
@@ -332,12 +333,12 @@ it('finds a limit that was loosened, a kind that was added and a field that may 
     return !modes.includes(one.mode as string) ? 'mode' : note && typeof one.note !== 'string' ? 'note' : null
   }
   const old = check(0, ['a'], true)
-  const changes = (now: Check): string => newlyAccepted([save], now, [old], ['a', 'b'])[0]!.join()
-  expect(changes(old)).toBe('')
-  expect(changes(check(30, ['a'], true))).toMatch(/^sampleMs = 10:.*sample\.\*\.outMs = 130: outMs$/)
-  expect(changes(check(0, ['a', 'b'], true))).toMatch(/^mode = "b": mode$/)
-  expect(changes(check(0, ['a'], false))).toMatch(/^note = /)
-  expect(changes(check(0, ['a'], true, 1.5))).toMatch(/^share = 1\.[45]\d*: share$/)
+  const changes = async (now: Check): Promise<string> => (await newlyAccepted([save], now, [old], ['a', 'b']))[0]!.join()
+  expect(await changes(old)).toBe('')
+  expect(await changes(check(30, ['a'], true))).toMatch(/^sampleMs = 10:.*sample\.\*\.outMs = 130: outMs$/)
+  expect(await changes(check(0, ['a', 'b'], true))).toMatch(/^mode = "b": mode$/)
+  expect(await changes(check(0, ['a'], false))).toMatch(/^note = /)
+  expect(await changes(check(0, ['a'], true, 1.5))).toMatch(/^share = 1\.[45]\d*: share$/)
 })
 
 it('is compared with the last release, not with an older one', () => {

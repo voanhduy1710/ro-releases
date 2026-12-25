@@ -48,17 +48,18 @@ Real RO sprites come from the owner's own RO client. They are extracted locally 
 ```
 pnpm install
 pnpm typecheck
-RO_REFERENCE_DIR=C:/rAthena/reference pnpm test -- --maxWorkers=4
+RO_REFERENCE_DIR=C:/rAthena/reference pnpm test --maxWorkers=4
 pnpm bench                 # serial wall-clock benches; budgets are sensitive to machine load
 pnpm data:import           # regenerate game data
 pnpm mobile:web            # web check of the app
 pnpm desktop:build         # Windows exe
 ```
 
-Two things you will see that are not failures:
+The data-import tests need the reference folder.
 
-- vitest "onTaskUpdate" RPC timeouts appear only under load. They are not test failures.
-- data-import tests need the reference folder.
+The limit goes straight after `test`: with a `--` before it vitest drops it and uses every core. A vitest "Timeout calling
+onTaskUpdate" means that one test held its worker for over a minute; put `await yieldToWorker()` (`engine/test-kit.ts`)
+into its loop.
 
 Android builds fail in long paths because of the Windows 260-character limit. `release.mjs` now uses an owned
 persistent short-path cache at `C:\rob` for both apps, retaining dependencies/Metro/Gradle outputs and removing

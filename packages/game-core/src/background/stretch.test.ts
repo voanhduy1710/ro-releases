@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { loadTestData } from '../data/test-data.ts'
 import { advance } from '../engine/advance.ts'
 import { playerFighter } from '../engine/fighter.ts'
-import { play } from '../engine/test-kit.ts'
+import { play, yieldToWorker } from '../engine/test-kit.ts'
 import { parseSave, serializeSave } from '../save/serialize.ts'
 import { shapeProblem } from '../save/validate.ts'
 import type { GameState, Party, PartyBackground, PartyRates } from '../state/types.ts'
@@ -46,7 +46,7 @@ describe('a party without a sit rule that uses its HP and SP up slowly (item 307
       watched += exp(advance(start, data, 8 * HOUR, ['p1'], { collectEvents: false }).state) - exp(start)
       away += exp(advance(start, data, 8 * HOUR, []).state) - exp(start)
       // Lets the test worker's event loop run between seeds (see drift.test.ts).
-      await new Promise<void>((resolve) => setImmediate(resolve))
+      await yieldToWorker()
     }
     // 12 seeds: watched 632k +- 7k, away 647k +- 6k; it was 865k away before.
     expect(Math.abs(away / watched - 1)).toBeLessThan(0.12)
@@ -97,7 +97,7 @@ describe('a party without a sit rule that uses its HP and SP up slowly (item 307
         watched += exp(advance(start, data, DAY, ['p1'], { collectEvents: false }).state) - exp(start)
         away += exp(run.state) - exp(start)
       }
-      await new Promise<void>((resolve) => setImmediate(resolve))
+      await yieldToWorker()
     }
     // Watched: 245 losses in 10 seeds, 20 to 126 minutes apart, the middle one 58.
     expect(gaps.length).toBeGreaterThan(SEEDS * 15)
@@ -174,10 +174,11 @@ describe('a party without a sit rule that uses its HP and SP up slowly (item 307
     expect(state).toEqual(reload(once))
   })
 
-  it('one that nothing hurt in its first minutes is measured in stretches as well', () => {
+  it('one that nothing hurt in its first minutes is measured in stretches as well', async () => {
     for (let seed = 1; seed <= 12; seed++) {
       const { state } = advance(slowDrainers(data, { alone: true }, seed), data, MINUTE, [])
       expect(background(state).rates?.stretch).toBeDefined()
+      await yieldToWorker()
     }
   })
 
