@@ -27,11 +27,11 @@ export function jobName(character: Character, data: GameData): string {
  * Whether a member is down: the one answer for the picture, the bar and the text, from the game's own state. The scene
  * cannot say it: it only knows the falls whose event it saw, not one from the time away or before a party was watched,
  * and a fallen member stays down from one fight to the next. While a fight runs its HP is in the fight; a member who
- * is not in it, and everyone between fights, goes by the character. A party that walks to town is shown on its feet, there
- * too until the town has healed it.
+ * is not in it, and everyone between fights, goes by the character. A party on the road is shown on its feet; in town
+ * whoever fell lies there until the town has healed them.
  */
 export function isDown(character: Pick<Character, 'id' | 'hp'>, party: Party): boolean {
-  if (party.activity.kind === 'travelling' || party.activity.kind === 'restocking') return false
+  if (party.activity.kind === 'travelling') return false
   const fighter = party.encounter?.players.find((one) => one.id === character.id)
   return (fighter?.hp ?? character.hp) <= 0
 }

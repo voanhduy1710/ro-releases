@@ -5,11 +5,19 @@
 - ✅ 1a. Save guard M1: freezing right after publishing keeps the tests green while app.json still holds that version. v0.3.0 is frozen; the copy holds rule numbers, field names and error texts only, nothing private and nothing from the RO client
 - ✅ 1b. Save guard M2: all nine cases of the review are found, and 64 of 64 more limits and words made stricter one by one. The comment in migrate.ts says what the guard does. ⚠️ Not found: how deep condition groups nest, a new form of a record's keys, a change that needs two values changed together; whether an old release misreads a save it accepts stays a judgement
 - ✅ 2. Full test runs end red although every test passes: the long loops pause once per round (test bodies and checks unchanged), `pnpm test --maxWorkers=4` now reaches vitest in both release scripts (with `--` before it the limit was dropped), advice removed from the handover. Three runs of the background tests: 163 passed each, exit 0, no onTaskUpdate error
-- ✅ 3. A member who is down lies there with an empty bar and "Defeated", after time away, for another party, when the app opens and in every later fight; one rule from the game's state for picture, bar and text. Looked at in the app before and after, 320, 360 and 1280 wide, two and twelve members, reduce animations. ⚠️ Unchanged on purpose: a party on its way to town and during the 10 s of town service is shown on its feet
+- ✅ 3. A member who is down lies there with an empty bar and "Defeated", after time away, for another party, when the app opens and in every later fight; one rule from the game's state for picture, bar and text. Looked at in the app before and after, 320, 360 and 1280 wide, two and twelve members, reduce animations. ⚠️ Corrected after the review: this first version changed the town service after a watched wipe (the party stood there with empty bars and lay down once healed); repaired below. A party on its way to town is shown on its feet, as before
 - ✅ 4. The release script (and the older Android one) refuses before it writes, builds or publishes while the changelog's first heading is not the released version with a date; a dry run says so
 - ✅ 5. Measured, alternating, four runs each, medians (0.3.0 | main): 30 days 1,962 | 1,555 ms, one day forecast 1,229 | 934 ms in the bench tests; built into one file as in the app 1,336 | 1,261 ms and 876 | 634 ms. main is not slower than 0.3.0; targets 2,000 and 1,000 ms. No change made
 - ✅ 6. %TEMP%\r307m deleted, its three links first; packages (499 files) and game data (24 files) have the same count and size as before
 - ✅ Typecheck; complete tests with four workers: 386 files, 4,028 passed, 40 skipped, 0 failed, exit 0 and no runner error. ⚠️ Not tried on a phone or in the Windows app, only in the browser
+
+## 2026-12-26 — Repairs after the review of part A (Claude worker, branch after-030-safety)
+
+- ✅ 1. After a watched wipe the party lies in town with empty bars and "Defeated" until it is healed, and sets out on its feet at once: the 1.8 s of lying there with full bars is gone too (on main it was there). A test plays the whole run on the real game. Looked at frame by frame: the wipe, a trip to town with a member already down, after time away. A member who was already down walks to town, lies there during the 10 s of service, then stands up healed
+- ✅ 2. Save guard: also finds kinds that are only the names of an object's fields. The three cases of the review are tests; no false alarm on this build
+- ✅ 3. Low findings: the shortest text (and list) is compared as well; the handover says to freeze the save check right after publishing; a changelog date that does not exist is refused
+- ✅ 4. The line above about the town service is corrected
+- 5. One complete run of typecheck and tests
 
 ## 2026-12-25 — Merge the away fix for the version after 0.3.0 (Claude worker, item 307; owner: "Yes, in the next version after 0.3.0")
 

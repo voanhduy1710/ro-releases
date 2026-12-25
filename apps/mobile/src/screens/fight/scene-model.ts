@@ -241,8 +241,12 @@ export function applyEvent(scene: Scene, event: GameEvent, ctx: SceneContext, no
     }
     case 'sat':
     case 'stood':
-    case 'regen':
-      return withMember(scene, { ...memberOf(scene, event.characterId), hp: event.hp, sp: event.sp })
+    case 'regen': {
+      // The town heals whoever fell with the others: from then on it is up, also in the picture.
+      const member = memberOf(scene, event.characterId)
+      const healed = event.hp > 0 && member.pose?.group === 'die'
+      return withMember(scene, { ...member, hp: event.hp, sp: event.sp, pose: healed ? null : member.pose })
+    }
     case 'death': {
       if (isMonsterId(event.id)) {
         const monster = scene.monsters.find((one) => one.id === event.id)

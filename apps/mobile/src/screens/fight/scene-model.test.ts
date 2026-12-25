@@ -189,6 +189,23 @@ describe('poseAt, nextWakeMs, dropNumber', () => {
   })
 })
 
+describe('a fall ends when the town heals the member', () => {
+  const death: GameEvent = { kind: 'death', atMs: 5, partyId: 'p1', id: 'c1' }
+  const regen = (hp: number): GameEvent => ({ kind: 'regen', atMs: 9, partyId: 'p1', characterId: 'c1', hpGained: hp, spGained: 0, hp, sp: 4 })
+  const leave = { kind: 'travelStarted', atMs: 9, partyId: 'p1', from: 'prontera', route: ['prt_fild08'], to: 'map', arriveAtMs: 60_000 } as unknown as GameEvent
+
+  it('so it does not lie down once more when its party sets out', () => {
+    expect(play([start, death, regen(40)]).members.c1).toMatchObject({ hp: 40, pose: null })
+    expect(play([start, death, regen(40), leave]).members.c1?.pose).toBeNull()
+    expect(play([start, death, leave]).members.c1?.pose).toMatchObject({ group: 'die', untilMs: 1000 + DEATH_LINGER_MS })
+  })
+
+  it('but SP coming back or a swing being played changes nothing', () => {
+    expect(play([start, death, regen(0)]).members.c1?.pose?.group).toBe('die')
+    expect(play([start, hit(), regen(40)]).members.c1?.pose?.group).toBe('attack2')
+  })
+})
+
 describe('memberPose: the pose of a member who is down or up', () => {
   const member = (events: GameEvent[]) => play([start, ...events]).members.c1
   const death: GameEvent = { kind: 'death', atMs: 5, partyId: 'p1', id: 'c1' }

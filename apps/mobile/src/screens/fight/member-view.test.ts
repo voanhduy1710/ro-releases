@@ -71,8 +71,8 @@ describe('isDown: the one answer for the picture, the bar and the text', () => {
     expect(isDown(fallen, joining)).toBe(true)
   })
 
-  it('has everyone on their feet on the road and while the town heals them, and nobody else exempt', () => {
-    expect(isDown(fallen, party({ kind: 'restocking', doneAtMs: 10_000 }))).toBe(false)
+  it('has everyone on their feet on the road only: in town a fallen member is down until it is healed', () => {
+    expect(isDown(fallen, party({ kind: 'restocking', doneAtMs: 10_000 }))).toBe(true)
     expect(isDown(fallen, party({ kind: 'travelling', route: ['x'], arriveAtMs: 1, to: 'map' }))).toBe(false)
     expect(isDown(fallen, party({ kind: 'idle' }))).toBe(true)
     expect(isDown(fallen, party({ kind: 'resting', sinceMs: 0, nextTickAtMs: 1 }))).toBe(true)
