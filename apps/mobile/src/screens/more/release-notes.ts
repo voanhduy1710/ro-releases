@@ -1,5 +1,8 @@
 /** Source: Task list.md, release records 2026-11-30 and 2026-12-01. Keep notes with the release in the repo. */
 export const RELEASE_NOTES = [
+  { version: '0.3.1', date: '2026-12-26', notes: [
+    'Fix: the game no longer stops saving when a Merchant or Blacksmith uses Mammonite in a party that is not on the screen.'
+  ] },
   { version: '0.3.0', date: '2026-12-25', notes: [
     'Update every device you play on: the older versions cannot open a game saved by 0.3.0.',
     'Fight is the main screen: switch between parties, see your next goal and your earnings, and reach Map, Town, Rules and Bosses with one tap.',
