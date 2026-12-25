@@ -19,6 +19,12 @@ function changelogHeadings(text) {
   return [...text.matchAll(/\{\s*version:\s*(['"`])(.*?)\1\s*,\s*date:\s*(['"`])(.*?)\3/g)].map((found) => ({ version: found[2], date: found[4] }))
 }
 
+/** A day that exists, written 2026-12-25. */
+function isDay(text) {
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(text) ? new Date(`${text}T00:00:00Z`) : new Date(NaN)
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(text)
+}
+
 /**
  * Why the changelog is not ready for this release, or null. New points are collected under "Next version, not released
  * yet"; that heading has to get the version and the date before the release, or players read it in the released app.
@@ -27,7 +33,7 @@ export function changelogProblem(text, version) {
   const headings = changelogHeadings(text)
   const first = headings[0]
   if (first === undefined) return `no heading found in ${changelogFile}`
-  const ready = (one) => VERSION.test(one.version) && /^\d{4}-\d{2}-\d{2}$/.test(one.date)
+  const ready = (one) => VERSION.test(one.version) && isDay(one.date)
   if (first.version !== version || !ready(first)) return `${changelogFile} starts with "${first.version}, ${first.date}"; its first heading must be ${version} and the date of the release`
   const waiting = headings.find((one) => !ready(one))
   return waiting === undefined ? null : `${changelogFile} still has the heading "${waiting.version}, ${waiting.date}"`

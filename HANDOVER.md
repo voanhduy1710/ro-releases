@@ -18,7 +18,7 @@ Real RO sprites come from the owner's own RO client. They are extracted locally 
   - about 3,030 tests pass;
   - smoke test of the exe and the APK on an emulator passed;
   - the final whole-branch review's fix round 1 is done (`docs/superpowers/plans/2026-11-25-final-review.md`).
-- **Release:** `tools/release/release.mjs <version>` (try `--dry-run` first). Public APK/exe feed and publish target: `voanhduy1710/ro-releases` (owner 2026-11-30; old `ro-idle-releases` retired). No read token needed; phone update test and owner publication remain. Never publish.
+- **Release:** `tools/release/release.mjs <version>` (try `--dry-run` first). Public APK/exe feed and publish target: `voanhduy1710/ro-releases` (owner 2026-11-30; old `ro-idle-releases` retired). No read token needed; phone update test and owner publication remain. Never publish. Right after publishing (the owner's step), run `node tools/release/freeze-save-check.mjs v<version>` and commit the result; until then newer saves are compared with the release before, and nothing fails before the next version bump.
 
 ## Read, in this order
 

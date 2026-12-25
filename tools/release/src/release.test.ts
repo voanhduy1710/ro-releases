@@ -265,6 +265,16 @@ describe('the changelog heading', () => {
     release(ready, '--dry-run')
     expect(ready.calls.join('\n')).toContain('Changelog: 0.2.0, 2026-11-30')
   })
+  it.each(['2026-99-99', '2026-02-30', '2026-00-10', '2026-1-5'])('refuses a date that does not exist: %s', (date) => {
+    expect(changelogProblem(changelog('0.2.0', date), '0.2.0')).toContain(date)
+  })
+  it('takes the last day of February in a leap year', () => {
+    expect(changelogProblem(changelog('0.2.0', '2028-02-29'), '0.2.0')).toBeNull()
+  })
+  it('the handover tells to freeze the save check right after publishing', () => {
+    const text = readFileSync(fileURLToPath(new URL('../../../HANDOVER.md', import.meta.url)), 'utf8')
+    expect(text).toMatch(/[Rr]ight after publishing[^]{0,200}freeze-save-check\.mjs v<version>/)
+  })
   it('refuses a forgotten heading further down as well', () => {
     const text = changelog('0.2.0', '2026-11-30').replace("'0.1.0', date: '2026-11-01'", "'Next version', date: 'not released yet'")
     expect(changelogProblem(text, '0.2.0')).toContain('Next version')
