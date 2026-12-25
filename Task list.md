@@ -7,8 +7,9 @@
 - ✅ 2. Full test runs end red although every test passes: the long loops pause once per round (test bodies and checks unchanged), `pnpm test --maxWorkers=4` now reaches vitest in both release scripts (with `--` before it the limit was dropped), advice removed from the handover. Three runs of the background tests: 163 passed each, exit 0, no onTaskUpdate error
 - ✅ 3. A member who is down lies there with an empty bar and "Defeated", after time away, for another party, when the app opens and in every later fight; one rule from the game's state for picture, bar and text. Looked at in the app before and after, 320, 360 and 1280 wide, two and twelve members, reduce animations. ⚠️ Unchanged on purpose: a party on its way to town and during the 10 s of town service is shown on its feet
 - ✅ 4. The release script (and the older Android one) refuses before it writes, builds or publishes while the changelog's first heading is not the released version with a date; a dry run says so
-- 5. Measure v0.3.0 beside main for the 30 days and the one day forecast (numbers only, no change)
-- 6. Delete %TEMP%\r307m, links first, and check the packages and the game data
+- ✅ 5. Measured, alternating, four runs each, medians (0.3.0 | main): 30 days 1,962 | 1,555 ms, one day forecast 1,229 | 934 ms in the bench tests; built into one file as in the app 1,336 | 1,261 ms and 876 | 634 ms. main is not slower than 0.3.0; targets 2,000 and 1,000 ms. No change made
+- ✅ 6. %TEMP%\r307m deleted, its three links first; packages (499 files) and game data (24 files) have the same count and size as before
+- ✅ Typecheck; complete tests with four workers: 386 files, 4,028 passed, 40 skipped, 0 failed, exit 0 and no runner error. ⚠️ Not tried on a phone or in the Windows app, only in the browser
 
 ## 2026-12-25 — Merge the away fix for the version after 0.3.0 (Claude worker, item 307; owner: "Yes, in the next version after 0.3.0")
 
