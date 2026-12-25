@@ -4,6 +4,7 @@ import { migrate, migrations } from './migrate.ts'
 import type { Migrations } from './migrate.ts'
 import { payOwedZeny } from './owed-zeny.ts'
 import { packText, unpackText } from './pack.ts'
+import { freeThiefBags } from './thief-bags.ts'
 import { shapeProblem } from './validate.ts'
 import type { GameData } from '../data/game-data.ts'
 import { openDraft } from '../engine/draft.ts'
@@ -13,8 +14,8 @@ import { settlePartyRewards } from '../background/apply.ts'
 export type SaveError = 'notBase64' | 'notGzip' | 'notJson' | 'newerVersion' | 'invalid'
 
 /**
- * `repairs`: what was taken out of an old save because the game no longer has it (`dropRemovedArt`), and debts that were
- * paid (`payOwedZeny`); left out when there was nothing.
+ * `repairs`: what was taken out of an old save because the game no longer has it (`dropRemovedArt`), debts that were
+ * paid (`payOwedZeny`) and bags that were freed (`freeThiefBags`); left out when there was nothing.
  */
 export type ParseSaveResult = { state: GameState; repairs?: string[] } | { error: SaveError; detail: string }
 
@@ -67,6 +68,8 @@ export function parseSave(text: string, table: Migrations = migrations, data?: G
     delete draft.state.parties[party.id]
     dropped.repairs.push(`Removed empty party ${party.name} after settling its shared rewards`)
   }
+  // Stolen things in a thief's bag (up to 0.3.0) move into the storage; what an item is, only the data can tell.
+  if (data !== undefined) dropped.repairs.push(...freeThiefBags(draft, data))
   return dropped.repairs.length === 0
     ? { state: draft.state }
     : { state: draft.state, repairs: dropped.repairs }

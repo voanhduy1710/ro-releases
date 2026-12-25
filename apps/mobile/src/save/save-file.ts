@@ -144,7 +144,7 @@ export function createSaveFile(storage: SaveStorage, appVersion: string, log: (l
       return { kind: 'bad', why: 'unreadable', detail: messageOf(thrown) }
     }
     if (text === null) return { kind: 'missing' }
-    return judgeText(text, (repairs) => console.warn(`[save] ${name}: content that left the game was taken out: ${repairs.join('; ')}`))
+    return judgeText(text, (repairs) => console.warn(`[save] ${name}: repaired while it was read: ${repairs.join('; ')}`))
   }
 
   /** Writes a file and reads it back: a write that was cut short without an error is caught here. */

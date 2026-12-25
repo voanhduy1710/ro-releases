@@ -6,7 +6,8 @@ export const RELEASE_NOTES = [
     'Fix: 55 finished skills could never be learned, because a skill they need is not in this version. Such a need now counts as met, and the skill page says so. Among them are the songs and dances, the Alchemist’s bombs and protections, Call Homunculus, Pneuma and Magnus Exorcismus.',
     'Fix: some buff rules never ended, and the character cast the buff all the time instead of fighting. This was so for Maximize Power, Fury, Mental Strength, Root, Counter Instinct, Stealth, Hindsight, Marionette Control and several songs with the condition “lacks status”. Your saved rules work without a change.',
     'Monsters aim their skills at the member they are fighting, as they do with their blows. Until now every aimed skill went at the first member of the party, so the order of the party decided who was hit; the Knight in front now also takes the spells of the monsters on him.',
-    'Stolen items go straight into the storage like every other drop, with the message, the counters and auto-sell, also while you are away; Mug brings its zeny while you are away too. Until now they filled the thief’s bag until the thief became slow.'
+    'Stolen items go straight into the storage like every other drop, with the message, the counters and auto-sell, also while you are away; Mug brings its zeny while you are away too. Until now they filled the thief’s bag until the thief became slow.',
+    'The bags of thieves are emptied once: when you open your game, stolen things a thief cannot use move into the storage. Nothing is sold, and healing items, ammunition and what the thief’s rules and skills need stay with the thief, stolen healing items too.'
   ] },
   { version: '0.3.0', date: '2026-12-25', notes: [
     'Update every device you play on: the older versions cannot open a game saved by 0.3.0.',
