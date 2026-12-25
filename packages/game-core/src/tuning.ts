@@ -503,6 +503,11 @@ export const tuning = {
   maxExpPerHour: 1_000_000_000_000,
   maxUnrolledKills: 1_000_000,
   /**
+   * Builder's call (repair after 0.3.0): the most zeny a loaded save may still owe for one party (save/owed-zeny.ts). An
+   * hour of Mammonite costs a level 90 Blacksmith about 1,000,000; a sum above this is a damaged save.
+   */
+  maxOwedZeny: 1_000_000_000,
+  /**
    * Builder's call (stage 4 Task 6): a background party reports a `drop` event only for an item whose chance per kill
    * is at most this, out of 10,000 (100 = 1%: cards, most equipment); the rest go into the storage silently and are
    * counted in its `backgroundProgress` events.

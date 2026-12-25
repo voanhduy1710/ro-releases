@@ -2,6 +2,7 @@ import type { GameState } from '../state/types.ts'
 import { dropRemovedArt } from './drop-removed-art.ts'
 import { migrate, migrations } from './migrate.ts'
 import type { Migrations } from './migrate.ts'
+import { payOwedZeny } from './owed-zeny.ts'
 import { packText, unpackText } from './pack.ts'
 import { shapeProblem } from './validate.ts'
 import type { GameData } from '../data/game-data.ts'
@@ -11,7 +12,10 @@ import { settlePartyRewards } from '../background/apply.ts'
 /** Why a save text could not be read. */
 export type SaveError = 'notBase64' | 'notGzip' | 'notJson' | 'newerVersion' | 'invalid'
 
-/** `repairs`: what was taken out of an old save because the game no longer has it (`dropRemovedArt`); left out when nothing was. */
+/**
+ * `repairs`: what was taken out of an old save because the game no longer has it (`dropRemovedArt`), and debts that were
+ * paid (`payOwedZeny`); left out when there was nothing.
+ */
 export type ParseSaveResult = { state: GameState; repairs?: string[] } | { error: SaveError; detail: string }
 
 /**
@@ -43,7 +47,7 @@ export function parseSave(text: string, table: Migrations = migrations, data?: G
 
   const migrated = migrate(raw, table)
   if ('error' in migrated) return migrated
-  const dropped = dropRemovedArt(withoutRetiredBank(migrated.value))
+  const dropped = payOwedZeny(dropRemovedArt(withoutRetiredBank(migrated.value)))
   const problem = shapeProblem(dropped.value)
   if (problem !== null) return { error: 'invalid', detail: problem }
   const draft = openDraft(dropped.value as GameState)

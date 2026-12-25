@@ -1,4 +1,4 @@
-import { putParty, type Draft } from '../engine/draft.ts'
+import { giveZeny, openDraft, putParty, takeZeny, type Draft } from '../engine/draft.ts'
 import { mixSeed } from '../rng.ts'
 import type { GameState, Party, PartyBackground, PartyId, PartyRates, RateCarry, WipeEvidence } from '../state/types.ts'
 import { bagScaleOf, carryAt } from './chunk.ts'
@@ -138,13 +138,28 @@ export function invalidateRates(state: GameState, partyId: PartyId): GameState {
   return cleared === party ? state : { ...state, parties: { ...state.parties, [partyId]: cleared } }
 }
 
+/**
+ * Repair after 0.3.0: pays the whole zeny a party is owed or owes (`carry.zeny`) once its chunk is closed, so that only
+ * the fraction stays (never below 0 in the purse, as at a chunk's end). `withoutRates` keeps the whole sum, and the save
+ * check refuses that ("expected a fraction above -1 and below 1"): the app then saved nothing until the debt was paid.
+ */
+export function withOwedZenyPaid(draft: Draft, party: Party): Party {
+  const bg = party.background
+  if (bg === undefined || bg.chunk !== null) return party
+  const whole = Math.trunc(bg.carry.zeny)
+  if (whole === 0) return party
+  if (whole > 0) giveZeny(draft, whole)
+  else takeZeny(draft, Math.min(-whole, Math.max(0, draft.state.account.zeny)))
+  return { ...party, background: { ...bg, carry: { ...bg.carry, zeny: bg.carry.zeny - whole } } }
+}
+
 /** `invalidateRates` inside a draft, for code that changes a party's fighting numbers outside a command. */
 export function invalidateRatesInDraft(draft: Draft, partyId: PartyId | null | undefined): void {
   if (partyId === null || partyId === undefined) return
   const party = draft.state.parties[partyId]
   if (party === undefined) return
   const cleared = withoutRates(party)
-  if (cleared !== party) putParty(draft, cleared)
+  if (cleared !== party) putParty(draft, withOwedZenyPaid(draft, cleared))
 }
 
 /**
@@ -166,7 +181,15 @@ export function invalidateRatesAfterCommand(before: GameState, after: GameState)
     parties ??= { ...after.parties }
     parties[id] = withoutRates(party)
   }
-  return parties === null ? after : { ...after, parties }
+  const state = parties === null ? after : { ...after, parties }
+  // The commands themselves throw rates away too (another map, a new member): every party the command left owed is paid.
+  let draft: Draft | null = null
+  for (const party of Object.values(state.parties)) {
+    if (party === before.parties[party.id] || party.members.length === 0 || party.background === undefined || party.background.chunk !== null || Math.trunc(party.background.carry.zeny) === 0) continue
+    draft ??= openDraft(state)
+    putParty(draft, withOwedZenyPaid(draft, party))
+  }
+  return draft === null ? state : draft.state
 }
 
 function touched(before: GameState, after: GameState, id: PartyId, party: Party): boolean {
