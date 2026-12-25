@@ -9,6 +9,7 @@ import {
   NUMBER_LIFE_MS,
   applyEvent,
   dropNumber,
+  memberPose,
   emptyScene,
   monsterShown,
   nextWakeMs,
@@ -106,9 +107,15 @@ describe('applyEvent', () => {
 
   it('keeps a dead character down until the party sets out, and stands the party up for the next fight', () => {
     const dead = play([start, { kind: 'death', atMs: 5, partyId: 'p1', id: 'c1' }])
-    expect(dead.members.c1).toMatchObject({ dead: true, hp: 0 })
+    expect(dead.members.c1).toMatchObject({ hp: 0 })
     expect(poseAt(dead.members.c1?.pose ?? null, 'idle', 1e9).group).toBe('die')
-    expect(applyEvent(dead, start, ctx, 2000).members.c1?.dead).toBe(false)
+    expect(applyEvent(dead, start, ctx, 2000).members.c1?.pose).toBeNull()
+  })
+
+  it('stands a revived member up with the HP it was given', () => {
+    const dead = play([start, { kind: 'death', atMs: 5, partyId: 'p1', id: 'c1' }])
+    const up = applyEvent(dead, { kind: 'revived', atMs: 9, partyId: 'p1', sourceId: 'c2', characterId: 'c1', hp: 21, sp: 4 }, ctx, 2000)
+    expect(up.members.c1).toMatchObject({ hp: 21, sp: 4, pose: null })
   })
 
   it('plays a cast for its cast time and does not swing when the skill lands at the end of it', () => {
@@ -182,6 +189,53 @@ describe('poseAt, nextWakeMs, dropNumber', () => {
   })
 })
 
+describe('a fall ends when the town heals the member', () => {
+  const death: GameEvent = { kind: 'death', atMs: 5, partyId: 'p1', id: 'c1' }
+  const regen = (hp: number): GameEvent => ({ kind: 'regen', atMs: 9, partyId: 'p1', characterId: 'c1', hpGained: hp, spGained: 0, hp, sp: 4 })
+  const leave = { kind: 'travelStarted', atMs: 9, partyId: 'p1', from: 'prontera', route: ['prt_fild08'], to: 'map', arriveAtMs: 60_000 } as unknown as GameEvent
+
+  it('so it does not lie down once more when its party sets out', () => {
+    expect(play([start, death, regen(40)]).members.c1).toMatchObject({ hp: 40, pose: null })
+    expect(play([start, death, regen(40), leave]).members.c1?.pose).toBeNull()
+    expect(play([start, death, leave]).members.c1?.pose).toMatchObject({ group: 'die', untilMs: 1000 + DEATH_LINGER_MS })
+  })
+
+  it('but SP coming back or a swing being played changes nothing', () => {
+    expect(play([start, death, regen(0)]).members.c1?.pose?.group).toBe('die')
+    expect(play([start, hit(), regen(40)]).members.c1?.pose?.group).toBe('attack2')
+  })
+})
+
+describe('memberPose: the pose of a member who is down or up', () => {
+  const member = (events: GameEvent[]) => play([start, ...events]).members.c1
+  const death: GameEvent = { kind: 'death', atMs: 5, partyId: 'p1', id: 'c1' }
+  const groupOf = (one: ReturnType<typeof member>, down: boolean, nowMs = 1000) => poseAt(memberPose(one, down), 'idle', nowMs).group
+
+  it('lays down whoever is down, also without an event of the fall or with an old pose still playing', () => {
+    expect(groupOf(undefined, true)).toBe('die')
+    expect(groupOf(member([]), true)).toBe('die')
+    expect(groupOf(member([hit()]), true)).toBe('die')
+    expect(groupOf(undefined, true, 1e9)).toBe('die')
+  })
+
+  it('keeps the moment of a fall that was seen, and is the same object every time', () => {
+    expect(memberPose(member([death]), true)).toMatchObject({ group: 'die', startedAtMs: 1000 })
+    expect(memberPose(undefined, true)).toBe(memberPose(undefined, true))
+  })
+
+  it('stands up whoever is up, also when the scene missed it; a swing goes on', () => {
+    expect(groupOf(member([death]), false)).toBe('idle')
+    expect(groupOf(member([hit()]), false)).toBe('attack2')
+    expect(memberPose(undefined, false)).toBeNull()
+  })
+
+  it('still lets one that fell lie a moment before the party sets out', () => {
+    const leaving = member([death, { kind: 'travelStarted', atMs: 6, partyId: 'p1', from: 'prt_fild08', route: ['prontera'], to: 'town', arriveAtMs: 60_000 } as unknown as GameEvent])
+    expect(groupOf(leaving, false, 1000 + DEATH_LINGER_MS - 1)).toBe('die')
+    expect(groupOf(leaving, false, 1000 + DEATH_LINGER_MS)).toBe('idle')
+  })
+})
+
 describe('syncScene', () => {
   const entry = (seq: number, event: GameEvent): FeedEntry => ({ seq, atMs: event.atMs, event })
   const encounter = {
@@ -202,6 +256,15 @@ describe('syncScene', () => {
     const second = syncScene(first, [entry(1, start), entry(2, hit())], 'p1', null, ctx, 1100)
     expect(second.numbers).toHaveLength(1)
     expect(syncScene(second, [entry(1, start), entry(2, hit())], 'p1', null, ctx, 1200)).toBe(second)
+  })
+
+  it('takes the scene anew from the game when the feed was emptied (time away, the app opened)', () => {
+    const before = syncScene(emptyScene('p1'), [entry(1, start), entry(2, hit())], 'p1', { ...encounter, monsters: [] }, ctx, 1000)
+    const away = syncScene({ ...before, monsters: play([start]).monsters }, [], 'p1', null, ctx, 2000)
+    expect(away).toMatchObject({ lastSeq: 2, monsters: [], members: {}, numbers: [] })
+    expect(syncScene(before, [], 'p1', encounter, ctx, 2000).monsters.map((m) => m.id)).toEqual(['m3'])
+    // The next event follows on: nothing is skipped and nothing counts as missed.
+    expect(syncScene(away, [entry(3, start)], 'p1', null, ctx, 2100).monsters).toHaveLength(2)
   })
 
   it('starts over when events were dropped in between (time away) or the party changed', () => {

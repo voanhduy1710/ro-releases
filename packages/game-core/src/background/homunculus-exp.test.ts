@@ -3,7 +3,7 @@ import { homunculusRow, newHomunculus } from '../companions/homunculus.ts'
 import { withCharacter } from '../companions/test-kit.ts'
 import { loadTestData } from '../data/test-data.ts'
 import { advance } from '../engine/advance.ts'
-import { addCharacter, debugGame, farmAt, KNIGHT } from '../engine/test-kit.ts'
+import { addCharacter, debugGame, farmAt, KNIGHT, yieldToWorker } from '../engine/test-kit.ts'
 import type { Character, GameState } from '../state/types.ts'
 import type { GameEvent } from '../fight/events.ts'
 import { advanceByRates } from './apply.ts'
@@ -159,7 +159,7 @@ describe('homunculus exp drift: rates against blow by blow', () => {
     ['prt_fild08', 10, 2, 0.1],
     ['pay_dun00', 300, 1, 0.25]
   ] as const) {
-    it(`Knight with a Lif on ${map}, ${seeds} seeds, ${hours} h: mean homunculus exp within ${limit * 100}%, as many down at the end within ${seeds / 5}`, () => {
+    it(`Knight with a Lif on ${map}, ${seeds} seeds, ${hours} h: mean homunculus exp within ${limit * 100}%, as many down at the end within ${seeds / 5}`, async () => {
       let blow = 0
       let rates = 0
       let blowDown = 0
@@ -172,6 +172,7 @@ describe('homunculus exp drift: rates against blow by blow', () => {
         rates += homTotal(unwatched)
         if (watched?.homunculus?.alive !== true) blowDown++
         if (unwatched?.homunculus?.alive !== true) ratesDown++
+        await yieldToWorker()
       }
       const drift = Math.abs(rates - blow) / blow
       console.log(`homunculus drift ${map}: blow ${(blow / seeds).toFixed(0)} rates ${(rates / seeds).toFixed(0)} (${(drift * 100).toFixed(1)}%), down at the end ${blowDown} / ${ratesDown}`)
@@ -200,10 +201,11 @@ function firstDownMinute(start: GameState, minutes: number): { minute: number | 
 }
 
 describe('homunculus by rates: review of 194ac10', () => {
-  it('item 1: a call ending exactly where the homunculus reaches its next level (and is healed) gives what one call gives, several seeds', () => {
+  it('item 1: a call ending exactly where the homunculus reaches its next level (and is healed) gives what one call gives, several seeds', async () => {
     const table = data.homunculus.expTable.exp
     let hits = 0
     for (const seed of [1, 2, 3, 4, 5, 6]) {
+      await yieldToWorker()
       const fresh = knightWithLif(seed)
       const h = fresh.characters.c1?.homunculus
       if (h == null) throw new Error('no homunculus')
@@ -245,9 +247,10 @@ describe('homunculus by rates: review of 194ac10', () => {
     expect(backgroundProblem({ ...bg, homunculusEvidence: { c1: { outMs: 1_000, deaths: 2_000_000 } } }, 'bg')).toContain('homunculusEvidence')
   })
 
-  it('item 4: a homunculus dying by rates makes the rates stale; they are measured again without it', () => {
+  it('item 4: a homunculus dying by rates makes the rates stale; they are measured again without it', async () => {
     let checked = 0
     for (const seed of [1, 2, 3, 4]) {
+      await yieldToWorker()
       const { minute, state } = firstDownMinute(knightWithLif(seed), 120)
       if (minute === null) continue
       const bg = state.parties.p1?.background
@@ -262,9 +265,10 @@ describe('homunculus by rates: review of 194ac10', () => {
     expect(checked).toBeGreaterThanOrEqual(2)
   }, 300_000)
 
-  it('items 7 and 8: a homunculus down stands up only at a town service; it is then measured, earns exp, and is not measured over and over', () => {
+  it('items 7 and 8: a homunculus down stands up only at a town service; it is then measured, earns exp, and is not measured over and over', async () => {
     let revived = 0
     for (const seed of [1, 2, 3]) {
+      await yieldToWorker()
       const base = potionSwordman(data, 'pay_dun00', 30, 30, seed)
       const down = withCharacter(base, 'c1', { homunculus: { ...newHomunculus(lif(), 0), alive: false, hp: 0 } })
       // Its sample: down at the start; no entry unless the sample's town trip brought it back onto the map.
@@ -344,7 +348,7 @@ describe('homunculus by rates: review of 194ac10', () => {
 
   // 100 seeds (2026-12-11): a mean first death over 30 seeds has a standard error of about 30% (see the drift
   // check above), too near the 50% limit; over 100 seeds about 17%. No life is longer than 40 minutes: 1 hour is enough.
-  it('item 8: when the homunculus first dies, by rates against blow by blow, 100 seeds', () => {
+  it('item 8: when the homunculus first dies, by rates against blow by blow, 100 seeds', async () => {
     const SEEDS = 100
     let blow = 0
     let rates = 0
@@ -362,6 +366,7 @@ describe('homunculus by rates: review of 194ac10', () => {
         rates += byRates
         ratesSeen++
       }
+      await yieldToWorker()
     }
     const blowMean = blow / blowSeen
     const ratesMean = rates / ratesSeen

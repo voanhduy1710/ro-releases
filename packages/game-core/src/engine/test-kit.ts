@@ -16,6 +16,13 @@ import { worldOver } from './fight-world.ts'
 import { playerFighter } from './fighter.ts'
 import { createNewGame } from './new-game.ts'
 
+/**
+ * For tests only: awaited once per round of a long loop, it lets the test worker's event loop run. A test that blocks
+ * it for over a minute (one that takes 25 s alone can, on a busy PC) makes vitest's worker RPC time out ("Timeout
+ * calling onTaskUpdate"), which fails `pnpm test` even though every test passed.
+ */
+export const yieldToWorker = (): Promise<void> => new Promise((resolve) => setImmediate(resolve))
+
 /** For tests only: applies commands in turn and fails the test when one is refused. */
 export function play(state: GameState, data: GameData, ...commands: Command[]): GameState {
   for (const command of commands) {

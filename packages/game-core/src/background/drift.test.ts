@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { loadTestData } from '../data/test-data.ts'
 import { advance } from '../engine/advance.ts'
+import { yieldToWorker } from '../engine/test-kit.ts'
 import type { GameEvent } from '../fight/events.ts'
 import type { Character } from '../state/types.ts'
 import { advanceByRates } from './apply.ts'
@@ -59,13 +60,6 @@ function totalBaseExp(character: Character): number {
 const count = (events: GameEvent[], kind: GameEvent['kind']): number => events.filter((e) => e.kind === kind).length
 
 type Means = { exp: number; kills: number; trips: number; wipes: number }
-
-/**
- * Lets the test worker's event loop run between seeds. A loop that blocks it for over a minute (the 8-hour case
- * takes about 80 s) makes vitest's worker RPC time out ("Timeout calling onTaskUpdate"), which fails `pnpm test`
- * even though every test passed.
- */
-const yieldToWorker = (): Promise<void> => new Promise((resolve) => setImmediate(resolve))
 
 /**
  * Risk 2 of the stage 4 plan: the same party advanced 2 hours blow by blow and by rates, over 20 seeds of the game.

@@ -36,7 +36,7 @@ native build tools.
 `node tools/release/release.mjs 0.2.0` does the whole release for both apps: refuses a dirty tree (untracked files
 included) and a version older than the current one; sets the version in `apps/mobile/app.json` (+ `versionCode` +1),
 `apps/mobile/package.json` and `apps/desktop/package.json` (all three are kept equal; a test checks it); generates the
-art index before running `pnpm typecheck` and `pnpm test -- --maxWorkers=4`; builds both apps in a persistent detached
+art index before running `pnpm typecheck` and `pnpm test --maxWorkers=4`; builds both apps in a persistent detached
 worktree at a short path (default `C:\rob`, `--build-dir` to change). On first use it creates an ownership record;
 later runs require the same Git repository and a clean cache, then check out the exact release HEAD.
 The cache retains pnpm dependencies, Metro transforms and Gradle outputs between releases. Generated data and
@@ -87,9 +87,14 @@ version or remove it. `tools/release/src/expo-export-writes.test.ts` fails witho
 in `packages/game-data/data/maps.json`; the originals in `assets-out/` are not changed. The first run takes about a
 minute. Later runs redo only changed ones, remembered in the git-ignored `assets/game/minimaps.json`.
 
+Before a release, give the first heading in `apps/mobile/src/screens/more/release-notes.ts` ("Next version, not released
+yet") the version and the date, and commit it. `release.mjs` and `release-android.mjs` refuse a release while that heading
+is not the released version with a date; `--dry-run` says so and goes on.
+
 After every published release, run `node tools/release/freeze-save-check.mjs v<version>` and commit the result. It keeps a
 copy of what that release accepts as a save; `released-save.test.ts` fails when a newer save would be refused by it while
-`CURRENT_SAVE_VERSION` stayed the same.
+`CURRENT_SAVE_VERSION` stayed the same. Do it right away: the tests pass while `app.json` still holds the released version,
+and they fail at the next version if it was forgotten.
 
 Tests run by default. For a main commit already verified locally, `node tools/release/test-green.mjs` runs the
 complete reference suite with `RO_REFERENCE_DIR=C:/rAthena/reference` and four workers, then records a pass under

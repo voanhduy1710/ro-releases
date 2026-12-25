@@ -3,10 +3,14 @@ import { fromVersion2 } from './migrate-v2.ts'
 import { fromVersion3 } from './migrate-v3.ts'
 
 /**
- * Save format version written by this build. Raise it by one whenever the shape of `GameState` changes, and add
- * the step from the old version to `migrations` in the same change. That includes a looser limit: the last release
- * tells a save it cannot open from a damaged one by this number alone (`released-save.test.ts`). Several changes
- * between two releases share one number.
+ * Save format version written by this build. The last release tells a save it cannot open ("update the game") from a
+ * damaged one by this number alone, so raise it by one, and add the step from the old version to `migrations`, when
+ * that release would refuse a save of this build, or would load it and lose or misread something. A new field it
+ * ignores without harm needs no new number. Several changes between two releases share one number.
+ *
+ * `released-save.test.ts` fails for the first case: it compares the check of this build with the frozen check of the
+ * last release (limits, list lengths, words, kinds of value, missing fields) and names in its first comment what it
+ * cannot find. It looks at the check only: whether an old release misreads a save it accepts is for you to judge.
  */
 export const CURRENT_SAVE_VERSION = 5
 

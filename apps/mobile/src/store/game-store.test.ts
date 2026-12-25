@@ -254,6 +254,18 @@ describe('watch and replaceState', () => {
   })
 })
 
+describe('clearFeed', () => {
+  it('hands out a new empty feed also when it is empty already, so the scene is taken anew after time away', () => {
+    const { store } = farming()
+    const before = store.getState().feed
+    expect(before).toEqual([])
+    store.getState().catchUpSkip(60_000)
+    store.getState().clearFeed()
+    expect(store.getState().feed).toEqual([])
+    expect(store.getState().feed).not.toBe(before)
+  })
+})
+
 describe('live earnings (phase 2 fix 1)', () => {
   it('measures the watched party from its stepped events, and starts again after time made up without events', () => {
     const { store } = farming()

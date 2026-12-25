@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { loadTestData } from '../data/test-data.ts'
 import { advance } from '../engine/advance.ts'
+import { yieldToWorker } from '../engine/test-kit.ts'
 import type { GameEvent } from '../fight/events.ts'
 import type { GameState, PartyBackground } from '../state/types.ts'
 import { parseSave, serializeSave } from '../save/serialize.ts'
@@ -31,8 +32,7 @@ async function compare(make: (seed: number) => GameState, seeds: number): Promis
       sum.exp += got.exp / seeds
       sum.trips += got.trips / seeds
     }
-    // Lets the test worker's event loop run between seeds (see drift.test.ts).
-    await new Promise<void>((resolve) => setImmediate(resolve))
+    await yieldToWorker()
   }
   return { watched, away }
 }
@@ -57,6 +57,7 @@ describe('a party that uses much SP earns the same away as watched, 2 hours (ite
       const rates = measureRates(spBurners(data, { sit: true }, seed), data, 'p1')
       expect(rates.tripsPerHour).toBe(0)
       for (const exp of Object.values(rates.expPerHour)) perHour += exp.base / SAMPLES
+      await yieldToWorker()
     }
     const { watched, away } = await compare((seed) => spBurners(data, { sit: true }, seed), 3)
     expect(watched.trips).toBe(0)

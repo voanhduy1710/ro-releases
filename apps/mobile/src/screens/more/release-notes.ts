@@ -1,7 +1,8 @@
 /** Source: Task list.md, release records 2026-11-30 and 2026-12-01. Keep notes with the release in the repo. */
 export const RELEASE_NOTES = [
   { version: 'Next version', date: 'not released yet', notes: [
-    'Time away now earns close to what watching earns for parties that use a lot of HP or SP: their rests, potions, deaths and trips to town are counted. Parties with no sit rule can earn much less while away than before, and their HP and SP may now go down while you are away. With many such parties the app may need a few seconds more to work out your time away.'
+    'Time away now earns close to what watching earns for parties that use a lot of HP or SP: their rests, potions, deaths and trips to town are counted. Parties with no sit rule can earn much less while away than before, and their HP and SP may now go down while you are away. With many such parties the app may need a few seconds more to work out your time away.',
+    'Fix: a party member who fell while you were away lies on the ground when you come back. It stood there with an empty HP bar.'
   ] },
   { version: '0.3.0', date: '2026-12-25', notes: [
     'Update every device you play on: the older versions cannot open a game saved by 0.3.0.',

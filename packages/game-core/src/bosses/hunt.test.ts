@@ -7,7 +7,7 @@ import { advance } from '../engine/advance.ts'
 import { applyCommand } from '../engine/commands.ts'
 import { openDraft } from '../engine/draft.ts'
 import { worldOver } from '../engine/fight-world.ts'
-import { addCharacter, debugGame, farmAt, play } from '../engine/test-kit.ts'
+import { addCharacter, debugGame, farmAt, play, yieldToWorker } from '../engine/test-kit.ts'
 import type { Build } from '../engine/test-kit.ts'
 import { monsterCombatant } from '../combat/monster.ts'
 import { startEncounter } from '../fight/encounter.ts'
@@ -278,7 +278,7 @@ describe('a boss hunt (stage 6 Task 3, design 6.8)', () => {
 })
 
 describe('Review Focus 2: long absences with a boss hunt', () => {
-  it('catchUp 80 hours with an auto hunt on a 2-hour boss: at most 40 kills, timers right at the end', () => {
+  it('catchUp 80 hours with an auto hunt on a 2-hour boss: at most 40 kills, timers right at the end', async () => {
     const state = play(knights(3), data, { kind: 'huntBoss', partyId: 'p1', key: PHREEONI_KEY, auto: true })
     const spawn = bossSpawns(data).get(PHREEONI_KEY)
     if (spawn === undefined) throw new Error('no Phreeoni spawn')
@@ -304,11 +304,16 @@ describe('Review Focus 2: long absences with a boss hunt', () => {
       expect(timer.respawnAtMs - last).toBeLessThan(spawn.respawnMs + spawn.respawnVarianceMs)
     }
     // catchUp is this very call; stepped in uneven pieces it gives the same state, and the summary lists the respawns.
+    await yieldToWorker()
     const once = catchUp(state, data, 80 * HOUR)
+    await yieldToWorker()
     expect(once.state).toEqual(after)
     expect(once.summary.bossesUp).toEqual(respawns.map((e) => ({ key: e.key, atMs: e.atMs })))
     let run = startCatchUp(state, 80 * HOUR)
-    while (run.doneMs < run.totalMs) run = stepCatchUp(run, data, 7 * HOUR + 13 * MINUTE)
+    while (run.doneMs < run.totalMs) {
+      run = stepCatchUp(run, data, 7 * HOUR + 13 * MINUTE)
+      await yieldToWorker()
+    }
     expect(run.state).toEqual(after)
   })
 

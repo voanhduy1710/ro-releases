@@ -83,7 +83,6 @@ export interface SceneMember {
   /** Combatant id of the last thing it hit, and the skill it is casting, for the line of text. */
   targetId: string | null
   skillId: number | null
-  dead: boolean
 }
 
 export interface SceneNumber {
@@ -117,7 +116,7 @@ export function emptyScene(partyId: PartyId | null): Scene {
 const isMonsterId = (id: string): boolean => /^m\d+$/.test(id)
 
 function memberOf(scene: Scene, id: string): SceneMember {
-  return scene.members[id] ?? { id, hp: null, sp: null, pose: null, targetId: null, skillId: null, dead: false }
+  return scene.members[id] ?? { id, hp: null, sp: null, pose: null, targetId: null, skillId: null }
 }
 
 function withMember(scene: Scene, member: SceneMember): Scene {
@@ -180,8 +179,8 @@ function newMonster(id: string, mobId: number, ctx: SceneContext, nowMs: number)
 
 function startFight(scene: Scene, event: Extract<GameEvent, { kind: 'encounterStart' }>, ctx: SceneContext, nowMs: number): Scene {
   const monsters = event.monsters.map((one) => newMonster(one.id, one.mobId, ctx, nowMs))
-  // The party stands up for a fight: whatever pose the last one left (a death) is over.
-  const members = Object.fromEntries(Object.entries(scene.members).map(([id, member]) => [id, { ...member, pose: null, targetId: null, skillId: null, dead: false }]))
+  // Whatever pose the last fight left is over. Who is still down from it lies on: the state says so (`memberPose`).
+  const members = Object.fromEntries(Object.entries(scene.members).map(([id, member]) => [id, { ...member, pose: null, targetId: null, skillId: null }]))
   return { ...scene, monsters, members }
 }
 
@@ -189,8 +188,8 @@ function startFight(scene: Scene, event: Extract<GameEvent, { kind: 'encounterSt
 export const DEATH_LINGER_MS = 1800
 
 function leaveForRoad(member: SceneMember, nowMs: number): SceneMember {
-  const lying = member.dead && member.pose !== null ? { ...member.pose, untilMs: nowMs + DEATH_LINGER_MS } : null
-  return { ...member, pose: lying, dead: false, hp: null, sp: null }
+  const lying = member.pose?.group === 'die' ? { ...member.pose, untilMs: nowMs + DEATH_LINGER_MS } : null
+  return { ...member, pose: lying, hp: null, sp: null }
 }
 
 /** Takes one event into the scene. An event kind the scene has no use for leaves it as it was. */
@@ -242,16 +241,22 @@ export function applyEvent(scene: Scene, event: GameEvent, ctx: SceneContext, no
     }
     case 'sat':
     case 'stood':
-    case 'regen':
-      return withMember(scene, { ...memberOf(scene, event.characterId), hp: event.hp, sp: event.sp })
+    case 'regen': {
+      // The town heals whoever fell with the others: from then on it is up, also in the picture.
+      const member = memberOf(scene, event.characterId)
+      const healed = event.hp > 0 && member.pose?.group === 'die'
+      return withMember(scene, { ...member, hp: event.hp, sp: event.sp, pose: healed ? null : member.pose })
+    }
     case 'death': {
       if (isMonsterId(event.id)) {
         const monster = scene.monsters.find((one) => one.id === event.id)
         if (monster === undefined) return scene
         return withMonster(scene, { ...monster, hp: 0, pose: playing('die', nowMs, MONSTER_DIE_MS, true), removeAtMs: nowMs + MONSTER_DIE_MS })
       }
-      return withMember(scene, { ...memberOf(scene, event.id), hp: 0, pose: playing('die', nowMs, null, true), dead: true })
+      return withMember(scene, { ...memberOf(scene, event.id), hp: 0, pose: playing('die', nowMs, null, true) })
     }
+    case 'revived':
+      return withMember(scene, { ...memberOf(scene, event.characterId), hp: event.hp, sp: event.sp, pose: null })
     case 'encounterEnd':
       // Whatever monster is still standing (a timeout) leaves; the state now holds the party's real HP and SP.
       return {
@@ -263,7 +268,7 @@ export function applyEvent(scene: Scene, event: GameEvent, ctx: SceneContext, no
       // A party on the road is on its feet again; one that fell lies there a moment before it sets out.
       return { ...scene, monsters: [], members: Object.fromEntries(Object.entries(scene.members).map(([id, member]) => [id, leaveForRoad(member, nowMs)])) }
     case 'arrived':
-      return { ...scene, monsters: [], members: Object.fromEntries(Object.entries(scene.members).map(([id, member]) => [id, { ...member, pose: null, dead: false, hp: null, sp: null }])) }
+      return { ...scene, monsters: [], members: Object.fromEntries(Object.entries(scene.members).map(([id, member]) => [id, { ...member, pose: null, hp: null, sp: null }])) }
     default:
       return scene
   }
@@ -277,7 +282,7 @@ export function sceneFromEncounter(partyId: PartyId | null, lastSeq: number, enc
     .filter((one) => one.hp > 0 && one.mobId !== null)
     .map((one): SceneMonster => ({ id: one.id, mobId: one.mobId ?? 0, hp: one.hp, maxHp: ctx.mobHp(one.mobId ?? 0), pose: null, removeAtMs: null, targetId: one.targetId ?? null }))
   const members = Object.fromEntries(
-    encounter.players.map((one): [string, SceneMember] => [one.id, { id: one.id, hp: one.hp, sp: one.sp, pose: null, targetId: null, skillId: null, dead: one.hp <= 0 }])
+    encounter.players.map((one): [string, SceneMember] => [one.id, { id: one.id, hp: one.hp, sp: one.sp, pose: null, targetId: null, skillId: null }])
   )
   return { ...scene, monsters, members, focusId: focusTarget(encounter) }
 }
@@ -304,15 +309,15 @@ function withTargets(scene: Scene, encounter: Encounter | null, ctx: SceneContex
 }
 
 /**
- * Brings the scene up to the feed. On the first look, for another party, or when events were dropped in between
- * (time away, a feed that was emptied), the old events are not replayed: the scene is taken from the fight in
+ * Brings the scene up to the feed. On the first look, for another party, when events were dropped in between or when
+ * the feed was emptied (time away, a save opened), the old events are not replayed: the scene is taken from the fight in
  * progress instead, so a screen opened mid-fight does not play two hundred blows at once.
  */
 export function syncScene(scene: Scene, feed: readonly FeedEntry[], partyId: PartyId | null, encounter: Encounter | null, ctx: SceneContext, nowMs: number): Scene {
   const newest = feed.at(-1)?.seq ?? scene.lastSeq
   const fresh = feed.filter((entry) => entry.seq > scene.lastSeq)
   const missedSome = scene.lastSeq >= 0 && fresh.length > 0 && (fresh[0]?.seq ?? 0) > scene.lastSeq + 1
-  if (scene.partyId !== partyId || scene.lastSeq < 0 || missedSome) return sceneFromEncounter(partyId, Math.max(newest, 0), encounter, ctx)
+  if (scene.partyId !== partyId || scene.lastSeq < 0 || missedSome || feed.length === 0) return sceneFromEncounter(partyId, Math.max(newest, 0), encounter, ctx)
   if (fresh.length === 0) return scene
   const played = fresh.reduce((now, entry) => applyEvent(now, entry.event, ctx, nowMs), scene)
   return { ...withTargets(played, encounter, ctx), lastSeq: newest }
@@ -352,6 +357,21 @@ export function nextWakeMs(scene: Scene, nowMs: number): number | null {
     if (member.pose !== null && member.pose.untilMs > nowMs && member.pose.untilMs !== Infinity) times.push(member.pose.untilMs)
   }
   return times.length === 0 ? null : Math.min(...times)
+}
+
+/** Lying there already: the pose of a member who is down whose fall was not seen. */
+const LYING: Pose = { group: 'die', startedAtMs: 0, durationMs: null, untilMs: Infinity }
+
+/**
+ * The pose of a member, given whether it is down (`isDown`, from the game's state). The events only add how it got
+ * there: a fall that was seen plays from its moment. A fall the state no longer knows of is over, except while a party
+ * that sets out lets it be seen (`leaveForRoad`, a pose with an end).
+ */
+export function memberPose(member: SceneMember | undefined, down: boolean): Pose | null {
+  const pose = member?.pose ?? null
+  const fallen = pose?.group === 'die' && pose.untilMs === Infinity
+  if (down) return fallen ? pose : LYING
+  return fallen ? null : pose
 }
 
 /** The action to draw now: the one an event started if it is still running, else the resting pose the activity gives. */

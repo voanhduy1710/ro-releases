@@ -4,7 +4,7 @@ import type { MercenaryType } from '../companions/types.ts'
 import { loadTestData } from '../data/test-data.ts'
 import { advance } from '../engine/advance.ts'
 import { applyCommand } from '../engine/commands.ts'
-import { addCharacter, debugGame, farmAt, KNIGHT } from '../engine/test-kit.ts'
+import { addCharacter, debugGame, farmAt, KNIGHT, yieldToWorker } from '../engine/test-kit.ts'
 import type { GameState } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import { measureRates, totalExp } from './measure.ts'
@@ -131,7 +131,7 @@ describe('mercenary deaths by rates: the background', () => {
 describe('mercenary drift: rates against blow by blow, 1 hour, pay_dun00', () => {
   const SEEDS = 30
   for (const type of ['Swordman', 'Archer'] as const) {
-    it(`grade 1 ${type} with autoRenew, ${SEEDS} seeds: zeny spent within 15%, loyalty the same`, () => {
+    it(`grade 1 ${type} with autoRenew, ${SEEDS} seeds: zeny spent within 15%, loyalty the same`, async () => {
       let blow = 0
       let rates = 0
       for (let seed = 1; seed <= SEEDS; seed++) {
@@ -141,12 +141,13 @@ describe('mercenary drift: rates against blow by blow, 1 hour, pay_dun00', () =>
         blow += start.account.zeny - watched.account.zeny
         rates += start.account.zeny - unwatched.account.zeny
         expect(unwatched.characters.c1?.mercenaryLoyalty?.[type]).toBe(watched.characters.c1?.mercenaryLoyalty?.[type])
+        await yieldToWorker()
       }
       console.log(`mercenary ${type} autoRenew: zeny blow ${(blow / SEEDS).toFixed(0)} rates ${(rates / SEEDS).toFixed(0)}`)
       expect(Math.abs(rates - blow) / blow).toBeLessThan(0.15)
     }, 600_000)
 
-    it(`grade 1 ${type} without autoRenew, ${SEEDS} seeds: the Knight's base exp within 10%, the mercenary gone in both`, () => {
+    it(`grade 1 ${type} without autoRenew, ${SEEDS} seeds: the Knight's base exp within 10%, the mercenary gone in both`, async () => {
       let blow = 0
       let rates = 0
       for (let seed = 1; seed <= SEEDS; seed++) {
@@ -158,13 +159,14 @@ describe('mercenary drift: rates against blow by blow, 1 hour, pay_dun00', () =>
         rates += totalExp(unwatched, 'base', data) - before
         expect(watched.mercenary ?? null).toBeNull()
         expect(unwatched.mercenary ?? null).toBeNull()
+        await yieldToWorker()
       }
       console.log(`mercenary ${type} no autoRenew: Knight exp blow ${(blow / SEEDS).toFixed(0)} rates ${(rates / SEEDS).toFixed(0)}`)
       expect(Math.abs(rates - blow) / blow).toBeLessThan(0.1)
     }, 600_000)
   }
 
-  it('grade 5 Swordman with autoRenew (never killed there), 10 seeds: zeny and loyalty the same, exp within 5%', () => {
+  it('grade 5 Swordman with autoRenew (never killed there), 10 seeds: zeny and loyalty the same, exp within 5%', async () => {
     let blow = 0
     let rates = 0
     for (let seed = 1; seed <= 10; seed++) {
@@ -176,6 +178,7 @@ describe('mercenary drift: rates against blow by blow, 1 hour, pay_dun00', () =>
       expect(unwatched.characters.c1?.mercenaryLoyalty?.Swordman).toBe(watched.characters.c1?.mercenaryLoyalty?.Swordman)
       blow += totalExp(watched.characters.c1!, 'base', data) - before
       rates += totalExp(unwatched.characters.c1!, 'base', data) - before
+      await yieldToWorker()
     }
     expect(Math.abs(rates - blow) / blow).toBeLessThan(0.05)
   }, 600_000)
