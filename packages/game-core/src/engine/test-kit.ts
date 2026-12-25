@@ -90,6 +90,8 @@ export type Build = {
   baseLevel: number
   jobLevel: number
   stats?: Partial<Record<Stat, number>>
+  /** Defaults to Male; some gear and jobs are for female characters only. */
+  gender?: 'Male' | 'Female'
   /** Internal item names; each is given by debug command and worn in its own place. */
   gear?: string[]
   /** Internal skill names to levels, set by debug command (no points, no prerequisites). */
@@ -106,7 +108,7 @@ export function addCharacter(state: GameState, data: GameData, build: Build): { 
   state = playRoster(
     state,
     data,
-    { kind: 'createCharacter', name: build.name ?? 'Tester', gender: 'Male', hair: { style: 1, color: 1 } },
+    { kind: 'createCharacter', name: build.name ?? 'Tester', gender: build.gender ?? 'Male', hair: { style: 1, color: 1 } },
     { kind: 'debugSetLevel', characterId: id, baseLevel: build.baseLevel, jobLevel: build.jobLevel, job: build.job }
   )
   for (const [stat, value] of Object.entries(build.stats ?? {}) as [Stat, number][]) {

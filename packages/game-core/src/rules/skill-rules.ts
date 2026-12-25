@@ -13,6 +13,7 @@ import { copiedLevel } from '../skills/plagiarism.ts'
 import type { Character, Combatant, Encounter, RuleAction, RuleCondition, SkillRule } from '../state/types.ts'
 import { tuning } from '../tuning.ts'
 import {statusBlocks} from '../statuses/engine.ts'
+import { statusEntry } from '../statuses/registry.ts'
 import { conditionProblem, copyCondition, hasAllyCondition, isGroup, needsAlly, stageFiveCondition } from './conditions.ts'
 
 /**
@@ -175,6 +176,18 @@ function firstAllyCondition(when: RuleCondition): RuleCondition | undefined {
   return undefined
 }
 
+/** The fight and the data may write one status in two ways (Maximizepower, MaximizePower), so names are compared in any case. */
+function lacksStatus(fighter: Combatant, status: string): boolean {
+  return statusEntry(fighter.statuses, status) === undefined
+}
+
+/** Marionette Control gives the caster the status its data names and the ally this other one; a second cast takes both back. */
+const ON_THE_ALLY: ReadonlyMap<string, string> = new Map([['marionette', 'Marionette2']])
+function hasCounterpart(ally: Combatant, status: string): boolean {
+  const other = ON_THE_ALLY.get(status.toLowerCase())
+  return other !== undefined && !lacksStatus(ally, other)
+}
+
 /** Whether this ally meets the ally conditions of the rule; conditions about anything else do not limit the ally. */
 function allyMeets(when: RuleCondition, ally: Combatant, actor: Combatant | null, encounter: Encounter | null, data: GameData | null): boolean {
   switch (when.kind) {
@@ -185,7 +198,7 @@ function allyMeets(when: RuleCondition, ally: Combatant, actor: Combatant | null
     case 'allyHpBelow':
       return ally.hp > 0 && ally.hp * 100 < when.percent * ally.maxHp
     case 'allyLacksStatus':
-      return ally.hp > 0 && ally.statuses[when.status] === undefined
+      return ally.hp > 0 && lacksStatus(ally, when.status) && !hasCounterpart(ally, when.status)
     case 'allyDead':
       return ally.hp <= 0
     default:
@@ -251,7 +264,7 @@ function holds(when: RuleCondition, actor: Combatant, encounter: Encounter | nul
     case 'monstersAtLeast':
       return livingMonsters(encounter) >= when.count
     case 'selfLacksStatus':
-      return actor.statuses[when.status] === undefined
+      return lacksStatus(actor, when.status)
     case 'allyHpBelow':
     case 'allyLacksStatus':
     case 'allyDead':

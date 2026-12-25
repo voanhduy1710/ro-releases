@@ -10,6 +10,7 @@ import { SKILL } from '../skills/ids.ts'
 import { afterCastDelayMs, aimOf, castMsOf, MIN_SKILL_DELAY_MS, skillCost } from '../skills/pipeline.ts'
 import { skillHandler } from '../skills/registry.ts'
 import type { CharacterId, Combatant, Encounter, Party, SkillRule } from '../state/types.ts'
+import { statusEntry } from '../statuses/registry.ts'
 import { tuning } from '../tuning.ts'
 
 /**
@@ -94,7 +95,7 @@ function castOnce(
   const target = fighters.find((fighter) => fighter.id === targetId)
   if (target === undefined || buffed.has(target.id)) return false
   if (handlerRefuses(action.skillId, caster, target)) return false
-  const held = target.statuses[skill.status]
+  const held = statusEntry(target.statuses, skill.status)?.[1]
   if (held !== undefined && held.endsAtMs - atMs >= tuning.buffRecastBelowMs) return false
 
   const cost = skillCost(skill, action.level)
