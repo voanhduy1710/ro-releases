@@ -11,6 +11,8 @@ vi.mock('../store/use-game.ts', () => ({
 const online = vi.hoisted(() => ({ stop: null as unknown }))
 vi.mock('../online/app-online.ts', () => ({ useOnlineStatus: (selector: (status: unknown) => unknown) => selector(online) }))
 
+import { act } from '@testing-library/react'
+import { saveStatus } from '../save/save-status.ts'
 import { ShellTabBar } from './ShellTabBar.tsx'
 
 afterEach(cleanup)
@@ -38,5 +40,12 @@ describe('ShellTabBar', () => {
     online.stop = null
     rerender(<ShellTabBar {...props} />)
     expect(screen.getByLabelText('More').textContent).not.toContain('!')
+  })
+  it('marks the More tab while the game cannot be saved on this device', () => {
+    render(<ShellTabBar {...props} />)
+    act(() => saveStatus.setState({ lastProblem: 'The game could not be saved.' }))
+    expect(screen.getByLabelText('More, the game is not being saved').textContent).toContain('!')
+    act(() => saveStatus.setState({ lastProblem: null }))
+    expect(screen.getByLabelText('More')).toBeTruthy()
   })
 })

@@ -1,4 +1,5 @@
 import type { OnlineError, OnlineErrorKind } from './backend.ts'
+import { clockText, whenText } from '../save/when-text.ts'
 import type { SaveSummary } from './save-summary.ts'
 import type { StopKind } from './stop-store.ts'
 import type { OnlineMeta } from './sync-decision.ts'
@@ -70,24 +71,6 @@ export function reasonOf(error: OnlineError): string {
     case 'other':
       return `the server refused (${error.message})`
   }
-}
-
-const pad = (value: number): string => String(value).padStart(2, '0')
-
-/** "14:02", in the device's own time zone. */
-export function clockText(ms: number): string {
-  const date = new Date(ms)
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
-
-/** "today 14:02", "yesterday 09:10" or "21 Nov 14:02", judged against `nowMs`. */
-export function whenText(ms: number, nowMs: number): string {
-  const day = (value: number): string => new Date(value).toDateString()
-  if (day(ms) === day(nowMs)) return `today ${clockText(ms)}`
-  if (day(ms) === day(nowMs - 86_400_000)) return `yesterday ${clockText(ms)}`
-  const date = new Date(ms)
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-  return `${date.getDate()} ${months[date.getMonth()]} ${clockText(ms)}`
 }
 
 /** "exe, today 14:02": which device made the online save, and when. */

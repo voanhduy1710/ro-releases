@@ -20,7 +20,7 @@ export function SaveSection() {
   const canUndoImport = useSaveStatus((status) => status.canUndoImport)
   const [note, setNote] = useState<Note | null>(null)
   const [busy, setBusy] = useState(false)
-  const [exported, setExported] = useState<string | null>(null)
+  const [exported, setExported] = useState<{ text: string; note?: string } | null>(null)
   const [importing, setImporting] = useState(false)
   const [backup, setBackup] = useState<string | null>(null)
   const [loadBackup, setLoadBackup] = useState<string | null>(null)
@@ -47,7 +47,7 @@ export function SaveSection() {
     run(async () => {
       const result = await localSave.exportSave()
       if (!result.ok) return { text: result.message, tone: 'bad' }
-      setExported(result.text)
+      setExported(result)
       return null
     })
   const undoImport = (): Promise<void> =>
@@ -79,7 +79,7 @@ export function SaveSection() {
           </View>
         ) : null}
       </View>
-      <ExportDialog text={exported} onClose={() => setExported(null)} />
+      <ExportDialog text={exported?.text ?? null} note={exported?.note ?? null} onClose={() => setExported(null)} />
       <Popup visible={loadBackup !== null} title="Load Backup?" onRequestClose={() => setLoadBackup(null)} buttons={[
         { label: 'Cancel', onPress: () => setLoadBackup(null) },
         { label: 'Load', disabled: busy || loadBackup === null, onPress: () => {

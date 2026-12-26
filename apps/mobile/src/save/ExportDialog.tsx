@@ -9,6 +9,8 @@ interface Props {
   /** The save text to hand out; null keeps the dialog closed. */
   text: string | null
   title?: string
+  /** What the text is, when it is not simply the game just saved. */
+  note?: string | null
   onClose: () => void
 }
 
@@ -16,7 +18,7 @@ interface Props {
  * Shows a save text and copies it to the clipboard. The text stays on screen, selectable, because copying can
  * be refused (a browser without clipboard permission): then the player copies it by hand.
  */
-export function ExportDialog({ text, title = 'Export the save', onClose }: Props) {
+export function ExportDialog({ text, title = 'Export the save', note = null, onClose }: Props) {
   const [copied, setCopied] = useState<boolean | null>(null)
 
   const copy = (what: string): void => {
@@ -38,6 +40,7 @@ export function ExportDialog({ text, title = 'Export the save', onClose }: Props
       ]}
     >
       <View style={{ gap: 8 }}>
+        {note !== null ? <Text testID="export-note">{note}</Text> : null}
         <SaveTextBox testID="export-text" value={text ?? ''} />
         <Text tone={copied === false ? 'bad' : 'muted'} kind="small">
           {copied === false
