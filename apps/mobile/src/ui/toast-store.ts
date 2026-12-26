@@ -56,6 +56,9 @@ export function useTopToastLayer(): number | undefined {
   return useStore(layerStore, (s) => s.layers[s.layers.length - 1])
 }
 
+/** Whether a sheet or popup is open at this moment (also one that opened in the commit under way). */
+export const modalIsOpen = (): boolean => layerStore.getState().layers.length > 0
+
 /* Sheet and Popup draw the toast through this slot instead of importing Toast.tsx, so a Popup does not pull the
  * host's preferences and safe-area modules into every screen that shows one. Toast.tsx fills it when loaded. */
 let modalHost: ComponentType<{ layer: number }> | null = null

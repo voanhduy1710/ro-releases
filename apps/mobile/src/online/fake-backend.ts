@@ -1,3 +1,4 @@
+import type { OnlineMeta } from './sync-decision.ts'
 import type { GetSaveResult, OnlineBackend, OnlineError, OnlineResult, RemoteSave, ServerRates, SessionInfo, SignUpResult, UploadParams } from './backend.ts'
 
 /**
@@ -146,6 +147,8 @@ export function createFakeOnlineServer(options: { accounts?: Record<string, stri
             const serverNow = new Date(server.nowMs).toISOString()
             return { ok: true, value: row === undefined ? { row: null, serverNow: null } : { row: structuredClone(row), serverNow } }
           }),
+        getRevision: () => call<number | null>('getRevision', true, (email) => ({ ok: true, value: server.rows.get(email!)?.meta.revision ?? null })),
+        getMeta: () => call<OnlineMeta | null>('getMeta', true, (email) => ({ ok: true, value: structuredClone(server.rows.get(email!)?.meta ?? null) })),
         uploadSave: (params: UploadParams, expected) =>
           call<{ revision: number }>('uploadSave', true, (email) => {
             if (new TextEncoder().encode(params.save).length > server.maxSaveBytes) return { ok: false, error: { kind: 'save_too_large', message: 'save_too_large' } }

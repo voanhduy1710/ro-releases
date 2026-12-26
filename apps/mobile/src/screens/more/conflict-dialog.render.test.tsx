@@ -26,6 +26,7 @@ vi.mock('../../ui/Popup.tsx', async () => {
   }
 })
 
+import { useToastLayer } from '../../ui/toast-store.ts'
 import { OnlineOfferDialog } from './ConflictDialog.tsx'
 import { OnlineSaveSection } from './OnlineSaveSection.tsx'
 
@@ -101,7 +102,29 @@ describe('Replace dialog (Save online over another device’s save)', () => {
   })
 })
 
+/** Another question on screen: every sheet and popup of the kit holds such a layer while it is open. */
+function OtherQuestion({ open }: { open: boolean }) {
+  useToastLayer(open)
+  return null
+}
+
 describe('Offer dialog at the start (a newer online save)', () => {
+  it('waits while another window is open, comes up when it closes, and stays when a new one opens over it', async () => {
+    const { online } = await twoDevices()
+    const page = (open: boolean) => (
+      <>
+        <OtherQuestion open={open} />
+        <OnlineOfferDialog online={online} />
+      </>
+    )
+    const { rerender } = render(page(true))
+    expect(screen.queryByText('Load online save')).toBeNull()
+    rerender(page(false))
+    expect(screen.getByText('Load online save')).toBeTruthy()
+    rerender(page(true))
+    expect(screen.getByText('Load online save')).toBeTruthy()
+  })
+
   it("“Keep this device's” closes it and uploads nothing", async () => {
     const { online, server } = await twoDevices()
     render(<OnlineOfferDialog online={online} />)

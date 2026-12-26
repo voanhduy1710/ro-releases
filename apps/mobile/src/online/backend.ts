@@ -68,6 +68,10 @@ export interface OnlineBackend {
   /** The session kept on this device, if any (read from storage on the first call). */
   session(): Promise<SessionInfo | null>
   getSave(): Promise<OnlineResult<GetSaveResult>>
+  /** Only the revision of the online save (null: there is none): a few bytes, for asking again and again whether it changed. */
+  getRevision(): Promise<OnlineResult<number | null>>
+  /** What the online save says about itself, without the save (null: there is none). */
+  getMeta(): Promise<OnlineResult<OnlineMeta | null>>
   /**
    * Writes the online save when it is still at `expectedRevision` (null: when there is none yet). Resolves with
    * the new revision, or `conflict` / `older_format` / `save_too_large` / `too_many_saves` / `upload_too_soon` from

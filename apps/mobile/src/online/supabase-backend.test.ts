@@ -104,6 +104,35 @@ describe('Supabase adapter: request shapes', () => {
     expect(await api.getSave()).toEqual({ ok: true, value: { row: null, serverNow: null } })
   })
 
+  it('asks for the revision alone, and for what describes the save, with a GET on the own row and never the save', async () => {
+    const { save: _save, game_clock_ms: _clock, server_now: _now, ...described } = row
+    const { api, calls } = backend([{ status: 200, body: [{ revision: 4 }] }, { status: 200, body: [described] }, { status: 200, body: [] }, { status: 200, body: [] }])
+    expect(await api.getRevision()).toEqual({ ok: true, value: 4 })
+    expect(calls[0]).toMatchObject({ url: `${URL_}/rest/v1/ragnarok_saves?select=revision`, method: 'GET', headers: { apikey: KEY, Authorization: 'Bearer access-1' } })
+    expect(calls[0]!.body).toBeUndefined()
+    expect(await api.getMeta()).toEqual({
+      ok: true,
+      value: { revision: 4, updatedAt: row.updated_at, device: 'exe', appVersion: '1.0.0', saveVersion: 3, summary: row.summary }
+    })
+    const columns = new URL(calls[1]!.url).searchParams.get('select')!.split(',')
+    expect(columns).not.toContain('save')
+    expect(new Set(columns)).toEqual(new Set(Object.keys(described)))
+    expect(await api.getRevision()).toEqual({ ok: true, value: null })
+    expect(await api.getMeta()).toEqual({ ok: true, value: null })
+  })
+
+  it('a look whose token ran out renews it once; an ended session is expired; a broken answer is no "none"', async () => {
+    const renewed = backend([{ status: 401, body: { code: 'PGRST301', message: 'JWT expired' } }, { status: 200, body: tokenAnswer }, { status: 200, body: [{ revision: 4 }] }])
+    expect(await renewed.api.getRevision()).toEqual({ ok: true, value: 4 })
+    expect(renewed.calls[2]!.headers.Authorization).toBe('Bearer access-2')
+    const ended = backend([{ status: 401, body: { message: 'JWT expired' } }, { status: 400, body: { error_code: 'refresh_token_not_found' } }])
+    expect(await ended.api.getRevision()).toMatchObject({ ok: false, error: { kind: 'expired' } })
+    expect(ended.store.text).toBeNull()
+    expect(await backend([{ status: 200, body: [{}] }]).api.getRevision()).toMatchObject({ ok: false, error: { kind: 'other' } })
+    expect(await backend([{ status: 200, body: 'hello' }]).api.getMeta()).toMatchObject({ ok: false, error: { kind: 'other' } })
+    expect(await backend(['network-error']).api.getRevision()).toMatchObject({ ok: false, error: { kind: 'offline' } })
+  })
+
   it('calls ragnarok_upload_save with every parameter and the expected revision, and reads the new revision', async () => {
     const { api, calls } = backend([{ status: 200, body: 5 }])
     expect(await api.uploadSave(params, 4)).toEqual({ ok: true, value: { revision: 5 } })

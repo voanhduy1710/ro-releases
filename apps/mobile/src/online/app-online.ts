@@ -1,7 +1,7 @@
 import { CURRENT_SAVE_VERSION } from '@ro-idle/game-core'
 import Constants from 'expo-constants'
 import { useEffect } from 'react'
-import { AppState } from 'react-native'
+import { AppState, Platform } from 'react-native'
 import { useStore } from 'zustand'
 import { host } from '../platform/host.ts'
 import { addQuitFlush } from '../platform/quit-flush.ts'
@@ -12,6 +12,7 @@ import { dispatch, gameStore } from '../store/use-game.ts'
 import { createAutoUpload } from './auto-upload.ts'
 import type { OnlineBackend } from './backend.ts'
 import { createFakeOnlineServer } from './fake-backend.ts'
+import { createFrontLook, watchWindow, type PageWindow } from './front-look.ts'
 import { readOnlineConfig } from './online-config.ts'
 import { UPLOAD_PAUSE_MS } from './online-messages.ts'
 import { createOnlineSave, createOnlineStatus, type OnlineStatus } from './online-save.ts'
@@ -80,7 +81,17 @@ export const onlineSave = createOnlineSave({
   setTimer: (callback, ms) => setTimeout(callback, ms),
   clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
   status: createOnlineStatus(backend !== null),
+  looked: (result) => frontLook.looked(result),
   log: (line) => console.warn(`[online] ${line}`)
+})
+
+/** Looks at the online save again when the app comes to the front, and after a look that got no answer. */
+const frontLook = createFrontLook({
+  look: () => void onlineSave.lookAgain(),
+  answeredAtMs: () => onlineSave.answeredAtMs(),
+  nowMs: () => Date.now(),
+  setTimer: (callback, ms) => setTimeout(callback, ms),
+  clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>)
 })
 
 const autoUpload = createAutoUpload({
@@ -127,7 +138,7 @@ let initStarted = false
 /**
  * Online save for the whole app, used once by the root layout: once the local save is ready, reads the session
  * and looks at the online save (the offer at the start); then uploads every 20 minutes while the app is in front
- * and once when it leaves the front. Does nothing in a build without online save.
+ * and once when it leaves the front, and looks again when it comes back. Does nothing in a build without online save.
  */
 export function useOnlineSave(): void {
   const phase = useSaveStatus((status) => status.phase)
@@ -164,9 +175,24 @@ export function useOnlineSave(): void {
       else autoUpload.start()
     }
     follow(AppState.currentState)
-    const subscription = AppState.addEventListener('change', follow)
+    const subscription = AppState.addEventListener('change', (state) => {
+      follow(state)
+      if (state === 'background' || state === 'inactive') frontLook.left()
+      else frontLook.front()
+    })
+    const unwatch =
+      Platform.OS === 'web' && typeof window !== 'undefined'
+        ? watchWindow(window as unknown as PageWindow, frontLook, {
+            shown: () => AppState.currentState !== 'background',
+            nowMs: () => Date.now(),
+            setInterval: (callback, ms) => setInterval(callback, ms),
+            clearInterval: (handle) => clearInterval(handle as ReturnType<typeof setInterval>)
+          })
+        : undefined
     return () => {
       subscription.remove()
+      unwatch?.()
+      frontLook.left()
       autoUpload.stop()
     }
   }, [phase])

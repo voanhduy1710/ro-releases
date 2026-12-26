@@ -2,6 +2,7 @@
 export const RELEASE_NOTES = [
   { version: 'Next version', date: 'not released yet', notes: [
     'Fix: the game no longer stops saving when a Merchant or Blacksmith uses Mammonite in a party that is not on the screen.',
+    'Phone and PC no longer drift apart without a word: when you come back to the game and the other device has saved online meanwhile, you are asked at once which game to keep. Until now this was asked only when the app was started.',
     'Time away now earns close to what watching earns for parties that use a lot of HP or SP: their rests, potions, deaths and trips to town are counted. Parties with no sit rule can earn much less while away than before, and their HP and SP may now go down while you are away. With many such parties the app may need a few seconds more to work out your time away.',
     'Fix: a party earned nothing for up to a day away when you left the game while it rested with a member under Fury or Berserk, or shortly after Asura Strike or Berserk.',
     'Fix: a party member who fell while you were away lies on the ground when you come back. It stood there with an empty HP bar.',

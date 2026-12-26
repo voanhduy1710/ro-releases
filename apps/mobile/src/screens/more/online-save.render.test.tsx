@@ -154,7 +154,7 @@ describe('More → Online save', () => {
     await act(async () => {
       fireEvent.click(screen.getByText('Create account'))
     })
-    expect(server.requests).toEqual(['signUp', 'getSave', 'uploadSave'])
+    expect(server.requests).toEqual(['signUp', 'getMeta', 'uploadSave'])
     expect(screen.getByTestId('online-account').textContent).toContain('new@example.com')
     expect(screen.getByTestId('online-state').textContent).toMatch(/^Synced at \d\d:\d\d\.$/)
   })

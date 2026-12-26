@@ -1,11 +1,13 @@
 import type { GetSaveResult, OnlineBackend, OnlineError, OnlineResult, RemoteSave, SessionInfo, UploadParams } from './backend.ts'
 import { UPLOAD_PAUSE_MS } from './online-messages.ts'
 import type { SaveSummary } from './save-summary.ts'
+import type { OnlineMeta } from './sync-decision.ts'
 import type { SessionStore } from './session-store.ts'
 
 /**
  * The online save on Supabase, spoken to with plain `fetch` (no client library): GoTrue for signing in
- * (`/auth/v1/token`) and PostgREST for the two database functions (`/rest/v1/rpc/ragnarok_get_save`, `ragnarok_upload_save`).
+ * (`/auth/v1/token`) and PostgREST for the two database functions (`/rest/v1/rpc/ragnarok_get_save`, `ragnarok_upload_save`)
+ * and for the player's own row without the save in it (`/rest/v1/ragnarok_saves?select=revision`).
  * See `supabase/migrations/*_saves.sql` for the functions and `docs/online-save.md` for the project.
  */
 export interface SupabaseBackendDeps {
@@ -75,30 +77,33 @@ function readSummary(value: unknown): SaveSummary {
   }
 }
 
+/** The columns `readMeta` reads: everything that describes the save, never the save itself. */
+const META_COLUMNS = 'revision,updated_at,device,app_version,save_version,summary'
+
+/** What a row says about its save, checked field by field; null when it is not such a row. */
+function readMeta(row: unknown): OnlineMeta | null {
+  const saveVersion = num(field(row, 'save_version'))
+  const revision = num(field(row, 'revision'))
+  const updatedAt = textField(row, 'updated_at')
+  if (saveVersion === null || revision === null || updatedAt === null) return null
+  return {
+    revision,
+    updatedAt,
+    device: textField(row, 'device') ?? 'unknown',
+    appVersion: textField(row, 'app_version') ?? 'unknown',
+    saveVersion,
+    summary: readSummary(field(row, 'summary'))
+  }
+}
+
 /** One row of `ragnarok_get_save()`, checked field by field; null when it is not one. */
 function readRow(row: unknown): { save: RemoteSave; serverNow: string } | null {
   const save = textField(row, 'save')
-  const saveVersion = num(field(row, 'save_version'))
   const gameClockMs = num(field(row, 'game_clock_ms'))
-  const revision = num(field(row, 'revision'))
-  const updatedAt = textField(row, 'updated_at')
   const serverNow = textField(row, 'server_now')
-  if (save === null || saveVersion === null || gameClockMs === null || revision === null || updatedAt === null || serverNow === null) return null
-  return {
-    save: {
-      save,
-      gameClockMs,
-      meta: {
-        revision,
-        updatedAt,
-        device: textField(row, 'device') ?? 'unknown',
-        appVersion: textField(row, 'app_version') ?? 'unknown',
-        saveVersion,
-        summary: readSummary(field(row, 'summary'))
-      }
-    },
-    serverNow
-  }
+  const meta = readMeta(row)
+  if (save === null || gameClockMs === null || meta === null || serverNow === null) return null
+  return { save: { save, gameClockMs, meta }, serverNow }
 }
 
 function readStored(text: string | null): StoredSession | null {
@@ -216,15 +221,18 @@ export function createSupabaseBackend(deps: SupabaseBackendDeps): OnlineBackend 
     return refreshing
   }
 
-  /** Calls one database function as the signed-in player; renews the token once if the server says it ran out. */
-  async function rpc(name: 'ragnarok_get_save' | 'ragnarok_upload_save', args: Record<string, unknown>): Promise<OnlineResult<Answer>> {
+  /** Calls one database function as the signed-in player. */
+  const rpc = (name: 'ragnarok_get_save' | 'ragnarok_upload_save', args: Record<string, unknown>): Promise<OnlineResult<Answer>> => asPlayer(`/rest/v1/rpc/${name}`, { body: args })
+
+  /** One database request as the signed-in player; renews the token once if the server says it ran out. */
+  async function asPlayer(path: string, init: { body?: unknown; method?: 'GET' | 'POST' }): Promise<OnlineResult<Answer>> {
     let session = await freshSession()
     if (!session.ok) return session
-    let answer = await request(`/rest/v1/rpc/${name}`, { body: args, token: session.value.accessToken })
+    let answer = await request(path, { ...init, token: session.value.accessToken })
     if (answer.ok && (answer.value.status === 401 || answer.value.status === 403) && isTokenProblem(answer.value)) {
       session = await freshSession(true)
       if (!session.ok) return session
-      answer = await request(`/rest/v1/rpc/${name}`, { body: args, token: session.value.accessToken })
+      answer = await request(path, { ...init, token: session.value.accessToken })
     }
     if (!answer.ok) return answer
     const { status } = answer.value
@@ -252,6 +260,17 @@ export function createSupabaseBackend(deps: SupabaseBackendDeps): OnlineBackend 
       return err('expired', 'not signed in')
     }
     return err('other', describe(answer.value))
+  }
+
+  /** The player's own row of `ragnarok_saves` (row-level security gives no other), read by `read`; null when there is none. */
+  async function ownRow<T>(columns: string, read: (row: unknown) => T | null): Promise<OnlineResult<T | null>> {
+    const answer = await asPlayer(`/rest/v1/ragnarok_saves?select=${columns}`, { method: 'GET' })
+    if (!answer.ok) return answer
+    const rows = answer.value.body
+    if (!Array.isArray(rows)) return err('other', 'the server gave an answer this app does not understand')
+    if (rows.length === 0) return { ok: true, value: null }
+    const value = read(rows[0])
+    return value === null ? err('other', 'the online save lacks a field') : { ok: true, value }
   }
 
   return {
@@ -343,6 +362,9 @@ export function createSupabaseBackend(deps: SupabaseBackendDeps): OnlineBackend 
       if (read === null) return err('other', 'the online save lacks a field')
       return { ok: true, value: { row: read.save, serverNow: read.serverNow } }
     },
+
+    getRevision: () => ownRow('revision', (row) => num(field(row, 'revision'))),
+    getMeta: () => ownRow(META_COLUMNS, readMeta),
 
     async uploadSave(params: UploadParams, expectedRevision) {
       const answer = await rpc('ragnarok_upload_save', {
