@@ -1,4 +1,4 @@
-import { whenText } from '../../online/online-messages.ts'
+import { whenText } from '../../save/when-text.ts'
 
 /** "×1" for 100%, "×2.5" for 250%, "×0.1" for 10%. */
 export function rateText(percent: number): string {

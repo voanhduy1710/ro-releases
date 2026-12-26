@@ -4,6 +4,7 @@ import { CURRENT_SAVE_VERSION, createNewGame } from '@ro-idle/game-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFakeOnlineServer } from '../../online/fake-backend.ts'
 import { createOnlineSave, createOnlineStatus, type OnlineSave } from '../../online/online-save.ts'
+import { createMemorySessionStore } from '../../online/session-store.ts'
 
 vi.mock('../../ui/art.tsx', async () => ({ ...(await vi.importActual('../../ui/art.tsx')), useBoxSize: () => ({ size: { width: 200, height: 20 }, onLayout: () => {} }) }))
 
@@ -36,6 +37,7 @@ function controller(options: { configured: boolean; signedIn?: boolean }): { onl
     appVersion: '1.0.0',
     device: 'phone',
     nowMs: () => Date.now(),
+    memory: createMemorySessionStore(),
     status: createOnlineStatus(options.configured),
     log: () => {}
   })
@@ -50,6 +52,18 @@ describe('More → Online save', () => {
     expect(screen.getByTestId('online-not-set-up').textContent).toContain('Online save is not set up in this build.')
     expect(screen.queryByTestId('online-sign-in')).toBeNull()
     expect(screen.queryByTestId('online-save')).toBeNull()
+  })
+
+  it('signed out by the server: says so, and "Stay signed out" takes it away', async () => {
+    const { online, server } = controller({ configured: true, signedIn: true })
+    await online.init()
+    server.expireSessions()
+    await online.lookAgain()
+    render(<OnlineSaveSection online={online} />)
+    expect(screen.getByTestId('online-signed-out').textContent).toContain('You were signed out')
+    act(() => fireEvent.click(screen.getByTestId('online-stay-out')))
+    expect(screen.queryByTestId('online-signed-out')).toBeNull()
+    expect(screen.getByTestId('online-sign-in')).toBeTruthy()
   })
 
   it('signed out: a Sign in row that opens the login dialog; a wrong password is said in the dialog', async () => {
@@ -154,7 +168,7 @@ describe('More → Online save', () => {
     await act(async () => {
       fireEvent.click(screen.getByText('Create account'))
     })
-    expect(server.requests).toEqual(['signUp', 'getSave', 'uploadSave'])
+    expect(server.requests).toEqual(['signUp', 'getMeta', 'uploadSave'])
     expect(screen.getByTestId('online-account').textContent).toContain('new@example.com')
     expect(screen.getByTestId('online-state').textContent).toMatch(/^Synced at \d\d:\d\d\.$/)
   })

@@ -10,7 +10,8 @@ import { worldOver } from '../engine/fight-world.ts'
 import { playerFighter, playerWeightState } from '../engine/fighter.ts'
 import { giveExp } from '../engine/grant-exp.ts'
 import type { BackgroundRun, PartyRun, Run } from '../engine/party-run.ts'
-import { doNext, dueAtOf } from '../engine/party-step.ts'
+import { doNext, dueAtOf, restMembers } from '../engine/party-step.ts'
+import { nextPartyStatusAt, tickPartyStatuses } from '../engine/party-statuses.ts'
 import { goToTown, arrive, serveInTown } from '../engine/trips.ts'
 import { openEncounter } from '../fight/encounter.ts'
 import type { GameEvent } from '../fight/events.ts'
@@ -384,7 +385,8 @@ function toRates(run: Run, partyRun: PartyRun, atMs: number): void {
  * as `restTick` does, without the wanderers of a rest) from its next tick until the tick at which nobody who can
  * regenerate has anything left to regain. Every living member gets the HP and SP of that moment, which is returned:
  * the party fights by rates only from then. A member who carries half its weight limit or more regains nothing and
- * does not hold the rest up, as in `restTick`.
+ * does not hold the rest up, as in `restTick`. A pool that gets nothing would never fill by the sums here
+ * (`finishBlockedRest`).
  */
 function finishRest(run: Run, party: Party): number {
   const activity = party.activity
@@ -400,8 +402,10 @@ function finishRest(run: Run, party: Party): number {
     const fighter = playerFighter(character, state, run.data)
     pools.push({ character, hp: character.hp, sp: character.sp, maxHp: fighter.maxHp, maxSp: fighter.maxSp, share: regenBasisPoints(character) })
   }
+  const blocked = (pool: Pool): boolean => (pool.share.hp <= 0 && pool.hp < pool.maxHp) || (pool.share.sp <= 0 && pool.sp < pool.maxSp)
+  if (pools.some(blocked)) return finishBlockedRest(run, party, sinceMs, activity.nextTickAtMs)
   let tickAt = activity.nextTickAtMs
-  for (let n = 0; n < 100_000; n++) {
+  for (let n = 0; n < REST_TICKS_MAX; n++) {
     const tick = restTickNumber(sinceMs, tickAt)
     let allFull = true
     for (const pool of pools) {
@@ -414,6 +418,29 @@ function finishRest(run: Run, party: Party): number {
   }
   for (const pool of pools) {
     if (pool.hp !== pool.character.hp || pool.sp !== pool.character.sp) putCharacter(run.draft, { ...pool.character, hp: pool.hp, sp: pool.sp })
+  }
+  return tickAt
+}
+
+/** No rest is longer than this many ticks: only a guard against a rest that would never end. */
+const REST_TICKS_MAX = 100_000
+
+/**
+ * `finishRest` for a party with a member who gets nothing in a pool that is not full: Berserk and what follows it, Fury
+ * and Asura Strike stop recovery (`regenBasisPoints`). That pool is not waited for, and the state may end during the
+ * rest and the pool come back from then on, so this rest is worked out tick by tick with the code of a watched one.
+ */
+function finishBlockedRest(run: Run, party: Party, sinceMs: number, firstTickAt: number): number {
+  let tickAt = firstTickAt
+  for (let n = 0; n < REST_TICKS_MAX; n++) {
+    // As in `doNext`: a status that ticks or ends comes before the rest tick of the same moment.
+    const statusAt = nextPartyStatusAt(party, run.draft.state)
+    if (statusAt <= tickAt) {
+      tickPartyStatuses(run, { party, dueAt: statusAt, events: null }, statusAt)
+      continue
+    }
+    if (restMembers(run, party, null, tickAt, restTickNumber(sinceMs, tickAt)).allFull) break
+    tickAt += tuning.sitRegenTickMs
   }
   return tickAt
 }

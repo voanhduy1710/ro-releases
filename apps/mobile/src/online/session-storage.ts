@@ -8,19 +8,25 @@ import type { SessionStore } from './session-store.ts'
  * is due (see `session-store.ts`).
  */
 const folder = new Directory(Paths.document, 'online')
-const file = (): File => new File(folder, 'session.json')
 
-export const onlineSessionStore: SessionStore = {
-  async read() {
-    const f = file()
-    return f.exists ? f.text() : null
-  },
-  async write(text) {
-    folder.create({ intermediates: true, idempotent: true })
-    await file().write(text)
-  },
-  async remove() {
-    const f = file()
-    if (f.exists) f.delete()
+const inFile = (name: string): SessionStore => {
+  const file = (): File => new File(folder, name)
+  return {
+    async read() {
+      const f = file()
+      return f.exists ? f.text() : null
+    },
+    async write(text) {
+      folder.create({ intermediates: true, idempotent: true })
+      await file().write(text)
+    },
+    async remove() {
+      const f = file()
+      if (f.exists) f.delete()
+    }
   }
 }
+
+export const onlineSessionStore = inFile('session.json')
+/** Not secret: the account's id and whether online saving has stopped (`stop-store.ts`). */
+export const onlineMemoryStore = inFile('state.json')

@@ -16,6 +16,7 @@ import { FightHeader } from './FightHeader.tsx'
 import { FightScene } from './FightScene.tsx'
 import { GoalStrip } from './GoalStrip.tsx'
 import { NoCharacter } from './NoCharacter.tsx'
+import { NotSavedStrip } from './NotSavedStrip.tsx'
 import { PartyChips } from './PartyChips.tsx'
 import { StatusRow } from './StatusRow.tsx'
 import { useScene } from './use-scene.ts'
@@ -41,6 +42,7 @@ export function FightScreen() {
   const closeMap = useCallback(() => setMapFor(null), [])
   return (
     <View style={{ flex: 1, backgroundColor: colors.screen.a, paddingTop: insets.top }} onLayout={onLayout}>
+      <NotSavedStrip />
       {party === undefined ? (
         <NoCharacter />
       ) : (

@@ -14,16 +14,29 @@ without network, without a project, or signed out, everything runs on the device
   overwritten; automatic upload pauses. The player picks **Keep online** (load it; the device's game is kept in
   the local backup file `before-online-load`) or **Keep this device's** (replace the online save, after a
   "Replace the online save?" confirm; the old one goes into `ragnarok_save_history`).
+- **"A newer online save exists"**: a window with the choice **Load online save** or **Keep this device's**. It comes at
+  the start, after signing in, when the app or the window comes back to the front and another device has uploaded
+  meanwhile, and when an automatic upload is refused for that reason. It waits until no other window is open, and comes
+  once for each upload of the other device (again after a restart, as long as nothing was chosen). Until the player
+  chooses, nothing is loaded, sent or replaced.
 - **Automatic online save is paused**: besides a conflict, when sending the same game again cannot work. The banner
   says which: the game on this device has a problem and would not load again (it is not sent, the online save
   stays), the game is too large, or the server has no room for another player. *Save online* can still be pressed;
   an upload or a load that works ends the pause.
+- **"Online saving has stopped"**: a window that says once why the game is no longer saved online by itself: the server
+  signed this device out, the online save is from a newer version of the game, the game is too large, or the server has
+  no room for another player. (For another device's upload the window with the choice is the message; after a player's own
+  *Save online* the answer stands on the page.) A red "!" on the More tab stays until online saving works again, also
+  after a restart; for a device that is signed out also until **Stay signed out** is pressed. No network and a server
+  that is down are no stop: the next upload tries again by itself.
+- **Signing out** ends the session of this device only. ⚠️ A device that still has version 0.3.0 or older signs out all
+  devices of the account when it signs out; the others notice within an hour, say so, and need a new sign-in.
 - **"The online save was made only a moment ago. Try again in a minute."**: *Save online* within a minute of the last
   upload. Not an error. The app tries once more by itself after the wait; if it is closed before that, the newer
   game is safe on the device and goes up at the next start. Replacing another device's fresh save is never tried again
   by itself: the player presses again.
   Changing device within that minute: what was played after the last upload is still only on the first device, so
-  playing on from the online save on the second one gives a conflict when the first is opened again.
+  playing on from the online save on the second one gives a conflict when the first is used again.
 - Each account sees only its own save (row-level security on `auth.uid()`).
 
 More → Rates shows the exp and drop rate **read-only**: the owner sets them for every player in the database
@@ -231,9 +244,11 @@ Each device also keeps the game a *Load online* replaced, in its local file `bef
     (`/rest/v1/rpc/ragnarok_get_save`, `/rest/v1/rpc/ragnarok_upload_save`). HTTP 540/503 → `paused`; no answer → `offline`;
     400 `invalid_grant`/`invalid_credentials` → `wrongLogin`; 401 / expired JWT that a refresh cannot cure →
     `expired`.
-  - `session-storage.ts` (phone: a private file) / `session-storage.web.ts` (browser and exe: `localStorage`).
+  - `session-storage.ts` (phone: a private file) / `session-storage.web.ts` (browser and exe: `localStorage`): the
+    session and, beside it, `state`: the account this device stays signed in to, and why online saving stopped
+    (`stop-store.ts`, no secret). No session at the start although an account is kept: the server ended it.
     Follow-up: expo-secure-store on the phone when a native rebuild is due.
-  - `online-save.ts`: Save online / Load online / automatic upload / the offer at the start, using
+  - `online-save.ts`: Save online / Load online / automatic upload / the offer, using
     `decideSync` (`sync-decision.ts`). The local save file's envelope carries an `online` link: the account
     (user id), `baseRevision` (the online revision the game descends from) and `unanswered` (a fingerprint of an
     upload whose answer never came, so it is recognised as this device's own even after a restart). A link to
@@ -245,9 +260,25 @@ Each device also keeps the game a *Load online* replaced, in its local file `bef
     accepted, so a start that finds it, with the online save still at `baseRevision`, uploads the newer game. A never-synced save file is byte for byte what earlier builds wrote.
     After "Load online" the local file is stamped with the time still to make up (a restart makes it up again),
     and uploads wait until the game loop has made it up.
+  - **Looking again**: `lookAgain` asks for the revision alone (`GET /rest/v1/ragnarok_saves?select=revision`, the own row
+    by row-level security) and, only when it is a new one, for the columns that describe the save. The save itself is
+    asked for only by a load, by an upload refused as `conflict`, and by a look while an upload of this device is
+    unanswered (its text tells whether the online save is that upload). `front-look.ts` says when: the app comes to the
+    front (phone: app state; exe and browser: shown again, the keyboard back after a minute or more, the PC awake after a
+    sleep), at the earliest a minute after the last answer (the server takes one upload a minute, so nothing can be new
+    before); after a look without an answer again after 1, 2, 5, 10 and then every 20 minutes, or when the device says
+    the network is back. Never while the app is not in front. The window itself waits for a free moment (`ui/free-moment.ts`).
   - `auto-upload.ts`: every `tuning.onlineAutosaveIntervalMs` (20 minutes) while the app is in front, when it
     leaves the front, and when the exe quits (through `addQuitFlush`; the shell waits at most 3 s for the whole
-    flush, the upload itself at most 5 s).
+    flush, the upload itself at most 2 s). Known to be another device's save (`conflict`), nothing is sent.
+  - **Stops**: `OnlineStatus.stop` in `online-save.ts` holds the cause and whether the player has read it. An upload or a
+    load that works ends each of them; a look at the online save also ends those a look can judge (another device, newer
+    version). `OnlineStopDialog.tsx` says it, `screens/saving-alert.ts` marks the More tab.
+  - **Signing out** posts `/auth/v1/logout?scope=local`; without the scope the sign-in service ends every session of the
+    account. An access token already handed out goes on working until it runs out (an hour).
+  - `http-stand-in.ts`, for tests: the fake server spoken to over HTTP paths, with the sign-in service's rules for sessions
+    (access tokens of an hour, refresh tokens used once, the scopes of signing out), so that `supabase-backend.ts` itself
+    is tested with two devices (`sign-out.test.ts`).
   - `fake-backend.ts`: the in-memory server the tests use. In a development browser build (`pnpm mobile:web`),
     adding `?online=fake` to the address puts it behind More → Online save (owner rates 200 / 150, account
     `owner@example.com` / `secret1`, or make one), so the screens can be checked without a project. Exported

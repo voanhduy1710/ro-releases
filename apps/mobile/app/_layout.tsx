@@ -10,6 +10,7 @@ import { useAppUpdate } from '../src/app-update/use-app-update'
 import { UpdatePopup } from '../src/app-update/UpdatePopup.tsx'
 import { onlineSave, useOnlineSave } from '../src/online/app-online.ts'
 import { OnlineOfferDialog } from '../src/screens/more/ConflictDialog.tsx'
+import { OnlineStopDialog } from '../src/screens/more/OnlineStopDialog.tsx'
 import { useMusic } from '../src/audio/use-music.ts'
 import { useSoundCues } from '../src/audio/use-sound-cues.ts'
 
@@ -36,6 +37,7 @@ export default function RootLayout() {
       <ToastHost />
       <UpdatePopup />
       <OnlineOfferDialog online={onlineSave} />
+      <OnlineStopDialog online={onlineSave} />
     </>
   )
 }

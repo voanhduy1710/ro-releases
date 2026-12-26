@@ -91,6 +91,8 @@ export interface SaveFile {
   newGameAfterBlock(): void
   /** The game an import replaced, if it is still there and can be used. */
   loadBeforeImport(): Promise<GameState | null>
+  /** The newest save on the device that would load, as text, and when it was made. Reads only. */
+  newestGood(): Promise<{ save: string; savedAtWallMs: number } | null>
   /** The text of the newest save file as it lies on the device, for the player to copy when it cannot be loaded. */
   rawText(): Promise<string | null>
 }
@@ -319,6 +321,16 @@ export function createSaveFile(storage: SaveStorage, appVersion: string, log: (l
     async loadBeforeImport() {
       const judged = await judge(SAVE_FILES.beforeImport)
       return judged.kind === 'good' ? judged.state : null
+    },
+
+    async newestGood() {
+      for (const file of LOAD_ORDER) {
+        const text = await storage.read(file).catch(() => null)
+        const opened = text === null ? null : readEnvelope(text)
+        if (text === null || opened === null || 'problem' in opened || judgeText(text).kind !== 'good') continue
+        return { save: opened.envelope.save, savedAtWallMs: opened.envelope.savedAtWallMs }
+      }
+      return null
     },
 
     async rawText() {

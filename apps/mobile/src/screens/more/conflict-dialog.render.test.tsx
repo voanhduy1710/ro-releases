@@ -4,6 +4,7 @@ import { CURRENT_SAVE_VERSION, createNewGame, serializeSave } from '@ro-idle/gam
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFakeOnlineServer } from '../../online/fake-backend.ts'
 import { createOnlineSave, createOnlineStatus, type OnlineSave } from '../../online/online-save.ts'
+import { createMemorySessionStore } from '../../online/session-store.ts'
 import type { OnlineLink } from '../../save/envelope.ts'
 
 vi.mock('../../ui/art.tsx', async () => ({ ...(await vi.importActual('../../ui/art.tsx')), useBoxSize: () => ({ size: { width: 200, height: 20 }, onLayout: () => {} }) }))
@@ -26,8 +27,13 @@ vi.mock('../../ui/Popup.tsx', async () => {
   }
 })
 
+const opened = vi.hoisted(() => [] as string[])
+vi.mock('../../ui/more-target.ts', () => ({ useOpenMore: () => (section: string) => void opened.push(section) }))
+
+import { useToastLayer } from '../../ui/toast-store.ts'
 import { OnlineOfferDialog } from './ConflictDialog.tsx'
 import { OnlineSaveSection } from './OnlineSaveSection.tsx'
+import { OnlineStopDialog } from './OnlineStopDialog.tsx'
 
 afterEach(cleanup)
 
@@ -64,6 +70,7 @@ async function twoDevices(): Promise<{ online: OnlineSave; server: ReturnType<ty
     appVersion: '1.0.0',
     device: 'phone',
     nowMs: () => Date.now(),
+    memory: createMemorySessionStore(),
     status: createOnlineStatus(true),
     log: () => {}
   })
@@ -101,7 +108,29 @@ describe('Replace dialog (Save online over another device’s save)', () => {
   })
 })
 
+/** Another question on screen: every sheet and popup of the kit holds such a layer while it is open. */
+function OtherQuestion({ open }: { open: boolean }) {
+  useToastLayer(open)
+  return null
+}
+
 describe('Offer dialog at the start (a newer online save)', () => {
+  it('waits while another window is open, comes up when it closes, and stays when a new one opens over it', async () => {
+    const { online } = await twoDevices()
+    const page = (open: boolean) => (
+      <>
+        <OtherQuestion open={open} />
+        <OnlineOfferDialog online={online} />
+      </>
+    )
+    const { rerender } = render(page(true))
+    expect(screen.queryByText('Load online save')).toBeNull()
+    rerender(page(false))
+    expect(screen.getByText('Load online save')).toBeTruthy()
+    rerender(page(true))
+    expect(screen.getByText('Load online save')).toBeTruthy()
+  })
+
   it("“Keep this device's” closes it and uploads nothing", async () => {
     const { online, server } = await twoDevices()
     render(<OnlineOfferDialog online={online} />)
@@ -123,5 +152,31 @@ describe('Offer dialog at the start (a newer online save)', () => {
     })
     expect(replaced).toEqual([{ account: ACCOUNT, baseRevision: 5, unanswered: null }])
     expect(screen.queryByText('Load online save')).toBeNull()
+  })
+})
+
+describe('OnlineStopDialog', () => {
+  const Sheet = () => (useToastLayer(true), null)
+  const title = 'Online saving has stopped'
+
+  it('waits for a free moment, says it once, and leads to More', async () => {
+    const { online, server } = await twoDevices()
+    act(() => online.dismissOffer())
+    const { rerender } = render(<><OnlineStopDialog online={online} /><Sheet /></>)
+    // Another device has uploaded: its own window asks, this one says nothing.
+    expect(online.status.getState().stop?.kind).toBe('otherDevice')
+    expect(screen.queryByText(title)).toBeNull()
+    server.expireSessions()
+    await act(async () => void (await online.lookAgain()))
+    expect(screen.queryByText(title)).toBeNull()
+    rerender(<OnlineStopDialog online={online} />)
+    expect(screen.getByText(title)).toBeTruthy()
+    expect(screen.getByText(/You were signed out/)).toBeTruthy()
+    fireEvent.click(screen.getByText('Open More'))
+    expect(opened).toEqual(['online'])
+    expect(screen.queryByText(title)).toBeNull()
+    await act(async () => void (await online.lookAgain()))
+    expect(screen.queryByText(title)).toBeNull()
+    expect(online.status.getState().stop).toEqual({ kind: 'signedOut', told: true })
   })
 })

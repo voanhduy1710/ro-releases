@@ -321,15 +321,12 @@ function beginRest(run: Run, partyRun: PartyRun, atMs: number): boolean {
 }
 
 /**
- * One tick of a rest: every living member who carries less than half its weight limit regains its share of HP
- * and SP (`rules/rest.ts`). When nobody who can regenerate has anything left to regain, everyone stands up and
- * the party looks for the next monster.
+ * What one tick of a rest at `atMs` gives: every living member who carries less than half its weight limit regains its
+ * share of HP and SP (`rules/rest.ts`). `allFull` when nobody who can regenerate has anything left to regain; `sitters`
+ * are the living members as they are now. The rest of a party nobody watches is worked out with it too when a member
+ * gets nothing in a pool that is not full (`finishRest`, background/apply.ts).
  */
-function restTick(run: Run, partyRun: PartyRun): void {
-  const party = partyRun.party
-  if (party.activity.kind !== 'resting') return
-  const { sinceMs, nextTickAtMs: atMs } = party.activity
-  const tick = restTickNumber(sinceMs, atMs)
+export function restMembers(run: Run, party: Party, events: GameEvent[] | null, atMs: number, tick: number): { allFull: boolean; sitters: Character[] } {
   const data = run.data
   let allFull = true
   const sitters: Character[] = []
@@ -346,7 +343,7 @@ function restTick(run: Run, partyRun: PartyRun): void {
       const spGained = Math.min(restGain(fighter.maxSp, share.sp, tick), Math.max(fighter.maxSp - character.sp, 0))
       if (hpGained > 0 || spGained > 0) {
         character = { ...character, hp: character.hp + hpGained, sp: character.sp + spGained }
-        partyRun.events?.push({
+        events?.push({
           kind: 'regen',
           atMs,
           partyId: party.id,
@@ -365,6 +362,19 @@ function restTick(run: Run, partyRun: PartyRun): void {
     if (character.homunculus != null || character.mercenary != null) restCompanions(run.draft, data, character, tick)
     sitters.push(character)
   }
+  return { allFull, sitters }
+}
+
+/**
+ * One tick of a rest (`restMembers`). When nobody who can regenerate has anything left to regain, everyone stands up
+ * and the party looks for the next monster.
+ */
+function restTick(run: Run, partyRun: PartyRun): void {
+  const party = partyRun.party
+  if (party.activity.kind !== 'resting') return
+  const { sinceMs, nextTickAtMs: atMs } = party.activity
+  const tick = restTickNumber(sinceMs, atMs)
+  const { allFull, sitters } = restMembers(run, party, partyRun.events, atMs, tick)
 
   if (!allFull) {
     // Wanderers get their look only after this tick's HP is back (`tuning.restJoinPercent`, 0 = never).

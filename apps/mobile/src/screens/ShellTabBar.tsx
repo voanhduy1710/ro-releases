@@ -1,6 +1,7 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useGame } from '../store/use-game.ts'
 import { TabBar, type TabBarItem } from '../ui/TabBar.tsx'
+import { useSavingAlert } from './saving-alert.ts'
 import { accountUnspent } from './character/points-view.ts'
 
 /** The five tabs, in order; `key` is the route file's name in `app/(tabs)/`. Icons are the client's menu icons. */
@@ -23,7 +24,11 @@ interface Props {
 export function ShellTabBar({ state, navigateToTab }: Props) {
   const insets = useSafeAreaInsets()
   const unspent = useGame((store) => accountUnspent(store.state))
-  const items = ITEMS.map((item) => (item.key === 'character' ? { ...item, badge: unspent, badgeTone: 'warn' as const } : item))
+  const alert = useSavingAlert()
+  const items = ITEMS.map((item) => {
+    if (item.key === 'character') return { ...item, badge: unspent, badgeTone: 'warn' as const }
+    return item.key === 'more' ? { ...item, alert } : item
+  })
   const active = state.routes[state.index]?.name ?? 'fight'
   const select = (name: string): void => {
     const route = state.routes.find((one) => one.name === name)

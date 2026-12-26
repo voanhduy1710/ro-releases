@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { View } from 'react-native'
 import { useStore } from 'zustand'
-import { clockText, madeOn } from '../../online/online-messages.ts'
+import { madeOn, STOP_TEXTS } from '../../online/online-messages.ts'
 import { onlineState, type OnlineDoing, type OnlineSave, type OnlineState } from '../../online/online-save.ts'
+import { clockText } from '../../save/when-text.ts'
 import type { OnlineMeta } from '../../online/sync-decision.ts'
 import { Button } from '../../ui/Button.tsx'
 import { ListRow } from '../../ui/ListRow.tsx'
@@ -88,6 +89,8 @@ export function OnlineSaveSection({ online }: { online: OnlineSave }) {
   const remote = status.remote
   const state = onlineState(status)
   const headline = stateText(state, now)
+  // After a restart the pause itself is gone (one more try is made), but not what stopped the online save.
+  const paused = status.autoPaused ?? (status.stop === null ? null : STOP_TEXTS[status.stop.kind])
   return (
     <Window variant="b" title="Online save">
       <View testID="online-state" style={{ marginBottom: 6 }}>
@@ -95,6 +98,12 @@ export function OnlineSaveSection({ online }: { online: OnlineSave }) {
       </View>
       {status.signedIn === null ? (
         <View style={{ gap: 8 }}>
+          {status.stop?.kind === 'signedOut' ? (
+            <View testID="online-signed-out" style={{ gap: 6 }}>
+              <Text tone="bad">{STOP_TEXTS.signedOut}</Text>
+              <Button variant="b" label="Stay signed out" onPress={online.staySignedOut} disabled={status.busy} testID="online-stay-out" />
+            </View>
+          ) : null}
           <ListRow
             testID="online-sign-in"
             title="Connect"
@@ -150,9 +159,9 @@ export function OnlineSaveSection({ online }: { online: OnlineSave }) {
                 {status.lastUploadAtMs === null ? 'Not uploaded from this device yet.' : `Last upload from this device at ${clockText(status.lastUploadAtMs)}.`} Uploads
                 by itself every 20 minutes and when you leave the app.
               </Text>
-              {status.autoPaused !== null ? (
+              {paused !== null ? (
                 <View testID="online-paused">
-                  <Text tone="bad">{status.autoPaused}</Text>
+                  <Text tone="bad">{paused}</Text>
                 </View>
               ) : null}
               <View style={{ flexDirection: 'row', gap: 8 }}>

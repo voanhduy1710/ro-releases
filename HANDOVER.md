@@ -12,7 +12,7 @@ Real RO sprites come from the owner's own RO client. They are extracted locally 
 
 - **Branch to work from: `main`.** On 2026-11-30 (owner: "merge all to main") `main` was fast-forwarded to `s5-fixes-merge`, which holds stages 1–7 combined and every fix round; the two are the same commit.
 - **Stages built** (as written in the design doc): 1 foundations, 2 rules core, 3 first playable APK, 4 roster and parties, 5 all jobs, 6 systems, 7 exe and online save.
-  - Online save works against a fake server only. The owner has not created the Supabase project yet, and v0.2.0 ships with online save off.
+  - Online save is live since 2026-12-01 (`docs/online-save.md`), in the owner's Supabase project that another site shares: work on it with the fake server and `online/http-stand-in.ts`, never against the live one. Every request counts against the shared free plan: the app asks for the revision alone where that is enough.
 - **Last checks:**
   - typecheck clean;
   - about 3,030 tests pass;
@@ -41,7 +41,7 @@ Real RO sprites come from the owner's own RO client. They are extracted locally 
 | `apps/mobile` | Expo SDK 58 / React Native 0.88 app (also runs on the web for checks). |
 | `apps/desktop` | Electron exe (electron-builder 26). |
 | `tools/release` | Android and desktop builds, `release.mjs`. |
-| `supabase/` | Online-save migration (not applied yet). |
+| `supabase/` | Online-save migrations and how to undo the last one. `docs/online-save.md` says what is live and how a migration is applied. |
 
 ## Commands
 

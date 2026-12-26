@@ -13,6 +13,8 @@ export interface TabBarItem {
   badge?: number
   /** Colour of the badge: red by default, amber for "waiting" counts. */
   badgeTone?: 'bad' | 'warn' | 'info'
+  /** Something is wrong behind this tab: a "!" on the icon, and these words for a screen reader. */
+  alert?: string | null
 }
 
 interface Props {
@@ -42,7 +44,7 @@ function NavItem({ item, active, onSelect }: { item: TabBarItem; active: boolean
   return (
     <Pressable
       accessibilityRole="tab"
-      accessibilityLabel={badged ? `${item.label}, ${item.badge} new` : item.label}
+      accessibilityLabel={item.alert ? `${item.label}, ${item.alert}` : badged ? `${item.label}, ${item.badge} new` : item.label}
       accessibilityState={{ selected: active }}
       aria-selected={active}
       onPress={() => onSelect(item.key)}
@@ -51,7 +53,9 @@ function NavItem({ item, active, onSelect }: { item: TabBarItem; active: boolean
       {active ? <View style={styles.marker} /> : null}
       <View>
         <ArtImage name={`menu_bt_${item.icon}${active ? '_press' : ''}`} />
-        {badged ? <View pointerEvents="none" style={styles.badge}><Badge count={item.badge} tone={item.badgeTone} /></View> : null}
+        {item.alert || badged ? (
+          <View pointerEvents="none" style={styles.badge}>{item.alert ? <Badge label="!" /> : <Badge count={item.badge} tone={item.badgeTone} />}</View>
+        ) : null}
       </View>
       <Text kind="small" style={{ color: colors.tabBar.text, fontWeight: active ? '700' : '400' }} numberOfLines={1}>
         {item.label}

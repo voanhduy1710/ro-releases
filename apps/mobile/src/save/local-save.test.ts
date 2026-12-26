@@ -287,10 +287,52 @@ describe('saving', () => {
     expect(await run.save.saveNow()).toMatchObject({ kind: 'failed' })
     // Honest: trying again a minute later will not help this game.
     expect(run.status.getState().lastProblem).toBe(
-      'The game has a problem that stops it from being saved, so it was not written. Your last good save on this device is kept as it was; progress since then may be lost.'
+      'The game has a problem that stops it from being saved, so it was not written. Your last good save on this device is kept as it was; progress since then may be lost. Choose "Export" to keep a copy of that save, then close the game and open it again.'
     )
     expect(run.log.at(-1)).toMatch(/^save failed: the save would not load again, so nothing was written: .*rngState/)
     expect(run.fake.files).toEqual(filesBefore)
+  })
+})
+
+describe('export while the game cannot be saved', () => {
+  it('the device refuses to write: the running game is exported, and it loads on a fresh install', async () => {
+    const run = await playing()
+    expect(await run.save.saveNow()).toMatchObject({ kind: 'saved' })
+    run.store.getState().skip(5_000)
+    run.fake.setFaults((call) => (call.kind === 'read' ? null : 'refuse'))
+    const filesBefore = new Map(run.fake.files)
+    const exported = await run.save.exportSave()
+    expect(exported).toEqual({ ok: true, text: serializeSave(run.state()), note: 'The game could not be saved on this device. This text is your game as it is now.' })
+    expect(run.fake.files).toEqual(filesBefore)
+    const other = app()
+    await other.save.loadOnStart()
+    expect(await other.save.importSaveText((exported as { text: string }).text)).toEqual({ ok: true })
+    expect(other.state()).toEqual(run.state())
+  })
+
+  it('the game would not load again: the last good save is exported, and said to be that', async () => {
+    const run = await playing()
+    expect(await run.save.saveNow()).toMatchObject({ kind: 'saved' })
+    const good = serializeSave(run.state())
+    run.store.getState().replaceState({ ...run.state(), rngState: Number.NaN })
+    const exported = await run.save.exportSave()
+    expect(exported).toMatchObject({ ok: true, text: good, note: expect.stringMatching(/would not load again\. This text is your last good save, from today \d\d:\d\d\.$/) })
+  })
+
+  it('the game would not load again and the device holds no good save: says why there is nothing', async () => {
+    const run = await playing()
+    run.store.getState().replaceState({ ...run.state(), rngState: Number.NaN })
+    expect(await run.save.exportSave()).toEqual({ ok: false, message: expect.stringContaining('there is no good save on this device') })
+  })
+
+  it('a write that stopped half-way: the newest good file is found, whichever holds it', async () => {
+    const run = await playing()
+    expect(await run.save.saveNow()).toMatchObject({ kind: 'saved' })
+    const good = serializeSave(run.state())
+    run.fake.files.set('previous', run.fake.files.get('current')!)
+    run.fake.files.set('current', run.fake.files.get('current')!.slice(0, 100))
+    run.store.getState().replaceState({ ...run.state(), rngState: Number.NaN })
+    expect(await run.save.exportSave()).toMatchObject({ ok: true, text: good })
   })
 })
 

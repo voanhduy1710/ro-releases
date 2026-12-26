@@ -1,4 +1,6 @@
-import { createNewGame, type GameState } from '@ro-idle/game-core'
+import { createNewGame, parseSave, serializeSave, type GameState } from '@ro-idle/game-core'
+import { getGameData } from '../data/game-data.ts'
+import { whenText } from './when-text.ts'
 import type { StoreApi } from 'zustand/vanilla'
 import { elapsedSince } from '../store/elapsed.ts'
 import { createSaver, type SaveResult } from './autosave.ts'
@@ -43,8 +45,11 @@ export interface LocalSave {
   loadOnStart(): Promise<{ state: GameState; gapMs: number } | null>
   /** The "Save now" button: writes even when nothing changed. */
   saveNow(): Promise<SaveResult>
-  /** Saves, and gives the save text exactly as the file now holds it. */
-  exportSave(): Promise<{ ok: true; text: string } | { ok: false; message: string }>
+  /**
+   * Saves, and gives the save text exactly as the file now holds it. When the game cannot be saved, the text is the
+   * running game; when that would not load again either, it is the last good save on the device. `note` says which.
+   */
+  exportSave(): Promise<{ ok: true; text: string; note?: string } | { ok: false; message: string }>
   /** Replaces the game with the one in `text`, if the text is a whole, valid save. Otherwise nothing changes. */
   importSaveText(text: string): Promise<Done>
   /** Brings back the game the last import replaced (and keeps the imported one in its place, to undo again). */
@@ -107,13 +112,23 @@ export function createLocalSave(deps: LocalSaveDeps): LocalSave {
       if (result.kind === 'failed') {
         status.setState({
           lastProblem: result.message.startsWith(UNLOADABLE_SAVE)
-            ? 'The game has a problem that stops it from being saved, so it was not written. Your last good save on this device is kept as it was; progress since then may be lost.'
-            : 'The game could not be saved. It will be tried again in a minute.'
+            ? 'The game has a problem that stops it from being saved, so it was not written. Your last good save on this device is kept as it was; progress since then may be lost. Choose "Export" to keep a copy of that save, then close the game and open it again.'
+            : 'The game could not be saved. It is tried again every minute. Until it works, choose "Export" to keep the game as a text.'
         })
         deps.log(`save failed: ${result.message}`)
       }
     }
   })
+
+  /** The running game as a save text, or null when it would not load again. */
+  function runningGameText(): string | null {
+    try {
+      const text = serializeSave(game.getState())
+      return 'state' in parseSave(text, undefined, getGameData()) ? text : null
+    } catch {
+      return null
+    }
+  }
 
   /**
    * Saves `state` over the game on the device, then swaps it in; the game it replaces is kept. An imported game
@@ -204,7 +219,13 @@ export function createLocalSave(deps: LocalSaveDeps): LocalSave {
     async exportSave() {
       const result = await saver.saveNow({ force: true })
       if (result.kind === 'saved') return { ok: true, text: result.text }
-      return { ok: false, message: result.kind === 'notNow' ? result.why : 'The game could not be saved, so there is nothing to export yet.' }
+      if (result.kind !== 'failed') return { ok: false, message: result.kind === 'notNow' ? result.why : 'The game could not be saved, so there is nothing to export yet.' }
+      // Only what an import would take is handed out. Nothing is written here.
+      const running = runningGameText()
+      if (running !== null) return { ok: true, text: running, note: 'The game could not be saved on this device. This text is your game as it is now.' }
+      const kept = await file.newestGood()
+      if (kept === null) return { ok: false, message: 'The running game has a problem and would not load again, and there is no good save on this device. So there is nothing to export.' }
+      return { ok: true, text: kept.save, note: `The running game has a problem and would not load again. This text is your last good save, from ${whenText(kept.savedAtWallMs, deps.nowMs())}.` }
     },
 
     async importSaveText(text) {

@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
 import { offerText, overwriteText } from '../../online/online-messages.ts'
 import type { OnlineSave } from '../../online/online-save.ts'
 import type { OnlineMeta } from '../../online/sync-decision.ts'
+import { useFreeMoment } from '../../ui/free-moment.ts'
 import { Popup } from '../../ui/Popup.tsx'
 import { Text } from '../../ui/Text.tsx'
 
@@ -33,13 +34,19 @@ export function ConflictDialog({ remote, nowMs, onReplace, onCancel }: ConflictP
 }
 
 /**
- * The offer at the start of the app (and after signing in) when the online save is not the one this device
- * descends from. "Keep this device's" does not upload by itself: the next "Save online" asks before replacing.
+ * The offer when the online save is not the one this device descends from: at the start of the app, after signing in,
+ * when the app comes back to the front, and when an automatic upload was refused for it. It waits while another window
+ * is open. "Keep this device's" does not upload by itself: the next "Save online" asks before replacing.
  */
 export function OnlineOfferDialog({ online }: { online: OnlineSave }) {
   const offer = useStore(online.status, (status) => status.offer)
   const [problem, setProblem] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const open = useFreeMoment(offer !== null)
+  useEffect(() => {
+    if (open) online.offerOpened()
+    else setProblem(null)
+  }, [open, online])
   const load = async (): Promise<void> => {
     setBusy(true)
     const result = await online.downloadNow()
@@ -52,7 +59,7 @@ export function OnlineOfferDialog({ online }: { online: OnlineSave }) {
   }
   return (
     <Popup
-      visible={offer !== null}
+      visible={open}
       variant="b"
       title="Online save"
       onRequestClose={keep}

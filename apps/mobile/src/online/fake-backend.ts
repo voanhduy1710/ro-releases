@@ -1,3 +1,4 @@
+import type { OnlineMeta } from './sync-decision.ts'
 import type { GetSaveResult, OnlineBackend, OnlineError, OnlineResult, RemoteSave, ServerRates, SessionInfo, SignUpResult, UploadParams } from './backend.ts'
 
 /**
@@ -11,6 +12,9 @@ import type { GetSaveResult, OnlineBackend, OnlineError, OnlineResult, RemoteSav
  *   it waited).
  * - `paused`: every request fails with `paused` while true (the free project went to sleep).
  * - `expireSessions()`: every signed-in client is signed out by the server (the next call says `expired`).
+ * - Each sign-in is a session of its own. A client's `signOut` ends that one, as the app asks the real server to;
+ *   `signOutEverywhere(email)` ends all of the account, as the app up to 0.3.0 does when it signs out. (The real server
+ *   lets an ended session work until its access token runs out, up to an hour: `http-stand-in.ts`.)
  * - `put(email, row)`: sets the online save directly, as another device or an older/newer app would have.
  * - `rates`: the `ragnarok_game_settings` row (null: missing); `setRates` changes it as the owner's dashboard edit would
  *   (a new `updated_at` from the server clock).
@@ -38,6 +42,7 @@ export interface FakeOnlineServer {
   dropNextResponse(kind?: OnlineError['kind']): void
   hangNextResponse(): void
   expireSessions(): void
+  signOutEverywhere(email: string): void
   put(email: string, row: { save: string; saveVersion: number; revision: number; updatedAtMs: number; device?: string }): void
   /** A device's view of the server: its own session. `signedInAs` starts it signed in. */
   client(options?: { signedInAs?: string }): OnlineBackend
@@ -46,7 +51,8 @@ export interface FakeOnlineServer {
 export function createFakeOnlineServer(options: { accounts?: Record<string, string>; nowMs?: number } = {}): FakeOnlineServer {
   let failure: OnlineError['kind'] | 'drop' | 'hang' | null = null
   let dropAs: OnlineError['kind'] = 'offline'
-  let sessionEpoch = 0
+  const sessions = new Map<number, string>()
+  let lastSession = 0
   // One revision counter for every row, like the database's `ragnarok_saves_revision_seq`: a revision is never reused.
   let lastRevision = 0
   const userIdOf = (email: string): string => `user-${email}`
@@ -76,7 +82,10 @@ export function createFakeOnlineServer(options: { accounts?: Record<string, stri
       failure = 'hang'
     },
     expireSessions() {
-      sessionEpoch += 1
+      sessions.clear()
+    },
+    signOutEverywhere(email) {
+      for (const [id, owner] of [...sessions]) if (owner === email) sessions.delete(id)
     },
     put(email, row) {
       lastRevision = Math.max(lastRevision, row.revision)
@@ -94,8 +103,11 @@ export function createFakeOnlineServer(options: { accounts?: Record<string, stri
       })
     },
     client(clientOptions = {}) {
-      let session: { email: string; epoch: number } | null =
-        clientOptions.signedInAs === undefined ? null : { email: clientOptions.signedInAs, epoch: sessionEpoch }
+      const begin = (email: string): { email: string; id: number } => {
+        sessions.set(++lastSession, email)
+        return { email, id: lastSession }
+      }
+      let session = clientOptions.signedInAs === undefined ? null : begin(clientOptions.signedInAs)
 
       /** Runs one request through the knobs. `work` is the server's side; it runs unless the request fails first. */
       async function call<T>(name: string, needsSession: boolean, work: (email: string | null) => OnlineResult<T>): Promise<OnlineResult<T>> {
@@ -104,7 +116,7 @@ export function createFakeOnlineServer(options: { accounts?: Record<string, stri
         failure = null
         if (server.paused) return { ok: false, error: { kind: 'paused', message: 'HTTP 540' } }
         if (failing !== null && failing !== 'drop' && failing !== 'hang') return { ok: false, error: { kind: failing, message: `fake ${failing}` } }
-        if (needsSession && (session === null || session.epoch !== sessionEpoch)) {
+        if (needsSession && (session === null || !sessions.has(session.id))) {
           session = null
           return { ok: false, error: { kind: 'expired', message: 'JWT expired' } }
         }
@@ -118,7 +130,7 @@ export function createFakeOnlineServer(options: { accounts?: Record<string, stri
         signIn: (email, password) =>
           call<SessionInfo>('signIn', false, () => {
             if (server.accounts.get(email) !== password) return { ok: false, error: { kind: 'wrongLogin', message: 'Invalid login credentials' } }
-            session = { email, epoch: sessionEpoch }
+            session = begin(email)
             return { ok: true, value: { email, userId: userIdOf(email) } }
           }),
         signUp: (email, password) =>
@@ -130,15 +142,16 @@ export function createFakeOnlineServer(options: { accounts?: Record<string, stri
             if (server.accounts.has(email)) return refused('An account with this email already exists. Sign in instead.')
             server.accounts.set(email, password)
             if (server.signUps === 'confirmEmail') return { ok: true, value: { kind: 'confirmEmail' } }
-            session = { email, epoch: sessionEpoch }
+            session = begin(email)
             return { ok: true, value: { kind: 'signedIn', session: { email, userId: userIdOf(email) } } }
           }),
         getRates: () => call<ServerRates | null>('getRates', false, () => ({ ok: true, value: server.rates === null ? null : { ...server.rates } })),
         async signOut() {
+          if (session !== null) sessions.delete(session.id)
           session = null
         },
         async session() {
-          return session === null || session.epoch !== sessionEpoch ? null : { email: session.email, userId: userIdOf(session.email) }
+          return session === null || !sessions.has(session.id) ? null : { email: session.email, userId: userIdOf(session.email) }
         },
         getSave: () =>
           call<GetSaveResult>('getSave', true, (email) => {
@@ -146,6 +159,8 @@ export function createFakeOnlineServer(options: { accounts?: Record<string, stri
             const serverNow = new Date(server.nowMs).toISOString()
             return { ok: true, value: row === undefined ? { row: null, serverNow: null } : { row: structuredClone(row), serverNow } }
           }),
+        getRevision: () => call<number | null>('getRevision', true, (email) => ({ ok: true, value: server.rows.get(email!)?.meta.revision ?? null })),
+        getMeta: () => call<OnlineMeta | null>('getMeta', true, (email) => ({ ok: true, value: structuredClone(server.rows.get(email!)?.meta ?? null) })),
         uploadSave: (params: UploadParams, expected) =>
           call<{ revision: number }>('uploadSave', true, (email) => {
             if (new TextEncoder().encode(params.save).length > server.maxSaveBytes) return { ok: false, error: { kind: 'save_too_large', message: 'save_too_large' } }
