@@ -1,6 +1,7 @@
 # Cards and gear whose effects are not in the game yet: the plan
 
-Written 2026-12-26 on branch `after-030-cards`. A plan only: no code of it exists. The first page is for a player.
+Written 2026-12-26 on branch `after-030-cards`, corrected the same day after its review (the counts were made again after
+the repairs). A plan only: no code of it exists. The first page is for a player.
 
 ## In plain words
 
@@ -11,8 +12,8 @@ cannot be taken out again.
 From the next version the game tells you: in the item window, in the shop, in the list of gear to wear, and before you
 put a card in for good. It says either that nothing of the card works yet, or which part is missing.
 
-How many are there? Of the 436 cards you can find, 237 work in full, 77 work in part, and 122 do nothing yet. Of the
-723 weapons, armour and accessories you can find, 108 lack a part and 36 have no working special effect. Their attack
+How many are there? Of the 436 cards you can find, 242 work in full, 72 work in part, and 122 do nothing yet. Of the
+723 weapons, armour and accessories you can find, 109 lack a part and 36 have no working special effect. Their attack
 and defence always count.
 
 We would like to bring the missing effects in five steps:
@@ -31,7 +32,8 @@ A few effects will probably never come, because they have no meaning here: walki
 monsters, breaking the armour of monsters. The game will go on saying so on those cards.
 
 Some missing parts are drawbacks. Ghostring should slow your recovery, for example, and today it does not. When its step
-comes, such a card gets a little weaker, as in the original game.
+comes, such a card gets a little weaker, as in the original game. A few cards stop the recovery of their wearer
+completely. We suggest that only the wearer pays for that, and that the rest of the party never waits longer than today.
 
 You do not need to do anything. A card you already own or wear starts to work by itself when its step is out.
 
@@ -45,13 +47,19 @@ the table (section 6).
 
 | | All | To be had | works in full | a part missing | nothing works | no effect at all |
 |---|---|---|---|---|---|---|
-| Cards | 520 | 436 | 237 | 77 | 122 | 0 |
-| Weapons | 696 | 382 | 124 | 82 | 31 | 145 |
+| Cards | 520 | 436 | 242 | 72 | 122 | 0 |
+| Weapons | 696 | 382 | 123 | 83 | 31 | 145 |
 | Armour, accessories | 1,134 | 341 | 174 | 26 | 5 | 136 |
 | Ammunition | 78 | 34 | 13 | 4 | 6 | 11 |
 
-The review of 25 December counted 82 dead cards. The number here is higher, because skills lent by a card, better healing
-from groups of items, and what happens when a card is taken off count as well.
+The review of 25 December counted 82 dead cards. The number here is higher, because skills lent by a card and better
+healing from groups of items count as well. What an item takes from its wearer when it comes off is not counted
+(section 5).
+
+Two faults that the review found were repaired before this count. Resistance against petrifying was never read, because
+the gear says `Stone` and the rules asked for `StoneWait`; nine items to be had needed it, Medusa Card first of all. A
+test now lets a monster cause every status that gear resists. And Veteran Axe counted as complete, although seven of its
+eight effects need smithing skills that are not in this version; a condition that nobody can meet now counts as missing.
 
 The engine has one list of effect kinds (`equipment/bonus-homes.ts`, 130 kinds). The 42 that no rule reads are marked
 `unread` there. Building one means: remove the mark, read it in a rule. The note in the app then disappears by itself.
@@ -66,24 +74,35 @@ widely.
 
 | Effect | Cards | Gear | Well known | What rAthena does | What our engine needs | Size |
 |---|---|---|---|---|---|---|
-| HP recovery % | 13 (14) | 7 (12) | Zombie, Ghostring (−25 %), Muka | Scales natural recovery, `status.cpp:5278` | We have recovery only while sitting: scale the share in `rules/rest.ts` `regenBasisPoints`, never below 0 | S |
-| SP recovery % | 8 (9) | 6 (17) | Sohee, Eggyra, Incubus (−20 %) | `status.cpp:5290` | The same place | S |
+| HP recovery % | 13 (14) | 7 (12) | Zombie, Ghostring (−25 %), Muka; −100 %: Sky Deleter, Samurai Spector, Berserk Guitar | Scales natural recovery, `status.cpp:5278` | We have recovery only while sitting: scale the share in `rules/rest.ts` `regenBasisPoints`, never below 0. Three places read that share and must change together, see "Recovery that stops" below | M |
+| SP recovery % | 8 (9) | 6 (17) | Sohee, Eggyra, Incubus (−20 %), Earth Deleter (−100 %) | `status.cpp:5290` | The same places | S after it |
 | HP / SP per kill | 13 (13) | 5 (11) | Sky Deleter, Gig, Caterpillar | Melee weapon kills only, `skill.cpp:1759-1764` | A hook where the killing blow is known (`fight/damage.ts` `hurt`) | S |
 | ... per ranged or magic kill | 0 | 0 (2) | none | `skill.cpp:1765-1773` | Comes with the hook | S |
-| HP / SP per hit | 2 (4) | 3 (11) | Zipper Bear, The Paper (both −1 SP) | `battle_drain`, `battle.cpp:6983` | `passiveAttackLanded` is the place; it runs for normal blows and skills, so the trigger is checked | S |
-| Drain | 2 (3) | 1 (6) | Hunter Fly, Dracula | The same function, a chance and a share of the damage | The same hook | S |
+| HP / SP per hit | 2 (4) | 3 (11) | Zipper Bear, The Paper (both −1 SP) | `battle_drain`, `battle.cpp:6983` | `passiveAttackLanded` is the place; it runs for normal blows and skills, so the trigger is checked. It skips a target that has just died (`skills/passives.ts:58`), and the original does not: without a change the killing blow gives nothing | S |
+| Drain | 2 (3) | 1 (6) | Hunter Fly, Dracula | The same function, a chance and a share of the damage | The same hook, with the killing blow too: parties that kill with one blow would otherwise get nothing | S |
 | Healing power % | 1 (1) | 6 (13) | White Lady, Healing Staff | `pc.cpp:9607`; for Heal, Sanctuary, Potion Pitcher, not Slim Pitcher or Apple (`conf/battle/skill.conf:301`) | One factor in the heal formula | S |
 | Healing received % | 0 | 0 (2) | none | `pc.cpp:9639` | The same place | S |
 | Better healing from a group of items | 5 (5) | 1 (1) | Galapago (juice), Dumpling Child | `pc.cpp:10710` | `items/consumables.ts` knows single items; add the group | S |
 | More exp from a race | 10 (10) | 1 (14) | Skeleton General, Gajomart, Mini Demon | `pc.cpp:8373`: after the share, for the wearer only | `party/pay-kill.ts`, on the member's own share | S |
 | Lent skill, active | 11 (13) | 7 (45) | Vitata (Heal), Smokie (Hiding), Poporing, Marine Sphere, Horong, Obeaune | `pc_skill` temporary, `pc.cpp:5466` | The rules already accept a lent skill (`skills/pipeline.ts` `knownLevel`). Only the rule editor offers learned skills alone (`skillChoices`). To decide in the build: what a rule does when the gear is off (it waits) | S |
-| Full HP and SP when raised | 1 (1) | 0 | Osiris | `status.cpp:1725` | `fight/revive.ts` | S |
+| Full HP and SP when raised | 1 (1) | 0 | Osiris | After a fall `status.cpp:4384`, by Resurrection `skills/acolyte/resurrection.cpp:53` (`status.cpp:1725` is Kaizel only) | `fight/revive.ts` | S |
+
+**Recovery that stops.** With −100 % the share of a pool is 0. Three places use the share, and they do not agree today:
+- The watched rest (`engine/party-step.ts:361`) does not wait for a pool with share 0.
+- The rest that is finished when a party goes off the screen (`background/apply.ts:410`) does wait. It then counts up to
+  100,000 ticks, and the party earns nothing for almost 28 game hours. **This can happen today without any card**, also
+  in 0.3.0: tried with a Champion under Fury who was resting with little SP when the game went away. After 8 hours the
+  party had earned nothing. The repair is the condition of the watched rest; it should not wait for release 1.
+- The "sit" rules: a wearer whose HP never come back would sit the party down after every fight, for nothing (read in the code, not tried). A rule that
+  sits for HP or SP must not start a rest for a pool with share 0.
+
+How long the others wait is question 6.
 
 ### Group B: statuses
 
 | Effect | Cards | Gear | Ammo | Well known | What rAthena does | What our engine needs | Size |
 |---|---|---|---|---|---|---|---|
-| Status on attack | 14 (15) | 37 (70) | 10 (11) | Savage Babe, Marina, Metaller, Familiar, Stormy Knight | `skill.cpp:1271-1301`: each blow that lands, by weapon, magic, melee or ranged | `applyStatus` with its resistance and boss rules exists, and so do all ten statuses. New: the trigger check on a landed blow | M |
+| Status on attack | 14 (15) | 37 (70) | 10 (11) | Savage Babe, Marina, Metaller, Familiar, Stormy Knight | `skill.cpp:1271-1301`: each blow that lands, by weapon, magic, melee or ranged | `applyStatus` with its resistance and boss rules exists, and so do all ten statuses. New: the trigger check on a landed blow. The gear's `Stone` has to start `StoneWait`, the turning to stone (`Eff_Stone` is SC_STONEWAIT) | M |
 | Status when hit | 23 (23) | 1 (3) | 0 | Nightmare Terror, Dark Frame, Chimera, Hatii | `skill.cpp:1708` | The same check, seen from the one who is hit | S |
 | Status with a skill | 0 | 4 (7) | 0 | Krierg | `skill.cpp:1312` | The same check with the skill's number | S |
 | Coma by race or class | 0 (1) | 0 (7) | 0 | Lord of The Dead | `battle.cpp:6930` | Nothing to be had has it: only if an item brings it | S |
@@ -117,7 +136,7 @@ such a spell keep their note.
 | Reflect magic | 3 (3) | 1 (1) | Maya, Cat o' Nine Tails, Frus | `skill.cpp:2291` | A turn in the magic pipeline | M |
 | A short boost | 5 (5) | 12 (35) | Vanberk, Isilla, Atroce, Angelic Ring | `skill.cpp:1868` and `1903` | A boost with an end time on the fighter. The one thing here that may need a new save version (section 4) | M |
 | Push back with a skill | 2 (2) | 4 (5) | Bongun, Great Axe | `battle.cpp:2751` | `knockBack` exists and means a delay here | S |
-| Not pushed back | 1 (1) | 1 (3) | RSX-0806 | `skill.cpp:2215` | One check in `knockBack` | S |
+| Not pushed back | 1 (1) | 1 (3) | RSX-0806 | `unit.cpp:1398`, used by `skill_blown` (`skill.cpp:2246`) | One check in `knockBack` | S |
 | HP or SP over time | 1 (1) | 0 (6) | General Egnigem Cenia | `pc_regen`, `pc.cpp:12945` | A timer beside the statuses | M |
 | HP or SP lost over time | 1 (1) | 3 (7) | Samurai Spector, Cursed Star | `pc_bleeding`, `pc.cpp:12915`; never kills | the same timer | S after it |
 | Lent passive skill | 2 (2) | 1 (9) | Sidewinder (Double Attack), Pirate Skeleton (Discount) | `pc.cpp:5466` | Passives read the learned list in many places; one helper for all of them. Discount must count for one buyer | M |
@@ -129,15 +148,15 @@ such a spell keep their note.
 "Come alive" = cards to be had that do nothing today and then do something. "Complete" adds up over the releases. The
 numbers for step 3 are the most that is possible, as 28 spells are missing.
 
-| Release | Cards touched | Cards that come alive | Cards complete of 199 | Gear touched | Gear complete of 144 | Work |
+| Release | Cards touched | Cards that come alive | Cards complete of 194 | Gear touched | Gear complete of 145 | Work |
 |---|---|---|---|---|---|---|
-| 1. Group A | 61 | 33 | 45 | 35 | 20 | small: all S, no new save field |
-| 2. Group B | 37 | 25 | 81 | 42 (and 10 ammunition) | 51 (ammunition: all 10) | medium |
-| 3. Group C | 45 | 31 | 124 | 53 | 100 | medium to large |
-| 4. Group D | 34 | 22 | 158 | 7 | 107 | large for what it gives: time away |
-| 5. Group E | 35 | 5 | 192 | 30 | 137 | medium, most of the balance risk |
+| 1. Group A | 61 | 33 | 54 | 35 | 20 | small, only the recovery is medium; one optional save field |
+| 2. Group B | 37 | 25 | 90 | 42 (and 10 ammunition) | 51 (ammunition: all 10) | medium |
+| 3. Group C | 45 | 31 | 133 | 52 | 99 | medium to large |
+| 4. Group D | 34 | 22 | 167 | 7 | 106 | large for what it gives: time away |
+| 5. Group E | 19 | 5 | 186 | 30 | 136 | medium, most of the balance risk |
 
-**The first release** is good on its own: twelve small effects at five places (rest, the landed blow, healing, exp, the
+**The first release** is good on its own: twelve effects, eleven of them small, at five places (rest, the landed blow, healing, exp, the
 rule editor), and it holds some of the most wanted cards for an idle game, because a party that needs fewer rests earns
 more. If it has to be smaller still, take the lent skills, drain, per kill and per hit, and the recovery first.
 
@@ -151,12 +170,14 @@ Everything in A, B, C and E that happens inside a fight or a rest is therefore i
 need care:
 - A party keeps its measured numbers until something about it changes. After an update a party that wears such a card
   would go on being paid by the old numbers, so each release must have them measured once more when the game is opened,
-  for the parties concerned only (as `freeThiefBags` does).
+  for the parties concerned only. The stored numbers carry no mark that says which rules made them, so without one they
+  would be thrown away at every start, or never. One new optional field on a party's stored numbers is needed.
 - Rare events (3 % and below) make a short sample jump more. The existing test "away = watched" gets a party with such
   cards in every release; if it jumps too much, chances are counted instead of rolls, as for Steal.
 - Extra drops (D) need their own rate, as described above.
 
-**Saves.** A, B and C store nothing new: the version stays 5. D adds an optional rate that 0.3.x skips, as it skips the
+**Saves.** A brings the optional field that says which rules made the stored numbers; B and C use it and store nothing
+more. An optional field is allowed in version 5, so the version stays 5. D adds an optional rate that 0.3.x skips, as it skips the
 rate for stolen items. E: a short boost has to survive saving in the middle of a fight; whether 0.3.x opens such a save
 must be tried with the save guard, and if not, the save version goes up. That is one more reason to keep E last.
 
@@ -180,7 +201,7 @@ slower. Automatic spells cost most, because each one is a skill use with an area
 | Not flinching when hit (Eddga) | There is no flinching; blows do not stop an attack | **Do not build** |
 | Breaking monsters' weapons and armour (Atlas Weapon, Doom Slayer, Jitte) | Off for monsters in the original's settings too (`conf/battle/battle.conf:201`, `skill.cpp:1436-1449`) | **Do not build**: they would do nothing there either |
 | Burning monsters' SP | Monsters use no SP | **Do not build** |
-| Losing HP or SP when a card's gear is taken off (16 cards: Gig, Pitman, Caterpillar and others) | A trick against changing gear in a fight | **Do not build**, and leave it out of the note |
+| Losing HP or SP when a card's gear is taken off (16 cards: Gig, Pitman, Caterpillar and others; Cursed Star) | A trick against changing gear in a fight | **Do not build.** The note and the counts leave it out already |
 | No natural recovery, coma, drops by race | No item to be had has them | Leave the mark; nothing to do |
 | Teleport and Sense from cards (Creamy, Beholder, Stapo) | The skills are not in the game | Leave the note |
 
@@ -192,7 +213,9 @@ in this game" instead of "not in this version". That is part of release 1.
 - **Sets.** 46 of the 98 sets of gear have a part that is not used, and the app says nothing about sets. Their effects
   come with the same releases, because they pass through the same list.
 - **Pets.** The bonus of 5 pets (Rocker, Marionette, Succubus, Evil Nymph, Loli Ruri) has such a part. The same applies.
-- **Samurai Spector Card** has one effect the import could not translate.
+- **Samurai Spector Card:** its take-off script (it costs 999 HP) is the one part the import could not translate. It falls
+  under "do not build", so the note leaves it out.
+- **Veteran Axe** gives +10 attack for each of seven smithing skills. It stays incomplete until those skills exist.
 - Nothing in this plan has been measured by a build of it. The sizes of the work are estimates from reading the code.
 
 ## 7. Questions for the owner
@@ -207,3 +230,8 @@ in this game" instead of "not in this version". That is part of release 1.
    Recommended: yes. Otherwise a card is worth less when the game is closed.
 5. **The kinds that have no use here (walking speed, seeing hidden and so on): only a clear note, or a replacement
    effect of our own?** Recommended: only the note. An own effect would no longer be the card of the original.
+6. **What does a card with −25 % or −100 % recovery do to the rest of a party?** The design (6.3) promises a full rest in
+   at most 35 seconds. A wearer of Ghostring would need 44 seconds, and one with −100 % would never be full.
+   Recommended: only the wearer pays. The party gets up as soon as everybody else is full, after 35 seconds at the latest,
+   and does not wait for the wearer. A wearer whose HP or SP never come back does not make the party sit down for them,
+   and lives on potions and healing. Watched and away alike.
