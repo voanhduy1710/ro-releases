@@ -70,6 +70,23 @@ describe('the app looks at the online save again when it comes back', () => {
     expect(phone.status().offer?.remote.revision).toBe(5)
   })
 
+  it('the player replaces the other save and the answer is lost: once that upload is recognised, automatic upload goes on', async () => {
+    const { server, phone, exe } = await inStep()
+    exe.play(7_000)
+    await exe.online.uploadNow()
+    phone.play()
+    await phone.online.autoUpload()
+    expect(phone.status()).toMatchObject({ autoPaused: expect.any(String) as string, offer: { remote: { revision: 4 } }, stop: { kind: 'otherDevice' } })
+    server.dropNextResponse()
+    expect(await phone.online.uploadNow({ overwriteRevision: 4 })).toMatchObject({ kind: 'failed' })
+    expect(revision(server)).toBe(5)
+    await phone.online.lookAgain()
+    expect(phone.status()).toMatchObject({ conflict: null, offer: null, stop: null, autoPaused: null })
+    phone.play()
+    await phone.online.autoUpload()
+    expect(revision(server)).toBe(6)
+  })
+
   it('asked in More already ("Save online" over the other save): no second window for that revision', async () => {
     const { phone, exe } = await inStep()
     exe.play(7_000)

@@ -7,6 +7,14 @@
 - ✅ 3. Online saving stops and nobody is told: signing out on one device does not sign out the others; one clear message, once, and a mark on the More tab until it works again, also after a restart; the tests' stand-in server gets the real rule for signing out. ⚠️ A device that still has 0.3.0 signs out all others when it signs out: only updating it helps
 - ✅ 4. Saving on the device stops: the same mark, one line on the Fight page ("Not saved since 14:05") that leads to Save in More; Export works in that state if it can be done safely. It can: it writes nothing and hands out only what an import would take: the running game, or, when that would not load again, the last good save, and it says which
 - ✅ 5. Tried in the app with a made-up server on this PC (two devices, one account), 320 px and normal width, before and after; requests an hour before and after; changelog, docs/online-save.md, handover; one complete run of typecheck and tests on the last commit (its numbers are in part-d.md); report part-d.md; push the branch only. ⚠️ Only in the web build: not on a phone or in the Windows app, where a real sleep of the PC and a minimised window are covered by unit tests alone. ⚠️ Seen, not repaired: under More the green "Saved online." of the last press stays beside a later message that online saving has stopped; so it was before
+- ✅ 6. The review's finding 1: another device has saved online, the player replaces that save and the answer is lost. The app then recognised its own upload and took away the mark, but automatic online saving stayed paused until a restart. One line and a test
+
+Open points, paused by the owner on 26 December 2026:
+
+- An import while an automatic upload is running (the same before part D): the answer of the upload gives the imported game the online revision, and the next automatic upload replaces the online save without a question; the old one stays in the history. Repair: write the link in `succeeded` only while the fingerprint that was sent is still the unanswered one
+- While the online save is from a newer version of the game, each return to the app downloads the whole save, once a minute at the most. Repair: `lookAtRevision` answers at once when it knows that revision and its version is newer than the app's
+- Fury or Asura Strike together with Spiritual Cadence (the same before part D): the rest while away can last up to 177 s where the watched one lasts 53 s; it always ends. Repair: use `finishBlockedRest` there too while SP is not full
+- The comment in `online/front-look.ts` "One request a minute at the most" holds only after an answer; without network each return asks once. `docs/online-save.md` has it right
 
 ## 2026-12-26 — Repairs after the review of part C (Claude worker, branch after-030-cards)
 

@@ -373,7 +373,7 @@ export function createOnlineSave(deps: OnlineSaveDeps): OnlineSave {
     if (own === null || !pendingList(own.unanswered).includes(fingerprint(row.save))) return false
     deps.log(`an unanswered upload had arrived as revision ${row.meta.revision}`)
     await local.setOnlineLink({ account: own.account, baseRevision: row.meta.revision, unanswered: null })
-    set({ lastUploadAtMs: Date.parse(row.meta.updatedAt), syncedAtMs: Date.parse(row.meta.updatedAt), conflict: null })
+    set({ lastUploadAtMs: Date.parse(row.meta.updatedAt), syncedAtMs: Date.parse(row.meta.updatedAt), conflict: null, offer: null, autoPaused: null })
     working()
     return true
   }
