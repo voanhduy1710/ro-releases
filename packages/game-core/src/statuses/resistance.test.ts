@@ -54,6 +54,11 @@ describe('pre-renewal status_get_sc_def, status.cpp:9660-9972', () => {
     actor.bonuses = {untranslated:[],main:{keyed:{statusResistance:{Stun:5000}}}}
     expect(statusResist(source,actor,'Stun',10000,5000)).toEqual({ratePer10000:2350,durationMs:2200})
   })
+  it('gear against Stone works while the target turns to stone: Eff_Stone is SC_STONEWAIT (script_constants.hpp:950)', () => {
+    const actor = target()
+    actor.bonuses = {untranslated:[],main:{keyed:{statusResistance:{Stone:4000}}}}
+    expect(statusResist(source,actor,'StoneWait',10000,5000)).toEqual({ratePer10000:6000,durationMs:5000})
+  })
   it('DecreaseAgi halves player duration only and uses fixed MDEF rate defense (:9784)', () => {
     expect(statusResist(source,{...target(),mdef:30},'DecreaseAgi',10000,20000)).toEqual({ratePer10000:7000,durationMs:10000})
     expect(statusResist(source,{...target({},'monster'),mdef:30},'DecreaseAgi',10000,20000)).toEqual({ratePer10000:7000,durationMs:20000})

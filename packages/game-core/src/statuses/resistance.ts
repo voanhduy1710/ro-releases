@@ -22,6 +22,12 @@ export type ResistanceOptions = {
 }
 
 /**
+ * The name under which gear resists a status. Gear says Stone and means the turning to stone that comes first:
+ * `Eff_Stone` is SC_STONEWAIT (reference/src/map/script_constants.hpp:950). Every other status has one name.
+ */
+const resistedAs = (name: string): string => (name === 'StoneWait' ? 'Stone' : name)
+
+/**
  * Pre-renewal status_get_sc_def (reference/src/map/status.cpp:9620-9972).
  * Return the adjusted chance/duration without consuming RNG. Database immunity/fail lists are lifecycle rules.
  * Integer divisions truncate at the same steps as C++; item resistance changes chance only in pre-renewal.
@@ -103,7 +109,7 @@ export function statusResist(
     ratePer10000 -= Math.trunc(ratePer10000 * percentDef / 10000)
     ratePer10000 -= fixedDef
     if (target.kind === 'player') {
-      ratePer10000 -= Math.trunc(ratePer10000 * modifierFor(target.bonuses,'statusResistance',name) / 10000)
+      ratePer10000 -= Math.trunc(ratePer10000 * modifierFor(target.bonuses,'statusResistance',resistedAs(name)) / 10000)
     }
     if (ratePer10000 > 0 && ratePer10000 % 10 !== 0) ratePer10000 += 10 - ratePer10000 % 10
   }
