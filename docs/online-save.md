@@ -23,6 +23,14 @@ without network, without a project, or signed out, everything runs on the device
   says which: the game on this device has a problem and would not load again (it is not sent, the online save
   stays), the game is too large, or the server has no room for another player. *Save online* can still be pressed;
   an upload or a load that works ends the pause.
+- **"Online saving has stopped"**: a window that says once why the game is no longer saved online by itself: the server
+  signed this device out, the online save is from a newer version of the game, the game is too large, or the server has
+  no room for another player. (For another device's upload the window with the choice is the message; after a player's own
+  *Save online* the answer stands on the page.) A red "!" on the More tab stays until online saving works again, also
+  after a restart; for a device that is signed out also until **Stay signed out** is pressed. No network and a server
+  that is down are no stop: the next upload tries again by itself.
+- **Signing out** ends the session of this device only. ⚠️ A device that still has version 0.3.0 or older signs out all
+  devices of the account when it signs out; the others notice within an hour, say so, and need a new sign-in.
 - **"The online save was made only a moment ago. Try again in a minute."**: *Save online* within a minute of the last
   upload. Not an error. The app tries once more by itself after the wait; if it is closed before that, the newer
   game is safe on the device and goes up at the next start. Replacing another device's fresh save is never tried again
@@ -236,7 +244,9 @@ Each device also keeps the game a *Load online* replaced, in its local file `bef
     (`/rest/v1/rpc/ragnarok_get_save`, `/rest/v1/rpc/ragnarok_upload_save`). HTTP 540/503 → `paused`; no answer → `offline`;
     400 `invalid_grant`/`invalid_credentials` → `wrongLogin`; 401 / expired JWT that a refresh cannot cure →
     `expired`.
-  - `session-storage.ts` (phone: a private file) / `session-storage.web.ts` (browser and exe: `localStorage`).
+  - `session-storage.ts` (phone: a private file) / `session-storage.web.ts` (browser and exe: `localStorage`): the
+    session and, beside it, `state`: the account this device stays signed in to, and why online saving stopped
+    (`stop-store.ts`, no secret). No session at the start although an account is kept: the server ended it.
     Follow-up: expo-secure-store on the phone when a native rebuild is due.
   - `online-save.ts`: Save online / Load online / automatic upload / the offer, using
     `decideSync` (`sync-decision.ts`). The local save file's envelope carries an `online` link: the account
@@ -261,6 +271,14 @@ Each device also keeps the game a *Load online* replaced, in its local file `bef
   - `auto-upload.ts`: every `tuning.onlineAutosaveIntervalMs` (20 minutes) while the app is in front, when it
     leaves the front, and when the exe quits (through `addQuitFlush`; the shell waits at most 3 s for the whole
     flush, the upload itself at most 2 s). Known to be another device's save (`conflict`), nothing is sent.
+  - **Stops**: `OnlineStatus.stop` in `online-save.ts` holds the cause and whether the player has read it. An upload or a
+    load that works ends each of them; a look at the online save also ends those a look can judge (another device, newer
+    version). `OnlineStopDialog.tsx` says it, `screens/saving-alert.ts` marks the More tab.
+  - **Signing out** posts `/auth/v1/logout?scope=local`; without the scope the sign-in service ends every session of the
+    account. An access token already handed out goes on working until it runs out (an hour).
+  - `http-stand-in.ts`, for tests: the fake server spoken to over HTTP paths, with the sign-in service's rules for sessions
+    (access tokens of an hour, refresh tokens used once, the scopes of signing out), so that `supabase-backend.ts` itself
+    is tested with two devices (`sign-out.test.ts`).
   - `fake-backend.ts`: the in-memory server the tests use. In a development browser build (`pnpm mobile:web`),
     adding `?online=fake` to the address puts it behind More → Online save (owner rates 200 / 150, account
     `owner@example.com` / `secret1`, or make one), so the screens can be checked without a project. Exported

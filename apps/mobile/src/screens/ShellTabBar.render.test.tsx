@@ -8,6 +8,8 @@ const unspent = vi.hoisted(() => ({ value: 0 }))
 vi.mock('../store/use-game.ts', () => ({
   useGame: (selector: (store: unknown) => unknown) => selector({ state: { characters: { c1: { statPoints: unspent.value, skillPoints: 0 } } } })
 }))
+const online = vi.hoisted(() => ({ stop: null as unknown }))
+vi.mock('../online/app-online.ts', () => ({ useOnlineStatus: (selector: (status: unknown) => unknown) => selector(online) }))
 
 import { ShellTabBar } from './ShellTabBar.tsx'
 
@@ -28,5 +30,13 @@ describe('ShellTabBar', () => {
     unspent.value = 0
     render(<ShellTabBar {...props} />)
     expect(screen.getByLabelText('Character')).toBeTruthy()
+  })
+  it('marks the More tab while online saving has stopped, and only then', () => {
+    online.stop = { kind: 'signedOut', told: true }
+    const { rerender } = render(<ShellTabBar {...props} />)
+    expect(screen.getByLabelText('More, online saving has stopped').textContent).toContain('!')
+    online.stop = null
+    rerender(<ShellTabBar {...props} />)
+    expect(screen.getByLabelText('More').textContent).not.toContain('!')
   })
 })

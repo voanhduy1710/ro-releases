@@ -17,7 +17,7 @@ import { readOnlineConfig } from './online-config.ts'
 import { UPLOAD_PAUSE_MS } from './online-messages.ts'
 import { createOnlineSave, createOnlineStatus, type OnlineStatus } from './online-save.ts'
 // No file extension on purpose: the bundler then takes `session-storage.web.ts` for the browser and the exe.
-import { onlineSessionStore } from './session-storage'
+import { onlineMemoryStore, onlineSessionStore } from './session-storage'
 import { rememberingSessionStore } from './session-store.ts'
 import { createRatesSync, type RatesStatus } from './rates-sync.ts'
 import { createSupabaseBackend } from './supabase-backend.ts'
@@ -81,6 +81,7 @@ export const onlineSave = createOnlineSave({
   setTimer: (callback, ms) => setTimeout(callback, ms),
   clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
   status: createOnlineStatus(backend !== null),
+  memory: onlineMemoryStore,
   looked: (result) => frontLook.looked(result),
   log: (line) => console.warn(`[online] ${line}`)
 })

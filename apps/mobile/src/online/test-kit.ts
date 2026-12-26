@@ -6,6 +6,7 @@ import { createLocalSave } from '../save/local-save.ts'
 import { createSaveStatus } from '../save/save-status.ts'
 import { createGameStore } from '../store/game-store.ts'
 import { createFakeOnlineServer, type FakeOnlineServer } from './fake-backend.ts'
+import { createMemorySessionStore, type SessionStore } from './session-store.ts'
 import { createOnlineSave, createOnlineStatus, type LookResult } from './online-save.ts'
 
 /** For tests only: devices of one account and the server they share. */
@@ -20,7 +21,7 @@ export const newCharacter = (name: string): Command => ({ kind: 'createCharacter
  * One device: its own storage, game store, local save and online save, signed in to `server`, with a character
  * who has played a little. `appSaveVersion` is the save version the app writes (the real one unless a test says).
  */
-export async function device(server: FakeOnlineServer, name: string, options: { appSaveVersion?: number; signedIn?: boolean; fake?: FakeStorage; looked?: (result: LookResult) => void } = {}) {
+export async function device(server: FakeOnlineServer, name: string, options: { appSaveVersion?: number; signedIn?: boolean; memory?: SessionStore; fake?: FakeStorage; looked?: (result: LookResult) => void } = {}) {
   const fake = options.fake ?? createFakeStorage()
   const store = createGameStore(data, 1)
   const saveStatus = createSaveStatus()
@@ -67,6 +68,7 @@ export async function device(server: FakeOnlineServer, name: string, options: { 
     device: name,
     nowMs: () => wallMs,
     status: createOnlineStatus(true),
+    memory: options.memory ?? createMemorySessionStore(),
     ...(options.looked !== undefined && { looked: options.looked }),
     log: () => {}
   })

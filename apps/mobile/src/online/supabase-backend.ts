@@ -343,8 +343,9 @@ export function createSupabaseBackend(deps: SupabaseBackendDeps): OnlineBackend 
     async signOut() {
       const session = await load()
       await keep(null)
+      // This device's session only (`local`): without a scope the server ends the sessions of all devices.
       // Best effort: the server forgets the refresh token. A failure changes nothing on this device.
-      if (session !== null) await request('/auth/v1/logout', { body: {}, token: session.accessToken })
+      if (session !== null) await request('/auth/v1/logout?scope=local', { body: {}, token: session.accessToken })
     },
 
     async session(): Promise<SessionInfo | null> {

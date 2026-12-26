@@ -7,6 +7,7 @@ import { createGameStore } from '../store/game-store.ts'
 import { createFakeOnlineServer, type FakeOnlineServer } from './fake-backend.ts'
 import { UPDATE_FIRST } from './online-messages.ts'
 import { createOnlineSave, createOnlineStatus, onlineState } from './online-save.ts'
+import { createMemorySessionStore } from './session-store.ts'
 import { ACCOUNT, data, device, EMAIL, newCharacter, serverAt } from './test-kit.ts'
 
 describe('Review Focus 1: the same account open on two devices', () => {
@@ -291,7 +292,8 @@ describe('a build without online save', () => {
       appVersion: '1.0.0',
       device: 'phone',
       nowMs: () => 0,
-      status: createOnlineStatus(false),
+      memory: createMemorySessionStore(),
+    status: createOnlineStatus(false),
       log: () => {}
     })
     await online.init()

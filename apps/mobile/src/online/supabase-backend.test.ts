@@ -172,7 +172,7 @@ describe('Supabase adapter: request shapes', () => {
     await api.signOut()
     expect(store.text).toBeNull()
     expect(await api.session()).toBeNull()
-    expect(calls[0]).toMatchObject({ url: `${URL_}/auth/v1/logout`, headers: { Authorization: 'Bearer access-1' } })
+    expect(calls[0]).toMatchObject({ url: `${URL_}/auth/v1/logout?scope=local`, headers: { Authorization: 'Bearer access-1' } })
   })
 
   it('signing out offline still forgets the session on this device', async () => {

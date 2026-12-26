@@ -45,6 +45,7 @@ export function OnlineOfferDialog({ online }: { online: OnlineSave }) {
   const open = useFreeMoment(offer !== null)
   useEffect(() => {
     if (open) online.offerOpened()
+    else setProblem(null)
   }, [open, online])
   const load = async (): Promise<void> => {
     setBusy(true)
