@@ -20,6 +20,9 @@ const points = (one: { resource: 'hp' | 'sp' }): string => one.resource.toUpperC
 const words = (before: string, names?: string, after?: string): Words => ({ before, ...(names !== undefined && { names }), ...(after !== undefined && { after }) })
 /** Some missing effects are drawbacks, and the note must not make a gain of them. */
 const isLoss = (amount: Amount): boolean => typeof amount === 'number' && amount < 0
+/** Recovery changed by a percentage: at -100 % and below there is none. */
+const recovery = (percent: Amount, resource: 'HP' | 'SP'): Words =>
+  words(typeof percent === 'number' && percent <= -100 ? 'no' : isLoss(percent) ? 'slower' : 'faster', resource, 'recovery')
 /** "on attack" unless the effect asks for magic only, which a sword does not set off. */
 const whenAttacking = (trigger: AttackTrigger | undefined): string => (trigger !== undefined && trigger.magic && !trigger.weapon ? 'on magic' : 'on attack')
 
@@ -30,8 +33,8 @@ const whenAttacking = (trigger: AttackTrigger | undefined): string => (trigger !
 const UNREAD: { [K in UnreadBonusKind]: (effect: OneOf<K>, say: Say) => Words } = {
   moveSpeedPercent: () => words('walking speed'),
   moveSpeedAddPercent: () => words('walking speed'),
-  hpRegenPercent: (one) => words(isLoss(one.percent) ? 'slower' : 'faster', 'HP', 'recovery'),
-  spRegenPercent: (one) => words(isLoss(one.percent) ? 'slower' : 'faster', 'SP', 'recovery'),
+  hpRegenPercent: (one) => recovery(one.percent, 'HP'),
+  spRegenPercent: (one) => recovery(one.percent, 'SP'),
   gainOverTime: (one) => words('gaining', points(one), 'over time'),
   lossOverTime: (one) => words('losing', points(one), 'over time'),
   noRegen: (one) => words('no', points(one), 'recovery'),
@@ -73,12 +76,9 @@ const UNREAD: { [K in UnreadBonusKind]: (effect: OneOf<K>, say: Say) => Words } 
 }
 
 /** The other effects that can be missing. */
-function otherWords(effect: Effect, at: MissingEffect['at'], say: Say): Words {
-  if (at !== 'worn') {
-    const when = at === 'takenOff' ? 'when taken off' : 'when put on'
-    if (effect.kind === 'heal') return words('losing', effect.sp !== 0 ? 'SP' : 'HP', when)
-    return words(`an effect ${when}`)
-  }
+function otherWords({ effect, at, needsSkill }: MissingEffect, say: Say): Words {
+  if (at === 'putOn') return words('an effect when put on')
+  if (needsSkill !== undefined) return words('the bonus for', say.skill(needsSkill))
   switch (effect.kind) {
     case 'grantSkill':
       return words('the skill', say.skill(effect.skillId))
@@ -105,10 +105,11 @@ export function missingParts(item: Item, data: GameData): string[] {
   const say: Say = { skill: (id) => data.skill(id)?.name ?? 'a skill', item: (id) => data.item(id)?.name ?? 'an item' }
   const { missing, untranslated } = gearEffects(item)
   const groups = new Map<string, { words: Words; names: string[] }>()
-  for (const { at, effect } of missing) {
+  for (const one of missing) {
+    const { at, effect } = one
     // Written beside "Demihuman" and "Brute" for other players, and there are none here.
     if ('race' in effect && (effect.race === 'Player' || effect.race === 'Doram')) continue
-    const part = at === 'worn' && isUnread(effect) ? (UNREAD[effect.kind] as (one: Effect, say: Say) => Words)(effect, say) : otherWords(effect, at, say)
+    const part = at === 'worn' && isUnread(effect) ? (UNREAD[effect.kind] as (one: Effect, say: Say) => Words)(effect, say) : otherWords(one, say)
     const key = `${part.before}|${part.after ?? ''}`
     const group = groups.get(key) ?? { words: part, names: [] }
     if (part.names !== undefined && !group.names.includes(part.names)) group.names.push(part.names)

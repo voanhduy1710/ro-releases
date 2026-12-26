@@ -35,6 +35,29 @@ describe('the note on effects that are not in this version', () => {
     expect(of('The Paper Card')).toBe('Not in this version: losing SP per hit.')
   })
 
+  it('says that recovery stops where it does: from -100 % on', () => {
+    const of = (name: string): string | null => text(items.find((item) => item.name === name)!.id)
+    expect(of('Samurai Spector Card')).toBe('Not in this version: no HP recovery; losing HP over time.')
+    expect(of('High Wizard Card')).toBe('Not in this version: no SP recovery.')
+    for (const name of ['Berserk Guitar', 'Spirited Guitar', 'Bloody Roar']) expect(of(name), name).toMatch(/\bno HP(?: or SP)? recovery\b/)
+    for (const item of items) for (const effect of item.effects) {
+      if (effect.kind !== 'hpRegenPercent' && effect.kind !== 'spRegenPercent') continue
+      const stops = typeof effect.percent === 'number' && effect.percent <= -100
+      if (stops) expect(text(item.id), item.name).toMatch(/no (?:HP|SP|HP or SP) recovery|Nothing this card does|special effects do not work/)
+    }
+  })
+
+  it('keeps silent about what a card takes when it comes off', () => {
+    const of = (name: string): string | null => text(items.find((item) => item.name === name)!.id)
+    for (const name of ['Pitman Card', 'Hill Wind Card', 'Laurell Weinder Card', 'Red Ferus Card', 'Death Word Card']) expect(of(name), name).toBeNull()
+  })
+
+  it('names the skills that are not in this version and that an effect would need', () => {
+    expect(text(items.find((item) => item.name === 'Veteran Axe')!.id)).toBe(
+      'Not in this version: the bonus for Smith Dagger, Smith Sword, Smith Two-handed Sword, Smith Knucklebrace, Smith Spear, Smith Axe or Smith Mace.'
+    )
+  })
+
   it('a list names the first parts and counts the rest', () => {
     expect(text(ICE_FALCHION, PARTS_IN_A_LIST)).toBe('Not in this version: Freeze on attack; Freeze on yourself on attack; and 2 more.')
     expect(text(FAMILIAR, PARTS_IN_A_LIST)).toBe(text(FAMILIAR))

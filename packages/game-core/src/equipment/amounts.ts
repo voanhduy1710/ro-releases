@@ -25,7 +25,8 @@ export function evalCondition(condition: Condition, ctx: EffectContext, rng: Rng
   }
 }
 
-function compare(left: number, op: Comparison, right: number): boolean {
+/** Compares two worked-out amounts. */
+export function compare(left: number, op: Comparison, right: number): boolean {
   switch (op) {
     case 'eq': return left === right
     case 'ne': return left !== right

@@ -1,15 +1,16 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { BONUS_SHAPES } from '@ro-idle/game-data'
-import type { BonusKind, Effect, Item } from '@ro-idle/game-data'
+import type { BonusKind, Condition, Effect, Item, Mob } from '@ro-idle/game-data'
 import { describe, expect, it } from 'vitest'
 import type { GameData } from '../data/game-data.ts'
 import { loadTestData } from '../data/test-data.ts'
 import { advance } from '../engine/advance.ts'
-import { addCharacter, debugGame, farmAt, play, yieldToWorker } from '../engine/test-kit.ts'
+import { addCharacter, debugGame, duel, farmAt, play, yieldToWorker } from '../engine/test-kit.ts'
 import { itemHealing } from '../items/consumables.ts'
 import type { GameState, WornSlot } from '../state/types.ts'
 import { BONUS_HOMES } from './bonus-homes.ts'
+import type { BonusHome } from './bonus-homes.ts'
 import { addBonus, emptyBonusSet } from './bonus-set.ts'
 import { effectWorks, gearEffects, isUnreadBonus } from './effect-use.ts'
 
@@ -62,9 +63,9 @@ describe('gearEffects over all items', () => {
       const { state, missing, untranslated } = gearEffects(item)
       const dead = item.effects.filter((effect) => !cached(effect))
       for (const effect of dead) expect(missing.map((one) => one.effect), item.name).toContain(effect)
-      // Effects on a skill that is not in this version (guns, Ninja gear) come on top.
-      for (const { at, effect } of missing) if (at === 'worn' && cached(effect)) expect('skillId' in effect, item.name).toBe(true)
-      expect(untranslated).toBe(!item.fullyTranslated)
+      // Effects on a skill that is not in this version (guns, Ninja gear), or that need its level, come on top.
+      for (const { at, effect, needsSkill } of missing) if (at === 'worn' && cached(effect)) expect('skillId' in effect || needsSkill !== undefined, item.name).toBe(true)
+      if (item.fullyTranslated) expect(untranslated, item.name).toBe(false)
       if (state === 'works' || state === 'plain') expect([dead, missing], item.name).toEqual([[], []])
       else marked++
     }
@@ -81,14 +82,108 @@ describe('gearEffects over all items', () => {
     expect(gearEffects(named('Red_Potion')).state).toBe('plain')
     // Its script only names guardians of the castle sieges, which are not in this game.
     expect(gearEffects(named('Elder_Card'))).toEqual({ state: 'none', missing: [], untranslated: false })
-    // A loss when it is taken off is a part of the item too.
-    expect(gearEffects(named('Pitman_Card'))).toMatchObject({ state: 'part', missing: [{ at: 'takenOff', effect: { kind: 'heal', sp: -50 } }] })
+  })
+
+  it('leaves out what an item takes when it comes off: nothing it is worn for is missing', () => {
+    // So in the data; a gain at that moment would have to be told.
+    for (const item of gear) for (const effect of item.unequipEffects) {
+      if (effect.kind === 'endStatus') continue
+      expect(effect.kind === 'heal' && Number(effect.hp) <= 0 && Number(effect.sp) <= 0, item.name).toBe(true)
+    }
+    expect(gearEffects(named('Pitman_Card'))).toEqual({ state: 'works', missing: [], untranslated: false })
+    // The loss of HP of this card is the only take-off script that was not translated; its other effects all were.
+    const samurai = gearEffects(named('Incant_Samurai_Card'))
+    expect(samurai.untranslated).toBe(false)
+    expect(samurai.missing.map((one) => one.effect.kind)).toEqual(['hpRegenPercent', 'lossOverTime'])
+    expect(gear.filter((item) => !item.fullyTranslated && !gearEffects(item).untranslated).map((item) => item.aegisName)).toEqual(['Incant_Samurai_Card'])
   })
 
   it('counts an effect on a skill that is not in this version as missing', () => {
     const boost = (aegisName: string): Effect => ({ kind: 'skillDamagePercent', skillId: data.skillByName(aegisName)!.id, percent: 10 })
     expect(effectWorks(boost('SM_BASH'))).toBe(true)
     expect(effectWorks(boost('GS_TRACKING'))).toBe(false)
+  })
+
+  it('counts an effect that needs a level of a skill that is not in this version as missing', () => {
+    const at = (aegisName: string, op: 'eq' | 'ge' | 'lt', level: number): Condition =>
+      ({ kind: 'compare', left: { kind: 'skillLevel', skillId: data.skillByName(aegisName)!.id }, op, right: level })
+    const when = (condition: Condition): boolean => effectWorks({ kind: 'baseAtk', value: 10, when: condition })
+    const never = at('BS_DAGGER', 'eq', 3)
+    const maybe = at('SM_BASH', 'ge', 3)
+    expect([when(never), when(maybe)]).toEqual([false, true])
+    // Level 0 is what everybody has of such a skill.
+    expect([when(at('BS_DAGGER', 'lt', 1)), when({ kind: 'not', of: never }), when({ kind: 'not', of: at('BS_DAGGER', 'lt', 1) })]).toEqual([true, true, false])
+    expect([when({ kind: 'all', of: [maybe, never] }), when({ kind: 'any', of: [maybe, never] }), when({ kind: 'any', of: [never, never] })]).toEqual([false, true, false])
+
+    const axe = gearEffects(named('Veteran_Axe'))
+    expect(axe.state).toBe('part')
+    expect(axe.missing.map((one) => data.skill(one.needsSkill!)?.aegisName).sort()).toEqual(['BS_AXE', 'BS_DAGGER', 'BS_KNUCKLE', 'BS_MACE', 'BS_SPEAR', 'BS_SWORD', 'BS_TWOHANDSWORD'])
+  })
+})
+
+/**
+ * A bonus for a race, a size, a status or a skill does something only when the rules ask for it under the very name
+ * the item uses. Resistance against petrifying did not: the gear says Stone, the rules asked for StoneWait.
+ */
+describe('the names that gear uses are the names of the rules', () => {
+  const mobs = Object.values(JSON.parse(readFileSync(new URL('../../../game-data/data/mobs.json', import.meta.url), 'utf8')) as Mob[])
+  /** The names each key field can have in a fight. A status is proved by a fight below, a skill by the skill registry. */
+  const inFights: Record<string, ReadonlySet<string>> = {
+    // Players are of the race Demihuman; Player and Doram are written beside it for fights between players.
+    race: new Set([...mobs.map((mob) => mob.race), 'Player', 'Doram']),
+    element: new Set(mobs.map((mob) => mob.element)),
+    size: new Set(mobs.map((mob) => mob.size)),
+    class: new Set(mobs.map((mob) => mob.class)),
+    raceGroup: new Set(mobs.flatMap((mob) => mob.raceGroups)),
+    mobId: new Set(mobs.map((mob) => String(mob.id))),
+    itemId: new Set(items.map((item) => String(item.id))),
+    stat: new Set(['str', 'agi', 'vit', 'int', 'dex', 'luk']),
+    // Shoes and garments never break (`where_list`, skill.cpp:1953), so nothing asks for them.
+    gear: new Set(['weapon', 'armor', 'shield', 'helm', 'shoes', 'garment'])
+  }
+
+  it('races, elements, sizes, classes, groups, monsters and places', () => {
+    const seen = new Set<string>()
+    for (const item of gear) for (const effect of item.effects) {
+      if (!Object.hasOwn(BONUS_SHAPES, effect.kind) || !effectWorks(effect)) continue
+      const home: BonusHome = BONUS_HOMES[effect.kind as BonusKind]
+      if (home.in !== 'keyed') continue
+      for (const field of home.key) {
+        const key = (effect as unknown as Record<string, unknown>)[field]
+        if (key === undefined || key === 'All') continue
+        seen.add(field)
+        if (field === 'status' || field === 'skillId') continue
+        expect(inFights[field]?.has(String(key)), `${item.name}: ${effect.kind} ${String(key)}`).toBe(true)
+      }
+    }
+    expect([...seen].sort()).toEqual(['class', 'element', 'gear', 'itemId', 'mobId', 'race', 'raceGroup', 'size', 'skillId', 'stat', 'status'])
+  })
+
+  /** The monster skill that gives each status. */
+  const GIVEN_BY: Record<string, string> = {
+    Poison: 'NPC_POISON', Blind: 'NPC_BLINDATTACK', Silence: 'NPC_SILENCEATTACK', Stun: 'NPC_STUNATTACK', Stone: 'NPC_PETRIFYATTACK',
+    Curse: 'NPC_CURSEATTACK', Sleep: 'NPC_SLEEPATTACK', Bleeding: 'NPC_BLEEDING', Freeze: 'NPC_WIDEFREEZE', Confusion: 'NPC_DRAGONFEAR'
+  }
+  const resisted = [...new Set(gear.flatMap((item) => item.effects.flatMap((effect) => (effect.kind === 'statusResistance' ? [effect.status] : []))))].sort()
+
+  it('every status that gear resists is tried', () => expect(resisted).toEqual(Object.keys(GIVEN_BY).sort()))
+
+  it.each(resisted)('gear against %s really keeps it off in a fight', (status) => {
+    const skill = data.skillByName(GIVEN_BY[status]!)!
+    const poring = data.mob(1002)!
+    const caster: GameData = {
+      ...data,
+      mob: (id) => (id === 1002 ? { ...poring, level: 90, hp: 10_000_000, attackMin: 1, attackMax: 2, stats: { ...poring.stats, dex: 150 } } : data.mob(id)),
+      mobSkills: () => [{ skillId: skill.id, level: Math.min(5, skill.maxLevel), state: 'any', rate: 10_000, castTime: 0, delay: 1_000, interruptible: false, target: { kind: 'target' }, condition: { kind: 'always' }, params: [] }]
+    }
+    const belt = named('Belt')
+    const times = (chance: number): number => {
+      const using: GameData = { ...caster, item: (id) => (id === belt.id ? { ...belt, effects: [{ kind: 'statusResistance', status, chance }] } : data.item(id)) }
+      const { events } = duel(knight(), using, 1002, 120_000)
+      return events.filter((event) => event.kind === 'statusStart' && event.id === 'c1' && (event.status === status || event.status === `${status}Wait`)).length
+    }
+    expect(times(0)).toBeGreaterThan(2)
+    expect(times(10_000)).toBe(0)
   })
 })
 
