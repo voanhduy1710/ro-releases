@@ -1,5 +1,13 @@
 # Task list
 
+## 2026-12-26 — Repairs after 0.3.0, part D: a rest that never ends, and a game that says when saving does not work (Claude worker, branch after-030-saving)
+
+- ✅ 1. A party earns nothing while away when it rests with a member under Fury, Berserk or another state that stops recovery as the game goes off the screen; as the watched rest does, over all states and pools; other parties do not change bit by bit. Such a rest is worked out by the code of the watched one: same moment, same HP and SP, for Fury, Asura Strike, Berserk, what follows Berserk, and each pool alone. 15 other games, watched and 8 hours away in two cuts: the same as on main
+- 2. Phone and PC drift apart: compare with the online save again when the app or window comes back to the front and after a failed start check; only the revision, not too often; same window when another device has uploaded, also when an automatic upload is refused for it; nothing loaded, overwritten or uploaded without the player's choice; never in the middle of another question, never twice for one revision
+- 3. Online saving stops and nobody is told: signing out on one device does not sign out the others; one clear message, once, and a mark on the More tab until it works again, also after a restart; the tests' stand-in server gets the real rule for signing out
+- 4. Saving on the device stops: the same mark, one line on the Fight page ("Not saved since 14:05") that leads to Save in More; Export works in that state if it can be done safely
+- 5. Tried in the app with a made-up server on this PC (two devices, one account), 320 px and normal width, before and after; requests an hour before and after; changelog, docs/online-save.md, handover; one complete run of typecheck and tests; report part-d.md; push the branch only
+
 ## 2026-12-26 — Repairs after the review of part C (Claude worker, branch after-030-cards)
 
 - ✅ 1. Resistance against petrifying is never read; every status that gear resists is really kept off in a fight; look for other names that never meet; changelog. Knight with a shield, 40 minutes: turned to stone 4 and 2 times on two maps, with Medusa Card never. All races, elements, sizes, classes, groups, monsters, places, items and skills in the gear data were compared with what the rules ask for: Stone was the only one
