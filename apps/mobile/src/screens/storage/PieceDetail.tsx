@@ -8,6 +8,7 @@ import { Popup } from '../../ui/Popup.tsx'
 import { Text } from '../../ui/Text.tsx'
 import { NoteLine, useSend } from '../party/use-send.tsx'
 import { plainPiecesOf } from './bulk-sell.ts'
+import { pieceNotes } from './effect-note.ts'
 import { itemFacts } from './item-facts.ts'
 import { wornPieceIds, zeny, type StorageRow } from './storage-rows.ts'
 
@@ -110,6 +111,11 @@ export function PieceDetail({ row, onClose, onOpenRoute }: { row: StorageRow & {
         </View>
         <Text>Refine: +{piece.refine}</Text>
         <Text>{slots === 0 ? 'No card slot' : `Cards: ${cardLines.join(', ')}`}</Text>
+        {pieceNotes(row.itemId, piece.cards, data).map((text) => (
+          <Text key={text} kind="small" tone="muted" testID="effect-note">
+            {text}
+          </Text>
+        ))}
         <Text tone={wearer === null ? 'muted' : 'info'}>
           {wearer === null ? 'Not worn' : `Worn by ${wearer}`}
         </Text>

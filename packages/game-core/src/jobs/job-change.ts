@@ -302,7 +302,7 @@ function reborn(draft: Draft, data: GameData, character: Character): Character {
     if (skill !== undefined) skills[skill.id] = Math.max(skills[skill.id] ?? 0, 1)
   }
   for (const [id, amount] of Object.entries(character.carried)) {
-    if (amount > 0) changeStack(draft, Number(id), amount)
+    if (amount > 0) storeItem(draft, data, Number(id), amount)
   }
   const equipment: Character['equipment'] = {}
   for (const name of REBIRTH_GIFTS) {

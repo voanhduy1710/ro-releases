@@ -7,7 +7,6 @@ import {
   addBonus,
   appliesTo,
   bonusElement,
-  bonusRecords,
   bonusValue,
   emptyBonusSet,
   grantedSkillLevel,
@@ -19,6 +18,7 @@ import {
   triggerMatches
 } from './bonus-set.ts'
 import type { AttackKind, BonusSet, ResolvedBonusEffect } from './bonus-set.ts'
+import { stored } from './test-kit.ts'
 
 const MELEE_HIT: AttackKind = { range: 'melee', type: 'weapon', skill: false }
 const RANGED_SPELL: AttackKind = { range: 'ranged', type: 'magic', skill: true }
@@ -72,21 +72,21 @@ function readBack(set: BonusSet, bonus: ResolvedBonusEffect): unknown {
   const home: BonusHome = BONUS_HOMES[bonus.kind]
   switch (home.in) {
     case 'totals':
-      return bonusValue(set, bonus.kind as TotalKind)
+      return stored.value(set, bonus.kind as TotalKind)
     case 'flags':
-      return hasBonus(set, bonus.kind as FlagKind)
+      return stored.has(set, bonus.kind as FlagKind)
     case 'elements':
       return bonusElement(set, bonus.kind as ElementKind)
     case 'stats':
       return STATS.map((stat) => statBonus(set, stat))
     case 'records':
-      return bonusRecords(set, bonus.kind as RecordKind)
+      return stored.records(set, bonus.kind as RecordKind)
     case 'keyed': {
       const present = home.key.find((field) => fields[field] !== undefined)
       const key = present === undefined ? 'All' : home.key.length > 1 ? `${present}:${String(fields[present])}` : String(fields[present])
       const kind = bonus.kind as KeyedKind
-      if (fields.trigger !== undefined) return modifierFor(set, kind, key, MELEE_HIT)
-      return home.field === null ? appliesTo(set, kind, key) : modifierFor(set, kind, key)
+      if (fields.trigger !== undefined) return stored.modifier(set, kind, key, MELEE_HIT)
+      return home.field === null ? stored.modifier(set, kind, key) > 0 : stored.modifier(set, kind, key)
     }
   }
 }
@@ -211,7 +211,7 @@ describe('combining bonuses', () => {
     const trigger = { on: 'target' as const, melee: true, ranged: true, weapon: true, magic: false, misc: false }
     addBonus(set, 'main', { kind: 'statusOnAttack', status: 'Stun', chance: 500, trigger })
     trigger.melee = false
-    expect(bonusRecords(set, 'statusOnAttack')[0]?.trigger?.melee).toBe(true)
+    expect(stored.records(set, 'statusOnAttack')[0]?.trigger?.melee).toBe(true)
   })
 })
 
@@ -219,12 +219,12 @@ describe('reading an empty set', () => {
   it('answers zero, false and empty lists', () => {
     const set: BonusSet = { untranslated: [] }
     expect(bonusValue(set, 'hit')).toBe(0)
-    expect(hasBonus(set, 'noKnockback')).toBe(false)
+    expect(hasBonus(set, 'ignoreSizePenalty')).toBe(false)
     expect(bonusElement(set, 'armorElement')).toBeUndefined()
     expect(modifierFor(set, 'damageReductionFromRace', 'Angel', MELEE_HIT)).toBe(0)
     expect(appliesTo(set, 'ignoreDefVsRace', 'Angel')).toBe(false)
     expect(statBonus(set, 'str')).toBe(0)
-    expect(bonusRecords(set, 'autoCastOnAttack')).toEqual([])
+    expect(stored.records(set, 'autoCastOnAttack')).toEqual([])
     expect(refineBonus(set).weaponAtk).toBe(0)
     expect(grantedSkillLevel(set, 5)).toBe(0)
   })

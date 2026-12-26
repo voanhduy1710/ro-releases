@@ -32,6 +32,11 @@ function OptionRow({ option, last, onWear, onRemove }: { option: EquipOption; la
             {option.cards.join(' ')}
           </Text>
         ) : null}
+        {option.notes.map((text) => (
+          <Text key={text} kind="small" tone="muted">
+            {text}
+          </Text>
+        ))}
         {option.reason !== null ? (
           <Text kind="small" tone="bad">
             {option.reason}
@@ -129,6 +134,11 @@ function AmmoList({ character }: { character: Character }) {
             <Text kind="small" tone="muted">
               {option.selected ? 'in use · unlimited' : 'unlimited'}
             </Text>
+            {option.note !== null ? (
+              <Text kind="small" tone="muted">
+                {option.note}
+              </Text>
+            ) : null}
             {option.reason !== null ? (
               <Text kind="small" tone="bad">
                 {option.reason}

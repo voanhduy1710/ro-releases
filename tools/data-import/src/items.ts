@@ -141,8 +141,7 @@ function toItem(row: YamlRow, report: Report, ctx: ScriptContext): Item {
     effects: main.effects,
     equipEffects: onEquip.effects,
     unequipEffects: onUnequip.effects,
-    fullyTranslated: untranslated === 0,
-    hasInactiveEffects: [...main.effects, ...onEquip.effects, ...onUnequip.effects].some((e) => e.kind === 'timedBonus')
+    fullyTranslated: untranslated === 0
   }
 }
 

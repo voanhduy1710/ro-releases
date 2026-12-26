@@ -1,4 +1,5 @@
 import { STATS } from '@ro-idle/game-data'
+import { effectNote, PARTS_IN_A_LIST, pieceNotes } from '../storage/effect-note.ts'
 import { canWear, isTwoHanded, refineBonus, statBonus, bonusValue, type Character, type Derived, type GameData, type GameState, type WornSlot } from '@ro-idle/game-core'
 
 /** One place on the paper doll. */
@@ -52,6 +53,8 @@ export interface EquipOption {
   cards: string[]
   /** `ATK 53`, `DEF 17`, with " · uses both hands" where it applies. */
   detail: string
+  /** What of the piece and of its cards does nothing in this version, one line each. */
+  notes: string[]
   /** False for what cannot be put on now; `reason` says why. */
   allowed: boolean
   reason: string | null
@@ -85,6 +88,7 @@ export function equipOptions(character: Character, slot: WornSlot, state: GameSt
       name: piece.refine > 0 ? `+${piece.refine} ${item.name}` : item.name,
       cards: piece.cards.map((id) => `[${data.item(id)?.name ?? 'Card'}]`),
       detail: isTwoHanded(item) ? `${stat} · uses both hands` : stat,
+      notes: pieceNotes(item.id, piece.cards, data, PARTS_IN_A_LIST),
       allowed: reason === null,
       reason,
       wornNow
@@ -97,6 +101,8 @@ export function equipOptions(character: Character, slot: WornSlot, state: GameSt
 export interface AmmoOption {
   itemId: number
   name: string
+  /** What of it does nothing in this version, or null. */
+  note: string | null
   selected: boolean
   allowed: boolean
   reason: string | null
@@ -109,7 +115,7 @@ export function ammoOptions(character: Character, state: GameState, data: GameDa
     const item = data.item(itemId)
     if (item === undefined) continue
     const refusal = canWear(character, item, 'ammo', state, data)
-    options.push({ itemId, name: item.name, selected: character.ammo === itemId, allowed: refusal === null, reason: refusal?.message ?? null })
+    options.push({ itemId, name: item.name, note: effectNote(item, data, PARTS_IN_A_LIST)?.text ?? null, selected: character.ammo === itemId, allowed: refusal === null, reason: refusal?.message ?? null })
   }
   return options
 }

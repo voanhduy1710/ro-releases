@@ -71,7 +71,7 @@ export function changeStack(draft: Draft, itemId: number, change: number): void 
 const NO_PIECES: readonly ItemInstanceId[] = []
 
 /** Weapons and armour are kept one by one, because each can be refined and carded; everything else is counted. */
-function isEquipment(data: GameData, itemId: number): boolean {
+export function isEquipment(data: GameData, itemId: number): boolean {
   const type = data.item(itemId)?.type
   return type === 'Weapon' || type === 'Armor'
 }

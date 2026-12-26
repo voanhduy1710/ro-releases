@@ -25,6 +25,14 @@ export type BonusHome =
   /** Kept whole, one entry per bonus, with its amounts worked out. */
   | { in: 'records' }
 
+/**
+ * Says that no rule reads this kind: it is stored and does nothing in this version. This is the one place that knows
+ * it, and it cannot fall behind the rules: the reading functions of `bonus-set.ts` do not accept a marked kind, so a
+ * rule that starts to read one compiles only after the mark is taken off here, and `effect-use.test.ts` fails when a
+ * kind without the mark is read nowhere. The app's note for the player (`effect-use.ts`) follows from it.
+ */
+const unread = <H extends BonusHome>(home: H): H & { readonly unread: true } => ({ ...home, unread: true })
+
 const sum = <F extends string>(field: F) => ({ in: 'totals', field, combine: 'sum' }) as const
 const highest = <F extends string>(field: F) => ({ in: 'totals', field, combine: 'max' }) as const
 const latest = <F extends string>(field: F) => ({ in: 'totals', field, combine: 'last' }) as const
@@ -69,25 +77,25 @@ export const BONUS_HOMES = {
   doubleAttackPercent: highest('percent'), // pc.cpp:4004
   aspd: sum('value'),
   aspdPercent: sum('percent'),
-  moveSpeedPercent: highest('percent'), // pc.cpp:3964
-  moveSpeedAddPercent: sum('percent'),
+  moveSpeedPercent: unread(highest('percent')), // pc.cpp:3964
+  moveSpeedAddPercent: unread(sum('percent')),
   attackRange: sum('value'),
   maxWeight: sum('value'),
 
   // Recovery
-  hpRegenPercent: sum('percent'),
-  spRegenPercent: sum('percent'),
-  gainOverTime: RECORD,
-  lossOverTime: RECORD,
-  noRegen: flagBy('resource'),
+  hpRegenPercent: unread(sum('percent')),
+  spRegenPercent: unread(sum('percent')),
+  gainOverTime: unread(RECORD),
+  lossOverTime: unread(RECORD),
+  noRegen: unread(flagBy('resource')),
   spCostPercent: sum('percent'),
   skillSpCostReduction: by('skillId', 'value'),
-  healPowerPercent: sum('percent'),
-  healReceivedPercent: sum('percent'),
+  healPowerPercent: unread(sum('percent')),
+  healReceivedPercent: unread(sum('percent')),
   skillHealPercent: by('skillId', 'percent'),
   skillHealReceivedPercent: by('skillId', 'percent'),
   itemHealPercent: by(['itemId', 'itemGroup'], 'percent'),
-  fullRecoveryOnRevive: FLAG,
+  fullRecoveryOnRevive: unread(FLAG),
 
   // Casting
   castTimePercent: by('skillId', 'percent'),
@@ -122,8 +130,8 @@ export const BONUS_HOMES = {
   ignoreMdefPercentVsClass: by('class', 'percent'),
   defRatioDamageVsRace: flagBy('race'),
   defRatioDamageVsClass: flagBy('class'),
-  splashRadius: highest('radius'), // pc.cpp:4196
-  skillKnockback: by('skillId', 'cells'),
+  splashRadius: unread(highest('radius')), // pc.cpp:4196
+  skillKnockback: unread(by('skillId', 'cells')),
 
   // Damage taken
   damageReductionFromRace: by('race', 'percent'),
@@ -141,53 +149,60 @@ export const BONUS_HOMES = {
   magicImmunityPercent: sum('percent'),
   critDefense: sum('percent'),
   armorElement: ELEMENT,
-  meleeReflectPercent: sum('percent'),
-  rangedReflectPercent: sum('percent'),
-  magicReflectChance: sum('chance'),
-  noKnockback: FLAG,
-  noFlinch: FLAG,
-  seeHidden: FLAG,
+  meleeReflectPercent: unread(sum('percent')),
+  rangedReflectPercent: unread(sum('percent')),
+  magicReflectChance: unread(sum('chance')),
+  noKnockback: unread(FLAG),
+  noFlinch: unread(FLAG),
+  seeHidden: unread(FLAG),
   unbreakable: flagBy('gear'),
   breakResistancePercent: sum('percent'),
 
   // Status effects
-  statusOnAttack: RECORD,
-  statusWhenHit: RECORD,
-  statusOnSkill: RECORD,
+  statusOnAttack: unread(RECORD),
+  statusWhenHit: unread(RECORD),
+  statusOnSkill: unread(RECORD),
   statusResistance: by('status', 'chance'),
-  comaVsRace: by('race', 'chance'),
-  comaVsClass: by('class', 'chance'),
-  breakEnemyWeaponChance: sum('chance'),
-  breakEnemyArmorChance: sum('chance'),
-  changeMonsterChance: latest('chance'), // pc.cpp:4284
+  comaVsRace: unread(by('race', 'chance')),
+  comaVsClass: unread(by('class', 'chance')),
+  breakEnemyWeaponChance: unread(sum('chance')),
+  breakEnemyArmorChance: unread(sum('chance')),
+  changeMonsterChance: unread(latest('chance')), // pc.cpp:4284
 
   // Automatic skill casts
-  autoCastOnAttack: RECORD,
-  autoCastWhenHit: RECORD,
-  autoCastOnSkill: RECORD,
+  autoCastOnAttack: unread(RECORD),
+  autoCastWhenHit: unread(RECORD),
+  autoCastOnSkill: unread(RECORD),
 
   // Drain and gain
-  gainPerHit: RECORD,
-  drain: RECORD,
-  vanish: RECORD,
-  gainOnKill: RECORD,
-  gainOnRangedKill: by('resource', 'value'),
-  gainOnMagicKill: by('resource', 'value'),
+  gainPerHit: unread(RECORD),
+  drain: unread(RECORD),
+  vanish: unread(RECORD),
+  gainOnKill: unread(RECORD),
+  gainOnRangedKill: unread(by('resource', 'value')),
+  gainOnMagicKill: unread(by('resource', 'value')),
 
   // Rewards
-  expPercentVsRace: by('race', 'percent'),
-  expPercentVsClass: by('class', 'percent'),
-  dropRatePercentVsRace: by('race', 'percent'),
-  dropRatePercentVsClass: by('class', 'percent'),
-  extraDrop: RECORD,
-  extraGroupDrop: RECORD,
-  zenyOnKill: RECORD,
+  expPercentVsRace: unread(by('race', 'percent')),
+  expPercentVsClass: unread(by('class', 'percent')),
+  dropRatePercentVsRace: unread(by('race', 'percent')),
+  dropRatePercentVsClass: unread(by('class', 'percent')),
+  extraDrop: unread(RECORD),
+  extraGroupDrop: unread(RECORD),
+  zenyOnKill: unread(RECORD),
   stealRate: sum('chance')
 } as const satisfies Record<BonusKind, BonusHome>
 
 type KindsIn<Place extends BonusHome['in']> = {
   [K in BonusKind]: (typeof BONUS_HOMES)[K] extends { in: Place } ? K : never
 }[BonusKind]
+
+/** The kinds no rule reads (`unread` above). */
+export type UnreadBonusKind = {
+  [K in BonusKind]: (typeof BONUS_HOMES)[K] extends { unread: true } ? K : never
+}[BonusKind]
+/** Those of `Kind` that a rule may read. */
+export type ReadKind<Kind extends BonusKind> = Exclude<Kind, UnreadBonusKind>
 
 export type TotalKind = KindsIn<'totals'>
 export type FlagKind = KindsIn<'flags'>

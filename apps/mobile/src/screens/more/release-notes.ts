@@ -1,16 +1,17 @@
 /** Source: Task list.md, release records 2026-11-30 and 2026-12-01. Keep notes with the release in the repo. */
 export const RELEASE_NOTES = [
   { version: 'Next version', date: 'not released yet', notes: [
+    'Fix: the game no longer stops saving when a Merchant or Blacksmith uses Mammonite in a party that is not on the screen.',
     'Time away now earns close to what watching earns for parties that use a lot of HP or SP: their rests, potions, deaths and trips to town are counted. Parties with no sit rule can earn much less while away than before, and their HP and SP may now go down while you are away. With many such parties the app may need a few seconds more to work out your time away.',
     'Fix: a party member who fell while you were away lies on the ground when you come back. It stood there with an empty HP bar.',
     'Fix: 55 finished skills could never be learned, because a skill they need is not in this version. Such a need now counts as met, and the skill page says so. Among them are the songs and dances, the Alchemist’s bombs and protections, Call Homunculus, Pneuma and Magnus Exorcismus.',
     'Fix: some buff rules never ended, and the character cast the buff all the time instead of fighting. This was so for Maximize Power, Fury, Mental Strength, Root, Counter Instinct, Stealth, Hindsight, Marionette Control and several songs with the condition “lacks status”. Your saved rules work without a change.',
     'Monsters aim their skills at the member they are fighting, as they do with their blows. Until now every aimed skill went at the first member of the party, so the order of the party decided who was hit; the Knight in front now also takes the spells of the monsters on him.',
     'Stolen items go straight into the storage like every other drop, with the message, the counters and auto-sell, also while you are away; Mug brings its zeny while you are away too. Until now they filled the thief’s bag until the thief became slow.',
-    'Whenever you open your game, things in a thief’s bag that the thief has no use for move into the storage, also those you put there yourself. Nothing is sold, and healing items, ammunition and what the thief’s rules and skills need stay with the thief, stolen healing items too.'
-  ] },
-  { version: '0.3.1', date: '2026-12-26', notes: [
-    'Fix: the game no longer stops saving when a Merchant or Blacksmith uses Mammonite in a party that is not on the screen.'
+    'Whenever you open your game, things in a thief’s bag that the thief has no use for move into the storage, also those you put there yourself. Nothing is sold, and healing items, ammunition and what the thief’s rules and skills need stay with the thief, stolen healing items too.',
+    'Cards, gear and arrows with effects that this version does not have now say so: in the item window, in the shop, in the list of gear to wear, and before you put a card in for good. The note tells whether nothing works or which part does not.',
+    'Fix: gear against petrifying works. Medusa, Munak, Argos and Gemini-S58 Card, Divine Cloth, Diabolus Armor and others promised resistance to being turned to stone, and it was never counted.',
+    'Fix: weapons and armour that a reborn or deleted thief had stolen lay in the storage as a pile that could only be sold. They are now single pieces that can be worn, refined and carded.'
   ] },
   { version: '0.3.0', date: '2026-12-25', notes: [
     'Update every device you play on: the older versions cannot open a game saved by 0.3.0.',

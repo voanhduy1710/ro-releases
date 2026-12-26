@@ -41,6 +41,8 @@ export { rollDrops, dropChance } from './rewards/drops.ts'
 export type { DroppedItem } from './rewards/drops.ts'
 export { canWear } from './equipment/wear.ts'
 export { collectBonuses } from './equipment/collect.ts'
+export { effectWorks, gearEffects } from './equipment/effect-use.ts'
+export type { GearEffects, MissingEffect } from './equipment/effect-use.ts'
 export { evalAmount } from './equipment/amounts.ts'
 export { evalCondition } from './equipment/conditions.ts'
 export { effectContext, wornPieces, pieceIn, isTwoHanded, WORN_ORDER } from './equipment/worn.ts'
@@ -74,7 +76,8 @@ export type {
   FlagKind,
   ElementKind,
   KeyedKind,
-  RecordKind
+  RecordKind,
+  UnreadBonusKind
 } from './equipment/bonus-homes.ts'
 export { computeDerived } from './derive/derived.ts'
 export type { Derived } from './derive/derived.ts'
