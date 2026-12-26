@@ -7,8 +7,8 @@
 - ✅ 3. "No HP recovery" from -100 % on, for SP too
 - ✅ 4. A loss when the item is taken off is left out of the note and of the count (findings 4 and 5): 242 cards work in full, 72 in part, 122 not at all
 - ✅ 5. The plan: all seven corrections, the counts again, the missing question with a recommended answer, at most six questions. ⚠️ Found on the way, not repaired because it was not asked: a party that rests with a member under Fury when the game goes off the screen earns nothing for almost 28 hours of time away (tried with a Champion; by the code also under Berserk; `background/apply.ts` `finishRest`; also in 0.3.0). One condition repairs it
-- 6. 0.3.1 is not published: its changelog entry moves into "Next version", app.json, handover and this list; delete the branch fix-0.3.1
-- 7. One complete run of typecheck and tests; push the branch only
+- ✅ 6. 0.3.1 is not published: its changelog entry moves into "Next version", app.json, handover and this list; delete the branch fix-0.3.1. The last release is 0.3.0. app.json says 0.3.1 and can stay so: the release script sets the number. The branch is deleted here and on origin, its commit 6c58f3a is in main
+- ✅ 7. One complete run of typecheck and tests; push the branch only. Typecheck exit 0; 398 test files, 4,408 passed, 40 skipped, 0 failed, exit 0. Looked at in the web build at 320 px and normal width. ⚠️ Not tried on a phone or in the Windows app; not merged, waits for its review
 
 ## 2026-12-26 — Repairs after 0.3.0, part C: cards and gear whose effect is not in the game (Claude worker, branch after-030-cards)
 
